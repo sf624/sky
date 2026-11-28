@@ -782,6 +782,23 @@ export function foamLight(img, { region: box, k = 1.6 } = {}) {
   return 100 * s / ratio.length;
 }
 
+// foamRepeat: foam that stands again one tile on: the correlation of the foam (the pixels over opt.k times the
+// water, default 4) with itself moved opt.shift px along the rows. A sea whose breakers are drawn from a map that
+// repeats, seen straight down with the rows along the map: 0.27 at a shift of one tile (the first state of the
+// breakers on the crests, ab0066a); foam that does not repeat: within some 0.05 of 0.
+export function foamRepeat(img, { region: box, k = 4, shift } = {}) {
+  const { w, h, ratio } = foamRatio(img, box);
+  if (!(shift > 0 && shift < w)) return 0;
+  let n = 0, both = 0, all = 0;
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const a = ratio[y * w + x] > k;
+    if (a) all++;
+    if (x + shift < w) { n++; if (a && ratio[y * w + x + shift] > k) both++; }
+  }
+  const m = all / (w * h);
+  return m > 0 && m < 1 && n ? (both / n - m * m) / (m - m * m) : 0;
+}
+
 // foamBig: the size of the breakers that hold most of the foam: of the white pieces (over opt.k times the water,
 // default 1.6, of opt.min px or more, default 4), the area, in px, that half of the foam lies in pieces larger
 // than (the median weighted by area). Straight down from 0.3 km a pixel is 0.5 m.
@@ -809,4 +826,4 @@ export function foamLong(img, { region: box, k = 1.6, min = 12 } = {}) {
   return median(foamPieces(foamRatio(img, box), k).filter((q) => q.area >= min).map((q) => q.long));
 }
 
-export const MEASURES = { fray, foamCover, foamLight, foamBig, foamWays, foamLong, lumaPct, brightColour, meanColour, cover, coverRise, coverFall, exposureStep, lumaRise, flatPlate, clumping, regularity, spectrumPeak, detailScale, specksCv, speckDensity, grain, verticalWalls, edgeRatio, relief, blobSize, lineDip, columnJump, patchStops, stars, starShape, texture, fringe, rollEven, rollLong };
+export const MEASURES = { fray, foamCover, foamLight, foamRepeat, foamBig, foamWays, foamLong, lumaPct, brightColour, meanColour, cover, coverRise, coverFall, exposureStep, lumaRise, flatPlate, clumping, regularity, spectrumPeak, detailScale, specksCv, speckDensity, grain, verticalWalls, edgeRatio, relief, blobSize, lineDip, columnJump, patchStops, stars, starShape, texture, fringe, rollEven, rollLong };
