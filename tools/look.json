@@ -2562,7 +2562,7 @@
    ],
    "bad": "5d3f581",
    "fixed": null,
-   "note": "The sky 15 to 25 degrees up, across the middle of the frame, in linear light (the page's power 2.2). r/g 1.095, b/g 1.042 on main 5d3f581; 0.791 and 1.333 now."
+   "note": "The sky 15 to 25 degrees up, across the middle of the frame, in linear light (the page's power 2.2). r/g 1.095, b/g 1.042 on main 5d3f581; 0.791 and 1.333 with the balance of #159; 0.842 and 1.390 since the open sky counts across the line by the haze's share only (#40)."
   },
   {
    "name": "low-sun-side-sky-blue-0.3km",
@@ -2585,7 +2585,7 @@
    ],
    "bad": "5d3f581",
    "fixed": null,
-   "note": "The sky 15 to 25 degrees up, linear (the page's power 2.2). Photographs (cumulus at sunset, the clear sky beside them): 0.34 to 0.46. 0.895 on main 5d3f581; 0.623 now."
+   "note": "The sky 15 to 25 degrees up, linear (the page's power 2.2). Photographs (cumulus at sunset, the clear sky beside them): 0.34 to 0.46. 0.895 on main 5d3f581; 0.623 with the balance of #159; 0.696 since the open sky counts across the line by the haze's share only (#40)."
   },
   {
    "name": "twilit-earth-hue-30km-2deg",
@@ -3020,7 +3020,7 @@
    ],
    "bad": "ea13a3e",
    "fixed": null,
-   "note": "Linear light (the page's power 2.2). 0.783 and 1.132 on main ea13a3e; 0.936 and 1.360 now. Sixteen photographs from the ground with the sun 1.2 to 4.5 degrees down: the sky's upper quarter 1.00 (0.78 to 1.28), the band 1.23. The air's own light there (the page's and the Monte Carlo reference's): 0.98 and 1.30."
+   "note": "Linear light (the page's power 2.2). 0.783 and 1.132 on main ea13a3e; 0.928 and 1.347 now. Sixteen photographs from the ground with the sun 1.2 to 4.5 degrees down: the sky's upper quarter 1.00 (0.78 to 1.28), the band 1.23. The air's own light there (the page's and the Monte Carlo reference's): 0.98 and 1.30."
   },
   {
    "name": "dusk-ground-clouds-lilac-away-0.3km",
@@ -3043,7 +3043,7 @@
    ],
    "bad": "ea13a3e",
    "fixed": null,
-   "note": "Linear light (the page's power 2.2). 0.672 on main ea13a3e; 0.775 now. Photographs with the sun 3.9 and 4.5 degrees down: 1.00 and 0.99."
+   "note": "Linear light (the page's power 2.2). 0.672 on main ea13a3e; 0.762 now. Photographs with the sun 3.9 and 4.5 degrees down: 1.00 and 0.99."
   }
  ]
 }
