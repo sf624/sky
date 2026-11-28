@@ -4501,12 +4501,21 @@ At the end of `main`:
      0.6, -0.15 overcast) and with the eye's height (-0.15 at 0.3 km under
      the overcast, -0.02 at 1.2, +0.15 from 1.8 km over it).
    - **The open sky.** Across the black body's line (green against
-     magenta, below) the balance follows only the light on the Earth (the
-     rays that meet the planet: the sea, the clouds below, the air before
-     them) and the light through a layer over the eye. A block of the
-     open sky counts along the line alone (`alongLine`, of the same
-     luminance): what a camera's automatic balance follows there is blue
-     against amber. Twilight's sky is purple: the sun's beam reaches the
+     magenta, below) the balance follows the light only where the picture
+     shows the light's own colour: on the Earth (the rays that meet the
+     planet: the sea, the clouds below, the air before them), through a
+     layer over the eye, and in the haze's glow. A block of the open sky
+     counts along the line whole, and across it by the haze's share of
+     what the air along its ray sends towards the eye from the lights'
+     side (`litHaze`, by the phase functions and the densities at
+     `litBy`'s points; `alongLine`, of the same luminance). The haze
+     scatters all colours nearly alike and most of it forwards: the glow
+     about a low or a set sun is the light's colour, as a cloud's is (the
+     share there 0.7 to 1 from 0.3 km, 0.2 to 0.5 at the side, 0.1 to 0.3
+     away from the sun, under 0.1 from 11 km away and looking up). The
+     air's own molecules scatter the blue: a sky of them under a purple
+     light is to a camera a purple sky, and what its automatic balance
+     follows there is blue against amber. Twilight's sky is purple: the sun's beam reaches the
      air beyond the Earth's shadow reddened by its long way and without
      the green and orange the ozone takes, and the air's own blue is added
      to that. Photographs keep it purple. Away from the sun with the sun 2
@@ -4521,7 +4530,9 @@ At the end of `main`:
      (0.77 and 1.36 as shown, linear) and the band grey (1.02 and 1.24),
      where sixteen photographs from the ground with the sun 1.2 to 4.5
      degrees down show 1.00 (0.78 to 1.28) in the sky's upper quarter and
-     1.23 in the band; now 0.90 and 1.51, 1.19 and 1.39. What cameras did
+     1.23 in the band; now 0.87 and 1.48, 1.17 and 1.39 (with the sun 1 degree down, 0.86 and
+     1.35, 1.26 and 1.03, beside a photograph's 0.78 and 1.28, 1.23 and
+     0.88 at 1.2 down). What cameras did
      there is read from the photographs: against the air's own colour
      drawn with daylight's balance, their sky is warmer along the line (by
      0.14 in log with the sun 2 degrees down, 0.28 to 0.42 at 4 down: the
@@ -4540,7 +4551,7 @@ At the end of `main`:
      3.6 as shown, linear).
    - **How far.** In log, along the black body's line (`BALANCE_LINE`,
      4500 to 9000 K: blue against amber) and across it (green against
-     magenta; for the open sky's blocks along it alone, above). Along it, but for `BALANCE_DAY` = 0.1 about daylight's,
+     magenta; for the open sky's blocks by the haze's share, above). Along it, but for `BALANCE_DAY` = 0.1 about daylight's,
      taken off smoothly (x - d tanh(x / d)): a light warmer than
      daylight's (a low sun's) 0.6 of the way, a bluer one (twilight's, the
      light under a sheet) the whole way (`BALANCE_ADAPT`), but no further
@@ -4585,12 +4596,12 @@ At the end of `main`:
      at 0 degrees (0.89 before; photographs of a low sun's sky 0.34 to
      0.46). In twilight the ground's sky is blue-grey to blue (towards the
      sun at -2 degrees 0.74 and 1.47, before 1.10 and 1.05). Since the open
-     sky counts along the line alone, that sky is 0.90 and 1.46 (the
-     `look` entry's view), the sky to the side at sunset 0.71 (0.62), and
-     away from the sun the sky is lilac (above); the sky from 11 km away
-     from a sun 2 to 4 degrees down is redder by a fifth too (red over
-     green 0.43 to 0.52 at 2 down, where a photograph has 0.49 to 0.62;
-     0.56 to 0.69 at 4 down). From 30 km
+     sky counts across the line by the haze's share only, that sky is 0.84
+     and 1.39 (the `look` entry's view; 0.79 and 1.33 before), the sky to
+     the side at sunset 0.70 (0.62), and away from the sun the sky is
+     lilac (above). From 11 km the sky away from a sun 2 to 4 degrees down
+     is redder by a fifth too (red over green 0.43 to 0.52 at 2 down,
+     where a photograph has 0.49 to 0.62; 0.56 to 0.69 at 4 down). From 30 km
      looking down, blue over green 1.5 to 2.7 from 2 to 9 degrees down and
      red over green 1.1 to 1.2 at 2 to 4 down (before 1.2 to 3.5, and 1.6 to
      1.7: mauve-brown, then navy); photographs from orbit 1.2 to 1.5 and 0.86 to
