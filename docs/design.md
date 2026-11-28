@@ -4584,7 +4584,13 @@ At the end of `main`:
      beside the sun 15 to 25 degrees up from 0.3 km is red over green 0.63
      at 0 degrees (0.89 before; photographs of a low sun's sky 0.34 to
      0.46). In twilight the ground's sky is blue-grey to blue (towards the
-     sun at -2 degrees 0.74 and 1.47, before 1.10 and 1.05). From 30 km
+     sun at -2 degrees 0.74 and 1.47, before 1.10 and 1.05). Since the open
+     sky counts along the line alone, that sky is 0.90 and 1.46 (the
+     `look` entry's view), the sky to the side at sunset 0.71 (0.62), and
+     away from the sun the sky is lilac (above); the sky from 11 km away
+     from a sun 2 to 4 degrees down is redder by a fifth too (red over
+     green 0.43 to 0.52 at 2 down, where a photograph has 0.49 to 0.62;
+     0.56 to 0.69 at 4 down). From 30 km
      looking down, blue over green 1.5 to 2.7 from 2 to 9 degrees down and
      red over green 1.1 to 1.2 at 2 to 4 down (before 1.2 to 3.5, and 1.6 to
      1.7: mauve-brown, then navy); photographs from orbit 1.2 to 1.5 and 0.86 to
