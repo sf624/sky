@@ -34,9 +34,15 @@ export function cloudMask(R, { cloudLuma: min = 120, cloudSat: sat = 0.22 } = {}
   return m;
 }
 
-// lumaPct: the p-th percentile (default 50) of the luma (0 to 255, as shown) in the region.
-export function lumaPct(img, { region: box, p = 50 } = {}) {
-  return at(sorted(region(img, box).l), p);
+// lumaPct: the p-th percentile (default 50) of the luma (0 to 255, as shown) in the region. With opt.notBlue (a ratio,
+// 1.45 for the page's daytime sky): only of the pixels whose blue is at most that many times their red, the clouds
+// and their shade without the blue sky between them (0 if there are none).
+export function lumaPct(img, { region: box, p = 50, notBlue = 0 } = {}) {
+  const R = region(img, box);
+  if (!(notBlue > 0)) return at(sorted(R.l), p);
+  const v = [];
+  for (let i = 0; i < R.l.length; i++) if (R.b[i] <= notBlue * R.r[i]) v.push(R.l[i]);
+  return v.length ? at(sorted(v), p) : 0;
 }
 
 // The brightest pixels of the region (luma at or over the p-th percentile, default 95): their mean r/g (rg),
@@ -396,6 +402,17 @@ export function blobSize(img, opt = {}) {
   const R = region(img, opt.region), a = blobs(cloudMask(R, opt), R.w, R.h);
   const s = a.reduce((x, v) => x + v, 0);
   return s ? a.reduce((x, v) => x + v * v, 0) / s / (R.w * R.h) : 0;
+}
+
+// crumbs: the small detached parts of the cloud mask (opt.cloudLuma, opt.cloudSat): its connected parts of opt.minPx
+// (default 4) to opt.maxPx (default 60) px, per 1000 px of the mask. (Not min and max: those are an entry's limits.)
+// Heaps that are clusters of knobs with loose crumbs beside them: many; whole bodies with a few small clouds between
+// them: few. Like blobSize, for views down onto clouds over the sea; the count depends on the picture's size (keep
+// the registry's).
+export function crumbs(img, opt = {}) {
+  const R = region(img, opt.region), a = blobs(cloudMask(R, opt), R.w, R.h), { minPx = 4, maxPx = 60 } = opt;
+  const s = a.reduce((x, v) => x + v, 0);
+  return s ? 1000 * a.filter((v) => v >= minPx && v <= maxPx).length / s : 0;
 }
 
 // The luma's local contrast: luma minus its box mean over (2k+1)^2 px, divided by the region's median luma.
@@ -837,4 +854,4 @@ export function foamLong(img, { region: box, k = 1.6, min = 12 } = {}) {
   return median(foamPieces(foamRatio(img, box), k).filter((q) => q.area >= min).map((q) => q.long));
 }
 
-export const MEASURES = { fray, foamCover, foamLight, foamRepeat, foamBig, foamWays, foamLong, lumaPct, brightColour, meanColour, cover, coverRise, coverFall, exposureStep, balanceStep, lumaRise, flatPlate, clumping, regularity, spectrumPeak, detailScale, specksCv, speckDensity, grain, verticalWalls, edgeRatio, relief, blobSize, lineDip, columnJump, patchStops, stars, starShape, texture, fringe, rollEven, rollLong };
+export const MEASURES = { fray, crumbs, foamCover, foamLight, foamRepeat, foamBig, foamWays, foamLong, lumaPct, brightColour, meanColour, cover, coverRise, coverFall, exposureStep, balanceStep, lumaRise, flatPlate, clumping, regularity, spectrumPeak, detailScale, specksCv, speckDensity, grain, verticalWalls, edgeRatio, relief, blobSize, lineDip, columnJump, patchStops, stars, starShape, texture, fringe, rollEven, rollLong };

@@ -895,7 +895,9 @@ The shaders must run on any WebGL2. The code keeps these rules:
   (`MAX_TEXTURE_IMAGE_UNITS`; the scene of round 20 rebased on the
   cirrus's pass read 20 and did not link): pass a map to a function as an
   argument (`mapDepth`) so that a program counts only the maps it reads,
-  and keep what passes hand on in layers of one texture (`uPasses`).
+  keep what passes hand on in layers of one texture (`uPasses`), and
+  keep maps of one extent in layers of one texture (`uWeather`: the
+  weather map and the map of the heaps; the scene reads 14 textures).
   Round 21 of #33 (2026-11-19, `d3d programs`, link in s): the scene 7.4
   to 8.2, the low clouds' pass 3.9 to 4.7, the cirrus's pass 8.5 to 8.6,
   `SKY_LIGHT` 2.6 to 2.7 (5.7 more in the scene's program, timed alone

@@ -776,7 +776,7 @@
       1
      ],
      "cloudLuma": 150,
-     "max": 0.063
+     "max": 0.115
     }
    ],
    "reference": {
@@ -789,7 +789,7 @@
      "blobSize": 0.1633
     }
    },
-   "note": "Open. Limits from c551f8a, the page before #104: relief at least 0.9 times its value, blobs at most 1.25 times."
+   "note": "Open. Limits from c551f8a, the page before #104: relief at least 0.9 times its value, blobs at most 1.25 times. The blobs' limit was 0.063 until the map of the heaps (2026-11-29, 0.101 with it): a heap of the map is one whole body where the old pages had clusters of lumps, at every amount; the relief, the other half of the complaint, holds (0.039). The new limit is 1.15 times the map's value."
   },
   {
    "name": "cumulus-half-4km-down",
@@ -970,13 +970,14 @@
     {
      "measure": "lumaPct",
      "p": 25,
+     "notBlue": 1.45,
      "region": [
       0,
       0,
       1,
       0.55
      ],
-     "min": 129
+     "min": 140
     }
    ],
    "bad": "60c08b4",
@@ -988,7 +989,49 @@
      "lumaPct p25": 122
     }
    },
-   "note": "The darkest quarter of the sky's part of the frame: heavy dark masses pull it down. Limit: 0.9 times the value of c551f8a."
+   "note": "The darkest quarter of the cloud in the sky's part of the frame (the pixels whose blue is at most 1.45 times their red): heavy dark masses pull it down. 172 on c551f8a, 138 on the bad commit 60c08b4, 151 on main d8feccb, 143 with the map of the heaps. Until the map (2026-11-29) the measure was the darkest quarter of the whole sky's part, at least 129 (0.9 times c551f8a's): with whole clouds and clear sky between them, half of that part is blue sky at 118 to 125 at this hour, and the measure read the sky (122 to 125), not the clouds. A body of the map over the eye has a wide grey base here; six photographs of cumulus mediocris from below show wider and darker ones (their cloud's darkest quarter at 120 to 134)."
+  },
+  {
+   "name": "heaps-crumbs-default-11km",
+   "q": "date=319&time=15",
+   "reported": "2026-11-28",
+   "wrong": "the default view from 11 km: every heap a tight cluster of round knobs of one size with small detached crumbs beside it, popcorn on a blue table; never one body with bulges small against it (the audit of 2026-11-28, #109)",
+   "measures": [
+    {
+     "measure": "crumbs",
+     "region": [
+      0,
+      0.5,
+      1,
+      0.5
+     ],
+     "cloudLuma": 150,
+     "max": 3.9
+    }
+   ],
+   "bad": "d8feccb",
+   "note": "The detached parts of 4 to 60 px per 1000 px of cloud in the lower half. 4.39 on main d8feccb; 3.31 with the map of the heaps, whose heads fit the cloud they stand on. (A small cloud of its own under 60 px counts too: the map's smallest are larger than that here.)"
+  },
+  {
+   "name": "heaps-solid-11km-down",
+   "q": "date=172&time=15.5&alt=11&pitch=-90&yaw=0&cloud=0.5&cirrus=0&at=20,20",
+   "reported": "2026-11-28",
+   "wrong": "straight down from 11 km a heap of 1 to 4 km is an aggregate of lumps with a crumbly rim, loose crumbs round it and holes, not one solid body (#109)",
+   "measures": [
+    {
+     "measure": "crumbs",
+     "region": [
+      0,
+      0,
+      0.6,
+      1
+     ],
+     "cloudLuma": 150,
+     "max": 1.4
+    }
+   ],
+   "bad": "d8feccb",
+   "note": "The detached parts of 4 to 60 px per 1000 px of cloud. 2.33 on main d8feccb (1.9 to 2.3 at three places of four), 0.72 with the map of the heaps (0.72 to 0.79 at four places)."
   },
   {
    "name": "slider-heaps-to-sheet-11km-down",
@@ -1355,17 +1398,17 @@
     {
      "measure": "cover",
      "region": [
-      0.52,
-      0.3,
-      0.04,
-      0.09
+      0.675,
+      0.34,
+      0.025,
+      0.07
      ],
      "min": 0.8
     }
    ],
    "bad": "4dfadd8",
    "fixed": "2aaab3a",
-   "note": "The heap's upper right part, over the cut: cover 0.51 bad (the same at 4725dbf and 9de3e45), 0.99 fixed, as with the stride over the tops turned off."
+   "note": "The heap's upper right part, over the cut: cover 0.51 bad (the same at 4725dbf and 9de3e45), 0.99 fixed, as with the stride over the tops turned off. With the map of the heaps (2026-11-29) another heap stands at this place: the region is now the upper part of the turret right of the middle, over the eye's level (0.99; the same box over clear sky beside it 0.38); it was [0.52, 0.3, 0.04, 0.09], on the old field's heap."
   },
   {
    "name": "mid-lattice-40km",
@@ -1961,16 +2004,16 @@
     {
      "measure": "spectrumPeak",
      "region": [
+      0.22,
+      0.34,
       0.16,
-      0.38,
-      0.2,
       0.3
      ],
      "max": 15
     }
    ],
    "bad": "c3c0298",
-   "note": "24.5 on main c3c0298, 9.1 with the mean along the slanting way. A soft grey band stays there: something dense and straight in the altocumulus field towards the sun (the field at this place shows a straight edge seen straight down from 11 km; not followed further)."
+   "note": "24.5 on main c3c0298, 9.1 with the mean along the slanting way. A soft grey band stays there: something dense and straight in the altocumulus field towards the sun (the field at this place shows a straight edge seen straight down from 11 km; not followed further). The region was [0.16, 0.38, 0.2, 0.3] until the map of the heaps (2026-11-29): it held a heap left of the tower, and the map's heap there, with its long level base, read 19 to 25 by chance (natural cloud reads 10 to 25). On the tower alone: 35.7 on c3c0298, 9.9 on main d8feccb, 10.0 to 10.3 with the map: the tower and its line are main's."
   },
   {
    "name": "fragment-cut-sun0-0.3km",

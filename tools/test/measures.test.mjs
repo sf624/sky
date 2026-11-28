@@ -327,3 +327,32 @@ test('foamRepeat: foam that stands again one tile on scores high at that shift, 
   assert.ok(Math.abs(M.foamRepeat(scattered, { shift: 80 })) < 0.2, `scattered ${M.foamRepeat(scattered, { shift: 80 })}`);
   assert.equal(M.foamRepeat(sea([]), { shift: 80 }), 0);
 });
+
+test('crumbs: small detached parts per 1000 px of cloud, many beside knobs and none beside whole bodies', () => {
+  // Four bodies of 40 x 40 px on dark sea; then the same with crumbs of 3 x 3 px beside them (7 by 7 of them).
+  const body = (x, y) => x % 96 >= 20 && x % 96 < 60 && y % 128 >= 30 && y % 128 < 70 && x < 192;
+  const crumb = (x, y) => x >= 200 && (x - 200) % 30 < 3 && y % 40 >= 10 && y % 40 < 13;
+  const whole = pic(W, H, (x, y) => (body(x, y) ? 230 : 30)), loose = pic(W, H, (x, y) => (body(x, y) || crumb(x, y) ? 230 : 30));
+  assert.equal(M.crumbs(whole), 0);
+  const area = 4 * 1600, n = Math.ceil((W - 200) / 30) * Math.ceil(H / 40);
+  assert.ok(Math.abs(M.crumbs(loose) - 1000 * n / (area + 9 * n)) < 1e-6, `loose ${M.crumbs(loose)}`);
+  // Parts under opt.minPx and over opt.maxPx do not count; an entry's limits (min, max) are not the sizes.
+  assert.equal(M.crumbs(loose, { minPx: 10 }), 0);
+  assert.ok(M.crumbs(whole, { maxPx: 2000 }) > 0);
+  assert.equal(M.crumbs(loose, { max: 3.7 }), M.crumbs(loose));
+  assert.equal(M.crumbs(pic(W, H, () => 30)), 0);
+});
+
+test('lumaPct with notBlue: the clouds and their shade, without the blue sky between them', () => {
+  // The left half blue sky (darker than the cloud's shade in luma), the right half cloud: grey shade below, white above.
+  const sky = [70, 120, 200], shade = [150, 156, 168], lit = [240, 242, 245];
+  const img = pic(W, H, (x, y) => (x < W / 2 ? sky : y < H / 2 ? lit : shade));
+  const luma = (c) => 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+  // Of the whole picture the darkest quarter is sky; of the cloud alone it is the shade.
+  assert.ok(Math.abs(M.lumaPct(img, { p: 25 }) - luma(sky)) < 1);
+  assert.ok(Math.abs(M.lumaPct(img, { p: 25, notBlue: 1.45 }) - luma(shade)) < 1);
+  assert.ok(Math.abs(M.lumaPct(img, { p: 90, notBlue: 1.45 }) - luma(lit)) < 1);
+  // No cloud at all: 0.
+  assert.equal(M.lumaPct(pic(W, H, () => sky), { p: 25, notBlue: 1.45 }), 0);
+});
+
