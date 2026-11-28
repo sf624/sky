@@ -4989,14 +4989,15 @@ void addSea(vec3 pg, vec3 d, float t, vec3 od, float betaM, float extM, float vi
   // Swell, smoothed over the footprint. Currents bend its crests: the map
   // of the streaks, read wide, shifts it by up to some 200 m.
   vec2 xs = (x + (textureLod(uWaves, vec3(x * (5.0 / WEATHER_KM), 0.0), 2.0).a - 0.5) * vec2(0.24, 0.32)) / WEATHER_KM;
+  // (Of a swell, the share that tilts the footprint, as of a band above: the two trains' lengths, 0.26 and 0.15 km.)
+  vec2 swellFew = GRAIN_FEW * min(vec2(0.26, 0.15) / along, 1.0) * min(vec2(0.26, 0.15) / across, 1.0);
   for (int i = 0; i < SWELLS; i++) {
     vec2 k = SWELL[i].xy * (2.0 * PI / WEATHER_KM);
     float keep = exp(-0.125 * (dot(k, fa) * dot(k, fa) + dot(k, fc) * dot(k, fc)));
     float var = 0.5 * dot(SWELL[i].zw, SWELL[i].zw);
     slope += SWELL[i].zw * (keep * cos(2.0 * PI * fract(dot(SWELL[i].xy, xs))));
     hidden += var * (1.0 - keep * keep);
-    float wave = 2.0 * PI * inversesqrt(dot(k, k));
-    few += var * (1.0 - keep * keep) * GRAIN_FEW * min(wave / along, 1.0) * min(wave / across, 1.0);
+    few += var * (1.0 - keep * keep) * (i < 20 ? swellFew.x : swellFew.y);
     micro -= var;
   }
   // What is left for the ripples no picture shows.
