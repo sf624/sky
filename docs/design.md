@@ -4575,7 +4575,12 @@ At the end of `main`:
        exposure's level 6.5 on (the adaptation, log2: about the ground's
        sky away from the sun 3 degrees down), none up to level 3, smoothly
        between (`PICTURE_LEVEL`), and less the rods' share of the frame's
-       light. The margin, the warm side's 0.6 and the limit towards the
+       light. It goes out again from level 9 to 12 (`PICTURE_NIGHT`: from
+       where the night eye is whole to where its grey begins): the
+       photographs that show what cameras do end with the sun 4.5 degrees
+       down (level 8.7 from the ground), and deep twilight and the night
+       keep the balance they had. Held on, thick cirrus with the sun 9
+       degrees down turned from blue-grey to mauve. The margin, the warm side's 0.6 and the limit towards the
        blue then apply to the mix. The day's views stand at levels -1 to
        2 and sunset's at 2 to 3: there a camera holds its daylight
        balance (it knows from the light's level that it is outdoors by
