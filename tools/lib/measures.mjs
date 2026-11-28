@@ -726,4 +726,87 @@ export function fray(img, { region: box, k = 6, t } = {}) {
   return smooth ? outline(R.l) / smooth : 0;
 }
 
-export const MEASURES = { fray, lumaPct, brightColour, meanColour, cover, coverRise, coverFall, exposureStep, lumaRise, flatPlate, clumping, regularity, spectrumPeak, detailScale, specksCv, speckDensity, grain, verticalWalls, edgeRatio, relief, blobSize, lineDip, columnJump, patchStops, stars, starShape, texture, fringe, rollEven, rollLong };
+// Foam on a sea, for the measures below: each pixel's luminance (linear: the levels undone with the power 2.2
+// the page encodes with) over the water's, the median of its row and of the 8 rows either side of it (the water
+// pales with distance, row by row). For views without the sun's glitter, whose sparkles would count as foam.
+function foamRatio(img, box) {
+  const R = region(img, box), { w, h } = R, ratio = new Float32Array(w * h), rows = new Float32Array(h), lin = (v) => (v / 255) ** 2.2;
+  for (let i = 0; i < ratio.length; i++) ratio[i] = luma(lin(R.r[i]), lin(R.g[i]), lin(R.b[i]));
+  for (let y = 0; y < h; y++) rows[y] = median(ratio.subarray(y * w, (y + 1) * w));
+  for (let y = 0; y < h; y++) {
+    const level = Math.max(median(rows.subarray(Math.max(0, y - 8), Math.min(h, y + 9))), 1e-5);
+    for (let x = 0; x < w; x++) ratio[y * w + x] /= level;
+  }
+  return { R, w, h, ratio };
+}
+// Its pieces: the connected parts (4 neighbours) of the pixels over k times the water. For each, its area (px),
+// how drawn out it is (the long axis of its second moments over the short one) and which way (radians).
+function foamPieces({ w, h, ratio }, k) {
+  const seen = new Uint8Array(w * h), out = [], stack = [];
+  for (let i = 0; i < seen.length; i++) {
+    if (seen[i] || !(ratio[i] > k)) continue;
+    let n = 0, sx = 0, sy = 0, sxx = 0, syy = 0, sxy = 0;
+    seen[i] = 1; stack.push(i);
+    while (stack.length) {
+      const p = stack.pop(), x = p % w, y = (p - x) / w;
+      n++; sx += x; sy += y; sxx += x * x; syy += y * y; sxy += x * y;
+      for (const q of [x > 0 ? p - 1 : -1, x < w - 1 ? p + 1 : -1, y > 0 ? p - w : -1, y < h - 1 ? p + w : -1]) {
+        if (q >= 0 && !seen[q] && ratio[q] > k) { seen[q] = 1; stack.push(q); }
+      }
+    }
+    const cxx = sxx / n - (sx / n) ** 2 + 1 / 12, cyy = syy / n - (sy / n) ** 2 + 1 / 12, cxy = sxy / n - sx * sy / (n * n);
+    const t = (cxx + cyy) / 2, d = Math.sqrt(Math.max((cxx - cyy) ** 2 / 4 + cxy * cxy, 0));
+    out.push({ area: n, long: Math.sqrt((t + d) / Math.max(t - d, 1e-6)), way: 0.5 * Math.atan2(2 * cxy, cxx - cyy) });
+  }
+  return out;
+}
+
+// foamCover: the share of the region, in %, whose luminance is over opt.k (default 2.2) times the water's: the
+// whitecaps' cover as a photograph is read for it (Monahan and O'Muircheartaigh, 1980: 0.98 % at 10 m/s, 1.86 %
+// at 12, 4.1 % at 15).
+export function foamCover(img, { region: box, k = 2.2 } = {}) {
+  const { ratio } = foamRatio(img, box);
+  let n = 0;
+  for (let i = 0; i < ratio.length; i++) if (ratio[i] > k) n++;
+  return 100 * n / ratio.length;
+}
+
+// foamLight: the foam's light over the region, in % of the water's: the mean of the luminance over the water's,
+// less 1, of the pixels over opt.k (default 1.6) times the water (so that the waves' own relief does not count),
+// spread over the whole region. Unlike foamCover it does not depend on how finely the foam is divided: a breaker
+// spread over four pixels at a quarter of its light counts once.
+export function foamLight(img, { region: box, k = 1.6 } = {}) {
+  const { ratio } = foamRatio(img, box);
+  let s = 0;
+  for (let i = 0; i < ratio.length; i++) if (ratio[i] > k) s += ratio[i] - 1;
+  return 100 * s / ratio.length;
+}
+
+// foamBig: the size of the breakers that hold most of the foam: of the white pieces (over opt.k times the water,
+// default 1.6, of opt.min px or more, default 4), the area, in px, that half of the foam lies in pieces larger
+// than (the median weighted by area). Straight down from 0.3 km a pixel is 0.5 m.
+export function foamBig(img, { region: box, k = 1.6, min = 4 } = {}) {
+  const a = foamPieces(foamRatio(img, box), k).map((p) => p.area).filter((v) => v >= min).sort((x, y) => x - y);
+  const total = a.reduce((s, v) => s + v, 0);
+  let run = 0;
+  for (const v of a) { run += v; if (run >= total / 2) return v; }
+  return 0;
+}
+
+// foamWays: how far the white pieces point one way: of the pieces of opt.min px or more (default 12) that are
+// drawn out (long axis over short at least opt.long, default 1.5), the length of the mean of their directions
+// (as unit vectors at twice the angle: a piece has no head and no tail). All one way: 1; every way: near 0.
+// With fewer than 8 such pieces: 0.
+export function foamWays(img, { region: box, k = 1.6, min = 12, long = 1.5 } = {}) {
+  const p = foamPieces(foamRatio(img, box), k).filter((q) => q.area >= min && q.long >= long);
+  if (p.length < 8) return 0;
+  return Math.hypot(mean(p.map((q) => Math.cos(2 * q.way))), mean(p.map((q) => Math.sin(2 * q.way))));
+}
+
+// foamLong: how drawn out the white pieces are: the median of the long axis over the short one, of the pieces of
+// opt.min px or more (default 12).
+export function foamLong(img, { region: box, k = 1.6, min = 12 } = {}) {
+  return median(foamPieces(foamRatio(img, box), k).filter((q) => q.area >= min).map((q) => q.long));
+}
+
+export const MEASURES = { fray, foamCover, foamLight, foamBig, foamWays, foamLong, lumaPct, brightColour, meanColour, cover, coverRise, coverFall, exposureStep, lumaRise, flatPlate, clumping, regularity, spectrumPeak, detailScale, specksCv, speckDensity, grain, verticalWalls, edgeRatio, relief, blobSize, lineDip, columnJump, patchStops, stars, starShape, texture, fringe, rollEven, rollLong };

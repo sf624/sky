@@ -1617,8 +1617,11 @@ precision highp sampler2D;
 // and there, each a noise of mean 0.5 and rms 0.125 (see addSea). R:
 // patches (gusts, cat's paws), 3 to 24 across the map. G: a smoother noise
 // whose lines of 0.5 are the slicks, 2 to 10 across. B: rows along the
-// wind (windrows), 20 to 80 across it. A: the fine streaks of foam, 16 to
-// 96 across the wind, four to eight times as long along it.
+// wind (windrows), 20 to 80 across it. A: for the breakers (see the foam
+// in addSea), the slope down the wind of the longer of layer 0's waves
+// (the first LONG of them: 10 to 28 crests across the map), in units of
+// its rms like the noises. Read at the size of a band of the waves, it
+// lies on that band's crests.
 uniform float uSize;
 uniform int uLayer;
 out vec4 outColor;
@@ -1661,27 +1664,37 @@ float field(vec2 uv, int seed, int M, float k0, float kr, float a, float sd, flo
   return 0.5 + 0.125 * s / sqrt(v);
 }
 
+// Wind waves: N of them, 10 to 64 crests across the map, with the same
+// slope in every octave (a sea in equilibrium). They run within some 70
+// degrees of the wind, short-crested; the long ones keep closer to it.
+// Wave i: the way it runs (way), times the cosine of its phase at uv.
+const int N = 96, LONG = 53;
+vec2 wave(int i, vec2 uv, out vec2 way) {
+  vec3 r = rnd(i), q = rnd(i + 5000);
+  float f = (float(i) + r.x) / float(N);
+  float a = WIND + mix(1.1, 1.6, f) * (r.y + r.z - 1.0);
+  vec2 m = round(10.0 * pow(6.4, f) * vec2(cos(a), sin(a)));
+  way = normalize(m);
+  return way * cos(TAU * (dot(m, uv) + q.x));
+}
+
 void main() {
-  vec2 uv = gl_FragCoord.xy / uSize;
+  vec2 uv = gl_FragCoord.xy / uSize, way;
   if (uLayer == 1) {
+    // (The breakers' slope: less the waves' slope along the wind, so that it is high on the front of a crest.)
+    vec2 down = vec2(cos(WIND), sin(WIND)), b = vec2(0.0);
+    for (int i = 0; i < LONG; i++) {
+      float c = dot(wave(i, uv, way), down), w = dot(way, down);
+      b += vec2(-c, 0.5 * w * w);
+    }
     outColor = vec4(field(uv, 20000, 48, 3.0, 8.0, 0.0, 3.14159, 0.5),
                     field(uv, 21000, 40, 2.0, 5.0, WIND + 0.25 * TAU, 1.2, 0.7),
                     field(uv, 22000, 40, 20.0, 4.0, WIND + 0.25 * TAU, 0.35, 0.3),
-                    field(uv, 23000, 48, 16.0, 6.0, WIND + 0.25 * TAU, 0.3, 0.5));
+                    0.5 + 0.125 * b.x / sqrt(b.y));
     return;
   }
-  // Wind waves: 10 to 64 crests across the map, with the same slope in
-  // every octave (a sea in equilibrium). They run within some 70 degrees
-  // of the wind, short-crested; the long ones keep closer to it.
-  const int N = 96;
   vec2 s = vec2(0.0);
-  for (int i = 0; i < N; i++) {
-    vec3 r = rnd(i), q = rnd(i + 5000);
-    float f = (float(i) + r.x) / float(N);
-    float a = WIND + mix(1.1, 1.6, f) * (r.y + r.z - 1.0);
-    vec2 m = round(10.0 * pow(6.4, f) * vec2(cos(a), sin(a)));
-    s += normalize(m) * cos(TAU * (dot(m, uv) + q.x));
-  }
+  for (int i = 0; i < N; i++) s += wave(i, uv, way);
   s *= sqrt(2.0 / float(N));
   // Streaks: 6 to 40 across the wind, and about twice as long along it.
   const int M = 40;
@@ -4853,6 +4866,35 @@ float sparkle(vec2 x, vec2 zh, float s2r, vec2 fa, vec2 fc) {
   return mix(s, c, count);
 }
 
+// Foam (see addSea). The slope that breaks a crest is that of the middle
+// band's longer waves (A of layer 1 of the wave map; given BODY of a
+// band's variance), with CAP of the longest band's and of the shortest
+// one's (CAP_VAR: the variance of the three, in units of one band's).
+// FRESH, AGED: of the whitecaps' cover, the share that is breaking now, and
+// the share that carries aged foam; aged foam is read WIDE of the middle
+// band's tile wide, with LONG0 of the long band's slope. FOAM: what thick
+// fresh foam, the lace of aged foam and the plume of bubbles under it send
+// back of the light (Whitlock et al., 1982: fresh foam some 0.5 to 0.6;
+// their sum over the cover is about a quarter of it, near Koepke's 0.22,
+// 1984). PLUME: the plume's colour, white light that has gone some 3 m
+// through clear water (the absorption of Pope and Fry, 1997): pale
+// blue-green.
+const float BODY = 0.36, WIDE = 8.0 / 512.0, LONG0 = 0.3;
+const vec2 CAP = vec2(0.25, 0.3);
+const float CAP_VAR = BODY + 0.25 * 0.25 + 0.3 * 0.3;
+const float FRESH = 0.3, AGED = 0.35;
+const vec3 FOAM = vec3(0.5, 0.18, 0.08);
+const vec4 PLUME[3] = vec4[3](
+  vec4(0.98, 0.98, 0.97, 0.96), vec4(0.93, 0.88, 0.84, 0.76), vec4(0.48, 0.42, 0.33, 0.25));
+// The share of a normal variable that lies over t standard deviations (in
+// the logistic form of Page, 1977: within 1.4e-4), and the t that a share
+// p lies over (that form, solved for t: a cubic with one root).
+float tail(float t) { return 1.0 / (1.0 + exp(clamp(1.5976 * t * (1.0 + 0.04417 * t * t), -30.0, 30.0))); }
+float tailAt(float p) {
+  float r = 0.5 * log(1.0 / p - 1.0) / 0.035283;     // t^3 + t / 0.04417 = r
+  return 5.494 * sinh(asinh(r / 41.46) / 3.0);
+}
+
 // The few waves in a footprint. A footprint far wider than a wave holds
 // many of them and shows their mean: the slopes it averages away only widen
 // the glitter (hidden, in addSea). A footprint about as wide as the waves
@@ -4956,7 +4998,17 @@ void addSea(vec3 pg, vec3 d, float t, vec3 od, float betaM, float extM, float vi
   float share = min(0.0075 / s2, 0.2) * s2;
   float rep = max(round(WEATHER_KM / (0.0096 * uWind * uWind)), 1.0) / WEATHER_KM;
   vec2 slope = vec2(0.0);
-  float hidden = 0.0, crest = 0.0;
+  float hidden = 0.0, rep1 = 6.0 * rep;
+  // For the breakers (see the foam): x, the slope down the wind of the long
+  // band and of the short one, weighed (CAP); y, what the footprint hides of
+  // the breakers' slope: of those two, and of the middle band's longer
+  // waves (BODY: it hides them once it has hidden the shorter ones: none
+  // of them while it hides under 0.45 of the band, all from 0.9, measured
+  // on the map); z, how far the middle band has faded into its mean; w, of
+  // y, the share of the few waves in the footprint (as few). long0: the
+  // long band's slope down the wind, and what the footprint hides of it.
+  vec4 steep = vec4(0.0);
+  vec2 long0 = vec2(0.0);
   // few: of what the footprint averages away, the share of one wave among
   // those it holds (footprintTilt): GRAIN_FEW of it while the footprint is
   // no longer and no wider than the longest waves of a band (the waves just
@@ -4978,8 +5030,11 @@ void addSea(vec3 pg, vec3 d, float t, vec3 od, float betaM, float extM, float vi
     float h = max(8.0 * w.b - dot(s, s), 0.0);
     slope += s;
     hidden += h;
-    few += h * GRAIN_FEW * min(0.1 / (rep * along), 1.0) * min(0.1 / (rep * across), 1.0);   // the longest: a tenth of the tile
-    if (i > 0) crest += dot(s, WIND);                // the short waves, down the wind
+    float one = GRAIN_FEW * min(0.1 / (rep * along), 1.0) * min(0.1 / (rep * across), 1.0);   // the longest: a tenth of the tile
+    few += h * one;
+    float cap = i == 0 ? CAP.x : i == 2 ? CAP.y : 0.0, hc = i == 1 ? BODY * clamp((h - 0.45) / 0.45, 0.0, 1.0) : cap * cap * h;
+    steep += vec4(-cap * dot(s, WIND), hc, i == 1 ? far : 0.0, hc * one);
+    if (i == 0) long0 = vec2(-dot(s, WIND), h);
     rep *= 6.0;
   }
   slope *= sqrt(share);
@@ -5018,98 +5073,72 @@ void addSea(vec3 pg, vec3 d, float t, vec3 od, float betaM, float extM, float vi
   // footprint is long: seen aslant they are streaks along the horizon, a
   // pixel high, as the crests one behind the other are.
   few = min(few, 0.22 * cv * cv);
-  vec2 tilt = sqrt(0.5 * few) * footprintTilt(x, GRAIN_CELL * along);
+  vec2 grain = footprintTilt(x, GRAIN_CELL * along), tilt = sqrt(0.5 * few) * grain;
   float s2g = s2r - few;
 
-  // Whitecaps cover 2.95e-6 U^3.52 of the sea (Monahan and O'Muircheartaigh,
-  // 1980); two fifths of that is thick, white foam. It lies in separate
-  // breakers: a cell of a grid (0.3 of the longest wave) holds one at
-  // most, somewhere, of some size (many small, a few large), longer along
-  // the crest; more of them in the streaks of the wind. From close, count
-  // what the footprint covers of the breakers around (seen sharp, a
-  // breaker has an edge, ragged with the short waves); from far, take the
-  // mean.
-  // Behind each breaker (up the wind: the crest runs on and leaves it)
-  // lies a trail of older foam: thinner (TRAIL of the thick foam's light),
-  // torn into lace along the wind that thins out as it ages (A and R of
-  // layer 1, a cell to the map, read in the breaker's own place). It is
-  // some 3 to 9 crests long, longer in a strong wind, and widens as it
-  // goes; fresher foam, nearer the crest, is the brighter. Before, a
-  // breaker was a white blob on dark water. From far, its mean: 0.055 of
-  // the crest's per crest of length.
-  float white = 0.4 * 2.95e-6 * pow(wind, 3.52);
-  float cells = max(round(WEATHER_KM / (2.7e-4 * uWind * uWind)), 1.0);
-  float cell = WEATHER_KM / cells;
-  const float TRAIL = 0.45;
-  float trailLen = mix(3.0, 9.0, smoothstep(5.0, 14.0, wind));
-  float foam = white * (1.0 + 0.055 * trailLen);
-  if (white > 1e-5 && along < 1.5 * cell) {
-    const float SB = 0.07;                           // size of a breaker, in cells
-    float chance = white / (2.0 * PI * SB * SB * 1.2) * exp(3.5 * (streak - 0.5) - 0.245);
-    vec2 g = x / cell, g0 = floor(g);
-    // The footprint as a Gaussian (covariance aa, ac, cc), in cells.
-    vec2 ha = 0.5 * fa / cell, hc = 0.5 * fc / cell;
-    vec3 cov = vec3(ha.x * ha.x + hc.x * hc.x, ha.x * ha.y + hc.x * hc.y, ha.y * ha.y + hc.y * hc.y);
-    // A breaker of unit size: 1.5 SB along the crest, SB / 1.5 down the wind.
-    vec3 one = SB * SB * (2.25 * vec3(WIND.y * WIND.y, -WIND.x * WIND.y, WIND.x * WIND.x)
-                        + 0.444 * vec3(WIND.x * WIND.x, WIND.x * WIND.y, WIND.y * WIND.y));
-    // The footprint's spread down the wind and across it (variances, in cells).
-    vec2 wx = vec2(-WIND.y, WIND.x);
-    float fu2 = dot(WIND, vec2(cov.x * WIND.x + cov.y * WIND.y, cov.y * WIND.x + cov.z * WIND.y));
-    float fw2 = dot(wx, vec2(cov.x * wx.x + cov.y * wx.y, cov.y * wx.x + cov.z * wx.y));
-    // How much of the streaks the footprint keeps (finest some 0.02 cell apart).
-    float torn = 1.0 - smoothstep(0.006, 0.03, sqrt(fw2));
-    float sum = 0.0;
-    for (int j = -1; j <= 1; j++) {
-      for (int i = -1; i <= 1; i++) {
-        vec2 id = g0 + vec2(i, j);
-        float r = hash(floor(mod(id, cells) + 0.5) + 0.37);       // under the chance: a breaker; also its size and place
-        if (r < chance) {
-          float size = fract(1731.7 * r);
-          size = 0.5 * exp(1.6 * size * size);
-          vec2 e = id + fract(vec2(4217.3, 9127.1) * r) - g;
-          vec3 v = cov + size * size * one;
-          float det = v.x * v.z - v.y * v.y;
-          float sharp = size * size * SB * SB / sqrt(det);
-          float b = sharp * exp(-0.5 * (v.z * e.x * e.x - 2.0 * v.y * e.x * e.y + v.x * e.y * e.y) / det);
-          float edge = mix(0.3, 0.06, smoothstep(0.3, 0.9, sharp));
-          // The trail: tt 0 at the crest's middle, 1 at its length, up the wind.
-          // Its foam is lace: where the marbled noise is over a threshold
-          // that rises as the trail fades (cover), so that it thins out into
-          // separate streaks, at one light (TRAIL) with the water between.
-          // Seen wider than the streaks, their share over the footprint.
-          float lt = min(trailLen * SB * size, 0.9);
-          float tt = dot(e, WIND) / lt, w = dot(e, wx);
-          float wc = 1.5 * SB * size * (1.0 + 0.5 * max(tt, 0.0));
-          float sw2 = wc * wc + fw2, su = sqrt(fu2) / lt;
-          float along0 = exp(-2.0 * max(tt, 0.0)) * smoothstep(-0.05 - su, 0.1 + su, tt);
-          float cover = along0 * exp(-0.5 * w * w / (wc * wc));
-          float wide = along0 * wc / sqrt(sw2) * exp(-0.5 * w * w / sw2);
-          // Streaks along the wind (A) broken by patches (R) drawn out along
-          // it too: marbled, not combed. They also tear the crest's edge and
-          // shade its foam (some 0.75 to 1 of its light where seen sharp).
-          float a = 0.5;
-          if (max(cover, wide) > 0.02 || b > 0.02) {
-            vec2 q = fract(vec2(31.7, 57.3) * r) - e;
-            vec2 q2 = 2.0 * (q - 0.5 * dot(q, WIND) * WIND), fa2 = 2.0 * (fa - 0.5 * dot(fa, WIND) * WIND) / cell, fc2 = 2.0 * (fc - 0.5 * dot(fc, WIND) * WIND) / cell;
-            a = 0.5 + (0.6 * textureGrad(uWaves, vec3(q, 1.0), fa / cell, fc / cell).a
-                     + 0.6 * textureGrad(uWaves, vec3(q2, 1.0), fa2, fc2).r - 0.6) / 0.849;
-          }
-          float tex = mix(0.5, a, torn);
-          sum += mix(b, smoothstep(0.37 - edge, 0.37 + edge, b * exp(0.7 * crest + 1.6 * (tex - 0.5))) * (1.0 + 0.6 * (tex - 0.5)),
-                     smoothstep(0.3, 0.7, sharp));
-          if (max(cover, wide) > 0.02) {
-            // Fresher foam, nearer the crest, is the brighter.
-            float lace = smoothstep(0.72 - 0.35 * cover - 0.03, 0.72 - 0.35 * cover + 0.03, a) * smoothstep(0.02, 0.2, cover);
-            float share = smoothstep(-2.0, 2.0, (0.35 * wide - 0.22) / 0.125) * smoothstep(0.02, 0.2, wide);
-            sum += TRAIL * mix(share * (0.35 + 0.65 * wide), lace * (0.35 + 0.65 * cover), torn);
-          }
-        }
-      }
+  // Whitecaps: foam where the waves drawn break, and where they broke.
+  // Fresh foam is white (FOAM.x of the light): where the slope of the
+  // waves down the wind is over a threshold, on the steep front of a crest.
+  // The slope is that of the middle band's longer waves (A of layer 1 of
+  // the map, read where the band is read: without the band's shortest
+  // waves, whose crests alone would break the foam into specks), with CAP
+  // of the long band's and of the short one's (steep): waves of some metres
+  // break, more of them on the front of a long wave, and the short ones
+  // fray the edge. So a breaker is a ragged piece of the crest it lies on,
+  // from a speck to some metres, and stands where the waves of the picture
+  // stand. The threshold is the one that a share FRESH of Monahan and
+  // O'Muircheartaigh's cover (1980: 2.95e-6 U^3.52) of a normal field
+  // passes; a footprint that hides waves shows the share of it that is
+  // over the threshold (from the mean and the variance hidden in it), and
+  // far off that is the cover itself: one expression from a crest seen
+  // sharp to the mean of the sea. A footprint that holds a few of the
+  // waves it hides shows those few, as the glitter does (footprintTilt):
+  // their share of the hidden variance moves the footprint's slope by a
+  // number drawn for the place, so that foam too small to show stays
+  // separate specks, some pixels white and most none, not a pale wash.
+  // Aged foam lies where crests broke of late: the share of the water
+  // around (the middle band read WIDE of its tile wide, 8 texels, and up
+  // to 20 along the wind in a strong wind, a little down the wind: the
+  // crest has run on; with LONG0 of the long band's slope) that is over a lower threshold, AGED of the cover on average
+  // (dens). A patch has no sharp edge, and some lie where no crest breaks
+  // now. Of it, a lace of thin foam (FOAM.y) as dense as that share: where
+  // a noise (R of layer 1, in a frame along the wind, drawn out along it
+  // the more the wind blows: marbled in a breeze, streaks at a gale) is
+  // over the threshold that such a share passes; and under it the bubbles
+  // the breaker left in the water, a smooth pale blue-green (FOAM.z times
+  // PLUME). Before, a breaker was a white blob of
+  // a size and place drawn by lot in a cell of a grid, the same comet
+  // everywhere: a head with a combed trail up the wind.
+  float white = min(2.95e-6 * pow(wind, 3.52), 1.0);
+  vec2 foam = vec2(0.0);                             // white light, and the plume's
+  if (white > 1e-6) {
+    const float DOWN = 0.761;                        // of a band's slopes, the share down the wind
+    float z = steep.x, lim = sqrt(DOWN * CAP_VAR);
+    if (steep.z < 1.0) z += sqrt(DOWN * BODY) * (1.0 - steep.z) * (8.0 * textureGrad(uWaves, vec3(x * rep1 + 0.37, 1.0), fa * rep1, fc * rep1).a - 4.0);
+    float fresh = tail((lim * tailAt(FRESH * white) - z - sqrt(DOWN * steep.w) * grain.y) / max(sqrt(DOWN * (steep.y - steep.w)), 0.08));
+    vec4 wb = vec4(0.5, 0.5, 0.125, 0.0);
+    if (steep.z < 1.0) {
+      vec2 wx = vec2(-WIND.y, WIND.x), wa = vec2(WIDE * mix(1.0, 2.5, smoothstep(8.0, 18.0, wind)), WIDE);
+      vec2 fu = vec2(dot(fa, WIND), dot(fc, WIND)) * rep1, fw = vec2(dot(fa, wx), dot(fc, wx)) * rep1;
+      wb = mix(textureGrad(uWaves, vec3(x * rep1 + 0.37 + 0.4 * wa.x * WIND, 0.0), WIND * sqrt(wa.x * wa.x + dot(fu, fu)), wx * sqrt(wa.y * wa.y + dot(fw, fw))), wb, steep.z);
     }
-    foam = mix(min(max(chance, 1.0) * sum, 1.0), foam, smoothstep(0.6, 1.5, along / cell));
+    vec2 sb = 8.0 * wb.rg - 4.0;
+    float dens = tail((sqrt(DOWN * (1.0 + LONG0 * LONG0)) * tailAt(AGED * white) - LONG0 * long0.x + dot(sb, WIND))
+                      / max(sqrt(DOWN * (LONG0 * LONG0 * long0.y + max(8.0 * wb.b - dot(sb, sb), 0.0))), 0.08));
+    float lace = dens;
+    if (steep.z < 1.0 && dens > 1e-3) {
+      // The noise in a frame along the wind (a whole number of tiles along
+      // it and across it in the weather map: it repeats), some U^2 / 8 m
+      // wide; keep: the share of its variance that the footprint keeps.
+      float kc = max(round(WEATHER_KM / (2.7e-4 * uWind * uWind)), 1.0), ka = max(round(kc / mix(1.0, 3.0, smoothstep(10.0, 20.0, uWind))), 1.0);
+      vec2 ja = vec2(ka * (2.0 * fa.x + fa.y), kc * (2.0 * fa.y - fa.x)) / WEATHER_KM, jc = vec2(ka * (2.0 * fc.x + fc.y), kc * (2.0 * fc.y - fc.x)) / WEATHER_KM;
+      float wl = max(length(ja), length(jc)), ws = max(min(length(ja), length(jc)), wl / 8.0);
+      float keep = inversesqrt((1.0 + 453.0 * wl * wl) * (1.0 + 453.0 * ws * ws));
+      float nl = textureGrad(uWaves, vec3(vec2(ka * (2.0 * x.x + x.y), kc * (2.0 * x.y - x.x)) / WEATHER_KM, 1.0), ja, jc).r;
+      lace = tail((tailAt(clamp(dens, 1e-4, 0.9999)) - 8.5 * (nl - 0.5)) / max(sqrt(1.0 - keep), 0.15));
+    }
+    foam = vec2(FOAM.x * fresh + FOAM.y * lace * (1.0 - fresh), FOAM.z * dens * (1.0 - fresh));
   }
-  foam *= 0.5;                                       // the albedo of thick foam
 
   vec4 T[3], lit[3];
   for (int k = 0; k < 3; k++) {
@@ -5140,7 +5169,7 @@ void addSea(vec3 pg, vec3 d, float t, vec3 od, float betaM, float extM, float vi
       lit[k] = uLightI * exp(-(uBR[k] * ol.x + extM * uMA[k] * ol.y + uBO[k] * ol.z));
       vec4 g = T[k] * lit[k] * direct * glint;
       G[k] += g;
-      L[k] += g + T[k] * lit[k] * soft * c / PI * (SEA[k] + foam);
+      L[k] += g + T[k] * lit[k] * soft * c / PI * (SEA[k] + foam.x + foam.y * PLUME[k]);
     }
   }
   // The sky, mirrored by the tilted footprint. Rough water mirrors less at
@@ -5252,7 +5281,7 @@ void addSea(vec3 pg, vec3 d, float t, vec3 od, float betaM, float extM, float vi
   // Under a cloud less light comes down to the water, of any kind.
   for (int k = 0; k < 3; k++) {
     vec4 sky = uSunI * msS[k] + uMoonI * msM[k];
-    L[k] += T[k] * (Fm * mix(mir[k], S[k], seen) + down.y * 1.6 * (SEA[k] + foam) * sky);
+    L[k] += T[k] * (Fm * mix(mir[k], S[k], seen) + down.y * 1.6 * (SEA[k] + foam.x + foam.y * PLUME[k]) * sky);
   }
 }
 

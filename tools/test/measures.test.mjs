@@ -263,3 +263,47 @@ test('fray: a patch with a smooth outline scores about 1, one frayed into filame
   // No bright form at all: no outline, 0.
   assert.equal(M.fray(pic(W, H, () => 100)), 0);
 });
+
+// A sea for the foam measures: dark blue water (lighter towards the top, as with distance) and ellipses of foam.
+// Each piece: [x, y, half-length, half-width, angle in degrees, level or [r, g, b]].
+function sea(pieces, w = 320, h = 200) {
+  return pic(w, h, (x, y) => {
+    for (const [px, py, a, b, deg, v] of pieces) {
+      const t = deg * Math.PI / 180, u = (x - px) * Math.cos(t) + (y - py) * Math.sin(t), q = -(x - px) * Math.sin(t) + (y - py) * Math.cos(t);
+      if ((u / a) ** 2 + (q / b) ** 2 < 1) return v;
+    }
+    return [20, 40 + (h - y) / 10, 110];
+  });
+}
+const grid = (f) => { const out = []; for (let j = 0; j < 4; j++) for (let i = 0; i < 6; i++) out.push(f(30 + 52 * i, 25 + 48 * j, j * 6 + i)); return out; };
+
+test('foamCover: the share of the picture over 2.2 times the water, in %', () => {
+  const img = sea(grid((x, y) => [x, y, 6, 6, 0, 250]));
+  const want = 100 * 24 * Math.PI * 36 / (320 * 200);
+  assert.ok(Math.abs(M.foamCover(img) - want) < 0.3, `${M.foamCover(img)} against ${want}`);
+  assert.equal(M.foamCover(sea([])), 0);
+});
+
+test('foamBig, foamLight: the size of the pieces that hold half the foam, and the foam\'s light over the water\'s', () => {
+  const equal = sea(grid((x, y) => [x, y, 6, 6, 0, 250]));
+  const mixed = sea(grid((x, y, i) => [x, y, i % 8 === 0 ? 16 : 2, i % 8 === 0 ? 12 : 2, 0, 250]));
+  assert.ok(Math.abs(M.foamBig(equal) - Math.PI * 36) < 8, `equal ${M.foamBig(equal)}`);
+  assert.ok(Math.abs(M.foamBig(mixed) - Math.PI * 16 * 12) < 30, `mixed ${M.foamBig(mixed)}`);   // the three large ones hold most of it
+  assert.equal(M.foamBig(sea([])), 0);
+  // The same foam spread over four times the pixels at a quarter of its light over the water: the same light, more cover.
+  const lin = (v) => (v / 255) ** 2.2, water = 0.2126 * lin(20) + 0.7152 * lin(50) + 0.0722 * lin(110);
+  const thin = sea(grid((x, y) => [x, y, 12, 12, 0, [20, 50, 110].map((v) => 255 * (lin(v) + 0.25 * (lin(250) - water)) ** (1 / 2.2))]));
+  assert.ok(Math.abs(M.foamLight(thin) / M.foamLight(equal) - 1) < 0.15, `${M.foamLight(thin)} against ${M.foamLight(equal)}`);
+  assert.ok(M.foamCover(thin) > 3 * M.foamCover(equal));
+});
+
+test('foamWays, foamLong: pieces drawn out one way score 1, every way near 0', () => {
+  const one = sea(grid((x, y) => [x, y, 15, 5, 20, 250]));
+  const every = sea(grid((x, y, i) => [x, y, 15, 5, i * 37, 250]));
+  const round = sea(grid((x, y) => [x, y, 7, 7, 0, 250]));
+  assert.ok(M.foamWays(one) > 0.95, `one ${M.foamWays(one)}`);
+  assert.ok(M.foamWays(every) < 0.3, `every ${M.foamWays(every)}`);
+  assert.equal(M.foamWays(round), 0);                // none drawn out: nothing to agree
+  assert.ok(Math.abs(M.foamLong(one) - 3) < 0.3, `long ${M.foamLong(one)}`);
+  assert.ok(M.foamLong(round) < 1.15, `round ${M.foamLong(round)}`);
+});
