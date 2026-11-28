@@ -2847,7 +2847,7 @@
    ],
    "bad": "ea13a3e",
    "fixed": null,
-   "note": "Looking 30 degrees down, away from the sun, 12 m/s. The white pieces' long axis over their short one (median): 4.18 as comets on main ea13a3e, 2.40 as pieces of the crests they lie on (photographs 1.8 to 2.0). foamLight keeps the cover: the foam's light over the water's, 34.9 % on main and 31.5 % now."
+   "note": "Looking 30 degrees down, away from the sun, 12 m/s. The white pieces' long axis over their short one (median): 4.18 as comets on main ea13a3e, 2.47 as pieces of the crests they lie on (photographs 1.8 to 2.0). foamLight keeps the cover: the foam's light over the water's, 34.9 % on main and 32.0 % now."
   },
   {
    "name": "sea-whitecaps-comets-15ms-0.3km",
@@ -2868,7 +2868,7 @@
    ],
    "bad": "ea13a3e",
    "fixed": null,
-   "note": "15 m/s, 20 degrees down: 5.15 on main ea13a3e, 3.03 now (seen so aslant, every piece is drawn out along the horizon)."
+   "note": "15 m/s, 20 degrees down: 5.15 on main ea13a3e, 3.13 now (seen so aslant, every piece is drawn out along the horizon)."
   },
   {
    "name": "sea-whitecaps-size-0.3km-down",
@@ -2889,7 +2889,7 @@
    ],
    "bad": "ea13a3e",
    "fixed": null,
-   "note": "Straight down a pixel is 0.5 m (the upper part of the picture: the lower holds the glitter's edge). Half of the foam lay in pieces larger than 1026 px (18 m across) on main ea13a3e; 125 px (6 m) now. A photograph from an aircraft, its scale estimated within a factor of 2: 3 m."
+   "note": "Straight down a pixel is 0.5 m (the upper part of the picture: the lower holds the glitter's edge). Half of the foam lay in pieces larger than 1026 px (18 m across) on main ea13a3e; 126 px (6 m) now. A photograph from an aircraft, its scale estimated within a factor of 2: 3 m."
   },
   {
    "name": "sea-whitecaps-one-way-0.3km-down",
@@ -2920,7 +2920,7 @@
    ],
    "bad": "ea13a3e",
    "fixed": null,
-   "note": "Straight down at 15 m/s: 1228 px and long axes that agree by 0.69 on main ea13a3e; 255 px and 0.35 now (photographs, seen aslant: 0.1 to 0.55)."
+   "note": "Straight down at 15 m/s: 1228 px and long axes that agree by 0.69 on main ea13a3e; 468 px and 0.37 now (photographs, seen aslant: 0.1 to 0.55)."
   },
   {
    "name": "sea-whitecaps-dots-4km",
@@ -2941,7 +2941,51 @@
    ],
    "bad": "ea13a3e",
    "fixed": null,
-   "note": "From 4 km at 12 m/s: 2.90 % of the pixels over 2.2 times the water on main ea13a3e (Monahan and O'Muircheartaigh: 1.86 %), 0.82 % now, as fainter specks; the mean light of the sea there is the same within 3 %."
+   "note": "From 4 km at 12 m/s: 2.90 % of the pixels over 2.2 times the water on main ea13a3e (Monahan and O'Muircheartaigh: 1.86 %), 0.34 % now, as fainter specks; the mean light of the sea there is the same within 3 %."
+  },
+  {
+   "name": "sea-whitecaps-repeat-0.3km-down",
+   "q": "date=172&lat=35&lon=135&weather=clear&time=7&wind=12&alt=0.3&yaw=90&pitch=-90",
+   "reported": "2026-11-29 (found while curing item 3 of #11's audit)",
+   "wrong": "the breakers stood again one tile of the middle band's wave map on (231 m at 12 m/s): the same pieces in a lattice",
+   "measures": [
+    {
+     "measure": "foamRepeat",
+     "region": [
+      0,
+      0,
+      1,
+      0.42
+     ],
+     "shift": 461,
+     "max": 0.14
+    }
+   ],
+   "bad": "ab0066a",
+   "fixed": null,
+   "note": "Straight down, a pixel 0.5 m: the tile is 461 px along the rows. The foam's correlation with itself one tile on: 0.28 with the breakers' slope from the map alone (ab0066a, the first state of the pull request), 0.05 with a noise of another tile in it; -0.03 on main ea13a3e, whose breakers were drawn by lot."
+  },
+  {
+   "name": "sea-whitecaps-repeat-8ms-0.3km-down",
+   "q": "date=172&lat=35&lon=135&weather=clear&time=7&wind=8&alt=0.3&yaw=90&pitch=-90",
+   "reported": "2026-11-29 (found while curing item 3 of #11's audit)",
+   "wrong": "the same at 8 m/s, where the tile is 102 m",
+   "measures": [
+    {
+     "measure": "foamRepeat",
+     "region": [
+      0,
+      0,
+      1,
+      0.42
+     ],
+     "shift": 204,
+     "max": 0.14
+    }
+   ],
+   "bad": "ab0066a",
+   "fixed": null,
+   "note": "The tile is 204 px: 0.22 at ab0066a, 0.06 now."
   }
  ]
 }
