@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <!-- The Pages workflow replaces "dev" with the commit (and the pull request) it publishes: shown by ?debug=1. -->
-<meta name="build" content="0632be4 PR #167">
+<meta name="build" content="062148e PR #167">
 <title>Sky — レイリー散乱の空</title>
 <style>
   :root {
@@ -2222,6 +2222,12 @@ bool onceOn = false;
 // the caller sets it for each light).
 float airDeck = 0.0;
 //]
+// The light that the low clouds send back up on the air over them, from all
+// sides below, per unit of the light on them (see its definition, after
+// throughDeck). LOW_TOPS: the height its tops stand at (km; TOPS_KM in the
+// JS), LOW_DEPTH the optical depth of a deck (20 to 31 on the page).
+const float LOW_TOPS = 2.0, LOW_DEPTH = 25.0;
+float lowBack(float h, float mus);
 // Light from one source (sun or moon) scattered towards the eye at p:
 // scattered once (times `direct`: less in the shadow of a cloud), plus what
 // was already scattered (the table).
@@ -2255,6 +2261,16 @@ void addLight(vec3 p, float r, float h, vec3 od, vec4 dens, float scM, float ext
                           mix(q.zzzz, q.wwww, vec4(0.25, 0.5, 0.75, 1.0)));
   bool lit = raySphere(p, dir, RG).y < 0.0;          // not behind the planet
   vec3 odl = lit ? od + depthToTop(p, dir) : vec3(0.0);
+  // The low clouds under the place light its air from below (lowBack): by
+  // the light that reaches their tops there, which is the light at the
+  // place less what the air between the two heights takes of it on the
+  // light's way (the air's own depth alone, in a level layer: below, by a
+  // curve that follows the exponential to within a tenth up to a depth of
+  // 1, and is not read again from the depths' table: that read and the
+  // exponential made the frame inside the cirrus a sixth longer on
+  // Direct3D 11).
+  float back = lit ? lowBack(h, mus) : 0.0;
+  float under = max(exp(-LOW_TOPS / HR) - exp(-h / HR), 0.0) * HR / max(mus, 0.05);
   for (int k = 0; k < 3; k++) {
     vec4 sc = uBR[k] * dens.x, sm = scM * uMA[k];
     vec4 a = Tv[k] * ((sc * (1.0 + shape[k]) + sm) * ms[k] + sm * MIE_LEAN * max(ch * lh[k] + cv * lv[k], 0.0)) * sky;
@@ -2264,9 +2280,12 @@ void addLight(vec3 p, float r, float h, vec3 od, vec4 dens, float scM, float ext
       vec4 once = direct * tl * (sc * phase.x + sm * mix(phase.z, phase.y, dens.w));
       a += once + airDeck * tl * (sc + sm);
 //| without
-      vec4 once = direct * exp(-(uBR[k] * odl.x + extM * uMA[k] * odl.y + uBO[k] * odl.z)) * (sc * phase.x + sm * mix(phase.z, phase.y, dens.w));
+      vec4 tl = exp(-(uBR[k] * odl.x + extM * uMA[k] * odl.y + uBO[k] * odl.z));
+      vec4 once = direct * tl * (sc * phase.x + sm * mix(phase.z, phase.y, dens.w));
       a += once;
 //]
+      vec4 x = uBR[k] * under;
+      a += back * tl / (1.0 + x + 0.5 * x * x) * (sc + sm);
 #ifdef AIR_LUT
       if (onceOn) lightOnce[k] += gain * once;
 #endif
@@ -2608,8 +2627,9 @@ const float WIDE_DOWN = 0.05;   // ...for a view that looks down on the place by
 // billows' width in km); a face takes at most about RELIEF.y + 1 times a
 // level top's light (the ratio eases to it); RELIEF.z is added to both
 // depths, so that a place in the faintest fringe is level.
-const vec3 RELIEF = vec3(8.0, 4.0, 0.5);
+const vec3 RELIEF = vec3(6.0, 4.0, 0.5);
 const float RISE = 5.0;   // RELIEF.y + 1: the most the eased ratio takes (what the first stage's 9 bits hold)
+const float RISE_MEAN = 1.15;   // ...and its mean over a deck's top (1.1 to 1.3 in the Monte Carlo, 1.0 to 1.2 on the page from cruise), taken out
 // Its fine relief is the fit's own, against what the fit gives a level top;
 // SLAB_SIGMA is the extinction (per km) that stands for the cloud about a
 // place on a level top.
@@ -3978,6 +3998,26 @@ vec2 throughDeck(float mu0, float tDown, float cv, float r) {
   return vec2(BELOW * mu0 * slabThrough(mu0, tDown) * esc / PI, 1.06 * tDown * esc);
 }
 
+// The light that the low clouds send back up lights the air over them
+// (addLight): what a deck does not let through (slabThrough, for a deck's
+// depth, LOW_DEPTH) of the light on its level top, the light's cosine mus
+// times that, less the 7 % the sea would send back (which the table of the
+// air's light holds: ALBEDO in the JS); from all sides below as an even
+// radiance (the flux over pi), of which the air scatters a hemisphere
+// towards the eye at 1 / 4 pi per steradian: over 2 pi. By the clouds'
+// mean, as their shadow on the air under them (smoothstep(0.4, 1, cloud)),
+// and from their base up to their tops. Without it the sky over a deck was
+// the sky over the dark sea: from 11 km with the sun at 55 degrees a Monte
+// Carlo of the air (tools/ref) has the sky over a ground that sends back
+// 0.75 at 1.7 to 2.3 times the sky over the sea, from 20 degrees up down to
+// the horizon; and the tops, lit by that sky too, were a warmer white than
+// the light of sun and sky on a white surface there (issue #164).
+float lowBack(float h, float mus) {
+  float over = smoothstep(0.4, 1.0, uCloud) * smoothstep(CB, LOW_TOPS, h);
+  if (over <= 0.0 || mus <= 0.0) return 0.0;
+  return over * mus * (1.0 - slabThrough(mus, 1.0 / (1.0 + COLUMN * LOW_DEPTH)) - 0.07) / (2.0 * PI);
+}
+
 // What of the sky's light comes through cloud of optical depth tau to a
 // point in it, as two streams let light through a slab.
 float skyThrough(float tau) {
@@ -4493,7 +4533,7 @@ void clouds(vec3 o, vec3 d, float ta, float tb, float jitter,
       // (The relief of a wide top: the heights over the place of the light's steps 3 to 6, each moved aside by its
       // stray, and the two depths, see below.)
       vec4 zs = vec4(0.0);
-      float sunA = 0.0, level = 0.0, sr = 0.0, dr = step;
+      float sunA = 0.0, level = 0.0, sr = 0.0, dr = step, zUp = 0.0, zClear = 1e9;
       // (To bounds the compiler cannot know, as the long marches: unrolled, the field's code stood 26 times here,
       // and every line added to it made the scene's programs that much longer to compile.)
       for (int n = 0; n < LONG_N(LIGHT_STEPS); n++) {
@@ -4537,7 +4577,15 @@ void clouds(vec3 o, vec3 d, float ta, float tb, float jitter,
           if (n == 28) { sr = 0.0; dr = step; }
           l = max(lod, kl - 1.0);
           float along = sr + 0.5 * dr;
-          x = n < 28 ? ps + uLight * along + jit : ps + upL * (n < 31 ? sunUp * along + dot(jit, upL) : zs[max(n - 31, 0)]);
+          zUp = n < 31 ? sunUp * along + dot(jit, upL) : zs[max(n - 31, 0)];
+          // (Over a height that held no cloud there is none: by day five of
+          // the seven reads lie over the top, and are not made.)
+          if (n >= 28 && zUp >= zClear) {
+            sr += dr;
+            dr *= 1.6;
+            continue;
+          }
+          x = n < 28 ? ps + uLight * along + jit : ps + upL * zUp;
           fine = false;
           wt = dr;
         }
@@ -4564,6 +4612,7 @@ void clouds(vec3 o, vec3 d, float ta, float tb, float jitter,
           dl *= 1.6;
         } else {
           if (n < 28) sunA += dt; else level += dt;
+          if (n >= 28 && dt <= 0.0 && zUp > 0.0) zClear = min(zClear, zUp);
           sr += dr;
           dr *= 1.6;
         }
@@ -4799,8 +4848,10 @@ void clouds(vec3 o, vec3 d, float ta, float tb, float jitter,
         float local = 1.0 / (1.0 + RELIEF.x * mu0);
         float levelS = SLAB_DEPTH * mv / max(mu0, 0.02), deepB = SLAB_SIGMA * CREASE_KM, deepL = min(levelS, deepB), levelF = min(levelS, 2.6 * step * SLAB_SIGMA);
         float creaseTop = 1.0 - CREASE.x * smoothstep(CREASE.z, CREASE.w, deepB / (deepB + deepL + 1e-3)) * (1.0 - exp(-deepL / CREASE.y));
-        float lobeTop = ms / clamp(exp(-MS1.z * (tauF - levelF)), 0.25, 4.0) + diffuse;
-        slabLight = slabTop(mu0, max(mv, SLAB_VIEW), mu, col) * (1.0 - local + local * rise)
+        float kbTop = MSD.y * (tauB - tauBn + deepB);
+        float lobeTop = ms * (1.0 + kb) / (MS_UP + kb) * (MS_UP + kbTop) / (1.0 + kbTop) / clamp(exp(-MS1.z * (tauF - levelF)), 0.25, 4.0)
+                        + diffuse * (1.0 + MSD.y * tauCM + kb) / (MSD.z + kb) * (MSD.z + kbTop) / (1.0 + MSD.y * tauCM + kbTop);
+        slabLight = slabTop(mu0, max(mv, SLAB_VIEW), mu, col) * (1.0 - local + local * rise) / (1.0 - local + local * RISE_MEAN)
                     * (ms + diffuse) / max(lobeTop, 1e-6) * crease / creaseTop;   // (ms and diffuse hold the crease alike: it cancels in their share)
       }
       many = (1.0 - wide) * ms + mix(mix(diffuse, slabLight, wide), cells * deck.x, below);
@@ -9355,9 +9406,7 @@ const SkySound = (() => {
   const TOPS_BELOW = 0.2;        // ...and TOPS_BELOW of its lift for the light seen from below (a sheet overhead)
   const TOPS_LIT = 1.3, TOPS_KM = 2;   // ...and sunlit cloud seen from above stands at most TOPS_LIT stops below such a surface in
                                  // the sun's light where the low clouds are (TOPS_KM): highlights dimmer than that are not
-  const TOPS_DIM = 0.5;          // cloud (haze over the sea), and stand TOPS_DIM stops lower for each stop dimmer (white in exposureAt);
-  const TOPS_OVER = 0.6, TOPS_BACK = 0.8;   // ...highlights brighter than that stand TOPS_OVER stops over WHITE for each stop brighter, up
-                                 // to the level of a wide cloud's level top: TOPS_BACK of the light on a level white surface there
+  const TOPS_DIM = 0.5;          // cloud (haze over the sea), and stand TOPS_DIM stops lower for each stop dimmer (white in exposureAt)
   const BAND = 0.1;              // each share is read as a mean over shares this far on either side (HIGH_BAND for HIGH_SHARE)
   const HIGH_BAND = 0.025;
   const SUN_NEAR = [10, 45];     // by day, blocks this near the sun (degrees) count for less in the highlights...
@@ -10581,26 +10630,7 @@ const SkySound = (() => {
     // highlights some three stops under the cloud's) keeps the dim view's
     // level; and as the sun's light on the clouds fades, the dim view's rule
     // is the stronger again, long before twilight.
-    // And highlights brighter than that level are the level tops of wide
-    // clouds under a high sun, which send back most of what falls on them
-    // (st.top, in stops over st.cloud: TOPS_BACK of the light on a level
-    // white surface where the low clouds are; a deck's brightest 3 % from 11 km stand 0.56 stops
-    // under the white surface facing the sun with the sun at 55 degrees,
-    // 1.14 at 20; issue #164). They stand TOPS_OVER stops over WHITE for
-    // each stop brighter than st.cloud, up to st.top stops, by the same share
-    // and by the share of the sun's beam that the clouds take from the sea
-    // (1 - st.beam: nearly all for a deck or a middle sheet, none for a clear
-    // sky; with few clouds the highlights that bright are thick cirrus, or
-    // haze, and with the lift in full the thick cirrus and the strong haze
-    // of the fixed views came out 7 levels lighter):
-    // nothing from a sun some 30 degrees up down, where a level top is no
-    // brighter than st.cloud (so the sky about a low sun, brighter than any
-    // cloud then, lifts nothing). Brought to WHITE, such tops took the sky
-    // and the sea down with them: the sky over a deck's horizon at 131 as
-    // shown with the sun at 55 degrees, where photographs have 135 to 181.
-    // The tops do not clip (the tone curve's shoulder holds them).
-    const white = WHITE - lit - Math.max(DIM * Math.max(0, DAY_HIGH - lit), from * st.beam * TOPS_DIM * Math.max(0, st.cloud - lit))
-                  + (st.top > 0 ? from * (1 - st.beam) * TOPS_OVER * Math.min(Math.max(0, lit - st.cloud), st.top) : 0);
+    const white = WHITE - lit - Math.max(DIM * Math.max(0, DAY_HIGH - lit), from * st.beam * TOPS_DIM * Math.max(0, st.cloud - lit));
     const floor = Math.min(key, KEY + MID_GAP - EYE * mid - DEEP * (1 - EYE) * (mid - NIGHT_LEVEL));
     const byDay = Math.max(Math.min(key, white), Math.min(floor, white + FLOOR_OVER * Math.max(0, DAY_HIGH - lit)));
     // The eye's limit (see NIGHT_OPEN), on the sky's level.
@@ -10681,8 +10711,7 @@ const SkySound = (() => {
     }
     const st = { low: share(LOW_SHARE), high: bandOf(q, 1 - HIGH_SHARE, HIGH_BAND), mid: share(0.5), sky: share(DUSK_SHARE),
                  peak: bandOf(q, 1 - PEAK_SHARE, 0), lit: bandOf(lit, 1 - HIGH_SHARE, HIGH_BAND), below: sum > 0 ? from / sum : 1,
-                 cloud: sunlitLevel(TOPS_KM, state.elev) - TOPS_LIT, beam: beamOnSea(),
-                 top: TOPS_LIT + Math.log2(TOPS_BACK * Math.max(Math.sin(state.elev * RAD), 1e-6)) };
+                 cloud: sunlitLevel(TOPS_KM, state.elev) - TOPS_LIT, beam: beamOnSea() };
     let E = exposureAt(st, state.elev, 0);
     if (state.elev < DUSK[0]) {
       const here = airLevel(state.alt, state.elev);
@@ -12581,6 +12610,15 @@ const SkySound = (() => {
       const shade = v.cloud > 0 && state.lightI > 0 ? [v.alt, v.cloud, lowKey(), ...state.light].join() : '';
       const maps = [[shadowMap, shade, state.light], [columnMap, v.cloud > 0 ? [v.cloud, lowKey()].join() : '', [0, 1, 0]]];
       const shiftOf = at => [wrapped(state.drift[0] - at[0]), wrapped(state.drift[1] - at[1])];
+      // The low clouds' maps are drawn about a place on a lattice fixed in
+      // the world, SHADOW_STALE km wide: the lattice's place nearest the
+      // aircraft (near). So a map is the same whenever the aircraft is at a
+      // place, however it came there. (Drawn about the aircraft's own place,
+      // and again once it had flown SHADOW_STALE km, a map's texels lay
+      // elsewhere after a flight than in a still at the place reached: a
+      // wide cloud's top, which takes its light by the columns, was not the
+      // same in the two, 1.2 levels in the mean of the picture; issue #164.)
+      const near = [Math.round(state.drift[0] / SHADOW_STALE) * SHADOW_STALE, Math.round(state.drift[1] / SHADOW_STALE) * SHADOW_STALE];
       const drawLayer = (m, dir, layer) => {
         gl.bindFramebuffer(gl.FRAMEBUFFER, m.target);
         gl.framebufferTextureLayer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, m.texture, 0, layer);
@@ -12591,14 +12629,14 @@ const SkySound = (() => {
         gl.uniform3fv(S.uDir, dir);
         gl.uniform1f(S.uColumnMap, m.column ? 1 : 0);
         gl.uniform1f(S.uLayer, layer);
-        gl.uniform2fv(S.uDrift, state.drift);
+        gl.uniform2fv(S.uDrift, near);
         gl.uniform1f(S.uCloud, v.cloud);
         gl.uniform4fv(S.uLow, lowUniform());
         gl.uniform1f(S.uLowTowers, state.low.towers);
         gl.drawArrays(gl.TRIANGLES, 0, 3);
         gl.useProgram(prog);
         gl.bindFramebuffer(gl.FRAMEBUFFER, shot.target);
-        m.at[layer] = [state.drift[0], state.drift[1]];
+        m.at[layer] = near;
       };
       // The middle clouds' depth straight up, layer 4 of the light's map
       // (see MID_MAP in fs): for this frame's layer, and when flown too far,
@@ -12631,8 +12669,7 @@ const SkySound = (() => {
           m.for = key;
         }
         for (let layer = 0; layer < 4 && !stale; layer++) {
-          const [x, z] = shiftOf(m.at[layer]);
-          if (Math.hypot(x, z) > SHADOW_STALE) stale = [m, dir, layer];
+          if (Math.hypot(wrapped(near[0] - m.at[layer][0]), wrapped(near[1] - m.at[layer][1])) > 1e-6) stale = [m, dir, layer];
         }
       }
       if (stale && !benchSkip.maps) drawLayer(...stale);
