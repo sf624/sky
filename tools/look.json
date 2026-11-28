@@ -2175,10 +2175,10 @@
       0.3
      ],
      "of": "bg",
-     "min": 2.0
+     "min": 1.5
     }
    ],
-   "note": "The sky's upper 30 %: 2.70 on main b6f2dea; 2.34 with the fix, where the Earth gives about a third of the metered light. Round 10 found this sky grey with the twilight balance in full at this height."
+   "note": "The sky's upper 30 %: 2.70 on main b6f2dea; 2.34 with the fix, where the Earth gives about a third of the metered light. Round 10 found this sky grey with the twilight balance in full at this height. Since the balance also reads the picture's colour (#40, #168): 1.5 (2.0 before; main 2.01, now NOW). Three photographs from aircraft with the Earth's shadow thick under a pink band (the sun about 2.5 to 4 degrees down) have that sky at 0.92 to 1.61: the old limit asked for more blue than cameras show. 1.5 still catches a grey sky."
   },
   {
    "name": "mid-rolls-even-40km",
@@ -3044,6 +3044,105 @@
    "bad": "ea13a3e",
    "fixed": null,
    "note": "Linear light (the page's power 2.2). 0.672 on main ea13a3e; 0.762 now. Photographs with the sun 3.9 and 4.5 degrees down: 1.00 and 0.99."
+  },
+  {
+   "name": "dusk-cruise-sky-not-violet-away-11km-3deg",
+   "q": "weather=clear&date=80&clock=solar&lat=35&moon=0&alt=11&yaw=-90&pitch=-4&time=18.2442",
+   "reported": "2026-11-29",
+   "wrong": "from 11 km away from the sun with the sun 3 degrees down, the sky over the Earth's shadow was blue to violet over a magenta band, where photographs from aircraft show a pink to beige band under a grey-blue sky: the balance did not take out twilight's blue, which cameras read off the picture (issue #40)",
+   "measures": [
+    {
+     "measure": "meanColour",
+     "label": "the sky's upper quarter, r/g",
+     "region": [
+      0.05,
+      0.02,
+      0.9,
+      0.23
+     ],
+     "of": "rg",
+     "min": 0.7
+    }
+   ],
+   "bad": "ea13a3e",
+   "fixed": null,
+   "note": "Linear light (the page's power 2.2). Three photographs: the sky 0.58 to 1.09 (b/g 0.92 to 1.61), the band 1.03 to 1.38 (0.86 to 1.08)."
+  },
+  {
+   "name": "dusk-cruise-sky-not-violet-away-11km-4deg",
+   "q": "weather=clear&date=80&clock=solar&lat=35&moon=0&alt=11&yaw=-90&pitch=-4&time=18.3257",
+   "reported": "2026-11-29",
+   "wrong": "from 11 km away from the sun with the sun 4 degrees down, the sky was a saturated blue-violet (blue over green 2.1), where photographs from aircraft have 0.9 to 1.6 (issue #40)",
+   "measures": [
+    {
+     "measure": "meanColour",
+     "label": "the sky's upper quarter, r/g",
+     "region": [
+      0.05,
+      0.02,
+      0.9,
+      0.23
+     ],
+     "of": "rg",
+     "min": 0.69
+    },
+    {
+     "measure": "meanColour",
+     "label": "the sky's upper quarter, b/g",
+     "region": [
+      0.05,
+      0.02,
+      0.9,
+      0.23
+     ],
+     "of": "bg",
+     "max": 1.96
+    }
+   ],
+   "bad": "ea13a3e",
+   "fixed": null,
+   "note": "Linear light (the page's power 2.2)."
+  },
+  {
+   "name": "turn-balance-gradual-0.3km-dusk",
+   "q": "weather=clear&date=80&clock=solar&lat=35&moon=0&alt=0.3&pitch=-4&time=18.3257",
+   "reported": "2026-11-29",
+   "wrong": "kept: near the sea with the sun 4 degrees down, the white balance changes steadily as the view turns from away from the sun to towards it (the balance reads the picture's colour there: issue #40)",
+   "sweep": {
+    "param": "yaw",
+    "values": [
+     -90,
+     -75,
+     -60,
+     -45,
+     -30,
+     -15,
+     0,
+     15,
+     30,
+     45,
+     60,
+     75,
+     90
+    ]
+   },
+   "measures": [
+    {
+     "measure": "balanceStep",
+     "label": "r/g, log",
+     "of": "rg",
+     "max": 0.08
+    },
+    {
+     "measure": "balanceStep",
+     "label": "b/g, log",
+     "of": "bg",
+     "max": 0.08
+    }
+   ],
+   "bad": null,
+   "fixed": null,
+   "note": "Thirteen stills 15 degrees apart."
   }
  ]
 }
