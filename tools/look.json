@@ -2178,7 +2178,7 @@
      "min": 1.5
     }
    ],
-   "note": "The sky's upper 30 %: 2.70 on main b6f2dea; 2.34 with the fix, where the Earth gives about a third of the metered light. Round 10 found this sky grey with the twilight balance in full at this height. Since the balance also reads the picture's colour (#40, #168): 1.5 (2.0 before; main 2.01, now NOW). Three photographs from aircraft with the Earth's shadow thick under a pink band (the sun about 2.5 to 4 degrees down) have that sky at 0.92 to 1.61: the old limit asked for more blue than cameras show. 1.5 still catches a grey sky."
+   "note": "The sky's upper 30 %: 2.70 on main b6f2dea; 2.34 with the fix, where the Earth gives about a third of the metered light. Round 10 found this sky grey with the twilight balance in full at this height. Since the balance also reads the picture's colour (#40, #168): 1.5 (2.0 before; main 2.01, now 1.80). Three photographs from aircraft with the Earth's shadow thick under a pink band (the sun about 2.5 to 4 degrees down) have that sky at 0.92 to 1.61: the old limit asked for more blue than cameras show. 1.5 still catches a grey sky."
   },
   {
    "name": "mid-rolls-even-40km",
@@ -3020,7 +3020,7 @@
    ],
    "bad": "ea13a3e",
    "fixed": null,
-   "note": "Linear light (the page's power 2.2). 0.783 and 1.132 on main ea13a3e; 0.928 and 1.347 now. Sixteen photographs from the ground with the sun 1.2 to 4.5 degrees down: the sky's upper quarter 1.00 (0.78 to 1.28), the band 1.23. The air's own light there (the page's and the Monte Carlo reference's): 0.98 and 1.30."
+   "note": "Linear light (the page's power 2.2). 0.783 and 1.132 on main ea13a3e; 0.928 and 1.347 with the open sky's rule; 0.942 and 1.368 with the picture read. Sixteen photographs from the ground with the sun 1.2 to 4.5 degrees down: the sky's upper quarter 1.00 (0.78 to 1.28), the band 1.23. The air's own light there (the page's and the Monte Carlo reference's): 0.98 and 1.30."
   },
   {
    "name": "dusk-ground-clouds-lilac-away-0.3km",
@@ -3043,7 +3043,7 @@
    ],
    "bad": "ea13a3e",
    "fixed": null,
-   "note": "Linear light (the page's power 2.2). 0.672 on main ea13a3e; 0.762 now. Photographs with the sun 3.9 and 4.5 degrees down: 1.00 and 0.99."
+   "note": "Linear light (the page's power 2.2). 0.672 on main ea13a3e; 0.762 with the open sky's rule; 0.815 with the picture read. Photographs with the sun 3.9 and 4.5 degrees down: 1.00 and 0.99."
   },
   {
    "name": "dusk-cruise-sky-not-violet-away-11km-3deg",
@@ -3061,12 +3061,12 @@
       0.23
      ],
      "of": "rg",
-     "min": 0.7
+     "min": 0.73
     }
    ],
    "bad": "ea13a3e",
    "fixed": null,
-   "note": "Linear light (the page's power 2.2). Three photographs: the sky 0.58 to 1.09 (b/g 0.92 to 1.61), the band 1.03 to 1.38 (0.86 to 1.08)."
+   "note": "Linear light (the page's power 2.2). 0.596 on main ea13a3e; 0.870 now. Three photographs: the sky 0.58 to 1.09 (b/g 0.92 to 1.61), the band 1.03 to 1.38 (0.86 to 1.08)."
   },
   {
    "name": "dusk-cruise-sky-not-violet-away-11km-4deg",
@@ -3084,7 +3084,7 @@
       0.23
      ],
      "of": "rg",
-     "min": 0.69
+     "min": 0.78
     },
     {
      "measure": "meanColour",
@@ -3096,12 +3096,12 @@
       0.23
      ],
      "of": "bg",
-     "max": 1.96
+     "max": 1.85
     }
    ],
    "bad": "ea13a3e",
    "fixed": null,
-   "note": "Linear light (the page's power 2.2)."
+   "note": "Linear light (the page's power 2.2). 0.622 and 2.001 on main ea13a3e; 0.947 and 1.700 now."
   },
   {
    "name": "turn-balance-gradual-0.3km-dusk",
@@ -3142,7 +3142,7 @@
    ],
    "bad": null,
    "fixed": null,
-   "note": "Thirteen stills 15 degrees apart."
+   "note": "Thirteen stills 15 degrees apart. 0.027 and 0.019 on main ea13a3e (the lights' estimate alone); 0.056 and 0.042 with the picture read."
   }
  ]
 }
