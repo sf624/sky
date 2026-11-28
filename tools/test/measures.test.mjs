@@ -307,3 +307,15 @@ test('foamWays, foamLong: pieces drawn out one way score 1, every way near 0', (
   assert.ok(Math.abs(M.foamLong(one) - 3) < 0.3, `long ${M.foamLong(one)}`);
   assert.ok(M.foamLong(round) < 1.15, `round ${M.foamLong(round)}`);
 });
+
+test('foamRepeat: foam that stands again one tile on scores high at that shift, scattered foam near 0', () => {
+  // Pieces at places drawn by lot in a tile of 80 px, the tile laid four times along the rows; and the same count of pieces all over.
+  const rnd = (i) => { let n = Math.imul(i + 1, 374761393); n = Math.imul(n ^ (n >>> 13), 1274126177); return ((n ^ (n >>> 16)) >>> 0) / 4294967296; };
+  const tile = Array.from({ length: 6 }, (_, i) => [8 + 64 * rnd(2 * i), 10 + 180 * rnd(2 * i + 1)]);
+  const tiled = sea([0, 1, 2, 3].flatMap((t) => tile.map(([x, y]) => [x + 80 * t, y, 4, 3, 0, 250])));
+  const scattered = sea(Array.from({ length: 24 }, (_, i) => [8 + 304 * rnd(100 + 2 * i), 10 + 180 * rnd(101 + 2 * i), 4, 3, 0, 250]));
+  assert.ok(M.foamRepeat(tiled, { shift: 80 }) > 0.9, `tiled ${M.foamRepeat(tiled, { shift: 80 })}`);
+  assert.ok(Math.abs(M.foamRepeat(tiled, { shift: 37 })) < 0.2, `tiled, another shift ${M.foamRepeat(tiled, { shift: 37 })}`);
+  assert.ok(Math.abs(M.foamRepeat(scattered, { shift: 80 })) < 0.2, `scattered ${M.foamRepeat(scattered, { shift: 80 })}`);
+  assert.equal(M.foamRepeat(sea([]), { shift: 80 }), 0);
+});

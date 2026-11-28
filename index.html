@@ -4872,7 +4872,10 @@ float sparkle(vec2 x, vec2 zh, float s2r, vec2 fa, vec2 fc) {
 // one's (CAP_VAR: the variance of the three, in units of one band's).
 // FRESH, AGED: of the whitecaps' cover, the share that is breaking now, and
 // the share that carries aged foam; aged foam is read WIDE of the middle
-// band's tile wide, with LONG0 of the long band's slope. FOAM: what thick
+// band's tile wide, with LONG0 of the long band's slope. GROUP: the
+// variance that a noise adds to the slope that breaks (the fresh foam's,
+// the aged foam's), so that the foam does not repeat with the band's map:
+// see addSea. FOAM: what thick
 // fresh foam, the lace of aged foam and the plume of bubbles under it send
 // back of the light (Whitlock et al., 1982: fresh foam some 0.5 to 0.6;
 // their sum over the cover is about a quarter of it, near Koepke's 0.22,
@@ -4880,8 +4883,8 @@ float sparkle(vec2 x, vec2 zh, float s2r, vec2 fa, vec2 fc) {
 // through clear water (the absorption of Pope and Fry, 1997): pale
 // blue-green.
 const float BODY = 0.36, WIDE = 8.0 / 512.0, LONG0 = 0.3;
-const vec2 CAP = vec2(0.25, 0.3);
-const float CAP_VAR = BODY + 0.25 * 0.25 + 0.3 * 0.3;
+const vec2 CAP = vec2(0.25, 0.3), GROUP = vec2(0.5, 0.5);
+const float CAP_VAR = BODY + 0.25 * 0.25 + 0.3 * 0.3 + 0.5;
 const float FRESH = 0.3, AGED = 0.35;
 const vec3 FOAM = vec3(0.5, 0.18, 0.08);
 const vec4 PLUME[3] = vec4[3](
@@ -5086,7 +5089,10 @@ void addSea(vec3 pg, vec3 d, float t, vec3 od, float betaM, float extM, float vi
   // break, more of them on the front of a long wave, and the short ones
   // fray the edge. So a breaker is a ragged piece of the crest it lies on,
   // from a speck to some metres, and stands where the waves of the picture
-  // stand. The threshold is the one that a share FRESH of Monahan and
+  // stand. (The middle band's map repeats every ten of its longest waves,
+  // and without more, a quarter of the breakers stood again one tile on:
+  // so a noise of another tile counts as slope too, GROUP: it says which
+  // of the crests break.) The threshold is the one that a share FRESH of Monahan and
   // O'Muircheartaigh's cover (1980: 2.95e-6 U^3.52) of a normal field
   // passes; a footprint that hides waves shows the share of it that is
   // over the threshold (from the mean and the variance hidden in it), and
@@ -5113,9 +5119,19 @@ void addSea(vec3 pg, vec3 d, float t, vec3 od, float betaM, float extM, float vi
   vec2 foam = vec2(0.0);                             // white light, and the plume's
   if (white > 1e-6) {
     const float DOWN = 0.761;                        // of a band's slopes, the share down the wind
-    float z = steep.x, lim = sqrt(DOWN * CAP_VAR);
-    if (steep.z < 1.0) z += sqrt(DOWN * BODY) * (1.0 - steep.z) * (8.0 * textureGrad(uWaves, vec3(x * rep1 + 0.37, 1.0), fa * rep1, fc * rep1).a - 4.0);
-    float fresh = tail((lim * tailAt(FRESH * white) - z - sqrt(DOWN * steep.w) * grain.y) / max(sqrt(DOWN * (steep.y - steep.w)), 0.08));
+    // Which crests break: a noise counts as slope too (R of layer 1, 0.6
+    // of the middle band's tile to a tile, so that the two do not repeat
+    // together: some 6 to 46 m at 12 m/s), for the fresh foam and for the
+    // aged (GROUP of a band's variance). gk: what the footprint keeps of it.
+    float z = steep.x, some = 0.0, gk = 0.0, lim = sqrt(DOWN * CAP_VAR);
+    if (steep.z < 1.0) {
+      float rg = max(round(WEATHER_KM / (9.6e-4 * uWind * uWind)), 1.0) / WEATHER_KM, gl = along * rg, gs = max(across * rg, gl / 8.0);
+      gk = (1.0 - steep.z) * inversesqrt((1.0 + 453.0 * gl * gl) * (1.0 + 453.0 * gs * gs));
+      some = (1.0 - steep.z) * 8.5 * (textureGrad(uWaves, vec3(x * rg + 0.19, 1.0), fa * rg, fc * rg).r - 0.5);
+      z += sqrt(DOWN * GROUP.x) * some + sqrt(DOWN * BODY) * (1.0 - steep.z) * (8.0 * textureGrad(uWaves, vec3(x * rep1 + 0.37, 1.0), fa * rep1, fc * rep1).a - 4.0);
+    }
+    float hid = steep.y + GROUP.x * (1.0 - gk);
+    float fresh = tail((lim * tailAt(FRESH * white) - z - sqrt(DOWN * steep.w) * grain.y) / max(sqrt(DOWN * (hid - steep.w)), 0.08));
     vec4 wb = vec4(0.5, 0.5, 0.125, 0.0);
     if (steep.z < 1.0) {
       vec2 wx = vec2(-WIND.y, WIND.x), wa = vec2(WIDE * mix(1.0, 2.5, smoothstep(8.0, 18.0, wind)), WIDE);
@@ -5123,8 +5139,8 @@ void addSea(vec3 pg, vec3 d, float t, vec3 od, float betaM, float extM, float vi
       wb = mix(textureGrad(uWaves, vec3(x * rep1 + 0.37 + 0.4 * wa.x * WIND, 0.0), WIND * sqrt(wa.x * wa.x + dot(fu, fu)), wx * sqrt(wa.y * wa.y + dot(fw, fw))), wb, steep.z);
     }
     vec2 sb = 8.0 * wb.rg - 4.0;
-    float dens = tail((sqrt(DOWN * (1.0 + LONG0 * LONG0)) * tailAt(AGED * white) - LONG0 * long0.x + dot(sb, WIND))
-                      / max(sqrt(DOWN * (LONG0 * LONG0 * long0.y + max(8.0 * wb.b - dot(sb, sb), 0.0))), 0.08));
+    float dens = tail((sqrt(DOWN * (1.0 + LONG0 * LONG0 + GROUP.y)) * tailAt(AGED * white) - LONG0 * long0.x + dot(sb, WIND) - sqrt(DOWN * GROUP.y) * some)
+                      / max(sqrt(DOWN * (LONG0 * LONG0 * long0.y + max(8.0 * wb.b - dot(sb, sb), 0.0) + GROUP.y * (1.0 - gk))), 0.08));
     float lace = dens;
     if (steep.z < 1.0 && dens > 1e-3) {
       // The noise in a frame along the wind (a whole number of tiles along
