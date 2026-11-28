@@ -2986,6 +2986,64 @@
    "bad": "ab0066a",
    "fixed": null,
    "note": "The tile is 204 px: 0.22 at ab0066a, 0.06 now."
+  },
+  {
+   "name": "dusk-ground-sky-lilac-away-0.3km",
+   "q": "weather=clear&date=80&clock=solar&lat=35&moon=0&alt=0.3&yaw=-90&pitch=-4&time=18.1628",
+   "reported": "2026-11-28",
+   "wrong": "near the sea away from the sun with the sun 2 degrees down, the clear sky was blue-grey and the Belt of Venus grey, where photographs from the ground show a lilac sky and a pink band: the white balance took the twilight sky's purple for its light's and added green (issue #40, a leftover of #56)",
+   "measures": [
+    {
+     "measure": "meanColour",
+     "label": "the sky's upper quarter, r/g",
+     "region": [
+      0.05,
+      0.02,
+      0.9,
+      0.23
+     ],
+     "of": "rg",
+     "min": 0.83
+    },
+    {
+     "measure": "meanColour",
+     "label": "the band 5 to 10 degrees up, r/g",
+     "region": [
+      0.1,
+      0.3,
+      0.8,
+      0.06
+     ],
+     "of": "rg",
+     "min": 1.1
+    }
+   ],
+   "bad": "ea13a3e",
+   "fixed": null,
+   "note": "Linear light (the page's power 2.2). Sixteen photographs from the ground with the sun 1.2 to 4.5 degrees down: the sky's upper quarter 1.00 (0.78 to 1.28), the band 1.23. The air's own light there (the page's and the Monte Carlo reference's): 0.98 and 1.30."
+  },
+  {
+   "name": "dusk-ground-clouds-lilac-away-0.3km",
+   "q": "date=80&clock=solar&lat=35&moon=0&alt=0.3&yaw=-90&pitch=-4&time=18.3257",
+   "reported": "2026-11-28",
+   "wrong": "near the sea away from the sun with the sun 4 degrees down, the sky and the clouds before it were blue-grey, as on a pale overcast day, where photographs show them lilac (issue #40, a leftover of #56)",
+   "measures": [
+    {
+     "measure": "meanColour",
+     "label": "the sky's upper quarter, r/g",
+     "region": [
+      0.05,
+      0.02,
+      0.9,
+      0.23
+     ],
+     "of": "rg",
+     "min": 0.72
+    }
+   ],
+   "bad": "ea13a3e",
+   "fixed": null,
+   "note": "Linear light (the page's power 2.2). Photographs with the sun 3.9 and 4.5 degrees down: 1.00 and 0.99."
   }
  ]
 }

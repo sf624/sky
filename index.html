@@ -9869,6 +9869,28 @@ const SkySound = (() => {
   // green 0.77, as shown, linear), and with 0.55 grey (1.02, 1.11) where
   // main keeps it blue (0.79, 1.91); now 0.96 and 1.25.
   const BALANCE_ADAPT = [0.6, 1], BALANCE_DAY = 0.1, BALANCE_TINT = 0.7, BALANCE_BLUE = 0.35;
+  // Across the line the balance follows only the light on the Earth (the
+  // rays that meet the planet: the sea, the clouds below, the air before
+  // them) and the light through a layer over the eye. The open sky's air
+  // counts along the line alone (alongLine): twilight's sky is purple, by
+  // the sun's light through the ozone and the long way through the air, and
+  // a camera shows it purple; what it balances is blue against amber.
+  // Followed across the line there too (until #40's leftover), the balance
+  // took the purple for the light's and added green: away from the sun with
+  // the sun 2 degrees down, from 0.3 km, the sky 20 degrees up came out
+  // blue-grey (red over green 0.77, as shown, linear) and the Belt of Venus
+  // grey (1.02), where the air's own light is 0.98 and 1.30 (the page's and
+  // the Monte Carlo reference's, within 3 %) and sixteen photographs from
+  // the ground show 1.00 (0.78 to 1.28) and 1.23.
+  const alongLine = (v, out) => {
+    const y = lumOf(v), lg = [Math.log(Math.max(v[0], 1e-9 * y)), Math.log(Math.max(v[1], 1e-9 * y)), Math.log(Math.max(v[2], 1e-9 * y))];
+    const m = (lg[0] + lg[1] + lg[2]) / 3;
+    const on = (lg[0] - m) * BALANCE_LINE[0] + (lg[1] - m) * BALANCE_LINE[1] + (lg[2] - m) * BALANCE_LINE[2];
+    for (let c = 0; c < 3; c++) out[c] = Math.exp(on * BALANCE_LINE[c]);
+    const k = y / lumOf(out);
+    for (let c = 0; c < 3; c++) out[c] *= k;
+    return out;
+  };
   // The light the meter gathers is followed in time as the exposure is
   // (BALANCE_TIME, s, exponentially in log), from the first reading on.
   const BALANCE_TIME = 0.5;
@@ -11778,7 +11800,8 @@ const SkySound = (() => {
         const rods = eye * (ROD_HALF / (ROD_HALF + cd) * (1 - grey) + grey * (1 - smooth01(Math.log(cd / MESOPIC[0]) / Math.log(MESOPIC[1] / MESOPIC[0]))));
         const air = litHit[i] ? Math.min(1, ISUN * y / l) : 1, yl = litHit[i] ? lumOf(litLevel.subarray(3 * i, 3 * i + 3)) : 0;
         for (let c = 0; c < 3; c++) {
-          est[c] += l * ((1 - rods) * (air * litAir[3 * i + c] / (y * litDay.air[c]) + (yl > 0 ? (1 - air) * litLevel[3 * i + c] / (yl * litDay.level[c]) : 0)) + rods);
+          const lit = litHit[i] ? air * litAir[3 * i + c] / (y * litDay.air[c]) + (yl > 0 ? (1 - air) * litLevel[3 * i + c] / (yl * litDay.level[c]) : 0) : litSky[3 * i + c];
+          est[c] += l * ((1 - rods) * lit + rods);
         }
       }
       balTarget = lumOf(est) > 0 ? balanceFor(est, litDay) : DAY_BALANCE;
@@ -11798,10 +11821,13 @@ const SkySound = (() => {
     // For the white balance: the light that falls on what each block
     // shows (litBy: the air's, and where its ray meets the planet the light
     // on the sea there), and daylight's lights (dayLights, made again with
-    // the table of multiple scattering).
+    // the table of multiple scattering). litSky: for a block of the open
+    // sky, its air's light against daylight's, along the line alone
+    // (alongLine).
     const litAir = new Float64Array(METER[0] * METER[1] * 3), litOut = [0, 0, 0];
     const litLevel = new Float64Array(METER[0] * METER[1] * 3), levelOut = [0, 0, 0];
     const litHit = new Uint8Array(METER[0] * METER[1]);
+    const litSky = new Float64Array(METER[0] * METER[1] * 3), skyOut = [0, 0, 0];
     let litDay = null, litDayHaze = null, weighed = null;
     const weigh = p => {
       const v = view(), c = cameraOf(v), t = Math.tan(v.fov / 2), a = p.w / p.h, s = state.sun;
@@ -11832,11 +11858,17 @@ const SkySound = (() => {
             litHit[i] = hit;
             litAir.copyWithin(3 * i, 3 * from, 3 * from + 3);
             litLevel.copyWithin(3 * i, 3 * from, 3 * from + 3);
+            litSky.copyWithin(3 * i, 3 * from, 3 * from + 3);
             continue;
           }
           litHit[i] = litBy(state.alt, dx / n, up, dz / n, litDay, litOut, levelOut) ? 1 : 0;
           litAir.set(litOut, 3 * i);
           if (litHit[i]) litLevel.set(levelOut, 3 * i);
+          else {
+            const y = lumOf(litOut);
+            for (let c = 0; c < 3; c++) skyOut[c] = litOut[c] / (y * litDay.air[c]);
+            litSky.set(alongLine(skyOut, skyOut), 3 * i);
+          }
         }
       }
     };

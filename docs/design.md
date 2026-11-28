@@ -4500,6 +4500,37 @@ At the end of `main`:
      in log, under a sun 2 degrees up: +0.34 clear, +0.33 at 0.4, +0.19 at
      0.6, -0.15 overcast) and with the eye's height (-0.15 at 0.3 km under
      the overcast, -0.02 at 1.2, +0.15 from 1.8 km over it).
+   - **The open sky.** Across the black body's line (green against
+     magenta, below) the balance follows only the light on the Earth (the
+     rays that meet the planet: the sea, the clouds below, the air before
+     them) and the light through a layer over the eye. A block of the
+     open sky counts along the line alone (`alongLine`, of the same
+     luminance): what a camera's automatic balance follows there is blue
+     against amber. Twilight's sky is purple: the sun's beam reaches the
+     air beyond the Earth's shadow reddened by its long way and without
+     the green and orange the ozone takes, and the air's own blue is added
+     to that. Photographs keep it purple. Away from the sun with the sun 2
+     degrees down, from 0.3 km, the air's own light is red over green
+     0.98 and blue over green 1.48 in the sky 20 degrees up, and 1.31 and
+     1.29 in the Belt of Venus 8 degrees up (the page's linear light; the
+     Monte Carlo reference's 0.99 and 1.54, 1.29 and 1.37: the air is
+     right there, within 3 to 9 %). The light of those blocks, against
+     daylight's, is purple too (red and blue both 1.25 times the green,
+     neither side of the line). Followed across the line (until #40's
+     leftover of #56), the balance added green: the sky came out blue-grey
+     (0.77 and 1.36 as shown, linear) and the band grey (1.02 and 1.24),
+     where sixteen photographs from the ground with the sun 1.2 to 4.5
+     degrees down show 1.00 (0.78 to 1.28) in the sky's upper quarter and
+     1.23 in the band; now 0.90 and 1.51, 1.19 and 1.39. What cameras did
+     there is read from the photographs: against the air's own colour
+     drawn with daylight's balance, their sky is warmer along the line (by
+     0.14 in log with the sun 2 degrees down, 0.28 to 0.42 at 4 down: the
+     twilight's blue taken out) and not at all across it; and the white
+     things in them are neutral (boat hulls, 1.00 to 1.03 and 0.97) or
+     pink to purple (a roof, a shirt, sand: 1.2 to 1.4 and 1.0 to 1.5),
+     never green. The Earth seen from above keeps the rule it had (the
+     twilit Earth from 20 to 40 km, a deck from above: all their rays meet
+     the planet), and so does what is seen from under a layer.
    - **Daylight's light** (`dayLights`, made again with the table of
      multiple scattering): the clear sky's air seen all round from sea
      level with the sun at `DAY_SUN` = 40 degrees, and the level sea's
@@ -4509,7 +4540,7 @@ At the end of `main`:
      3.6 as shown, linear).
    - **How far.** In log, along the black body's line (`BALANCE_LINE`,
      4500 to 9000 K: blue against amber) and across it (green against
-     magenta). Along it, but for `BALANCE_DAY` = 0.1 about daylight's,
+     magenta; for the open sky's blocks along it alone, above). Along it, but for `BALANCE_DAY` = 0.1 about daylight's,
      taken off smoothly (x - d tanh(x / d)): a light warmer than
      daylight's (a low sun's) 0.6 of the way, a bluer one (twilight's, the
      light under a sheet) the whole way (`BALANCE_ADAPT`), but no further
