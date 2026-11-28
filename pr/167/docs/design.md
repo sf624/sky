@@ -1708,47 +1708,41 @@ each cloud, not on its surface; no normal of the field enters it.
     cloud's width, not by its form in the layer's record, and not by a
     normal of the field (which the light gave up, above): width tells
     both things the fit lacks, and the map is there.
-  - *The relief of a deck's top* is two things. The small one is the
-    fit's `crease` (above), as far as it is more than a level top's own
-    at that depth (`creaseTop`: the crease of a place with the level
-    top's depth towards the light and as much cloud behind it as
-    `CREASE_KM` holds): under a high sun creases are as dark against the
-    heads as they were, and under a low one, where every place of a
-    level top is deep from the light, the crease takes nothing off the
-    whole (taken as it is, it took four fifths). The large one is the
-    billow's face, which takes the sun by its own cosine, not the level
-    top's. Under a plane, the depth towards the sun is the depth along
-    the view times the view's cosine to the plane over the sun's; so the
-    sun's cosine to the face is about `tauAt mv` over the depth towards
-    the sun (a level top's: `mu0`), from the depths alone. The depth
-    towards the sun is `tauCM`, which has no fine noise, and over the
-    light's first two steps what a level top of `SLAB_FACE.z` = 60 per
-    km would have; both depths have `SLAB_FACE.x` = 3 added (near the
-    surface they say little). The law takes its sun `SLAB_FACE.y` = 0.35
-    of the way from `mu0` to that, the face's over `SLAB_FACE_MEAN` =
-    0.6: what it comes to on a deck, of the level top's (the depth
-    towards the sun is the first stage's, taken deeper in the cloud than
-    the pixel's own place). So a deck under a low sun is blue-grey, lit
-    by the sky, its billows lighter and warmer on the side of the sun.
-    (Tried first: the level top's light times a power of the two depths'
-    ratio, then the face's cosine at three quarters of the way, both with
-    the fine noise's depth: bright faces as in photographs of a deck
-    under a low sun, but the deck from cruise by day a field of specks,
-    one for each billow of the fine noise, where `look` allows 15 specks
-    per 10 000 px and had 34 to 104; and frames in flight 1.4 times
-    further from the still than main's. Light does not show billows
-    smaller than it spreads in the cloud, some 100 m.)
-  - *After* (the same measure): 1.11, 0.92, 0.98 and 1.20 of the slab
-    with the sun at 55, 20, 10 and 5 degrees (medians 1.08, 0.89, 0.90
-    and 1.06). Heaps: the brightest 5 % of a field of small heaps and of
-    many larger ones rise from 0.32 and 0.36 of a white surface facing
-    the sun to some 0.4 and 0.5 (a dome 0.5 km wide in the Monte Carlo
-    0.40, 1 km 0.59, 2 km 0.78; measured with the form before this one).
-    What is left: a heap's flank under a sun 20 degrees up is 0.6 of a
-    dome's (the fit's, as before); a broad top that slopes is lit as if
-    level; the faces of a deck's billows under a low sun are softer than
-    in photographs.
-  - It costs five reads of the map of the columns and two powers at each
+  - *The relief of such a top* is the fit's own, as far as it is more
+    than what the fit gives a level top at that depth along the view: its
+    `crease` (above) over `creaseTop`, the crease of a place with the
+    level top's depth towards the light (`levelS`: `SLAB_DEPTH` = 1 along
+    the view, about the mean of the depths the light is worked out at,
+    times the view's cosine over the sun's) and as much cloud behind
+    it as `CREASE_KM` holds (at `SLAB_SIGMA` = 60 per km); and its lobe,
+    which fades with the depth towards the light, over the lobe at
+    `levelS` (`lobeTop`), by the lobe's share of the fit's light. So
+    billows, creases and heads stand out from one another as they did, a
+    billow is a little lighter on the side of the sun, and under a low
+    sun, where every place of a level top is deep from the light, the
+    relief takes nothing off the whole. (Taken as they are, the crease
+    and the lobe took four fifths of a low sun's light everywhere. With
+    the crease alone a deck by day was smooth, like whipped cream.)
+    Tried, and left: the sun's cosine on each billow's face, from the two
+    depths (the depth along the view times the view's cosine, over the
+    depth towards the sun), as a factor of the light or as the law's sun.
+    It gave bright warm faces under a low sun, as in photographs of a
+    deck at sunset; but with the fine noise's depth the deck from cruise
+    by day was a field of specks, one for each billow (`look` allows 15
+    per 10 000 px: 34 to 104), and frames in flight were 1.4 times
+    further from the still than main's; and on the depth without the fine
+    noise it left dark spots on a smooth sheet (19 to 22). So the faces
+    of a deck's billows under a low sun are softer than in photographs.
+  - *After* (the same measure): 0.92, 0.91, 1.08 and 1.25 of the slab
+    with the sun at 55, 20, 10 and 5 degrees (medians 0.91, 0.88, 1.01
+    and 1.09). Heaps: the brightest 5 % of a field of small heaps 0.42 of
+    a white surface facing the sun (0.32 before), of many larger ones
+    0.48 (0.36); a dome 0.5 km wide in the Monte Carlo 0.40, 1 km 0.59,
+    2 km 0.78. What is left: a heap's flank under a sun 20 degrees up is
+    0.6 of a dome's (the fit's, as before); a broad top that slopes is
+    lit as if level; the relief of a deck under a low sun.
+  - It costs five reads of the map of the columns (no new texture), two
+    powers and two exponentials at each
     place lit (one for each cloud a pixel's ray enters, in the second
     stage), nothing in the march's steps.
 - *The sky's light*: how much of the sky the place sees (`sky`): the light
@@ -2011,6 +2005,66 @@ their shade from it (see [Middle clouds](#middle-clouds)).
   holds some of the longest waves at that size, so it fades into the mean
   over the factor of three before (R, G and B together, and `hidden` after
   the fade): no edge shows where the read stops.
+- **The few waves in a footprint** (`footprintTilt`). A footprint far
+  wider than the waves holds many of them and shows their mean. A
+  footprint about as wide as the waves holds a few, and a photograph
+  shows those few: one pixel brighter, the next darker. Inside the
+  glitter, photographs from aircraft and from orbit have 6 to 20 % of
+  contrast per octave at 1 to 4 px (the rms of the luminance in a band,
+  over its mean); the mean alone gave the page 1 to 4 % from 4 km up, a
+  blur whose patches read as thin cloud. The glitter of n waves, each
+  tilted by its own slope, differs from the mean of all as that of one
+  tilt of a variance n times smaller (to first order: it is the light
+  that is averaged, not the slope, whose own mean over a footprint falls
+  off much faster). So of the variance that the footprint averages away
+  (`hidden`), a share (`few`) becomes a tilt of the whole footprint for
+  the glitter, and only the rest spreads its light (`s2g`):
+  - **How much.** `GRAIN_FEW` = 0.5 of a band's lost variance while the
+    footprint is no longer and no wider than the band's longest wave
+    (the waves just under the footprint's size are few; the shorter ones
+    are many), and less beyond: as that wave's length over the
+    footprint's, along the view and across it, each on its own. A
+    footprint seen aslant is long and narrow: it holds many waves one
+    behind the other, though it is narrower than one. The same for the
+    swells, by the lengths of their two trains (0.26 and 0.15 km; a
+    length of its own for each of the 28, with a root and two divisions
+    apiece, took the scene's draw from 1.43 to 1.80 ms at 1280 x 720). Seen aslant, the eye sees the faces turned towards it and
+    none turned away, so the tilt also stays small against the slope of
+    the view (an rms of a third of the view's cosine to the vertical
+    along each axis).
+  - **Where.** Two numbers of variance 1 for each cell of a grid on the
+    sea as wide as the footprint is long (`GRAIN_CELL` = 1; cells of
+    0.5 m times a power of 2, read between the cells and between that
+    grid and the next one, as the moon's grain is), from an integer hash
+    of the cell, in one loop over the eight cells. Seen aslant, the
+    cells are streaks along the horizon a pixel high, as the crests one
+    behind the other are. The cells stay put on the sea: a still holds
+    still, and in flight the grain moves with the water (the change from
+    one flown frame to the next stays a fifth of the difference between
+    neighbouring pixels from 11 km).
+  - **On the glitter only.** The glitter is the light of the rare faces
+    that mirror the sun: a small tilt changes their number much, most at
+    the glitter's edges, where the grain is strongest, as in
+    photographs. The mirrored sky is the light of all the faces, whose
+    slopes are spread far wider than the tilt: it keeps its mean (the
+    slope and the variance of before), and outside the glitter the
+    picture is as it was. With the tilt on the mirror too (the first
+    state of #163), the far sea from 0.3 km away from the sun was a
+    grain of bright dots that drowned the forms of the waves: 11, 9 and
+    6 % of contrast per octave at 1 to 4 px, where photographs from low
+    level under a low sun have 5, 3 and 2 %, as the waves drawn give (6,
+    4.5, 2.4); and it was up to 2 levels lighter (the Fresnel curve
+    bends upwards towards grazing, so tilts to both sides do not
+    cancel).
+  - **The light is the same.** The mean over many pixels is the glitter
+    as before (variances add): the meter's exposure moves by 0.015 stops
+    at most. As shown, the middle of the glitter is darker where its
+    sparkles clip at white (by 10 levels from 0.3 km at noon, 6 from
+    3 km, 1.5 from 11 km).
+  - Measured after (2026-11-28; the bands of sigma 0.5 to 1, 1 to 2 and
+    2 to 4 px, main in brackets): from 4 km 10.9, 8.3, 5.6 % (4.0, 2.2, 2.4); from 11 km 6.0, 4.9, 3.6 (1.2, 1.6, 2.0), at a low sun 4.4, 3.9, 2.7 (1.1, 1.3, 0.8); from 40 km 2.6, 2.3, 2.1 (1.2, 1.5, 1.8). In light airs (2 m/s) the
+    waves are a few metres long and every footprint from 11 km holds
+    hundreds: there the glitter stays the soft patches it was.
 - **Glitter.** The share of slopes that mirror the light to the eye, with
   Fresnel and Smith's shadowing term (`waveShade`, in the rational form of
   Walter et al., 2007).
@@ -3898,7 +3952,10 @@ to 0.011 stops over 20 frames from place to place. The band of glow
   `TOPS_BACK` = 0.8 of the light on a level white surface there, so
   nothing from a sun some 30 degrees up down, and nothing for the sky
   about a low sun, which is brighter than any cloud then), by the same
-  share `from`. Brought to `WHITE`, a deck's top under a sun 55 degrees
+  share `from` and by the share of the sun's beam that the clouds take
+  from the sea (`1 - beam`: a deck or a middle sheet nearly all, a clear
+  sky none; in full, thick cirrus and strong haze over half a cover of
+  heaps came out 7 levels lighter). Brought to `WHITE`, a deck's top under a sun 55 degrees
   up took the sky and the sea down with it (the sky over the deck's
   horizon at 131 as shown; photographs 135 to 181); with it the deck
   stands at 225 (its brightest 0.5 % at 236, none clipped) and that sky

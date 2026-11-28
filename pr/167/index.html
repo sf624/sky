@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <!-- The Pages workflow replaces "dev" with the commit (and the pull request) it publishes: shown by ?debug=1. -->
-<meta name="build" content="0115fd8 PR #167">
+<meta name="build" content="6a9f360 PR #167">
 <title>Sky — レイリー散乱の空</title>
 <style>
   :root {
@@ -2595,21 +2595,15 @@ const vec4 SLAB_LOBES = vec4(1.1082, 0.7938, 1.6227, 0.1379);
 const vec3 WIDE = vec3(1.0 / 120.0, 0.1, 2.5);
 const vec2 WIDE_FROM = vec2(0.5, 0.85);
 const float WIDE_DOWN = 0.05;   // ...for a view that looks down on the place by this cosine or more (see clouds)
-// A billow's face on such a top takes the sun by its own cosine, read from
-// the depths (see clouds): SLAB_FACE.x is the depth added to both depths
-// (near the surface they say little), .y how far the law's sun goes from
-// the level top's cosine to the face's (light spreads in the cloud, and
-// softens the faces), .z the extinction (per km) that stands for the cloud
-// over the light's first two steps, in place of their own depth with the
-// fine noise (light does not show billows smaller than it spreads: with
-// them the deck from cruise was a field of specks, one for each billow of
-// the fine noise); SLAB_FACE_MEAN is what the face's cosine comes to on
-// a level top, of the top's own: the depth towards the sun is mostly the
-// first stage's, taken deeper in the cloud than the pixel's own place. The
-// face's cosine is divided by it, so that a deck as a whole follows the
-// law (measured on the deck from 3 km: see design.md).
-const vec3 SLAB_FACE = vec3(3.0, 0.35, 60.0);
-const float SLAB_FACE_MEAN = 0.6;
+// The relief of such a top is the fit's own, against what the fit gives a
+// level top (see clouds); SLAB_SIGMA is the extinction (per km) that stands
+// for the cloud about a place on a level top.
+const float SLAB_SIGMA = 60.0;
+// ...and SLAB_DEPTH the depth along the view at which the level top's own crease and lobe are taken: about the mean of
+// the depths the light is worked out at. (Taken at the pixel's own depth, drawn anew each frame, they turned the frame's
+// noise up: the crease of a level top goes from none to a half over those depths, and frames in flight were 1.5 times
+// further from the still than main's.)
+const float SLAB_DEPTH = 1.0;
 // A deck's top is not a level plane: seen far aslant, the eye meets the billows' faces, which it sees less aslant than
 // the top, and they hide the glint of a low sun from one another. So the law's view stands at least SLAB_VIEW (its
 // cosine to the vertical; 78 degrees): the level slab's is 0.45 to 0.6 as bright at 85 degrees as at 45, to the side
@@ -4693,16 +4687,22 @@ void clouds(vec3 o, vec3 d, float ta, float tb, float jitter,
       // the cosine belongs to the surface, and a tower's flank facing a low
       // sun stays bright. Not the base seen from below (below), which has
       // the light that came through.
-      // On such a top a billow's face takes the sun by its own cosine, not
-      // the level top's: under a plane the depth towards the sun is the
-      // depth along the view times the view's cosine to the plane over the
-      // sun's, so the sun's cosine to the face is about tauAt mv over the depth towards the sun (a
-      // level top's: mu0), from the depths alone. The law takes its sun
-      // from mu0 towards that (SLAB_FACE): a face square to a low sun is
-      // lit as a top under a high one, in the sun's colour there, and a
-      // place in the shade of a billow keeps a share of the level top's
-      // light. With the sun on the top's horizon or under it the level top
-      // gets none, and the faces that stand out still do.
+      // The relief of such a top is the fit's own, as far as it is more
+      // than what the fit gives a level top at this depth: its crease
+      // (creaseTop: the crease of a place with the level top's depth
+      // towards the light, and as much cloud behind it as CREASE_KM holds),
+      // and its lobe, which fades with the depth towards the light (lobeTop:
+      // the fit's light with the lobe at the level top's depth, levelS). So
+      // billows, creases and heads stand out from one another as they did,
+      // a billow is a little lighter on the side of the sun, and under a low
+      // sun, where every place of a level top is deep from the light, the
+      // relief takes nothing off the whole. (Taken as they are, the crease
+      // and the lobe took four fifths of a low sun's light everywhere; with
+      // the crease alone a deck by day was smooth, like whipped cream.
+      // Tried too, and left: the sun's cosine on each billow's face, from
+      // the two depths: bright faces under a low sun as in photographs, but
+      // a deck from cruise by day a field of specks, and frames in flight
+      // further from the still.)
       float wide = 0.0, slabLight = 0.0;
       if (below < UNSEEN(1.0)) {
         vec3 pb = (ps + eye()) * ((RG + CB) / length(ps + eye()));
@@ -4718,21 +4718,10 @@ void clouds(vec3 o, vec3 d, float ta, float tb, float jitter,
         // lower.)
         float mv = clamp(-dot(d, upL), 0.0, 1.0);
         wide = (1.0 - below) * smoothstep(WIDE_FROM.x, WIDE_FROM.y, 0.25 * round4 / max(col, 1e-3)) * smoothstep(0.0, WIDE_DOWN, mv);
-        // (The depth found: past the light's first two steps tauCM, which has
-        // no fine noise; over them what a level top of SLAB_FACE.z per km
-        // would have.)
-        float first = min(tauAt * mv / max(mu0, 0.02), SLAB_FACE.z * 2.6 * step);
-        float face = (tauAt * mv + SLAB_FACE.x * mu0) / ((tauCM + first + SLAB_FACE.x) * SLAB_FACE_MEAN);
-        // The small relief is the fit's crease (above), as far as it is
-        // more than a level top's own at this depth (creaseTop: the crease of a
-        // place with the level top's depth towards the light, and as much
-        // cloud behind it as CREASE_KM holds): under a high sun creases are
-        // as dark against the heads as they were, and under a low one,
-        // where every place of a level top is deep from the light, the
-        // crease takes nothing off the whole.
-        float deepB = SLAB_FACE.z * CREASE_KM, deepL = min(tauAt * mv / max(mu0, 0.02), deepB);
+        float levelS = SLAB_DEPTH * mv / max(mu0, 0.02), deepB = SLAB_SIGMA * CREASE_KM, deepL = min(levelS, deepB);
         float creaseTop = 1.0 - CREASE.x * smoothstep(CREASE.z, CREASE.w, deepB / (deepB + deepL + 1e-3)) * (1.0 - exp(-deepL / CREASE.y));
-        slabLight = slabTop(min(mix(mu0, face, SLAB_FACE.y), 1.0), max(mv, SLAB_VIEW), mu, col) * crease / creaseTop;
+        float lobeTop = ms / clamp(exp(-MS1.z * (tauS - levelS)), 0.25, 4.0) + diffuse;
+        slabLight = slabTop(mu0, max(mv, SLAB_VIEW), mu, col) * (ms + diffuse) / max(lobeTop, 1e-6) * crease / creaseTop;   // (ms and diffuse hold the crease alike: it cancels in their share)
       }
       many = (1.0 - wide) * ms + mix(mix(diffuse, slabLight, wide), cells * deck.x, below);
       // The sky's light, by how much of the sky the place sees; less where
@@ -4881,6 +4870,7 @@ const vec4 SWELL[SWELLS] = vec4[SWELLS](
 // they are counted (sparkleCount). The facets stay put on the sea: a still
 // holds still; in flight zh moves and they twinkle.
 const float FACET = 0.0005;
+const float GRAIN_FEW = 0.5, GRAIN_CELL = 1.0;       // see footprintTilt
 const float FACET_TOL = 0.02;
 const float SPOT = 0.1;
 float sparkleAt(float size, float tol, vec2 x, vec2 zh, float s2r, vec2 fa, vec2 fc, int one) {
@@ -4967,6 +4957,48 @@ float sparkle(vec2 x, vec2 zh, float s2r, vec2 fa, vec2 fc) {
   return mix(s, c, count);
 }
 
+// The few waves in a footprint. A footprint far wider than a wave holds
+// many of them and shows their mean: the slopes it averages away only widen
+// the glitter (hidden, in addSea). A footprint about as wide as the waves
+// holds a few, and shows those few: one pixel of a photograph is brighter,
+// the next darker, down to its finest detail (in the glitter from aircraft
+// and from orbit 6 to 20 % of contrast per octave at 1 to 4 px, where the
+// mean alone gave the page 1 to 4 %: a blur). The glitter of n waves, each
+// tilted by its own slope, differs from the mean of all as that of one
+// tilt of a variance n times smaller (to first order). So of the variance
+// that a footprint averages away, addSea draws the share of one wave among
+// those it holds as a tilt of the whole footprint for the glitter, a
+// random one for each place on the sea: two numbers of mean 0 and variance
+// 1 for each cell of a grid GRAIN_CELL times as wide as the footprint is
+// long (FACET km times a power of 2; read between the cells, and between
+// that grid and the next for the widths between), from a hash of the cell.
+// They stay put on the sea: a still holds still, and in flight the grain
+// moves with the water.
+vec2 tiltCell(vec2 c, float n, float k) {
+  c -= n * floor((c + 0.5) / n);                     // the map repeats (by hand: see the GLSL rules on mod)
+  uint h = ihash(uint(c.x) + ihash(uint(c.y) + ihash(uint(k) + 0x51ed27u)));
+  // Each the sum of two bytes: a triangle, near enough to a Gaussian once eight cells are mixed.
+  vec4 b = vec4(h & 255u, (h >> 8u) & 255u, (h >> 16u) & 255u, h >> 24u);
+  return (vec2(b.x + b.y, b.z + b.w) - 255.0) / 104.51;
+}
+vec2 footprintTilt(vec2 x, float width) {
+  // Up to cells of 2 km (FACET 2^12: beyond, a cell is no whole share of the map).
+  float level = clamp(log2(width / FACET), 0.0, 12.0), k0 = floor(level), f = level - k0;
+  vec2 sum = vec2(0.0);
+  // The four cells around the place in each of the two grids, in one loop
+  // whose bound the compiler cannot know: one copy of the cell for
+  // Direct3D's compiler, not eight (some 230 instructions fewer).
+  for (int i = 0; i < LONG_N(8); i++) {
+    float up = float(i >> 2), k = k0 + up;
+    float size = FACET * exp2(k), n = round(WEATHER_KM / size);
+    vec2 g = x / size - 0.5, g0 = floor(g), fr = g - g0, o = vec2(i & 1, (i >> 1) & 1);
+    vec2 w = mix(1.0 - fr, fr, o);                   // this cell's share
+    vec2 v = fr * fr + (1.0 - fr) * (1.0 - fr);      // what the mixing takes of the variance
+    sum += tiltCell(g0 + o, n, k) * (w.x * w.y / sqrt(v.x * v.y) * mix(1.0 - f, f, up));
+  }
+  return sum / sqrt((1.0 - f) * (1.0 - f) + f * f);
+}
+
 // The sea at pg, at distance t along d, behind air of depth od and under
 // clouds of depth tau towards the light: the glitter of the sun on the
 // waves, the mirrored sky, and the blue light from below.
@@ -5029,6 +5061,14 @@ void addSea(vec3 pg, vec3 d, float t, vec3 od, float betaM, float extM, float vi
   float rep = max(round(WEATHER_KM / (0.0096 * uWind * uWind)), 1.0) / WEATHER_KM;
   vec2 slope = vec2(0.0);
   float hidden = 0.0, crest = 0.0;
+  // few: of what the footprint averages away, the share of one wave among
+  // those it holds (footprintTilt): GRAIN_FEW of it while the footprint is
+  // no longer and no wider than the longest waves of a band (the waves just
+  // under its size are few, the shorter ones many), then less: as their
+  // length over the footprint's, along the view and across it, each on its
+  // own (a footprint seen aslant is long: it holds many waves one behind
+  // the other, though it is narrower than one).
+  float few = 0.0;
   // A footprint as wide as the waves averages them all (R, G 0.5, B 0.125).
   // The read still has some of the longest in it at 0.12 of the map: it
   // fades into that mean over the factor of three before, so that no edge
@@ -5042,25 +5082,48 @@ void addSea(vec3 pg, vec3 d, float t, vec3 od, float betaM, float extM, float vi
     float h = max(8.0 * w.b - dot(s, s), 0.0);
     slope += s;
     hidden += h;
+    few += h * GRAIN_FEW * min(0.1 / (rep * along), 1.0) * min(0.1 / (rep * across), 1.0);   // the longest: a tenth of the tile
     if (i > 0) crest += dot(s, WIND);                // the short waves, down the wind
     rep *= 6.0;
   }
   slope *= sqrt(share);
   hidden *= share;
+  few *= share;
   float micro = s2 - 3.0 * share;
   // Swell, smoothed over the footprint. Currents bend its crests: the map
   // of the streaks, read wide, shifts it by up to some 200 m.
   vec2 xs = (x + (textureLod(uWaves, vec3(x * (5.0 / WEATHER_KM), 0.0), 2.0).a - 0.5) * vec2(0.24, 0.32)) / WEATHER_KM;
+  // (Of a swell, the share that tilts the footprint, as of a band above: the two trains' lengths, 0.26 and 0.15 km.)
+  vec2 swellFew = GRAIN_FEW * min(vec2(0.26, 0.15) / along, 1.0) * min(vec2(0.26, 0.15) / across, 1.0);
   for (int i = 0; i < SWELLS; i++) {
     vec2 k = SWELL[i].xy * (2.0 * PI / WEATHER_KM);
     float keep = exp(-0.125 * (dot(k, fa) * dot(k, fa) + dot(k, fc) * dot(k, fc)));
     float var = 0.5 * dot(SWELL[i].zw, SWELL[i].zw);
     slope += SWELL[i].zw * (keep * cos(2.0 * PI * fract(dot(SWELL[i].xy, xs))));
     hidden += var * (1.0 - keep * keep);
+    few += var * (1.0 - keep * keep) * (i < 20 ? swellFew.x : swellFew.y);
     micro -= var;
   }
   // What is left for the ripples no picture shows.
   float s2r = max(micro, 0.1 * s2) + hidden;
+  // The few waves in the footprint tilt it for the glitter (tilt, and s2g:
+  // what is left to spread the glitter's light). The glitter is the light
+  // of the rare faces that mirror the sun: a small tilt changes their
+  // number much, most at its edges. The mirrored sky is the light of all
+  // the faces, whose slopes are spread far wider than the tilt: it keeps
+  // its mean (slope and s2r, as before). With the tilt on the mirror too
+  // (the first state of #163), the far sea from 0.3 km away from the sun
+  // was a grain of bright dots that drowned the forms of the waves, twice
+  // the contrast of photographs from low level (11, 9, 6 % per octave at 1
+  // to 4 px against 5, 3, 2 %, which is what the waves drawn give), and up
+  // to 2 levels lighter. Seen aslant, the tilt stays small against the
+  // slope of the view (an rms of a third of cv along each axis: the eye
+  // sees the faces turned towards it). The cells are as wide as the
+  // footprint is long: seen aslant they are streaks along the horizon, a
+  // pixel high, as the crests one behind the other are.
+  few = min(few, 0.22 * cv * cv);
+  vec2 tilt = sqrt(0.5 * few) * footprintTilt(x, GRAIN_CELL * along);
+  float s2g = s2r - few;
 
   // Whitecaps cover 2.95e-6 U^3.52 of the sea (Monahan and O'Muircheartaigh,
   // 1980); two fifths of that is thick, white foam. It lies in separate
@@ -5168,13 +5231,13 @@ void addSea(vec3 pg, vec3 d, float t, vec3 od, float betaM, float extM, float vi
     // of the footprint.
     vec3 hv = normalize(uLight - d);
     float ch = max(dot(hv, n), 1e-3);
-    vec2 zh = -vec2(dot(hv, ex), dot(hv, ez)) / ch - slope;
+    vec2 zh = -vec2(dot(hv, ex), dot(hv, ez)) / ch - slope - tilt;
     float F = 0.02 + 0.98 * pow(1.0 - clamp(dot(hv, -d), 0.0, 1.0), 5.0);
-    float glint = F * exp(-dot(zh, zh) / s2r)
-                / (4.0 * PI * s2r * max(cv, 1e-3) * ch * ch * ch * ch)
+    float glint = F * exp(-dot(zh, zh) / s2g)
+                / (4.0 * PI * s2g * max(cv, 1e-3) * ch * ch * ch * ch)
                 / (1.0 + waveShade(max(cv, 1e-3), s2) + waveShade(c, s2));
 #if Q_SPARKLE
-    if (uNightEye > 0.0) glint *= mix(1.0, sparkle(x, zh, s2r, fa, fc), uNightEye);
+    if (uNightEye > 0.0) glint *= mix(1.0, sparkle(x, zh, s2g, fa, fc), uNightEye);
 #endif
     float direct = exp(-tau);
     for (int k = 0; k < 3; k++) {
@@ -10444,7 +10507,12 @@ const SkySound = (() => {
     // white surface where the low clouds are; a deck's brightest 3 % from 11 km stand 0.56 stops
     // under the white surface facing the sun with the sun at 55 degrees,
     // 1.14 at 20; issue #164). They stand TOPS_OVER stops over WHITE for
-    // each stop brighter than st.cloud, up to st.top stops, by the same share:
+    // each stop brighter than st.cloud, up to st.top stops, by the same share
+    // and by the share of the sun's beam that the clouds take from the sea
+    // (1 - st.beam: nearly all for a deck or a middle sheet, none for a clear
+    // sky; with few clouds the highlights that bright are thick cirrus, or
+    // haze, and with the lift in full the thick cirrus and the strong haze
+    // of the fixed views came out 7 levels lighter):
     // nothing from a sun some 30 degrees up down, where a level top is no
     // brighter than st.cloud (so the sky about a low sun, brighter than any
     // cloud then, lifts nothing). Brought to WHITE, such tops took the sky
@@ -10452,7 +10520,7 @@ const SkySound = (() => {
     // shown with the sun at 55 degrees, where photographs have 135 to 181.
     // The tops do not clip (the tone curve's shoulder holds them).
     const white = WHITE - lit - Math.max(DIM * Math.max(0, DAY_HIGH - lit), from * st.beam * TOPS_DIM * Math.max(0, st.cloud - lit))
-                  + (st.top > 0 ? from * TOPS_OVER * Math.min(Math.max(0, lit - st.cloud), st.top) : 0);
+                  + (st.top > 0 ? from * (1 - st.beam) * TOPS_OVER * Math.min(Math.max(0, lit - st.cloud), st.top) : 0);
     const floor = Math.min(key, KEY + MID_GAP - EYE * mid - DEEP * (1 - EYE) * (mid - NIGHT_LEVEL));
     const byDay = Math.max(Math.min(key, white), Math.min(floor, white + FLOOR_OVER * Math.max(0, DAY_HIGH - lit)));
     // The eye's limit (see NIGHT_OPEN), on the sky's level.
