@@ -9957,8 +9957,16 @@ const SkySound = (() => {
   // from the sun by 0.13 (log) at 2 degrees down and 0.32 at 4 down; the
   // photographs are warmer than the air's own colour by 0.14 and 0.28 to
   // 0.42 there. Across the line nothing is read from the picture.
-  const PICTURE_SHARE = 0.8, PICTURE_LEVEL = [3, 6.5], PICTURE_WHITE = 2.2;
-  const pictureShare = level => PICTURE_SHARE * smooth01((level - PICTURE_LEVEL[0]) / (PICTURE_LEVEL[1] - PICTURE_LEVEL[0]));
+  // The share goes out again over PICTURE_NIGHT, from the level where the
+  // night eye is whole to the level where its grey begins (NIGHT_EYE[1],
+  // NIGHT_GREY[0]): the photographs that show what cameras do end with the
+  // sun 4.5 degrees down (level 8.7 from the ground), and deep twilight and
+  // the night keep the balance they had (with the share held on, thick
+  // cirrus with the sun 9 degrees down turned from blue-grey to mauve: red
+  // over green of its brightest tenth 0.93 to 0.97).
+  const PICTURE_SHARE = 0.8, PICTURE_LEVEL = [3, 6.5], PICTURE_NIGHT = [9, 12], PICTURE_WHITE = 2.2;
+  const pictureShare = level => PICTURE_SHARE * smooth01((level - PICTURE_LEVEL[0]) / (PICTURE_LEVEL[1] - PICTURE_LEVEL[0]))
+    * (1 - smooth01((level - PICTURE_NIGHT[0]) / (PICTURE_NIGHT[1] - PICTURE_NIGHT[0])));
   // The place on the line of a colour (linear sRGB of any brightness).
   const placeOn = v => {
     const lg = [Math.log(v[0]), Math.log(v[1]), Math.log(v[2])], m = (lg[0] + lg[1] + lg[2]) / 3;
