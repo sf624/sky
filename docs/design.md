@@ -1935,8 +1935,10 @@ their shade from it (see [Middle clouds](#middle-clouds)).
     are many), and less beyond: as that wave's length over the
     footprint's, along the view and across it, each on its own. A
     footprint seen aslant is long and narrow: it holds many waves one
-    behind the other, though it is narrower than one. The same for each
-    swell. Seen aslant, the eye sees the faces turned towards it and
+    behind the other, though it is narrower than one. The same for the
+    swells, by the lengths of their two trains (0.26 and 0.15 km; a
+    length of its own for each of the 28, with a root and two divisions
+    apiece, took the scene's draw from 1.43 to 1.80 ms at 1280 x 720). Seen aslant, the eye sees the faces turned towards it and
     none turned away, so the tilt also stays small against the slope of
     the view (an rms of a third of the view's cosine to the vertical
     along each axis).
