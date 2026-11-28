@@ -2062,14 +2062,26 @@ their shade from it (see [Middle clouds](#middle-clouds)).
     specks. Read wide instead, to leave them out, the slope kept a share
     of its variance that depends on how the GPU filters: hence a channel
     of the map.)
+  - **Which crests break.** The middle band's map repeats every ten of
+    its longest waves (231 m at 12 m/s), and the short band's tile
+    divides it: with those alone, a quarter of the breakers stood again
+    one tile on (straight down from 0.3 km, the foam's correlation with
+    itself moved one tile: 0.22 at 8 m/s, 0.28 at 12, 0.20 at 15). So a
+    noise counts as slope too (R of layer 1 at 0.6 of the band's tile:
+    some 6 to 46 m at 12 m/s; `GROUP` = 0.5 of a band's variance, for the
+    fresh foam and for the aged): 0.06, 0.05 and 0.04. Tried first: the
+    patches of rougher water (55 to 440 m), which gathered the foam into
+    clumps 80 m wide; and the long band's slope across the wind, which
+    made the breakers 28 m across at 15 m/s.
   - **The threshold gives the cover.** It is the one that a share `FRESH`
     = 0.3 of the cover passes, were the slope a normal variable of its
     variance (`tailAt`: the inverse of `tail`, Page's logistic form of the
     normal tail, 1977). A footprint that hides waves shows the share of it
     that is over the threshold: `tail` of the threshold less the
     footprint's mean slope, over the root of the variance hidden in it
-    (`steep.y`: `h` of the long and the short band, and of the middle
-    band's longer waves what the footprint hides beyond the shorter ones).
+    (`hid`: `h` of the long and the short band, of the middle band's
+    longer waves what the footprint hides beyond the shorter ones, and of
+    the noise what the footprint does not keep).
     Seen sharp that is a step at the crest; far off, where every band is
     its mean, it is the cover itself. One expression from near to far,
     and from light airs (the threshold out of reach: no foam) to the
@@ -2116,14 +2128,14 @@ their shade from it (see [Middle clouds](#middle-clouds)).
   - Measured (2026-11-29; `look`'s foam measures, views away from the
     sun, main at ea13a3e in brackets). Straight down from 0.3 km at
     12 m/s, 0.5 m to a pixel: half of the foam lies in pieces larger than
-    125 px, 6 m across (1026 px, 18 m; a photograph from an aircraft,
+    126 px, 6 m across (1026 px, 18 m; a photograph from an aircraft,
     its scale estimated within a factor of 2: 3 m); the pieces are 1.7
     times as long as wide (2.4; photographs 1.8 to 2.0) and their long
-    axes agree by 0.19 (0.42; photographs 0.1 to 0.55). From 0.3 km
-    looking 30 degrees down: 2.4 times as long as wide (4.2). The foam's
-    light over the water's, over the view: 9, 32 and 64 % at 8, 12 and
+    axes agree by 0.13 (0.42; photographs 0.1 to 0.55). From 0.3 km
+    looking 30 degrees down: 2.5 times as long as wide (4.2). The foam's
+    light over the water's, over the view: 8, 32 and 68 % at 8, 12 and
     15 m/s (13, 35 and 69 %): the cover is kept. Counted as pixels over
-    2.2 times the water it is 1.8, 4.7 and 7.0 % (0.8, 2.0 and 3.3 %;
+    2.2 times the water it is 1.3, 3.8 and 6.0 % (0.8, 2.0 and 3.3 %;
     Monahan 0.45, 1.9 and 4.1 %): the same foam in smaller pieces lights
     more pixels a little, and the page shows foam some 40 times the water
     where a hazy photograph shows 3 to 4 times, so that the faint aged
