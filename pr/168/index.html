@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <!-- The Pages workflow replaces "dev" with the commit (and the pull request) it publishes: shown by ?debug=1. -->
-<meta name="build" content="fffd248 PR #168">
+<meta name="build" content="2f54b80 PR #168">
 <title>Sky — レイリー散乱の空</title>
 <style>
   :root {
@@ -8505,19 +8505,52 @@ precision highp sampler2D;
 // picture, and holds the mean of its level (log2 of the luminance before
 // exposure, coded from 0 to 1) at 4 x 4 points, in 16 bits over two 8-bit
 // channels. The JS reads the blocks back and sets the exposure.
+// The other two channels hold the block's colour before the white balance,
+// as a camera's sensor has it (its red and its blue as shares of the sum of
+// the three, 8 bits each): the white balance reads the picture's colour in
+// twilight (balanceFor in the JS). At each point the picture's colour as
+// shown is undone step by step, as fs's main made it: the display power,
+// the tone curve (SHOULDER, as in fs), the look's power, the saturation and
+// the balance the frame was drawn with. So the colour read does not hang on
+// the balance shown, as the level does not. Light is held at PICTURE_CLIP
+// on the tone curve's way in (0.95 of white), channel by channel: the sun's
+// disc and its glitter count as white and no more than white, as on a
+// sensor that clips. (Where the rods' look took over the undoing is not
+// exact; the JS leaves the rods' share of a block out.)
 uniform sampler2D uPicture;
 uniform vec2 uBlocks;   // the number of blocks across and up
+uniform vec3 uBalance;        // the white balance the picture was drawn with
+uniform float uLook;          // the power of its look
+uniform float uSaturation;    // its saturation
 out vec4 outColor;
+
+const vec2 SHOULDER = vec2(0.75, 1.5);   // the tone curve's knee and the power of its shoulder, as in fs
+const float PICTURE_CLIP = 3.0;
+
+vec3 sensed(vec3 shown) {
+  vec3 left = max(1.0 - pow(max(shown, 0.0), vec3(2.2)), 1e-6);
+  float k = SHOULDER.x, m = SHOULDER.y;
+  vec3 lo = -log(left), hi = k + m * (pow(left * exp(k), vec3(-1.0 / m)) - 1.0);
+  vec3 x = min(mix(lo, hi, step(1.0 - exp(-k), 1.0 - left)), PICTURE_CLIP);
+  vec3 c = pow(x, vec3(1.0 / uLook));
+  float y = dot(c, vec3(0.2126, 0.7152, 0.0722));
+  return max(y + (c - y) / uSaturation, 0.0) / uBalance;
+}
 
 void main() {
   vec2 size = vec2(textureSize(uPicture, 0));
   float sum = 0.0;
+  vec3 colour = vec3(0.0);
   for (int k = 0; k < 16; k++) {
     vec2 at = (floor(gl_FragCoord.xy) + (vec2(k & 3, k >> 2) + 0.5) / 4.0) / uBlocks * size;
-    sum += texelFetch(uPicture, ivec2(at), 0).a;
+    vec4 t = texelFetch(uPicture, ivec2(at), 0);
+    sum += t.a;
+    colour += sensed(t.rgb);
   }
   float c = floor(sum / 16.0 * 65535.0 + 0.5), high = floor(c / 256.0);
-  outColor = vec4(high / 255.0, (c - 256.0 * high) / 255.0, 0.0, 1.0);
+  float all = colour.r + colour.g + colour.b;
+  vec2 share = all > 0.0 ? colour.rb / all : vec2(1.0 / 3.0);
+  outColor = vec4(high / 255.0, (c - 256.0 * high) / 255.0, floor(share * 255.0 + 0.5) / 255.0);
 }
 </script>
 
@@ -9854,6 +9887,46 @@ const SkySound = (() => {
     for (let c = 0; c < 3; c++) out[c] *= k;
     return out;
   };
+  // Along the line the balance also goes by the picture's own colour, as
+  // the light falls. A camera's automatic balance reads the picture: in
+  // twilight it takes out the blue the frame shows. The lights cannot tell
+  // it: the reddened beam on the far air stands against twilight's blue in
+  // their estimate (away from the sun with the sun 2 degrees down its place
+  // on the line is +0.05, the picture's +0.38), and twilight's skies came
+  // out too blue for their red, from the ground and from cruise (blue over
+  // green 1.48 and 2.00 to 2.35 as shown, where photographs have 1.14 to
+  // 1.29 and 0.9 to 1.6). The meter reads each block's colour before the
+  // balance (the meter's program); the mean over the blocks, each by its
+  // light as far as the picture shows it (no more than PICTURE_WHITE times
+  // the exposure's: what clips counts as white) and less its rods' share
+  // (what the rods see has no colour to read), is the picture's colour;
+  // its place on the line, as daylight's balance would show it against
+  // grey, is mixed with the lights' place, by the picture's share:
+  // PICTURE_SHARE from the exposure's level PICTURE_LEVEL[1] on (log2, the
+  // adaptation: about the ground's sky with the sun 3 degrees down), none
+  // up to PICTURE_LEVEL[0] (the day's views stand at -1 to 2, sunset's at 2
+  // to 3: there a camera holds its daylight balance, knowing from the
+  // light's level that it is outdoors by day, and the balance is the
+  // lights' alone, as before), smoothly between, and less the rods' share
+  // of the frame's light. With 0.8 the mix warms the ground's view away
+  // from the sun by 0.13 (log) at 2 degrees down and 0.32 at 4 down; the
+  // photographs are warmer than the air's own colour by 0.14 and 0.28 to
+  // 0.42 there. Across the line nothing is read from the picture.
+  // The share goes out again over PICTURE_NIGHT, from the level where the
+  // night eye is whole to the level where its grey begins (NIGHT_EYE[1],
+  // NIGHT_GREY[0]): the photographs that show what cameras do end with the
+  // sun 4.5 degrees down (level 8.7 from the ground), and deep twilight and
+  // the night keep the balance they had (with the share held on, thick
+  // cirrus with the sun 9 degrees down turned from blue-grey to mauve: red
+  // over green of its brightest tenth 0.93 to 0.97).
+  const PICTURE_SHARE = 0.8, PICTURE_LEVEL = [3, 6.5], PICTURE_NIGHT = [9, 12], PICTURE_WHITE = 2.2;
+  const pictureShare = level => PICTURE_SHARE * smooth01((level - PICTURE_LEVEL[0]) / (PICTURE_LEVEL[1] - PICTURE_LEVEL[0]))
+    * (1 - smooth01((level - PICTURE_NIGHT[0]) / (PICTURE_NIGHT[1] - PICTURE_NIGHT[0])));
+  // The place on the line of a colour (linear sRGB of any brightness).
+  const placeOn = v => {
+    const lg = [Math.log(v[0]), Math.log(v[1]), Math.log(v[2])], m = (lg[0] + lg[1] + lg[2]) / 3;
+    return (lg[0] - m) * BALANCE_LINE[0] + (lg[1] - m) * BALANCE_LINE[1] + (lg[2] - m) * BALANCE_LINE[2];
+  };
   // The light the meter gathers is followed in time as the exposure is
   // (BALANCE_TIME, s, exponentially in log), from the first reading on.
   const BALANCE_TIME = 0.5;
@@ -10082,7 +10155,8 @@ const SkySound = (() => {
   // mean: the low clouds' (LOW_BEAM under a whole deck, as in litBy) and a
   // middle sheet's (none under a whole one). For the exposure (exposureFor).
   const beamOnSea = () => (1 - (1 - LOW_BEAM) * lowCover()) * (1 - midSheet());
-  function balanceFor(est, day) {
+  // (picture: the picture's place on the line and its share, or null.)
+  function balanceFor(est, day, picture = null) {
     const [, , base, depth] = midUniform();
     const midOver = midSheet() * smooth01((base + depth - state.alt) / depth);
     const sheet = 1 - (1 - midOver) * (1 - lowCover() * lowOver(state.alt));
@@ -10096,7 +10170,8 @@ const SkySound = (() => {
       now = now.map((v, c) => v ** (1 - sheet) * (Math.max(slab[c], 1e-6 * ys) / ys) ** sheet);
     }
     const lg = now.map(Math.log), m = (lg[0] + lg[1] + lg[2]) / 3, v = lg.map(x => x - m);
-    const on = v.reduce((sum, x, c) => sum + x * BALANCE_LINE[c], 0), off = on - BALANCE_DAY * Math.tanh(on / BALANCE_DAY);
+    const on = v.reduce((sum, x, c) => sum + x * BALANCE_LINE[c], 0), mixed = picture ? on + picture.share * (picture.along - on) : on;
+    const off = mixed - BALANCE_DAY * Math.tanh(mixed / BALANCE_DAY);
     const along = off < 0 ? BALANCE_ADAPT[0] * off : BALANCE_BLUE * Math.tanh(BALANCE_ADAPT[1] * off / BALANCE_BLUE);
     const bal = DAY_BALANCE.map((d, c) => d * Math.exp(-(BALANCE_TINT * (v[c] - on * BALANCE_LINE[c]) + along * BALANCE_LINE[c]))), yb = lumOf(bal);
     return bal.map(v => v / yb);
@@ -11519,6 +11594,10 @@ const SkySound = (() => {
     // and the one shown, which follows it (null until the first picture
     // has been metered). window.__balance reads the one of the last frame.
     let balTarget = DAY_BALANCE, bal = null;
+    // What the last picture was drawn with (the meter's program undoes it to
+    // read the picture's colour before the balance): the exposure shown
+    // (log2), the look's power, the balance, the saturation.
+    const shownWith = { shown: 0, look: AIR_LOOK, balance: DAY_BALANCE, saturation: 1 };
     Object.defineProperty(window, '__balance', { configurable: true, get: () => bal });
     // ?expo=L in the address pins it at L (log2, for tests: the tools compare
     // a flight with a still at the exposure the flight ended with). Without
@@ -11560,10 +11639,10 @@ const SkySound = (() => {
         ['uniform1f', 'uMoonI', state.moonI * moonAirFor()],
         ['uniformMatrix3fv', 'uSky', false, state.sky],
         ['uniform1f', 'uHaze', state.haze],
-        ['uniform1f', 'uExposure', 2 ** shownFor(logE ?? firstE)],
-        ['uniform1f', 'uLook', v.look],
-        ['uniform3fv', 'uBalance', bal ?? DAY_BALANCE],
-        ['uniform1f', 'uSaturation', saturationFor()],
+        ['uniform1f', 'uExposure', 2 ** (shownWith.shown = shownFor(logE ?? firstE))],
+        ['uniform1f', 'uLook', shownWith.look = v.look],
+        ['uniform3fv', 'uBalance', shownWith.balance = bal ?? DAY_BALANCE],
+        ['uniform1f', 'uSaturation', shownWith.saturation = saturationFor()],
         ['uniform1f', 'uNightEye', nightEyeFor(logE ?? firstE)],
         ['uniform1f', 'uNightGrey', nightGreyFor(logE ?? firstE)],
         ['uniform1f', 'uNightDark', nightDarkFor(logE ?? firstE)],
@@ -11731,6 +11810,7 @@ const SkySound = (() => {
     gl.useProgram(meter);
     gl.uniform1i(gl.getUniformLocation(meter, 'uPicture'), 6);
     gl.uniform2fv(gl.getUniformLocation(meter, 'uBlocks'), METER);
+    const meterDrawn = ['uBalance', 'uLook', 'uSaturation'].map(name => gl.getUniformLocation(meter, name));
     gl.useProgram(prog);
     const blocks = { target: gl.createFramebuffer(), texture: gl.createTexture() };
     gl.activeTexture(gl.TEXTURE6);
@@ -11746,6 +11826,8 @@ const SkySound = (() => {
     // The exposure the meter last asked for (log2); the frames since the
     // blocks were drawn (null: none waiting).
     let target = null, waiting = null;
+    // The exposure the metered picture was drawn at (log2: see shownWith).
+    let metered = 0;
     const readMeter = () => {
       gl.bindFramebuffer(gl.FRAMEBUFFER, blocks.target);
       gl.readPixels(0, 0, METER[0], METER[1], gl.RGBA, gl.UNSIGNED_BYTE, meterBytes);
@@ -11763,17 +11845,36 @@ const SkySound = (() => {
       // give is the sea's and the clouds', lit from above. What the rods
       // see has no colour: their share of a block (as main in fs takes it,
       // from its luminance and the night eye) counts as daylight's colour.
+      // The picture's own colour (see PICTURE_SHARE): the mean of the
+      // blocks' colours before the balance, as the meter's program read
+      // them, each by its light as far as the picture shows it and less
+      // its rods' share.
       const est = [0, 0, 0], eye = nightEyeFor(logE ?? firstE), grey = nightGreyFor(logE ?? firstE);
+      const seen = [0, 0, 0], white = PICTURE_WHITE / 2 ** metered;
+      let light = 0, dim = 0;
       for (let i = 0; i < levels.length; i++) {
         const l = 2 ** levels[i], y = lumOf(litAir.subarray(3 * i, 3 * i + 3)), cd = CD * l;
         const rods = eye * (ROD_HALF / (ROD_HALF + cd) * (1 - grey) + grey * (1 - smooth01(Math.log(cd / MESOPIC[0]) / Math.log(MESOPIC[1] / MESOPIC[0]))));
         const air = litHit[i] ? Math.min(1, ISUN * y / l) : 1, yl = litHit[i] ? lumOf(litLevel.subarray(3 * i, 3 * i + 3)) : 0;
+        const red = meterBytes[4 * i + 2] / 255, blue = meterBytes[4 * i + 3] / 255, green = Math.max(0, 1 - red - blue);
+        const ys = 0.2126 * red + 0.7152 * green + 0.0722 * blue, shown = Math.min(l, white);
+        light += shown;
+        dim += shown * rods;
+        if (ys > 0) {
+          const k = shown * (1 - rods) / ys;
+          seen[0] += k * red;
+          seen[1] += k * green;
+          seen[2] += k * blue;
+        }
         for (let c = 0; c < 3; c++) {
           const lit = litHit[i] ? air * litAir[3 * i + c] / (y * litDay.air[c]) + (yl > 0 ? (1 - air) * litLevel[3 * i + c] / (yl * litDay.level[c]) : 0) : litSky[3 * i + c];
           est[c] += l * ((1 - rods) * lit + rods);
         }
       }
-      balTarget = lumOf(est) > 0 ? balanceFor(est, litDay) : DAY_BALANCE;
+      const share = light > 0 ? pictureShare(logE ?? target) * (1 - dim / light) : 0;
+      const picture = share > 0 && Math.min(...seen) > 0 ? { along: placeOn(seen.map((v, c) => v * DAY_BALANCE[c])), share } : null;
+      balTarget = lumOf(est) > 0 ? balanceFor(est, litDay, picture) : DAY_BALANCE;
+      window.__picture = picture;
     };
     // How much less each block counts for being near the sun (log2, for
     // the highlights by day: see exposureFor), from the view it was metered
@@ -11848,6 +11949,10 @@ const SkySound = (() => {
       gl.bindFramebuffer(gl.FRAMEBUFFER, blocks.target);
       gl.viewport(0, 0, METER[0], METER[1]);
       gl.useProgram(meter);
+      gl.uniform3fv(meterDrawn[0], shownWith.balance);
+      gl.uniform1f(meterDrawn[1], shownWith.look);
+      gl.uniform1f(meterDrawn[2], shownWith.saturation);
+      metered = shownWith.shown;
       bind(6, p.colour);
       gl.activeTexture(gl.TEXTURE0);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
