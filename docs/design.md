@@ -3813,7 +3813,9 @@ a spring evening's view of its cone by 0.25 to 0.56 stops.
 
 **The meter.** After `mean`, the shader `meter` draws a target of 64 by 36
 texels (`METER`): each is a block of the picture and holds the mean level
-of 4 by 4 points in it, in 16 bits over two 8-bit channels. The JS reads
+of 4 by 4 points in it, in 16 bits over two 8-bit channels (the other
+two hold the block's colour before the white balance, for the balance:
+step 2 of the display chain below). The JS reads
 it back `METER_LAG` = 3 frames later, when the GPU has long drawn it, so
 that the read does not wait for the GPU's work. Counting frames, not
 polling a fence, keeps the page's frames the same from run to run on a
@@ -4542,6 +4544,50 @@ At the end of `main`:
      never green. The Earth seen from above keeps the rule it had (the
      twilit Earth from 20 to 40 km, a deck from above: all their rays meet
      the planet), and so does what is seen from under a layer.
+   - **The picture's own colour.** Along the line the balance also goes
+     by what the picture shows, as the light falls: a camera's automatic
+     balance reads the picture, and in twilight it takes out the blue the
+     frame has. The lights cannot tell it: the reddened beam on the far
+     air stands against twilight's blue in their estimate (away from the
+     sun 2 degrees down its place on the line is +0.05, the picture's
+     +0.38), and twilight's skies came out too blue for their red at every
+     height (blue over green 1.48 from the ground with the sun 2 degrees
+     down and 2.00 to 2.35 from 11 km at 3 to 4 down, as shown, where
+     photographs have 1.14 to 1.29 and 0.9 to 1.6).
+     - **The reading.** The meter's program gives each block's colour
+       before the balance in its two free channels (red and blue as shares
+       of the sum, 8 bits each; no further read and no further pass). At
+       each of its 16 points it undoes the picture as shown, step by step:
+       the display power, the tone curve, the look's power, the saturation
+       and the balance the frame was drawn with (`shownWith`). So the
+       reading does not hang on the balance shown, as the level does not,
+       and there is no loop. Light is held at `PICTURE_CLIP` = 3 on the
+       tone curve's way in (0.95 of white), channel by channel: the sun's
+       disc and its glitter count as white and no more. Where the rods'
+       look took over, the undoing is not exact.
+     - **The picture's colour** is the mean of the blocks' colours, each by
+       its light as far as the picture shows it (no more than
+       `PICTURE_WHITE` = 2.2 times the exposure's) and less its rods'
+       share: what the rods see has no colour to read. Its place on the
+       line is taken as daylight's balance would show it, against grey.
+     - **Its share.** The balance takes the lights' place and the
+       picture's mixed: the picture's by `PICTURE_SHARE` = 0.8 from the
+       exposure's level 6.5 on (the adaptation, log2: about the ground's
+       sky away from the sun 3 degrees down), none up to level 3, smoothly
+       between (`PICTURE_LEVEL`), and less the rods' share of the frame's
+       light. The margin, the warm side's 0.6 and the limit towards the
+       blue then apply to the mix. The day's views stand at levels -1 to
+       2 and sunset's at 2 to 3: there a camera holds its daylight
+       balance (it knows from the light's level that it is outdoors by
+       day), the share is none, and the balance is the lights' alone, the
+       same number as before. No height of the sun or the eye and no
+       direction enters: only the level the meter set. With 0.8 the mix
+       warms the ground's view away from the sun by 0.13 (log) at 2
+       degrees down and 0.32 at 4 down; the photographs are warmer than
+       the air's own colour by 0.14 and 0.28 to 0.42 there.
+     - Across the line nothing is read from the picture.
+     `window.__picture` reads the place and the share (null where the
+     share is none).
    - **Daylight's light** (`dayLights`, made again with the table of
      multiple scattering): the clear sky's air seen all round from sea
      level with the sun at `DAY_SUN` = 40 degrees, and the level sea's

@@ -69,7 +69,9 @@ export async function runView(session, root, v, size, { png, traceFile } = {}) {
     if (png) await p.shot(png);
     // The exposure the page shows the still at (log2; null on a page without window.__exposure).
     const exposure = png ? await p.eval('typeof window.__exposure === "number" ? window.__exposure : null') : null;
-    const r = { errors: p.errors, warnings: p.warnings, exposure };
+    // The white balance it shows the still with (window.__balance: red, green, blue; null on a page without it).
+    const balance = png ? await p.eval('Array.isArray(window.__balance) ? window.__balance : null') : null;
+    const r = { errors: p.errors, warnings: p.warnings, exposure, balance };
     if (traceFile) {
       const dump = await p.trace();
       const text = formatTrace(dump, [`query ?${v.q}`, `size ${w}x${h}${v.dpr ? ' at dpr ' + v.dpr : ''}, ${v.frames} frames of ${v.ms} ms`,

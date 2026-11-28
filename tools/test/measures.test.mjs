@@ -174,6 +174,14 @@ test('coverRise and coverFall: the largest rise and fall of the cover between ne
   assert.equal(M.coverFall([0.1, 0.2].map(grey)), 0);
 });
 
+test('balanceStep: the largest change of the balance between neighbouring pictures, in log', () => {
+  const at = (balance) => ({ ...pic(4, 4, () => 0), balance });
+  const b = [[0.9, 1, 1.1], [0.99, 1, 1.1], [0.99, 1, 0.9]].map(at);
+  assert.ok(Math.abs(M.balanceStep(b) - Math.log(1.1)) < 1e-9);
+  assert.ok(Math.abs(M.balanceStep(b, { of: 'bg' }) - Math.log(1.1 / 0.9)) < 1e-9);
+  assert.throws(() => M.balanceStep([at([1, 1, 1]), pic(4, 4, () => 0)]), /without its balance/);
+});
+
 test('exposureStep: the largest change of the exposure between neighbouring pictures', () => {
   const at = (exposure) => ({ ...pic(4, 4, () => 0), exposure });
   assert.ok(Math.abs(M.exposureStep([3.9, 4.7, 5.5, 7.9, 8.8].map(at)) - 2.4) < 1e-9);

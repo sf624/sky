@@ -86,6 +86,17 @@ export function exposureStep(imgs) {
   return Math.max(0, ...x.slice(1).map((v, i) => Math.abs(v - x[i])));
 }
 
+// balanceStep, of a sweep: the largest change of the white balance the page showed the pictures with
+// (img.balance, window.__balance) between neighbouring pictures, as the log of red over green (opt.of 'rg', the
+// default) or of blue over green ('bg'). A sweep of the view's direction at dusk: the colour does not jump as
+// the view turns.
+export function balanceStep(imgs, { of = 'rg' } = {}) {
+  const x = imgs.map((img) => img.balance);
+  if (x.some((v) => !Array.isArray(v) || v.length !== 3)) throw new Error('balanceStep: a still without its balance (window.__balance)');
+  const at = x.map((v) => Math.log(v[of === 'bg' ? 2 : 0] / v[1]));
+  return Math.max(0, ...at.slice(1).map((v, i) => Math.abs(v - at[i])));
+}
+
 // lumaRise, of a sweep: the largest rise of the mean luma of the region (levels of 255) from any picture to a
 // later one. A sweep of the sun's height, going down: the picture never grows brighter, so about 0. Over the whole
 // sweep, not between neighbours: a slow rise over many stills counts in full.
@@ -826,4 +837,4 @@ export function foamLong(img, { region: box, k = 1.6, min = 12 } = {}) {
   return median(foamPieces(foamRatio(img, box), k).filter((q) => q.area >= min).map((q) => q.long));
 }
 
-export const MEASURES = { fray, foamCover, foamLight, foamRepeat, foamBig, foamWays, foamLong, lumaPct, brightColour, meanColour, cover, coverRise, coverFall, exposureStep, lumaRise, flatPlate, clumping, regularity, spectrumPeak, detailScale, specksCv, speckDensity, grain, verticalWalls, edgeRatio, relief, blobSize, lineDip, columnJump, patchStops, stars, starShape, texture, fringe, rollEven, rollLong };
+export const MEASURES = { fray, foamCover, foamLight, foamRepeat, foamBig, foamWays, foamLong, lumaPct, brightColour, meanColour, cover, coverRise, coverFall, exposureStep, balanceStep, lumaRise, flatPlate, clumping, regularity, spectrumPeak, detailScale, specksCv, speckDensity, grain, verticalWalls, edgeRatio, relief, blobSize, lineDip, columnJump, patchStops, stars, starShape, texture, fringe, rollEven, rollLong };
