@@ -1492,10 +1492,13 @@ seen from far above.)
   0.57 with few clouds, 0.54 from half on, eased over 0.05 either way)
   `CF_LANE` = 1.5 km is taken off the map and there are no heaps (`lane`):
   clusters, streets and the walls of open cells, with clear lanes between.
-  Under a slider of 0.05 the mark rises, by `HEAP_NONE` = 0.6 at 0: the
-  lanes widen until no heap is left. (A cloud of the map is never under
-  half its radius by the threshold alone: at 0.03, the weather of thin
-  clouds, whole dark bodies stood under the cirrus.)
+  Under a slider of 0.2 the mark rises, by `HEAP_NONE` = 0.45 at 0 (as
+  the square of 1 - smoothstep(0, 0.2)): the lanes widen, the clusters
+  shrink to their cores and no heap is left under about 0.03. (A cloud of
+  the map is never under half its radius by the threshold alone, and
+  nearly whole from 0.05 on: at 0.03, the weather of thin clouds, whole
+  dark bodies stood under the cirrus, and at 0.1 the sky was as full as
+  at 0.5.)
   The amount's threshold is `CF_DISC` - `CF_DISC_AM` `fair` - `CF_GATHER`
   `gather` - `CF_CORE` `core`; `rel`, the share of its radius that a
   cloud keeps, is 1 at a threshold of `CF_DISC_MIN` = 0.52, `HEAP_MOST` =

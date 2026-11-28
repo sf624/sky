@@ -2955,7 +2955,7 @@ const float HEAP_COARSE = 0.047;     // what is added to the map where it is rea
 const float HEAP_TALL = 1.2, HEAP_CAP = 2.1, HEAP_BOUND = 1.968;
 const vec2 HEAP_UNDER = vec2(0.1, 0.15); // the undercut at the base, km, and the height over the base at which it ends
 const float HEAP_FOOT = 1.2;         // the body under a tower: its radius, km
-const float HEAP_NONE = 0.6;         // how far the clusters' mark rises as the slider goes to 0: no heaps there
+const float HEAP_NONE = 0.45;        // how far the clusters' mark rises as the slider goes from 0.2 to 0: no heaps there
 const float HEAP_MOST = 1.08;        // a cloud's radius at most, of its radius on the map
 const float HEAP_GROW = 0.35;        // how much further a cloud grows as the sheet comes, of its radius on the map
 // The heads on a heap: how far those of 2 km, 1 km, 500 and 250 m, and of 285, 143, 71 and 36 m stand out, km (on a
@@ -3288,11 +3288,14 @@ float cloudShape(vec3 p, float lod, bool fine, out float y, out vec4 q, out floa
     float P = hp.r * HEAP_P.y - HEAP_P.x + HEAP_COARSE * smoothstep(0.6, 3.2, lev), H = hp.g * HEAP_P.z, meso = hp.a * 1.6 - 0.3;
     // The clusters: where the map's amount over some 10 km and more (at the cloud's middle) is under a mark, which
     // falls as the slider rises, there are no heaps (lane); deep in a cluster they are larger (core).
-    // (Under a slider of 0.05 the mark rises by HEAP_NONE at most: the lanes widen until no heap is left at 0, as
-    // main's heaps went with their threshold. A cloud of the map is never under half its radius by the threshold
-    // alone, and at a slider of 0.03, the weather of thin clouds, whole dark bodies stood under the cirrus. As a
-    // term of P or of e by the slider, Direct3D's compiler again made the frame over a deck 1.12 times main's.)
-    float mark = mix(CF_MESO.x, CF_MESO.y, min(2.0 * uCloud, 1.0)) + HEAP_NONE * (1.0 - smoothstep(0.0, 0.05, uCloud));
+    // (Under a slider of 0.2 the mark rises, by HEAP_NONE at 0: the lanes widen, the clusters shrink to their cores
+    // (a third of them left at 0.1) and no heap is left under about 0.03. By the threshold alone a cloud of the map
+    // is never under half its radius, and nearly whole from 0.05 on: at 0.03, the weather of thin clouds, whole
+    // dark bodies stood under the cirrus, and at 0.05 and 0.1 the sky was as full as at 0.5, where the discs
+    // before the map were few and small. As a term of P or of e by the slider, Direct3D's compiler made the frame
+    // over a deck 1.12 times as long.)
+    float none = 1.0 - smoothstep(0.0, 0.2, uCloud);
+    float mark = mix(CF_MESO.x, CF_MESO.y, min(2.0 * uCloud, 1.0)) + HEAP_NONE * none * none;
     float lane = 1.0 - smoothstep(mark - CF_MESO.z, mark + CF_MESO.z, meso), core = smoothstep(mark + CF_MESO.z, mark + 4.0 * CF_MESO.z, meso);
     // The amount: a threshold from the slider (fair), the weather map's amount at the cloud's middle (gather: it
     // gathers the heaps) and the core, no lower than CF_DISC_MIN (clear air stays between heaps); rel: the share of
