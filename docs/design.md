@@ -5497,9 +5497,65 @@ no new ones: made anew at each step, their framebuffer checks waited for
 the GPU, up to some 100 ms on a phone. The mean reads the part drawn,
 `uFrameRes`.)
 The wall clock measures frames that follow one another: two measures in a
-row slower than 40 ms shrink `scale` (by `sqrt(SCALE_AIM / ms)`, with
-`SCALE_AIM` = 30, down to the level's `minScale`, else `MIN_SCALE` =
-0.35); faster than 24 ms grows it by 1.12, up to 1. At rest
+row slower than `SCALE_SLOW` (40 ms) shrink `scale` (by
+`sqrt(SCALE_AIM / ms)`, with `SCALE_AIM` = 30, down to the level's
+`minScale`, else `MIN_SCALE` = 0.35). A measure grows it while frames that
+much larger would take at most `SCALE_ROOM` (36 ms): their time times the
+growth's square (the pixels' share of a frame's time is at most all of
+it), so by `sqrt(SCALE_ROOM / ms)`, at most `SCALE_GROW` (1.12) and up to
+1, and only by 1 % or more. Within `SCALE_GROW` of full size it grows to
+full size if frames there would take under `SCALE_FULL` (37 ms). Frames
+of 37 to 40 ms at full size may therefore keep the picture at 0.95 to 0.99
+of the canvas's width, and the whole picture is resampled to the canvas
+to save a few percent of its pixels (simulated with 2 ms of noise in each
+frame: up to 38.5 ms the noise lets it reach full size, at 39 ms it stays
+at 0.98).
+A larger `SCALE_FULL` took the picture to full size there too, but frames
+then near 40 ms crossed it now and then by their noise, and it shrank to
+0.86 (5 times in 10 minutes at 39 ms, simulated).
+
+If the second of two slow measures comes within `SCALE_SOON` (3)
+measures of a growth (the growth's own measure not counted), that size
+was too large (`tooLarge`): the picture goes straight back to
+`SCALE_BELOW` (0.92) of it, or to its size before the growth if that was
+smaller, and grows no further than that (`ceiling`) for `hold` ms. The
+hold starts at `SCALE_HOLD` (30 s) and doubles at each such failure, up
+to `SCALE_HOLD_MAX` (4 minutes); it is `SCALE_HOLD` again once a growth
+to the size that was too large holds for `SCALE_SOON` measures, or once
+a measure under the ceiling says frames at the ceiling would take at most
+`SCALE_ROOM` (the load has fallen: the ceiling is lifted then). Slow
+frames at a size held for longer (a slider moved, the depth maps drawn
+again) set no ceiling, and shrink the picture as above.
+
+Each change of the size at `high` makes new textures and targets for the
+picture, the frame, the passes and the light (about 12 changes while the
+picture grows back from 0.6 of the canvas's width in steps of 4 %). The
+mean goes on: in flight the past is reprojected from its own size
+(`uResPast`), as from any frame, not begun again.
+
+Until issue #80 it grew only under 24 ms a frame, and frames of 24 to 40
+ms (30 frames a second) kept a picture that a few slow frames had shrunk
+small for good. A rule that grew it whenever the larger frames were
+expected under 40 ms still did not grow it at 33 ms (33 times 1.12
+squared is 41), and where frames took about 40 ms it went up and down
+every few seconds. The next one, with the room and a ceiling, shrank
+a size too large by `sqrt(SCALE_AIM / ms)` like any slow one: from 0.98
+of the width with frames of 50 ms to 0.765 (the `res` check below), far
+below the ceiling, and grew back over some 2 s at each try; and a failure at full size set no ceiling at all (its
+ceiling of 1 read as none). The
+`res` check drives frame times that follow the pixels drawn (`a`, their
+share of the canvas's) at `high`, 1280 x 720, after 16 frames of 60 ms.
+At `41 a` ms (with 2 ms of noise, 900 frames) the picture grows three
+times to 0.95 of the width and stays (the first rule: back to full size,
+then 11 changes of size after frame 300, four shrinks to as little as
+0.85). On a screen of 60 Hz with a GPU time of `35 a` ms (110 s), it
+grows to full size, where frames take 50 ms, goes back to 0.92, and tries
+again after 30 s and after 60 more: shrinks at 36.5 and 98.0 s, never
+under 0.92 of the width. Over 10 minutes (simulated, the same rule): with
+a GPU time of 35 ms at full size, 13 changes of size after the first
+10 s, four of them tries at full size that fail (at about 40, 105, 227
+and 468 s), never under 0.90; at 25 ms, full size from 3.4 s on and no
+change after. At rest
 the picture is drawn at full size; the smaller past then counts as one
 frame. `?res=` fixes `scale` for tests.
 
@@ -5513,8 +5569,7 @@ by the wall clock (headless), in that band. Measured on the fake clock:
 16 frames of 60 ms in flight, then 61 of 33 ms, left the picture at 1547 x
 870 of 2560 x 1440, stretched to the canvas: of the still's detail 3.5 to
 5 pixels across it kept 0.03, of 5 to 8 pixels 0.21 (at full size, 0.75
-and 0.92). The levels below still shrink, and still stay small after slow
-frames while frames take 24 to 40 ms.
+and 0.92). The levels below still shrink, and grow back as above.
 
 ## Quality levels
 
