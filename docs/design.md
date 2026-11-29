@@ -848,9 +848,24 @@ first is at 0.44 km.
 Now the table's mean light is within 0.97 to 1.05 of the reference's
 from 0.05 to 11 km with the sun from 30 degrees up to 6 down (the
 reference's noise 0.01 to 0.05), and 0.95 to 1.07 at haze 4 (from
-`tools/ref/table.mjs`). It takes about twice as long to make (in
-node on a loaded machine 1.6 s before, 2.6 to 3.1 s now: 0.8 s for the
-first gathering, 0.95 s for each of the other two).
+`tools/ref/table.mjs`).
+
+The paths from a height (their points, densities and depths, and for
+the later orders the light's loss along them) do not depend on the sun:
+they are made once a height for the 40 columns. The cell means of the
+phase functions read the aerosol's two between 16 384 steps of the
+angle. In node on a loaded machine the first table takes 1.35 to 1.5 s
+(1.05 to 1.25 s before the orders; 2.5 to 2.7 s with the paths made
+again for each column), a later one, when the haze changes, 1.05 to
+1.25 s (0.8 to 0.95 s). At start it is built while the programs
+compile: the first picture comes no later (`perf`, three runs in turns
+with main: 7.43 to 7.63 s against 7.46 to 9.39 s; it is ready at
+4.6 s, against 4.0 s). On a CPU four times slower (`perf --cpu 4`) the
+table holds the first picture back on main too, and the orders add
+2.3 s (12.65 s against 10.3 s; 6.2 s with the paths made for each
+column). Taking every other band in the later gatherings would save
+some 0.2 s more a table, and change it by up to 3 % in twilight from 3
+and 11 km (within the reference's noise there); it is not done.
 
 A second table holds the sky's light on the low clouds (`cloudSky`): as
 bright as the mean light, but in the colour of the light from above on a
