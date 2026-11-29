@@ -4754,8 +4754,9 @@ float waveShade(float c, float s2) {
 
 // The reflectance of water (index 1.34) for light that is not polarised, by
 // Fresnel's formulas, over Schlick's form of it (0.02 + 0.98 (1 - c)^5), at
-// the cosine c of the angle to the face: Schlick's form is too low from 30
-// to 65 degrees (0.0221 against 0.0282 at 45 degrees).
+// the cosine c of the angle to the face's normal: Schlick's form is too low
+// from 30 to 65 degrees (0.0221 against 0.0288 at 45 degrees), and a little
+// too high beyond 67.
 float waterOverSchlick(float c) {
   float g = sqrt(0.7956 + c * c), a = (g - c) / (g + c), b = (c * (g + c) - 1.0) / (c * (g - c) + 1.0);
   return 0.5 * a * a * (1.0 + b * b) / (0.02 + 0.98 * pow(1.0 - c, 5.0));
@@ -4805,9 +4806,16 @@ const vec4 SWELL[SWELLS] = vec4[SWELLS](
 // holds still; in flight zh moves and they twinkle.
 const float FACET = 0.0005;
 const float GRAIN_FEW = 0.5, GRAIN_CELL = 1.0;       // see footprintTilt
-const float OLD_SEA = 18.0;                          // see addSea: (m/s)^2
-const float SHARP = 0.62;                            // see addSea
-const float LIFT = 0.3;                              // see addSea
+// The variance of the slopes of a sea under a wind of u m/s (Cox and Munk, 1954).
+float coxMunk(float u) { return 0.003 + 0.00512 * u; }
+// The old sea: under 6 m/s the lengths of the waves follow a wind whose
+// square is OLD_SEA (1 - U^2 / 36)^2 more than the wind's, in (m/s)^2 (see
+// addSea). SHARP: the wave map is read at this share of the footprint's
+// size, where a trilinear read keeps what the mean over the footprint
+// keeps (at the footprint's own size it keeps what a box 1.6 times as wide
+// would: 0.39 of a band's variance for 6 texels, against 0.66). LIFT: the
+// most that the mirrored direction is lifted, of the vertical (see addSea).
+const float OLD_SEA = 18.0, SHARP = 0.62, LIFT = 0.3;
 const float FACET_TOL = 0.02;
 const float SPOT = 0.1;
 float sparkleAt(float size, float tol, vec2 x, vec2 zh, float s2r, vec2 fa, vec2 fc, int one) {
@@ -5009,7 +5017,7 @@ void addSea(vec3 pg, vec3 d, float t, vec3 od, float betaM, float extM, float vi
   float patches = 7.2 * (p1 - 0.5) + 3.6 * (p2 - 0.5);  // rms 1, mostly the larger
   float wind = uWind * exp(mix(1.2, 0.4, smoothstep(2.0, 9.0, uWind)) * (2.0 * gust - 1.0) + 0.3 * (streak - 0.5)
                          + mix(0.3, 0.12, smoothstep(2.0, 9.0, uWind)) * patches);
-  float s2 = 0.003 + 0.00512 * wind;
+  float s2 = coxMunk(wind);
   // Slicks: films on the water damp the short waves, to the slopes of
   // Cox and Munk's slick sea (0.008 + 0.00156 U), in meandering lines some
   // 200 m wide where a smooth noise (G) crosses its mean; waves of over
@@ -5028,10 +5036,12 @@ void addSea(vec3 pg, vec3 d, float t, vec3 od, float betaM, float extM, float vi
   // footprint; hidden: the variance within it.
   float share = min(0.0075 / s2, 0.2) * s2;
   // The sea remembers the wind of the days before: in light airs its
-  // waves are still those a breeze of some 4 m/s left (the old sea), and
-  // only from 6 m/s on are they the wind's own (w2: the square of the wind
-  // that the lengths of the waves follow).
-  float w2 = uWind * uWind + OLD_SEA * (1.0 - min(uWind * uWind / 36.0, 1.0)) * (1.0 - min(uWind * uWind / 36.0, 1.0));
+  // waves are still those that a breeze of some 4 m/s left (the old sea),
+  // and only from 6 m/s on are they the wind's own. w2: the square of the
+  // wind that the lengths of the waves follow (the slopes stay those of
+  // the wind that blows). Before, a sea at 2 m/s had no wave longer than
+  // 3.8 m: from 0.3 km it was a flat gradient.
+  float calm = 1.0 - min(uWind * uWind / 36.0, 1.0), w2 = uWind * uWind + OLD_SEA * calm * calm;
   float rep = max(round(WEATHER_KM / (0.0096 * w2)), 1.0) / WEATHER_KM;
   vec2 slope = vec2(0.0);
   float hidden = 0.0, rep1 = 6.0 * rep;
@@ -5227,11 +5237,21 @@ void addSea(vec3 pg, vec3 d, float t, vec3 od, float betaM, float extM, float vi
   // variance), and mirrors a higher part of the sky.
   vec3 nr = normalize(n - slope.x * ex - slope.y * ez);
   float sigma = sqrt(0.5 * s2r);
+  // (The factor is fitted to Schlick's form of the reflectance, which is a
+  // fifth too low about 45 degrees: times Fresnel's own over it, where that
+  // is over 1.)
   float cm = max(dot(nr, -d), 0.0);
   float Fm = (0.02 + 0.98 * pow(1.0 - cm, 5.0 * exp(-2.69 * sigma)) / (1.0 + 22.7 * pow(sigma, 1.5))) * max(waterOverSchlick(cm), 1.0);
   vec3 up = reflect(d, nr);
   up += max(0.02 - dot(up, n), 0.0) * n;             // never into the sea
-  up = normalize(up + min(s2r / max(cv, 1e-3), LIFT) * n);
+  // (The lift: the faces that the eye sees are those turned towards it, by
+  // the variance of the slopes over the cosine of the view on average, and
+  // the mirror turns by twice that; the variance of the slider's wind,
+  // without its patches, which would mottle the far sea. No more than LIFT,
+  // the lift of before at every angle: 45 degrees down, the sea then
+  // mirrored the sky 55 degrees up, and a slope moved the mirrored sky by
+  // two thirds of its turn.)
+  up = normalize(up + min(coxMunk(uWind) / max(cv, 1e-3), LIFT) * n);
   vec4 S[3], msS[3], msM[3];
   skyAt(ps, up, betaM, extM, S);
   multiScatter(0.0, dot(n, uSun), msS);
