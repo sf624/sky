@@ -9866,7 +9866,7 @@ const SkySound = (() => {
       ptH = new Float64Array(NQ), ptB = new Float64Array(NQ), ptRay = new Float64Array(NQ), ptM = new Float64Array(NQ),
       ptO0 = new Float64Array(NQ), ptO1 = new Float64Array(NQ), ptO2 = new Float64Array(NQ), ptV = new Float64Array(NQ),
       ptT = new Float64Array(NQ * NW), pathHit = new Uint8Array(n), pathEnd = new Float64Array(n), endO0 = new Float64Array(n),
-      endO1 = new Float64Array(n), endO2 = new Float64Array(n), endT = new Float64Array(n * NW), hazeHere = new Float64Array(HZ_N * n);
+      endO1 = new Float64Array(n), endO2 = new Float64Array(n), endT = new Float64Array(n * NW), hazeHere = new Float64Array(HZ_N * n), LdS = new Float64Array(n * 4);
     const L2 = new Float64Array(NW), ds = [0, 0, 0];
     const U = new Float64Array(NW);                // the same, from above only, times the cosine
     const XH = new Float64Array(NW), XV = new Float64Array(NW);   // the same, times the direction (the lean)
@@ -10004,12 +10004,15 @@ const SkySound = (() => {
           const cell = j * NMU + i;
           {
             // What the aerosol at this height scatters of it towards each view.
+            for (let d = 0; d < n; d++) for (let c = 0; c < 4; c++) LdS[d * 4 + c] = Ld[d * NW + SHAPE_W[c]];
             for (let v = 0; v < HZ_N; v++) {
-              const kv = (cell * HZ_N + v) * 4;
-              for (let d = 0; d < n; d++) {
-                const wgt = hazeHere[v * n + d];
-                if (wgt > 0) for (let c = 0; c < 4; c++) O.HZ[kv + c] += wgt * Ld[d * NW + SHAPE_W[c]];
+              let h0 = 0, h1 = 0, h2 = 0, h3 = 0;
+              for (let d = 0, kw = v * n; d < n; d++, kw++) {
+                const wgt = hazeHere[kw];
+                if (wgt > 0) { const kd = d * 4; h0 += wgt * LdS[kd]; h1 += wgt * LdS[kd + 1]; h2 += wgt * LdS[kd + 2]; h3 += wgt * LdS[kd + 3]; }
               }
+              const kv = (cell * HZ_N + v) * 4;
+              O.HZ[kv] += h0; O.HZ[kv + 1] += h1; O.HZ[kv + 2] += h2; O.HZ[kv + 3] += h3;
             }
           }
           for (let w = 0; w < NW; w++) {
