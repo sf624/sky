@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <!-- The Pages workflow replaces "dev" with the commit (and the pull request) it publishes: shown by ?debug=1. -->
-<meta name="build" content="d84678b PR #171">
+<meta name="build" content="1079606 PR #171">
 <title>Sky — レイリー散乱の空</title>
 <style>
   :root {
@@ -3348,7 +3348,10 @@ float cloudShape(vec3 p, float lod, bool fine, out float y, out vec4 q, out floa
     float e = P - (1.0 - rel * rel) * H - cut + HEAP_BULGE * size * (hs.g - 0.5);
     // (Under a tower stands a body: a disc of HEAP_FOOT km about its middle, as the tower grows. A tower grows out
     // of the layer from its top down: without a body under it, the top turrets of its model hang in clear air.)
-    float foot = towerGrow * (HEAP_FOOT * HEAP_FOOT - towerOff * towerOff) / (2.0 * HEAP_FOOT);
+    // (Outside the disc, minus the distance to its rim, as the map's own field: scaled by the growth there too, it
+    // lay within a few hundred metres of a rim over the whole of the tower's cell when the tower was small, the heads
+    // stood out of it as a field of crumbs, and the crumbs ended along the cell's straight border.)
+    float foot = towerOff < HEAP_FOOT ? towerGrow * (HEAP_FOOT * HEAP_FOOT - towerOff * towerOff) / (2.0 * HEAP_FOOT) : HEAP_FOOT - towerOff;
     bool footed = towerGrow > 0.0 && foot > e;
     if (footed) {
       e = foot;
