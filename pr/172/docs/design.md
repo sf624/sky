@@ -4160,6 +4160,76 @@ to 0.011 stops over 20 frames from place to place. The band of glow
   now): in a time-lapse the sky away from the sun went from 75 to 148
   (of 255) between sunset and 2 degrees below it, and the view towards
   the sun from near the sea rose by 23 levels as the sun's disc set;
+- and once the sun no longer lights the eye, the sky is the light of the
+  picture, and through civil twilight its shown level is held, not let
+  fall with its light. Photographs of dusk from the ground, away from the
+  sun, have their sky at one level from sunset to 4.5 degrees down (eight
+  photographs: 187, 204, 210 at 1.2 to 1.7 degrees down, 193, 195, 203
+  at 2.6 to 4.5; their cameras opened by some four stops meanwhile, from
+  EV 9.7 and 8.3 to 5.5 and under): an automatic camera sets each picture
+  anew, and away from the sun nothing in the frame is brighter than the
+  sky. The rules above let that sky fall from 3 degrees down, as the
+  twilight's rule ties the shown level to the sky's fading light
+  (`DUSK_POW`) and the envelope's rate goes over to deep twilight's
+  (`MONO_DEEP`). How far the sky is the light (`own`, in `exposureOf`):
+  not at all while the sun's light at the eye (a white surface in it, as
+  the eye is adapted to it: `adaptedLevel`, as for the day's eye below)
+  stands less than `SKY_LIGHT[0]` = 1.5 stops under the sky's level (the
+  level that the brighter third passes), and in full from `SKY_LIGHT[1]`
+  = 10 stops under it (a smoothstep). By that share, and while the sky's
+  level stands in civil twilight's range (`DUSK_HOLD`: in full from -8,
+  the sun some 3.5 degrees down near the sea, to none at -15, some 8
+  degrees down, a smoothstep):
+  - the twilight's rule shows the sky's level no lower than `DUSK_HELD` =
+    -0.9, about where it leaves the sky at sunset near the sea (-0.82 to
+    -0.95). It is a ceiling for the hold, seldom reached: the envelope
+    below decides in the views measured;
+  - the envelope keeps its first rate (`MONO_RATE[0]` = 1) where deep
+    twilight's would come in.
+
+  It is a hold, never a lift. In the envelope, the same view with the
+  sun higher has its sky as the light only as far as it was then (`own`
+  for that height of the sun), so the exposure is never more than the
+  picture had before the sky took over, less the air's darkening since:
+  the picture still never grows brighter as the sun goes down. (A first
+  form showed the sky at a level of its own, -0.5, and opened the
+  envelope by 1.3 stops a stop: the frame's mean near the sea rose from
+  103 at sunset to 131 at 3 degrees down, and a turn from the view away
+  from the sun to the view towards it spanned 1.72 stops with the sun 4
+  degrees down, 0.95 before.) Near the sea, away from the sun, under a
+  clear sky, the frame's mean with the sun 5 and 2 degrees up, at the
+  horizon, and 1, 2, 3, 4, 5, 6, 7, 9 and 12 degrees down is 103, 102,
+  103, 103, 101, 97, 92, 81, 61, 51, 38 and 15 (before: the same down to
+  3, then 85, 66, 53, 49, 38, 15), and the sky's upper quarter 156, 140,
+  115 and 84 with the sun 3, 4, 5 and 6 degrees down (before: 156, 131,
+  95, 73): the exposure is 0.2 stops more at 4 degrees down and 0.35 to
+  0.4 at 5 and 6. Over fourteen views (near the sea away from the sun, to
+  the side, towards it and 40 degrees up, clear and under the default
+  clouds; from 1.5, 4 and 11 km) the largest rise of the frame's mean
+  from a still to a later one is the one of before in eight, and 0.4 to
+  1.5 levels more in five; looking up at a clear sky it is 2.9 more (137
+  at sunset, then 139, 140, 138: the envelope takes the air's mean
+  darkening for the view's, and the sky overhead darkens more slowly).
+  The hold goes no further for two reasons. The view towards the sun
+  stands at its glow's white and cannot follow, so every tenth of a stop
+  held away from the sun widens a turn between the two views by as much
+  (0.95 stops before, 1.06 now, with the sun 4 degrees down; at most 0.49
+  stops in 15 degrees of the turn, 0.41 before). And to hold, the
+  exposure must follow all of the sky's darkening where it is fastest:
+  in a sunset at 600 times real time its largest step from frame to
+  frame is 0.049 and 0.050 stops near the sea, away from the sun (0.047
+  and 0.045 before), and a hold that keeps the sky at 156, 142 and 127
+  down to 5 degrees gives 0.052 to 0.055. So the level held stays under
+  the photographs' (the sky at 165 to 172 from sunset to 2 degrees down,
+  where they have 187 to 210; 140 at 4 down, where they have 195 and
+  203). It follows the light, not the height of the eye or of the sun:
+  near the sea the sun's light at the eye is 4 stops under the sky's at
+  sunset and 9 at 2 degrees down (`own` 0.2 and 0.9); from 4 km the
+  exposure is 0.03 stops more at 4 degrees down and 0.2 to 0.4 at 6;
+  from 11 km the sun shines on the eye until it is 3.4 degrees down and
+  the eye's adaptation holds its light for some degrees more, the sky is
+  under `DUSK_HOLD` by then, and the dusk from cruise is the picture of
+  before (0.02 stops at most; 0.1 towards the sun at 9 degrees down);
 - and at night the eye opens up no further than it can: the exposure is
   at most `NIGHT_OPEN` = 16.75 when the sky's level (the level that the
   brighter third passes, as in twilight) is `NIGHT_SKY` = -22.5, about a
