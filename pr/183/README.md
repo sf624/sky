@@ -53,7 +53,7 @@ turns it on, and the browser remembers the choice. It has two parts.
 
 Fixed to the screen, always in view wherever you look:
 
-- the speed (km/h) on the left;
+- the speed (km/h; in km/s from 10,000 km/h on) on the left;
 - the altitude and the vertical speed on the right;
 - the aircraft's heading at the top (a compass bearing, 0 north): where
   the aircraft flies, not where you look.
@@ -102,7 +102,7 @@ The panel at the bottom changes the time and the weather.
 - **Haze**: the amount of dust and small droplets in the air, 0 to 6 (1 at first: a clear day of fair weather; 0.3 is very clean air, 3 and more a hazy day). With more, the horizon and the sky around the sun turn white, and distant clouds and sea fade into the haze.
 - **Wind at sea**: 1 to 15 m/s. Stronger wind makes the sun's glare on the sea wider and fainter, and raises whitecaps.
 - **Altitude**: 300 m to 40 km (11,000 m at first). Above the cruise the sky overhead turns dark, the horizon curves and a thin blue band lies along it. The slider has a row of its own: up to 13 km it moves evenly, 20 m a step (a pixel is about 30 m on a desktop, 60 m on a phone), and above it moves faster, about 150 m a pixel at 40 km on a desktop. For an exact height, type it into the value beside the slider, in m or km (a number below 300 is km, from 300 on metres).
-- **Speed**: 0 to 3,000 km/h (900 km/h at first). The clouds and the sea pass below. At 0 the aircraft stands still.
+- **Speed**: 0 to 30,000 km/h (900 km/h at first): in steps of 50 km/h up to 1,000, coarser above, up to the speed of a satellite in a low orbit; in km/s from 10,000 km/h on. The clouds and the sea pass below. At 0 the aircraft stands still.
 - **Clouds**: the amount of low cloud, from none to overcast.
 - **Middle clouds**: the amount of middle cloud (altocumulus, a layer of small cells some 5 km up, in places in rolls side by side; in the weather Altostratus, a grey sheet), none at first. The first time it is raised, the page takes a few seconds to prepare the layer.
 - **Thin clouds**: the amount of high, thin cloud (cirrus).

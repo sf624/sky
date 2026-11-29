@@ -41,7 +41,7 @@ debug overlay shows them so).
 | `haze` | 0 to 6, 0.05 | 1 | Multiplier on the aerosol (an optical depth of 0.09 at 550 nm at 1, a clear day; see [The air](design.md#the-air)) |
 | `wind` | 1 to 15, 0.5 | 6 | Wind over the sea, m/s |
 | `alt` | 0.3 to 40, any | 11 | Altitude of the eye, km. The slider is even in km (20 m a step) up to 13 km and even in log(h) above; the value beside it takes a number typed in m or km |
-| `speed` | 0 to 3000, 50 | 900 | Speed, km/h. 0 stands still, and drawing stops once the picture is clean |
+| `speed` | 0 to 30000 | 900 | Speed, km/h. 0 stands still, and drawing stops once the picture is clean. Up to 3000 rounded to 50 (as when the slider ended there); above, as given. The slider: steps of 50 up to 1000, then 40 steps even in log up to 30 000 |
 | `cloud` | 0 to 1, 0.01 | 0.5 | Amount of low cloud |
 | `mid` | 0 to 1, 0.01 | 0 | Amount of middle cloud (altocumulus, altostratus; see [design.md](design.md#middle-clouds)). Nothing of it is compiled until it is over 0 |
 | `cirrus` | 0 to 1, 0.01 | 0.4 | Amount of high, thin cloud |
