@@ -1989,7 +1989,8 @@ their shade from it (see [Middle clouds](#middle-clouds)).
   outside it was smooth.
 - **Waves the picture shows.** Three bands of wind waves read from layer 0
   of the wave map (R, G: slopes) at sizes a factor 6 apart, the longest set
-  by the wind; and 28 swells (`SWELL`), each smoothed over the footprint:
+  by the wind (0.96 U^2 metres; in light airs by the old sea, below); and
+  28 swells (`SWELL`), each smoothed over the footprint:
   two trains, twenty waves of about 260 m spread over some 20 degrees and
   eight of about 150 m from elsewhere (rms slopes 0.010 and 0.004), each
   of an amplitude drawn at random, so that the crests break into groups a
@@ -2003,6 +2004,33 @@ their shade from it (see [Middle clouds](#middle-clouds)).
   holds some of the longest waves at that size, so it fades into the mean
   over the factor of three before (R, G and B together, and `hidden` after
   the fade): no edge shows where the read stops.
+- **The old sea.** A sea is not grown by the wind of the hour alone: in
+  light airs it still carries the waves that the days before left. So the
+  lengths of the bands follow `w2`, the square of a wind that never falls
+  under some 4 m/s: `U^2 + OLD_SEA (1 - U^2 / 36)^2` under 6 m/s (`OLD_SEA`
+  = 18: at 2 m/s the longest waves are 17 m, not 3.8 m), and the wind's
+  own square from 6 m/s on, where nothing changes. The slopes stay those
+  of Cox and Munk for the wind that blows (each band's share of them), so
+  the glitter is as wide as before; the breakers' noises take the same
+  lengths. Before, a sea in light airs had no wave that a pixel shows:
+  from 0.3 km at 2 m/s it was a flat gradient (0.6, 0.2 and 0.1 % of
+  contrast per octave in the bands of sigma 0.5 to 1, 1 to 2 and 2 to
+  4 px, looking 45 degrees down; OLD45 now, and OLD20 looking 20
+  degrees down, where it was 0.6, 0.4, 0.7).
+- **A read as wide as the pixel** (`SHARP`). The bands are read with
+  `textureGrad` at 0.62 of the footprint's size. A trilinear read at the
+  footprint's own size blurs more than a pixel does: it keeps what the
+  mean over a box 1.6 times as wide keeps (computed on the map: of a
+  band's variance 0.39 for a footprint of 6 texels, where the mean over
+  the footprint keeps 0.66). At 0.62 it keeps what the footprint's mean
+  keeps (within 8 %, down to a fifth of the variance), and the waves near
+  a pixel's size come back as waves. Measured on a copy of the page that
+  draws the footprint's slope along the view as a grey level (0.3 km, 45
+  degrees down, 12 m/s; the slope of a footprint's mean computed from the
+  map's own waves: 26.8, 22.9, 23.3 thousandths per octave): 17.6, 20.7,
+  22.8 before, 21.4, 22.1, 23.2 now. `hidden` follows by itself (B is
+  read the same way), and the breakers' slope (A of layer 1) is read as
+  its band is.
 - **The few waves in a footprint** (`footprintTilt`). A footprint far
   wider than the waves holds many of them and shows their mean. A
   footprint about as wide as the waves holds a few, and a photograph
@@ -2097,7 +2125,65 @@ their shade from it (see [Middle clouds](#middle-clouds)).
   swell.
 - **Mirrored sky.** `skyAt` marches 8 steps of air in the mirrored
   direction of the tilted footprint. Rough water mirrors less at grazing
-  angles (the mean Fresnel factor of Bruneton et al., 2010).
+  angles (the mean Fresnel factor of Bruneton et al., 2010), times
+  Fresnel's own reflectance of water over Schlick's form of it where that
+  is over 1 (`waterOverSchlick`: the factor is fitted to Schlick's form,
+  which is too low from 30 to 65 degrees from the face's normal: 0.0221
+  against 0.0288 at 45 degrees; beyond 67 degrees Schlick's is the
+  higher, and the factor stays as fitted). The faces that a rough sea
+  shows the eye are those turned towards it, so it mirrors a higher part
+  of the sky than a level sea: the mirrored direction is lifted by the
+  variance of the slopes over the cosine of the view to the vertical
+  (twice the mean slope of the faces seen; the variance is Cox and Munk's
+  for the wind of the slider, without the patches, which would mottle the
+  far sea), and by no more than `LIFT` = 0.3 of the vertical, which it
+  reaches some 6 degrees under the eye's level at 6 m/s. Before, the lift
+  was 0.3 at every angle, after the slope had turned the direction: 45
+  degrees down, the sea mirrored the sky 55 degrees up, and a slope moved
+  the mirrored sky by two thirds of its turn.
+- **Relief outside the glitter** (2026-11-29, #11). What shows the faces
+  of the waves away from the sun's glitter is the mirrored sky alone: a
+  face turned away from the eye mirrors more (Fresnel) and a lower,
+  brighter part of the sky. The water's own light does not change with
+  the slope. Checked on a model of a real sea (Gaussian waves of
+  Phillips' spectrum with Cox and Munk's slopes, the CIE's clear sky,
+  Fresnel's formulas, every face of a footprint weighed as the eye sees
+  it): at 6 m/s, 45 degrees down from 0.3 km, the mirror alone has 9.2,
+  7.8, 7.0 % of contrast per octave (sigma 0.5 to 1, 1 to 2, 2 to 4 px),
+  two thirds of it Fresnel's and a third the sky's gradient; but the
+  mirror is 28 % of the surface's light there, so the surface has 2.6,
+  2.2, 1.9 %, and 8.8, 5.6, 2.7 % looking 20 degrees down, where the
+  mirror is 69 %. Times the look's 1.4, that is within a factor of 1.5 of
+  three sunlit photographs at 0.7 m to a pixel (4.5, 2.8, 1.9 and 4.7,
+  3.3, 2.3 steeply down; 13.1, 8.1, 4.1 some 20 degrees down under a low
+  sun).
+  - The page by its parts (copies that draw one part alone; main at
+    a85f2b6, 0.3 km, 45 degrees down, 6 m/s, away from the sun): of the
+    luminance at the eye, the air in front is 46 %, the water's own
+    light 41 %, the mirrored sky 14 % (20 degrees down: 46, 18, 36 %;
+    from 1 km: 75, 16, 9 %; from 4 km: 89, 6, 5 %). The mirror alone had
+    6.6, 7.0, 7.4 % of its own light, near the model's; as shown, 1.0 %.
+    The air's share is the atmosphere's: the reference (`tools/ref`, over
+    a flat sea) gives 41 to 51 % looking 45 degrees down from 0.3 km and
+    33 to 37 % at 20 degrees.
+  - So, at a sun 45 degrees up and outside the glitter, the sea from 1 km
+    and higher is a smooth sheet in the model too (4 km, 12 m/s: 5.0 and
+    2.4 % of the surface's light is 0.8 and 0.4 % behind the air; the
+    page 0.7 and 0.4 % without foam). Photographs from aircraft that show
+    the waves' faces all over have a high sun: every steep view then lies
+    in the skirt of the glitter, as on the page (4 km, 45 degrees down,
+    12 m/s, the sun 78 degrees up: 8.9, 7.5, 5.6 %; two photographs: 11.8,
+    7.4, 4.5 and 8.4, 7.9, 6.2).
+  - What the page lacked against the model: the read's blur (`SHARP`,
+    above), the mirror's weak answer to a slope (the lift and Schlick's
+    form, above), and any wave in light airs (the old sea). With those,
+    the water alone (specks of foam and sparkles replaced by the median
+    around them) has RELIEF45 % at 6 m/s looking 45 degrees down from
+    0.3 km (1.3, 1.1, 1.0 before), and all of the picture RELIEF20 %
+    looking 20 degrees down (4.2, 3.0, 1.8 before). A photograph's 3 to
+    5 % steeply down is not reached: the rest is the camera's black point
+    and contrast under the air's veil (the display, #56), not the
+    surface.
 - **Clouds in the mirror.** The waves too small to show (`s2r`) spread
   what the sea mirrors over some ten to twenty degrees each way, so the
   sea shows the mean light of a wide patch of the clouds, never their
