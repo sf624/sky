@@ -9366,10 +9366,10 @@ const SkySound = (() => {
   // Two measures in a row slower than SCALE_SLOW ms shrink it. A measure
   // grows it while frames that much larger would take at most SCALE_ROOM ms
   // (their time times the growth's square), by SCALE_GROW at most and by
-  // 1 % at least. If frames turn slow within SCALE_SOON measures of a
-  // growth, that size was too large: for SCALE_HOLD ms the picture grows to
-  // SCALE_BELOW of it at most, and the next time twice as long, up to
-  // SCALE_HOLD_MAX.
+  // 1 % at least, or to full size. If frames turn slow within SCALE_SOON
+  // measures of a growth, that size was too large: for SCALE_HOLD ms the
+  // picture grows to SCALE_BELOW of it at most, and the next time twice as
+  // long, up to SCALE_HOLD_MAX.
   const SCALE_SLOW = 40, SCALE_ROOM = 36, SCALE_GROW = 1.12, SCALE_SOON = 3, SCALE_BELOW = 0.92, SCALE_HOLD = 30000, SCALE_HOLD_MAX = 240000;
   // The exposure follows the picture (see exposureFor and the shader
   // "meter"). Levels are log2 of the luminance before exposure.
@@ -13311,9 +13311,9 @@ const SkySound = (() => {
           sinceGrow = Infinity;
         } else {
           sinceGrow++;
-          const grow = Math.min(SCALE_GROW, Math.sqrt(SCALE_ROOM / ms), (ceiling < 1 ? SCALE_BELOW * ceiling : 1) / scale);
-          if (grow >= 1.01) {
-            scale = Math.min(1, scale * grow);
+          const next = Math.min(ceiling < 1 ? SCALE_BELOW * ceiling : 1, scale * Math.min(SCALE_GROW, Math.sqrt(SCALE_ROOM / ms)));
+          if (next > scale && next >= Math.min(1, 1.01 * scale)) {
+            scale = next;
             sinceGrow = 0;
           }
         }
