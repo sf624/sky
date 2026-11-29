@@ -793,53 +793,64 @@ clouds, or without a light, nothing is sampled.
   `buildMultiScatter`).
   Change both.
 
-**Multiple scattering** (`buildMultiScatter`, after Hillaire, 2020): for
-each altitude (`NH` = 12 rows, squared spacing) and cosine of the sun's
-zenith angle (`NMU` = 40 columns from `MS_MU_MIN` = -0.35), the mean light
-that reaches a point, to be times the scattering coefficient there:
+**Multiple scattering** (`buildMultiScatter`): for each altitude (`NH` =
+16 rows, squared spacing) and cosine of the sun's zenith angle (`NMU` = 40
+columns from `MS_MU_MIN` = -0.35), the mean light that reaches a point, to
+be times the scattering coefficient there. It is made order by order:
 
 - The light scattered once is gathered over the sphere, with the phase
-  functions of the air and the aerosol (each layer's) for the sun's light scattered
-  towards the point, and with sunlight bounced off the ground (`ALBEDO` =
-  0.07). In twilight that light comes from the lit air towards the sun,
-  scattered forwards; gathered as if isotropic, the table held 0.65 to
-  0.75 of the reference's (below) in the planet's shadow, now 0.85 to 0.95:
-  16 bands of height, narrower near the horizon (edges at `x |x|` for
-  even `x`), each counted by its share of the sphere, times 8 directions
-  over half the sphere, mirrored (4 until issue #40: what the aerosol
-  scatters towards the sun's side, below, came out 0.65 to 0.85 of the
-  reference's); 14 steps each. In twilight that light
-  comes from the lit air low on the horizon: 8 even bands, the nearest
-  3.6 degrees off it, missed most of it, and the sky of nautical twilight
-  came out 3 to 5 times too dark.
-- The higher orders follow as a geometric series (Hillaire).
-- Then, while the sun stands lower than 17 degrees (blended in down to
-  9), one more gathering of that field itself, an order computed rather
-  than guessed. The series keeps the colour of the light scattered twice;
-  in deep twilight that is the red glow on the horizon, and the air came
-  out orange where the sky above is blue. One more order is enough: a
-  second changes the table by less than 1 %. This gathering takes every
-  other azimuth (its light is spread wider), and since issue #40:
-  - the light scattered once is scattered on towards the point by each
-    species' phase function, not evenly: the aerosol's share from its
-    table of views and the air's from the shape (both below, here of the
-    light scattered once: `readShape`); the rest (the series' part) evenly
-    as before. In twilight the light scattered once runs level, from the
-    glow into the shadow, and the aerosol sends it on the same way: spread
-    evenly, the table's light of the second order and beyond was 0.57 to
-    0.70 of the reference's at sea level with the sun 4 degrees down;
-  - and the sky's light off the ground (the light from above there, `ALBEDO`
-    of it), where a direction meets the ground: the first gathering has
-    the sun's alone.
+  functions of the air and the aerosol (each layer's) for the sun's light
+  scattered towards the point, and with sunlight bounced off the ground
+  (`ALBEDO` = 0.07). 16 bands of height, narrower near the horizon (edges
+  at `x |x|` for even `x`), each counted by its share of the sphere, times
+  8 directions over half the sphere, mirrored; 14 steps each. In twilight
+  that light comes from the lit air low on the horizon: 8 even bands, the
+  nearest 3.6 degrees off it, missed most of it, and the sky of nautical
+  twilight came out 3 to 5 times too dark. The phase functions are the
+  means over each direction's cell (`cellPhases`: 48 x 48 points within
+  some 50 degrees of the sun, 4 x 4 elsewhere), not their values at its
+  middle: the aerosol's sharp lobe, a few degrees wide, fell between the
+  directions or on one, and the light scattered once near the sea came out
+  0.93 to 0.96 of the reference's by day.
+- That light is gathered again, the second order, and that again, the
+  third. Each order is scattered on towards the point by each species'
+  phase function, from its own spread: the aerosol's share from the
+  order's own table of views and the air's from its shape (both below);
+  and the ground gives back each order's light from above (the light from
+  above there, `ALBEDO` of it). These two gatherings take every other
+  azimuth (their light is spread wider).
+- The orders after the third follow as a geometric series. Its ratio is,
+  at each height and wavelength, the third order's over the second's under
+  a high sun (the sun's cosine 0.5 to 1, `ratio`). Far along the orders the
+  ratio no longer depends on the source: in the reference the fourth order
+  over the third near the sea is 0.41 to 0.43 in the blue at every height
+  of the sun, as the third over the second is under a high sun, while
+  the third over the second near the sea with the sun on the horizon is
+  0.46 to 0.48. With the ratio of the point itself, the tail came out 1.2
+  to 1.6 times too bright there; it is capped at `MS_RATIO_MAX` = 0.9.
 
-  With both, the table's mean light at sea level in twilight is 0.97,
-  0.94 and 0.89 of the reference's (red, green, blue; 0.85, 0.85 and 0.82
-  before). What is left is the series for the third order and beyond: it
-  takes the light around a point as even, and near the ground and in
-  twilight it is not (the reference's third order is 0.4 to 0.55 of its
-  second in the blue there, the series' 0.28). By day, where this
-  gathering is not made, the table at sea level stays at 0.92, 0.90 and
-  0.85.
+Until issue #40 (November 2026) the table followed Hillaire (2020): the
+light scattered twice was gathered as if the light around each point were
+even, and the higher orders followed as a series of the light that the
+air would scatter back of an even light at that point. Near the ground
+that light is far from even: half of it, from below, is dark, while the
+orders above it are fed by air lit from all sides. The reference's third
+order is 0.4 to 0.55 of its second in the blue at sea level, the series'
+0.28. The table's mean light near the sea came out 0.85 to 0.92 of the
+reference's by day and 0.74 to 0.83 at haze 4 (one more gathering, made
+while the sun stood lower than 17 degrees, brought twilight to 0.94 to
+1.0). With 12 rows the table had one row in the haze of the lowest
+kilometres (0.83 km) and its light, read between the ground's row and
+that one, came out 1.04 to 1.09 times the reference's at 0.05 to 0.3 km
+with the sun near the horizon (1.06 to 1.13 at haze 4); with 16 rows the
+first is at 0.44 km.
+
+Now the table's mean light is within 0.97 to 1.05 of the reference's
+from 0.05 to 11 km with the sun from 30 degrees up to 6 down (the
+reference's noise 0.01 to 0.05), and 0.95 to 1.07 at haze 4 (from
+`tools/ref/table.mjs`). It takes about twice as long to make (in
+node on a loaded machine 1.6 s before, 2.6 to 3.1 s now: 0.8 s for the
+first gathering, 0.95 s for each of the other two).
 
 A second table holds the sky's light on the low clouds (`cloudSky`): as
 bright as the mean light, but in the colour of the light from above on a
@@ -897,14 +908,11 @@ from the vertical (0, 3.6, 14.5 and 34 degrees either side of level, and
 straight up and down). One texel a view, the shape's four wavelengths;
 `addLight` reads the four views about its own (`msHaze`) and takes the
 mean light times that share for the aerosol. No factor is fitted.
-Where the second gathering is not made (a sun higher than 17 degrees),
-only the light scattered once keeps its own spread; the series' part is
-taken as even, as the shape has it. (With the spread of the light
-scattered once for all of it, hazy air near the ground by day came out
-0.7 to 0.8 of the reference's away from the sun, at haze 4 from 0.3 km;
-so it is 0.84 to 0.91, where the mean light plus the lean had 0.99 to
-1.17 away from the sun and 0.87 to 0.89 towards it. The level is the
-table's by day: its series is low in thick haze.) Over all views the
+Each order of the table has its own table of views (the gatherings
+above), and the sum of the orders' views, the series' among them, is
+the table's. (Until issue #40 only the light scattered once and, under
+a sun lower than 17 degrees, the second gathering kept their own spread,
+and the series' part was taken as even.) Over all views the
 share comes to 1 (0.95 to 1.04): the aerosol adds no light.
 Against the reference (`tools/ref/haze.mjs`), the table's share is
 within 0.9 to 1.1 of it from 0.05 to 11 km with the sun from 30 degrees
@@ -936,8 +944,8 @@ falls e-fold with each degree of the sun's (57 per unit of its cosine),
 and the columns stand 2 degrees apart. Read straight between two of them,
 it came out 1.1 to 1.4 times too bright with the sun 1 to 5 degrees down
 and up to 1.8 times further down, most half way between columns (against
-a table eight times as fine); the second gathering, which reads the first
-the same way, carried that into the columns themselves. So the light of
+a table eight times as fine); the later gatherings, which read the
+earlier the same way, carried that into the columns themselves. So the light of
 the air in twilight rose and fell against the light scattered once with
 every 2 degrees of the sun's: this was the "1.6 to 1.8 times the
 reference" of side views in deep twilight. Now the table holds its light
@@ -945,7 +953,7 @@ over `msFall`, a fixed curve that falls as twilight does (57 per unit of
 the cosine well under the horizon, level well above it, going over within
 0.04 on either side), and every reader takes what it reads between two
 columns times the curve at the sun's own height: the shader (`msTable`),
-the second gathering (`readPrev`) and the exposure's `airLevel`. Read so,
+the later gatherings (`readPrev`) and the exposure's `airLevel`. Read so,
 the table is within 5 % of the fine one from 12 degrees up to 10 down
 (13 % at most to 12 down; a unit test holds it: `tools/test/air.test.mjs`),
 and by day it is as it was (the curve is level there). The light from
@@ -1153,6 +1161,47 @@ blue; before, then now; the reference's noise 0.01):
   1.01, 0.92 to 0.98, 0.86 to 0.90. From 11 km with the sun 4 down, away
   and to the side, the air alone: 0.88 to 1.04 before, 0.93 to 1.11 now
   (the reference's noise there 0.03 to 0.06).
+
+**Against the reference, the table by orders** (November 2026, issue
+#40). The page's light of the air (a float64 copy of `addLight` with the
+page's tables, a fine march; the air alone, without the ground's light)
+over the reference's, red, green and blue, before and now (the
+reference's noise 0.01 to 0.04):
+
+- From 0.3 km, away from the sun, 1 and 3 degrees up: the sun 2 degrees
+  down 0.99, 0.97 to 0.98, 0.91 to 0.93 before; 1.02, 1.01 to 1.02, 0.99
+  to 1.01 now. At 4 down 0.98, 0.95 to 0.97, 0.90; now 1.03 to 1.04, 1.02
+  to 1.03, 0.99. At 6 down 0.96 to 1.04, 0.95 to 0.96, 0.88 to 0.90; now
+  1.05 to 1.11, 1.05 to 1.06, 1.03 to 1.04. This was the low blue of
+  twilight.
+- From 4 km towards the sun under the horizon, 4 degrees down: 0.90 to
+  0.96 before, 0.97 to 1.01 now.
+- By day near the sea at haze 4 (0.3 km, the sun 30 degrees up, 1 to 8
+  degrees up): away from the sun 0.82 to 0.93 before, 0.92 to 0.97 now;
+  to the side 0.79 to 0.91, now 0.96 to 1.02.
+- The sky 10 to 89 degrees up, and from 4 to 40 km above the horizon:
+  0.98 to 1.02, as before.
+- What is worse: the red to the side in twilight near the ground, 1 and
+  3 degrees up from 0.3 km, 1.02 to 1.06 before and 1.07 to 1.14 now (the
+  sun 4 to 6 degrees down); and under the horizon from 4 and 11 km at 4
+  to 6 down, 1.05 to 1.17 (1.01 to 1.12 before). What the aerosol
+  scatters towards a level view to the side is 1.10 of the reference's
+  in the red there (the light of the side's horizon, which the
+  gathering's bands, 0.9 degrees wide near the level, see coarsely), and
+  the light scattered once at 11 km with the sun 4 to 6 degrees down is
+  1.06 to 1.10 of the reference's in the red (before and now). The table
+  no longer hides them.
+
+The twilit Earth seen from above is blue in the reference too: from 11
+km, 60 degrees down, over a flat sea, linear blue over green 2.25, 2.97
+and 2.78 with the sun 2, 4 and 6 degrees down; from 40 km 2.1 to 3.2; and
+from 40 km at 3 down still 2.0 to 2.2 over a grey ground of albedo 0.6,
+as bright as cloud. The page over that sea is 0.74 to 0.85 of it in the
+red, 0.79 to 0.92 in the green and 0.91 to 0.98 in the blue (its sea has
+the water's own blue, the reference's a grey albedo of 0.02). So the
+navy of the twilit Earth is the air's light, not an error of the air:
+photographs from orbit (blue over green 1.2 to 1.5) are of land and
+cloud, under a camera's balance.
 
 **The air as a table** (`low`, `high` and `max`: the level's `airLut`,
 `Q_AIR_LUT` in `fs`; `mid` marches). A phone spent most of the scene's
