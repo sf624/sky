@@ -2671,7 +2671,7 @@ const float RISE = 8.0;   // the most a face takes of a level top's light
 // The mean of that ratio over a deck's top, taken out: 1 + RISE_MEAN (1 - mu0): the lower the sun, the more of the
 // top lies in shadow and the more the lit faces take (measured on the page against the Monte Carlo's slab: the
 // deck's mean is 0.9 to 1.1 of the slab's with the sun 55 to 5 degrees up).
-const float RISE_MEAN = 0.45;
+const float RISE_MEAN = 0.5;
 // What a wide cloud's column lets through, for the law: from a depth of DEEP_FROM.x on by degrees, and from
 // DEEP_FROM.y wholly, that of a deck's depth (LOW_DEPTH) at least. (By its own depth, the places where the deck
 // is 10 to 20 deep among 20 to 30 lay on it as even grey-blue stains some kilometres wide, with plain outlines,
@@ -4570,8 +4570,10 @@ void clouds(vec3 o, vec3 d, float ta, float tb, float jitter,
       vec3 w = vec3(0.0), offL = off, offB = cos(ab) * off + sin(ab) * cross(uLight, off);
       float sl = 0.0, dl = step, kl = min(log2(step / 0.05), 0.0), reach = 27.8 * max(step, 0.015), moveAt = 5.1 * max(step, 0.015);
       int i0 = wantF ? 0 : 2, i1 = wantCM ? 10 : 2;
-      // (The relief of a wide top: the level top's depth, see below.)
-      float level = 0.0, zUp = 0.0, zClear = 1e9;
+      // (The relief of a wide top: the heights over the place of the light's steps 3 to 6, each moved aside by its
+      // stray, and the level top's depth, see below.)
+      vec4 zs = vec4(0.0);
+      float level = 0.0, zUp = 0.0, zClear = 1e9, tauThird = 0.0;
       // (To bounds the compiler cannot know, as the long marches: unrolled, the field's code stood 26 times here,
       // and every line added to it made the scene's programs that much longer to compile.)
       for (int n = 0; n < LONG_N(LIGHT_STEPS); n++) {
@@ -4603,32 +4605,27 @@ void clouds(vec3 o, vec3 d, float ta, float tb, float jitter,
           moved = sl > moveAt;
           l = max(lod, kl - 1.0);
           x = ps + uLight * (sl + 0.5 * dl) + (moved ? offL * min(1.0 + tauL / STRAY_TAU, STRAY_MAX) : jit);
+          if (j >= 3) zs[j - 3] = dot(x - ps, upL);
           fine = !moved;
           wt = dl;
         } else {
-          // The relief of a wide top: the light's seven steps as a level
+          // The relief of a wide top: the light's steps 3 to 6 as a level
           // top would have them, in the three turns of the loop that the
-          // light's own steps leave (they end with the seventh): straight
-          // over the place, at the mean height of the steps 0 and 1 (with
-          // the fine noise and the draw along the light, as they have),
-          // of 2 and 3, and of 4 to 6, each with its steps' whole length.
-          // The heights are the steps' own: each 1.6 times the one before.
+          // light's own steps leave (they end with the seventh): at each
+          // step's height over the place, straight over it, without the
+          // fine noise; the last two steps as one, at their mean height.
           // (As turns of their own after the light's, five of them, with
           // or without their reads: the frame over a deck took a fifth
-          // longer on Direct3D 11. For the steps 3 to 6 alone, at heights
-          // kept in a vector written at the step's index: far from the eye
-          // the light's first steps are longer than the top's relief is
-          // high, the later ones passed over it, and a deck seen from
-          // cruise under a sun 10 to 20 degrees up was a flat sheet; the
-          // vector's write also cost Microsoft's compiler 1.3 s.)
+          // longer on Direct3D 11.)
           if (!rising) continue;
-          zUp = step * sunUp * (j == 7 ? 1.3 : j == 8 ? 5.928 : 26.16);
+          zUp = j == 7 ? zs.x : j == 8 ? zs.y : (10.48576 * zs.z + 16.777216 * zs.w) / 27.262976;
           // (Over a height that held no cloud there is none.)
           if (zUp >= zClear) continue;
           l = max(lod, kl - 1.0);
-          x = ps + upL * (zUp + (j == 7 ? dot(jit, uLight) * sunUp : 0.0));
-          fine = j == 7;
-          wt = step * (j == 7 ? 2.6 : j == 8 ? 6.656 : 33.817);
+          x = ps + upL * zUp;
+          fine = false;
+          // (The steps' lengths: the first times 1.6 for each step.)
+          wt = step * (j == 7 ? 4.096 : j == 8 ? 6.5536 : 27.262976);
         }
         float dt = n < 16 || j >= i0 ? cloudDensity(x, l, fine) * wt : 0.0;
         if (n < 10) {
@@ -4647,6 +4644,7 @@ void clouds(vec3 o, vec3 d, float ta, float tb, float jitter,
           db *= 2.0;
         } else if (j < 7) {
           if (j < 2) crisp += dt; else tauL += dt;
+          if (j == 2) tauThird = dt;
           if (j >= 2 && sl + dl <= CREASE_KM) tauNn += dt;
           if (moved) offL = -0.5 * offL + 0.866 * cross(uLight, offL);
           sl += dl;
@@ -4702,15 +4700,17 @@ void clouds(vec3 o, vec3 d, float ta, float tb, float jitter,
           }
           tauCM = tauL + tauGap + cloudShadow(xr + eye());
           // The relief of a wide top (see below): the depth towards the
-          // light, with the long shadows, against what a level top has at
-          // this very place: the light's steps at their heights, straight
-          // over the place. On a level sheet the two are one number
-          // whatever the sun's height, the view and the depth of the
-          // place; a face turned to the light has less towards it than
-          // over it, a place in another cell's shadow far more. To the
-          // power RELIEF.y, and kept as r / (1 + r): a half on a level top.
+          // light past its first three steps, with the long shadows, against
+          // what a level top has at this very place: the same steps at the
+          // same heights, straight over the place. On a level sheet the two
+          // are one number whatever the sun's height, the view and the
+          // depth of the place; a face turned to the light has less towards
+          // it than over it, a place in another cell's shadow far more.
+          // To the power RELIEF.y, and kept as r / (1 + r): a half on a
+          // level top. From the light's fourth step on: its third is taken
+          // out of the depth the place has (tauThird).
           if (rising) {
-            float rho = pow((level + RELIEF.z) / max(crisp + tauCM + RELIEF.z, 1e-3), RELIEF.y);
+            float rho = pow((level + RELIEF.z) / max(tauCM - tauThird + RELIEF.z, 1e-3), RELIEF.y);
             rise = rho / (1.0 + rho);
             // How wide the cloud is about the place (wideCol): the share
             // of the columns at four places round the place's own (at
