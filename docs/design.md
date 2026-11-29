@@ -1851,26 +1851,45 @@ depth towards the light past its first two steps with the long shadows,
 the depth straight up (`above`), how much of the sky the place sees, the
 sky's lean towards the sun's side, the depth towards the light over its
 first two steps, and over its own steps past those without the map of the
-clouds' shadow, `tauN`, and over those of them within 175 m, `tauNn`), taken an optical depth of 1 into the cloud. (Until #77, where the ray entered it: for a cloud with a soft edge that is its faint fringe, the light there was that of a wisp or of a crease behind one, and stage 1 drew thin dark lines along the lobes of near tops.) A ray that leaves a cloud before the depth its light was to be taken at takes it at the middle, by weight, of what it met there: at the place it left, a ray that grazed a lobe took the light of the lobe's far side. Stage 1 draws the picture and, at a cloud's
-light, takes those from those of the four nearest texels whose ray entered
-the cloud at the same distance (within 4 % plus 30 m: a bilateral
-upsampling, after Kopf et al. 2007), by their weights, however small.
-Each frame stage 0's ray of a block of 2 by 2 pixels goes through one
-of the four, all four in turn (`uMapShift`, from the frame's number in
-the order (0, 0), (1, 0), (1, 1), (0, 1); across, the two lowest bits of
-the number told apart, so that each column meets jitters centred on its
-pixel), and stage 1 reads the texels where they then lie. (Until #80 the
-rays went through the corner between the four, and stage 1 read them
-with weights fixed to its pixels: on a deck seen at a grazing angle
-their light lay in a pattern two rows high that stayed on the screen
-while the clouds moved, and the clouds' outlines stepped in blocks of 2
-pixels.) At rest the mean over the frames holds the four grids; it is
-still blurred at 2 to 3.5 pixels across, as one map read with a tent
-filter twice its texel wide. It
-does so for any cloud along the ray whose distance matches, not only the
+clouds' shadow, `tauN`, and over those of them within 175 m, `tauNn`), taken an optical depth of 1 into the cloud. (Until #77, where the ray entered it: for a cloud with a soft edge that is its faint fringe, the light there was that of a wisp or of a crease behind one, and stage 1 drew thin dark lines along the lobes of near tops.) A ray that leaves a cloud before the depth its light was to be taken at takes it at the middle, by weight, of what it met there: at the place it left, a ray that grazed a lobe took the light of the lobe's far side. Stage 0 keeps its last four maps, the layers of one texture
+(`uLightMap`). Each frame it draws one of them, and its ray of a block of
+2 by 2 pixels goes through one of the four, all four in turn
+(`mapShift`: layer 0 to 3, (0, 0), (1, 0), (1, 1), (0, 1)), at a jitter
+of the layer's own (`uMapJitter`, Halton (2, 3) of the layer's own count,
+so that over its frames each layer's rays cover their pixels evenly).
+For each layer the page keeps the camera it was drawn with, where the eye
+was, and the frame's size (`uMapCam`, `uMapWay`, `uMapView`); a jump of
+the view or a change of the light makes the older layers unread. Stage 1
+draws the picture and, at a cloud's light, finds where each layer saw
+the place at which its ray enters the cloud (the eye's way since taken
+in, as in the shader `mean`), as a frame pixel less this frame's jitter:
+a texel stands for the pixel its ray went through, wherever in it the
+ray fell. It takes the texels within a pixel of there, by a tent a pixel
+wide either way (over the four layers those add up to 1 everywhere),
+whose ray entered the cloud at the same distance from its own eye
+(within 4 % plus 30 m: a bilateral upsampling, after Kopf et al. 2007).
+At rest that is the one texel whose ray went through the pixel: the four
+layers are a map of the frame's full size, at a quarter of its cost a
+frame. In flight it is that map read bilinearly where the clouds have
+gone. The values kept are of places on the cloud (the depths towards the
+light and up, the sky the place sees); only the distance is the eye's,
+and it is checked against the place's distance from that layer's eye.
+Where less than `MAP_HELD` (0.5) of that weight met the cloud (after the
+view jumped, at outlines the eye's way has uncovered), the layer drawn
+last makes up the rest, read round the pixel by bilinear weights. (Until
+#80 there was one map, its rays went through the corner between the
+four, and stage 1 read it with weights fixed to its pixels: on a deck
+seen at a grazing angle its light lay in a pattern two rows high that
+stayed on the screen while the clouds moved, the clouds' outlines
+stepped in blocks of 2 pixels, and the light of the small billows, three
+quarters of its energy at 2 to 3.5 pixels, was lost. The map drawn at the
+frame's full size cost 1.3 to 1.5 times the frame on Direct3D 11.) The
+cost of keeping four: three more layers, 12 bytes more a frame pixel (44
+MB at 2676 by 1378). Stage 1
+reads the layers so for any cloud along the ray whose distance matches, not only the
 first: a ray that grazes the fringe of a billow and goes on to the one
 behind it worked out the second in full, 4 ms of the frame among the
-tops. Where none did (along outlines), it takes the one of the twelve
+tops. Where none of the last layer's four texels round the pixel did (along outlines), it takes the one of the twelve
 texels round those four that matches best (by distance, and by nearness
 to the pixel); else it works them out itself, with one direction to the
 sky and one column overhead: a few such pixels made whole groups of their
@@ -5397,8 +5416,8 @@ textures for it, each with a second texture beside it (`aux`):
 
 - `light`: the first stage of the clouds' light (`lightMap`), drawn by
   the low clouds' pass (`CLOUD_PASS`) with `uStage` 0 at half the width
-  and height into one texture of RGBA32UI on unit 18 (seven half floats),
-  before the frame (see Low clouds);
+  and height into one of the four layers of a texture of RGBA32UI on
+  unit 18 (seven half floats), before the frame (see Low clouds);
 - `passes` (`passTarget`): the cirrus's pass and the low clouds' (`fs`
   with `CIRRUS_PASS` and `CLOUD_PASS`), the two layers of a texture of
   RGBA32UI on unit 16 and of their depths (32-bit floats) on unit 17, of
