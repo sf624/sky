@@ -18,7 +18,9 @@ export function loadPage(indexPath = PAGE) {
     AERO_UP, boundaryLayer, mieUp, mieDensity, NW, WL, SOLAR, OZONE, CMF, BR, MA, BO, W, WY, buildDepths, sunDepth,
     buildMultiScatter, msData, upData, msIndex, leanIndex, NMU, NH, MS_MU_MIN, odTable,
     msFall: typeof msFall === 'undefined' ? null : msFall, shapeIndex: typeof shapeIndex === 'undefined' ? null : shapeIndex,
-    SHAPE_W: typeof SHAPE_W === 'undefined' ? null : SHAPE_W };`;
+    SHAPE_W: typeof SHAPE_W === 'undefined' ? null : SHAPE_W,
+    hazeData: typeof hazeData === 'undefined' ? null : hazeData, hazeIndex: typeof hazeIndex === 'undefined' ? null : hazeIndex,
+    HZ_NA: typeof HZ_NA === 'undefined' ? 0 : HZ_NA, HZ_NE: typeof HZ_NE === 'undefined' ? 0 : HZ_NE };`;
   return new Function(src)();
 }
 
