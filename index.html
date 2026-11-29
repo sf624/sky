@@ -9070,14 +9070,16 @@ const SkySound = (() => {
   //   select, volume: the controls; their parents are hidden without Web Audio;
   //   note, volumeOut: <output>s, for the note that the sound waits for a
   //   click (waiting(): its text, in the page's language) and the volume;
-  //   params: the address's URLSearchParams; aircraft(): { alt, speed } now.
-  // Returns follow(), to call when the altitude or the speed changes, and
-  // show(), to call when the language changes.
-  function attach({ select, volume, note, volumeOut, waiting, params, aircraft }) {
+  //   params: the address's URLSearchParams; aircraft(): { alt, speed } now;
+  //   covered: whether the loading state covers the picture at the start.
+  // Returns follow(), to call when the altitude or the speed changes,
+  // show(), to call when the language changes, and cover(on), to call when
+  // the loading state comes over the picture (true) or goes (false).
+  function attach({ select, volume, note, volumeOut, waiting, params, aircraft, covered = false }) {
     const AC = window.AudioContext;
     if (!AC) {
       select.parentElement.hidden = volume.parentElement.hidden = true;
-      return { follow() {}, show() {} };
+      return { follow() {}, show() {}, cover() {} };
     }
     // The address, else the last choice, else off and half volume.
     let stored = [null, null];
@@ -9088,15 +9090,18 @@ const SkySound = (() => {
     select.value = kind;
     volume.value = vol;
     let ctx = null, eng = null, timer = 0, gen = 0;
+    // The sound plays only while it is chosen and its picture is seen: not
+    // in a hidden page, nor while the loading state covers the picture.
+    const wanted = () => kind !== 'off' && !document.hidden && !covered;
     const show = () => {
-      note.textContent = kind !== 'off' && (!ctx || ctx.state !== 'running') && !document.hidden ? waiting() : '';
+      note.textContent = wanted() && (!ctx || ctx.state !== 'running') ? waiting() : '';
       volumeOut.textContent = Math.round(vol * 100) + ' %';
     };
     const tick = () => eng.tick(ctx.currentTime + 4);
     // Starts or resumes the context and the chosen variation. Browsers allow
     // sound only from a user gesture: this runs from one, or waits for one.
     function wake() {
-      if (kind === 'off' || document.hidden) return;
+      if (!wanted()) return;
       // Without a gesture yet, a new context would only be refused (and warn).
       if (navigator.userActivation && !navigator.userActivation.hasBeenActive) return;
       const my = ++gen;
@@ -9110,6 +9115,9 @@ const SkySound = (() => {
       ctx.resume().then(() => {
         if (my !== gen) return;
         const t = ctx.currentTime;
+        // (The flight now: the noise goes on where it stopped, and only the
+        // air glides to the altitude and the speed of the moment.)
+        eng.fly(aircraft().alt, aircraft().speed, t);
         eng.hush(false, t);
         if (eng.kind !== kind) eng.play(kind, t);
         tick();
@@ -9118,10 +9126,12 @@ const SkySound = (() => {
         show();
       }, () => {});
     }
-    // Fades out, then suspends: nothing runs while it is off or hidden.
+    // Fades out, then suspends: nothing runs while it is off, hidden or
+    // covered. (Also while a resume is still on its way: it then finds the
+    // sound hushed, and the suspend follows.)
     function sleep(off) {
       const my = ++gen;
-      if (!ctx || ctx.state !== 'running') return;
+      if (!ctx) return;
       const t = ctx.currentTime;
       if (off) eng.play('off', t); else eng.hush(true, t);
       setTimeout(() => {
@@ -9147,7 +9157,16 @@ const SkySound = (() => {
       show();
     });
     show();
-    return { follow() { if (eng) eng.fly(aircraft().alt, aircraft().speed, ctx.currentTime); }, show };
+    return {
+      follow() { if (eng) eng.fly(aircraft().alt, aircraft().speed, ctx.currentTime); },
+      show,
+      cover(on) {
+        if (covered === !!on) return;
+        covered = !!on;
+        if (covered) sleep(false); else wake();
+        show();
+      },
+    };
   }
 
   return { engine, attach };
@@ -14537,7 +14556,14 @@ const SkySound = (() => {
     select: document.getElementById('sound'), volume: document.getElementById('volume'),
     note: document.getElementById('soundOut'), volumeOut: document.getElementById('volumeOut'),
     waiting: () => TEXT[LANG].soundWait, params, aircraft: () => state,
+    covered: !hero.classList.contains('shown'),
   });
+  // The picture shown (true), or covered by the loading state: the hero's
+  // class, and the sound, which is silent while the picture is not seen.
+  const showPicture = on => {
+    hero.classList.toggle('shown', on);
+    sound.cover(!on);
+  };
   alt.addEventListener('input', sound.follow);
   speed.addEventListener('input', sound.follow);
 
@@ -15082,7 +15108,7 @@ const SkySound = (() => {
           parts: stats && stats.parts,
           marks: stats && (stats.marks = []),
           shown: () => {
-            hero.classList.add('shown');
+            showPicture(true);
             shownAt = performance.now();
             if (stats && stats.first === null) stats.first = shownAt;
             const at = level;
@@ -15117,7 +15143,7 @@ const SkySound = (() => {
     const said = hero.querySelector('.loading p');
     said.dataset.t = err.none ? 'noWebGL' : 'failed';
     said.textContent = TEXT[LANG][said.dataset.t];
-    hero.classList.remove('shown');
+    showPicture(false);
     hero.classList.add('failed');
     let why = hero.querySelector('.loading .why');
     if (!why) {
@@ -15163,7 +15189,7 @@ const SkySound = (() => {
     level = to;
     if (choice === 'auto') remember();
     showQuality();
-    hero.classList.remove('shown');
+    showPicture(false);
     hero.dataset.sky = 'loading';
     const said = hero.querySelector('.loading p');
     said.dataset.t = note;

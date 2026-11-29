@@ -348,7 +348,10 @@ samples in a sweep and at a switch (no larger than in a steady state), the
 autocorrelation of 40 s at the noise buffers' lengths (11 s and 10.3 s: no
 peak), and a spectrogram. In the real page, check that no `AudioContext`
 exists before a click, and that choosing off or hiding the page suspends
-it. Keep renders out of the repository.
+it. Keep renders out of the repository. When the sound plays in the page
+(`SkySound.attach`: a gesture, a hidden page, the loading state, the
+controls) is tested in `tools/test/sound.test.mjs`, on a fake Web Audio,
+a fake document and fake timers.
 
 ## GPU time
 
