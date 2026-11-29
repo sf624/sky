@@ -326,7 +326,10 @@ these rules, and new work at start should too:
   8 s, even while the scene's programs still compiled: issue #147). The
   air's table (`airProg`) needs seven targets (four where the GPU has
   fewer): it is drawn once into a pixel of as many as soon as it links
-  (`warm`), which stops the browser for about 1.2 s. Every draw of the air's table binds the
+  (`warm`), which stops the browser that long: 0.3 to 0.7 s when it was
+  first measured, 1.2 s in `d3d programs` on a busy machine (2026-11-30),
+  and the page's frames stop for 1.1 to 1.3 s at about 2 s into the load
+  then (most likely this draw: inference from the time). Every draw of the air's table binds the
   same count of targets (spare layers fill the draws that write fewer):
   another count is another compile. `?timing` prints where the time goes;
   `node tools/sky.mjs d3d` measures it on Windows from WSL (see
@@ -604,8 +607,8 @@ from run to run and with other work on the GPU. The cirrus's loops are
 kept from being unrolled (`CI_N`; unrolled, the driver took some 0.6 s
 more to finish the scene's program). Each call of `ciDensity` is a copy,
 so the march, the second read of a long crossing and the depth the sun's
-light feels (`cirrusDepth`) read it `lite`; the mean age is drawn as a
-second target of the ice's own pass. The scene takes
+light feels (`cirrusDepth`) read it `lite`; the mean age is drawn in a
+pass of its own over the same field (`uZ` = -5), after the ice. The scene takes
 8.8 ms a frame at 1920 x 1080 with `cirrus=0.5` at the default view
 (round 12: 9.1; `main` 7.7), and 9.0 ms just under the shell looking up
 (`alt=11.9&pitch=28&cirrus=0.6`; round 12: 14.3, round 11: 7.6): the
