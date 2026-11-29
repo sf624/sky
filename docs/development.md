@@ -354,7 +354,8 @@ keep the context, click, change `#quality`, step, and read its `state`
 and the hero's `.shown`). Keep renders out of the repository. When the sound plays in the page
 (`SkySound.attach`: a gesture, a hidden page, the loading state, the
 controls) is tested in `tools/test/sound.test.mjs`, on a fake Web Audio,
-a fake document and fake timers.
+a fake document and fake timers; so is the page's side (`showPicture`,
+taken from the page's source).
 
 ## GPU time
 

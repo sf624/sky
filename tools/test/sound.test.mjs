@@ -32,7 +32,7 @@ function node(ctx) {
   return proxy;
 }
 // The fake page: a document that may be hidden, window listeners, timers on a clock of our own, and AudioContexts.
-function fakePage({ sound = 'airliner', active = true } = {}) {
+function fakePage({ sound = 'airliner', active = true, told = true } = {}) {
   let now = 0;
   const timers = new Map();
   let next = 1;
@@ -53,7 +53,8 @@ function fakePage({ sound = 'airliner', active = true } = {}) {
   }
   const window = { AudioContext, addEventListener: (type, fn) => (listeners[type] ||= []).push(fn) };
   const document = { hidden: false, addEventListener: (type, fn) => (docListeners[type] ||= []).push(fn) };
-  const navigator = { userActivation: { hasBeenActive: active } };
+  // (told: false, a browser without navigator.userActivation.)
+  const navigator = told ? { userActivation: { hasBeenActive: active } } : {};
   const store = new Map();
   const localStorage = { getItem: k => store.has(k) ? store.get(k) : null, setItem: (k, v) => store.set(k, String(v)) };
   const setTimeout = (fn, ms) => { timers.set(next, { at: now + ms, fn }); return next++; };
@@ -189,4 +190,65 @@ test('sound: covered while a resume is on its way, it stays silent', async () =>
   s.cover(true);
   await page.wait(1000);
   assert.equal(playing(page), false, 'the sound plays under the loading screen');
+  // (Not only hushed: the resume that came late is suspended again.)
+  assert.equal(ctx.state, 'suspended', 'the context runs under the loading screen');
+});
+
+test('sound: where the browser does not tell of a gesture, the first picture starts nothing until a click', async () => {
+  const page = fakePage({ told: false });
+  const s = page.attach(true);
+  s.cover(false);
+  await page.wait(1000);
+  assert.equal(page.contexts.length, 0, 'an AudioContext made without a gesture');
+  await page.click();
+  await page.wait(100);
+  assert.equal(playing(page), true, 'a click does not start the sound');
+  // A click seen under the loading screen counts at the next picture.
+  const again = fakePage({ told: false });
+  const s2 = again.attach(true);
+  await again.click();
+  await again.wait(100);
+  assert.equal(again.contexts.length, 0, 'an AudioContext made under the loading screen');
+  s2.cover(false);
+  await again.wait(100);
+  assert.equal(playing(again), true, 'the sound does not start with the picture after a click');
+});
+
+// The page's side, from its own source: showPicture and the options it gives SkySound.attach.
+function pagePart(start, end) {
+  const i = text.indexOf(start), j = text.indexOf(end, i);
+  assert.ok(i >= 0 && j > i, `${start} not found in ${PAGE}`);
+  return text.slice(i, j + end.length);
+}
+test('page: the loading state covers the sound; the picture brings it back after its frame', async () => {
+  const SHOW = pagePart('  const toSound = on => {', '\n  };\n  alt.addEventListener');
+  const ATTACH = pagePart('  const sound = SkySound.attach({', '\n  });');
+  const calls = [], timers = [];
+  const classes = new Set();
+  const hero = { classList: { contains: k => classes.has(k), toggle: (k, on) => on ? classes.add(k) : classes.delete(k) } };
+  let options = null;
+  const SkySound = { attach: o => { options = o; return { cover: on => calls.push(on) }; } };
+  const fake = { getElementById: id => ({ id }) };
+  const showPicture = new Function('hero', 'SkySound', 'document', 'TEXT', 'LANG', 'params', 'state', 'setTimeout', 'console',
+    ATTACH.replace(/\n  alt\.addEventListener[\s\S]*$/, '') + '\n' + SHOW.replace(/\n  alt\.addEventListener$/, '') + '\nreturn showPicture;')(
+    hero, SkySound, fake, { en: {} }, 'en', new URLSearchParams(), {}, fn => timers.push(fn), { error() {} });
+  assert.equal(options.covered, true, 'the sound does not start covered by the first loading state');
+  const run = () => { while (timers.length) timers.shift()(); };
+  showPicture(true);
+  assert.deepEqual(calls, [], 'the sound wakes inside the frame of the first picture');
+  run();
+  assert.deepEqual(calls, [false], 'the picture does not bring the sound back');
+  showPicture(false);
+  assert.deepEqual(calls, [false, true], 'the loading state does not silence the sound at once');
+  // Shown and covered again before the sound's task: it stays covered.
+  showPicture(true);
+  showPicture(false);
+  run();
+  assert.deepEqual(calls, [false, true, true], 'the sound wakes under the loading state');
+  // Every change of the hero's .shown goes through showPicture: at the first picture, a new level, a failure.
+  const others = text.replace(SHOW, '').match(/classList\.(add|remove|toggle)\('shown'/g);
+  assert.equal(others, null, 'the hero\'s .shown changed elsewhere, without the sound');
+  for (const [name, on] of [['shown: () => {', 'true'], ['async function restart(', 'false'], ['function fail(', 'false']]) {
+    assert.ok(pagePart(name, '\n  }').includes(`showPicture(${on})`) || pagePart(name, '\n          },').includes(`showPicture(${on})`), `${name} does not call showPicture(${on})`);
+  }
 });
