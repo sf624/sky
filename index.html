@@ -495,6 +495,7 @@ const TEXT = {
     time: '時刻', date: '日付', moon: '月', haze: '大気の霞', wind: '海上の風',
     lat: '緯度', lon: '経度', clock: '時計', clockSolar: '太陽時', clockUTC: '協定世界時 (UTC)',
     lonSolar: '時計が UTC のときに使う',
+    moonUTC: '時計が UTC のときは、その日時の本当の月になる',
     latText: l => (l < 0 ? '南緯 ' : l > 0 ? '北緯 ' : '') + Math.abs(l).toFixed(1) + '°',
     lonText: l => (Math.abs(l) >= 180 || l === 0 ? '' : l < 0 ? '西経 ' : '東経 ') + Math.abs(l).toFixed(1) + '°',
     alt: '高度', altField: '高度（m または km）', speed: '速度', cloud: '雲', mid: '中層の雲', cirrus: '薄雲', pixels: '解像度', fhd: 'フルHD',
@@ -533,6 +534,7 @@ const TEXT = {
     time: 'Time', date: 'Date', moon: 'Moon', haze: 'Haze', wind: 'Wind at sea',
     lat: 'Latitude', lon: 'Longitude', clock: 'Clock', clockSolar: 'Solar time', clockUTC: 'UTC',
     lonSolar: 'Used when the clock is UTC',
+    moonUTC: 'On the UTC clock, the real moon of the date and time',
     latText: l => Math.abs(l).toFixed(1) + '°' + (l < 0 ? ' S' : l > 0 ? ' N' : ''),
     lonText: l => Math.abs(l).toFixed(1) + '°' + (Math.abs(l) >= 180 || l === 0 ? '' : l < 0 ? ' W' : ' E'),
     alt: 'Altitude', altField: 'Altitude (m or km)', speed: 'Speed', cloud: 'Clouds', mid: 'Middle clouds', cirrus: 'Thin clouds', pixels: 'Resolution', fhd: 'Full HD',
@@ -9953,17 +9955,19 @@ const SkySound = (() => {
     Math.cos(dec) * Math.sin(H),
     Math.sin(lat) * Math.sin(dec) + Math.cos(lat) * Math.cos(dec) * Math.cos(H),
     Math.sin(lat) * Math.cos(dec) * Math.cos(H) - Math.cos(lat) * Math.sin(dec)];
-  // Right ascension and declination of a point on the ecliptic.
-  const fromEcliptic = lon => [
-    Math.atan2(Math.cos(OBLIQUITY) * Math.sin(lon), Math.cos(lon)),
-    Math.asin(Math.sin(OBLIQUITY) * Math.sin(lon))];
+  // Right ascension and declination of a point at ecliptic longitude lon
+  // and latitude lat (0 at first: on the ecliptic).
+  const fromEcliptic = (lon, lat = 0) => [
+    Math.atan2(Math.cos(OBLIQUITY) * Math.sin(lon) - Math.tan(lat) * Math.sin(OBLIQUITY), Math.cos(lon)),
+    Math.asin(Math.sin(lat) * Math.cos(OBLIQUITY) + Math.cos(lat) * Math.sin(OBLIQUITY) * Math.sin(lon))];
   // The sun's ecliptic longitude and the local sidereal time (radians) at a
   // moment in UTC: day (of the year, from 1) and hours, at longitude lonDeg.
   // The low-precision formulas of the Astronomical Almanac (section C, "Sun":
   // good to 0.01 degree; the sidereal time from Greenwich mean sidereal time),
   // n days from J2000.0. 69 s between TT and UTC are left out.
+  const j2000Days = (year, day, hours) => (Date.UTC(year, 0, day) - Date.UTC(2000, 0, 1, 12)) / 864e5 + hours / 24;
   function sunAndSidereal(year, day, hours, lonDeg) {
-    const n = (Date.UTC(year, 0, day) - Date.UTC(2000, 0, 1, 12)) / 864e5 + hours / 24;
+    const n = j2000Days(year, day, hours);
     const g = (357.528 + 0.9856003 * n) * RAD;            // mean anomaly
     const L = 280.460 + 0.9856474 * n;                    // mean longitude, degrees
     const sunLon = (L + 1.915 * Math.sin(g) + 0.020 * Math.sin(2 * g)) * RAD;
@@ -9976,13 +9980,91 @@ const SkySound = (() => {
     const H = sidereal - fromEcliptic(sunLon)[0];
     return ((H / (15 * RAD) + 12) % 24 + 24) % 24;
   }
+  // The moon's geocentric place at T Julian centuries (of TT) from J2000.0:
+  // ecliptic longitude and latitude (radians, of the mean equinox of the
+  // date) and distance (km). The largest terms of the series in Meeus,
+  // "Astronomical Algorithms" (2nd ed., 1998), chapter 47 (abridged from
+  // ELP-2000/82): the first 32 of the 60 rows of its table of longitude and
+  // distance, 29 of the 60 of latitude, and its additive terms; within 0.01
+  // degree of JPL Horizons (tools/test/moon.test.mjs). Each row: the
+  // multiples of D (the moon's elongation), M (the sun's anomaly), M' (the
+  // moon's anomaly) and F (its argument of latitude), then longitude (1e-6
+  // degree) and distance (m).
+  const MOON_LR = [
+    [0, 0, 1, 0, 6288774, -20905355], [2, 0, -1, 0, 1274027, -3699111], [2, 0, 0, 0, 658314, -2955968],
+    [0, 0, 2, 0, 213618, -569925], [0, 1, 0, 0, -185116, 48888], [0, 0, 0, 2, -114332, -3149],
+    [2, 0, -2, 0, 58793, 246158], [2, -1, -1, 0, 57066, -152138], [2, 0, 1, 0, 53322, -170733],
+    [2, -1, 0, 0, 45758, -204586], [0, 1, -1, 0, -40923, -129620], [1, 0, 0, 0, -34720, 108743],
+    [0, 1, 1, 0, -30383, 104755], [2, 0, 0, -2, 15327, 10321], [0, 0, 1, 2, -12528, 0],
+    [0, 0, 1, -2, 10980, 79661], [4, 0, -1, 0, 10675, -34782], [0, 0, 3, 0, 10034, -23210],
+    [4, 0, -2, 0, 8548, -21636], [2, 1, -1, 0, -7888, 24208], [2, 1, 0, 0, -6766, 30824],
+    [1, 0, -1, 0, -5163, -8379], [1, 1, 0, 0, 4987, -16675], [2, -1, 1, 0, 4036, -12831],
+    [2, 0, 2, 0, 3994, -10445], [4, 0, 0, 0, 3861, -11650], [2, 0, -3, 0, 3665, 14403],
+    [0, 1, -2, 0, -2689, -7003], [2, 0, -1, 2, -2602, 0], [2, -1, -2, 0, 2390, 10056],
+    [1, 0, 1, 0, -2348, 6322], [2, -2, 0, 0, 2236, -9884],
+  ];
+  // Latitude: the multiples, then 1e-6 degree.
+  const MOON_B = [
+    [0, 0, 0, 1, 5128122], [0, 0, 1, 1, 280602], [0, 0, 1, -1, 277693], [2, 0, 0, -1, 173237],
+    [2, 0, -1, 1, 55413], [2, 0, -1, -1, 46271], [2, 0, 0, 1, 32573], [0, 0, 2, 1, 17198],
+    [2, 0, 1, -1, 9266], [0, 0, 2, -1, 8822], [2, -1, 0, -1, 8216], [2, 0, -2, -1, 4324],
+    [2, 0, 1, 1, 4200], [2, 1, 0, -1, -3359], [2, -1, -1, 1, 2463], [2, -1, 0, 1, 2211],
+    [2, -1, -1, -1, 2065], [0, 1, -1, -1, -1870], [4, 0, -1, -1, 1828], [0, 1, 0, 1, -1794],
+    [0, 0, 0, 3, -1749], [0, 1, -1, 1, -1565], [1, 0, 0, 1, -1491], [0, 1, 1, 1, -1475],
+    [0, 1, 1, -1, -1410], [0, 1, 0, -1, -1344], [1, 0, 0, -1, -1335], [0, 0, 3, 1, 1107],
+    [4, 0, 0, -1, 1021],
+  ];
+  function moonPlace(T) {
+    const deg = (a, b, c = 0, d = 0, e = 0) => (a + b * T + c * T * T + d * T ** 3 + e * T ** 4) * RAD;
+    const Lp = deg(218.3164477, 481267.88123421, -0.0015786, 1 / 538841, -1 / 65194000);
+    const D = deg(297.8501921, 445267.1114034, -0.0018819, 1 / 545868, -1 / 113065000);
+    const M = deg(357.5291092, 35999.0502909, -0.0001536, 1 / 24490000);
+    const Mp = deg(134.9633964, 477198.8675055, 0.0087414, 1 / 69699, -1 / 14712000);
+    const F = deg(93.2720950, 483202.0175233, -0.0036539, -1 / 3526000, 1 / 863310000);
+    const A1 = deg(119.75, 131.849), A2 = deg(53.09, 479264.290), A3 = deg(313.45, 481266.484);
+    // The terms with the sun's anomaly shrink as the earth's orbit grows rounder.
+    const E = 1 - 0.002516 * T - 0.0000074 * T * T;
+    let l = 0, r = 0, b = 0;
+    for (const [d, m, mp, f, sl, sr] of MOON_LR) {
+      const x = d * D + m * M + mp * Mp + f * F, e = E ** Math.abs(m);
+      l += sl * e * Math.sin(x);
+      r += sr * e * Math.cos(x);
+    }
+    for (const [d, m, mp, f, sb] of MOON_B) b += sb * E ** Math.abs(m) * Math.sin(d * D + m * M + mp * Mp + f * F);
+    // Venus, Jupiter and the earth's flattening.
+    l += 3958 * Math.sin(A1) + 1962 * Math.sin(Lp - F) + 318 * Math.sin(A2);
+    b += -2235 * Math.sin(Lp) + 382 * Math.sin(A3) + 175 * Math.sin(A1 - F) + 175 * Math.sin(A1 + F)
+      + 127 * Math.sin(Lp - Mp) - 115 * Math.sin(Lp + Mp);
+    return [Lp + l * 1e-6 * RAD, b * 1e-6 * RAD, 385000.56 + r / 1000];
+  }
+  // The moon on the UTC clock, at a moment in UTC (as sunAndSidereal) seen
+  // from latitude lat (radians) at the local sidereal time: its geocentric
+  // place (moonPlace; TT is UTC plus some 69 s, DELTA_T), its direction in
+  // the local sky from the earth's surface, and its age, the days its
+  // longitude has run ahead of the sun's (sunLon) at the mean month's pace
+  // (LUNATION, days).
+  // The parallax takes the earth as a sphere (EARTH_KM) and the eye at the
+  // surface: from the eye's 13 km the moon moves 0.002 degree more.
+  const DELTA_T = 69, EARTH_KM = 6378.14, LUNATION = 29.530588;
+  function moonOnSky(year, day, hours, lat, sidereal, sunLon) {
+    const T = (j2000Days(year, day, hours) + DELTA_T / 86400) / 36525;
+    const [lon, eclLat, km] = moonPlace(T);
+    const [ra, dec] = fromEcliptic(lon, eclLat);
+    const g = onSky(dec, sidereal - ra, lat), d = km / EARTH_KM;
+    const v = [g[0] * d, g[1] * d - 1, g[2] * d], len = Math.hypot(...v);
+    const ahead = ((lon - sunLon) / (2 * Math.PI) % 1 + 1) % 1;
+    // The angle between the sun and the moon seen from the earth's centre.
+    const elong = Math.acos(Math.cos(eclLat) * Math.cos(lon - sunLon)) / RAD;
+    return { dir: v.map(x => x / len), lon, lat: eclLat, km, age: ahead * LUNATION, elong };
+  }
   // Where the sun, the moon and the stars are on state.day (and dayShift) at
   // state.time, seen from state.lat. On the solar clock (at first) the time
   // is local solar time, the sun due north or south at 12:00, and the sun
   // runs evenly along the ecliptic, at longitude 0 on day 80: the longitude
   // does not matter. On the UTC clock the date and the time are UTC (of
   // YEAR, the date slider's): the sun and the sidereal time come from the
-  // moment (sunAndSidereal), and state.lon places the observer.
+  // moment (sunAndSidereal), and state.lon places the observer; the moon is
+  // the moon of the moment, and state.moonAge is set from it.
   function celestial() {
     const lat = state.lat * RAD;
     let lon, H, siderealTime, sunRA, sunDec;
@@ -10004,13 +10086,24 @@ const SkySound = (() => {
     // than stopping at once: no step shows. The same for the sun and the moon.
     const lit = e => { const f = Math.min(1, Math.max(0, (e + 21) / 3)); return f * f * (3 - 2 * f); };
     state.sunOn = lit(state.elev);
-    // The moon runs ahead of the sun along the ecliptic by its age.
-    const elong = state.moonAge / 29.53 * 360;
-    const [moonRA, moonDec] = fromEcliptic(lon + elong * RAD);
-    state.moon = onSky(moonDec, siderealTime - moonRA, lat);
+    // On the solar clock the moon runs ahead of the sun along the ecliptic
+    // by its age (the slider's). On the UTC clock it is the moon of the
+    // moment (moonOnSky), and its age is what the panel shows.
+    let alpha;
+    if (state.clock === 'utc') {
+      const m = moonOnSky(YEAR, state.day, state.time, lat, siderealTime, lon);
+      state.moon = m.dir;
+      state.moonAge = m.age;
+      alpha = 180 - m.elong;
+    } else {
+      const elong = state.moonAge / 29.53 * 360;
+      const [moonRA, moonDec] = fromEcliptic(lon + elong * RAD);
+      state.moon = onSky(moonDec, siderealTime - moonRA, lat);
+      alpha = Math.abs(180 - elong);
+    }
     // Moonlight: 2.5e-6 of sunlight at full moon, falling off steeply with the phase
-    // (the phase law in Krisciunas and Schaefer, 1991).
-    const alpha = Math.abs(180 - elong);
+    // angle alpha, 180 degrees less the moon's elongation (the phase law in
+    // Krisciunas and Schaefer, 1991).
     const moonI = 2.5e-6 * 10 ** (-0.4 * (0.026 * alpha + 4e-9 * alpha ** 4));
     // It is there at every hour, by day too: the day's sky hides it.
     state.moonI = moonI * lit(Math.asin(state.moon[1]) / RAD);
@@ -13351,6 +13444,10 @@ const SkySound = (() => {
     // On the solar clock the longitude changes nothing: it waits for the UTC clock.
     lon.disabled = state.clock !== 'utc';
     lon.parentNode.title = lon.disabled ? T.lonSolar : '';
+    // On the UTC clock the moon is the moon of the moment: its age is shown, not set.
+    moon.disabled = state.clock === 'utc';
+    moon.parentNode.title = moon.disabled ? T.moonUTC : '';
+    if (moon.disabled) moon.value = state.moonAge;
     const cal = new Date(YEAR, 0, state.day);
     dateOut.textContent = T.dateText(cal.getMonth() + 1, cal.getDate());
     const a = state.moonAge;
@@ -13364,15 +13461,22 @@ const SkySound = (() => {
     cirrusOut.textContent = T.cirri[state.cirrus < 0.02 ? 0 : state.cirrus < 0.35 ? 1 : state.cirrus < 0.7 ? 2 : 3];
     midOut.textContent = T.cirri[state.mid < 0.02 ? 0 : state.mid < 0.35 ? 1 : state.mid < 0.7 ? 2 : 3];
   }
-  // The date slider covers this year. The moon's age follows the date (mean
-  // lunation, counted from the new moon of 6 January 2000), until it is moved.
-  const YEAR = new Date().getFullYear();
+  // The date slider covers a year: ?year= (1900 to 2100), else this one. On
+  // the UTC clock it is the year of the moment. The moon's age follows the
+  // date (mean lunation, counted from the new moon of 6 January 2000), until
+  // it is moved.
+  const yearAsked = Math.round(+new URLSearchParams(location.search).get('year'));
+  let YEAR = yearAsked >= 1900 && yearAsked <= 2100 ? yearAsked : new Date().getFullYear();
   const moonAgeOn = day => {
     const jd = Date.UTC(YEAR, 0, day, 3) / 864e5 + 2440587.5;       // noon in Japan
-    return ((jd - 2451550.26) % 29.530588 + 29.530588) % 29.530588;
+    return ((jd - 2451550.26) % LUNATION + LUNATION) % LUNATION;
   };
   // A leap year has 366 days. The sun's declination takes the day number as it is.
-  date.max = Math.round((new Date(YEAR + 1, 0, 1) - new Date(YEAR, 0, 1)) / 864e5);
+  const setYear = y => {
+    YEAR = y;
+    date.max = Math.round((new Date(YEAR + 1, 0, 1) - new Date(YEAR, 0, 1)) / 864e5);
+  };
+  setYear(YEAR);
   // The day of the year of a moment, in local time, whatever the hour. Local
   // midnights are a whole number of days apart only up to a clock change: round.
   const dayOf = d => Math.min(+date.max,
@@ -13622,7 +13726,7 @@ const SkySound = (() => {
   // 1440 rows over 62 degrees, the sun moves less than a pixel in 10 s);
   // in between, the picture settles and the drawing stops. The ticks then
   // come from a timer, once a second, not with every frame.
-  const REAL_STEP = 10, LUNATION = 29.530588;
+  const REAL_STEP = 10;
   const atStep = t => Math.floor(t * 3600 / REAL_STEP + 1e-6) * REAL_STEP / 3600;
   let playing = false, pace = +rate.value, last = 0, clock = 0, moonClock = 0, shiftClock = 0, shown = null, ticks = 0;
   // The time, the date, the moon's age and the day's shift, in the state and on the sliders.
@@ -13652,7 +13756,9 @@ const SkySound = (() => {
     shiftClock += dt * pace / 86400;
     let day = state.day;
     for (; clock >= 24; clock -= 24) {
-      day = day % +date.max + 1;
+      // (On the UTC clock the year moves on with it: the moment runs on.)
+      if (state.clock === 'utc' && day === +date.max) { setYear(YEAR + 1); day = 1; }
+      else day = day % +date.max + 1;
       shiftClock -= 1;
     }
     const t = pace === 1 ? atStep(clock) : clock;
@@ -13690,6 +13796,7 @@ const SkySound = (() => {
   // On the UTC clock: the date and the time in UTC.
   function toNow() {
     const d = new Date(), utc = state.clock === 'utc';
+    setYear(utc ? d.getUTCFullYear() : d.getFullYear());
     const day = utc ? Math.min(+date.max, Math.round((Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate())
       - Date.UTC(d.getUTCFullYear(), 0, 0)) / 864e5)) : dayOf(d);
     clock = utc ? d.getUTCHours() + d.getUTCMinutes() / 60 + (d.getUTCSeconds() + d.getUTCMilliseconds() / 1000) / 3600
@@ -13725,6 +13832,9 @@ const SkySound = (() => {
       const mean = t + state.lon / 15;
       [day, t] = onDay(day, mean + wrap12(solarHours(YEAR, day, t, state.lon) - mean));
     }
+    // The moon's age is kept: from the UTC clock, the age of the real moon
+    // (celestial sets it), which then goes back onto the ecliptic.
+    if (state.clock === 'utc') celestial();
     state.clock = clockSelect.value = to;
     setTime(t, day, state.moonAge, 0);
   }
@@ -14976,6 +15086,8 @@ const SkySound = (() => {
     // (The middle layer's record, where it is not as at first: a weather sets it.)
     for (const k in MID_RANGE) if (state.midLayer[k] !== MID_FIRST[k] && state.midLayer[k] !== null) q['mid' + k] = rounded(state.midLayer[k], 3);
     if (params.has('res')) q.res = params.get('res');
+    // (On the UTC clock the year makes the moment.)
+    if (state.clock === 'utc') q.year = YEAR;
     return Object.entries(q).map(([k, v]) => k + '=' + v);
   }
   function debugData() {
