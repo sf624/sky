@@ -12850,11 +12850,15 @@ const SkySound = (() => {
     // The altitude the picture is of: in flight a climb moves the eye
     // (way[1]), and the past is moved along with it as over the sea; a jump
     // of the altitude in flight of more than CLIMB_STEP besides the flight's
-    // own climb (state.climbed; a step of the altitude slider is 100 m), or
-    // any change at rest, is a new scene, as a change of the light. (Before,
-    // any change over CLIMB_STEP was a jump: a climb of 15 degrees passes
-    // 50 m a frame from 6955 km/h on in frames of 0.1 s, and each frame of
-    // it was drawn anew, noisy.)
+    // own climb (state.climbed), any change at rest, and a new start of the
+    // picture (reset) are a new scene, as a change of the light. A step of
+    // the altitude slider is 20 m up to 13 km (ALT_STEP) and 37 to 112 m
+    // above: in flight a step under 50 m is moved along as a climb of that
+    // much, which the past follows (a climb of 15 degrees at 900 km/h makes
+    // 20 m in 0.3 s), and only the larger ones relight. (Before, any change
+    // over CLIMB_STEP was a jump: a climb of 15 degrees passes 50 m a frame
+    // from 6955 km/h on in frames of 0.1 s, and each frame of it was drawn
+    // anew.)
     const CLIMB_STEP = 0.05;
     let altSeen = 0, climbedPast = 0;
     // Frames drawn since anything moved or changed, and since the light changed.
@@ -12930,7 +12934,7 @@ const SkySound = (() => {
       const reset = restart || !camPast || fitted === 2 || Math.hypot(way[0], way[2]) > 1;
       restart = false;
       const flying = state.speed > 0;
-      if (!flying || Math.abs(way[1] - (state.climbed - climbedPast)) > CLIMB_STEP) altSeen = v.alt;
+      if (reset || !flying || Math.abs(way[1] - (state.climbed - climbedPast)) > CLIMB_STEP) altSeen = v.alt;
       // (The middle clouds: none until they are built, see midWanted.)
       const midWait = state.mid > 0 && midWanted(), midOn = !!mid && mid.ready && state.mid > 0;
       const look = [state.time, state.day, state.moonAge, state.lat, state.lon, state.clock, state.haze, builtHaze, state.wind, state.cirrus, altSeen, v.cloud, lowKey(), midOn ? midKey() : ''].join();
@@ -13083,12 +13087,14 @@ const SkySound = (() => {
         mid.for = midFor;
       }
       // A layer more than three times SHADOW_STALE out of date (late) goes
-      // first, the most out of date: faster than 3000 km/h the light's four
-      // layers grow stale again before the column's and the middle clouds'
-      // map get their turn (at 30 000 km/h, 0.5 km in 3.6 frames of 16 ms),
-      // and those were never drawn again. Up to 3000 km/h no layer gets that
-      // late (at most SHADOW_STALE + 8 frames of 0.1 s, 1.17 km), and the
-      // order is the first stale one, as before.
+      // first, the most out of date. The first stale one alone starves the
+      // last in the order when a frame flies far: the light's layers grow
+      // stale again before the column's and the middle clouds' map get
+      // their turn, and those were never drawn again (at 30 000 km/h in
+      // frames of 16 ms; at 3000 km/h in frames over 76 ms, 13 a second,
+      // with the middle clouds, over 86 ms without). Where the first stale
+      // one keeps every layer within 1.5 km (900 km/h at any frame time,
+      // 3000 km/h at 13 frames a second or more), the order is as before.
       let stale = null, late = null, lateBy = 3 * SHADOW_STALE;
       for (const [m, key, dir] of maps) {
         if (!key) continue;
@@ -13529,9 +13535,11 @@ const SkySound = (() => {
       : Math.abs(a - 14.8) < 1 ? T.fullMoon : Math.abs(a - 22.1) < 1 ? T.lastQuarter : T.moonAge(a.toFixed(0));
     hazeOut.textContent = T.hazes[state.haze < 0.5 ? 0 : state.haze < 1.5 ? 1 : state.haze < 3 ? 2 : 3];
     if (document.activeElement !== altOut) altOut.value = altText(state.alt);
+    alt.setAttribute('aria-valuetext', altText(state.alt));      // (a screen reader reads the height, not the slider's place)
     cloudOut.textContent = T.clouds[state.cloud < 0.02 ? 0 : state.cloud < 0.35 ? 1 : state.cloud < 0.65 ? 2 : state.cloud < 0.9 ? 3 : 4];
     windOut.textContent = state.wind.toFixed(0) + ' m/s';
     speedOut.textContent = speedText(state.speed).join(' ');
+    speed.setAttribute('aria-valuetext', speedOut.textContent);
     cirrusOut.textContent = T.cirri[state.cirrus < 0.02 ? 0 : state.cirrus < 0.35 ? 1 : state.cirrus < 0.7 ? 2 : 3];
     midOut.textContent = T.cirri[state.mid < 0.02 ? 0 : state.mid < 0.35 ? 1 : state.mid < 0.7 ? 2 : 3];
   }
@@ -14317,7 +14325,12 @@ const SkySound = (() => {
     const bx = Math.max(1, Math.min(D.boxes, (w / 2 - HUD_SIDE_PX) / u - altW));
     const hy = D.heading, hw = 1.6, hh = 1.25;
     const zone = (x0, y0, x1, y1) => [w / 2 + (x0 - pad) * u, h / 2 - (y1 + pad) * u, (x1 - x0 + 2 * pad) * u, (y1 - y0 + 2 * pad) * u];
-    const zones = { speed: zone(-bx - speedW, -1.4 - 0.5, -bx, bh), altitude: zone(bx, -2.8 - 0.5, bx + altW, bh),
+    // (The vertical speed, under the altitude's box: its zone reaches as far
+    // as the text does, at 0.6 of the font's size a character, past the box
+    // from nine characters on, "+2157 m/s" at 30 000 km/h; up to 3000 km/h
+    // the text is at most "+216 m/s", within the box.)
+    const vs = Math.round(state.speed / 3.6 * Math.sin(state.climb)), vsText = (vs > 0 ? '+' : '') + vs + ' m/s';
+    const zones = { speed: zone(-bx - speedW, -1.4 - 0.5, -bx, bh), altitude: zone(bx, -2.8 - 0.5, bx + Math.max(altW, 0.6 + 0.6 * vsText.length), bh),
       heading: zone(-hw, hy, hw, hy + hh) };
     hudLines = { w, h, scale: s0, unit: u, anchor: glass.on([0, 0]), horizon: null, airframe: false, helmet: zones };
 
@@ -14419,8 +14432,7 @@ const SkySound = (() => {
     box(bx, -bh, bx + altW, bh);
     ro.text(deg(bx + 0.4, 0), altNum, 'left');
     ro.text(deg(bx + 0.4, -1.4), altUnit, 'left');
-    const vs = Math.round(state.speed / 3.6 * Math.sin(state.climb));
-    ro.text(deg(bx + 0.4, -2.8), (vs > 0 ? '+' : '') + vs + ' m/s', 'left');
+    ro.text(deg(bx + 0.4, -2.8), vsText, 'left');
     helmet.paint(ro);
   }
   {
