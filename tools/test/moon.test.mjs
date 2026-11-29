@@ -161,3 +161,47 @@ test('fromEcliptic: a point on the ecliptic is placed as before (latitude 0)', (
     assert.equal(dec, Math.asin(Math.sin(S.OBLIQUITY) * Math.sin(l)));
   }
 });
+
+// The clock switch (onClock, what setClock does): the moment, as [year, day, hours] on the other clock.
+test('onClock: a switch across New Year moves the year, both ways', () => {
+  // Solar time 03:00 on 1 January 2027 at 135 E is 18:03 UTC on 31 December 2026 (the day before, the year before).
+  const [y1, d1, h1] = S.onClock('utc', 2027, 1, 3, 135);
+  assert.deepEqual([y1, d1], [2026, 365]);
+  assert.ok(Math.abs(h1 - 18.05) < 0.02, `hours ${h1}`);
+  // 20:00 on 31 December 2026 at 120 W is 04:03 UTC on 1 January 2027; there the moon is 23.5 days old.
+  const [y2, d2, h2] = S.onClock('utc', 2026, 365, 20, -120);
+  assert.deepEqual([y2, d2], [2027, 1]);
+  assert.ok(Math.abs(h2 - 4.05) < 0.02, `hours ${h2}`);
+  const [sunLon, sidereal] = S.sunAndSidereal(y2, d2, h2, -120);
+  const real = sky(new Date(Date.UTC(2027, 0, 1) + h2 * 36e5).toISOString(), 35, -120).moon.age;
+  const age = S.moonOnSky(y2, d2, h2, 35 * RAD, sidereal, sunLon).age;
+  assert.ok(Math.abs(age - real) < 1e-6 && Math.abs(age - 23.5) < 0.1, `age ${age}, at that moment ${real}`);
+  // And back: the UTC moments on the year's ends to solar time.
+  assert.deepEqual(S.onClock('solar', 2026, 365, 18.05163, 135).slice(0, 2), [2027, 1]);
+  assert.deepEqual(S.onClock('solar', 2027, 1, 4.05493, -120).slice(0, 2), [2026, 365]);
+});
+
+test('onClock: leap years take their own count of days', () => {
+  // 1 January 2025, 03:00 solar at 135 E: 31 December 2024, day 366. And day 366 of 2024, 23:00 UTC: 1 January 2025.
+  assert.deepEqual(S.onClock('utc', 2025, 1, 3, 135).slice(0, 2), [2024, 366]);
+  assert.deepEqual(S.onClock('solar', 2024, 366, 23, 135).slice(0, 2), [2025, 1]);
+  // 1 March of a leap year is day 61 on both clocks at noon on the prime meridian.
+  assert.deepEqual(S.onClock('utc', 2024, 61, 12, 0).slice(0, 2), [2024, 61]);
+  // 1 January 2100, 03:00 solar at 135 E: 31 December 2099, day 365 (2100 is not a leap year).
+  assert.deepEqual(S.onClock('utc', 2100, 1, 3, 135).slice(0, 2), [2099, 365]);
+});
+
+test('onClock: solar -> UTC -> solar comes back to the same year, day and time', () => {
+  let worst = 0;
+  for (const year of [2023, 2024, 2026, 2100]) {
+    const n = (Date.UTC(year + 1, 0, 1) - Date.UTC(year, 0, 1)) / 864e5;
+    for (const day of [1, 2, 59, 60, 61, 180, n - 1, n]) for (const hours of [0, 0.5, 3, 11.99, 12, 20, 23.9]) {
+      for (const lon of [-180, -120, -0.1, 0, 135, 179.9]) {
+        const back = S.onClock('solar', ...S.onClock('utc', year, day, hours, lon), lon);
+        assert.deepEqual(back.slice(0, 2), [year, day], `${year} ${day} ${hours} at ${lon}: ${back}`);
+        worst = Math.max(worst, Math.abs(back[2] - hours));
+      }
+    }
+  }
+  assert.ok(worst < 1e-5, `time off by ${worst} hours`);
+});
