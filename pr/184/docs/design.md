@@ -5963,12 +5963,20 @@ level is made (`restart`: a change of Quality, a step of the automatic
 choice, a level that fails or loses its context while it draws) and when
 every level failed (`fail`). Covered, the sound fades out through its last
 gain (`hush`, a time constant of 0.1 s: under -50 dB in 0.6 s), then the
-context is suspended; a gesture does not bring it back. Shown again, the
-context resumes and the gain fades in from the frame that takes the
-loading state away. The suspended context keeps its state: the noise goes
+context is suspended; a gesture does not bring it back. (A resume still
+on its way when that suspend comes is suspended again as it ends.) Shown
+again, the context resumes and the gain fades in, in a task of its own
+just after the frame that takes the loading state away, and after the
+tasks that frame asked for (the scene's compile ahead). The first
+picture's time is taken before it, and an error of the sound is caught
+there: it never reaches the drawing. (The sound's first start builds its
+noise, tens of ms.) The suspended context keeps its state: the noise goes
 on where it stopped, and the air glides to the altitude and the speed of
 the moment. A choice made meanwhile (another variation, off, the volume)
 holds when the picture is back. At the first loading a click starts
 nothing: the sound starts with the first picture, if the browser lets it
 start after an earlier gesture (Chrome does); else at the next click.
+Where the browser does not say whether there was a gesture
+(`navigator.userActivation`), a click or key the page has seen counts;
+without one, the first picture starts nothing.
 
