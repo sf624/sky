@@ -2995,15 +2995,19 @@ const float HEAP_TALL = 1.2, HEAP_BOUND = 1.968;
 // HEAP_TALL of the layer's depth high where the cloud's own measure (`size`: what is left of the map at the middle
 // of one of its discs, a quarter of its width) is 1 km, and as its power HEAP_DEEP.y elsewhere: a wide cloud is
 // deeper for its width than a small one. The flank rises over HEAP_FLANK of that measure in from the rim; farther in
-// the top is the field's own.
-const vec2 HEAP_DEEP = vec2(3.2, 1.15);
+// the top is the field's own. (A body of 2 km is some 0.9 km deep, one of 1 km some 0.5 km: fair-weather cumulus.
+// Twice as deep, (3.2, 1.15), a body over the place where the page opens had a dark heavy base, and the frame from
+// 3 km over heaps took 1.4 times main's on Direct3D 11: the march's steps inside and over the tall tops.)
+const vec2 HEAP_DEEP = vec2(1.5, 0.9);
 const float HEAP_FLANK = 1.0;
 const float HEAP_ROUND = 1.0;        // the flank's profile: the height over the base, of the top, to this power falls as the way in from the rim
 const float HEAP_SLOPE = 8.0;        // the slope of the top's field, per km, that the map holds as 1 (the noise shader: the same number)
 const float HEAP_BULGE = 0.7;        // how far the rim stands out where a large billow stands at it, of the cloud's measure
-const float HEAP_KEEP = 0.1;         // with few clouds a disc of half this radius, km, loses half of what a wide one does (see cut, in cloudShape)
+const float HEAP_KEEP = 0.2;         // with few clouds a disc of half this radius, km, loses half of what a wide one does (see cut, in cloudShape)
 // With few clouds the clusters spread into their lanes: how far their mark falls (x) as the slider goes from z down to y.
-const vec3 HEAP_SPREAD = vec3(0.12, 0.1, 0.5);
+// (It comes back as the few clouds' cut goes (fewFor in the JS), not before: back by 0.5 while the cut went on to 0.5,
+// the cover from 11 km fell from a slider of 0.3 to 0.5, to half of main's seen 25 degrees down.)
+const vec3 HEAP_SPREAD = vec3(0.12, 0.35, 0.75);
 const vec2 HEAP_UNDER = vec2(0.1, 0.15); // the undercut at the base, km, and the height over the base at which it ends
 const float HEAP_FOOT = 1.2;         // the body under a tower: its radius, km
 const float HEAP_MOST = 1.08;        // a cloud's radius at most, of its radius on the map
@@ -10341,11 +10345,11 @@ const SkySound = (() => {
   // depth maps, the look of the frame).
   const lowUniform = () => [state.low.base, state.low.depth, state.low.form, state.low.smooth];
   // With few clouds each disc of a heap shrinks about its own middle (uFew.x; see cloudShape in fs): by HEAP_FEW up
-  // to a slider of 0.1, by nothing from 0.5 on. Under a slider of 0.03 every heap goes (uFew.y: the share of its
-  // size that it loses; all at 0). (Uniforms, not terms by uCloud in the shader: see there.)
+  // to a slider of 0.25, by nothing from 0.55 on. Under a slider of 0.045 the heaps go (uFew.y: the share of its
+  // size that each loses; all at 0). (Uniforms, not terms by uCloud in the shader: see there.)
   const HEAP_FEW = 1.0;
   const fewFor = (cloud) => {
-    const t = Math.min(Math.max((cloud - 0.1) / 0.4, 0), 1), u = Math.min(Math.max(cloud / 0.03, 0), 1);
+    const t = Math.min(Math.max((cloud - 0.25) / 0.3, 0), 1), u = Math.min(Math.max(cloud / 0.045, 0), 1);
     return [HEAP_FEW * (1 - t * t * (3 - 2 * t)), 1.2 * Math.sqrt(1 - u * u * (3 - 2 * u))];
   };
   const lowKey = () => [...lowUniform(), state.low.towers].join();
