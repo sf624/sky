@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <!-- The Pages workflow replaces "dev" with the commit (and the pull request) it publishes: shown by ?debug=1. -->
-<meta name="build" content="d035ffe PR #172">
+<meta name="build" content="20b5811 PR #172">
 <title>Sky — レイリー散乱の空</title>
 <style>
   :root {
@@ -9759,7 +9759,10 @@ const SkySound = (() => {
         }
         const order = Math.min(1, Math.max(0, (0.3 - mus) / 0.15));
         for (let v = 0; v < HZ_N; v++) SHAPE_W.forEach((w, c) => {
-          const kv = ((j * NMU + i) * HZ_N + v) * 4 + c, h1 = hazeOnce[kv] * series[k + w];
+          // Without the second gathering (a high sun), the series' part is taken as even, as the shape has it:
+          // only the light scattered once keeps its own spread. (With its spread for all of it, the hazy air
+          // near the ground by day came out 0.7 to 0.8 of the reference's away from the sun at haze 4.)
+          const kv = ((j * NMU + i) * HZ_N + v) * 4 + c, h1 = hazeOnce[kv] + once[k + w] * (series[k + w] - 1);
           hazeData[hazeIndex(v % HZ_NA, Math.floor(v / HZ_NA), j, i, c)] = all[k + w] > 0 ? (h1 + order * (hazeOnce[kv] + hazeMore[kv] - h1)) / all[k + w] : 1;
         });
         SHAPE_W.forEach((w, c) => {
