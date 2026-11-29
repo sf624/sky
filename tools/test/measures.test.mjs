@@ -356,3 +356,15 @@ test('lumaPct with notBlue: the clouds and their shade, without the blue sky bet
   assert.equal(M.lumaPct(pic(W, H, () => sky), { p: 25, notBlue: 1.45 }), 0);
 });
 
+test('darkCloud: the share of dark cloud, without the blue sky or the sunlit cloud', () => {
+  // A quarter dark-blue sky (darker than the shade in luma), a quarter grey shade, half sunlit cloud.
+  // The shade is a blue-grey base (blue 1.5 times its red, as the page's under the blue sky).
+  const sky = [40, 80, 170], shade = [100, 118, 150], lit = [240, 242, 245];
+  const img = pic(W, H, (x, y) => (x < W / 4 ? sky : x < W / 2 ? shade : lit));
+  assert.ok(Math.abs(M.darkCloud(img, {}) - 0.25) < 0.01);
+  // A lower bound of the luma leaves the shade (luma about 117) out; so does notBlue 1.45, as if it were sky.
+  assert.equal(M.darkCloud(img, { luma: 110 }), 0);
+  assert.equal(M.darkCloud(img, { notBlue: 1.45 }), 0);
+  // Sky alone: none.
+  assert.equal(M.darkCloud(pic(W, H, () => sky), {}), 0);
+});

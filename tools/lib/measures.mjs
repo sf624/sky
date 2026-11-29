@@ -35,14 +35,29 @@ export function cloudMask(R, { cloudLuma: min = 120, cloudSat: sat = 0.22 } = {}
 }
 
 // lumaPct: the p-th percentile (default 50) of the luma (0 to 255, as shown) in the region. With opt.notBlue (a ratio,
-// 1.45 for the page's daytime sky): only of the pixels whose blue is at most that many times their red, the clouds
-// and their shade without the blue sky between them (0 if there are none).
+// 1.45 to 1.7 for the page's daytime sky): only of the pixels whose blue is at most that many times their red, the
+// clouds and their shade without the blue sky between them (0 if there are none). (The page's darkest shaded bases
+// have a blue 1.45 to 1.6 times their red: 1.45 leaves them out with the sky; 1.7 keeps them.)
 export function lumaPct(img, { region: box, p = 50, notBlue = 0 } = {}) {
   const R = region(img, box);
   if (!(notBlue > 0)) return at(sorted(R.l), p);
   const v = [];
-  for (let i = 0; i < R.l.length; i++) if (R.b[i] <= notBlue * R.r[i]) v.push(R.l[i]);
+  for (let i = 0; i < R.l.length; i++) if (isNotBlue(R, i, notBlue)) v.push(R.l[i]);
   return v.length ? at(sorted(v), p) : 0;
+}
+// Pixel i of region R is not blue sky: its blue at most k times its red (cloud, its shade, haze; k 1.45 by day).
+const isNotBlue = (R, i, k) => R.b[i] <= k * R.r[i];
+
+// darkCloud: the share of the region (0 to 1) that is dark cloud: pixels not blue (opt.notBlue, 1.7) whose luma is
+// under opt.luma (130). The grey bases of heaps seen from below; the blue sky between the clouds, however dark, and
+// the sunlit cloud do not count. Heavy dark masses filling the sky: high; white heaps with modest grey bases: low.
+// (1.7, not lumaPct's 1.45: the page's shaded bases, lit by the blue sky, have a blue 1.45 to 1.6 times their red;
+// the day's blue sky 1.8 and more.)
+export function darkCloud(img, { region: box, notBlue = 1.7, luma: below = 130 } = {}) {
+  const R = region(img, box);
+  let n = 0;
+  for (let i = 0; i < R.l.length; i++) if (R.l[i] < below && isNotBlue(R, i, notBlue)) n++;
+  return n / R.l.length;
 }
 
 // The brightest pixels of the region (luma at or over the p-th percentile, default 95): their mean r/g (rg),
@@ -854,4 +869,4 @@ export function foamLong(img, { region: box, k = 1.6, min = 12 } = {}) {
   return median(foamPieces(foamRatio(img, box), k).filter((q) => q.area >= min).map((q) => q.long));
 }
 
-export const MEASURES = { fray, crumbs, foamCover, foamLight, foamRepeat, foamBig, foamWays, foamLong, lumaPct, brightColour, meanColour, cover, coverRise, coverFall, exposureStep, balanceStep, lumaRise, flatPlate, clumping, regularity, spectrumPeak, detailScale, specksCv, speckDensity, grain, verticalWalls, edgeRatio, relief, blobSize, lineDip, columnJump, patchStops, stars, starShape, texture, fringe, rollEven, rollLong };
+export const MEASURES = { fray, crumbs, foamCover, foamLight, foamRepeat, foamBig, foamWays, foamLong, lumaPct, darkCloud, brightColour, meanColour, cover, coverRise, coverFall, exposureStep, balanceStep, lumaRise, flatPlate, clumping, regularity, spectrumPeak, detailScale, specksCv, speckDensity, grain, verticalWalls, edgeRatio, relief, blobSize, lineDip, columnJump, patchStops, stars, starShape, texture, fringe, rollEven, rollLong };

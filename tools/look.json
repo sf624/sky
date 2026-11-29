@@ -968,28 +968,42 @@
    "wrong": "from 0.3 km the frame dominated by huge heavy dark-grey masses (merged heaps in a cluster's core); before #104 (c551f8a) separate white cumulus with modest grey bases",
    "measures": [
     {
-     "measure": "lumaPct",
-     "p": 25,
-     "notBlue": 1.45,
+     "measure": "darkCloud",
+     "notBlue": 1.7,
+     "luma": 130,
      "region": [
       0,
       0,
       1,
       0.55
      ],
-     "min": 126
+     "max": 0.1
+    },
+    {
+     "measure": "lumaPct",
+     "p": 25,
+     "notBlue": 1.7,
+     "region": [
+      0,
+      0,
+      1,
+      0.55
+     ],
+     "min": 138
     }
    ],
    "bad": "60c08b4",
    "reference": {
     "c551f8a": {
-     "lumaPct p25": 144
+     "darkCloud": 0.018,
+     "lumaPct p25": 165.6
     },
     "60c08b4": {
-     "lumaPct p25": 122
+     "darkCloud": 0.371,
+     "lumaPct p25": 122.6
     }
    },
-   "note": "The darkest quarter of the cloud in the sky's part of the frame (the pixels whose blue is at most 1.45 times their red): heavy dark masses pull it down. 172 on c551f8a, 138 on the bad commit 60c08b4, 151 on main ea13a3e, 140 with the map of the heaps: at least 126, 0.9 times the map's value. Until the map (2026-11-29) the measure was the darkest quarter of the whole sky's part, at least 129 (0.9 times c551f8a's 144): with whole clouds and clear sky between them, half of that part is blue sky at 118 to 125 at this hour, and the measure read the sky (122 to 125 with the map), not the clouds. On the cloud alone the map reads as dark as the bad commit here, and this measure no longer tells the two apart: with the map one body stands over the eye at this place and shows its wide grey base (at three other places the map reads 183 to 190, main 172 to 189), where on 60c08b4 the heaps of a cluster's core had merged. Six photographs of cumulus mediocris from the ground show bases as wide and darker (their cloud's darkest quarter at 120 to 134; dark cloud over 23 to 56 % of the cloud in three of them, 10 % and none in two): the limit follows them. Whether the owner's complaint holds for this view too is the owner's to say."
+   "note": "The share of the sky's part that is dark cloud (not blue: blue at most 1.7 times red; luma under 130), and the darkest quarter of that cloud. The page's shaded bases are blue-grey under the blue sky (blue 1.45 to 1.6 times red, luma 105 to 125), the blue sky 1.8 and more: with notBlue 1.45, as until 2026-11-29, the darkest bases counted as sky and the measure read the lighter cloud only (138 on 60c08b4 here, 156 at 160,130 under a slab as dark). Values here: c551f8a 0.018 / 166, main a85f2b6 0.001 / 150, the bad 60c08b4 0.371 / 123, the map of the heaps at 63b5b73 0.281 / 125. At 20,20, 60,40, 100,90 and 160,130: c551f8a at most 0.014 (p25 at least 150); 60c08b4 shows its slab again at 160,130 (0.435 / 115); main shows one at 160,130 (0.183 / 129); the map none (at most 0.009 / 150). Before: the darkest quarter of the whole sky's part, at least 129 (it read the blue sky between the clouds; c551f8a fails it at three of those places), then of the cloud with notBlue 1.45, at least 126 (it did not tell the map from 60c08b4). Six ground photographs of cumulus mediocris read 0.001 to 0.48 (three of them 0.22 to 0.48): large dark bases are real, but neutral grey (blue 1.07 to 1.27 times red) and mottled; the flaw of 60c08b4 is an even blue-grey slab over half the sky, not the darkness alone."
   },
   {
    "name": "heaps-crumbs-default-11km",
