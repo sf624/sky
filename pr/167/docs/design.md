@@ -1479,8 +1479,11 @@ target of half floats: the distance where the ray entered that cloud, the
 depth towards the light past its first two steps with the long shadows,
 the depth straight up (`above`), how much of the sky the place sees, the
 sky's lean towards the sun's side, the depth towards the light over its
-first two steps, and over its own steps past those without the map of the
-clouds' shadow, `tauN`, and over those of them within 175 m, `tauNn`), taken an optical depth of 1 into the cloud. (Until #77, where the ray entered it: for a cloud with a soft edge that is its faint fringe, the light there was that of a wisp or of a crease behind one, and stage 1 drew thin dark lines along the lobes of near tops.) A ray that leaves a cloud before the depth its light was to be taken at takes it at the middle, by weight, of what it met there: at the place it left, a ray that grazed a lobe took the light of the lobe's far side. Stage 1 draws the picture and, at a cloud's
+first two steps, three numbers of a wide cloud's top in 16 bits (the
+width of the cloud about the place, the relief of its cells and what its
+column lets through: `wideCol`, `rise` and `thru`, see the
+light, below), and the depth over the light's own steps past the first two
+that end within 175 m, `tauNn`), taken an optical depth of 1 into the cloud. (Until #77, where the ray entered it: for a cloud with a soft edge that is its faint fringe, the light there was that of a wisp or of a crease behind one, and stage 1 drew thin dark lines along the lobes of near tops.) A ray that leaves a cloud before the depth its light was to be taken at takes it at the middle, by weight, of what it met there: at the place it left, a ray that grazed a lobe took the light of the lobe's far side. Stage 1 draws the picture and, at a cloud's
 light, takes those from those of the four nearest texels whose ray entered
 the cloud at the same distance (within 4 % plus 30 m: a bilateral
 upsampling, after Kopf et al. 2007), by their weights, however small. It
@@ -1692,59 +1695,131 @@ each cloud, not on its surface; no normal of the field enters it.
     bright towards a sun 10 to 5 degrees up.)
   - *`wide`*, how wide the cloud is about the place: the whole column
     under and over it (the map of the columns, read at the layer's base)
-    and the columns at four places round it, at `WIDE.x` km per unit of
+    and the columns at four places round it, at `BROAD.x` km per unit of
     that depth (half the depth of a cloud of 60 per km; 0.1 to 2.5 km: a
     tower is deeper than wide, and with 0.6 km at most its crown counted
     as a level top, dim under a low sun, with a straight edge to its lit
     flank); the share of them that is as deep as the
-    place's own, from `WIDE_FROM` = 0.5 (none) to 0.85 (a slab). A deck
-    has 0.95; the middle of a broad heap 0.7 and more; a flank, a rim, a
-    turret, a small heap little (most of a field of small heaps under
-    0.2), and those keep the spheres' fit, and so does every place the eye
-    does not look down on (`WIDE_DOWN`: the law is the light that leaves
-    the top upwards; seen from under, towards the sun, the rims of broad
-    heaps took its forward lobe): the cosine belongs to the
+    place's own, from `BROAD_FROM` = 0.5 (none) to 0.85 (a slab): `wideCol`.
+    A deck has 0.95; the middle of a broad heap 0.7 and more; a flank, a
+    rim, a turret, a small heap little (most of a field of small heaps
+    under 0.2), and those keep the spheres' fit, and so does every place
+    the eye does not look down on (`BROAD_DOWN`: the law is the light that
+    leaves the top upwards; seen from under, towards the sun, the rims of
+    broad heaps took its forward lobe): the cosine belongs to the
     surface, and a tower's flank facing a low sun stays bright. By the
     cloud's width, not by its form in the layer's record, and not by a
     normal of the field (which the light gave up, above): width tells
-    both things the fit lacks, and the map is there.
-  - *The relief of such a top* is the fit's own, as far as it is more
-    than what the fit gives a level top at that depth along the view: its
-    `crease` (above) over `creaseTop`, the crease of a place with the
-    level top's depth towards the light (`levelS`: `SLAB_DEPTH` = 1 along
-    the view, about the mean of the depths the light is worked out at,
-    times the view's cosine over the sun's) and as much cloud behind
-    it as `CREASE_KM` holds (at `SLAB_SIGMA` = 60 per km); and its lobe,
-    which fades with the depth towards the light, over the lobe at
-    `levelS` (`lobeTop`), by the lobe's share of the fit's light. So
-    billows, creases and heads stand out from one another as they did, a
-    billow is a little lighter on the side of the sun, and under a low
-    sun, where every place of a level top is deep from the light, the
-    relief takes nothing off the whole. (Taken as they are, the crease
-    and the lobe took four fifths of a low sun's light everywhere. With
-    the crease alone a deck by day was smooth, like whipped cream.)
-    Tried, and left: the sun's cosine on each billow's face, from the two
-    depths (the depth along the view times the view's cosine, over the
-    depth towards the sun), as a factor of the light or as the law's sun.
-    It gave bright warm faces under a low sun, as in photographs of a
-    deck at sunset; but with the fine noise's depth the deck from cruise
-    by day was a field of specks, one for each billow (`look` allows 15
-    per 10 000 px: 34 to 104), and frames in flight were 1.4 times
-    further from the still than main's; and on the depth without the fine
-    noise it left dark spots on a smooth sheet (19 to 22). So the faces
-    of a deck's billows under a low sun are softer than in photographs.
-  - *After* (the same measure): 0.92, 0.91, 1.08 and 1.25 of the slab
-    with the sun at 55, 20, 10 and 5 degrees (medians 0.91, 0.88, 1.01
-    and 1.09). Heaps: the brightest 5 % of a field of small heaps 0.42 of
-    a white surface facing the sun (0.32 before), of many larger ones
-    0.48 (0.36); a dome 0.5 km wide in the Monte Carlo 0.40, 1 km 0.59,
-    2 km 0.78. What is left: a heap's flank under a sun 20 degrees up is
-    0.6 of a dome's (the fit's, as before); a broad top that slopes is
-    lit as if level; the relief of a deck under a low sun.
-  - It costs five reads of the map of the columns (no new texture), two
-    powers and two exponentials at each
-    place lit (one for each cloud a pixel's ray enters, in the second
-    stage), nothing in the march's steps.
+    both things the fit lacks, and the map is there. It is one of the
+    slow parts: worked out in the first stage (five reads of the map
+    there, for a quarter of the pixels) and where that does not serve,
+    after the light's loop (worked out before it, what it left for the
+    loop to hold cost a fifth of the frame over a deck on Direct3D 11).
+  - *The law is the mean of a level top; the top's relief stands on it as
+    ratios to a level top*, so that the mean stays the law's.
+  - *Its cells* (`rise`): a face turned to the sun takes more of the
+    light than a level place, one turned away or in another cell's shadow
+    less. A Monte Carlo of a slab with a billowed top (tau 25, billows
+    0.15 to 1 km wide and a quarter as high, the sun 5 to 55 degrees up,
+    views from straight down to 82 degrees off; `billows` in
+    `tools/ref/cloud.mjs`) gives the light scattered more than once, pixel by pixel,
+    as `1 - local + local rho` times the level slab's, within some 0.3 of
+    it. `rho` is the depth a level top would have towards the sun at the
+    place over the depth the place has: the light that falls on the face
+    per unit of level ground over a level top's, and nothing for a place
+    in shadow. Its mean over a top is near 1, at every view (the light
+    that falls on a top is the same whatever its shape): 1.1 to 1.3 in
+    the Monte Carlo. `local` is the share of the light that comes out
+    near where it fell: `1 / (1 + 5 mu0 / width)` with the width in km,
+    so 0.52, 0.28, 0.16 and 0.04 with the sun 5, 10, 20 and 55 degrees up
+    for billows of 0.4 km, and 0.75, 0.52, 0.39 and 0.18 for 1 km: the
+    lower the sun, the shallower the light goes in. By day the relief of
+    this light is 13 % either way whatever the size; under a low sun each
+    cell has a lit face, 2 to 4 times the mean, and a long shadow at 0.4
+    to 0.7 of it. The page takes `RELIEF.x` = 5: cells of 1 km.
+    - *The two depths* are taken at one place by one march, past the
+      light's third step (some 260 m along the light). The depth the
+      place has: the light's own steps from there on, with the long
+      shadows from the map (`tauCM` less its third step, `tauThird`).
+      The depth a level top would have: the same steps at the same
+      heights over the place, straight over it, without the fine noise
+      (the steps stray aside, and so do these, by the height their stray
+      took them to: `zs`). Three reads, in the three turns of the light's
+      loop that its own steps leave (they end with the seventh): the
+      fourth and the fifth step each, the last two as one at their mean
+      height. On a level sheet the two are one number whatever the sun's
+      height, the view and the depth of the place, so an even sheet
+      stays even. Over a height that held no cloud none is read, and by
+      day the ratio is 1: the first steps of a high light end over the
+      top. `RELIEF.z` = 0.5 is added to both; the ratio eases to at most
+      `RISE` = 5 (`rho RISE / (RELIEF.y + rho)`); its mean on the page,
+      `RISE_MEAN` = 1.25, is taken out. Without the fine noise: fine
+      billows have next to no relief in this light (a local share of
+      0.01 by day for 60 m), and with their depth a deck from cruise was
+      a field of specks.
+    - *What the loop's turns cost.* Tried first: the whole of the
+      light's march mirrored (seven reads, and the first two steps read
+      again without the fine noise), then the steps past the second
+      (five), as turns of their own after the light's 26. On Direct3D 11
+      the frame over a deck took 1.22 to 1.26 times main's and the
+      clouds' pass linked 4 to 7 s later, the same with those reads
+      compiled out: each turn of that loop costs there, whatever it
+      reads. So the loop keeps its 26 turns.
+    - It is a slow part too: worked out in the first stage. `wideCol`,
+      the relief and what the place's column lets through (for the law)
+      go to the second stage in 16 bits (`wideBits`: 4, 6 and 6; the two
+      of 6 rounded up or down by a draw new for each texel and frame, so
+      that the mean over the frames has no steps), in the channel that
+      held a depth nothing read.
+    - *Tried, and left* (round 1 of #164): the ratio from the depth along
+      the view times the view's cosine, in place of the level top's
+      march. Far aslant the eye meets faces, not a level top: that level
+      depth was a fifth of the true one, the mean fell to 0.5 to 0.8 and
+      specks came with the fine noise's depth. And with the fit's own
+      relief alone a deck under a sun 5 degrees up was an even sheet
+      (the contrast of its cells, `texture` of `look` at 5 to 50 px:
+      0.010, main 0.043, now 0.038; photographs of decks under a low sun
+      0.10 to 0.18, whose cells are larger in the frame).
+  - *Its fine relief* is the fit's own, as far as it is more than what
+    the fit gives a level top at that depth along the view: its `crease`
+    (above) over `creaseTop`, the crease of a place with the level top's
+    depth towards the light (`levelS`: `SLAB_DEPTH` = 1 along the view,
+    about the mean of the depths the light is worked out at, times the
+    view's cosine over the sun's) and as much cloud behind it as
+    `CREASE_KM` holds (at `SLAB_SIGMA` = 60 per km); its lobe by the
+    depth over the light's first two steps, over the lobe at the level
+    top's depth over those steps (`levelF`); and the fit's answer to the
+    cloud just behind the place (`tauBn`, the first 175 m away from the
+    light), over its answer to a level top's (`kbTop`: as much as
+    `CREASE_KM` holds): a head's knobs and the thin places between heads
+    are a little darker, the cauliflower of a deck by day. So billows,
+    creases and heads stand out from one another as they did. (Taken as
+    they are, the crease and the lobe took four fifths of a low sun's
+    light everywhere. With the crease alone a deck by day was smooth,
+    like whipped cream.)
+  - *After* (the same measure, the mean of the deck over the slab):
+    0.88, 0.95, 1.07 and 1.09 (medians 0.87, 0.92, 0.98, 0.94) with the
+    sun at 55, 20, 10 and 5 degrees. Heaps: the
+    brightest 5 % of a field of small heaps 0.36 of a white surface
+    facing the sun (0.29 before), of many larger ones 0.42 (0.32); a dome
+    0.5 km wide in the Monte Carlo 0.40, 1 km 0.59, 2 km 0.78. A tower's
+    flank under a low sun is as it was (the brightest 5 % of the cloud
+    0.24 with the sun at 5 degrees and 0.40 at 20, before and after).
+    What is left: a heap's flank under a sun 20 degrees up is 0.6 of a
+    dome's (the fit's, as before); a broad top that slopes is lit as if
+    level; by day a deck's cells from near stand out less than before
+    (`texture` 0.018 from 3 km against 0.027; from cruise as before).
+  - *Its cost*: at each place whose light is worked out in full (the
+    first stage, and the rays it does not serve), up to three reads of
+    the field in turns the loop had already, and five of the map of the
+    columns; in the second stage a few terms, and no read. On Direct3D
+    11 (`d3dperf`, three rounds a side, other work on the GPU meanwhile)
+    the frame over a deck takes 1.21 times main's (15.0 against 12.4
+    ms), and 1.15 times with the relief's and the width's reads taken
+    out (13.4 against 11.7); the clouds' pass links 4 to 10 s later.
+    Where the 1.15 lies is not found: not in those reads, not in the
+    loop's turns, and round 1 had it with five reads of the map in the
+    second stage. Left open in #164.
 - *The sky's light*: how much of the sky the place sees (`sky`): the light
   that comes through the cloud along directions drawn over the sky's
   hemisphere by the cosine to the up, new for each pixel and frame, two of
@@ -1915,12 +1990,22 @@ above).
   cost 2.5 times one march of the lines. All of the light's map before a
   frame whose light, altitude or cloud amount has changed, all of the
   column's before a frame whose cloud amount has; and a layer once the
-  aircraft has flown `SHADOW_STALE` = 0.5 km since it was drawn (every 2 s
-  at 900 km/h, every 0.6 s at 3000), one layer a frame (the first stale
-  one, the light's before the column's): so in flight a frame draws at
-  most one layer, the lowest at most as long as the whole map of round 19
-  took. Drawn again, a layer is centred on the eye anew; its texels near
-  the eye are fine for a few km. In between, the frames read each layer
+  aircraft has come nearer another place of a lattice fixed in the world,
+  `SHADOW_STALE` = 0.5 km wide, than the one the layer was drawn about
+  (`near`; every 2 s at 900 km/h, every 0.6 s at 3000), one layer a frame
+  (the first stale one, the light's before the column's): so in flight a
+  frame draws at most one layer, the lowest at most as long as the whole
+  map of round 19 took. A layer is centred on the lattice's place nearest
+  the eye, at most 0.35 km from it; its texels near there are fine for a
+  few km. So a map is the same whenever the aircraft is at a place,
+  however it came there. (Until #164 a layer was centred on the eye as
+  it was drawn, and again once the aircraft had flown `SHADOW_STALE`: its
+  texels, 80 to 240 m wide, lay elsewhere after a flight than in a still
+  at the place reached. A wide cloud's top takes its light by the
+  columns, and was not the same in the two: the checks of the flight
+  and of the drawing size found 1.07 and 1.24 levels in the mean of the
+  picture where main has 0.71 and 0.63; on the lattice 0.63 and 0.47.)
+  In between, the frames read each layer
   where each point was when it was drawn (`uShadowShift`, `uColumnShift`:
   four each, wrapped like the way flown), so the shadows stay fixed to the
   clouds; a depth between two layers reads each at its own place. At rest
@@ -1964,6 +2049,41 @@ The light of the sky in the air below 2 km is dimmed by the cloud amount,
 to `UNDER` = 30 % under a full deck: else the air under a deck, a hundred
 km of it towards the horizon, glowed as a pale-blue band.
 
+The low clouds light the air over them from below (`lowBack`, in
+`addLight`, for each light). The table of the air's light knows the sea
+under it, which sends back 7 %; a deck sends back most of what falls on
+it. So over the clouds the air takes, per unit of the light: the light's
+cosine times what a deck does not let through (`1 - slabThrough` at a
+deck's depth, `LOW_DEPTH` = 25: 0.70 with the sun at 55 degrees, 0.85 at
+5; the two-stream terms that light a deck's base and top), less the sea's
+7 %, as an even radiance from all sides below (the flux over pi), of
+which the air scatters a hemisphere towards the eye at 1 / 4 pi per
+steradian: over 2 pi. By the clouds' mean (`smoothstep(0.4, 1, cloud)`,
+as their shadow on the air under them) and from their base up to their
+tops (`LOW_TOPS` = 2 km). The light is the light at the place less what
+the air between the tops and the place takes on the light's way (the
+air's own depth in a level layer, by `1 / (1 + x + x^2 / 2)`; read from
+the depths' table and with an exponential, the frame cost more on
+Direct3D 11). Scattered once only.
+- Against the Monte Carlo of the air (`tools/ref/run.mjs --albedo 0.75`
+  against `0.07`, from 11 km, to the side of the sun): with the sun at 55
+  degrees the sky over the bright ground is 1.9 to 2.3 (red), 1.9 to 2.1
+  (green) and 1.7 to 1.9 (blue) times the sky over the sea, from 20
+  degrees up down to the horizon; the page over a deck against the page
+  without this light 2.0 to 2.2, 1.9 to 2.0 and 1.7; the page's sky 20
+  degrees up is within 6 % of the reference's. With the sun at 20 degrees (a ground
+  that sends back 0.8) the reference has 1.4 to 1.6, 1.4 to 1.5 and 1.3
+  to 1.4, the page 1.5, 1.4 and 1.3; at 5 degrees (0.85) 1.10 to 1.16,
+  the page 1.12, 1.07 and 1.03.
+- What it changes: the sky over a deck's horizon is a broad pale band, as
+  in photographs from cruise (its luma 181 from 11 km with the sun at 55
+  degrees, 162 before; seven photographs 135 to 181); the far edge of a
+  deck is white where it was cream to pink (the air before it is lit
+  too); and the tops, lit by that sky as well (`uSkyLight` is the sky as
+  drawn), are white to faintly blue: a white level surface at the tops
+  under the page's sun and sky came out at red over blue 1.05 as shown,
+  and the deck with it (#164); now 0.96.
+
 With middle clouds, the light's map has a fifth layer, their depth
 straight up, and the air, the sea, the low clouds and the glare read
 their shade from it (see [Middle clouds](#middle-clouds)).
@@ -1976,8 +2096,9 @@ their shade from it (see [Middle clouds](#middle-clouds)).
   the wave map). The slopes have the variance of Cox and Munk (1954):
   `s2 = 0.003 + 0.00512 * wind`.
 - **Rougher and smoother water.** The wave map `uWaves` has two layers;
-  layer 1 holds four noises (mean 0.5, rms 0.125), each a sum of plane
-  waves drawn at start. Patches (R, read at two sizes: some 50 m to 3 km)
+  layer 1 holds three noises (mean 0.5, rms 0.125; R, G and B), each a
+  sum of plane waves drawn at start, and in A the breakers' slope (see
+  the foam below). Patches (R, read at two sizes: some 50 m to 3 km)
   vary the wind by a factor of about e^±0.45 in light airs, e^±0.2 from
   9 m/s: cat's paws and gusts. Slicks: where a smooth noise (G, waves of
   1 to 5 km) crosses its mean, a meandering line some 300 m wide has the
@@ -2133,14 +2254,102 @@ their shade from it (see [Middle clouds](#middle-clouds)).
   cloud's shadow outside the glitter is faint: mostly the shaded air
   under the cloud.
 - **Foam.** Whitecaps cover `2.95e-6 U^3.52` of the sea (Monahan and
-  O'Muircheartaigh, 1980), as separate breakers in a grid of cells: counted
-  sharp from near, averaged from far. Behind each breaker, up the wind,
-  lies a trail of older foam: 3 to 9 crests long (longer in a strong
-  wind), widening, at 0.45 of the crest's light and fading along it, torn
-  into streaks along the wind (A of layer 1, broken into patches by R
-  read three times as fine) that thin out as it ages.
-  From far, the mean counts the trails too. Before, a breaker was a white
-  blob on dark water.
+  O'Muircheartaigh, 1980). They are drawn from the waves of the picture,
+  in three parts:
+  - **Fresh foam, where a crest breaks.** Where the slope of the waves
+    down the wind is over a threshold, the water is breaking: on the
+    steep front of a crest. The slope is that of the middle band's longer
+    waves (A of layer 1 of the wave map: the first 53 of the map's 96
+    waves, read where the band is read; given `BODY` = 0.36 of a band's
+    variance), with `CAP` = 0.25 of the long band's and 0.3 of the short
+    one's. So waves of some metres break (waves a tenth to a third as
+    long as the longest break most; Gemmrich et al., 2008), more of them
+    on the front of a long wave, and the short ones fray the edge. A
+    breaker is a ragged piece of the crest it lies on, from a speck to
+    some metres, and it stands where the waves of the picture stand. It
+    sends back `FOAM.x` = 0.5 of the light, white. (With the whole middle
+    band, the crests of its shortest waves broke the foam into chains of
+    specks. Read wide instead, to leave them out, the slope kept a share
+    of its variance that depends on how the GPU filters: hence a channel
+    of the map.)
+  - **Which crests break.** The middle band's map repeats every ten of
+    its longest waves (231 m at 12 m/s), and the short band's tile
+    divides it: with those alone, a quarter of the breakers stood again
+    one tile on (straight down from 0.3 km, the foam's correlation with
+    itself moved one tile: 0.22 at 8 m/s, 0.28 at 12, 0.20 at 15). So a
+    noise counts as slope too (R of layer 1 at 0.6 of the band's tile:
+    some 6 to 46 m at 12 m/s; `GROUP` = 0.5 of a band's variance, for the
+    fresh foam and for the aged): 0.06, 0.05 and 0.04. Tried first: the
+    patches of rougher water (55 to 440 m), which gathered the foam into
+    clumps 80 m wide; and the long band's slope across the wind, which
+    made the breakers 28 m across at 15 m/s.
+  - **The threshold gives the cover.** It is the one that a share `FRESH`
+    = 0.3 of the cover passes, were the slope a normal variable of its
+    variance (`tailAt`: the inverse of `tail`, Page's logistic form of the
+    normal tail, 1977). A footprint that hides waves shows the share of it
+    that is over the threshold: `tail` of the threshold less the
+    footprint's mean slope, over the root of the variance hidden in it
+    (`hid`: `h` of the long and the short band, of the middle band's
+    longer waves what the footprint hides beyond the shorter ones, and of
+    the noise what the footprint does not keep).
+    Seen sharp that is a step at the crest; far off, where every band is
+    its mean, it is the cover itself. One expression from near to far,
+    and from light airs (the threshold out of reach: no foam) to the
+    slider's top. Checked on the map: the mean stays within a third of
+    the wanted share from a footprint of 0.2 m to one of 100 m.
+  - **Specks, not a wash.** A footprint that holds a few of the waves it
+    hides shows those few, as the glitter does (`footprintTilt`, the same
+    numbers): their share of the hidden variance (`steep.w`, as `few`)
+    moves the footprint's slope by a number drawn for the place. Foam too
+    small to show stays separate specks, some pixels white and most none;
+    without it, the far sea from 0.3 km and the whole sea from 1 km were
+    a pale wash of soft dashes.
+  - **Aged foam, where crests broke of late** (`dens`): the share of the
+    water around that is over a lower threshold (`AGED` = 0.35 of the
+    cover on average): the middle band's slope read `WIDE` of its tile
+    wide (8 texels, and up to 20 along the wind from 8 to 18 m/s), a
+    little down the wind (the crest has run on), with `LONG0` = 0.3 of
+    the long band's as it is at the place. What that read hides is in B
+    of the map, whatever the GPU's filter. A patch has no sharp edge, and
+    some lie where no crest breaks now.
+    - A **lace** of thin foam as dense as that share (`FOAM.y` = 0.18 of
+      the light, grey-white): where a noise (R of layer 1, in a frame
+      along the wind, a whole number of tiles each way so that it repeats;
+      `U^2 / 8` m to a tile) is over the threshold that such a share
+      passes. The tiles are drawn out along the wind, once at 10 m/s to
+      three times at 20: marbled in a breeze, towards streaks at a gale.
+      Its mean over a footprint is the share again (`keep`: how much of
+      the noise the footprint keeps).
+    - Under it the **plume** of bubbles that the breaker left in the
+      water: smooth, `FOAM.z` = 0.08 of the light times `PLUME`, the
+      colour of white light that has gone some 3 m through clear water
+      (the absorption of Pope and Fry, 1997): pale blue-green.
+  - From far, the three add up to about 0.23 of the light over the cover
+    (0.5 x 0.3, 0.18 x 0.35 and 0.08 x 0.35 x the plume's 0.8; Koepke,
+    1984: 0.22; the page before: 0.23 to 0.30).
+  - The sea does not move in time, only the aircraft: breakers stand on
+    their crests and pass with the water. None is born or fades while one
+    watches.
+  - Before, a breaker was a white blob of a size and place drawn by lot in
+    a cell of a grid (0.3 of the longest wave), with a trail of streaks
+    3 to 9 times its length up the wind: from 0.3 km the same comet
+    everywhere, pointing one way, 11 to 20 m across where photographs
+    have pieces of about 3 m and specks; from 1 to 4 km equal dots.
+  - Measured (2026-11-29; `look`'s foam measures, views away from the
+    sun, main at ea13a3e in brackets). Straight down from 0.3 km at
+    12 m/s, 0.5 m to a pixel: half of the foam lies in pieces larger than
+    126 px, 6 m across (1026 px, 18 m; a photograph from an aircraft,
+    its scale estimated within a factor of 2: 3 m); the pieces are 1.7
+    times as long as wide (2.4; photographs 1.8 to 2.0) and their long
+    axes agree by 0.13 (0.42; photographs 0.1 to 0.55). From 0.3 km
+    looking 30 degrees down: 2.5 times as long as wide (4.2). The foam's
+    light over the water's, over the view: 8, 32 and 68 % at 8, 12 and
+    15 m/s (13, 35 and 69 %): the cover is kept. Counted as pixels over
+    2.2 times the water it is 1.3, 3.8 and 6.0 % (0.8, 2.0 and 3.3 %;
+    Monahan 0.45, 1.9 and 4.1 %): the same foam in smaller pieces lights
+    more pixels a little, and the page shows foam some 40 times the water
+    where a hazy photograph shows 3 to 4 times, so that the faint aged
+    foam counts too.
 
 The shadow on the sea is the `tau` passed in: in `main`, the depth of the
 low clouds (`low`, from `seaShadow`: the map, with soft edges) and of the
@@ -3944,22 +4153,8 @@ to 0.011 stops over 20 frames from place to place. The band of glow
   darker, a deck seen straight down from 11 km 0.13 stops lower and a
   thin stratus 0.17 (their brightest parts stand 1.55 stops and more
   under that surface); with it 0.02 to 0.03 stops. The brightest 3 % of a deck
-  seen from 11 km to the side stand 0.56 stops under that surface with
-  the sun 55 degrees up and 1.14 at 20 (1.35 and 1.2 before the tops
-  took a slab's light, issue #164), and are cloud by this rule. Highlights
-  brighter than `cloud` stand `TOPS_OVER` = 0.6 stops over `WHITE` for
-  each stop, up to the level of a wide cloud's level top (`top`:
-  `TOPS_BACK` = 0.8 of the light on a level white surface there, so
-  nothing from a sun some 30 degrees up down, and nothing for the sky
-  about a low sun, which is brighter than any cloud then), by the same
-  share `from` and by the share of the sun's beam that the clouds take
-  from the sea (`1 - beam`: a deck or a middle sheet nearly all, a clear
-  sky none; in full, thick cirrus and strong haze over half a cover of
-  heaps came out 7 levels lighter). Brought to `WHITE`, a deck's top under a sun 55 degrees
-  up took the sky and the sea down with it (the sky over the deck's
-  horizon at 131 as shown; photographs 135 to 181); with it the deck
-  stands at 225 (its brightest 0.5 % at 236, none clipped) and that sky
-  at 144. Over a sea
+  seen from 11 km to the side stand 1.35 stops under that surface with
+  the sun 55 degrees up and 1.2 at 20, and keep their white. Over a sea
   with few clouds the brightest 3 % are the horizon's haze and blocks
   with a little cumulus in them, 1.7 stops under it (1.9 to 2.7 before). Brought to
   `WHITE`,
