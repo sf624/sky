@@ -357,7 +357,10 @@ at that speed a view moves some 20 m while it is timed), with `res=1`, at
 `heaps-3km`, `tower` (a tower close ahead at 3 km), `cirrus` (12.5 km,
 level inside the cirrus), `night` (a full moon over clouds), `altocumulus`
 (the middle clouds' cells from 11 km) and `altocumulus-0.3km` (the same
-from below, looking up 30 degrees). Each round
+from below, looking up 30 degrees). Two more are timed only when named
+with `--views`: `orbit-100` and `orbit-400`, 20 degrees down from 100 and
+400 km (against a base whose range ends lower, give a base with the same
+range). Each round
 runs the base, then the page: one Windows Chrome each (as `d3d`), which
 goes through the views in its tab, so the later views' programs may
 come from the GPU process's cache. A view times `--frames` frames (default

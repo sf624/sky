@@ -19,6 +19,10 @@ export const VIEWS = [
   // (The middle clouds, whose programs no other view has: from above, and from below, where they fill the picture.)
   { name: 'altocumulus', q: 'date=172&time=15&cloud=0.1&mid=0.7&midform=1' },
   { name: 'altocumulus-0.3km', q: 'date=172&time=15&alt=0.3&pitch=30&cloud=0&mid=0.7&midform=1' },
+  // (Timed only when named with --views (extra): the eye above the top of the air, 20 degrees down, at 100 and
+  // 400 km. A base whose range ends lower draws them at its top.)
+  { name: 'orbit-100', q: 'date=172&time=15&alt=100&pitch=-20', extra: true },
+  { name: 'orbit-400', q: 'date=172&time=15&alt=400&pitch=-20', extra: true },
 ];
 export const SPEED = 50;
 // Frames timed in each view, after 10 left out.

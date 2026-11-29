@@ -3835,6 +3835,151 @@
    "bad": "05b6277",
    "fixed": null,
    "note": "At a fixed exposure (0.85, about the meter's there), so that the level is the light's. 184 and 0.791 on main 05b6277; 175 and 0.832 after: the white balance reads a less yellow picture."
+  },
+  {
+   "name": "orbit-limb-through-100km",
+   "q": "pitch=-8",
+   "sweep": {
+    "param": "alt",
+    "values": [
+     95,
+     96,
+     97,
+     98,
+     99,
+     100,
+     101,
+     102,
+     103,
+     104,
+     105
+    ]
+   },
+   "reported": "2026-11-29",
+   "wrong": "new heights (#39): the eye crosses the top of the air at 100 km; the picture must be continuous in height there (PR #90 saw the horizon kinked at exactly 100 km)",
+   "measures": [
+    {
+     "measure": "exposureStep",
+     "max": 0.1
+    },
+    {
+     "measure": "lumaRise",
+     "region": [
+      0.3,
+      0.44,
+      0.4,
+      0.08
+     ],
+     "max": 8
+    }
+   ],
+   "bad": "none seen",
+   "note": "The default day from 95 to 105 km, a km a still, looking 8 degrees down (the horizon near the middle). The largest step of the exposure between neighbouring stills, and the largest rise of the limb's band (above the horizon at the middle) from a still to a later one: the band thins as the eye rises. 0.022 and 0 at 4bc7f01 (the same on main with the range raised: there the eye was marched from as well, and the picture held)."
+  },
+  {
+   "name": "orbit-no-kink-100km",
+   "q": "alt=100&pitch=-8",
+   "reported": "2026-11-29",
+   "wrong": "new heights (#39): at exactly 100 km, the eye on the top of the air, PR #90 saw a kink of the horizon at the middle of the view (rounding in the ray and sphere crossing)",
+   "measures": [
+    {
+     "measure": "columnJump",
+     "region": [
+      0.35,
+      0.47,
+      0.3,
+      0.1
+     ],
+     "max": 6
+    }
+   ],
+   "bad": "none seen",
+   "note": "A band round the horizon at the middle: the largest step between neighbouring columns. 1.24 at 4bc7f01 and on main with the range raised: no kink seen on either."
+  },
+  {
+   "name": "orbit-earth-not-white-100km",
+   "q": "alt=100&pitch=-30",
+   "reported": "2026-11-29",
+   "wrong": "new heights (#39): from about 60 km the exposure's floor lifted the picture when half the view was black space, and the Earth went white (PR #90)",
+   "measures": [
+    {
+     "measure": "lumaPct",
+     "p": 50,
+     "region": [
+      0,
+      0.55,
+      1,
+      0.45
+     ],
+     "max": 170
+    },
+    {
+     "measure": "lumaPct",
+     "p": 95,
+     "region": [
+      0,
+      0.55,
+      1,
+      0.45
+     ],
+     "max": 235
+    }
+   ],
+   "bad": "none seen",
+   "note": "The lower part of the view, the Earth by day: its median and its 95th percentile. 100 and 196 at 4bc7f01 (and on main with the range raised to 400 km in a copy)."
+  },
+  {
+   "name": "orbit-earth-not-white-400km",
+   "q": "alt=400&pitch=-30",
+   "reported": "2026-11-29",
+   "wrong": "new heights (#39): the Earth from the station's height by day, with black space in the view, must not go white",
+   "measures": [
+    {
+     "measure": "lumaPct",
+     "p": 50,
+     "region": [
+      0,
+      0.55,
+      1,
+      0.45
+     ],
+     "max": 170
+    },
+    {
+     "measure": "lumaPct",
+     "p": 95,
+     "region": [
+      0,
+      0.55,
+      1,
+      0.45
+     ],
+     "max": 235
+    }
+   ],
+   "bad": "none seen",
+   "note": "As at 100 km. 111 and 213 at 4bc7f01 (108 and 215 on main with the range raised)."
+  },
+  {
+   "name": "orbit-black-sky-400km",
+   "q": "alt=400&pitch=-5",
+   "reported": "2026-11-29",
+   "wrong": "new heights (#39): by day from 400 km the sky over the limb is space: black, by the exposure alone",
+   "measures": [
+    {
+     "measure": "lumaPct",
+     "p": 99,
+     "region": [
+      0,
+      0,
+      1,
+      0.35
+     ],
+     "max": 8
+    }
+   ],
+   "bad": "none seen",
+   "note": "The top third of a view 5 degrees down (the horizon 20 degrees below the eye's level). 1 at 4bc7f01."
   }
  ]
 }

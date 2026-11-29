@@ -624,10 +624,10 @@ export const CHECKS = {
         await p.close();
       }
       // The altitude has one path (setAltitude): through 13 km, where the slider's scale changes, and to both limits
-      // (0.3 and 40 km) the slider's place and the field agree with the state, and with a page opened at that altitude.
+      // (0.3 and 400 km) the slider's place and the field agree with the state, and with a page opened at that altitude.
       const sliderNow = (p) => p.eval("[+document.getElementById('alt').value, document.getElementById('altOut').value]");
       for (const [name, start, climb, frames, want] of [['through 13 km', 12.95, 10, 120, null], ['down through 13 km', 13.05, -10, 120, null],
-        ['to the top', 39.9, 10, 400, 40], ['to the bottom', 0.4, -10, 400, 0.3]]) {
+        ['to the top', 399.9, 10, 400, 400], ['to the bottom', 0.4, -10, 400, 0.3]]) {
         const q = await ctx.session.open(ctx.page, `date=172&time=14&alt=${start}&heading=0&climb=${climb}&speed=900&at=200,40`, ctx.size);
         let fl, sl;
         try {
