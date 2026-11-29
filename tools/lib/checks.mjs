@@ -329,7 +329,7 @@ export const CHECKS = {
         const a = (await q.draws()).sky.size;
         await q.step(16, 60);
         const b = (await q.draws()).sky.size;
-        await q.step(110, 33);
+        await q.step(200, 33);
         const c = (await q.draws()).sky.size;
         lines.push(`${level}: frame time sets the size: ${a} at 16 ms, ${b} after slow frames, ${c} after frames of 33 ms`);
         if (level === 'max') expect(b === a && c === a, 'max keeps the canvas\'s size whatever the frame time');
