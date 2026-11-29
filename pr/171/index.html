@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <!-- The Pages workflow replaces "dev" with the commit (and the pull request) it publishes: shown by ?debug=1. -->
-<meta name="build" content="02fa685 PR #171">
+<meta name="build" content="61c2472 PR #171">
 <title>Sky — レイリー散乱の空</title>
 <style>
   :root {
@@ -495,6 +495,7 @@ const TEXT = {
     time: '時刻', date: '日付', moon: '月', haze: '大気の霞', wind: '海上の風',
     lat: '緯度', lon: '経度', clock: '時計', clockSolar: '太陽時', clockUTC: '協定世界時 (UTC)',
     lonSolar: '時計が UTC のときに使う',
+    moonUTC: '時計が UTC のときは、その日時の本当の月になる',
     latText: l => (l < 0 ? '南緯 ' : l > 0 ? '北緯 ' : '') + Math.abs(l).toFixed(1) + '°',
     lonText: l => (Math.abs(l) >= 180 || l === 0 ? '' : l < 0 ? '西経 ' : '東経 ') + Math.abs(l).toFixed(1) + '°',
     alt: '高度', altField: '高度（m または km）', speed: '速度', cloud: '雲', mid: '中層の雲', cirrus: '薄雲', pixels: '解像度', fhd: 'フルHD',
@@ -533,6 +534,7 @@ const TEXT = {
     time: 'Time', date: 'Date', moon: 'Moon', haze: 'Haze', wind: 'Wind at sea',
     lat: 'Latitude', lon: 'Longitude', clock: 'Clock', clockSolar: 'Solar time', clockUTC: 'UTC',
     lonSolar: 'Used when the clock is UTC',
+    moonUTC: 'On the UTC clock, the real moon of the date and time',
     latText: l => Math.abs(l).toFixed(1) + '°' + (l < 0 ? ' S' : l > 0 ? ' N' : ''),
     lonText: l => Math.abs(l).toFixed(1) + '°' + (Math.abs(l) >= 180 || l === 0 ? '' : l < 0 ? ' W' : ' E'),
     alt: 'Altitude', altField: 'Altitude (m or km)', speed: 'Speed', cloud: 'Clouds', mid: 'Middle clouds', cirrus: 'Thin clouds', pixels: 'Resolution', fhd: 'Full HD',
@@ -2277,7 +2279,9 @@ const int MS_GROUPS = 18;       // ...and its groups of NH rows (MS_GROUPS in th
 const float MS_MU_MIN = -0.35;
 const float STAR_GAIN = 20.0;   // the core of a star of magnitude 6.5, of the airglow's radiance (see main)
 const float STAR_LN_MAG = 0.6447;   // a star's brightness as drawn, ln per magnitude (0.7 of the real 0.921: a "look")
-const float EYE_GAIN = 6.0;     // the Milky Way and the zodiacal cone, of their brightness (see main)
+const float EYE_GAIN = 6.0;     // the Milky Way and the zodiacal cone where they are faint, of their brightness (glowSeen)...
+const float GLOW_SEEN = 2000.0; // ...and less, down to their own, as their brightness passes this (S10)
+const float GLOW_AIR = 400.0;   // a glow this bright (S10) loses three quarters of what the air takes from a star (glowSeen)
 const float STAR_LOSS = 0.4;    // under a moon: magnitudes the eye, adapted to the moonlit world, loses (see main)
 const float STAR_FADE = 0.25;   // ...and a star this many magnitudes over the limit is shown in full
 const vec2 MOON_VEIL = vec2(45.0, 25.0);   // the moon's glare in the eye (glareShape) fades out from MOON_VEIL.y to .x degrees (see main)
@@ -2317,8 +2321,8 @@ vec2 raySphere(vec3 o, vec3 d, float r) {
   return vec2(-b - D, -b + D);
 }
 
-// Densities of (Rayleigh, Mie, ozone) at altitude h. The depth table built
-// in makeSky repeats this profile: change both.
+// Densities of (Rayleigh, Mie, ozone) at altitude h. The depth tables of
+// the JS (densityRows there) repeat this profile: change both.
 float aeroLayer(float h, vec3 l) { float x = (h - l.y) / l.z; return l.x * exp(-x * x); }
 float boundaryLayer(float h) { return (1.0 + exp(-BL.x / BL.y)) / (1.0 + exp(min((h - BL.x) / BL.y, 60.0))); }
 // w: the boundary layer's share of the aerosol (its phase function).
@@ -2330,8 +2334,8 @@ vec4 densities(float h) {
 vec3 density(float h) { return densities(h).xyz; }
 
 // The depths of depthToTop hang only on the height of p and the angle of d
-// to the vertical. They are read from a table, a sum of 16 steps made once
-// in JS: one filtered read instead of a march. Its axes, as
+// to the vertical. They are read from a table, summed once in JS
+// (buildDepths there): one filtered read instead of a march. Its axes, as
 // in Bruneton (2017): the distance to the top between its least and its
 // most at that height, and the distance to the horizon. They keep the
 // table smooth near the horizon.
@@ -2484,6 +2488,31 @@ vec4 zodiacal(float x, float y) {
   return vec4(cone * across,
               78.6 * across + 19.3 * exp(-(1.0 + x) / 0.01) + 62.3 * exp(-(1.0 + x) / 0.511),
               cone, 0.85 * exp(-b * b) + 0.15 * exp(-0.25 * b * b));
+}
+
+// A glow of the night sky (the Milky Way and the zodiacal cone together, b
+// in S10) as it is drawn. x: how many times its own light. A screen's dark
+// end hides a faint glow that the dark-adapted eye sees plainly, so a faint
+// glow is drawn EYE_GAIN times its light; a bright one shows by itself, and
+// the more of it, the less it is raised. By its own brightness alone, at
+// every hour: the brightness drawn rises with the real one throughout (by
+// 0.375 of it at the least, at 1.7 GLOW_SEEN). From the Milky Way's bright
+// clouds (300 to 650 S10) to the cone 22 degrees from the sun (3600) the
+// brightness drawn then goes as the number of the eye's threshold steps
+// that a glow stands above a sky of 300 S10 (Crumey, 2014: for a large
+// area the threshold contrast falls as the fourth root of the background),
+// within a quarter; with one factor the cone's base was drawn 5.6 times the
+// Milky Way's brightest, where the steps say 2.8.
+// y: the share of the air's loss that it bears (main). The air scatters
+// light out of every line of sight and the light of the whole sky into it:
+// a glow as faint as the sky around it gets back about what it loses, less
+// what goes down to the ground (half the loss, as the airglow); a glow far
+// brighter than the sky gets back next to nothing and is dimmed nearly as
+// a star (Noll et al., 2012, for the zodiacal light from the ground: 0.56
+// and 0.71 of a star's loss at 200 and 400 S10).
+vec2 glowSeen(float b) {
+  float x = b / GLOW_SEEN;
+  return vec2(1.0 + (EYE_GAIN - 1.0) / (1.0 + x * x), 1.0 - 0.5 / (1.0 + b / GLOW_AIR));
 }
 
 float cornetteShanks(float g, float mu) {
@@ -8224,26 +8253,46 @@ void main() {
     // the Milky Way come out by themselves as the twilight fades.
     float vanRhijn = 1.0 / sqrt(1.0 - 0.90 * (1.0 - d.y * d.y));   // a thin layer seen aslant
     float free = 1.0 - moonMask;                     // the moon hides what lies behind it
-    vec4 tk[3];
-    vec4 tg[3];                                      // ...and for the airglow (below)
-    for (int k = 0; k < 3; k++) {
-      tk[k] = vis * exp(-(uBR[k] * od.x + extM * uMA[k] * od.y + uBO[k] * od.z));
-      // The air dims the airglow, the Milky Way and the zodiacal light, but
-      // scatters much of that light back towards the eye: count half the loss.
-      tg[k] = vis * exp(-0.5 * (uBR[k] * od.x + extM * uMA[k] * od.y + uBO[k] * od.z));
-    }
     // Airglow and the Milky Way, relative to the airglow. The zodiacal light
     // (zodiacal), of the sun's colour: its floor and the gegenschein, and its
     // cone as drawn, of the fit's brightness along the ecliptic and the
-    // band's shape across it. The Milky Way and the cone are drawn EYE_GAIN
-    // times their light, at every hour: large faint glows that the
-    // dark-adapted eye sees plainly, where a screen's dark end would hide
-    // them. One gain for both keeps their ratio.
+    // band's shape across it. The Milky Way and the cone are drawn as the
+    // dark-adapted eye sees them (glowSeen), at every hour: by their own
+    // brightness together, EYE_GAIN times their light where they are faint,
+    // less where they are bright. One factor for both keeps their ratio.
     float mw = milkyWay(c);
     vec4 z = zodiacal(dot(d, uSun), dot(c, uEcliptic));
+    vec2 seen = glowSeen(uNight / S10 * mw + z.z * z.w);
+    vec4 tk[3];
+    vec4 tg[3];                                      // ...for the airglow and the zodiacal light's floor...
+    vec4 tz[3];                                      // ...and for the Milky Way and the cone (below)
+    for (int k = 0; k < 3; k++) {
+      vec4 depth = uBR[k] * od.x + extM * uMA[k] * od.y + uBO[k] * od.z;
+      tk[k] = vis * exp(-depth);
+      // The air dims the airglow, the Milky Way and the zodiacal light, but
+      // scatters much of that light back towards the eye: the airglow and
+      // the zodiacal light's floor, all over the sky, bear half the loss, a
+      // brighter glow more of it (glowSeen).
+      tg[k] = vis * exp(-0.5 * depth);
+      tz[k] = vis * exp(-seen.y * depth);
+    }
+    // The glow of the night sky (and the zodiacal light) is wide: thin
+    // cloud scatters it on forward and lets it through by CI_FWD of what
+    // it takes, as it does the air behind it (visX), and adds the rest as
+    // its own light (H); taken out whole, dense ice stood as dark streaks
+    // across the moonlit sky.
+    float vg = visX / max(vis, 1e-6);
+    // The glows at the eye: the airglow and the zodiacal light's floor
+    // (wide), and the Milky Way and the cone as drawn (own).
+    vec4 wide[3], own[3];
+    for (int k = 0; k < 3; k++) {
+      vec4 blue = pow(uWL[k], vec4(-3.0));
+      wide[k] = vg * free * tg[k] * (uNight * vanRhijn * blue + S10 * z.y);
+      own[k] = vg * free * seen.x * tz[k] * (uNight * mw * blue + S10 * z.z * z.w);
+    }
     // Under a moon what the eye sees of the stars is set by the light round
-    // each: the sky behind it (the air's light so far, the airglow, the
-    // Milky Way) and the moon's glare in the eye, and by the eye's
+    // each: the sky behind it (the air's light so far and the glows, as
+    // drawn) and the moon's glare in the eye, and by the eye's
     // adaptation to the moonlit world. The faintest star seen, mLim, is
     // Crumey's (2014) for that background, less STAR_LOSS. A star is then
     // shown as a star of the moonless night's scale that much fainter
@@ -8254,7 +8303,7 @@ void main() {
     float mLim = 99.0, shift = 0.0, ext = 1.0;
     if (uStarMoon > 0.0) {
       vec4 bg[3];
-      for (int k = 0; k < 3; k++) bg[k] = L[k] + tg[k] * (visX / max(vis, 1e-6)) * (uNight * (vanRhijn + EYE_GAIN * mw) * free * pow(uWL[k], vec4(-3.0)) + S10 * (z.y + EYE_GAIN * z.z * z.w) * free);
+      for (int k = 0; k < 3; k++) bg[k] = L[k] + wide[k] + own[k];
       float bgY = ISUN * (0.2126 * (dot(uWR[0], bg[0]) + dot(uWR[1], bg[1]) + dot(uWR[2], bg[2]))
                         + 0.7152 * (dot(uWG[0], bg[0]) + dot(uWG[1], bg[1]) + dot(uWG[2], bg[2]))
                         + 0.0722 * (dot(uWB[0], bg[0]) + dot(uWB[1], bg[1]) + dot(uWB[2], bg[2])));
@@ -8265,8 +8314,6 @@ void main() {
       shift = uStarMoon * max(6.5 - mLim, 0.0);
       ext = uStarLift * exp(-0.921 * shift);
     }
-    float glow = uNight * (vanRhijn + EYE_GAIN * mw * ext) * free;
-    float zodi = S10 * (z.y + EYE_GAIN * z.z * z.w * ext) * free;
     vec4 st[3];
     for (int k = 0; k < 3; k++) st[k] = vec4(0.0);
     ivec2 cell = starCell(c);
@@ -8298,18 +8345,12 @@ void main() {
         for (int k = 0; k < 3; k++) st[k] += fade * w * pow(uWL[k], vec4(tilt));
       }
     }
-    // The glow of the night sky (and the zodiacal light) is wide: thin
-    // cloud scatters it on forward and lets it through by CI_FWD of what
-    // it takes, as it does the air behind it (visX), and adds the rest as
-    // its own light (H); taken out whole, dense ice stood as dark streaks
-    // across the moonlit sky.
-    float vg = visX / max(vis, 1e-6);
     // The stars: the core of a star of magnitude 6.5 is STAR_GAIN times the
     // airglow's radiance, each magnitude brighter STAR_LN_MAG brighter.
     float stars = uNight * STAR_GAIN * free * uStarLift;
     for (int k = 0; k < 3; k++) {
       G[k] += tk[k] * sun;
-      L[k] += tk[k] * (sun + moon * moonMask + stars * st[k]) + tg[k] * vg * (glow * pow(uWL[k], vec4(-3.0)) + zodi);
+      L[k] += tk[k] * (sun + moon * moonMask + stars * st[k]) + wide[k] + ext * own[k];
     }
     starL = stars * dot(tk[1] * st[1], vec4(1.0));
   }
@@ -9796,44 +9837,91 @@ const SkySound = (() => {
   const rodNorm = ROD.reduce((a, r, i) => a + r * SOLAR[i], 0);
   const WS = ROD.map((r, i) => r * SOLAR[i] / rodNorm);
 
-  // Optical depth from a point to the top of the atmosphere, towards the sun:
-  // a table over altitude and the cosine of the sun's zenith angle.
-  const TH = 48, TM = 96, TMU_MIN = -0.2;
-  const odTable = new Float32Array(TH * TM * 3);
+  // Optical depths (of the air, the aerosol and the ozone) from a point to
+  // the top of the atmosphere: one table, for the JS (`sunDepth`: the sun's
+  // light in the table of multiple scattering and in the exposure) and for
+  // the shader (depthToTop there, which says why these axes).
+  // An even sum along the ray is no good here: the aerosol of the lowest
+  // kilometres ends within 0.3 km, and from the ground towards a sun 5
+  // degrees up 16 even steps are 44 km long, the first one's middle already
+  // above that haze (the aerosol's depth came out a quarter to a half of the
+  // true one, issue #176). So the sum is split where the ray crosses the
+  // heights SHELLS (km: closer where the haze ends, and at the corners of
+  // the ozone's layer), and each piece, between two crossings, is summed
+  // with three Gauss-Legendre points along the ray, where the densities are
+  // smooth. They are read from a list by height (`densityRows`, DENS_KM to a
+  // km, straight between): three million points, where an exp each for
+  // every layer took a third of a second.
+  const DENS_KM = 64, densityRows = new Float64Array(((RT - RG) * DENS_KM + 2) * 3);
+  for (let k = 0; k * 3 < densityRows.length; k++) {
+    const h = k / DENS_KM;
+    densityRows.set([Math.exp(-h / HR), mieDensity(h), Math.max(0, 1 - Math.abs(h - 25) / 15)], k * 3);
+  }
+  const SHELLS = [0, 0.5, 0.9, 1.2, 1.5, 1.8, 2.1, 2.5, 3.2, 4.5, 6.5, 10, 14, 19, 25, 32, 40, 55, 75, RT - RG].map(h => (RG + h) ** 2);
+  const GAUSS = [[0.5 - Math.sqrt(0.15), 5 / 18], [0.5, 4 / 9], [0.5 + Math.sqrt(0.15), 5 / 18]];
+  // Adds to out `times` the depths between the radii r0 and r1 (r0 < r1)
+  // along a line that passes the Earth's centre at the distance sqrt(b2).
+  function addDepths(b2, r0, r1, times, out) {
+    const q0 = r0 * r0, q1 = r1 * r1;
+    let t0 = Math.sqrt(Math.max(0, q0 - b2)), a = 0, m = 0, o = 0;
+    for (let k = 1; k < SHELLS.length; k++) {
+      if (SHELLS[k] <= q0) continue;
+      const t1 = Math.sqrt(Math.max(0, Math.min(SHELLS[k], q1) - b2));
+      for (const [x, w] of GAUSS) {
+        const t = t0 + (t1 - t0) * x, h = Math.min(Math.max(Math.sqrt(b2 + t * t) - RG, 0), RT - RG) * DENS_KM;
+        const i = Math.floor(h), f = h - i, c = i * 3, dt = w * (t1 - t0);
+        a += (densityRows[c] + (densityRows[c + 3] - densityRows[c]) * f) * dt;
+        m += (densityRows[c + 1] + (densityRows[c + 4] - densityRows[c + 1]) * f) * dt;
+        o += (densityRows[c + 2] + (densityRows[c + 5] - densityRows[c + 2]) * f) * dt;
+      }
+      if (SHELLS[k] >= q1) break;
+      t0 = t1;
+    }
+    out[0] += times * a;
+    out[1] += times * m;
+    out[2] += times * o;
+  }
+  // The depths (air, aerosol, ozone) from the radius r to the top of the air,
+  // along the cosine mu to the vertical (not into the ground): a ray that
+  // looks down passes its lowest point first.
+  function depthsToTop(r, mu, out) {
+    const b2 = r * r * Math.max(0, 1 - mu * mu);
+    out[0] = out[1] = out[2] = 0;
+    addDepths(b2, r, RT, 1, out);
+    if (mu < 0 && b2 < r * r) addDepths(b2, Math.max(Math.sqrt(b2), RG), r, 2, out);
+    return out;
+  }
+  const DEPTH_MU = 512, DEPTH_R = 128, H_TOP = Math.sqrt(RT * RT - RG * RG);   // as in the shader
+  const depths = new Float32Array(DEPTH_MU * DEPTH_R * 4);
   // The tables made at start are jobs: generators that yield every little
   // while, so that the loading (see Loading) can spread them over frames
   // (`slices`); so is the table of multiple scattering made again later
   // (see hazeJob).
   function* buildDepths() {
-    const STEPS = 64;
-    for (let j = 0; j < TH; j++) {
-      const r = RG + (RT - RG) * (j / (TH - 1)) ** 2;
-      for (let i = 0; i < TM; i++) {
-        const mu = TMU_MIN + (1 - TMU_MIN) * i / (TM - 1), sx = Math.sqrt(1 - mu * mu);
-        const b = r * mu, dt = (-b + Math.sqrt(Math.max(0, b * b - r * r + RT * RT))) / STEPS;
-        let a = 0, m = 0, o = 0;
-        for (let s = 0; s < STEPS; s++) {
-          const t = (s + 0.5) * dt;
-          const h = Math.max(0, Math.hypot(sx * t, r + mu * t) - RG);
-          a += Math.exp(-h / HR) * dt;
-          m += mieDensity(h) * dt;
-          o += Math.max(0, 1 - Math.abs(h - 25) / 15) * dt;
-        }
-        odTable.set([a, m, o], (j * TM + i) * 3);
+    const d = [0, 0, 0];
+    for (let j = 0; j < DEPTH_R; j++) {
+      const rho = H_TOP * j / (DEPTH_R - 1), r = Math.sqrt(rho * rho + RG * RG);
+      for (let i = 0; i < DEPTH_MU; i++) {
+        const t = (RT - r) + (rho + H_TOP - (RT - r)) * i / (DEPTH_MU - 1);
+        depthsToTop(r, t > 0 ? Math.max(-1, Math.min(1, (H_TOP * H_TOP - rho * rho - t * t) / (2 * r * t))) : 1, d);
+        depths.set(d, (j * DEPTH_MU + i) * 4);
       }
       yield;
     }
   }
-  // Writes the depths into out; returns false when the planet hides the sun.
+  // Writes the depths into out, read as the shader reads them; returns false
+  // when the planet hides the sun.
   function sunDepth(r, mu, out) {
     if (mu < 0 && r * r * (1 - mu * mu) < RG * RG) return false;
-    const y = Math.sqrt(Math.min(1, Math.max(0, (r - RG) / (RT - RG)))) * (TH - 1);
-    const x = Math.min(1, Math.max(0, (mu - TMU_MIN) / (1 - TMU_MIN))) * (TM - 1);
-    const y0 = Math.min(Math.floor(y), TH - 2), x0 = Math.min(Math.floor(x), TM - 2);
-    const fy = y - y0, fx = x - x0, a = (y0 * TM + x0) * 3, b = a + TM * 3;
+    const rho = Math.sqrt(Math.max(0, r * r - RG * RG)), lo = RT - r, b = r * mu;
+    const t = Math.sqrt(Math.max(0, b * b + H_TOP * H_TOP - rho * rho)) - b;
+    const x = Math.min(1, Math.max(0, (t - lo) / (rho + H_TOP - lo))) * (DEPTH_MU - 1);
+    const y = Math.min(1, rho / H_TOP) * (DEPTH_R - 1);
+    const x0 = Math.min(Math.floor(x), DEPTH_MU - 2), y0 = Math.min(Math.floor(y), DEPTH_R - 2);
+    const fx = x - x0, fy = y - y0, p = (y0 * DEPTH_MU + x0) * 4, q = p + DEPTH_MU * 4;
     for (let c = 0; c < 3; c++) {
-      out[c] = (odTable[a + c] * (1 - fx) + odTable[a + 3 + c] * fx) * (1 - fy)
-             + (odTable[b + c] * (1 - fx) + odTable[b + 3 + c] * fx) * fy;
+      out[c] = (depths[p + c] * (1 - fx) + depths[p + 4 + c] * fx) * (1 - fy)
+             + (depths[q + c] * (1 - fx) + depths[q + 4 + c] * fx) * fy;
     }
     return true;
   }
@@ -10312,17 +10400,19 @@ const SkySound = (() => {
     Math.cos(dec) * Math.sin(H),
     Math.sin(lat) * Math.sin(dec) + Math.cos(lat) * Math.cos(dec) * Math.cos(H),
     Math.sin(lat) * Math.cos(dec) * Math.cos(H) - Math.cos(lat) * Math.sin(dec)];
-  // Right ascension and declination of a point on the ecliptic.
-  const fromEcliptic = lon => [
-    Math.atan2(Math.cos(OBLIQUITY) * Math.sin(lon), Math.cos(lon)),
-    Math.asin(Math.sin(OBLIQUITY) * Math.sin(lon))];
+  // Right ascension and declination of a point at ecliptic longitude lon
+  // and latitude lat (0 at first: on the ecliptic).
+  const fromEcliptic = (lon, lat = 0) => [
+    Math.atan2(Math.cos(OBLIQUITY) * Math.sin(lon) - Math.tan(lat) * Math.sin(OBLIQUITY), Math.cos(lon)),
+    Math.asin(Math.sin(lat) * Math.cos(OBLIQUITY) + Math.cos(lat) * Math.sin(OBLIQUITY) * Math.sin(lon))];
   // The sun's ecliptic longitude and the local sidereal time (radians) at a
   // moment in UTC: day (of the year, from 1) and hours, at longitude lonDeg.
   // The low-precision formulas of the Astronomical Almanac (section C, "Sun":
   // good to 0.01 degree; the sidereal time from Greenwich mean sidereal time),
   // n days from J2000.0. 69 s between TT and UTC are left out.
+  const j2000Days = (year, day, hours) => (Date.UTC(year, 0, day) - Date.UTC(2000, 0, 1, 12)) / 864e5 + hours / 24;
   function sunAndSidereal(year, day, hours, lonDeg) {
-    const n = (Date.UTC(year, 0, day) - Date.UTC(2000, 0, 1, 12)) / 864e5 + hours / 24;
+    const n = j2000Days(year, day, hours);
     const g = (357.528 + 0.9856003 * n) * RAD;            // mean anomaly
     const L = 280.460 + 0.9856474 * n;                    // mean longitude, degrees
     const sunLon = (L + 1.915 * Math.sin(g) + 0.020 * Math.sin(2 * g)) * RAD;
@@ -10335,13 +10425,113 @@ const SkySound = (() => {
     const H = sidereal - fromEcliptic(sunLon)[0];
     return ((H / (15 * RAD) + 12) % 24 + 24) % 24;
   }
+  // The same moment on the other clock: the year, the day of the year and
+  // the hours on clock to ('utc' or 'solar') of the moment that is day and
+  // hours of year on the other one, at longitude lonDeg. To UTC: the mean
+  // time, then the equation of time, twice over; to solar time: the
+  // apparent solar time of that moment. Hours past the day's ends move the
+  // day, and past the year's ends the year (with its own count of days).
+  const wrap12 = h => h - 24 * Math.round(h / 24);
+  function onClock(to, year, day, hours, lonDeg) {
+    let h;
+    if (to === 'utc') {
+      h = hours - lonDeg / 15;
+      for (let i = 0; i < 2; i++) h += wrap12(hours - solarHours(year, day, h, lonDeg));
+    } else {
+      const mean = hours + lonDeg / 15;
+      h = mean + wrap12(solarHours(year, day, hours, lonDeg) - mean);
+    }
+    // (A hair before midnight is midnight: the round trip lands there.)
+    const k = Math.floor(h / 24 + 1e-9), at = new Date(Date.UTC(year, 0, day + k)), y = at.getUTCFullYear();
+    return [y, Math.round((at - Date.UTC(y, 0, 1)) / 864e5) + 1, Math.max(0, h - 24 * k)];
+  }
+  // The moon's geocentric place at T Julian centuries (of TT) from J2000.0:
+  // ecliptic longitude and latitude (radians, of the mean equinox of the
+  // date) and distance (km). The largest terms of the series in Meeus,
+  // "Astronomical Algorithms" (2nd ed., 1998), chapter 47, abridged there
+  // from the ELP-2000/82 lunar theory (Chapront-Touze and Chapront, 1983;
+  // see THIRD_PARTY_NOTICES.md): the first 32 of the 60 rows of its table of
+  // longitude and distance, 29 of the 60 of latitude, and its additive
+  // terms, typed in; within 0.01 degree of JPL Horizons
+  // (tools/test/moon.test.mjs). Each row: the
+  // multiples of D (the moon's elongation), M (the sun's anomaly), M' (the
+  // moon's anomaly) and F (its argument of latitude), then longitude (1e-6
+  // degree) and distance (m).
+  const MOON_LR = [
+    [0, 0, 1, 0, 6288774, -20905355], [2, 0, -1, 0, 1274027, -3699111], [2, 0, 0, 0, 658314, -2955968],
+    [0, 0, 2, 0, 213618, -569925], [0, 1, 0, 0, -185116, 48888], [0, 0, 0, 2, -114332, -3149],
+    [2, 0, -2, 0, 58793, 246158], [2, -1, -1, 0, 57066, -152138], [2, 0, 1, 0, 53322, -170733],
+    [2, -1, 0, 0, 45758, -204586], [0, 1, -1, 0, -40923, -129620], [1, 0, 0, 0, -34720, 108743],
+    [0, 1, 1, 0, -30383, 104755], [2, 0, 0, -2, 15327, 10321], [0, 0, 1, 2, -12528, 0],
+    [0, 0, 1, -2, 10980, 79661], [4, 0, -1, 0, 10675, -34782], [0, 0, 3, 0, 10034, -23210],
+    [4, 0, -2, 0, 8548, -21636], [2, 1, -1, 0, -7888, 24208], [2, 1, 0, 0, -6766, 30824],
+    [1, 0, -1, 0, -5163, -8379], [1, 1, 0, 0, 4987, -16675], [2, -1, 1, 0, 4036, -12831],
+    [2, 0, 2, 0, 3994, -10445], [4, 0, 0, 0, 3861, -11650], [2, 0, -3, 0, 3665, 14403],
+    [0, 1, -2, 0, -2689, -7003], [2, 0, -1, 2, -2602, 0], [2, -1, -2, 0, 2390, 10056],
+    [1, 0, 1, 0, -2348, 6322], [2, -2, 0, 0, 2236, -9884],
+  ];
+  // Latitude: the multiples, then 1e-6 degree.
+  const MOON_B = [
+    [0, 0, 0, 1, 5128122], [0, 0, 1, 1, 280602], [0, 0, 1, -1, 277693], [2, 0, 0, -1, 173237],
+    [2, 0, -1, 1, 55413], [2, 0, -1, -1, 46271], [2, 0, 0, 1, 32573], [0, 0, 2, 1, 17198],
+    [2, 0, 1, -1, 9266], [0, 0, 2, -1, 8822], [2, -1, 0, -1, 8216], [2, 0, -2, -1, 4324],
+    [2, 0, 1, 1, 4200], [2, 1, 0, -1, -3359], [2, -1, -1, 1, 2463], [2, -1, 0, 1, 2211],
+    [2, -1, -1, -1, 2065], [0, 1, -1, -1, -1870], [4, 0, -1, -1, 1828], [0, 1, 0, 1, -1794],
+    [0, 0, 0, 3, -1749], [0, 1, -1, 1, -1565], [1, 0, 0, 1, -1491], [0, 1, 1, 1, -1475],
+    [0, 1, 1, -1, -1410], [0, 1, 0, -1, -1344], [1, 0, 0, -1, -1335], [0, 0, 3, 1, 1107],
+    [4, 0, 0, -1, 1021],
+  ];
+  function moonPlace(T) {
+    const deg = (a, b, c = 0, d = 0, e = 0) => (a + b * T + c * T * T + d * T ** 3 + e * T ** 4) * RAD;
+    const Lp = deg(218.3164477, 481267.88123421, -0.0015786, 1 / 538841, -1 / 65194000);
+    const D = deg(297.8501921, 445267.1114034, -0.0018819, 1 / 545868, -1 / 113065000);
+    const M = deg(357.5291092, 35999.0502909, -0.0001536, 1 / 24490000);
+    const Mp = deg(134.9633964, 477198.8675055, 0.0087414, 1 / 69699, -1 / 14712000);
+    const F = deg(93.2720950, 483202.0175233, -0.0036539, -1 / 3526000, 1 / 863310000);
+    const A1 = deg(119.75, 131.849), A2 = deg(53.09, 479264.290), A3 = deg(313.45, 481266.484);
+    // The terms with the sun's anomaly shrink as the earth's orbit grows rounder.
+    const E = 1 - 0.002516 * T - 0.0000074 * T * T;
+    let l = 0, r = 0, b = 0;
+    for (const [d, m, mp, f, sl, sr] of MOON_LR) {
+      const x = d * D + m * M + mp * Mp + f * F, e = E ** Math.abs(m);
+      l += sl * e * Math.sin(x);
+      r += sr * e * Math.cos(x);
+    }
+    for (const [d, m, mp, f, sb] of MOON_B) b += sb * E ** Math.abs(m) * Math.sin(d * D + m * M + mp * Mp + f * F);
+    // Venus, Jupiter and the earth's flattening.
+    l += 3958 * Math.sin(A1) + 1962 * Math.sin(Lp - F) + 318 * Math.sin(A2);
+    b += -2235 * Math.sin(Lp) + 382 * Math.sin(A3) + 175 * Math.sin(A1 - F) + 175 * Math.sin(A1 + F)
+      + 127 * Math.sin(Lp - Mp) - 115 * Math.sin(Lp + Mp);
+    return [Lp + l * 1e-6 * RAD, b * 1e-6 * RAD, 385000.56 + r / 1000];
+  }
+  // The moon on the UTC clock, at a moment in UTC (as sunAndSidereal) seen
+  // from latitude lat (radians) at the local sidereal time: its geocentric
+  // place (moonPlace; TT is UTC plus some 69 s, DELTA_T), its direction in
+  // the local sky from the earth's surface, and its age, the days its
+  // longitude has run ahead of the sun's (sunLon) at the mean month's pace
+  // (LUNATION, days).
+  // The parallax takes the earth as a sphere (EARTH_KM) and the eye at the
+  // surface: from the eye's 13 km the moon moves 0.002 degree more.
+  const DELTA_T = 69, EARTH_KM = 6378.14, LUNATION = 29.530588;
+  function moonOnSky(year, day, hours, lat, sidereal, sunLon) {
+    const T = (j2000Days(year, day, hours) + DELTA_T / 86400) / 36525;
+    const [lon, eclLat, km] = moonPlace(T);
+    const [ra, dec] = fromEcliptic(lon, eclLat);
+    const g = onSky(dec, sidereal - ra, lat), d = km / EARTH_KM;
+    const v = [g[0] * d, g[1] * d - 1, g[2] * d], len = Math.hypot(...v);
+    const ahead = ((lon - sunLon) / (2 * Math.PI) % 1 + 1) % 1;
+    // The angle between the sun and the moon seen from the earth's centre.
+    const elong = Math.acos(Math.cos(eclLat) * Math.cos(lon - sunLon)) / RAD;
+    return { dir: v.map(x => x / len), lon, lat: eclLat, km, age: ahead * LUNATION, elong };
+  }
   // Where the sun, the moon and the stars are on state.day (and dayShift) at
   // state.time, seen from state.lat. On the solar clock (at first) the time
   // is local solar time, the sun due north or south at 12:00, and the sun
   // runs evenly along the ecliptic, at longitude 0 on day 80: the longitude
   // does not matter. On the UTC clock the date and the time are UTC (of
   // YEAR, the date slider's): the sun and the sidereal time come from the
-  // moment (sunAndSidereal), and state.lon places the observer.
+  // moment (sunAndSidereal), and state.lon places the observer; the moon is
+  // the moon of the moment, and state.moonAge is set from it.
   function celestial() {
     const lat = state.lat * RAD;
     let lon, H, siderealTime, sunRA, sunDec;
@@ -10363,13 +10553,24 @@ const SkySound = (() => {
     // than stopping at once: no step shows. The same for the sun and the moon.
     const lit = e => { const f = Math.min(1, Math.max(0, (e + 21) / 3)); return f * f * (3 - 2 * f); };
     state.sunOn = lit(state.elev);
-    // The moon runs ahead of the sun along the ecliptic by its age.
-    const elong = state.moonAge / 29.53 * 360;
-    const [moonRA, moonDec] = fromEcliptic(lon + elong * RAD);
-    state.moon = onSky(moonDec, siderealTime - moonRA, lat);
+    // On the solar clock the moon runs ahead of the sun along the ecliptic
+    // by its age (the slider's). On the UTC clock it is the moon of the
+    // moment (moonOnSky), and its age is what the panel shows.
+    let alpha;
+    if (state.clock === 'utc') {
+      const m = moonOnSky(YEAR, state.day, state.time, lat, siderealTime, lon);
+      state.moon = m.dir;
+      state.moonAge = m.age;
+      alpha = 180 - m.elong;
+    } else {
+      const elong = state.moonAge / 29.53 * 360;
+      const [moonRA, moonDec] = fromEcliptic(lon + elong * RAD);
+      state.moon = onSky(moonDec, siderealTime - moonRA, lat);
+      alpha = Math.abs(180 - elong);
+    }
     // Moonlight: 2.5e-6 of sunlight at full moon, falling off steeply with the phase
-    // (the phase law in Krisciunas and Schaefer, 1991).
-    const alpha = Math.abs(180 - elong);
+    // angle alpha, 180 degrees less the moon's elongation (the phase law in
+    // Krisciunas and Schaefer, 1991).
     const moonI = 2.5e-6 * 10 ** (-0.4 * (0.026 * alpha + 4e-9 * alpha ** 4));
     // It is there at every hour, by day too: the day's sky hides it.
     state.moonI = moonI * lit(Math.asin(state.moon[1]) / RAD);
@@ -11801,31 +12002,8 @@ const SkySound = (() => {
       for (const more = batcher(parts, report); more();) await nextFrame();
     };
 
-    // Meanwhile the tables of the CPU, in slices. The table of depthToTop
-    // (see there), in the air's tables on unit 0 below: a sum of 16 midpoint
-    // steps at each texel.
-    const NM = 512, NR = 128;
-    const depths = new Float32Array(NM * NR * 4);
-    function* depthTable() {
-      const NL = 16, H = Math.sqrt(RT * RT - RG * RG);
-      for (let j = 0; j < NR; j++) {
-        const rho = H * j / (NR - 1), r = Math.sqrt(rho * rho + RG * RG);
-        for (let i = 0; i < NM; i++) {
-          const t = (RT - r) + (rho + H - (RT - r)) * i / (NM - 1);
-          const mu = t > 0 ? (H * H - rho * rho - t * t) / (2 * r * t) : 1, dt = t / NL;
-          let a = 0, m = 0, o = 0;
-          for (let s = 0; s < NL; s++) {
-            const u = (s + 0.5) * dt;
-            const h = Math.max(0, Math.sqrt(r * r + u * u + 2 * r * mu * u) - RG);
-            a += Math.exp(-h / HR) * dt;
-            m += mieDensity(h) * dt;
-            o += Math.max(0, 1 - Math.abs(h - 25) / 15) * dt;
-          }
-          depths.set([a, m, o, 0], (j * NM + i) * 4);
-        }
-        yield;
-      }
-    }
+    // Meanwhile the tables of the CPU, in slices. The table of the depths
+    // (`depths`) goes into the air's tables on unit 0 below too.
     done(0.05);
     const forHaze = state.haze;
     // The slices are paced by timers (`soon`), not by frames: a frame comes
@@ -11838,7 +12016,7 @@ const SkySound = (() => {
     // first frame waits for it. Run after the others, in slices a frame, it
     // held the first picture back by 0.4 s.
     const scattered = slices([buildMultiScatter(forHaze)], () => {}, soon);
-    await slices([buildStars(), depthTable()], share => done(0.13 + 0.17 * share), soon);
+    await slices([buildStars()], share => done(0.13 + 0.17 * share), soon);
     mark('tables built');
 
     // The triangle that covers the view, for every program.
@@ -12340,14 +12518,14 @@ const SkySound = (() => {
     C('uniform4fv', 'uWS', new Float32Array(WS));
     // The air's tables (uMS), on unit 0: the multiple scattering from y = 0,
     // drawn in at each haze (see draw), and the depths of depthToTop from
-    // y = 12 NH, NM x NR.
+    // y = MS_GROUPS NH, DEPTH_MU x DEPTH_R.
     gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
     for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR],
       [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) {
       gl.texParameteri(gl.TEXTURE_2D, k, v);
     }
-    gl.texImage2D(gl.TEXTURE_2D, 0, fullFloat ? gl.RGBA32F : gl.RGBA16F, NM, MS_GROUPS * NH + NR, 0, gl.RGBA, gl.FLOAT, null);
-    gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, MS_GROUPS * NH, NM, NR, gl.RGBA, gl.FLOAT, depths);
+    gl.texImage2D(gl.TEXTURE_2D, 0, fullFloat ? gl.RGBA32F : gl.RGBA16F, DEPTH_MU, MS_GROUPS * NH + DEPTH_R, 0, gl.RGBA, gl.FLOAT, null);
+    gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, MS_GROUPS * NH, DEPTH_MU, DEPTH_R, gl.RGBA, gl.FLOAT, depths);
     C('uniform1i', 'uMS', 0);
     gl.activeTexture(gl.TEXTURE1);
     gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
@@ -13766,6 +13944,10 @@ const SkySound = (() => {
     // On the solar clock the longitude changes nothing: it waits for the UTC clock.
     lon.disabled = state.clock !== 'utc';
     lon.parentNode.title = lon.disabled ? T.lonSolar : '';
+    // On the UTC clock the moon is the moon of the moment: its age is shown, not set.
+    moon.disabled = state.clock === 'utc';
+    moon.parentNode.title = moon.disabled ? T.moonUTC : '';
+    if (moon.disabled) moon.value = state.moonAge;
     const cal = new Date(YEAR, 0, state.day);
     dateOut.textContent = T.dateText(cal.getMonth() + 1, cal.getDate());
     const a = state.moonAge;
@@ -13779,15 +13961,24 @@ const SkySound = (() => {
     cirrusOut.textContent = T.cirri[state.cirrus < 0.02 ? 0 : state.cirrus < 0.35 ? 1 : state.cirrus < 0.7 ? 2 : 3];
     midOut.textContent = T.cirri[state.mid < 0.02 ? 0 : state.mid < 0.35 ? 1 : state.mid < 0.7 ? 2 : 3];
   }
-  // The date slider covers this year. The moon's age follows the date (mean
-  // lunation, counted from the new moon of 6 January 2000), until it is moved.
-  const YEAR = new Date().getFullYear();
+  // The date slider covers a year: ?year= (a whole number from YEAR_MIN to
+  // YEAR_MAX), else this one. On the UTC clock it is the year of the moment.
+  // The moon's age follows the date (mean lunation, counted from the new
+  // moon of 6 January 2000), until it is moved.
+  const YEAR_MIN = 1900, YEAR_MAX = 2100;
+  const yearAsked = +(new URLSearchParams(location.search).get('year') || NaN);
+  const yearGiven = Number.isInteger(yearAsked) && yearAsked >= YEAR_MIN && yearAsked <= YEAR_MAX;
+  let YEAR = yearGiven ? yearAsked : new Date().getFullYear();
   const moonAgeOn = day => {
     const jd = Date.UTC(YEAR, 0, day, 3) / 864e5 + 2440587.5;       // noon in Japan
-    return ((jd - 2451550.26) % 29.530588 + 29.530588) % 29.530588;
+    return ((jd - 2451550.26) % LUNATION + LUNATION) % LUNATION;
   };
   // A leap year has 366 days. The sun's declination takes the day number as it is.
-  date.max = Math.round((new Date(YEAR + 1, 0, 1) - new Date(YEAR, 0, 1)) / 864e5);
+  const setYear = y => {
+    YEAR = Math.min(YEAR_MAX, Math.max(YEAR_MIN, y));
+    date.max = Math.round((new Date(YEAR + 1, 0, 1) - new Date(YEAR, 0, 1)) / 864e5);
+  };
+  setYear(YEAR);
   // The day of the year of a moment, in local time, whatever the hour. Local
   // midnights are a whole number of days apart only up to a clock change: round.
   const dayOf = d => Math.min(+date.max,
@@ -14037,7 +14228,7 @@ const SkySound = (() => {
   // 1440 rows over 62 degrees, the sun moves less than a pixel in 10 s);
   // in between, the picture settles and the drawing stops. The ticks then
   // come from a timer, once a second, not with every frame.
-  const REAL_STEP = 10, LUNATION = 29.530588;
+  const REAL_STEP = 10;
   const atStep = t => Math.floor(t * 3600 / REAL_STEP + 1e-6) * REAL_STEP / 3600;
   let playing = false, pace = +rate.value, last = 0, clock = 0, moonClock = 0, shiftClock = 0, shown = null, ticks = 0;
   // The time, the date, the moon's age and the day's shift, in the state and on the sliders.
@@ -14067,7 +14258,17 @@ const SkySound = (() => {
     shiftClock += dt * pace / 86400;
     let day = state.day;
     for (; clock >= 24; clock -= 24) {
-      day = day % +date.max + 1;
+      // (On the UTC clock the year moves on with it: the moment runs on, and
+      // stops at the end of YEAR_MAX.)
+      if (state.clock === 'utc' && day === +date.max) {
+        if (YEAR >= YEAR_MAX) {
+          clock = 24 - 1 / 3600;
+          setPlaying(false);
+          break;
+        }
+        setYear(YEAR + 1);
+        day = 1;
+      } else day = day % +date.max + 1;
       shiftClock -= 1;
     }
     const t = pace === 1 ? atStep(clock) : clock;
@@ -14105,6 +14306,7 @@ const SkySound = (() => {
   // On the UTC clock: the date and the time in UTC.
   function toNow() {
     const d = new Date(), utc = state.clock === 'utc';
+    setYear(utc ? d.getUTCFullYear() : d.getFullYear());
     const day = utc ? Math.min(+date.max, Math.round((Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate())
       - Date.UTC(d.getUTCFullYear(), 0, 0)) / 864e5)) : dayOf(d);
     clock = utc ? d.getUTCHours() + d.getUTCMinutes() / 60 + (d.getUTCSeconds() + d.getUTCMilliseconds() / 1000) / 3600
@@ -14120,26 +14322,16 @@ const SkySound = (() => {
   nowButton.addEventListener('click', toNow);
 
   // The clock: ?clock=utc, else local solar time. A new clock keeps the
-  // moment: the time and the date are read again on it, and the sun stays
-  // where it is (but for the solar clock's even sun, a degree or two).
-  const wrap12 = h => h - 24 * Math.round(h / 24);
-  const onDay = (day, hours) => {
-    const k = Math.floor(hours / 24), n = +date.max;
-    return [((day - 1 + k) % n + n) % n + 1, hours - 24 * k];
-  };
+  // moment: the time, the date and the year are read again on it (onClock),
+  // and the sun stays where it is (but for the solar clock's even sun, a
+  // degree or two).
   function setClock(to) {
     if (to === state.clock) return;
-    let [t, day] = [state.time, state.day];
-    if (to === 'utc') {
-      // The UTC of this solar time on this day: the mean time, then the
-      // equation of time, twice over.
-      let h = t - state.lon / 15;
-      for (let i = 0; i < 2; i++) h += wrap12(t - solarHours(YEAR, day, h, state.lon));
-      [day, t] = onDay(day, h);
-    } else {
-      const mean = t + state.lon / 15;
-      [day, t] = onDay(day, mean + wrap12(solarHours(YEAR, day, t, state.lon) - mean));
-    }
+    const [year, day, t] = onClock(to, YEAR, state.day, state.time, state.lon);
+    // The moon's age is kept: from the UTC clock, the age of the real moon
+    // (celestial sets it), which then goes back onto the ecliptic.
+    if (state.clock === 'utc') celestial();
+    setYear(year);
     state.clock = clockSelect.value = to;
     setTime(t, day, state.moonAge, 0);
   }
@@ -15391,6 +15583,8 @@ const SkySound = (() => {
     // (The middle layer's record, where it is not as at first: a weather sets it.)
     for (const k in MID_RANGE) if (state.midLayer[k] !== MID_FIRST[k] && state.midLayer[k] !== null) q['mid' + k] = rounded(state.midLayer[k], 3);
     if (params.has('res')) q.res = params.get('res');
+    // (On the UTC clock the year makes the moment; and a year given is kept.)
+    if (state.clock === 'utc' || yearGiven) q.year = YEAR;
     return Object.entries(q).map(([k, v]) => k + '=' + v);
   }
   function debugData() {
