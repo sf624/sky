@@ -1506,7 +1506,11 @@ the joins between its kinds drew flat-topped blocks, walls and rims.)
 - **The base shape**, from `uNoise` (128^3; R Perlin-Worley, G, B, A Worley
   cells of 2 km, 1 km and 500 m in a tile of `BASE_KM` = 8 km), read at a
   depth that drifts from place to place (`far`) so that no two tiles look
-  alike, and at a place that leans with the wind's shear (`CF_LEAN`, 0.25
+  alike (`far` is the weather map read between its texels in full
+  precision, `weatherAt`: through the GPU's filter, which keeps 8 bits of
+  the place within a texel, it stepped along straight lines of x and z,
+  and the noise jumped by tens of metres there, cutting clouds along
+  straight seams), and at a place that leans with the wind's shear (`CF_LEAN`, 0.25
   km per km of height). For heaps: the Perlin-Worley remapped by its
   Worley cells, mixed `CF_BIG` = 0.25 with the same read 4 times larger
   (which gathers heaps), stretched from `CF_LO` to `CF_HI`, plus `CF_SMALL`
