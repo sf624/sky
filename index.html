@@ -9327,6 +9327,9 @@ const SkySound = (() => {
   const MIN_SCALE = 0.35;  // the smallest picture a slow GPU may draw, relative to the canvas
   // Frames slower than this many ms shrink the picture by sqrt(SCALE_AIM / ms).
   const SCALE_AIM = 30;
+  // Two measures in a row slower than this many ms shrink it; it grows by
+  // SCALE_GROW at a time while frames that much larger would stay under it.
+  const SCALE_SLOW = 40, SCALE_GROW = 1.12;
   // The exposure follows the picture (see exposureFor and the shader
   // "meter"). Levels are log2 of the luminance before exposure.
   const METER = [64, 36];        // blocks of the picture the meter reads
@@ -13218,9 +13221,15 @@ const SkySound = (() => {
       clock = wall;
       if (!fixedScale && !pinnedScale && count >= 4 && span >= 400) {
         const ms = span / count;
-        slow = ms > 40 ? slow + 1 : 0;
+        slow = ms > SCALE_SLOW ? slow + 1 : 0;
+        // (It grows when its frames, larger by that much, would still not be
+        // slow: their pixels by its square, at most. Until issue #80 it grew
+        // only under 24 ms a frame, and frames of 24 to 40 ms, as at 30
+        // frames a second, kept a picture shrunk by a few slow ones small
+        // for good.)
+        const grow = Math.min(SCALE_GROW, 1 / scale);
         if (slow >= 2) scale = Math.max(Q.minScale || MIN_SCALE, scale * Math.sqrt(SCALE_AIM / ms));
-        else if (ms < 24) scale = Math.min(1, scale * 1.12);
+        else if (grow > 1 && ms * grow * grow < SCALE_SLOW) scale = Math.min(1, scale * grow);
         span = count = 0;
       }
       chained = flying || adapting || tinting || calm < settleFrames + RELIGHT || midWait;

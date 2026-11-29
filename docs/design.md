@@ -5459,9 +5459,14 @@ no new ones: made anew at each step, their framebuffer checks waited for
 the GPU, up to some 100 ms on a phone. The mean reads the part drawn,
 `uFrameRes`.)
 The wall clock measures frames that follow one another: two measures in a
-row slower than 40 ms shrink `scale` (by `sqrt(SCALE_AIM / ms)`, with
-`SCALE_AIM` = 30, down to the level's `minScale`, else `MIN_SCALE` =
-0.35); faster than 24 ms grows it by 1.12, up to 1. At rest
+row slower than `SCALE_SLOW` (40 ms) shrink `scale` (by
+`sqrt(SCALE_AIM / ms)`, with `SCALE_AIM` = 30, down to the level's
+`minScale`, else `MIN_SCALE` = 0.35). A measure grows it by `SCALE_GROW`
+(1.12, or less up to 1) when frames that much larger would still take
+under 40 ms: their time times the growth's square (the pixels' share of
+a frame's time is at most all of it). Until issue #80 it grew only under
+24 ms a frame, and frames of 24 to 40 ms (30 frames a second) kept a
+picture that a few slow frames had shrunk small for good. At rest
 the picture is drawn at full size; the smaller past then counts as one
 frame. `?res=` fixes `scale` for tests.
 
@@ -5475,8 +5480,7 @@ by the wall clock (headless), in that band. Measured on the fake clock:
 16 frames of 60 ms in flight, then 61 of 33 ms, left the picture at 1547 x
 870 of 2560 x 1440, stretched to the canvas: of the still's detail 3.5 to
 5 pixels across it kept 0.03, of 5 to 8 pixels 0.21 (at full size, 0.75
-and 0.92). The levels below still shrink, and still stay small after slow
-frames while frames take 24 to 40 ms.
+and 0.92). The levels below still shrink, and grow back as above.
 
 ## Quality levels
 
