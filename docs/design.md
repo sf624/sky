@@ -1854,7 +1854,19 @@ first two steps, and over its own steps past those without the map of the
 clouds' shadow, `tauN`, and over those of them within 175 m, `tauNn`), taken an optical depth of 1 into the cloud. (Until #77, where the ray entered it: for a cloud with a soft edge that is its faint fringe, the light there was that of a wisp or of a crease behind one, and stage 1 drew thin dark lines along the lobes of near tops.) A ray that leaves a cloud before the depth its light was to be taken at takes it at the middle, by weight, of what it met there: at the place it left, a ray that grazed a lobe took the light of the lobe's far side. Stage 1 draws the picture and, at a cloud's
 light, takes those from those of the four nearest texels whose ray entered
 the cloud at the same distance (within 4 % plus 30 m: a bilateral
-upsampling, after Kopf et al. 2007), by their weights, however small. It
+upsampling, after Kopf et al. 2007), by their weights, however small.
+Each frame stage 0's ray of a block of 2 by 2 pixels goes through one
+of the four, all four in turn (`uMapShift`, from the frame's number in
+the order (0, 0), (1, 0), (1, 1), (0, 1); across, the two lowest bits of
+the number told apart, so that each column meets jitters centred on its
+pixel), and stage 1 reads the texels where they then lie. (Until #80 the
+rays went through the corner between the four, and stage 1 read them
+with weights fixed to its pixels: on a deck seen at a grazing angle
+their light lay in a pattern two rows high that stayed on the screen
+while the clouds moved, and the clouds' outlines stepped in blocks of 2
+pixels.) At rest the mean over the frames holds the four grids; it is
+still blurred at 2 to 3.5 pixels across, as one map read with a tent
+filter twice its texel wide. It
 does so for any cloud along the ray whose distance matches, not only the
 first: a ray that grazes the fringe of a billow and goes on to the one
 behind it worked out the second in full, 4 ms of the frame among the

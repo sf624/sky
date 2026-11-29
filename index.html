@@ -1989,6 +1989,13 @@ uniform float uSteps;
 // picture and takes them from there (see clouds); stage 2 is the sky's
 // light on the clouds (SKY_LIGHT).
 uniform float uStage;
+// Which of the four frame pixels of each 2 by 2 the first stage's ray of
+// that block goes through this frame (0 or 1 across and up; see mapShift
+// in the JS), and where stage 1 reads its texels. (Its rays always went
+// through the corner between the four, and stage 1 read them with weights
+// fixed to its pixels: their light lay on the picture in a pattern two
+// rows high that stayed on the screen while the clouds moved under it.)
+uniform vec2 uMapShift;
 uniform highp usampler2D uLightMap;
 // The bits of v as a half float, rounded towards zero, as the GPU rounds
 // into a target of half floats (the first stage's two targets of round 20;
@@ -4151,7 +4158,7 @@ void clouds(vec3 o, vec3 d, float ta, float tb, float jitter,
   // of them miss is under 2 pixels wide.
   if (uStage > 0.5) {
     // (The light map drawn: its texture may be larger, see `full` in the JS.)
-    ivec2 c = ivec2(gl_FragCoord.xy * 0.5), last = ivec2(ceil(uRes / (2.0 * Q_PASS))) - 1;
+    ivec2 c = ivec2(floor((gl_FragCoord.xy + 0.5 - uMapShift) * 0.5)), last = ivec2(ceil(uRes / (2.0 * Q_PASS))) - 1;
     float near = 1e9, hit = -1.0, missed = 1e9;
     for (int k = 0; k < 9; k++) {
       float a = unpackHalf2x16(texelFetch(uLightMap, clamp(c + ivec2(k % 3, k / 3) - 1, ivec2(0), last), 0).x).x;
@@ -4400,7 +4407,7 @@ void clouds(vec3 o, vec3 d, float ta, float tb, float jitter,
       // once; the mean over the frames still covers both.)
       bool mapped = false, behind = uStage == 1.0 || Q_LITE == 1;
       if (uStage > 0.5) {
-        vec2 hp = gl_FragCoord.xy * 0.5 - 0.5, fr = fract(hp);
+        vec2 hp = (gl_FragCoord.xy - 0.5 - uMapShift) * 0.5, fr = fract(hp);
         ivec2 i0 = ivec2(floor(hp)), top = ivec2(ceil(uRes / (2.0 * Q_PASS))) - 1;
         vec4 A = vec4(0.0), B = vec4(0.0);
         float ws = 0.0, tol = 0.04 * tIn + 0.03;
@@ -7066,7 +7073,7 @@ void main() {
   vec3 o, d;
   float tmax;
   bool ground;
-  viewRay((uStage == 0.0 ? 2.0 : 1.0) * Q_PASS, Q_PASS, uJitter, o, d, tmax, ground);
+  viewRay((uStage == 0.0 ? 2.0 : 1.0) * Q_PASS, Q_PASS, uJitter + (uStage == 0.0 ? uMapShift - 0.5 : vec2(0.0)), o, d, tmax, ground);
   float Tc = 1.0, tBar = -1.0, sOne = 0.0, sMany = 0.0, sAmb = 0.0, sLean = 0.0;
   vec4 mapA = vec4(-1.0), mapB = vec4(0.0);
   vec2 top = raySphere(o, d, RG + CT), base = raySphere(o, d, RG + CB);
@@ -13321,7 +13328,15 @@ const SkySound = (() => {
       // where its samples lie.
       const k = drawn++ % 1024 + 1;
       const jitter = [halton(k, 2) - 0.5, halton(k, 3) - 0.5];
-      const each = [['uniform2f', 'uJitter', ...jitter], ['uniform1f', 'uPass', pass],
+      // The pixel of each 2 by 2 that the first stage of the clouds' light
+      // samples (see uMapShift in fs): all four in turn, one a frame. Across,
+      // the two lowest bits of k told apart (halton(k, 2)'s first two
+      // digits): each of the two columns gets the jitter's quarters 1 and 4,
+      // or 2 and 3, centred on the pixel either way (with the lowest bit
+      // alone, one column took the left half of its pixel and the other the
+      // right). Up, the second bit: halton(k, 3) does not follow it.
+      const mapShift = [(k ^ k >> 1) & 1, k >> 1 & 1];
+      const each = [['uniform2f', 'uJitter', ...jitter], ['uniform1f', 'uPass', pass], ['uniform2f', 'uMapShift', ...mapShift],
         ...(Q.ciPass > 1 ? [['uniform2f', 'uPassJitter', halton(k, 5) - 0.5, halton(k, 7) - 0.5]] : []),
         // (The middle clouds' record, once they are built, an amount of 0 too: the scene of a page that began with
         // them reads it. uSteps: the scene's own program has it set below.)
