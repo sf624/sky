@@ -1989,14 +1989,29 @@ uniform float uSteps;
 // picture and takes them from there (see clouds); stage 2 is the sky's
 // light on the clouds (SKY_LIGHT).
 uniform float uStage;
-// Which of the four frame pixels of each 2 by 2 the first stage's ray of
-// that block goes through this frame (0 or 1 across and up; see mapShift
-// in the JS), and where stage 1 reads its texels. (Its rays always went
-// through the corner between the four, and stage 1 read them with weights
-// fixed to its pixels: their light lay on the picture in a pattern two
-// rows high that stayed on the screen while the clouds moved under it.)
-uniform vec2 uMapShift;
-uniform highp usampler2D uLightMap;
+// The first stage's last four maps, the layers of uLightMap: layer l's rays
+// went through one of the four frame pixels of each 2 by 2, mapShift(l), so
+// that together the four sample every pixel. uMapNew: the layer drawn last
+// (by this frame's first stage). For each layer, the camera it was drawn
+// with (uMapCam), how far the eye has moved since, km (uMapWay.xyz; w: 1
+// where it may be read, 0 where it is from before the view or the light
+// changed), and the frame's size and tan(vertical fov / 2) then (uMapView).
+// (The rays always went through the corner between the four, and stage 1
+// read them with weights fixed to its pixels: their light lay on the
+// picture in a pattern two rows high that stayed on the screen while the
+// clouds moved under it. With one map whose grid moved from frame to
+// frame, the pattern was gone, but the mean of its reads over the frames
+// was as soft as before.)
+uniform highp usampler2DArray uLightMap;
+uniform int uMapNew;
+uniform mat3 uMapCam[4];
+uniform vec4 uMapWay[4];
+uniform vec3 uMapView[4];
+// Where in their pixels the rays of the layer drawn cross them (-0.5 to 0.5).
+uniform vec2 uMapJitter;
+vec2 mapShift(int l) {
+  return vec2(float((l ^ (l >> 1)) & 1), float((l >> 1) & 1));
+}
 // The bits of v as a half float, rounded towards zero, as the GPU rounds
 // into a target of half floats (the first stage's two targets of round 20;
 // packHalf2x16 rounds to the nearest, and the picture came out some levels
@@ -2012,10 +2027,10 @@ uint halfBits(float v) {
 uint halfPair(vec2 v) {
   return halfBits(v.x) | (halfBits(v.y) << 16);
 }
-// The first stage's values at a texel: tIn, tauCM, above, sky (a), and
-// skyLean, tauF, tauN, tauNn (b).
-void lightMapAt(ivec2 ij, out vec4 a, out vec4 b) {
-  uvec4 u = texelFetch(uLightMap, ij, 0);
+// The first stage's values at a texel of layer l: tIn, tauCM, above, sky
+// (a), and skyLean, tauF, tauN, tauNn (b).
+void lightMapAt(ivec2 ij, int l, out vec4 a, out vec4 b) {
+  uvec4 u = texelFetch(uLightMap, ivec3(ij, l), 0);
   a = vec4(unpackHalf2x16(u.x), unpackHalf2x16(u.y));
   b = vec4(unpackHalf2x16(u.z), unpackHalf2x16(u.w));
 }
@@ -2716,6 +2731,7 @@ const float PENUMBRA = 0.06;        // how far light strays sideways in a cloud,
 const float STRAY_TAU = 8.0, STRAY_MAX = 12.0; // and how that grows with the depth the light has come through (see clouds)
 const float SPREAD = 0.15;          // how far light spreads sideways on its way down through a deck, km
 const float BELOW = 0.5;            // the gain of the sunlight that came down through a deck, seen from under it
+const float MAP_HELD = 0.5;         // the weight of the first stage's four maps under which the last one read round a pixel makes it up (see clouds)
 
 // Places in the clouds are given from the eye (p less eye()). At the
 // Earth's radius a float steps by half a metre, and the finest noise
@@ -4158,10 +4174,10 @@ void clouds(vec3 o, vec3 d, float ta, float tb, float jitter,
   // of them miss is under 2 pixels wide.
   if (uStage > 0.5) {
     // (The light map drawn: its texture may be larger, see `full` in the JS.)
-    ivec2 c = ivec2(floor((gl_FragCoord.xy + 0.5 - uMapShift) * 0.5)), last = ivec2(ceil(uRes / (2.0 * Q_PASS))) - 1;
+    ivec2 c = ivec2(floor((gl_FragCoord.xy + 0.5 - mapShift(uMapNew)) * 0.5)), last = ivec2(ceil(uRes / (2.0 * Q_PASS))) - 1;
     float near = 1e9, hit = -1.0, missed = 1e9;
     for (int k = 0; k < 9; k++) {
-      float a = unpackHalf2x16(texelFetch(uLightMap, clamp(c + ivec2(k % 3, k / 3) - 1, ivec2(0), last), 0).x).x;
+      float a = unpackHalf2x16(texelFetch(uLightMap, ivec3(clamp(c + ivec2(k % 3, k / 3) - 1, ivec2(0), last), uMapNew), 0).x).x;
       if (a >= 0.0) near = min(near, a);
       else if (a > -1.5) missed = 0.0;
       hit = max(hit, a);
@@ -4407,37 +4423,87 @@ void clouds(vec3 o, vec3 d, float ta, float tb, float jitter,
       // once; the mean over the frames still covers both.)
       bool mapped = false, behind = uStage == 1.0 || Q_LITE == 1;
       if (uStage > 0.5) {
-        vec2 hp = (gl_FragCoord.xy - 0.5 - uMapShift) * 0.5, fr = fract(hp);
-        ivec2 i0 = ivec2(floor(hp)), top = ivec2(ceil(uRes / (2.0 * Q_PASS))) - 1;
+        // The four maps (see uLightMap): where each saw the place at which
+        // this ray enters the cloud (the eye's way since taken in, as in the
+        // shader "mean"). A texel stands for the frame pixel its ray went
+        // through, wherever in it the ray fell: this pixel takes the texels
+        // within a pixel of where its own middle lay in that map's frame,
+        // by a tent a pixel wide either way (over the four maps those add
+        // up to 1 everywhere), where they met the cloud at the same distance
+        // from their eye. At rest that is the one texel whose ray went
+        // through this pixel, and the four maps are one of the frame's full
+        // size; in flight it is that map read bilinearly where the clouds
+        // have gone. Where less than MAP_HELD of it met this cloud (after
+        // the view changed, at outlines that the eye's way has uncovered),
+        // the last map read round this pixel makes up the rest. (One map
+        // read so each frame, its grid moved from frame to frame: the mean
+        // over the frames was as soft as a map of a quarter of the pixels,
+        // and the light of the small billows was lost; the map at the
+        // frame's full size cost 1.3 to 1.5 times the frame on Direct3D 11.)
+        // The values in the maps are of places on the cloud, not of the
+        // eye: the depths towards the light and up, and the sky the place
+        // sees. Only the distance (a.x) is the eye's: it is checked against
+        // the place's distance from that map's eye.
+        vec3 xIn = d * tIn;
         vec4 A = vec4(0.0), B = vec4(0.0);
         float ws = 0.0, tol = 0.04 * tIn + 0.03;
-        for (int k = 0; k < 4; k++) {
-          ivec2 o = ivec2(k & 1, k >> 1), ij = clamp(i0 + o, ivec2(0), top);
-          vec4 a, b;
-          lightMapAt(ij, a, b);
-          float wk = (o.x == 1 ? fr.x : 1.0 - fr.x) * (o.y == 1 ? fr.y : 1.0 - fr.y)
-                   * max(1.0 - abs(a.x - tIn) / tol, 0.0) * (a.x >= 0.0 ? 1.0 : 0.0);
-          A += wk * a;
-          B += wk * b;
-          ws += wk;
-        }
-        if (ws <= 0.02) {
-          // None of those met this cloud (along an outline, where this ray
-          // passes the near cloud and meets one behind it): the one of the
-          // twelve texels round them that matches best. (Worked out in full,
-          // these few pixels made whole groups of the GPU wait.)
-          float best = 0.02;
-          ivec2 bij = ivec2(-1);
-          for (int k = 0; k < 16; k++) {
-            ivec2 o = ivec2(k & 3, k >> 2) - 1, ij = clamp(i0 + o, ivec2(0), top);
-            float a = unpackHalf2x16(texelFetch(uLightMap, ij, 0).x).x;
-            vec2 dd = vec2(o) - fr;
-            float wk = max(1.0 - abs(a - tIn) / tol, 0.0) * (a >= 0.0 ? 1.0 : 0.0) / (1.0 + dot(dd, dd));
-            if (wk > best) { best = wk; bij = ij; }
+        for (int l = 0; l < 4; l++) {
+          vec4 way = uMapWay[l];
+          vec3 view = uMapView[l], q = xIn + vec3(way.x, way.y - dot(2.0 * xIn.xz + way.xz, way.xz) / (2.0 * (RG + uAlt + xIn.y)), way.z);
+          float far = length(q);
+          q = q * uMapCam[l];
+          vec2 s = mapShift(l), at = 0.5 * (q.xy / (max(q.z, 1e-6) * view.z) * view.y + view.xy) / Q_PASS - uJitter;
+          ivec2 ij = ivec2(floor((at - s + 0.5) * 0.5));
+          vec2 tent = max(1.0 - abs(at - 2.0 * vec2(ij) - s - 0.5), 0.0);
+          if (way.w > 0.5 && q.z > 0.0 && ij == clamp(ij, ivec2(0), ivec2(ceil(view.xy / (2.0 * Q_PASS))) - 1)) {
+            vec4 a, b;
+            lightMapAt(ij, l, a, b);
+            float wk = tent.x * tent.y * max(1.0 - abs(a.x - far) / tol, 0.0) * (a.x >= 0.0 ? 1.0 : 0.0);
+            A += wk * a;
+            B += wk * b;
+            ws += wk;
           }
-          if (bij.x >= 0) {
-            ws = 1.0;
-            lightMapAt(bij, A, B);
+        }
+        if (ws < MAP_HELD) {
+          // The last map round this pixel, by bilinear weights, where its
+          // texels met this cloud at the same distance.
+          vec2 hp = (gl_FragCoord.xy - 0.5 - mapShift(uMapNew)) * 0.5, fr = fract(hp);
+          ivec2 i0 = ivec2(floor(hp)), top = ivec2(ceil(uRes / (2.0 * Q_PASS))) - 1;
+          vec4 An = vec4(0.0), Bn = vec4(0.0);
+          float wn = 0.0;
+          for (int k = 0; k < 4; k++) {
+            ivec2 o = ivec2(k & 1, k >> 1), ij = clamp(i0 + o, ivec2(0), top);
+            vec4 a, b;
+            lightMapAt(ij, uMapNew, a, b);
+            float wk = (o.x == 1 ? fr.x : 1.0 - fr.x) * (o.y == 1 ? fr.y : 1.0 - fr.y)
+                     * max(1.0 - abs(a.x - tIn) / tol, 0.0) * (a.x >= 0.0 ? 1.0 : 0.0);
+            An += wk * a;
+            Bn += wk * b;
+            wn += wk;
+          }
+          if (wn <= 0.02) {
+            // None of those met this cloud (along an outline, where this ray
+            // passes the near cloud and meets one behind it): the one of the
+            // twelve texels round them that matches best. (Worked out in full,
+            // these few pixels made whole groups of the GPU wait.)
+            float best = 0.02;
+            ivec2 bij = ivec2(-1);
+            for (int k = 0; k < 16; k++) {
+              ivec2 o = ivec2(k & 3, k >> 2) - 1, ij = clamp(i0 + o, ivec2(0), top);
+              float a = unpackHalf2x16(texelFetch(uLightMap, ivec3(ij, uMapNew), 0).x).x;
+              vec2 dd = vec2(o) - fr;
+              float wk = max(1.0 - abs(a - tIn) / tol, 0.0) * (a >= 0.0 ? 1.0 : 0.0) / (1.0 + dot(dd, dd));
+              if (wk > best) { best = wk; bij = ij; }
+            }
+            if (bij.x >= 0) {
+              wn = 1.0;
+              lightMapAt(bij, uMapNew, An, Bn);
+            }
+          }
+          if (wn > 0.02) {
+            A += (MAP_HELD - ws) / wn * An;
+            B += (MAP_HELD - ws) / wn * Bn;
+            ws = MAP_HELD;
           }
         }
         if (ws > 0.02) {
@@ -7073,7 +7139,7 @@ void main() {
   vec3 o, d;
   float tmax;
   bool ground;
-  viewRay((uStage == 0.0 ? 2.0 : 1.0) * Q_PASS, Q_PASS, uJitter + (uStage == 0.0 ? uMapShift - 0.5 : vec2(0.0)), o, d, tmax, ground);
+  viewRay((uStage == 0.0 ? 2.0 : 1.0) * Q_PASS, Q_PASS, uStage == 0.0 ? uMapJitter + mapShift(uMapNew) - 0.5 : uJitter, o, d, tmax, ground);
   float Tc = 1.0, tBar = -1.0, sOne = 0.0, sMany = 0.0, sAmb = 0.0, sLean = 0.0;
   vec4 mapA = vec4(-1.0), mapB = vec4(0.0);
   vec2 top = raySphere(o, d, RG + CT), base = raySphere(o, d, RG + CB);
@@ -13146,28 +13212,45 @@ const SkySound = (() => {
       complete(depth ? 'the frame (and its depth, DEPTH_COMPONENT32F)' : 'a picture');
       return p;
     };
-    // The first stage of the clouds' light, for a frame of w by h pixels: a
-    // texture half as wide and high, of four 32-bit integers a texel, each
-    // two half floats (see uLightMap in fs), on unit 18.
+    // The first stage of the clouds' light, for a frame of w by h pixels:
+    // its last four maps (see uLightMap in fs), the layers of a texture half
+    // as wide and high, of four 32-bit integers a texel, each two half
+    // floats, on unit 18; and for each layer, how it was drawn (`drawn`,
+    // null where it may not be read) and the layer drawn last (`newest`).
     const lightMap = (old, w, h) => {
       const hw = Math.ceil(w / (2 * Q.pass)), hh = Math.ceil(h / (2 * Q.pass));
       if (old && old.w === hw && old.h === hh) return old;
       if (old) {
-        gl.deleteFramebuffer(old.target);
+        old.targets.forEach(t => gl.deleteFramebuffer(t));
         gl.deleteTexture(old.texture);
       }
-      const m = { w: hw, h: hh, target: gl.createFramebuffer(), texture: gl.createTexture() };
+      const m = { w: hw, h: hh, targets: [], texture: gl.createTexture(), drawn: [null, null, null, null], newest: 0 };
       gl.activeTexture(gl.TEXTURE18);
-      gl.bindTexture(gl.TEXTURE_2D, m.texture);
-      gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA32UI, hw, hh);
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
-      gl.bindTexture(gl.TEXTURE_2D, null);
+      gl.bindTexture(gl.TEXTURE_2D_ARRAY, m.texture);
+      gl.texStorage3D(gl.TEXTURE_2D_ARRAY, 1, gl.RGBA32UI, hw, hh, 4);
+      gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+      gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+      gl.bindTexture(gl.TEXTURE_2D_ARRAY, null);
       gl.activeTexture(gl.TEXTURE0);
-      gl.bindFramebuffer(gl.FRAMEBUFFER, m.target);
-      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, m.texture, 0);
+      for (let l = 0; l < 4; l++) {
+        m.targets.push(gl.createFramebuffer());
+        gl.bindFramebuffer(gl.FRAMEBUFFER, m.targets[l]);
+        gl.framebufferTextureLayer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, m.texture, 0, l);
+      }
       complete('the first stage of the clouds\' light (RGBA32UI)');
       return m;
+    };
+    // The uniforms of the four maps (see uMapCam in fs), for the view v.
+    const lightMapUniforms = (m, v) => {
+      const cams = new Float32Array(36), ways = new Float32Array(16), views = new Float32Array(12);
+      m.drawn.forEach((d, l) => {
+        if (!d) return;
+        cams.set(d.cam, 9 * l);
+        ways.set([wrapped(state.drift[0] - d.drift[0]), v.alt - d.alt, wrapped(state.drift[1] - d.drift[1]), 1], 4 * l);
+        views.set([d.w, d.h, d.tan], 3 * l);
+      });
+      return [['uniform1i', 'uMapNew', m.newest], ['uniformMatrix3fv', 'uMapCam', false, cams], ['uniform4fv', 'uMapWay', ways],
+        ['uniform3fv', 'uMapView', views]];
     };
     let light = null;
     // The new frame, and two pictures that take turns: the one so far is
@@ -13328,15 +13411,16 @@ const SkySound = (() => {
       // where its samples lie.
       const k = drawn++ % 1024 + 1;
       const jitter = [halton(k, 2) - 0.5, halton(k, 3) - 0.5];
-      // The pixel of each 2 by 2 that the first stage of the clouds' light
-      // samples (see uMapShift in fs): all four in turn, one a frame. Across,
-      // the two lowest bits of k told apart (halton(k, 2)'s first two
-      // digits): each of the two columns gets the jitter's quarters 1 and 4,
-      // or 2 and 3, centred on the pixel either way (with the lowest bit
-      // alone, one column took the left half of its pixel and the other the
-      // right). Up, the second bit: halton(k, 3) does not follow it.
-      const mapShift = [(k ^ k >> 1) & 1, k >> 1 & 1];
-      const each = [['uniform2f', 'uJitter', ...jitter], ['uniform1f', 'uPass', pass], ['uniform2f', 'uMapShift', ...mapShift],
+      // The layer that the first stage of the clouds' light draws (see
+      // uLightMap in fs): its rays go through one pixel of each 2 by 2, all
+      // four in turn, one a frame. They cross their pixels at a jitter of
+      // the layer's own, by its own count (k >> 2), so that over its frames
+      // they cover them evenly: halton(k, 2)'s first two digits are k's two
+      // lowest bits, and with the frame's jitter each layer's rays fell in
+      // one quarter of their pixels across.
+      const layer = k % 4, own = (k >> 2) + 1;
+      const each = [['uniform2f', 'uJitter', ...jitter], ['uniform1f', 'uPass', pass],
+        ['uniform2f', 'uMapJitter', halton(own, 2) - 0.5, halton(own, 3) - 0.5],
         ...(Q.ciPass > 1 ? [['uniform2f', 'uPassJitter', halton(k, 5) - 0.5, halton(k, 7) - 0.5]] : []),
         // (The middle clouds' record, once they are built, an amount of 0 too: the scene of a page that began with
         // them reads it. uSteps: the scene's own program has it set below.)
@@ -13473,15 +13557,22 @@ const SkySound = (() => {
       for (let r = 0; r < benchRepeat; r++) {
         if (v.cloud > 0 && !benchSkip.light && !(benchSkip.lightOdd && drawn % 2)) {
           light = lightMap(light, full[0], full[1]);
-          gl.bindFramebuffer(gl.FRAMEBUFFER, light.target);
-          bind(18, null);
+          // (The maps drawn before the view jumped or the light changed are
+          // not read.)
+          if (reset || lit) light.drawn.fill(null);
+          light.newest = layer;
+          light.drawn[layer] = { cam, drift: [state.drift[0], state.drift[1]], alt: v.alt, w, h, tan: Math.tan(v.fov / 2) };
+          gl.bindFramebuffer(gl.FRAMEBUFFER, light.targets[layer]);
+          gl.activeTexture(gl.TEXTURE18);
+          gl.bindTexture(gl.TEXTURE_2D_ARRAY, null);
           gl.activeTexture(gl.TEXTURE0);
-          draw(v, cam, w, h, frame, 0, Math.ceil(w / (2 * Q.pass)), Math.ceil(h / (2 * Q.pass)));
-          bind(18, light.texture);
+          draw(v, cam, w, h, [...frame, ...lightMapUniforms(light, v)], 0, Math.ceil(w / (2 * Q.pass)), Math.ceil(h / (2 * Q.pass)));
+          gl.activeTexture(gl.TEXTURE18);
+          gl.bindTexture(gl.TEXTURE_2D_ARRAY, light.texture);
           gl.activeTexture(gl.TEXTURE0);
         }
         gl.bindFramebuffer(gl.FRAMEBUFFER, shot.target);
-        draw(v, cam, w, h, frame, 1);
+        draw(v, cam, w, h, light ? [...frame, ...lightMapUniforms(light, v)] : frame, 1);
       }
 
       lap('frame');
