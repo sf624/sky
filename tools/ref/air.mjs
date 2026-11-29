@@ -20,7 +20,9 @@ export function loadPage(indexPath = PAGE) {
     msFall: typeof msFall === 'undefined' ? null : msFall, shapeIndex: typeof shapeIndex === 'undefined' ? null : shapeIndex,
     SHAPE_W: typeof SHAPE_W === 'undefined' ? null : SHAPE_W,
     hazeData: typeof hazeData === 'undefined' ? null : hazeData, hazeIndex: typeof hazeIndex === 'undefined' ? null : hazeIndex,
-    HZ_NA: typeof HZ_NA === 'undefined' ? 0 : HZ_NA, HZ_NE: typeof HZ_NE === 'undefined' ? 0 : HZ_NE };`;
+    HZ_NA: typeof HZ_NA === 'undefined' ? 0 : HZ_NA, HZ_NE: typeof HZ_NE === 'undefined' ? 0 : HZ_NE,
+    depthTable: typeof depthTable === 'undefined' ? null : depthTable, depths: typeof depths === 'undefined' ? null : depths,
+    depthsToTop: typeof depthsToTop === 'undefined' ? null : depthsToTop };`;
   return new Function(src)();
 }
 
