@@ -347,8 +347,11 @@ channels to a 16-bit WAV. Check the peak at volume 1 in the loudest state
 samples in a sweep and at a switch (no larger than in a steady state), the
 autocorrelation of 40 s at the noise buffers' lengths (11 s and 10.3 s: no
 peak), and a spectrogram. In the real page, check that no `AudioContext`
-exists before a click, and that choosing off or hiding the page suspends
-it. Keep renders out of the repository. When the sound plays in the page
+exists before a click, that choosing off or hiding the page suspends
+it, and that a change of Quality suspends it until the picture is back
+(a `drive` script: wrap `AudioContext.prototype.resume` in an `eval` to
+keep the context, click, change `#quality`, step, and read its `state`
+and the hero's `.shown`). Keep renders out of the repository. When the sound plays in the page
 (`SkySound.attach`: a gesture, a hidden page, the loading state, the
 controls) is tested in `tools/test/sound.test.mjs`, on a fake Web Audio,
 a fake document and fake timers.
