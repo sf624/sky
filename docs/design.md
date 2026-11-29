@@ -190,9 +190,11 @@ The JS then runs once, at load, and does little:
      Direct3D 11 (Chrome and Edge on Windows) compiles a program at link
      for one target, and again at its first draw into two or more, while
      the GPU process waits: the scene and the cirrus's pass draw into one
-     target each (and the depth), and the ice program, which draws into
-     three, is drawn once into a pixel of three as soon as it is linked
-     (`warm`), while the others still compile. Once a
+     target each (and the depth), the ice program into one target a draw,
+     and the air's
+     table's program, which draws into several (`LUT_MRT`), is drawn once
+     into a pixel of as many as soon as it is linked (`warm`), while the others still
+     compile. Once a
      fence says the GPU is done, that frame is metered, and once another
      says the meter is drawn, it is read: the read does not wait. (Metered
      right after its draws, the meter sometimes read the picture before it
@@ -3843,10 +3845,17 @@ single draw keeps the GPU long; then `uIceWay` (a quarter as wide, RGBA8;
 `uZ` = -4, one draw): in R and G the way the ice runs, from the four
 kinds together and the ice's mipmaps; in B and A the mean age of the ice
 (its kinds weighed 1, 1, 0.5 and 1: `iceField` also sums the ice weighed
-by its age, and `iceAge` writes it while the ice is drawn, to a second
-target, RG8, as wide as the ice, deleted once read), stored with its
-weight (A, how much ice; B, A times the age) so that the mipmaps average
-it where there is ice. Nothing reads the ice over less than 20 m
+by its age, and `iceAge` writes it, RG8, as wide as the ice, deleted once
+read), stored with its weight (A, how much ice; B, A times the age) so
+that the mipmaps average it where there is ice. The age is drawn after
+the ice, from the same field again (`uZ` = -5, in pieces too), not into
+a second target of the ice's draw: ANGLE on Direct3D 11 compiles a
+program again at its first draw into two targets while the GPU process
+waits, and for the ice program that stopped the whole browser for 4.5 to
+8 s during the loading (issue #147); a draw into one target does not
+wait. The second pass draws the field once more, during the loading: the
+time from the noise to the cirrus built stayed within its spread there
+(0.3 to 0.5 s, against 0.3 to 0.8 s). Nothing reads the ice over less than 20 m
 (`CI_MINF`), so its finest level is read only through the mipmaps; built
 at 2048 (20 m) instead, it took a quarter of the time, but its texels,
 point-sampled where 4096's mipmap averages four, stood as rows of soft
@@ -3855,7 +3864,11 @@ softer. Both decks
 read the same textures, each in its own frame. They are built during the
 loading, in batches, if the page starts with cirrus; else when cirrus is
 first shown (`buildIce`, called by `render`, all at once), so that a sky
-without cirrus never pays for them. Its loops run to bounds the compiler
+without cirrus never pays for them. That one frame sends the GPU about
+twice the ice's work of before #147, as the age has a pass of its own.
+The browser stands still then: on Direct3D 11 15.3 to 17.9 s, against
+20.5 to 22.8 s before #147 (3 runs each, a busy machine). Most of it is
+the link of the ice program and the cirrus's pass, waited for. Its loops run to bounds the compiler
 cannot know (`ICE_N`), and `iceSystems` and `iceStrands` are called once
 each (the three kinds of systems in one loop): unrolled and copied (round
 16), the program took the driver some 0.9 s longer to finish, which the
