@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { PAGE } from '../ref/air.mjs';
-import { slab, dome, twoStream, dirOf, hg, pageSlab, billows, billowShare } from '../ref/cloud.mjs';
+import { slab, dome, twoStream, dirOf, hg, pageSlab, billows, billowShare, cellTop } from '../ref/cloud.mjs';
 
 // The page's light scattered once on a level top, as a BRF: its two lobes (p0 in clouds), over the two cosines.
 const once = (mu, mu0, mv) => Math.PI * (0.8 * hg(mu, 0.8) + 0.2 * hg(mu, -0.25)) / (mu0 + mv);
@@ -80,4 +80,30 @@ test('the page takes a billow width within the Monte Carlo\'s (RELIEF.x = 5 / wi
   const m = fs.readFileSync(PAGE, 'utf8').match(/const vec3 RELIEF = vec3\(([0-9.]+),/);
   assert.ok(m, 'RELIEF not found');
   assert.ok(5 / +m[1] >= 0.4 && 5 / +m[1] <= 1.0, `a width of ${(5 / +m[1]).toFixed(2)} km`);
+});
+
+test("a deck's top of cells and seams (cellTop): its mean is kept, a seam lowers it, and no place is under the floor", () => {
+  const plain = cellTop({ GR: 128, period: 2, sizes: [1, 0.5], amp: 0.09 }), cut = cellTop({ GR: 128, period: 2, sizes: [1, 0.5], amp: 0.09, seam: 0.3, seamKm: 0.08, floor: 0.05 });
+  const mean = a => a.reduce((x, y) => x + y, 0) / a.length, min = a => a.reduce((x, y) => Math.min(x, y), 9);
+  assert.ok(Math.abs(mean(plain) - 25 / 60) < 1e-4 && Math.abs(mean(cut) - 25 / 60) < 2e-3, `means ${mean(plain).toFixed(4)}, ${mean(cut).toFixed(4)}`);
+  assert.ok(min(plain) > 25 / 60 - 0.09 && min(cut) < 25 / 60 - 0.2 && min(cut) >= 0.05, `lowest ${min(plain).toFixed(3)}, ${min(cut).toFixed(3)}`);
+});
+
+test("billows with a top of the caller's: level, it is the slab; with deep seams the seams are dark by day", () => {
+  const level = billows({ sunEl: 40, lambda: 1, top: new Float32Array(64 * 64).fill(25 / 60), n: 30000, np: 4, probe: false });
+  const all = level.views[0].rf1.reduce((a, v, i) => a + v + level.views[0].rfM[i], 0) / 16;
+  assert.ok(Math.abs(level.tau - 25) < 1e-3 && Math.abs(all / level.views[0].flat.rf - 1) < 0.06, `level: ${(all / level.views[0].flat.rf).toFixed(3)} of the slab's`);
+  // Cells 1 km wide, +-45 m, with seams 300 m deep and 160 m wide (a deck of 25 thins to 7 in them), the sun 55
+  // degrees up, seen straight down: the seams send back less than two thirds of what the cells' tops do. (With the
+  // top's height alone, +-45 or +-100 m, the picture by day is even within the noise: see the model in #164.)
+  const GR = 128, np = 32, top = cellTop({ GR, period: 2, sizes: [1], amp: 0.09, seam: 0.3, seamKm: 0.08 });
+  const r = billows({ sunEl: 55, lambda: 2, top, views: [[0, 0]], n: 150000, np, probe: false }), v = r.views[0];
+  let low = 0, nl = 0, high = 0, nh = 0;
+  for (let j = 0; j < np; j++) for (let i = 0; i < np; i++) {
+    let h = 0;
+    for (let b = 0; b < 4; b++) for (let a = 0; a < 4; a++) h += top[(j * 4 + b) * GR + i * 4 + a] / 16;
+    const l = v.rf1[j * np + i] + v.rfM[j * np + i];
+    if (h < 25 / 60 - 0.12) { low += l; nl++; } else if (h > 25 / 60) { high += l; nh++; }
+  }
+  assert.ok(nl > 10 && nh > 100 && (low / nl) / (high / nh) < 0.67, `seams over tops ${((low / nl) / (high / nh)).toFixed(2)} (${nl} and ${nh} pixels)`);
 });

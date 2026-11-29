@@ -149,13 +149,24 @@ export function dome({ width, height, sigma, sunEl, viewZen, viewAz, n = 300000,
 // of 1 into the cloud: the depth towards the sun (tauS) and straight up
 // (above), means of 8 rays; rho = above / (mu0 tauS) is the light on the
 // face per unit of level ground over a level top's.
-export function billows({ sunEl, lambda, amp, tau = 25, sigma = 60, views = [[45, 90]], n = 300000, np = 32, seed = 7 }) {
-  const rand = rng(seed), H = tau / sigma, GR = 256, yMax = H + amp, yMin = H - amp;
-  const grid = new Float32Array(GR * GR);
-  for (let j = 0; j < GR; j++) for (let i = 0; i < GR; i++) {
-    const u = i / GR, v = j / GR;
-    const d1 = Math.sqrt(Math.abs(Math.sin(Math.PI * u) * Math.sin(Math.PI * v))), d2 = Math.sqrt(Math.abs(Math.sin(Math.PI * (2 * u + 0.3)) * Math.sin(Math.PI * (2 * v + 0.7))));
-    grid[j * GR + i] = H + amp * (2 * (0.7 * d1 + 0.3 * d2) - 1);
+export function billows({ sunEl, lambda, amp = 0, tau = 25, sigma = 60, views = [[45, 90]], n = 300000, np = 32, seed = 7, top: given, probe = true }) {
+  const rand = rng(seed);
+  let H = tau / sigma, GR = 256, yMax = H + amp, yMin = H - amp, grid;
+  if (given) {
+    // (A top of the caller's: its heights over the base, km, GR x GR over one period, see cellTop. The level slab beside it has its mean depth.)
+    GR = Math.round(Math.sqrt(given.length));
+    grid = given;
+    H = 0; yMax = 0; yMin = 1e9;
+    for (const v of grid) { H += v / grid.length; yMax = Math.max(yMax, v); yMin = Math.min(yMin, v); }
+    yMin = Math.max(yMin, 0);
+    tau = sigma * H;
+  } else {
+    grid = new Float32Array(GR * GR);
+    for (let j = 0; j < GR; j++) for (let i = 0; i < GR; i++) {
+      const u = i / GR, v = j / GR;
+      const d1 = Math.sqrt(Math.abs(Math.sin(Math.PI * u) * Math.sin(Math.PI * v))), d2 = Math.sqrt(Math.abs(Math.sin(Math.PI * (2 * u + 0.3)) * Math.sin(Math.PI * (2 * v + 0.7))));
+      grid[j * GR + i] = H + amp * (2 * (0.7 * d1 + 0.3 * d2) - 1);
+    }
   }
   const wrap = v => v - Math.floor(v);
   const top = (x, z) => {
@@ -197,10 +208,10 @@ export function billows({ sunEl, lambda, amp, tau = 25, sigma = 60, views = [[45
     }
   }
   const level = slab({ tau, sunEl, views: views.map(([z, a]) => [Math.min(z, 89.9), a]), n: Math.min(n, 200000), seed });
-  const out = { albedo: refl / n, mu0, views: [] };
+  const out = { albedo: refl / n, mu0, tau, views: [] };
   for (let c = 0; c < cams.length; c++) {
     const cam = cams[c], k = Math.PI * mu0 * np * np / (n * cam[1]), tauS = [], above = [];
-    for (let j = 0; j < np; j++) for (let i = 0; i < np; i++) {
+    for (let j = 0; probe && j < np; j++) for (let i = 0; i < np; i++) {
       let s = 0, a = 0, m = 0;
       for (let q = 0; q < 8; q++) {
         // the eye's ray through a place of the pixel on the mean top, down to a view depth of 1
@@ -219,6 +230,57 @@ export function billows({ sunEl, lambda, amp, tau = 25, sigma = 60, views = [[45
   }
   return out;
 }
+// A deck's top for billows: heights over the base, km, GR x GR over one period (period km both ways, wrapped).
+// Cells of several sizes: for each of sizes (km; the period over each is a whole number), points on a jittered
+// lattice; a dome over each point (1 at the point, 0 where its cell meets the next: 1 - F1 / (F1 + F2) twice
+// over, eased), and a seam where two cells meet (1 on the line, 0 from seamKm away from it on: half the
+// difference of the two nearest points' distances). The top is mean + amp (sum of weights x domes, less its
+// mean) - seam (the deepest of the sizes' seams, each times its seamOf), never under floor. mix (0 to 1): how far a
+// slow field (the largest size's domes, eased) moves the weight from the first size to the last across the
+// deck, so that large and small cells stand in fields of their own.
+export function cellTop({ GR = 512, period = 4, sizes = [1], weights, amp = 0.05, seam = 0, seamKm = 0.08, seamOf, mean = 25 / 60, floor = 0.02, mix = 0, seed = 5 }) {
+  const rand = rng(seed), N = GR * GR, w = weights || sizes.map(() => 1 / sizes.length), so = seamOf || sizes.map(() => 1);
+  const domes = [], seams = [];
+  for (const size of sizes) {
+    const nc = Math.max(1, Math.round(period / size)), cell = period / nc, pts = [];
+    for (let j = 0; j < nc; j++) for (let i = 0; i < nc; i++) pts.push([(i + 0.15 + 0.7 * rand()) * cell, (j + 0.15 + 0.7 * rand()) * cell]);
+    const dome = new Float32Array(N), sm = new Float32Array(N);
+    for (let y = 0; y < GR; y++) for (let x = 0; x < GR; x++) {
+      const px = (x + 0.5) / GR * period, py = (y + 0.5) / GR * period, ci = Math.floor(px / cell), cj = Math.floor(py / cell);
+      let f1 = 1e9, f2 = 1e9;
+      // (Each point once: with fewer than five cells to the period, the cells two to the left and two to the right are one.)
+      const r = Math.min(2, (nc - 1) >> 1), r1 = nc - 1 - 2 * r > 0 && nc < 5 ? r + 1 : r;
+      for (let b = -r; b <= r1; b++) for (let a = -r; a <= r1; a++) {
+        const p = pts[((cj + b + 2 * nc) % nc) * nc + (ci + a + 2 * nc) % nc];
+        let dx = Math.abs(p[0] - px), dy = Math.abs(p[1] - py);
+        dx = Math.min(dx, period - dx); dy = Math.min(dy, period - dy);
+        const d = Math.hypot(dx, dy);
+        if (d < f1) { f2 = f1; f1 = d; } else if (d < f2) f2 = d;
+      }
+      const e = 1 - 2 * f1 / (f1 + f2);   // 1 at the point, 0 on the line between two cells
+      dome[y * GR + x] = Math.sqrt(e * (2 - e));
+      const s = nc > 1 ? Math.max(0, 1 - 0.5 * (f2 - f1) / seamKm) : 0;
+      sm[y * GR + x] = s * s * (3 - 2 * s);
+    }
+    domes.push(dome); seams.push(sm);
+  }
+  const top = new Float32Array(N);
+  let m = 0;
+  for (let i = 0; i < N; i++) {
+    const big = domes[0][i], t = big * big * (3 - 2 * big);   // (towards the first size over its domes, towards the last in between)
+    let h = 0, ws = 0, s = 0;
+    for (let k = 0; k < sizes.length; k++) {
+      const f = sizes.length > 1 ? k / (sizes.length - 1) : 0, wk = w[k] * (1 - mix + 2 * mix * (t * (1 - f) + (1 - t) * f));
+      h += wk * domes[k][i]; ws += wk;
+      s = Math.max(s, so[k] * seams[k][i]);
+    }
+    top[i] = amp * h / ws - seam * s;
+    m += top[i] / N;
+  }
+  for (let i = 0; i < N; i++) top[i] = Math.max(top[i] - m + mean, floor);
+  return top;
+}
+
 // The light scattered more than once against rho, pixel by pixel: the least
 // squares fit c0 + c1 min(rho, cap) of the light over the level slab's, and
 // the local share c1 / (c0 + c1).
