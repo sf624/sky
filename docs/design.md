@@ -149,17 +149,15 @@ The JS then runs once, at load, and does little:
      program throws the compiler's or the linker's message.
    - Meanwhile the tables of the CPU, in slices of about 8 ms, one a task
      (`slices`). Each is a generator (a job) that yields every little while.
-     - `odTable` (`buildDepths`): optical depth to the top of the air
-       towards the sun, over altitude (48 rows, squared spacing) and the
-       cosine of the sun's zenith angle (96 columns from -0.2), 64 steps
-       each. Read by `sunDepth()` in the JS only.
+     - `depths` (`buildDepths`): the optical depths from a point to the
+       top of the air, the table of `depthToTop` (see [The air](#the-air)).
+       The JS reads the same table (`sunDepth()`).
      - `starData` (`buildStars`): the star texture.
-     - the table of `depthToTop` (`depthTable`, see [The air](#the-air)).
      - `msData` (`buildMultiScatter(haze)`): the multiple-scattering table
        (see [The air](#the-air)), for the haze given, the longest (some
        0.5 s; 0.2 to 0.3 s until the gathering had 8 azimuths and the
-       aerosol's views). It reads `odTable` (through `sunDepth`), so it starts when
-       that is done, and goes on beside the star and depth tables, while the
+       aerosol's views). It reads `depths` (through `sunDepth`), so it starts when
+       that is done, and goes on beside the star table, while the
        GPU compiles the programs and draws the textures; the first frame
        waits for it.
      - The slices of all these are paced by timers (`soon`), not by frames:
@@ -699,14 +697,45 @@ clouds, or without a light, nothing is sampled.
 
 - One filtered read of the depth table (512 by 128, `DEPTH_MU` by
   `DEPTH_R`; in `uMS`, after the multiple scattering: one texture less for
-  Direct3D 11's 16), made at start in `makeSky` by a 16-step midpoint sum. Its axes follow Bruneton (2017): the distance to the top, between
-  its least and its most at that height, and the distance to the horizon
-  (`rho / H_TOP`). The table is RGBA32F where the GPU can filter full floats
+  Direct3D 11's 16), made at start by `buildDepths`. Its axes follow
+  Bruneton (2017): the distance to the top, between its least and its most
+  at that height, and the distance to the horizon (`rho / H_TOP`). The
+  table is RGBA32F where the GPU can filter full floats
   (`OES_texture_float_linear`), else RGBA16F.
+- The JS reads the same table, the same way (`sunDepth`: the sun's light
+  in the table of multiple scattering and in the exposure). Until issue
+  #176 it had a table of its own (48 heights, 96 cosines from -0.2, even in
+  the cosine): near the horizon one column was 0.7 degrees, and what the
+  sun's beam keeps came out 0.78 to 0.96 of the true share with the sun 0
+  to 2 degrees up from the ground, and far less from high up, where a
+  column moved the ray's lowest point by 14 km.
+- The sum (`depthsToTop`) is split where the ray crosses fixed heights
+  (`SHELLS`: 19 shells, 0.3 km apart where the haze of the lowest
+  kilometres ends, and with the corners of the ozone's layer among them),
+  and each piece, between two crossings, is summed with three
+  Gauss-Legendre points along the ray. A ray that looks down passes its
+  lowest point first: twice the pieces from there to its own height, then
+  those above. Within a shell the densities are smooth, and the sum is
+  within 0.1 % of a sum of 40 000 steps.
+  - Until issue #176 it was 16 even steps from the point to the top. From
+    the ground towards a sun 5 degrees up a step is 44 km long, and the
+    first one's middle lies 2 km up, above the haze: the aerosol's depth
+    came out 0.25 of the true one straight up and 0.58 at 5 degrees, and
+    the sun's beam 1.1 to 1.8 times too bright (blue) from the ground with
+    the sun 5 to 90 degrees up, 0.65 to 0.75 at 2 degrees, where a step's
+    middle happened to fall into the haze. At haze 4: 9 times at 5 degrees.
+    From 3 km up it was right within 2 %.
+  - The densities are read from a list by height (`densityRows`, 64 to a
+    km, straight between) instead of an exp for each layer at each point:
+    the table takes 60 ms (node), where the 16 steps took 120 ms.
+  - Read between its nodes, the table gives what the beam keeps within
+    1.1 % (2.4 % at haze 4) wherever a hundredth of the beam is left
+    (`tools/test/air.test.mjs`). The rest is at the top of the haze near
+    the horizon, where a row is 0.2 km.
 - The table repeats the density profile. The profile is written out twice:
   `densities()` in `fs`, and in the JS (`boundaryLayer`, `mieUp` and
-  `mieDensity` for the aerosol, used by `buildDepths`, `buildMultiScatter`
-  and this table in `makeSky`).
+  `mieDensity` for the aerosol, used by `densityRows` and
+  `buildMultiScatter`).
   Change both.
 
 **Multiple scattering** (`buildMultiScatter`, after Hillaire, 2020): for
@@ -5727,7 +5756,7 @@ later if the page starts without cirrus: when cirrus is first shown):
 
 | Texture | Unit | Size and format | Made by | Holds |
 |---|---|---|---|---|
-| `uMS` | 0 | 512 x 344, RGBA32F, or RGBA16F without float filtering | JS: `buildMultiScatter` (y 0 to 215: 40 wide, and the aerosol's views from x 40 to 279, y 0 to 107), `makeSky` (y 216 to 343) | The air's tables in one texture (Direct3D 11 gives a program 16): multiple scattering, the sky's light on the clouds and the cirrus, its lean and shape, what the aerosol scatters of it by the view; then the depth to the top of the air (`depthToTop`) |
+| `uMS` | 0 | 512 x 344, RGBA32F, or RGBA16F without float filtering | JS: `buildMultiScatter` (y 0 to 215: 40 wide, and the aerosol's views from x 40 to 279, y 0 to 107), `buildDepths` (y 216 to 343) | The air's tables in one texture (Direct3D 11 gives a program 16): multiple scattering, the sky's light on the clouds and the cirrus, its lean and shape, what the aerosol scatters of it by the view; then the depth to the top of the air (`depthToTop`) |
 | `uStars` | 1 | 1024 x 128, RGBA32F, nearest | JS, `buildStars` | Star catalogue |
 | `uNoise` | 2 | 128^3, RGBA8, mipmapped, repeating | `noise` shader | R: Perlin-Worley; G, B, A: Worley at 4, 8 and 16 cells per tile (G and B rounded at their points), each with half and a quarter of that size on it. The cirrus's fibres read G, B and A in a plane (see [Cirrus](#cirrus)) |
 | `uHeads` | 22 | 128^3, RGBA8, mipmapped, repeating (9.6 MB with its mipmaps) | `noise` shader, each slice with the noise's | The heads of heaps (see [Low clouds](#low-clouds)): R, G, B, A: round heads on jittered lattices of 4, 8, 16 and 32 cells per tile (each point kept 0.15 of a cell off the cell's sides; a ball of a radius of 0.4 to 0.64 of a cell, a little flatter than wide; the eight cells round the nearest corner hold every ball that reaches a place). The height of the ball's surface, 0.5 at its rim; where two meet the higher wins |

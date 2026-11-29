@@ -16,12 +16,12 @@ export function loadPage(indexPath = PAGE) {
   const src = text.slice(a, b) + `
   return { RG, RT, HR, BETA_M, MIE_EXT, ALBEDO, BL, MIE_PHASE, MIE_G_UP, ANGSTROM, phaseR, cornetteShanks, phaseM, phaseUp,
     AERO_UP, boundaryLayer, mieUp, mieDensity, NW, WL, SOLAR, OZONE, CMF, BR, MA, BO, W, WY, buildDepths, sunDepth,
-    buildMultiScatter, msData, upData, msIndex, leanIndex, NMU, NH, MS_MU_MIN, odTable,
+    buildMultiScatter, msData, upData, msIndex, leanIndex, NMU, NH, MS_MU_MIN,
     msFall: typeof msFall === 'undefined' ? null : msFall, shapeIndex: typeof shapeIndex === 'undefined' ? null : shapeIndex,
     SHAPE_W: typeof SHAPE_W === 'undefined' ? null : SHAPE_W,
     hazeData: typeof hazeData === 'undefined' ? null : hazeData, hazeIndex: typeof hazeIndex === 'undefined' ? null : hazeIndex,
     HZ_NA: typeof HZ_NA === 'undefined' ? 0 : HZ_NA, HZ_NE: typeof HZ_NE === 'undefined' ? 0 : HZ_NE,
-    depthTable: typeof depthTable === 'undefined' ? null : depthTable, depths: typeof depths === 'undefined' ? null : depths,
+    depths: typeof depths === 'undefined' ? null : depths,
     depthsToTop: typeof depthsToTop === 'undefined' ? null : depthsToTop };`;
   return new Function(src)();
 }

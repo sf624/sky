@@ -58,6 +58,47 @@ test('the table of multiple scattering, read between its columns, is that of a t
   assert.ok(worst > 1 / 1.2 && worst < 1.2, `page / fine ${worst.toFixed(3)} with the sun at ${at} degrees`);
 });
 
+test('the table of the depths to the top of the air, read between its nodes, is a fine sum along the ray', () => {
+  // Until issue #176 the table was 16 even steps: from the ground the aerosol's depth was 0.25 of the true one
+  // straight up and 0.58 towards a sun 5 degrees up, and what the sun's beam keeps (455 nm) 1.76 times too much there
+  // (0.65 times at 2 degrees; at haze 4, 9 times and 0.17). The JS read a second table (48 heights, 96 cosines):
+  // 0.78 to 0.96 with the sun 0 to 2 degrees up. Now both read this one: within 1.1 % (2.4 % at haze 4) where a
+  // hundredth of the beam is left.
+  const P = loadPage();
+  for (const _ of P.buildDepths());
+  const dens = h => [Math.exp(-h / P.HR), P.mieDensity(h), Math.max(0, 1 - Math.abs(h - 25) / 15)];
+  const fine = (r, mu, n = 20000) => {
+    const b = r * mu, dt = (-b + Math.sqrt(Math.max(0, b * b - r * r + P.RT * P.RT))) / n, sum = [0, 0, 0];
+    for (let s = 0; s < n; s++) {
+      const u = (s + 0.5) * dt;
+      dens(Math.max(0, Math.sqrt(r * r + u * u + 2 * r * mu * u) - P.RG)).forEach((v, k) => { sum[k] += v * dt; });
+    }
+    return sum;
+  };
+  const kept = (d, haze, w) => Math.exp(-(P.BR[w] * d[0] + P.BETA_M * P.MIE_EXT * haze * P.MA[w] * d[1] + P.BO[w] * d[2]));
+  const read = [0, 0, 0], sum = [0, 0, 0];
+  let worst = 1, at = '', n = 0;
+  for (const h of [0, 0.02, 0.05, 0.3, 0.7, 1, 1.5, 1.9, 2.4, 3, 5, 11, 30, 60]) {
+    const r = P.RG + h, horizon = -Math.asin(Math.sqrt(1 - (P.RG / r) ** 2)) * 180 / Math.PI;
+    for (const e of [0.02, 0.3, 0.7, 1.2, 2, 3.3, 5, 7, 10, 20, 30, 60, 90]) for (const sun of e < 10 && horizon < -0.1 ? [e, horizon + e] : [e]) {
+      const mu = Math.sin(sun * Math.PI / 180), f = fine(r, mu);
+      assert.ok(P.sunDepth(r, mu, read), `the sun ${sun} degrees up at ${h} km is hidden`);
+      P.depthsToTop(r, mu, sum);
+      for (let k = 0; k < 3; k++) assert.ok(Math.abs(sum[k] - f[k]) < 2e-3 * f[k] + 1e-4, `the sum ${sum[k]} against ${f[k]} (species ${k}) at ${h} km, sun ${sun.toFixed(2)}`);
+      for (const haze of [1, 4]) for (const w of [2, 5, 9]) {
+        const t = kept(f, haze, w), q = kept(read, haze, w) / t;
+        if (t < 0.01) continue;
+        n++;
+        if (Math.abs(Math.log(q)) > Math.abs(Math.log(worst))) { worst = q; at = `${h} km, sun ${sun.toFixed(2)}, haze ${haze}, ${P.WL[w]} nm`; }
+      }
+    }
+  }
+  assert.ok(n > 1000, `${n} beams compared`);
+  assert.ok(worst > 0.97 && worst < 1.03, `the beam from the table over the fine sum's ${worst.toFixed(3)} at ${at}`);
+  // The planet hides the sun under the horizon.
+  assert.equal(P.sunDepth(P.RG + 1, Math.sin(-2 * Math.PI / 180), read), false);
+});
+
 test('the reference closes: in air that absorbs nothing, under an even sky, every ray sees that sky', () => {
   // The sun's light over all its directions (4 pi times its mean) plus the unscattered way out is 1.
   const P = loadPage(), air = makeAir(P, { ozone: 0, mieExt: 1 }), S = makeSolver(air, { ground: 'lambert', albedo: 1 });

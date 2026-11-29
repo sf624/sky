@@ -2065,7 +2065,7 @@ vec3 density(float h) { return densities(h).xyz; }
 
 // The depths of depthToTop hang only on the height of p and the angle of d
 // to the vertical. They are read from a table, summed once in JS
-// (depthTable there): one filtered read instead of a march. Its axes, as
+// (buildDepths there): one filtered read instead of a march. Its axes, as
 // in Bruneton (2017): the distance to the top between its least and its
 // most at that height, and the distance to the horizon. They keep the
 // table smooth near the horizon.
@@ -9447,50 +9447,10 @@ const SkySound = (() => {
   const rodNorm = ROD.reduce((a, r, i) => a + r * SOLAR[i], 0);
   const WS = ROD.map((r, i) => r * SOLAR[i] / rodNorm);
 
-  // Optical depth from a point to the top of the atmosphere, towards the sun:
-  // a table over altitude and the cosine of the sun's zenith angle.
-  const TH = 48, TM = 96, TMU_MIN = -0.2;
-  const odTable = new Float32Array(TH * TM * 3);
-  // The tables made at start are jobs: generators that yield every little
-  // while, so that the loading (see Loading) can spread them over frames
-  // (`slices`); so is the table of multiple scattering made again later
-  // (see hazeJob).
-  function* buildDepths() {
-    const STEPS = 64;
-    for (let j = 0; j < TH; j++) {
-      const r = RG + (RT - RG) * (j / (TH - 1)) ** 2;
-      for (let i = 0; i < TM; i++) {
-        const mu = TMU_MIN + (1 - TMU_MIN) * i / (TM - 1), sx = Math.sqrt(1 - mu * mu);
-        const b = r * mu, dt = (-b + Math.sqrt(Math.max(0, b * b - r * r + RT * RT))) / STEPS;
-        let a = 0, m = 0, o = 0;
-        for (let s = 0; s < STEPS; s++) {
-          const t = (s + 0.5) * dt;
-          const h = Math.max(0, Math.hypot(sx * t, r + mu * t) - RG);
-          a += Math.exp(-h / HR) * dt;
-          m += mieDensity(h) * dt;
-          o += Math.max(0, 1 - Math.abs(h - 25) / 15) * dt;
-        }
-        odTable.set([a, m, o], (j * TM + i) * 3);
-      }
-      yield;
-    }
-  }
-  // Writes the depths into out; returns false when the planet hides the sun.
-  function sunDepth(r, mu, out) {
-    if (mu < 0 && r * r * (1 - mu * mu) < RG * RG) return false;
-    const y = Math.sqrt(Math.min(1, Math.max(0, (r - RG) / (RT - RG)))) * (TH - 1);
-    const x = Math.min(1, Math.max(0, (mu - TMU_MIN) / (1 - TMU_MIN))) * (TM - 1);
-    const y0 = Math.min(Math.floor(y), TH - 2), x0 = Math.min(Math.floor(x), TM - 2);
-    const fy = y - y0, fx = x - x0, a = (y0 * TM + x0) * 3, b = a + TM * 3;
-    for (let c = 0; c < 3; c++) {
-      out[c] = (odTable[a + c] * (1 - fx) + odTable[a + 3 + c] * fx) * (1 - fy)
-             + (odTable[b + c] * (1 - fx) + odTable[b + 3 + c] * fx) * fy;
-    }
-    return true;
-  }
-
-  // The same depths for the shader (depthToTop there, which gives the table's
-  // axes): a finer table, for the picture itself.
+  // Optical depths (of the air, the aerosol and the ozone) from a point to
+  // the top of the atmosphere: one table, for the JS (`sunDepth`: the sun's
+  // light in the table of multiple scattering and in the exposure) and for
+  // the shader (depthToTop there, which says why these axes).
   // An even sum along the ray is no good here: the aerosol of the lowest
   // kilometres ends within 0.3 km, and from the ground towards a sun 5
   // degrees up 16 even steps are 44 km long, the first one's middle already
@@ -9541,19 +9501,39 @@ const SkySound = (() => {
     if (mu < 0 && b2 < r * r) addDepths(b2, Math.max(Math.sqrt(b2), RG), r, 2, out);
     return out;
   }
-  const DEPTH_MU = 512, DEPTH_R = 128;   // as in the shader
+  const DEPTH_MU = 512, DEPTH_R = 128, H_TOP = Math.sqrt(RT * RT - RG * RG);   // as in the shader
   const depths = new Float32Array(DEPTH_MU * DEPTH_R * 4);
-  function* depthTable() {
-    const H = Math.sqrt(RT * RT - RG * RG), d = [0, 0, 0];
+  // The tables made at start are jobs: generators that yield every little
+  // while, so that the loading (see Loading) can spread them over frames
+  // (`slices`); so is the table of multiple scattering made again later
+  // (see hazeJob).
+  function* buildDepths() {
+    const d = [0, 0, 0];
     for (let j = 0; j < DEPTH_R; j++) {
-      const rho = H * j / (DEPTH_R - 1), r = Math.sqrt(rho * rho + RG * RG);
+      const rho = H_TOP * j / (DEPTH_R - 1), r = Math.sqrt(rho * rho + RG * RG);
       for (let i = 0; i < DEPTH_MU; i++) {
-        const t = (RT - r) + (rho + H - (RT - r)) * i / (DEPTH_MU - 1);
-        depthsToTop(r, t > 0 ? Math.max(-1, Math.min(1, (H * H - rho * rho - t * t) / (2 * r * t))) : 1, d);
+        const t = (RT - r) + (rho + H_TOP - (RT - r)) * i / (DEPTH_MU - 1);
+        depthsToTop(r, t > 0 ? Math.max(-1, Math.min(1, (H_TOP * H_TOP - rho * rho - t * t) / (2 * r * t))) : 1, d);
         depths.set(d, (j * DEPTH_MU + i) * 4);
       }
       yield;
     }
+  }
+  // Writes the depths into out, read as the shader reads them; returns false
+  // when the planet hides the sun.
+  function sunDepth(r, mu, out) {
+    if (mu < 0 && r * r * (1 - mu * mu) < RG * RG) return false;
+    const rho = Math.sqrt(Math.max(0, r * r - RG * RG)), lo = RT - r, b = r * mu;
+    const t = Math.sqrt(Math.max(0, b * b + H_TOP * H_TOP - rho * rho)) - b;
+    const x = Math.min(1, Math.max(0, (t - lo) / (rho + H_TOP - lo))) * (DEPTH_MU - 1);
+    const y = Math.min(1, rho / H_TOP) * (DEPTH_R - 1);
+    const x0 = Math.min(Math.floor(x), DEPTH_MU - 2), y0 = Math.min(Math.floor(y), DEPTH_R - 2);
+    const fx = x - x0, fy = y - y0, p = (y0 * DEPTH_MU + x0) * 4, q = p + DEPTH_MU * 4;
+    for (let c = 0; c < 3; c++) {
+      out[c] = (depths[p + c] * (1 - fx) + depths[p + 4 + c] * fx) * (1 - fy)
+             + (depths[q + c] * (1 - fx) + depths[q + 4 + c] * fx) * fy;
+    }
+    return true;
   }
 
   // Multiple scattering, after Hillaire (2020): light scattered twice is
@@ -11624,8 +11604,8 @@ const SkySound = (() => {
       for (const more = batcher(parts, report); more();) await nextFrame();
     };
 
-    // Meanwhile the tables of the CPU, in slices. The table of depthToTop
-    // (`depthTable`) goes into the air's tables on unit 0 below.
+    // Meanwhile the tables of the CPU, in slices. The table of the depths
+    // (`depths`) goes into the air's tables on unit 0 below too.
     done(0.05);
     const forHaze = state.haze;
     // The slices are paced by timers (`soon`), not by frames: a frame comes
@@ -11638,7 +11618,7 @@ const SkySound = (() => {
     // first frame waits for it. Run after the others, in slices a frame, it
     // held the first picture back by 0.4 s.
     const scattered = slices([buildMultiScatter(forHaze)], () => {}, soon);
-    await slices([buildStars(), depthTable()], share => done(0.13 + 0.17 * share), soon);
+    await slices([buildStars()], share => done(0.13 + 0.17 * share), soon);
     mark('tables built');
 
     // The triangle that covers the view, for every program.
