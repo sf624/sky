@@ -189,8 +189,9 @@ The JS then runs once, at load, and does little:
      its first draw, which can take a second: that happens now. ANGLE on
      Direct3D 11 (Chrome and Edge on Windows) compiles a program at link
      for one target, and again at its first draw into two or more, while
-     the GPU process waits: the scene, the cirrus's pass and the ice
-     program draw into one target each (and the depth), and the air's
+     the GPU process waits: the scene and the cirrus's pass draw into one
+     target each (and the depth), the ice program into one target a draw,
+     and the air's
      table's program, which draws into several (`LUT_MRT`), is drawn once
      into a pixel of as many as soon as it is linked (`warm`), while the others still
      compile. Once a
@@ -3863,7 +3864,11 @@ softer. Both decks
 read the same textures, each in its own frame. They are built during the
 loading, in batches, if the page starts with cirrus; else when cirrus is
 first shown (`buildIce`, called by `render`, all at once), so that a sky
-without cirrus never pays for them. Its loops run to bounds the compiler
+without cirrus never pays for them. That one frame sends the GPU about
+twice the ice's work of before #147, as the age has a pass of its own.
+The browser stands still then: on Direct3D 11 15.3 to 17.9 s, against
+20.5 to 22.8 s before #147 (3 runs each, a busy machine). Most of it is
+the link of the ice program and the cirrus's pass, waited for. Its loops run to bounds the compiler
 cannot know (`ICE_N`), and `iceSystems` and `iceStrands` are called once
 each (the three kinds of systems in one loop): unrolled and copied (round
 16), the program took the driver some 0.9 s longer to finish, which the
