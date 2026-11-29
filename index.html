@@ -9089,7 +9089,7 @@ const SkySound = (() => {
     let vol = v === undefined ? 0.5 : Math.min(1, Math.max(0, +v));
     select.value = kind;
     volume.value = vol;
-    let ctx = null, eng = null, timer = 0, gen = 0;
+    let ctx = null, eng = null, timer = 0, gen = 0, slept = 0, gestured = false;
     // The sound plays only while it is chosen and its picture is seen: not
     // in a hidden page, nor while the loading state covers the picture.
     const wanted = () => kind !== 'off' && !document.hidden && !covered;
@@ -9103,7 +9103,8 @@ const SkySound = (() => {
     function wake() {
       if (!wanted()) return;
       // Without a gesture yet, a new context would only be refused (and warn).
-      if (navigator.userActivation && !navigator.userActivation.hasBeenActive) return;
+      // (Where the browser does not tell, a gesture seen by the page counts.)
+      if (navigator.userActivation ? !navigator.userActivation.hasBeenActive : !gestured) return;
       const my = ++gen;
       if (!ctx) {
         try { ctx = new AC({ latencyHint: 'playback' }); } catch (err) { return; }
@@ -9113,7 +9114,12 @@ const SkySound = (() => {
         ctx.onstatechange = show;
       }
       ctx.resume().then(() => {
-        if (my !== gen) return;
+        // (Overtaken: by another wake, or by a sleep. A resume that ends
+        // after that sleep's suspend is suspended again.)
+        if (my !== gen) {
+          if (slept === gen && !wanted()) ctx.suspend();
+          return;
+        }
         const t = ctx.currentTime;
         // (The flight now: the noise goes on where it stopped, and only the
         // air glides to the altitude and the speed of the moment.)
@@ -9136,12 +9142,16 @@ const SkySound = (() => {
       if (off) eng.play('off', t); else eng.hush(true, t);
       setTimeout(() => {
         if (my !== gen) return;
+        slept = my;
         clearInterval(timer);
         ctx.suspend();
       }, off ? 1300 : 600);
     }
     for (const type of ['pointerdown', 'pointerup', 'keydown', 'click']) {
-      window.addEventListener(type, () => { if (!ctx || ctx.state !== 'running') wake(); }, { capture: true, passive: true });
+      window.addEventListener(type, () => {
+        gestured = true;
+        if (!ctx || ctx.state !== 'running') wake();
+      }, { capture: true, passive: true });
     }
     document.addEventListener('visibilitychange', () => { if (document.hidden) sleep(false); else wake(); show(); });
     select.addEventListener('change', () => {
@@ -14560,9 +14570,18 @@ const SkySound = (() => {
   });
   // The picture shown (true), or covered by the loading state: the hero's
   // class, and the sound, which is silent while the picture is not seen.
+  // Covered, the sound fades out at once. Shown, it comes back in a task of
+  // its own, after the frame and the tasks that frame asked for (the scene's
+  // compile ahead): its first start builds the noise (tens of ms), which
+  // must not count in the first picture's time, and an error of the sound
+  // must never reach the drawing (a level lower for it).
+  const toSound = on => {
+    try { sound.cover(on); } catch (err) { console.error(err); }
+  };
   const showPicture = on => {
     hero.classList.toggle('shown', on);
-    sound.cover(!on);
+    if (!on) toSound(true);
+    else setTimeout(() => setTimeout(() => { if (hero.classList.contains('shown')) toSound(false); }, 0), 0);
   };
   alt.addEventListener('input', sound.follow);
   speed.addEventListener('input', sound.follow);
@@ -15108,9 +15127,9 @@ const SkySound = (() => {
           parts: stats && stats.parts,
           marks: stats && (stats.marks = []),
           shown: () => {
-            showPicture(true);
             shownAt = performance.now();
             if (stats && stats.first === null) stats.first = shownAt;
+            showPicture(true);
             const at = level;
             setTimeout(() => {
               try { if (level === at && render) localStorage.removeItem('sky.qualityTrying'); } catch (err) {}
