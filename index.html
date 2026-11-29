@@ -2152,8 +2152,8 @@ uniform sampler3D uTower;
 // Layer 1: the weather map (see cloudLayer), read with `weather`. R: the amount of low cloud, G: its depth, B: gusts
 // on the sea (and the level of the bases), A: where the air rises (towers). Its texels are 250 m; the layer holds
 // each as four of its own (125 m), so the weather map and its mipmaps are the layer's levels from 1 on.
-// Layers 0 and 2: the map of the heaps (see heapMap in the noise shader, and cloudShape): its fields, read with
-// `heapField`, and the numbers of the place's cloud.
+// Layers 0 and 2: the map of the heaps (see heapMap in the noise shader, and cloudShape): its fields, and the
+// numbers of the place's cloud.
 uniform highp sampler2DArray uWeather;
 vec4 weather(vec2 uv, float lod) {
   return textureLod(uWeather, vec3(uv, 1.0), lod + 1.0);
@@ -3087,24 +3087,6 @@ vec2 headsKm2(vec4 h, vec4 km, inout float gate) {
   vec4 e = headsEach(h, km, gate);
   return vec2(e.r + e.g, e.b + e.a);
 }
-// The fields of the map of the heaps (layer 0 of uWeather: the way in from the rim, the top, its large billows, its
-// slope) at x, km, at a level of the map. At its finest level the map is read through a cubic B-spline (four reads
-// between its texels, weighted: the sixteen texels about the place), elsewhere plainly. (Read plainly near the eye, a
-// cloud was a polyhedron: its top's slope turns by 15 to 40 degrees from one texel of 125 m to the next, the flank's
-// as much, and the sun drew the map's grid on a cloud seen from close above, as thin ruled lines. The spline smooths
-// over half a texel more than the plain read: a small cloud's rim stands some 10 m further in.)
-const float HEAP_TEXELS = 2048.0;    // the map's texels a side (HEAPS in the JS)
-vec4 heapField(vec2 x, float lev) {
-  vec2 uv = x / WEATHER_KM;
-  if (lev >= 0.5) return textureLod(uWeather, vec3(uv, 0.0), lev);
-  vec2 t = uv * HEAP_TEXELS - 0.5, i = floor(t), f = t - i, f2 = f * f, f3 = f2 * f;
-  vec2 w0 = (1.0 - f) * (1.0 - f) * (1.0 - f) / 6.0, w1 = (3.0 * f3 - 6.0 * f2 + 4.0) / 6.0, w3 = f3 / 6.0, w2 = 1.0 - w0 - w1 - w3;
-  vec2 g0 = w0 + w1, g1 = w2 + w3, h0 = (i - 0.5 + w1 / g0) / HEAP_TEXELS, h1 = (i + 1.5 + w3 / g1) / HEAP_TEXELS;
-  vec4 smooth4 = g0.y * (g0.x * textureLod(uWeather, vec3(h0.x, h0.y, 0.0), 0.0) + g1.x * textureLod(uWeather, vec3(h1.x, h0.y, 0.0), 0.0))
-               + g1.y * (g0.x * textureLod(uWeather, vec3(h0.x, h1.y, 0.0), 0.0) + g1.x * textureLod(uWeather, vec3(h1.x, h1.y, 0.0), 0.0));
-  if (lev <= 0.0) return smooth4;
-  return mix(smooth4, textureLod(uWeather, vec3(uv, 0.0), lev), lev / 0.5);
-}
 float cloudShape(vec3 p, float lod, bool fine, out float y, out vec4 q, out float body, out float lump, out float base) {
 #ifdef TOPS_MAP
   float h = topsH;
@@ -3344,7 +3326,7 @@ float cloudShape(vec3 p, float lod, bool fine, out float y, out vec4 q, out floa
     // stride's own size: read at 350 m texels there, every read missed the GPU's cache, and the frame level inside
     // the cirrus at 12.5 km took a tenth longer on Direct3D 11.)
     float lev = clamp(lod - 1.0, 0.0, HEAP_LOD) + 2.5 * smoothstep(1.5, 2.5, lod) + max(lod - 2.5, 0.0);
-    vec4 hs = heapField(xs, lev), hc = textureLod(uWeather, vec3(xs / WEATHER_KM, 2.0), lev);
+    vec4 hs = textureLod(uWeather, vec3(xs / WEATHER_KM, 0.0), lev), hc = textureLod(uWeather, vec3(xs / WEATHER_KM, 2.0), lev);
     // (At a coarse level of the map the small clouds melt into its mean, and the cover falls, by a third at 1 km
     // texels: HEAP_COARSE km added back there keeps the cover, as measured on a copy of the map: 27 m with every
     // cloud at its full size, 64 m with the clouds at 0.7 of it. Added here, to P: as a term of e with the clouds'

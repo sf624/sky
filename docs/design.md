@@ -1456,8 +1456,7 @@ seen from far above.)
   [Textures made at start](#textures-made-at-start)) says where each heap
   is, how large, and what its top is like: 2048 texels over the weather
   map's 256 km (125 m a texel), unique over it, so no pattern of heaps
-  comes back before the weather does. Layer 0 holds the fields, which the
-  march reads through a cubic B-spline near the eye (below):
+  comes back before the weather does. Layer 0 holds the fields:
   - `P`, km: outside every cloud, minus the distance to the nearest rim
     (no farther than `HEAP_FAR` = 0.9 km); inside one, `(R^2 - d^2) / 2R`
     of its disc: as steep as the distance at the rim, round at the middle.
@@ -1582,12 +1581,6 @@ seen from far above.)
   from below: a near sphere beside a flat slab, a round grey disc
   overhead.) The map of the tops takes the most that the top's field is
   within the heads' reach (layer 2), not the tallest billow everywhere.
-- **Read near the eye**, at the map's finest level, the fields of layer 0
-  go through a cubic B-spline (`heapField`: four reads between the texels,
-  weighted, for the sixteen texels about the place); blended into the
-  plain read up to level 0.5. Read plainly, a cloud was a polyhedron of
-  125 m facets. The spline smooths over half a texel more than the plain
-  read: a small cloud's rim stands some 10 m further in.
 - **Heads** (`uHeads`, see [Textures made at start](#textures-made-at-start)):
   round heads on jittered lattices, the height of a ball's surface, meeting
   in sharp creases. Read three times: heads of 2 km, 1 km, 500 m and 250 m
