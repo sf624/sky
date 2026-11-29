@@ -1745,7 +1745,7 @@ precision highp int;
 #define Q_PASS 1.0        // the passes before the scene (the low clouds', the cirrus's) draw a pixel for Q_PASS by Q_PASS of the frame's
 #endif
 #ifndef Q_FRAME
-#define Q_FRAME 1.0       // the frame's width over the picture's (a level's `frame`): the detail is read for the picture's pixels
+#define Q_FRAME 1.0       // the frame's width over the drawn size's (a level's `frame` times its `over`): the detail is read for the drawn size's pixels
 #endif
 #ifndef Q_CI_PASS
 #define Q_CI_PASS Q_PASS  // the cirrus's pass alone: a pixel for Q_CI_PASS by Q_CI_PASS of the frame's
@@ -8191,6 +8191,46 @@ void main() {
 #endif
 </script>
 
+<script id="cubic" type="x-shader/x-fragment">
+// A Catmull-Rom read, for the shaders that ask for it (the line "// @cubic"
+// in "mean" and "show" becomes these lines).
+// tex read at p (in its texels: texel k's middle at k + 0.5), in nine
+// bilinear reads (Jimenez, 2016), the reads kept within the first `edge`
+// texels (the part drawn); tsize: the texture's size.
+// The weights and reads follow MJP's Tex2DCatmullRom.hlsl gist (MIT): see THIRD_PARTY_NOTICES.md.
+vec4 catmullRom(sampler2D tex, vec2 p, vec2 edge, vec2 tsize) {
+  vec2 i = floor(p - 0.5), f = p - 0.5 - i;
+  vec2 w0 = f * (-0.5 + f * (1.0 - 0.5 * f));
+  vec2 w1 = 1.0 + f * f * (-2.5 + 1.5 * f);
+  vec2 w2 = f * (0.5 + f * (2.0 - 1.5 * f));
+  vec2 w3 = f * f * (-0.5 + 0.5 * f);
+  vec2 w12 = w1 + w2;
+  vec2 c0 = clamp(i - 0.5, vec2(0.5), edge - 0.5) / tsize;
+  vec2 c12 = clamp(i + 0.5 + w2 / w12, vec2(0.5), edge - 0.5) / tsize;
+  vec2 c3 = clamp(i + 2.5, vec2(0.5), edge - 0.5) / tsize;
+  return (textureLod(tex, vec2(c0.x, c0.y), 0.0) * w0.x
+        + textureLod(tex, vec2(c12.x, c0.y), 0.0) * w12.x
+        + textureLod(tex, vec2(c3.x, c0.y), 0.0) * w3.x) * w0.y
+       + (textureLod(tex, vec2(c0.x, c12.y), 0.0) * w0.x
+        + textureLod(tex, vec2(c12.x, c12.y), 0.0) * w12.x
+        + textureLod(tex, vec2(c3.x, c12.y), 0.0) * w3.x) * w12.y
+       + (textureLod(tex, vec2(c0.x, c3.y), 0.0) * w0.x
+        + textureLod(tex, vec2(c12.x, c3.y), 0.0) * w12.x
+        + textureLod(tex, vec2(c3.x, c3.y), 0.0) * w3.x) * w3.y;
+}
+
+// The least and the most of tex's four texels round p (as for catmullRom),
+// within the first `edge`: a cubic read held within them neither rings nor
+// overshoots at an edge.
+void around(sampler2D tex, vec2 p, vec2 edge, out vec4 lo, out vec4 hi) {
+  ivec2 i = ivec2(floor(p - 0.5)), e = ivec2(edge) - 1;
+  vec4 a = texelFetch(tex, clamp(i, ivec2(0), e), 0), b = texelFetch(tex, clamp(i + ivec2(1, 0), ivec2(0), e), 0);
+  vec4 c = texelFetch(tex, clamp(i + ivec2(0, 1), ivec2(0), e), 0), d = texelFetch(tex, clamp(i + 1, ivec2(0), e), 0);
+  lo = min(min(a, b), min(c, d));
+  hi = max(max(a, b), max(c, d));
+}
+</script>
+
 <script id="mean" type="x-shader/x-fragment">
 #version 300 es
 precision highp float;
@@ -8246,6 +8286,8 @@ float nearness(float code) {
   return code > 0.995 ? 0.0 : exp2((0.5 - code) * 20.0);
 }
 
+// @cubic
+
 #ifdef KEYS
 // Keys' six-point cubic convolution kernel (R. G. Keys, "Cubic convolution
 // interpolation for digital image processing", 1981): it passes a cubic
@@ -8291,7 +8333,19 @@ void main() {
   // rays fell, all pixels alike: all of a frame's rays fall at the same place
   // in their pixels, and weighed by it, the picture's pixels took turns
   // following the noisy frames, in a fine grid that showed in flight.
-  vec4 filtered = textureLod(uFrame, clamp(fp - uJitter, vec2(0.5), fsize - 0.5) / tsize, 0.0);
+  vec2 rays = clamp(fp - uJitter, vec2(0.5), fsize - 0.5);
+#ifdef KEYS
+  // (KEYS: the frame read through Catmull-Rom instead, held within its four
+  // texels round. At max the picture is twice as fine as the frame (its
+  // `over`), and this read is how a frame in flight reaches it: through
+  // the GPU's filter, the detail 2 to 3.5 pixels across lost a third of
+  // its contrast more.)
+  vec4 filtered = catmullRom(uFrame, rays, fsize, tsize), frameLo, frameHi;
+  around(uFrame, rays, fsize, frameLo, frameHi);
+  filtered = clamp(filtered, frameLo, frameHi);
+#else
+  vec4 filtered = textureLod(uFrame, rays / tsize, 0.0);
+#endif
   if (uTrust < 62.5) {
     col = filtered;
     weight = 0.5;
@@ -8328,10 +8382,8 @@ void main() {
   // first frame, a pixel that comes into view), this frame is the picture.
   float n = 0.0, codeNow = code;
   if (uTrust > 0.0 && st == clamp(st, 0.0, 1.0)) {
-    // Read the picture so far through a Catmull-Rom filter (nine bilinear
-    // reads: Jimenez, 2016): a bilinear read, frame after frame, would
-    // blur it.
-    // The weights and reads follow MJP's Tex2DCatmullRom.hlsl gist (MIT): see THIRD_PARTY_NOTICES.md.
+    // Read the picture so far through a Catmull-Rom filter (catmullRom): a
+    // bilinear read, frame after frame, would blur it.
     vec2 size = vec2(textureSize(uPast, 0));
     vec2 pos = st * size - 0.5;
     vec2 i = floor(pos), f = pos - i;
@@ -8362,21 +8414,7 @@ void main() {
       was += row * wy[b];
     }
 #else
-    vec2 w0 = f * (-0.5 + f * (1.0 - 0.5 * f));
-    vec2 w1 = 1.0 + f * f * (-2.5 + 1.5 * f);
-    vec2 w2 = f * (0.5 + f * (2.0 - 1.5 * f));
-    vec2 w3 = f * f * (-0.5 + 0.5 * f);
-    vec2 w12 = w1 + w2;
-    vec2 c0 = (i - 0.5) / size, c12 = (i + 0.5 + w2 / w12) / size, c3 = (i + 2.5) / size;
-    vec4 was = (textureLod(uPast, vec2(c0.x, c0.y), 0.0) * w0.x
-              + textureLod(uPast, vec2(c12.x, c0.y), 0.0) * w12.x
-              + textureLod(uPast, vec2(c3.x, c0.y), 0.0) * w3.x) * w0.y
-             + (textureLod(uPast, vec2(c0.x, c12.y), 0.0) * w0.x
-              + textureLod(uPast, vec2(c12.x, c12.y), 0.0) * w12.x
-              + textureLod(uPast, vec2(c3.x, c12.y), 0.0) * w3.x) * w12.y
-             + (textureLod(uPast, vec2(c0.x, c3.y), 0.0) * w0.x
-              + textureLod(uPast, vec2(c12.x, c3.y), 0.0) * w12.x
-              + textureLod(uPast, vec2(c3.x, c3.y), 0.0) * w3.x) * w3.y;
+    vec4 was = catmullRom(uPast, st * size, size, size);
 #endif
     // The filter overshoots at edges: stay within the four texels around.
     // They also tell how many frames the mean has, and how far away the
@@ -8480,7 +8518,9 @@ precision highp float;
 precision highp int;
 precision highp sampler2D;
 
-// Copies the picture of the aircraft's view to the canvas, which may be larger.
+// Copies the picture of the aircraft's view to the canvas, which may be
+// larger, or smaller (SHRINK: a level whose picture is finer than the
+// frame, its `over`).
 uniform sampler2D uPicture;
 uniform vec2 uSize;     // of the canvas
 uniform float uDither;  // 0 when the picture is rounded to 8 bits already
@@ -8493,8 +8533,19 @@ float hash(vec2 p) {
   return fract((p3.x + p3.y) * p3.z);
 }
 
+// @cubic
+
 void main() {
+#ifdef SHRINK
+  // Through Catmull-Rom, held within the four texels round: sharper than the
+  // GPU's filter, which at half the size is the mean of four texels.
+  vec2 size = vec2(textureSize(uPicture, 0)), p = gl_FragCoord.xy / uSize * size;
+  vec4 lo, hi;
+  around(uPicture, p, size, lo, hi);
+  vec3 col = clamp(catmullRom(uPicture, p, size, size), lo, hi).rgb;
+#else
   vec3 col = textureLod(uPicture, gl_FragCoord.xy / uSize, 0.0).rgb;
+#endif
   // Triangular dither of one 8-bit step removes the banding.
   float n = hash(gl_FragCoord.xy) + hash(gl_FragCoord.xy + 17.31) - 1.0;
   outColor = vec4(col + uDither * n / 255.0, 1.0);
@@ -8687,7 +8738,13 @@ void main() {
   vec3 colour = vec3(0.0);
   for (int k = 0; k < 16; k++) {
     vec2 at = (floor(gl_FragCoord.xy) + (vec2(k & 3, k >> 2) + 0.5) / 4.0) / uBlocks * size;
+#ifdef OVER
+    // (A picture OVER times as fine as the frame: the mean of the texels of
+    // the frame's pixel there, so that it is metered as the frame's pixels.)
+    vec4 t = textureLod(uPicture, (floor(at / OVER) + 0.5) * OVER / size, 0.0);
+#else
     vec4 t = texelFetch(uPicture, ivec2(at), 0);
+#endif
     sum += t.a;
     colour += sensed(t.rgb);
   }
@@ -9175,7 +9232,12 @@ const SkySound = (() => {
   // see docs/development.md), for the automatic choice. minScale: the
   // smallest drawing scale while the view moves (MIN_SCALE if not given;
   // 1: always the canvas's size). keys: the past is read through Keys'
-  // six-point cubic, sharper in flight (see "mean"). airLut: the air read
+  // six-point cubic, sharper in flight (see "mean"). over: the picture (the
+  // mean over frames) is this many times the drawn size per side (1 if not
+  // given), and the frame `frame` of it: at max the frame has the drawn
+  // size and the picture twice its width and height, so that the past,
+  // read again at every frame in flight, loses little of the frame's
+  // detail (see "mean"). airLut: the air read
   // from a table made ahead, of these directions round the eye (azimuth,
   // elevation) and distances along each (see Q_AIR_LUT in fs); none: the
   // scene marches the air in each pixel.
@@ -9186,7 +9248,7 @@ const SkySound = (() => {
       fs: { Q_NV: 12, Q_NSHADE: 5, Q_NFAR: 10, Q_MARCH: '3.0', Q_SHAFTS: 6, Q_SHADOW_TAPS: 4, Q_CI_STEPS: 6, Q_SKY_NS: 5, Q_MIRROR: 1, Q_GOLD: 1 } },
     high: { pixels: HERO_PIXELS.fhd, dpr: 2, frame: 1, keys: true, enlarge: true, airLut: [128, 128, 64], pass: 1, ice: 4096, rolls: 1024, shadow: 1024, column: 512, cost: 7,
       fs: { Q_MARCH: '1.2', Q_SHAFTS: 12, Q_SHADOW_TAPS: 6, Q_CI_STEPS: 10 } },
-    max: { pixels: Infinity, dpr: 2, frame: 1, minScale: 1, keys: true, enlarge: true, airLut: [128, 128, 64], pass: 1, ice: 4096, rolls: 1024, shadow: 1024, column: 512, cost: 7.3, fs: {} },
+    max: { pixels: Infinity, dpr: 2, frame: 0.5, over: 2, minScale: 1, keys: true, enlarge: true, airLut: [128, 128, 64], pass: 1, ice: 4096, rolls: 1024, shadow: 1024, column: 512, cost: 7.3, fs: {} },
   };
   const LEVELS = Object.keys(QUALITY);
   // The size in pixels the picture is drawn at, for a place of cw by ch CSS
@@ -9327,6 +9389,9 @@ const SkySound = (() => {
   const MIN_SCALE = 0.35;  // the smallest picture a slow GPU may draw, relative to the canvas
   // Frames slower than this many ms shrink the picture by sqrt(SCALE_AIM / ms).
   const SCALE_AIM = 30;
+  // Two measures in a row slower than this many ms shrink it; it grows by
+  // SCALE_GROW at a time while frames that much larger would stay under it.
+  const SCALE_SLOW = 40, SCALE_GROW = 1.12;
   // The exposure follows the picture (see exposureFor and the shader
   // "meter"). Levels are log2 of the luminance before exposure.
   const METER = [64, 36];        // blocks of the picture the meter reads
@@ -11322,8 +11387,9 @@ const SkySound = (() => {
     const fragment = (id, defs, mid) => {
       // (A last newline: the last line, an #endif, is a directive.)
       let fsrc = document.getElementById(id).textContent.trim() + '\n';
+      fsrc = fsrc.replace('// @cubic', document.getElementById('cubic').textContent.trim());
       if (id === 'fs') fsrc = midLines(fsrc, mid);
-      if (id === 'fs') defs = Object.entries({ ...Q.fs, ...(Q.pass > 1 ? { Q_PASS: Q.pass.toFixed(1) } : {}), ...(Q.ciPass > Q.pass ? { Q_CI_PASS: Q.ciPass.toFixed(1) } : {}), ...(Q.ciPass > 1 ? { Q_CI_JITTER: 1 } : {}), ...(Q.frame < 1 ? { Q_FRAME: Q.frame.toFixed(2) } : {}), ...(Q.airLut && fine ? { Q_AIR_LUT: 1, Q_LUT_AZ: Q.airLut[0], Q_LUT_EL: Q.airLut[1], Q_LUT_S: Q.airLut[2], Q_LUT_MRT: LUT_MRT } : {}), ...(mid && rollSize !== ROLLS ? { Q_ROLL_KM: (rollSize * ROLL_TEXEL).toFixed(1) } : {}) }).map(([k, v]) => `#define ${k} ${v}\n`).join('') + (defs || '');
+      if (id === 'fs') defs = Object.entries({ ...Q.fs, ...(Q.pass > 1 ? { Q_PASS: Q.pass.toFixed(1) } : {}), ...(Q.ciPass > Q.pass ? { Q_CI_PASS: Q.ciPass.toFixed(1) } : {}), ...(Q.ciPass > 1 ? { Q_CI_JITTER: 1 } : {}), ...(Q.frame * (Q.over || 1) < 1 ? { Q_FRAME: (Q.frame * (Q.over || 1)).toFixed(2) } : {}), ...(Q.airLut && fine ? { Q_AIR_LUT: 1, Q_LUT_AZ: Q.airLut[0], Q_LUT_EL: Q.airLut[1], Q_LUT_S: Q.airLut[2], Q_LUT_MRT: LUT_MRT } : {}), ...(mid && rollSize !== ROLLS ? { Q_ROLL_KM: (rollSize * ROLL_TEXEL).toFixed(1) } : {}) }).map(([k, v]) => `#define ${k} ${v}\n`).join('') + (defs || '');
       if (defs) fsrc = fsrc.replace('#version 300 es', '#version 300 es\n' + defs);
       return fsrc;
     };
@@ -11386,7 +11452,7 @@ const SkySound = (() => {
     const rollLink = () => ({ progs: canRoll() ? Object.fromEntries(ROLL_DRAWS.map(k => [k, link('rolls', '#define ROLL_' + k)])) : null, more: null });
     const iceProgram = state.cirrus > 0 ? link('ice') : null;
     const noiseProgram = link('noise'), wavesProgram = link('waves');
-    const mean = link('mean', [Q.frame < 1 ? '#define UPSCALE' : '', Q.keys ? '#define KEYS' : ''].filter(Boolean).join('\n')), show = link('show'), meter = link('meter');
+    const mean = link('mean', [Q.frame < 1 ? '#define UPSCALE' : '', Q.keys ? '#define KEYS' : ''].filter(Boolean).join('\n')), show = link('show', Q.over > 1 ? '#define SHRINK' : ''), meter = link('meter', Q.over > 1 ? `#define OVER ${Q.over.toFixed(1)}` : '');
     // fs again, as the map of the clouds' shadow (see cloudShadow).
     const shadowProg = link('fs', '#define SHADOW_MAP');
     // And as the map of the tops (see uTops), and as the sky's light on the
@@ -12213,11 +12279,16 @@ const SkySound = (() => {
     // Fits the canvas and the picture (drawSize) to their place on the
     // page. Returns 0 when it has no place, 2 when a size has changed, else 1.
     let drawSize = [0, 0];
+    const over = Q.over || 1, maxTexture = gl.getParameter(gl.MAX_TEXTURE_SIZE);
     const device = Q.enlarge && !NO_ENLARGE ? devicePixels(canvas) : null;
     const fit = () => {
       const cw = canvas.clientWidth, ch = canvas.clientHeight;
       if (!cw || !ch) return 0;
-      const d = drawnSize(cw, ch, Q), [w, h] = NO_ENLARGE ? d : shownSize(cw, ch, Q, d, device && device.size);
+      const drawn = drawnSize(cw, ch, Q), [w, h] = NO_ENLARGE ? drawn : shownSize(cw, ch, Q, drawn, device && device.size);
+      // (A picture finer than the drawn size, the level's `over`: as many
+      // pixels more per side, within the largest texture.)
+      const fits = Math.min(1, maxTexture / (over * Math.max(...drawn)));
+      const d = drawn.map(v => Math.max(1, Math.floor(v * fits)) * over);
       if (canvas.width === w && canvas.height === h && drawSize[0] === d[0] && drawSize[1] === d[1]) return 1;
       drawSize = d;
       if (canvas.width !== w || canvas.height !== h) {
@@ -13194,9 +13265,15 @@ const SkySound = (() => {
       clock = wall;
       if (!fixedScale && !pinnedScale && count >= 4 && span >= 400) {
         const ms = span / count;
-        slow = ms > 40 ? slow + 1 : 0;
+        slow = ms > SCALE_SLOW ? slow + 1 : 0;
+        // (It grows when its frames, larger by that much, would still not be
+        // slow: their pixels by its square, at most. Until issue #80 it grew
+        // only under 24 ms a frame, and frames of 24 to 40 ms, as at 30
+        // frames a second, kept a picture shrunk by a few slow ones small
+        // for good.)
+        const grow = Math.min(SCALE_GROW, 1 / scale);
         if (slow >= 2) scale = Math.max(Q.minScale || MIN_SCALE, scale * Math.sqrt(SCALE_AIM / ms));
-        else if (ms < 24) scale = Math.min(1, scale * 1.12);
+        else if (grow > 1 && ms * grow * grow < SCALE_SLOW) scale = Math.min(1, scale * grow);
         span = count = 0;
       }
       chained = flying || adapting || tinting || calm < settleFrames + RELIGHT || midWait;

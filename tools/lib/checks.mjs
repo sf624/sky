@@ -317,8 +317,9 @@ export const CHECKS = {
     expect(sizes.grown1 === sizes.settled && sizes.settled.startsWith(still.w + 'x'), 'the picture is full size soon after the stop');
     expect(diffPng(still, f('settled')).mean <= LIMITS.settled[ctx.renderer], `the settled picture is within ${LIMITS.settled[ctx.renderer]} of the still`);
 
-    // (2) Frames of 60 ms are too slow for 25 per second: the picture shrinks; frames of 16 ms let it grow back.
-    // So at high; at max the picture keeps the canvas's size whatever the frame time.
+    // (2) Frames of 60 ms are too slow for 25 per second: the picture shrinks; frames of 33 ms (30 a second) let it
+    // grow back. So at high; at max the picture keeps the canvas's size whatever the frame time. (Until issue #80
+    // frames of 24 to 40 ms kept it small: only frames of 16 ms grew it again.)
     const px = (s) => s.split('x').reduce((x, y) => x * y);
     for (const level of ['high', 'max']) {
       const q = await ctx.session.open(ctx.page, `${v}&speed=900&at=10,60&quality=${level}`, ctx.size);
@@ -328,9 +329,9 @@ export const CHECKS = {
         const a = (await q.draws()).sky.size;
         await q.step(16, 60);
         const b = (await q.draws()).sky.size;
-        await q.step(110, 16);
+        await q.step(110, 33);
         const c = (await q.draws()).sky.size;
-        lines.push(`${level}: frame time sets the size: ${a} at 16 ms, ${b} after slow frames, ${c} after fast ones again`);
+        lines.push(`${level}: frame time sets the size: ${a} at 16 ms, ${b} after slow frames, ${c} after frames of 33 ms`);
         if (level === 'max') expect(b === a && c === a, 'max keeps the canvas\'s size whatever the frame time');
         else expect(px(b) < px(a) && c === a, 'slow frames shrink the picture and fast ones restore it');
       } finally {
