@@ -9773,6 +9773,10 @@ const SkySound = (() => {
   let cellPhase = null;
   function* cellPhases() {
     const out = new Float32Array(NMU * NT * NP * 3);
+    // The aerosol's two phase functions over the angle, read between PH_FINE steps (a hundredth of a degree;
+    // the sharp lobe is a few degrees wide).
+    const PH_FINE = 16384, tM = new Float64Array(PH_FINE + 2), tU = new Float64Array(PH_FINE + 2);
+    for (let k = 0; k <= PH_FINE + 1; k++) { const mu = Math.cos(Math.PI * Math.min(k, PH_FINE) / PH_FINE); tM[k] = phaseM(mu); tU[k] = phaseUp(mu); }
     for (let i = 0; i < NMU; i++) {
       const mus = msMu(i), sx = Math.sqrt(1 - mus * mus);
       for (let a = 0; a < NT; a++) for (let b = 0; b < NP; b++) {
@@ -9783,7 +9787,8 @@ const SkySound = (() => {
           const dy = band(a) + (band(a + 1) - band(a)) * (p + 0.5) / cut, st = Math.sqrt(1 - dy * dy);
           for (let q = 0; q < cut; q++) {
             const cg = st * Math.cos(Math.PI * (b + (q + 0.5) / cut) / NP) * sx + dy * mus;
-            r += phaseR(cg); m += phaseM(cg); u += phaseUp(cg);
+            const at = Math.acos(Math.min(1, Math.max(-1, cg))) * PH_FINE / Math.PI, k0 = Math.floor(at), f = at - k0;
+            r += phaseR(cg); m += tM[k0] + (tM[k0 + 1] - tM[k0]) * f; u += tU[k0] + (tU[k0 + 1] - tU[k0]) * f;
           }
         }
         const k = ((i * NT + a) * NP + b) * 3, nn = cut * cut;
@@ -9828,6 +9833,7 @@ const SkySound = (() => {
     const hz = new Float64Array(NW), sh = new Float64Array(NW), q4 = new Float64Array(8);
     // Between the four wavelengths SHAPE_W, as the shader reads them (twelve from four).
     const SHAPE_AT = [[0, 0], [0, 0.25], [0, 0.5], [0, 0.75], [1, 0], [1, 1 / 3], [1, 2 / 3], [1, 1], [2, 0.25], [2, 0.5], [2, 0.75], [2, 1]];
+    const SHAPE_C = SHAPE_AT.map(([c]) => c), SHAPE_F = SHAPE_AT.map(([, f]) => f);
     // What the aerosol (into hz) and the air (into sh: its phase function's part over an even light's) at
     // height h, the sun's cosine mus there, scatter towards a view (its cosines along the sun's side, ch,
     // and from the vertical, cv) of the order being scattered on, over its mean.
@@ -9850,10 +9856,17 @@ const SkySound = (() => {
         }
       }
       for (let w = 0; w < NW; w++) {
-        const [c, f] = SHAPE_AT[w], c1 = Math.min(c + 1, 3);
+        const c = SHAPE_C[w], f = SHAPE_F[w], c1 = Math.min(c + 1, 3);
         hz[w] = q4[c] + (q4[c1] - q4[c]) * f; sh[w] = q4[4 + c] + (q4[4 + c1] - q4[4 + c]) * f;
       }
     };
+    // The points of the paths from one height (NT x NP x NS): where they are, their densities and depths, and
+    // for the later orders the light's loss to them; and each path's end (pathHit, pathEnd, end*).
+    const NQ = NT * NP * NS, ptX = new Float64Array(NQ), ptY = new Float64Array(NQ), ptR = new Float64Array(NQ),
+      ptH = new Float64Array(NQ), ptB = new Float64Array(NQ), ptRay = new Float64Array(NQ), ptM = new Float64Array(NQ),
+      ptO0 = new Float64Array(NQ), ptO1 = new Float64Array(NQ), ptO2 = new Float64Array(NQ), ptV = new Float64Array(NQ),
+      ptT = new Float64Array(NQ * NW), pathHit = new Uint8Array(n), pathEnd = new Float64Array(n), endO0 = new Float64Array(n),
+      endO1 = new Float64Array(n), endO2 = new Float64Array(n), endT = new Float64Array(n * NW), hazeHere = new Float64Array(HZ_N * n);
     const L2 = new Float64Array(NW), ds = [0, 0, 0];
     const U = new Float64Array(NW);                // the same, from above only, times the cosine
     const XH = new Float64Array(NW), XV = new Float64Array(NW);   // the same, times the direction (the lean)
@@ -9887,47 +9900,71 @@ const SkySound = (() => {
       }
       for (let j = 0; j < NH; j++) {
         const r = RG + Math.min(Math.max((RT - RG) * (j / (NH - 1)) ** 2, 0.01), RT - RG - 0.01);
+        // The paths from this height do not depend on the sun: their points, the densities and the depths to
+        // them, and for the later orders the light's loss to them, are made once a height for all the columns.
+        const nb = pass > 0 ? 2 : 1;
+        // The weights of the gathering's directions in what the aerosol at this height scatters towards each view.
+        const lowShare = boundaryLayer(r - RG) / mieDensity(r - RG);
+        for (let k = 0; k < HZ_N * n; k++) hazeHere[k] = lowShare * hazeLow[k] + (1 - lowShare) * hazeUp[k];
+        for (let a = 0, q = 0; a < NT; a++) {
+          const dy = band(a + 0.5), st = Math.sqrt(1 - dy * dy);
+          for (let b = 0; b < NP; b += nb, q++) {
+            const phi = Math.PI * (b + 0.5 * nb) / NP, dx = st * Math.cos(phi), dz = st * Math.sin(phi);
+            const bq = r * dy, dg = bq * bq - (r * r - RG * RG);
+            const hit = dy < 0 && dg >= 0;
+            const tmax = hit ? -bq - Math.sqrt(dg) : -bq + Math.sqrt(bq * bq - (r * r - RT * RT));
+            pathHit[q] = hit ? 1 : 0; pathEnd[q] = tmax;
+            let o0 = 0, o1 = 0, o2 = 0, last = 0;
+            for (let s = 0; s < NS; s++) {
+              const f = (s + 1) / NS, t1 = tmax * f * f, dt = t1 - last, t = last + 0.5 * dt;
+              last = t1;
+              const px = dx * t, py = r + dy * t, pz = dz * t, rr = Math.hypot(px, py, pz);
+              const h = Math.max(0, rr - RG);
+              const dB = boundaryLayer(h) * dt, dR = Math.exp(-h / HR) * dt, dM = dB + mieUp(h) * dt;
+              const dO = Math.max(0, 1 - Math.abs(h - 25) / 15) * dt;
+              o0 += 0.5 * dR; o1 += 0.5 * dM; o2 += 0.5 * dO;
+              const k = q * NS + s;
+              ptX[k] = px; ptY[k] = py; ptR[k] = rr; ptH[k] = h; ptB[k] = dB; ptRay[k] = dR; ptM[k] = dM;
+              ptO0[k] = o0; ptO1[k] = o1; ptO2[k] = o2; ptV[k] = (px * dx + py * dy + pz * dz) / rr;
+              if (pass > 0) for (let w = 0; w < NW; w++) ptT[k * NW + w] = Math.exp(-(BR[w] * o0 + bMew[w] * o1 + BO[w] * o2));
+              o0 += 0.5 * dR; o1 += 0.5 * dM; o2 += 0.5 * dO;
+            }
+            endO0[q] = o0; endO1[q] = o1; endO2[q] = o2;
+            if (pass > 0) for (let w = 0; w < NW; w++) endT[q * NW + w] = Math.exp(-(BR[w] * o0 + bMew[w] * o1 + BO[w] * o2));
+          }
+        }
         for (let i = 0; i < NMU; i++) {
           const mus = msMu(i), sx = Math.sqrt(1 - mus * mus);
           L2.fill(0); U.fill(0); XH.fill(0); XV.fill(0); QH.fill(0); QV.fill(0); QC.fill(0); Ld.fill(0);
-          for (let a = 0; a < NT; a++) {
+          for (let a = 0, q = 0; a < NT; a++) {
             // The later gatherings take every other azimuth, each for two: their light is spread wider.
-            const dy = band(a + 0.5), st = Math.sqrt(1 - dy * dy), nb = pass > 0 ? 2 : 1, wa = (band(a + 1) - band(a)) * NT / 2 * nb;
+            const dy = band(a + 0.5), st = Math.sqrt(1 - dy * dy), wa = (band(a + 1) - band(a)) * NT / 2 * nb;
             const up = Math.max(dy, 0);
-            for (let b = 0; b < NP; b += nb) {       // half the sphere; the rest mirrors it
-              const phi = Math.PI * (b + 0.5 * nb) / NP, dx = st * Math.cos(phi), dz = st * Math.sin(phi);
+            for (let b = 0; b < NP; b += nb, q++) {       // half the sphere; the rest mirrors it
+              const phi = Math.PI * (b + 0.5 * nb) / NP, dx = st * Math.cos(phi);
               // The sun's light scattered once towards the point, with the
               // phase functions of the air and the aerosol: in twilight it
               // comes from the lit air towards the sun, scattered forwards.
               const cg = dx * sx + dy * mus, kp = ((i * NT + a) * NP + b) * 3;
               const pR = cellPhase[kp], pM = cellPhase[kp + 1], pU = cellPhase[kp + 2];
-              const bq = r * dy, dg = bq * bq - (r * r - RG * RG);
-              const hit = dy < 0 && dg >= 0;
-              const tmax = hit ? -bq - Math.sqrt(dg) : -bq + Math.sqrt(bq * bq - (r * r - RT * RT));
-              let o0 = 0, o1 = 0, o2 = 0, last = 0;
+              const hit = pathHit[q] === 1, tmax = pathEnd[q];
               for (let s = 0; s < NS; s++) {
-                const f = (s + 1) / NS, t1 = tmax * f * f, dt = t1 - last, t = last + 0.5 * dt;
-                last = t1;
-                const px = dx * t, py = r + dy * t, pz = dz * t, rr = Math.hypot(px, py, pz);
-                const h = Math.max(0, rr - RG), cs = (px * sx + py * mus) / rr;
-                const dB = boundaryLayer(h) * dt, dR = Math.exp(-h / HR) * dt, dM = dB + mieUp(h) * dt;
-                const dO = Math.max(0, 1 - Math.abs(h - 25) / 15) * dt;
-                o0 += 0.5 * dR; o1 += 0.5 * dM; o2 += 0.5 * dO;
+                const k = q * NS + s, rr = ptR[k], h = ptH[k], cs = (ptX[k] * sx + ptY[k] * mus) / rr;
+                const dB = ptB[k], dR = ptRay[k], dM = ptM[k];
                 const lit = pass === 0 && sunDepth(rr, cs, ds);
                 if (pass > 0) {
                   // The order before is scattered on towards the point by each phase function, not evenly.
-                  const cv = (px * dx + py * dy + pz * dz) / rr, ss = Math.sqrt(Math.max(1 - cs * cs, 1e-12));
+                  const cv = ptV[k], ss = Math.sqrt(Math.max(1 - cs * cs, 1e-12));
                   readPrev(h, cs);
                   readShape(h, cs, (cg - cs * cv) / ss, cv);
                 }
                 for (let w = 0; w < NW; w++) {
                   let v = 0;
                   if (pass === 0) {
-                    if (lit) v = wa * Math.exp(-(BR[w] * (o0 + ds[0]) + bMew[w] * (o1 + ds[1]) + BO[w] * (o2 + ds[2])))
+                    if (lit) v = wa * Math.exp(-(BR[w] * (ptO0[k] + ds[0]) + bMew[w] * (ptO1[k] + ds[1]) + BO[w] * (ptO2[k] + ds[2])))
                               * (BR[w] * dR * pR + bMw[w] * (dB * pM + (dM - dB) * pU));
                   } else {
-                    v = wa * Math.exp(-(BR[w] * o0 + bMew[w] * o1 + BO[w] * o2))
-                      * here[w] * (BR[w] * dR * (1 + sh[w]) + bMw[w] * dM * hz[w]);
+                    v = wa * ptT[k * NW + w] * here[w] * (BR[w] * dR * (1 + sh[w]) + bMw[w] * dM * hz[w]);
                   }
                   if (v > 0) {
                     L2[w] += v;
@@ -9940,7 +9977,6 @@ const SkySound = (() => {
                     QC[w] += v * dx * dy;
                   }
                 }
-                o0 += 0.5 * dR; o1 += 0.5 * dM; o2 += 0.5 * dO;
               }
               if (hit) {
                 // The ground's light: the sun's (pass 0), or the order before's light from above on it (over 4
@@ -9951,8 +9987,8 @@ const SkySound = (() => {
                 const fall = msFall(msMu(x)), f0 = (1 - fx) * fall / msFallAt[i0], f1 = fx * fall / msFallAt[i0 + 1];
                 if (ok) for (let w = 0; w < NW; w++) {
                   const v = pass === 0
-                    ? wa * Math.exp(-(BR[w] * (o0 + ds[0]) + bMew[w] * (o1 + ds[1]) + BO[w] * (o2 + ds[2]))) * c * ALBEDO / Math.PI
-                    : wa * Math.exp(-(BR[w] * o0 + bMew[w] * o1 + BO[w] * o2)) * 4 * ALBEDO * (ord[pass - 1].U[i0 * NW + w] * f0 + ord[pass - 1].U[(i0 + 1) * NW + w] * f1);
+                    ? wa * Math.exp(-(BR[w] * (endO0[q] + ds[0]) + bMew[w] * (endO1[q] + ds[1]) + BO[w] * (endO2[q] + ds[2]))) * c * ALBEDO / Math.PI
+                    : wa * endT[q * NW + w] * 4 * ALBEDO * (ord[pass - 1].U[i0 * NW + w] * f0 + ord[pass - 1].U[(i0 + 1) * NW + w] * f1);
                   L2[w] += v;
                   Ld[(a * NP + b) * NW + w] += v / wa;
                   XH[w] += v * dx;
@@ -9968,11 +10004,10 @@ const SkySound = (() => {
           const cell = j * NMU + i;
           {
             // What the aerosol at this height scatters of it towards each view.
-            const lowShare = boundaryLayer(r - RG) / mieDensity(r - RG);
             for (let v = 0; v < HZ_N; v++) {
               const kv = (cell * HZ_N + v) * 4;
               for (let d = 0; d < n; d++) {
-                const wgt = lowShare * hazeLow[v * n + d] + (1 - lowShare) * hazeUp[v * n + d];
+                const wgt = hazeHere[v * n + d];
                 if (wgt > 0) for (let c = 0; c < 4; c++) O.HZ[kv + c] += wgt * Ld[d * NW + SHAPE_W[c]];
               }
             }
