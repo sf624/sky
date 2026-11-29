@@ -249,8 +249,8 @@ which asks for one `requestAnimationFrame(frame)`.
 - if something changed: starts to rebuild `msData` and `upData` when the
   haze has changed (`buildHaze`). While the haze slider moves it waits,
   and starts `HAZE_WAIT` = 250 ms after the last move (on the first frame
-  at once). The job takes 0.1 to 0.4 s of script (0.26 s for its first
-  gathering and 0.10 s for its second on Direct3D 11): `slices` runs it in
+  at once). The job takes some 1.05 to 1.25 s of script in node (see
+  [Multiple scattering](#the-air)): `slices` runs it in
   slices of about 8 ms, one a task, between the frames, which draw the old
   table meanwhile. Built in one go, in one frame, it held the picture for
   0.32 to 0.47 s on Direct3D 11. Its last slice writes both tables; then
@@ -770,8 +770,8 @@ be times the scattering coefficient there. It is made order by order:
   that light comes from the lit air low on the horizon: 8 even bands, the
   nearest 3.6 degrees off it, missed most of it, and the sky of nautical
   twilight came out 3 to 5 times too dark. The phase functions are the
-  means over each direction's cell (`cellPhases`: 48 x 48 points within
-  some 50 degrees of the sun, 4 x 4 elsewhere), not their values at its
+  means over each direction's cell (`cellPhases`: 48 x 48 points where
+  the cell's middle is within 59 degrees of the sun, 4 x 4 elsewhere), not their values at its
   middle: the aerosol's sharp lobe, a few degrees wide, fell between the
   directions or on one, and the light scattered once near the sea came out
   0.93 to 0.96 of the reference's by day.
@@ -785,12 +785,29 @@ be times the scattering coefficient there. It is made order by order:
 - The orders after the third follow as a geometric series. Its ratio is,
   at each height and wavelength, the third order's over the second's under
   a high sun (the sun's cosine 0.5 to 1, `ratio`). Far along the orders the
-  ratio no longer depends on the source: in the reference the fourth order
-  over the third near the sea is 0.41 to 0.43 in the blue at every height
-  of the sun, as the third over the second is under a high sun, while
-  the third over the second near the sea with the sun on the horizon is
-  0.46 to 0.48. With the ratio of the point itself, the tail came out 1.2
-  to 1.6 times too bright there; it is capped at `MS_RATIO_MAX` = 0.9.
+  ratio depends less on the source: in the reference the fourth order
+  over the third near the sea is 0.41 to 0.43 in the blue with the sun
+  from 30 degrees up to the horizon and 0.42 to 0.44 at 2 down, as the
+  third over the second is under a high sun, while the third over the
+  second near the sea with the sun on the horizon is 0.46 to 0.48. (At 4
+  and 6 down the reference gives 0.38 to 0.58, with more noise; the
+  table's mean light there is 0.99 to 1.07 of the reference's.) With the
+  ratio of the point itself, the
+  tail came out 1.2 to 1.6 times too bright there; it is capped at
+  `MS_RATIO_MAX` = 0.9.
+- Deeper in twilight the later orders grow relative to the earlier ones:
+  in the page's own gathering, run on to a fifth order, the fourth over
+  the third near the sea rises in the blue from 0.39 by day to 0.43, 0.45,
+  0.46 and 0.47 with the sun 6, 8, 10 and 12 degrees down (0.32 to 0.35 in
+  the green), against the series' 0.38 (0.27). The table's mean light
+  there is then 0.98, 0.97, 0.95 and 0.94 of five gathered orders in the
+  blue (0.99 to 0.97 in the green; at 11 km 0.997 or more). The views do
+  not show it: against the reference along away, side and up rays from
+  0.3 and 11 km, the page's air is 0.92 to 1.16 of it in the blue at 8
+  down (the reference's noise 0.03 to 0.08) and 0.85 to 1.28 at 10 down
+  (0.07 to 0.17), and five gathered orders would raise it by up to 8 %
+  more. At 12 down the reference's noise (0.12 to 0.4 in the blue) is too
+  large to tell.
 
 Until issue #40 (November 2026) the table followed Hillaire (2020): the
 light scattered twice was gathered as if the light around each point were
