@@ -5673,7 +5673,8 @@ on purpose (`WEBGL_lose_context`), so that the old level's textures and
 programs are freed at once (a phone has little memory to hold two),
 waits until the browser gives the context back, empty, and runs
 `makeSky` again. Meanwhile the loading state shows, as at the start (the
-`.shown` class goes, `data-sky` is `loading`). A context lost for real
+`.shown` class goes, `data-sky` is `loading`), and the sound is silent
+(see [Sound](#sound)). A context lost for real
 (`webglcontextlost`) is kept for the browser to give back
 (`preventDefault`).
 
@@ -5966,4 +5967,21 @@ and the panel says so. Switching variations crossfades (0.15 s time
 constant). Off fades out and suspends the context; so does hiding the
 page, and showing it again resumes. Without `window.AudioContext` the two
 controls are hidden.
+
+The sound plays only while its picture is seen: also while the loading
+state covers the picture, it is silent. The page tells it through
+`cover(on)`, from `showPicture`, which sets the hero's `.shown` and is the
+only place that does: at the first picture (`shown()`), when another
+level is made (`restart`: a change of Quality, a step of the automatic
+choice, a level that fails or loses its context while it draws) and when
+every level failed (`fail`). Covered, the sound fades out through its last
+gain (`hush`, a time constant of 0.1 s: under -50 dB in 0.6 s), then the
+context is suspended; a gesture does not bring it back. Shown again, the
+context resumes and the gain fades in from the frame that takes the
+loading state away. The suspended context keeps its state: the noise goes
+on where it stopped, and the air glides to the altitude and the speed of
+the moment. A choice made meanwhile (another variation, off, the volume)
+holds when the picture is back. At the first loading a click starts
+nothing: the sound starts with the first picture, if the browser lets it
+start after an earlier gesture (Chrome does); else at the next click.
 
