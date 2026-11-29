@@ -3355,6 +3355,167 @@
    "bad": "d21cf4e",
    "fixed": "527fe2a",
    "note": "The sun at 5, 2, 0, -1, -2, -3, -4, -5, -6, -7, -9 and -12 degrees (date 80, latitude 35: the times), a fresh page each. The largest rise of the mean luma from a still to a later one: 28.5 on d21cf4e (103, 102, 106, 114, 124, 131, 123, 98, 66, 52, 38, 15); 1.0 on d8feccb and with the hold (103, 102, 103, 103, 101, 97, then 85, 66, 53, 49 before and 92, 81, 61, 51 held, 38, 15)."
+  },
+  {
+   "name": "sea-light-airs-flat-0.3km",
+   "q": "date=172&lat=35&cloud=0&cirrus=0&mid=0&time=15.361&alt=0.3&wind=2&yaw=269.2&pitch=-45",
+   "reported": "2026-11-28 (#11, item 2 of the audit)",
+   "wrong": "in light airs the sea outside the glitter was a flat gradient from 0.3 km: a sea grown by 2 m/s has no wave longer than 3.8 m, and a real one still carries the waves of the days before",
+   "measures": [
+    {
+     "measure": "texture",
+     "region": [
+      0.1,
+      0.35,
+      0.8,
+      0.6
+     ],
+     "k1": 1,
+     "k2": 8,
+     "m": 1,
+     "min": 0.007
+    },
+    {
+     "measure": "texture",
+     "label": "not a grain that drowns the waves",
+     "region": [
+      0.1,
+      0.35,
+      0.8,
+      0.6
+     ],
+     "k1": 1,
+     "k2": 8,
+     "m": 1,
+     "max": 0.03
+    }
+   ],
+   "bad": "a85f2b6",
+   "fixed": null,
+   "note": "45 degrees down, away from a sun 45 degrees up, 2 m/s: texture (detail of 3 to 17 px) 0.0029 on main a85f2b6, 0.0130 with the old sea (the lengths of the waves follow a wind that never falls under some 4 m/s) and the wave map read at 0.62 of the footprint."
+  },
+  {
+   "name": "sea-light-airs-flat-0.3km-20deg",
+   "q": "date=172&lat=35&cloud=0&cirrus=0&mid=0&time=15.361&alt=0.3&wind=2&yaw=269.2&pitch=-20",
+   "reported": "2026-11-28 (#11, item 2 of the audit)",
+   "wrong": "the same looking 20 degrees down, where the mirrored sky is most of the sea's light",
+   "measures": [
+    {
+     "measure": "grain",
+     "region": [
+      0.1,
+      0.35,
+      0.8,
+      0.6
+     ],
+     "min": 2.0,
+     "max": 7
+    }
+   ],
+   "bad": "a85f2b6",
+   "fixed": null,
+   "note": "grain 0.94 on main a85f2b6, 3.62 now."
+  },
+  {
+   "name": "sea-relief-6ms-0.3km-20deg",
+   "q": "date=172&lat=35&cloud=0&cirrus=0&mid=0&time=15.361&alt=0.3&wind=6&yaw=269.2&pitch=-20",
+   "reported": "2026-11-28 (#11, item 2 of the audit)",
+   "wrong": "outside the glitter the water had too little relief: the wave map's read blurred the waves near a pixel's size more than a pixel does, and the mirrored direction, lifted by 0.3 of the vertical at every angle, answered a slope too weakly",
+   "measures": [
+    {
+     "measure": "grain",
+     "region": [
+      0.1,
+      0.35,
+      0.8,
+      0.6
+     ],
+     "min": 5.5,
+     "max": 11
+    },
+    {
+     "measure": "texture",
+     "label": "the far sea is not mottled by the patches",
+     "region": [
+      0.05,
+      0.2,
+      0.9,
+      0.25
+     ],
+     "k1": 4,
+     "k2": 24,
+     "max": 0.021
+    }
+   ],
+   "bad": "a85f2b6",
+   "fixed": null,
+   "note": "20 degrees down, away from a sun 45 degrees up, 6 m/s: grain 4.29 on main a85f2b6, 6.88 now (the contrast per octave at sigma 0.5 to 1, 1 to 2 and 2 to 4 px: 4.2, 3.0, 1.8 % before, 6.9, 4.5, 2.6 now; a photograph some 20 degrees down under a low sun, at the same scale: 13.1, 8.1, 4.1). The guard: detail of 9 to 49 px in the far sea 0.0171 on main, 0.0183 now, and 0.0223 with the lift taken from the variance at the place (round 2), which showed the patches of rougher and smoother water as soft light blotches."
+  },
+  {
+   "name": "sea-relief-6ms-0.3km-45deg",
+   "q": "date=172&lat=35&cloud=0&cirrus=0&mid=0&time=15.361&alt=0.3&wind=6&yaw=269.2&pitch=-45",
+   "reported": "2026-11-28 (#11, item 2 of the audit)",
+   "wrong": "the same looking 45 degrees down, where the mirrored sky is a seventh of the light: the water alone had 1.3, 1.1, 1.0 % of contrast per octave",
+   "measures": [
+    {
+     "measure": "texture",
+     "region": [
+      0.1,
+      0.35,
+      0.8,
+      0.6
+     ],
+     "min": 0.019,
+     "max": 0.05
+    }
+   ],
+   "bad": "a85f2b6",
+   "fixed": null,
+   "note": "texture (detail of 5 to 49 px, cleared of specks) 0.0156 on main a85f2b6, 0.0228 now (the water alone 1.9, 1.6, 1.5 %). A photograph's 3 to 5 % is not reached: the mirrored sky is 14 % of the light there, behind the air (46 %) and the water's own light."
+  },
+  {
+   "name": "sea-smooth-aside-11km",
+   "q": "date=172&lat=35&cloud=0&cirrus=0&mid=0&time=15.361&alt=11&wind=6&yaw=-1&pitch=-15",
+   "reported": "2026-11-29 (a guard of #11's item 2)",
+   "wrong": "a guard: from cruise height looking aside, photographs are as smooth as the page; relief must not be added there",
+   "measures": [
+    {
+     "measure": "grain",
+     "region": [
+      0.05,
+      0.45,
+      0.9,
+      0.5
+     ],
+     "max": 0.6
+    },
+    {
+     "measure": "texture",
+     "region": [
+      0.05,
+      0.45,
+      0.9,
+      0.5
+     ],
+     "max": 0.004
+    },
+    {
+     "measure": "lumaPct",
+     "label": "the sea's light",
+     "region": [
+      0.05,
+      0.45,
+      0.9,
+      0.5
+     ],
+     "p": 50,
+     "min": 113,
+     "max": 125
+    }
+   ],
+   "bad": null,
+   "fixed": null,
+   "note": "Outside the glitter, 15 degrees down from 11 km, 6 m/s: grain 0.38 and texture 0.0023 on main b4f4430 and now (the air in front is nine tenths of the light there), the median luma 118.8 on main and 119.6 now."
   }
  ]
 }

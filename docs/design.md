@@ -2015,8 +2015,8 @@ their shade from it (see [Middle clouds](#middle-clouds)).
   lengths. Before, a sea in light airs had no wave that a pixel shows:
   from 0.3 km at 2 m/s it was a flat gradient (0.6, 0.2 and 0.1 % of
   contrast per octave in the bands of sigma 0.5 to 1, 1 to 2 and 2 to
-  4 px, looking 45 degrees down; OLD45 now, and OLD20 looking 20
-  degrees down, where it was 0.6, 0.4, 0.7).
+  4 px, looking 45 degrees down; 1.2, 1.0 and 0.8 % now, and 3.2, 1.4
+  and 0.9 % looking 20 degrees down, where it was 0.6, 0.4 and 0.7).
 - **A read as wide as the pixel** (`SHARP`). The bands are read with
   `textureGrad` at 0.62 of the footprint's size. A trilinear read at the
   footprint's own size blurs more than a pixel does: it keeps what the
@@ -2178,9 +2178,17 @@ their shade from it (see [Middle clouds](#middle-clouds)).
     above), the mirror's weak answer to a slope (the lift and Schlick's
     form, above), and any wave in light airs (the old sea). With those,
     the water alone (specks of foam and sparkles replaced by the median
-    around them) has RELIEF45 % at 6 m/s looking 45 degrees down from
-    0.3 km (1.3, 1.1, 1.0 before), and all of the picture RELIEF20 %
-    looking 20 degrees down (4.2, 3.0, 1.8 before). A photograph's 3 to
+    around them) has 1.9, 1.6, 1.5 % at 6 m/s looking 45 degrees down
+    from 0.3 km (1.3, 1.1, 1.0 before), and all of the picture 6.9, 4.5,
+    2.6 % looking 20 degrees down (4.2, 3.0, 1.8 before), 9.5, 8.3, 6.8 %
+    under a low sun at 9 m/s (7.4, 7.0, 5.9; the photograph: 13.1, 8.1,
+    4.1). From 1 km it is 1.6, 1.0, 0.5 % (1.2, 0.7, 0.4), and from 4 km
+    as before. The sea's light changes with it: looking 20 degrees down
+    from 0.3 km it is lighter (the median level 49.7 before, 53.5 now:
+    it mirrors a lower part of the sky, as the model's mean says, which
+    main was a quarter under); 45 degrees down and from 11 km it is as
+    it was within a level. In light airs the far sea is lighter still
+    (a smooth sea mirrors the sky near the horizon). A photograph's 3 to
     5 % steeply down is not reached: the rest is the camera's black point
     and contrast under the air's veil (the display, #56), not the
     surface.
