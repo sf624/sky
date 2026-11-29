@@ -729,13 +729,14 @@ The shaders must run on any WebGL2. The code keeps these rules:
   crossing from the far one. `highCloud` uses it.
 - **Facts kept twice are changed together.**
   - The density profile: `densities()` in `fs`, and in the JS
-    (`boundaryLayer`, `mieUp`, `mieDensity`) for `buildDepths`,
-    `buildMultiScatter` and the depth table in `makeSky`.
+    (`boundaryLayer`, `mieUp`, `mieDensity`) for the depth table
+    (`densityRows`) and `buildMultiScatter`.
   - The aerosol's table of views: `HZ_NA`, `HZ_NE` and the place of a
     view in it (`msHaze` in `fs`; `hazeView`, `readShape` and `hazeIndex`
     in the JS; `tools/ref/haze.mjs` reads it the same way).
   - The depth table: `DEPTH_MU`, `DEPTH_R` and `H_TOP` (1132.2544, from
-    `RG` and `RT`) in `fs`; `NM`, `NR` and `H` in `makeSky`.
+    `RG` and `RT`) in `fs` and in the JS; `depthToTop` in `fs` and
+    `sunDepth` in the JS read it the same way.
   - Constants in both the JS and `fs`: `RG`, `RT`, `HR`, `HM`, `BETA_M`,
     `MIE_EXT`, `MIE_PHASE`, `MIE_G_UP`, `NMU`, `NH`, `MS_MU_MIN`, `GRID`, `SLOTS`,
     `LN_FLUX_MAX`, `WEATHER_KM`, and `ISUN` (20, also in the JS's
