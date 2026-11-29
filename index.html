@@ -2049,8 +2049,8 @@ vec2 raySphere(vec3 o, vec3 d, float r) {
   return vec2(-b - D, -b + D);
 }
 
-// Densities of (Rayleigh, Mie, ozone) at altitude h. The depth table built
-// in makeSky repeats this profile: change both.
+// Densities of (Rayleigh, Mie, ozone) at altitude h. The depth tables of
+// the JS (densityRows there) repeat this profile: change both.
 float aeroLayer(float h, vec3 l) { float x = (h - l.y) / l.z; return l.x * exp(-x * x); }
 float boundaryLayer(float h) { return (1.0 + exp(-BL.x / BL.y)) / (1.0 + exp(min((h - BL.x) / BL.y, 60.0))); }
 // w: the boundary layer's share of the aerosol (its phase function).
@@ -2062,8 +2062,8 @@ vec4 densities(float h) {
 vec3 density(float h) { return densities(h).xyz; }
 
 // The depths of depthToTop hang only on the height of p and the angle of d
-// to the vertical. They are read from a table, a sum of 16 steps made once
-// in JS: one filtered read instead of a march. Its axes, as
+// to the vertical. They are read from a table, summed once in JS
+// (depthTable there): one filtered read instead of a march. Its axes, as
 // in Bruneton (2017): the distance to the top between its least and its
 // most at that height, and the distance to the horizon. They keep the
 // table smooth near the horizon.
@@ -9487,6 +9487,73 @@ const SkySound = (() => {
     return true;
   }
 
+  // The same depths for the shader (depthToTop there, which gives the table's
+  // axes): a finer table, for the picture itself.
+  // An even sum along the ray is no good here: the aerosol of the lowest
+  // kilometres ends within 0.3 km, and from the ground towards a sun 5
+  // degrees up 16 even steps are 44 km long, the first one's middle already
+  // above that haze (the aerosol's depth came out a quarter to a half of the
+  // true one, issue #176). So the sum is split where the ray crosses the
+  // heights SHELLS (km: closer where the haze ends, and at the corners of
+  // the ozone's layer), and each piece, between two crossings, is summed
+  // with three Gauss-Legendre points along the ray, where the densities are
+  // smooth. They are read from a list by height (`densityRows`, DENS_KM to a
+  // km, straight between): three million points, where an exp each for
+  // every layer took a third of a second.
+  const DENS_KM = 64, densityRows = new Float64Array(((RT - RG) * DENS_KM + 2) * 3);
+  for (let k = 0; k * 3 < densityRows.length; k++) {
+    const h = k / DENS_KM;
+    densityRows.set([Math.exp(-h / HR), mieDensity(h), Math.max(0, 1 - Math.abs(h - 25) / 15)], k * 3);
+  }
+  const SHELLS = [0, 0.5, 0.9, 1.2, 1.5, 1.8, 2.1, 2.5, 3.2, 4.5, 6.5, 10, 14, 19, 25, 32, 40, 55, 75, RT - RG].map(h => (RG + h) ** 2);
+  const GAUSS = [[0.5 - Math.sqrt(0.15), 5 / 18], [0.5, 4 / 9], [0.5 + Math.sqrt(0.15), 5 / 18]];
+  // Adds to out `times` the depths between the radii r0 and r1 (r0 < r1)
+  // along a line that passes the Earth's centre at the distance sqrt(b2).
+  function addDepths(b2, r0, r1, times, out) {
+    const q0 = r0 * r0, q1 = r1 * r1;
+    let t0 = Math.sqrt(Math.max(0, q0 - b2)), a = 0, m = 0, o = 0;
+    for (let k = 1; k < SHELLS.length; k++) {
+      if (SHELLS[k] <= q0) continue;
+      const t1 = Math.sqrt(Math.max(0, Math.min(SHELLS[k], q1) - b2));
+      for (const [x, w] of GAUSS) {
+        const t = t0 + (t1 - t0) * x, h = Math.min(Math.max(Math.sqrt(b2 + t * t) - RG, 0), RT - RG) * DENS_KM;
+        const i = Math.floor(h), f = h - i, c = i * 3, dt = w * (t1 - t0);
+        a += (densityRows[c] + (densityRows[c + 3] - densityRows[c]) * f) * dt;
+        m += (densityRows[c + 1] + (densityRows[c + 4] - densityRows[c + 1]) * f) * dt;
+        o += (densityRows[c + 2] + (densityRows[c + 5] - densityRows[c + 2]) * f) * dt;
+      }
+      if (SHELLS[k] >= q1) break;
+      t0 = t1;
+    }
+    out[0] += times * a;
+    out[1] += times * m;
+    out[2] += times * o;
+  }
+  // The depths (air, aerosol, ozone) from the radius r to the top of the air,
+  // along the cosine mu to the vertical (not into the ground): a ray that
+  // looks down passes its lowest point first.
+  function depthsToTop(r, mu, out) {
+    const b2 = r * r * Math.max(0, 1 - mu * mu);
+    out[0] = out[1] = out[2] = 0;
+    addDepths(b2, r, RT, 1, out);
+    if (mu < 0 && b2 < r * r) addDepths(b2, Math.max(Math.sqrt(b2), RG), r, 2, out);
+    return out;
+  }
+  const DEPTH_MU = 512, DEPTH_R = 128;   // as in the shader
+  const depths = new Float32Array(DEPTH_MU * DEPTH_R * 4);
+  function* depthTable() {
+    const H = Math.sqrt(RT * RT - RG * RG), d = [0, 0, 0];
+    for (let j = 0; j < DEPTH_R; j++) {
+      const rho = H * j / (DEPTH_R - 1), r = Math.sqrt(rho * rho + RG * RG);
+      for (let i = 0; i < DEPTH_MU; i++) {
+        const t = (RT - r) + (rho + H - (RT - r)) * i / (DEPTH_MU - 1);
+        depthsToTop(r, t > 0 ? Math.max(-1, Math.min(1, (H * H - rho * rho - t * t) / (2 * r * t))) : 1, d);
+        depths.set(d, (j * DEPTH_MU + i) * 4);
+      }
+      yield;
+    }
+  }
+
   // Multiple scattering, after Hillaire (2020): light scattered twice is
   // gathered over the sphere as if scattering were isotropic, and the higher
   // orders follow as a geometric series. Then one more gathering of that
@@ -11443,30 +11510,7 @@ const SkySound = (() => {
     };
 
     // Meanwhile the tables of the CPU, in slices. The table of depthToTop
-    // (see there), in the air's tables on unit 0 below: a sum of 16 midpoint
-    // steps at each texel.
-    const NM = 512, NR = 128;
-    const depths = new Float32Array(NM * NR * 4);
-    function* depthTable() {
-      const NL = 16, H = Math.sqrt(RT * RT - RG * RG);
-      for (let j = 0; j < NR; j++) {
-        const rho = H * j / (NR - 1), r = Math.sqrt(rho * rho + RG * RG);
-        for (let i = 0; i < NM; i++) {
-          const t = (RT - r) + (rho + H - (RT - r)) * i / (NM - 1);
-          const mu = t > 0 ? (H * H - rho * rho - t * t) / (2 * r * t) : 1, dt = t / NL;
-          let a = 0, m = 0, o = 0;
-          for (let s = 0; s < NL; s++) {
-            const u = (s + 0.5) * dt;
-            const h = Math.max(0, Math.sqrt(r * r + u * u + 2 * r * mu * u) - RG);
-            a += Math.exp(-h / HR) * dt;
-            m += mieDensity(h) * dt;
-            o += Math.max(0, 1 - Math.abs(h - 25) / 15) * dt;
-          }
-          depths.set([a, m, o, 0], (j * NM + i) * 4);
-        }
-        yield;
-      }
-    }
+    // (`depthTable`) goes into the air's tables on unit 0 below.
     done(0.05);
     const forHaze = state.haze;
     // The slices are paced by timers (`soon`), not by frames: a frame comes
@@ -11928,14 +11972,14 @@ const SkySound = (() => {
     C('uniform4fv', 'uWS', new Float32Array(WS));
     // The air's tables (uMS), on unit 0: the multiple scattering from y = 0,
     // drawn in at each haze (see draw), and the depths of depthToTop from
-    // y = 12 NH, NM x NR.
+    // y = MS_GROUPS NH, DEPTH_MU x DEPTH_R.
     gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
     for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR],
       [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) {
       gl.texParameteri(gl.TEXTURE_2D, k, v);
     }
-    gl.texImage2D(gl.TEXTURE_2D, 0, fullFloat ? gl.RGBA32F : gl.RGBA16F, NM, MS_GROUPS * NH + NR, 0, gl.RGBA, gl.FLOAT, null);
-    gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, MS_GROUPS * NH, NM, NR, gl.RGBA, gl.FLOAT, depths);
+    gl.texImage2D(gl.TEXTURE_2D, 0, fullFloat ? gl.RGBA32F : gl.RGBA16F, DEPTH_MU, MS_GROUPS * NH + DEPTH_R, 0, gl.RGBA, gl.FLOAT, null);
+    gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, MS_GROUPS * NH, DEPTH_MU, DEPTH_R, gl.RGBA, gl.FLOAT, depths);
     C('uniform1i', 'uMS', 0);
     gl.activeTexture(gl.TEXTURE1);
     gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
