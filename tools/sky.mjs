@@ -151,7 +151,7 @@ async function main() {
     const { windowsChrome } = await import('./lib/d3d.mjs');
     const { parseSize, resolveBase } = await import('./lib/run.mjs');
     const baseSpec = opt.base || 'origin/main';
-    const names = opt.views ? opt.views.split(',') : VIEWS.map((v) => v.name);
+    const names = opt.views ? opt.views.split(',') : VIEWS.filter((v) => !v.extra).map((v) => v.name);
     for (const n of names) if (!VIEWS.some((v) => v.name === n)) throw new Error(`d3dperf: no view ${n} (${VIEWS.map((v) => v.name).join(', ')})`);
     // (Without Windows Chrome, no base is exported: d3dperf only says it skips.)
     const pages = windowsChrome() ? [{ name: 'base', dir: resolveBase(baseSpec, REPO) }, { name: 'page', dir: page }] : [];

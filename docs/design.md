@@ -79,9 +79,11 @@ today: there is no stratus (`low.smooth`) in it, and no `low.*` field.
 - **Lengths** are in km, in the shaders and in the JS.
 - **Axes**: x west, y up, z south. The centre of the planet is the origin.
   The eye is at `(0, RG + uAlt, 0)`, with `RG` = 6360 km (the ground) and
-  `RT` = 6460 km (the top of the air). `uAlt` runs from 0.3 to 40 km (see
-  [The altitude](#from-the-address-bar-to-the-first-frame)): the eye is
-  always inside the air, and every ray starts at the eye.
+  `RT` = 6460 km (the top of the air). `uAlt` runs from 0.3 to 400 km (see
+  [The altitude](#from-the-address-bar-to-the-first-frame)): above 100 km
+  the eye is outside the air, and the air along a view ray starts where the
+  ray enters it (`tAir`, see [The air](#the-air)); everything else starts
+  at the eye.
 - **Directions**: `yaw` 0 looks south, 90 degrees west, -90 degrees east;
   a larger `yaw` turns the view to the right (clockwise seen from above),
   and a drag to the right lowers it. `pitch` is positive upwards.
@@ -302,24 +304,29 @@ clock (taken as local solar time), the moon's age as moving the date does,
 the rate to real time, and plays. On the UTC clock it sets the date, the
 time and the year in UTC, and the moon is the moon of now.
 
-**The altitude.** `state.alt` runs from `ALT_MIN` = 0.3 to `ALT_MAX` = 40
-km. Its slider (`#alt`) has a row of its own under the time's, as long
-as the panel, and is not in km: up to `ALT_LINEAR` = 13 km it is even in
-km, 635 steps of `ALT_STEP` = 20 m, then even in log(h) over
-`ALT_LOG_STEPS` = 400 steps, 37 m a step at 13 km and 112 m at 40 km.
+**The altitude.** `state.alt` runs from `ALT_MIN` = 0.3 to `ALT_MAX` = 400
+km, the height of the International Space Station. Its slider (`#alt`) has
+a row of its own under the time's, as long as the panel, and is not in km:
+up to `ALT_LINEAR` = 13 km it is even in km, 635 steps of `ALT_STEP` = 20
+m, then even in log(h) over `ALT_LOG_STEPS` = 600 steps, 0.57 % of the
+height a step: 74 m at 13 km, 230 m at 40 km, 2.3 km at 400 km.
 `altPlace` and `altAt` turn a height into the slider's place and back;
 every height in steps of 0.1 km up to 13 km has a place of its own. The
-heights of `ALT_TICKS` (1, 5, 11, 20 and 40 km) are written under the
-track (`.ticks`). On the desktop's panel (a track of 778 px) a pixel is
-27 m up to 13 km, 75 m at 20 km and 150 m at 40 km; on a phone 411 px
-wide (329 px), 63, 177 and 354 m. Before, the slider shared a row with
-three others and was even from 0.3 to 13 km in steps of 0.1 km: 77 m a
-pixel on the desktop, 86 m on the phone, 100 m a step. The value beside it
+heights of `ALT_TICKS` (1, 5, 11, 20, 40, 100 and 400 km) are written
+under the track (`.ticks`). On the desktop's panel (a track of 778 px) a
+pixel is 32 m up to 13 km, 180 m at 20 km, 360 m at 40 km and 3.6 km at
+400 km; on a phone 411 px wide (329 px), 75 m, 430 m, 860 m and 8.6 km.
+While the range ended at 40 km (400 log steps), a pixel was 27 m up to 13
+km on the desktop and 63 m on the phone. Before that, the slider shared a
+row with three others and was even from 0.3 to 13 km in steps of 0.1 km:
+77 m a pixel on the desktop, 86 m on the phone, 100 m a step. The value beside it
 (`#altOut`) is a text field: it shows the height as the other values do
-(in m below 20 km, to 10 m; in km above, to 0.1 km) and reads a number
-typed into it (`altTyped`): in km below 300, in metres from 300 on (the
-heights in km end below 300, those in metres start there), or as `m` or
-`km` after it says. The state keeps the height itself, not the slider's
+(in m below 20 km, to 10 m; in km above, to 0.1 km, and from 100 km in
+whole km) and reads a number typed into it (`altTyped`): in km below 300,
+in metres from 300 on, or as `m` or `km` after it says. (The rule is older
+than the range above 40 km, and is kept, so that a number typed means what
+it meant: "400" is 400 m. Heights from 300 to 400 km are typed with their
+unit, "400 km", as the field shows them.) The state keeps the height itself, not the slider's
 place: `?alt=11` draws at 11 km exactly, as before; a height set by the
 slider is rounded to 10 m.
 
@@ -366,7 +373,7 @@ before the renderer). A simple model, not a simulator:
   `v cos(climb)`; the altitude changes at `v sin(climb)`, through
   `climbTo` (the sound) and `setAltitude` (the state, the slider, the field,
   the limits `ALT_MIN` and `ALT_MAX`; the one path of every altitude),
-  within 0.3 to 40 km. At the top or the bottom of the range the
+  within 0.3 to 400 km. At the top or the bottom of the range the
   climb eases back to 0 at `PITCH_RATE`.
 - **The controls** give rates from -1 to 1: the keys (by `code`, so WASD
   sits in the same place on every layout; not while the focus is in a
@@ -685,6 +692,27 @@ the moon, `addLight`:
   local scattering coefficient, times the transmittance to the eye; each
   species scatters it by its own phase function: the air by the light's
   shape, the aerosol by its table of views (both below).
+
+**From above the air.** Above 100 km the eye is outside the air. Each
+view ray enters it at `tAir` (`airIn`: the near crossing of the top's
+sphere, from the heights, as `eyeSphere` finds it without rounding), and
+the march runs from there to its end: `NV` samples from `tAir`, not from
+the eye. From an eye inside the air `tAir` is 0, so the same formula holds
+below and above the top, with no switch on the height: as the eye comes
+down to 100 km the entry comes to the eye, and below it every number is
+the one it was before. A ray that misses the air (from above, the sky over
+the limb) has none to march, and space is black behind it. The same holds
+for the depths: the sun's light at the eye (its disc and glare) is dimmed
+by the depth from where its ray enters the air (`depthToTop` from there),
+none for a ray that misses it, and so are `sunDepth` and `litBy` in the
+JS. (`depthToTop` itself is read only inside the air: the samples of the
+march and the clouds.) The
+air's table counts its slices from `tAir` too (see below). Before, the
+range ended at 40 km and a ray always started inside the air; above 100
+km, marched from the eye, the samples spent between the eye and the air
+were lost (from 400 km 300 to 1160 km of empty space), and the table's
+slices, counted from the eye, mostly fell there, and ended before the
+ground at the horizon (2290 km away from 400 km).
 
 The clouds and the cirrus enter the march as two layers (see
 [Low clouds](#low-clouds) and [Cirrus](#cirrus)). At each layer the march
@@ -1132,7 +1160,10 @@ that its first step is some 0.4 km; and without the clouds' shadows) for
 `LUT_AZ` x `LUT_EL`
 directions round the eye and `LUT_S` distances along each (the level's
 `airLut`: 64 x 48 and 16 at `low`, 128 x 128 and 64 at `high` and `max`), from `LUT_T0` (0.05 km) to `LUT_T1` (1200 km),
-evenly in their log; a ray that ends sooner (at the sea) keeps its end's
+evenly in their log, counted from where the ray enters the air (from an
+eye above 100 km; from inside it, the eye: see
+[From above the air](#the-air); `lutZ` takes `tAir` off the distance it
+is given); a ray that ends sooner (at the sea) keeps its end's
 values beyond. The directions are the azimuth from the stronger light's (the sun's,
 or the moon's at night: `uLutLight`; from the sun's, the moonlit sky
 stepped at the table's seam behind it), squeezed towards it (a square
