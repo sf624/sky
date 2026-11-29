@@ -320,11 +320,13 @@ these rules, and new work at start should too:
   `CONTEXT_LOST_WEBGL` right then). So the large programs draw into one target: the
   scene writes its distance as the depth, the cirrus's pass its numbers
   as the bits of one target and the depth (see
-  [design.md](design.md#from-the-address-bar-to-the-first-frame)). The
-  ice program needs two targets, the air's table (`airProg`) seven
-  (four where the GPU has fewer): each is drawn once into a pixel of as
-  many as soon as it links (`warm`), and its second compile runs while the
-  scene's programs still compile. Every draw of the air's table binds the
+  [design.md](design.md#from-the-address-bar-to-the-first-frame)), and
+  the ice program draws its ice and the ice's age in two passes of one
+  target (with two, its second compile stopped the browser for 4.5 to
+  8 s, even while the scene's programs still compiled: issue #147). The
+  air's table (`airProg`) needs seven targets (four where the GPU has
+  fewer): it is drawn once into a pixel of as many as soon as it links
+  (`warm`), which stops the browser for about 1.2 s. Every draw of the air's table binds the
   same count of targets (spare layers fill the draws that write fewer):
   another count is another compile. `?timing` prints where the time goes;
   `node tools/sky.mjs d3d` measures it on Windows from WSL (see
@@ -611,7 +613,10 @@ hairs drawn then were three reads of a texture where round 12 drew
 explicit strands on two ways in three octaves (the fibres that took
 their place, `ciFibre`, are ten reads of the clouds' noise at each of
 three sheets a deck: see the cost below). Most of the rest is not the building
-(some 0.25 s of GPU time for the ice) but the driver finishing the large
+(some 0.25 s of GPU time for the ice; the ice's age, since issue #147 a
+pass of its own over the same field, adds about as much, not measured
+apart: on Direct3D 11 the time from the noise to the cirrus built stayed
+within its spread) but the driver finishing the large
 ice program at its first draw (about 0.3 s); it was 1.7 s while the ice
 was part of the `noise` program, which every page draws. A renderer
 without a GPU builds the textures a quarter as wide (see

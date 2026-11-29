@@ -16,7 +16,9 @@ const winTemp = () => {
   return { win: t, wsl: win('wslpath', ['-u', t]).trim() };
 };
 
-// Script put first in the page's <head>: posts its console lines, the renderer, the GPU time of each animation
+// Script put first in the page's <head>: posts its console lines, the renderer, the gaps over 250 ms between
+// animation frames before the first picture (an animation frame of its own each frame meanwhile: the GPU process
+// draws the whole browser, and while it waits, the loading screen stands still), the GPU time of each animation
 // frame once the first picture shows (EXT_disjoint_timer_query_webgl2 around the frame's callback), then `done`,
 // then goes on to the next view of a chain, if any.
 // With d3dShot=S, it posts instead the canvas as a PNG S s after the first picture, then `done`.
@@ -71,6 +73,7 @@ const INJECT = `<script>(() => {
       .then(u => { if (u) location.replace(u); }).catch(() => {});
   };
   const raf = window.requestAnimationFrame.bind(window);
+  raf(function tick() { frames.push(performance.now()); if (!started) raf(tick); });
   window.requestAnimationFrame = cb => raf(ts => {
     frames.push(performance.now());
     let query = null;
@@ -95,7 +98,9 @@ const INJECT = `<script>(() => {
     if (hero.classList.contains('shown') || hero.classList.contains('failed')) {
       started = true;
       clearInterval(watch);
-      post({ ev: 'shown', failed: hero.classList.contains('failed') });
+      const gaps = [];
+      for (let i = 1; i < frames.length; i++) if (frames[i] - frames[i - 1] > 250) gaps.push([+(frames[i - 1] / 1000).toFixed(2), Math.round(frames[i] - frames[i - 1])]);
+      post({ ev: 'shown', failed: hero.classList.contains('failed'), gaps });
       if (SOURCES) finish({ ev: 'sources', list: window.__programs ? window.__programs() : null, linked });
       else if (SHOT) setTimeout(() => finish({ ev: 'shot', png: document.getElementById('sky').toDataURL('image/png') }), SHOT * 1000);
       else if (SWITCH && !hero.classList.contains('failed')) setTimeout(async () => {
@@ -497,21 +502,28 @@ export async function d3d(pages, { mode = 'page', q = '', runs = 1, limit = 300,
   } finally {
     srv.close();
   }
-  if (mode === 'switch' && runs > 1) summary(results);
+  if ((mode === 'switch' || mode === 'page') && runs > 1) summary(results, mode);
   return results;
 }
 
-// The median and range of each page's switch runs.
-function summary(results) {
+// The median and range of each page's runs (of each load, with --warm): the first picture, and the longest gap
+// between frames before it (page) or after the choice (switch).
+function summary(results, mode) {
   const span = (list, digits) => {
     const v = list.filter((x) => x !== null && x !== undefined).sort((a, b) => a - b);
     return v.length ? `${v[v.length >> 1].toFixed(digits)} (${v[0].toFixed(digits)}-${v[v.length - 1].toFixed(digits)})` : '-';
   };
   console.log('median (range):');
-  for (const name of [...new Set(results.map((r) => r.page))]) {
-    const rs = results.filter((r) => r.page === name), sw = rs.map((r) => r.got.find((g) => g.ev === 'switch') || {});
-    console.log(`  ${name}: first picture ${span(rs.map((r) => r.got.find((g) => g.ev === 'shown')?.at), 1)} s, ` +
-      `built after ${span(sw.map((g) => g.wait), 2)} s, longest gap ${span(sw.map((g) => g.gap), 0)} ms`);
+  for (const name of [...new Set(results.map((r) => (r.load ? `${r.page} (${r.load})` : r.page)))]) {
+    const rs = results.filter((r) => (r.load ? `${r.page} (${r.load})` : r.page) === name), shown = rs.map((r) => r.got.find((g) => g.ev === 'shown'));
+    const first = `  ${name}: first picture ${span(shown.map((g) => g?.at), 1)} s, `;
+    if (mode === 'page') {
+      const top = shown.map((g) => (g?.gaps ? g.gaps.reduce((m, [t, d]) => (d > m[1] ? [t, d] : m), [null, 0]) : [null, null]));
+      console.log(first + `longest gap before it ${span(top.map(([, d]) => d), 0)} ms, at ${span(top.map(([t]) => t), 1)} s`);
+      continue;
+    }
+    const sw = rs.map((r) => r.got.find((g) => g.ev === 'switch') || {});
+    console.log(first + `built after ${span(sw.map((g) => g.wait), 2)} s, longest gap ${span(sw.map((g) => g.gap), 0)} ms`);
   }
 }
 
@@ -528,6 +540,7 @@ function print(name, run, mode, got, timedOut, limit) {
   for (const g of got.filter((g) => g.ev === 'console')) console.log(`  ${g.msg}`);
   const shown = got.find((g) => g.ev === 'shown');
   if (shown) console.log(`  ${shown.failed ? 'failed' : 'first picture'} at ${shown.at.toFixed(2)} s (since the navigation)`);
+  if (shown?.gaps) console.log(`  frame gaps over 250 ms before it (s, ms): ${shown.gaps.map(([t, d]) => `${t} ${d}`).join(', ') || 'none'}`);
   const sw = got.find((g) => g.ev === 'switch');
   if (sw) {
     console.log(`  ${sw.weather} chosen ${sw.after} s after the first picture: ` + (sw.wait === null ? 'no "middle clouds built"' : `middle clouds built after ${sw.wait.toFixed(2)} s`) +
