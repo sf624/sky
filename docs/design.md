@@ -1451,15 +1451,33 @@ sideways, the carving moved a top by tens of metres and a side by hundreds:
 wide low rafts with frayed edges and nearly flat tops, in an even sprinkle
 seen from far above.)
 
-- **The map of the heaps** (layer 0 of `uWeather`, drawn once at start by
-  `heapMap` in the `noise` shader; see
+- **The map of the heaps** (layers 0 and 2 of `uWeather`, drawn once at
+  start by `heapMap` in the `noise` shader; see
   [Textures made at start](#textures-made-at-start)) says where each heap
-  is and how large: 2048 texels over the weather map's 256 km (125 m a
-  texel), unique over it, so no pattern of heaps comes back before the
-  weather does. Four numbers a texel:
+  is, how large, and what its top is like: 2048 texels over the weather
+  map's 256 km (125 m a texel), unique over it, so no pattern of heaps
+  comes back before the weather does. Layer 0 holds the fields, which the
+  march reads through a cubic B-spline near the eye (below):
   - `P`, km: outside every cloud, minus the distance to the nearest rim
     (no farther than `HEAP_FAR` = 0.9 km); inside one, `(R^2 - d^2) / 2R`
     of its disc: as steep as the distance at the rim, round at the middle.
+  - The top's field, 0 to 1: how high the cloud's top stands at the
+    place, of its tallest billow (`heapTop`). Billows of two sizes on
+    jittered lattices in the cloud's own frame, hashed with its word:
+    cells of 1.1 and 0.45 of the cloud's radius (`HEAP_BILLOW`; no finer
+    than four and three texels: a small cloud lies on one or two billows
+    and is low or tall as a whole), each billow a paraboloid 0.85 to 1.1
+    of a cell in radius, so that they meet in creases. The large ones are
+    of unlike height (0.15 to 1 of the tallest, as the power 1.5 of a
+    random number: most are low, a few tall, anywhere on the cloud); the
+    small ones stand on them, 0.35 of the height from seam to crown
+    (`HEAP_SMALL`); between the large ones the top is at 0.25
+    (`HEAP_LOW`).
+  - The large billows alone (the rim follows them, below), and the top's
+    slope, per km (the difference of neighbouring texels, over
+    `HEAP_SLOPE` = 8).
+
+  Layer 2 holds the numbers of the place's cloud, read plainly:
   - `H`: half the radius of the discs of the place's cloud, the same all
     over a cloud. `P - q H` is the cloud with every rim `q H` further in:
     an amount shrinks every cloud by the same share of its own size.
@@ -1467,11 +1485,13 @@ seen from far above.)
     amount over 1 km there, and its value for the clusters): the march
     shrinks a cloud as a whole by it, and no edge of a cluster cuts
     through a body.
+  - The most the top's field is within 0.45 km of the place
+    (`HEAP_REACHED`: the same billows, each wider by that), for the map
+    of the tops.
 
   A cloud is one to four discs along an axis (one for a small cloud, three
   or four for a body), the larger discs with three lobes about their rims,
-  joined with fillets: an elongated, lobed mass. A body has three to six
-  turrets of unlike height. The clouds come in three sizes (discs of 0.14
+  joined with fillets: an elongated, lobed mass. The clouds come in three sizes  turrets of unlike height. The clouds come in three sizes (discs of 0.14
   to 0.32, 0.3 to 0.5 and 0.5 to 1 km), each with three places in every
   cell of its own lattice (1.28, 2.56 and 5.12 km); the chance that a
   place holds a cloud follows a slow pattern of patches of some 16 km, and
@@ -1492,13 +1512,6 @@ seen from far above.)
   0.57 with few clouds, 0.54 from half on, eased over 0.05 either way)
   `CF_LANE` = 1.5 km is taken off the map and there are no heaps (`lane`):
   clusters, streets and the walls of open cells, with clear lanes between.
-  Under a slider of 0.2 the mark rises, by `HEAP_NONE` = 0.45 at 0 (as
-  the square of 1 - smoothstep(0, 0.2)): the lanes widen, the clusters
-  shrink to their cores and no heap is left under about 0.03. (A cloud of
-  the map is never under half its radius by the threshold alone, and
-  nearly whole from 0.05 on: at 0.03, the weather of thin clouds, whole
-  dark bodies stood under the cirrus, and at 0.1 the sky was as full as
-  at 0.5.)
   The amount's threshold is `CF_DISC` - `CF_DISC_AM` `fair` - `CF_GATHER`
   `gather` - `CF_CORE` `core`; `rel`, the share of its radius that a
   cloud keeps, is 1 at a threshold of `CF_DISC_MIN` = 0.52, `HEAP_MOST` =
@@ -1507,10 +1520,23 @@ seen from far above.)
   the map at most: heaps do not merge into one body as the slider rises.
   (With 1.08 the cover straight down from 11 km at 0.5 is 0.10 over
   twelve places, as before the map; with 1, 0.09.) With few clouds the
-  bodies shrink more than the small clouds: `uFew` `H^2` km more off the
-  map (`fewFor` in the JS: 0.25 km off the rim of a cloud 2 km wide up to
-  a slider of 0.1, none from 0.5 on): a fair sky is one of small clouds.
-  The slider's part comes as a uniform: computed in the shader from
+  bodies shrink and the small clouds grow a little: `uFew.x` (`fewFor`
+  in the JS: 1 up to a slider of 0.1, none from 0.5 on) times
+  `H (H - HEAP_FAIR max(1 - 4 H, 0))` km comes off the map (`HEAP_FAIR`
+  = 0.4): a cloud 2 km wide keeps 0.7 of its radius, a cloud 0.3 km
+  wide gains a tenth. The cover straight down from 11 km then stays
+  within a fifth of main's before the map from a slider of 0.05 on
+  (0.79 of it at 0.05 to 0.2, 0.97 at 0.5; three places). (Shrunk half
+  as much again, the cover fell to 0.6 and the bodies were smooth balls:
+  a body's billows are shares of its radius on the map, and what is left
+  of it lies on one or two of them. Cut along the seams of their billows
+  instead, the bodies were torn masses full of holes.) Main's sky of few
+  clouds was one of many small heaps; this one has fewer, larger ones
+  (see #109). Under a slider of 0.045 every heap goes
+  (`uFew.y` `H` km off: 1.2 `H`, all of a cloud, at 0): by the threshold
+  alone a cloud of the map is never under half its radius, and at 0.03,
+  the weather of thin clouds, whole dark bodies stood under the cirrus.
+  The slider's parts come as a uniform: computed in the shader from
   `uCloud`, Direct3D's compiler made the frame over a deck 1.12 times
   as long. (A lower least
   threshold, with a core that pulled the largest discs' down, merged the
@@ -1530,16 +1556,38 @@ seen from far above.)
   = 47 m is added to the map at 1 km texels (27 to 64 m would keep the
   cover exactly, by how far the clouds are shrunk, as measured on a copy
   of the map).
-- **A dome over the map**: `HEAP_TALL` = 1.2 of the layer's depth where
-  what is left of the map, `e`, is 1 km, and as its power 2/3 elsewhere
-  (up to `HEAP_CAP` = 2.1 km: the layer's bound for heaps is `HEAP_BOUND`
-  = 1.97 of its depth). So a cloud's depth grows with its width: a small
-  cloud is a low dome, a body a tall one, and its turrets stand on it;
-  seen from the side, bodies stand over the small clouds. The field is
-  the distance in km to first order (`heapKm`: `e - w^1.5` over its
-  slope, `w` the height over the base as a share of the dome's scale).
+- **The top** is a field of its own on each cloud, not a dome over its
+  rim. `size` is the cloud's own measure: what the amount, the lanes and
+  the few clouds leave of the map at the middle of one of its discs
+  (`rel^2 H` less `cut`; a disc is then `4 sqrt(H size)` wide). The rim
+  stands out where a large billow stands at it, and in between them:
+  `HEAP_BULGE` = 0.7 `size` (billow - 0.4) km is added to the map, so the
+  outline is scalloped, with notches between the billows. (Of the
+  measure, not of the radius on the map: added in the bake, a cloud that
+  the amount had shrunk broke into loose crumbs.) The cloud's tallest
+  billow stands `htall HEAP_DEEP.x size^HEAP_DEEP.y` high (3.2 and 1.15;
+  `htall` is `HEAP_TALL` = 1.2 of the layer's depth; no top over the
+  layer's bound for heaps, `HEAP_BOUND` = 1.97 of its depth): a wide
+  cloud is deeper for its width than a small one. The top at a place is
+  that times the top's field, and the flank rises to it over the whole
+  way in from the rim (`HEAP_FLANK` = 1 of `size`): the surface is at the
+  height `top v (2 - v)`, `v` the way in from the rim over the flank
+  (`HEAP_ROUND` = 1). The field is the distance in km to first order
+  (`heapKm`: `0.5 flank (v (2 - v) - w)` over its slope, `w` the height
+  over the base as a share of the top here; the slope across is 1 at the
+  rim, less inwards, plus the top's field's own, which the map holds).
   Under 150 m over the base the rim stands in by up to 100 m
-  (`HEAP_UNDER`): a cloud is widest a little over its base.
+  (`HEAP_UNDER`): a cloud is widest a little over its base. (As a dome,
+  `e^(2/3)` of the way in from the rim alone, every cloud was a ball
+  from below: a near sphere beside a flat slab, a round grey disc
+  overhead.) The map of the tops takes the most that the top's field is
+  within the heads' reach (layer 2), not the tallest billow everywhere.
+- **Read near the eye**, at the map's finest level, the fields of layer 0
+  go through a cubic B-spline (`heapField`: four reads between the texels,
+  weighted, for the sixteen texels about the place); blended into the
+  plain read up to level 0.5. Read plainly, a cloud was a polyhedron of
+  125 m facets. The spline smooths over half a texel more than the plain
+  read: a small cloud's rim stands some 10 m further in.
 - **Heads** (`uHeads`, see [Textures made at start](#textures-made-at-start)):
   round heads on jittered lattices, the height of a ball's surface, meeting
   in sharp creases. Read three times: heads of 2 km, 1 km, 500 m and 250 m
@@ -1551,9 +1599,15 @@ seen from far above.)
   #113 were and a tower's still are, the small heads cut the large into
   knobs and loose crumbs: from 11 km, popcorn). A head fits the cloud where it stands
   (`HEAP_FIT`): there is none of a head wider than 2.5 times the cloud's
-  width at the place (twice `e`), and all of one as wide as the cloud
-  there; so a small cloud and the rim of a body bear small heads only,
-  and a body's middle the large ones. Each size carves the crowns of the
+  width at the place, and all of one as wide as the cloud there. That
+  width is twice `e`, or a third of the cloud's own width if that is
+  more (`HEAP_FIT.z`): a small cloud bears small heads only, a body's
+  flanks and rim heads up to a third of its width too. (Fitted to the
+  distance from the rim alone, a body's flank bore none: the smooth side
+  of a ball.) So that these cut no crumbs off, a seam goes in by 30 m
+  and 0.7 of the way to the rim at most (`HEAP_HOLD`), and into a head
+  that stands out of the cloud by 0.7 of its depth (cut through at its
+  neck, the crown was a loose ball beside the cloud). Each size carves the crowns of the
   size above it fully and its seams `CF_GATE` = 0.6 as much. A seam goes no
   deeper than `CF_SEAM` = 0.3: it has a floor, which bears the smaller
   heads. The two largest sizes' seams go in by half the dome's height here
@@ -5596,7 +5650,7 @@ asks which level it is.
 | `Q_GOLD` | 1 | 1 | 0 | 0 |
 | `Q_WARP_MIP` | 2 | 2 | 1 | 1 |
 | `cost` | 1 | 1.4 | 7 | 7.3 |
-| GPU memory, a phone of 411 x 781 CSS pixels at DPR 2.63 (`?stats`, measured before the map of the heaps, which adds 39 MB at every level: its texture is the same size at all four) | 83 MB | 137 MB | 455 MB (as `max`'s) | 455 MB |
+| GPU memory, a phone of 411 x 781 CSS pixels at DPR 2.63 (`?stats`, measured before the map of the heaps, which adds 61 MB at every level: its texture is the same size at all four) | 83 MB | 137 MB | 455 MB (as `max`'s) | 455 MB |
 
 - `pixels` and `dpr` cap the canvas (`fit`, see [The drawing size](#the-drawing-size)):
   at most that many pixels, and at most that many per CSS pixel. The
@@ -5879,7 +5933,7 @@ later if the page starts without cirrus: when cirrus is first shown):
 | `uNoise` | 2 | 128^3, RGBA8, mipmapped, repeating | `noise` shader | R: Perlin-Worley; G, B, A: Worley at 4, 8 and 16 cells per tile (G and B rounded at their points), each with half and a quarter of that size on it. The cirrus's fibres read G, B and A in a plane (see [Cirrus](#cirrus)) |
 | `uHeads` | 22 | 128^3, RGBA8, mipmapped, repeating (9.6 MB with its mipmaps) | `noise` shader, each slice with the noise's | The heads of heaps (see [Low clouds](#low-clouds)): R, G, B, A: round heads on jittered lattices of 4, 8, 16 and 32 cells per tile (each point kept 0.15 of a cell off the cell's sides; a ball of a radius of 0.4 to 0.64 of a cell, a little flatter than wide; the eight cells round the nearest corner hold every ball that reaches a place). The height of the ball's surface, 0.5 at its rim; where two meet the higher wins |
 | `uTower` | 30 | 384 x 64 x 64, R8, three levels, clamped (2 MB) | `noise` shader, a slice of each model with the noise's first 64 slices | The towers' models (see [Low clouds](#low-clouds)), six side by side along x, a slice a height: how far inside the model's surface a place is. |
-| `uWeather` | 3 | 2048^2 over 256 km, two layers, RGBA8, mipmapped, repeating (44.7 MB; the weather map alone was 5.6 MB) | `noise` shader | Layer 1: the weather map, the layer of low cloud (see `cloudLayer`), drawn at 1024^2 (250 m a texel) and copied in with each texel as four, so that the layer's levels from 1 on are the weather map and its mipmaps (fs reads them with `weather`). R: its amount; G: its depth; B: gusts on the sea (and the level of the bases); A: where the air rises (towers). Layer 0: the map of the heaps (see [Low clouds](#low-clouds)), 125 m a texel. R: `P`, km inside a cloud's rim, from -0.9 over 2.7 km; G: `H`, half the radius of the cloud's discs, over 0.64 km; B, A: the weather map's amount and its clusters' value at the cloud's middle. One texture for both maps: a program reads at most 16 textures on Direct3D 11 |
+| `uWeather` | 3 | 2048^2 over 256 km, three layers, RGBA8, mipmapped, repeating (67.1 MB; the weather map alone was 5.6 MB) | `noise` shader | Layer 1: the weather map, the layer of low cloud (see `cloudLayer`), drawn at 1024^2 (250 m a texel) and copied in with each texel as four, so that the layer's levels from 1 on are the weather map and its mipmaps (fs reads them with `weather`). R: its amount; G: its depth; B: gusts on the sea (and the level of the bases); A: where the air rises (towers). Layers 0 and 2: the map of the heaps (see [Low clouds](#low-clouds)), 125 m a texel. Layer 0, its fields: R: `P`, km inside a cloud's rim, from -0.9 over 2.7 km; G: the top's field; B: its large billows alone; A: the top's slope, over 8 per km. Layer 2, the numbers of the place's cloud: R: `H`, half the radius of the cloud's discs, over 0.64 km; G, B: the weather map's amount and its clusters' value at the cloud's middle; A: the most the top's field is within 0.45 km. One texture for the maps: a program reads at most 16 textures on Direct3D 11 |
 | `uWaves` | 4 | 512^2, RGBA8, mipmapped, anisotropic where available | `waves` shader | R, G: wave slopes; B: slope squared; A: streaks |
 | `uAirLut` | 29 | `LUT_AZ` x `LUT_EL` x (13 `LUT_N` + 2), RGBA16F, linear: 128 x 128 x 912 (`high`, `max`; 119.5 MB), 64 x 48 x 288 (`low`; 7.1 MB); none at `mid` | `fs` with `AIR_LUT`, straight into its layers, two draws a slice (four where the GPU draws into fewer than seven targets) | The air's light and depth along view rays (see [The air](#the-air)), made again when the light, the air, the height or the clouds change |
 | `uIce` | 10 | the level's `ice`: 4096 x 4096 (`low` 1024, `mid` 2048; 1024 x 1024 without a GPU), RGBA8, mipmapped, repeating, anisotropic where available | `ice` shader, in pieces | The ice of the cirrus, four kinds (see [Cirrus](#cirrus)) |
