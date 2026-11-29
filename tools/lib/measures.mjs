@@ -63,6 +63,19 @@ export function meanColour(img, { region: box, of = 'bg' } = {}) {
   return g > 0 ? (of === 'rg' ? r : b) / g : 0;
 }
 
+// lightOver: the light of the region over the light of a second region (over), both in the page's linear light (the
+// luma's level undone with the power 2.2): the p-th percentile of the region's (default the median) over the median
+// of the second's, or, with row, over its brightest row's (the median of each row: the horizon's band at its
+// brightest). A ratio inside one picture: the exposure moves both alike.
+export function lightOver(img, { region: box, over, p = 50, row = false } = {}) {
+  const lin = (v) => (v / 255) ** 2.2, A = region(img, box), B = region(img, over);
+  let base = 0;   // (the power keeps the order, so the percentiles are taken of the levels)
+  if (row) {
+    for (let y = 0; y < B.h; y++) base = Math.max(base, at(sorted(B.l.subarray(y * B.w, (y + 1) * B.w)), 50));
+  } else base = at(sorted(B.l), 50);
+  return base > 0 ? lin(at(sorted(A.l), p)) / lin(base) : 0;
+}
+
 // cover: the share of the region in the cloud mask (opt.cloudLuma, opt.cloudSat as in cloudMask).
 export function cover(img, opt = {}) {
   const m = cloudMask(region(img, opt.region), opt);
@@ -837,4 +850,4 @@ export function foamLong(img, { region: box, k = 1.6, min = 12 } = {}) {
   return median(foamPieces(foamRatio(img, box), k).filter((q) => q.area >= min).map((q) => q.long));
 }
 
-export const MEASURES = { fray, foamCover, foamLight, foamRepeat, foamBig, foamWays, foamLong, lumaPct, brightColour, meanColour, cover, coverRise, coverFall, exposureStep, balanceStep, lumaRise, flatPlate, clumping, regularity, spectrumPeak, detailScale, specksCv, speckDensity, grain, verticalWalls, edgeRatio, relief, blobSize, lineDip, columnJump, patchStops, stars, starShape, texture, fringe, rollEven, rollLong };
+export const MEASURES = { fray, foamCover, foamLight, foamRepeat, foamBig, foamWays, foamLong, lumaPct, brightColour, meanColour, lightOver, cover, coverRise, coverFall, exposureStep, balanceStep, lumaRise, flatPlate, clumping, regularity, spectrumPeak, detailScale, specksCv, speckDensity, grain, verticalWalls, edgeRatio, relief, blobSize, lineDip, columnJump, patchStops, stars, starShape, texture, fringe, rollEven, rollLong };

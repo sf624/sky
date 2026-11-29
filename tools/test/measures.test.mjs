@@ -96,6 +96,17 @@ test('lumaPct and brightColour: levels and the colour of the brightest pixels', 
   assert.ok(M.brightColour(beige, { of: 'sat' }) > 0.1);
 });
 
+test('lightOver: the light of one region over that of another, or over its brightest row', () => {
+  // The upper half 100, with one row of 150 in it; the lower half 200.
+  const img = pic(64, 64, (x, y) => (y >= 32 ? 200 : y === 10 ? 150 : 100));
+  assert.ok(Math.abs(M.lightOver(img, { region: [0, 0.5, 1, 0.5], over: [0, 0, 1, 0.5] }) - 2 ** 2.2) < 1e-6);
+  assert.ok(Math.abs(M.lightOver(img, { region: [0, 0.5, 1, 0.5], over: [0, 0, 1, 0.5], row: true }) - (200 / 150) ** 2.2) < 1e-6);
+  // The p-th percentile of the region: a tenth of it at 250.
+  const spots = pic(100, 100, (x, y) => (y < 50 ? 100 : x < 10 ? 250 : 50));
+  assert.ok(Math.abs(M.lightOver(spots, { region: [0, 0.5, 1, 0.5], over: [0, 0, 1, 0.5], p: 95 }) - 2.5 ** 2.2) < 1e-6);
+  assert.ok(Math.abs(M.lightOver(spots, { region: [0, 0.5, 1, 0.5], over: [0, 0, 1, 0.5] }) - 0.5 ** 2.2) < 1e-6);
+});
+
 test('meanColour: the colour of a region in linear light, undone with the power 2.2 of the page', () => {
   // (Levels 40, 50, 80: dim navy. In linear light, b/g = (80 / 50)^2.2 = 2.81; undone with the sRGB curve, 2.66.)
   const navy = pic(64, 64, () => [40, 50, 80]);

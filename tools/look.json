@@ -122,7 +122,7 @@
       0.55
      ],
      "p": 95,
-     "min": 200
+     "min": 186
     },
     {
      "measure": "brightColour",
@@ -137,7 +137,8 @@
     }
    ],
    "bad": "eead3c9",
-   "fixed": "354c671"
+   "fixed": "354c671",
+   "note": "At least 186 since #164 (200 before). The sun stands 22 degrees up here. The deck's top takes a slab's light (main's was 1.2 times a slab's at that height), and the air over the deck, lit by it from below, is now the brightest 3 % of the picture, which the exposure brings to white (the band over the horizon; the air's reference has the sky over a bright ground 1.4 to 1.6 times the sky over the sea with the sun at 20 degrees). The deck's brightest 5 % stand at 190 (214 on main ea13a3e), white to faintly blue (saturation 0.02)."
   },
   {
    "name": "deck-white-down-11km",
@@ -196,7 +197,7 @@
       0.4
      ],
      "p": 95,
-     "max": 42
+     "max": 46
     },
     {
      "measure": "lumaPct",
@@ -212,7 +213,7 @@
    ],
    "bad": "f605245",
    "fixed": "b66d82f",
-   "note": "Limits from the eye under a full moon: the scene's median (some 0.013 cd/m2) comes out at about 16 to 23 with Ward's contrast scale factor (1994; a display adapted to 50 cd/m2), and Kirk and O'Brien (2011) map low light into a quarter to a half of the display's range; the moonlit tops stay in sight (p95 of the lower part at least 24). f605245: p50 31.2, p95 53.8; the fix: 18.6, 32.9."
+   "note": "Limits from the eye under a full moon: the scene's median (some 0.013 cd/m2) comes out at about 16 to 23 with Ward's contrast scale factor (1994; a display adapted to 50 cd/m2), and Kirk and O'Brien (2011) map low light into a quarter to a half of the display's range; the moonlit tops stay in sight (p95 of the lower part at least 24). f605245: p50 31.2, p95 53.8; the fix: 18.6, 32.9. The brightest 5 % of the lower part: at most 46 since #164 (42 before): the moon stands 74 degrees up in this view, and the tops of broad heaps take a slab's light under it as under the sun (0.9 of a Monte Carlo's slab with the light that high, where main's tops had 0.4): they stand at 42.9 (36.9 on main ea13a3e). The night itself is as dark as it was (the frame's median 18.6 on both, the limit this flaw is held by)."
   },
   {
    "name": "night-half-moon-8.9km",
@@ -854,10 +855,10 @@
     {
      "measure": "flatPlate",
      "region": [
-      0,
-      0.35,
-      1,
-      0.65
+      0.15,
+      0.45,
+      0.7,
+      0.55
      ],
      "luma": 80,
      "grad": 2,
@@ -876,7 +877,7 @@
      "flatPlate": 0.0059
     }
    },
-   "note": "flatPlate with a threshold for a grey film over a dark sea (luma 80, relief under 2): 0.058 with the film, 0.010 without."
+   "note": "flatPlate with a threshold for a grey film over a dark sea (luma 80, relief under 2): 0.058 with the film, 0.010 without. Since #164 over the gap alone (the region was the lower two thirds of the picture): the sunlit tops of the deck beside the gap, which take a slab's light now, are bright and smooth enough to count as a plate (0.028 over the old region). Over the gap: 0.074 with the film (e6f6ffd), 0.006 now."
   },
   {
    "name": "tower-dusk-line-3km",
@@ -3355,6 +3356,277 @@
    "bad": "d21cf4e",
    "fixed": "527fe2a",
    "note": "The sun at 5, 2, 0, -1, -2, -3, -4, -5, -6, -7, -9 and -12 degrees (date 80, latitude 35: the times), a fresh page each. The largest rise of the mean luma from a still to a later one: 28.5 on d21cf4e (103, 102, 106, 114, 124, 131, 123, 98, 66, 52, 38, 15); 1.0 on d8feccb and with the hold (103, 102, 103, 103, 101, 97, then 85, 66, 53, 49 before and 92, 81, 61, 51 held, 38, 15)."
+  },
+  {
+   "name": "deck-top-light-sun55-11km",
+   "q": "date=80&lat=35&moon=0&alt=11&cloud=0.96&cirrus=0&pitch=-8&yaw=65&time=12",
+   "reported": "2026-11-28",
+   "wrong": "a deck's top under a high sun was half as bright as a slab of its depth (0.42 of a Monte Carlo's with the sun at 55 degrees; issue #164). With the slab's light alone (6a9f360) it was a warm white, a flat sheet without its cells, and the sky over it a deep blue: the sky over a deck was the sky over the dark sea",
+   "measures": [
+    {
+     "measure": "lightOver",
+     "label": "the deck over the sky above its horizon (light as shown, linear)",
+     "region": [
+      0.05,
+      0.6,
+      0.9,
+      0.35
+     ],
+     "over": [
+      0.05,
+      0.36,
+      0.9,
+      0.05
+     ],
+     "min": 1.2
+    },
+    {
+     "measure": "lightOver",
+     "label": "the sky over the deck's horizon is lit by the deck (the same, at most)",
+     "region": [
+      0.05,
+      0.6,
+      0.9,
+      0.35
+     ],
+     "over": [
+      0.05,
+      0.36,
+      0.9,
+      0.05
+     ],
+     "max": 2.0
+    },
+    {
+     "measure": "meanColour",
+     "label": "the deck is white to faintly blue (r/g, linear)",
+     "region": [
+      0.05,
+      0.6,
+      0.9,
+      0.35
+     ],
+     "of": "rg",
+     "max": 1.01
+    },
+    {
+     "measure": "meanColour",
+     "label": "the deck is white to faintly blue (b/g, linear)",
+     "region": [
+      0.05,
+      0.6,
+      0.9,
+      0.35
+     ],
+     "of": "bg",
+     "min": 1.02
+    },
+    {
+     "measure": "texture",
+     "label": "the deck's cells stand out",
+     "region": [
+      0.05,
+      0.55,
+      0.9,
+      0.4
+     ],
+     "min": 0.015
+    },
+    {
+     "measure": "lumaPct",
+     "label": "the tops do not clip (p99.5 under the horizon)",
+     "region": [
+      0,
+      0.45,
+      1,
+      0.55
+     ],
+     "p": 99.5,
+     "max": 246
+    }
+   ],
+   "bad": "6a9f360",
+   "fixed": null,
+   "note": "The deck over the sky above its horizon, r/g, b/g and the contrast of its cells (texture): 1.67, 0.99, 1.10 and 0.013 on main d8feccb; 2.41, 1.04, 0.98 and 0.013 with the slab's light alone (6a9f360); 1.37, 0.99, 1.06 and 0.019 now. Photographs of decks from cruise by day: 1.37 and 1.95. The first limit was at least 2.1 while the sky over a deck was the sky over the sea; the air's reference has the sky over a bright ground 1.7 to 2.3 times that, and the deck lights the air over it now (lowBack)."
+  },
+  {
+   "name": "deck-top-light-sun10-11km",
+   "q": "date=80&lat=35&moon=0&alt=11&cloud=0.96&cirrus=0&pitch=-8&yaw=147.91&time=17.18409",
+   "reported": "2026-11-28",
+   "wrong": "a deck's top under a low sun was far too bright (2.9 times a slab's with the sun at 10 degrees; issue #164): its top was as bright per unit of sunlight at every height of the sun, where a level top takes it by the sine of that height",
+   "measures": [
+    {
+     "measure": "lightOver",
+     "label": "the deck over the sky above its horizon (light as shown, linear)",
+     "region": [
+      0.05,
+      0.6,
+      0.9,
+      0.35
+     ],
+     "over": [
+      0.05,
+      0.36,
+      0.9,
+      0.05
+     ],
+     "max": 0.95
+    },
+    {
+     "measure": "meanColour",
+     "label": "the deck is not tan (b/g, linear)",
+     "region": [
+      0.05,
+      0.6,
+      0.9,
+      0.35
+     ],
+     "of": "bg",
+     "min": 0.95
+    },
+    {
+     "measure": "texture",
+     "label": "each cell has a lit face and a shadow",
+     "region": [
+      0.05,
+      0.55,
+      0.9,
+      0.4
+     ],
+     "min": 0.022
+    }
+   ],
+   "bad": "d8feccb",
+   "fixed": null,
+   "note": "1.29 and b/g 0.77 on main d8feccb; 0.65 and 1.10 now. The contrast of the cells (texture): 0.032 on main, 0.016 with the slab's light alone (6a9f360), 0.030 now."
+  },
+  {
+   "name": "deck-top-light-sun5-11km",
+   "q": "date=80&lat=35&moon=0&alt=11&cloud=0.96&cirrus=0&pitch=-8&yaw=151.49&time=17.59282",
+   "reported": "2026-11-28",
+   "wrong": "a deck seen from cruise under a sun 5 degrees up was a warm beige sheet, 6.5 times a slab's light, where photographs show it blue-grey with the sun's colour on the faces of its billows (issues #40, #161, #164)",
+   "measures": [
+    {
+     "measure": "lightOver",
+     "label": "the deck over the sky above its horizon (light as shown, linear)",
+     "region": [
+      0.05,
+      0.6,
+      0.9,
+      0.35
+     ],
+     "over": [
+      0.05,
+      0.36,
+      0.9,
+      0.05
+     ],
+     "max": 0.6
+    },
+    {
+     "measure": "meanColour",
+     "label": "the deck is blue-grey (b/g, linear)",
+     "region": [
+      0.05,
+      0.6,
+      0.9,
+      0.35
+     ],
+     "of": "bg",
+     "min": 0.95
+    },
+    {
+     "measure": "meanColour",
+     "label": "the deck is not orange (r/g, linear)",
+     "region": [
+      0.05,
+      0.6,
+      0.9,
+      0.35
+     ],
+     "of": "rg",
+     "max": 1.1
+    },
+    {
+     "measure": "texture",
+     "label": "each cell has a lit face and a long shadow",
+     "region": [
+      0.05,
+      0.55,
+      0.9,
+      0.4
+     ],
+     "min": 0.03
+    }
+   ],
+   "bad": "d8feccb",
+   "fixed": null,
+   "note": "0.85, b/g 0.66 and r/g 1.33 on main d8feccb; 0.41, 1.03 and 1.01 now. The contrast of the cells (texture): 0.043 on main, 0.010 with the slab's light alone (6a9f360), 0.050 now. Photographs of decks under a low sun from cruise (three): r/b of the lit cloud 0.55 to 1.08."
+  },
+  {
+   "name": "deck-blue-grey-down-sun5-4km",
+   "q": "date=80&lat=35&moon=0&alt=4&cloud=0.96&cirrus=0&yaw=176.49&pitch=-45&time=17.59282",
+   "reported": "2026-11-28",
+   "wrong": "a deck seen down from 4 km under a sun 5 degrees up was orange-tan all over (issue #164)",
+   "measures": [
+    {
+     "measure": "meanColour",
+     "label": "the deck (b/g, linear)",
+     "region": [
+      0.1,
+      0.1,
+      0.8,
+      0.8
+     ],
+     "of": "bg",
+     "min": 0.9
+    },
+    {
+     "measure": "meanColour",
+     "label": "the deck (r/g, linear)",
+     "region": [
+      0.1,
+      0.1,
+      0.8,
+      0.8
+     ],
+     "of": "rg",
+     "max": 1.05
+    }
+   ],
+   "bad": "d8feccb",
+   "fixed": null,
+   "note": "b/g 0.52 and r/g 1.37 on main d8feccb; 1.18 and 0.89 now."
+  },
+  {
+   "name": "cloud-over-horizon-few-11km",
+   "q": "date=80&lat=35&moon=0&alt=11&cloud=0.2&cirrus=0.05&yaw=65&pitch=-8&time=12",
+   "reported": "2026-11-28",
+   "wrong": "from cruise by day over a sea with few clouds the cumulus stood too dim against the band of haze over the horizon (issue #162: the band is the air's own light and right; the tops of wide heaps were 0.5 to 0.7 of a dome's, issue #164)",
+   "measures": [
+    {
+     "measure": "lightOver",
+     "label": "the brightest 1 % under the horizon over the horizon band's brightest row (light as shown, linear)",
+     "region": [
+      0,
+      0.55,
+      1,
+      0.45
+     ],
+     "over": [
+      0.05,
+      0.36,
+      0.9,
+      0.09
+     ],
+     "p": 99,
+     "row": true,
+     "min": 1.25
+    }
+   ],
+   "bad": "d8feccb",
+   "fixed": null,
+   "note": "1.17 on main d8feccb; 1.33 now. Photographs (four, the brightest 5 % of cloud over the band's brightest row): 1.2 to 1.5; small heaps keep the spheres' fit, so the gain is in the broad ones."
   }
  ]
 }
