@@ -3373,7 +3373,7 @@
      "k1": 1,
      "k2": 8,
      "m": 1,
-     "min": 0.007
+     "min": 0.006
     },
     {
      "measure": "texture",
@@ -3392,7 +3392,7 @@
    ],
    "bad": "a85f2b6",
    "fixed": null,
-   "note": "45 degrees down, away from a sun 45 degrees up, 2 m/s: texture (detail of 3 to 17 px) 0.0029 on main a85f2b6, 0.0130 with the old sea (the lengths of the waves follow a wind that never falls under some 4 m/s) and the wave map read at 0.62 of the footprint."
+   "note": "45 degrees down, away from a sun 45 degrees up, 2 m/s: texture (detail of 3 to 17 px) 0.0029 on main a85f2b6, 0.0092 with the old sea (the lengths of the waves follow a wind that never falls under some 4 m/s) and the wave map read at 0.62 of the footprint."
   },
   {
    "name": "sea-light-airs-flat-0.3km-20deg",
@@ -3408,19 +3408,19 @@
       0.8,
       0.6
      ],
-     "min": 2.0,
+     "min": 1.7,
      "max": 7
     }
    ],
    "bad": "a85f2b6",
    "fixed": null,
-   "note": "grain 0.94 on main a85f2b6, 3.62 now."
+   "note": "grain 0.94 on main a85f2b6, 2.45 now."
   },
   {
    "name": "sea-relief-6ms-0.3km-20deg",
    "q": "date=172&lat=35&cloud=0&cirrus=0&mid=0&time=15.361&alt=0.3&wind=6&yaw=269.2&pitch=-20",
    "reported": "2026-11-28 (#11, item 2 of the audit)",
-   "wrong": "outside the glitter the water had too little relief: the wave map's read blurred the waves near a pixel's size more than a pixel does, and the mirrored direction, lifted by 0.3 of the vertical at every angle, answered a slope too weakly",
+   "wrong": "outside the glitter the water had too little relief: the wave map's read blurred the waves near a pixel's size more than a pixel does, and the mirrored direction, lifted after the slope had turned it, answered a slope too weakly",
    "measures": [
     {
      "measure": "grain",
@@ -3430,7 +3430,7 @@
       0.8,
       0.6
      ],
-     "min": 5.5,
+     "min": 4.9,
      "max": 11
     },
     {
@@ -3449,7 +3449,7 @@
    ],
    "bad": "a85f2b6",
    "fixed": null,
-   "note": "20 degrees down, away from a sun 45 degrees up, 6 m/s: grain 4.29 on main a85f2b6, 6.88 now (the contrast per octave at sigma 0.5 to 1, 1 to 2 and 2 to 4 px: 4.2, 3.0, 1.8 % before, 6.9, 4.5, 2.6 now; a photograph some 20 degrees down under a low sun, at the same scale: 13.1, 8.1, 4.1). The guard: detail of 9 to 49 px in the far sea 0.0171 on main, 0.0183 now, and 0.0223 with the lift taken from the variance at the place (round 2), which showed the patches of rougher and smoother water as soft light blotches."
+   "note": "20 degrees down, away from a sun 45 degrees up, 6 m/s: grain 4.29 on main a85f2b6, 5.56 now (the contrast per octave at sigma 0.5 to 1, 1 to 2 and 2 to 4 px: 4.2, 3.0, 1.8 % before, 5.5, 3.3, 1.9 now; a photograph some 20 degrees down under a low sun, at the same scale: 13.1, 8.1, 4.1). The guard: detail of 9 to 49 px in the far sea 0.0171 on main, 0.0174 now, and 0.0223 with a lift of the mirrored direction taken from the slopes' variance at the place (round 2, not taken), which showed the patches of rougher and smoother water as soft light blotches."
   },
   {
    "name": "sea-relief-6ms-0.3km-45deg",
@@ -3465,13 +3465,16 @@
       0.8,
       0.6
      ],
-     "min": 0.019,
-     "max": 0.05
+     "k1": 4,
+     "k2": 24,
+     "m": 4,
+     "min": 0.0094,
+     "max": 0.03
     }
    ],
    "bad": "a85f2b6",
    "fixed": null,
-   "note": "texture (detail of 5 to 49 px, cleared of specks) 0.0156 on main a85f2b6, 0.0228 now (the water alone 1.9, 1.6, 1.5 %). A photograph's 3 to 5 % is not reached: the mirrored sky is 14 % of the light there, behind the air (46 %) and the water's own light."
+   "note": "texture (detail of 9 to 49 px, cleared of specks over 9 px) 0.0086 on main a85f2b6, 0.0102 now (the water alone 1.6, 1.3, 1.2 %): a narrow margin, as the change is small there. A photograph's 3 to 5 % is not reached: the mirrored sky is a seventh of the light there, behind the air (46 %) and the water's own light."
   },
   {
    "name": "sea-smooth-aside-11km",

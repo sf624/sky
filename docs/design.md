@@ -2015,7 +2015,7 @@ their shade from it (see [Middle clouds](#middle-clouds)).
   lengths. Before, a sea in light airs had no wave that a pixel shows:
   from 0.3 km at 2 m/s it was a flat gradient (0.6, 0.2 and 0.1 % of
   contrast per octave in the bands of sigma 0.5 to 1, 1 to 2 and 2 to
-  4 px, looking 45 degrees down; 1.2, 1.0 and 0.8 % now, and 3.2, 1.4
+  4 px, looking 45 degrees down; 0.9, 0.7 and 0.5 % now, and 2.1, 1.0
   and 0.9 % looking 20 degrees down, where it was 0.6, 0.4 and 0.7).
 - **A read as wide as the pixel** (`SHARP`). The bands are read with
   `textureGrad` at 0.62 of the footprint's size. A trilinear read at the
@@ -2130,17 +2130,21 @@ their shade from it (see [Middle clouds](#middle-clouds)).
   is over 1 (`waterOverSchlick`: the factor is fitted to Schlick's form,
   which is too low from 30 to 65 degrees from the face's normal: 0.0221
   against 0.0288 at 45 degrees; beyond 67 degrees Schlick's is the
-  higher, and the factor stays as fitted). The faces that a rough sea
-  shows the eye are those turned towards it, so it mirrors a higher part
-  of the sky than a level sea: the mirrored direction is lifted by the
-  variance of the slopes over the cosine of the view to the vertical
-  (twice the mean slope of the faces seen; the variance is Cox and Munk's
-  for the wind of the slider, without the patches, which would mottle the
-  far sea), and by no more than `LIFT` = 0.3 of the vertical, which it
-  reaches some 6 degrees under the eye's level at 6 m/s. Before, the lift
-  was 0.3 at every angle, after the slope had turned the direction: 45
-  degrees down, the sea mirrored the sky 55 degrees up, and a slope moved
-  the mirrored sky by two thirds of its turn.
+  higher, and the factor stays as fitted). Rough water mirrors a higher part
+  of the sky than a level sea: the level sea's mirrored direction is
+  lifted by `LIFT` = 0.3 of the vertical, and the slope of the footprint
+  then turns it by its whole angle. Before, the direction was lifted
+  after the slope had turned it: 45 degrees down, a slope moved the
+  mirrored sky by two thirds of its turn. (Tried in round 2: a lift that
+  falls off with the view's slant, the slopes' variance over the cosine
+  of the view, as the faces that the eye sees give it. It mirrors a lower
+  and lighter sky from 10 to 40 degrees down, as the model below asks,
+  whose mean mirrored light main is 12 to 30 % under from 20 to 60
+  degrees down. But the sea from 0.3 and 1 km was then 5 to 12 % lighter
+  by day and 13 to 28 % at dusk and under the moon, and taken from the
+  variance at the place it showed the patches of rougher and smoother
+  water as soft light blotches. Not taken: the sea's light is a question
+  of its own.)
 - **Relief outside the glitter** (2026-11-29, #11). What shows the faces
   of the waves away from the sun's glitter is the mirrored sky alone: a
   face turned away from the eye mirrors more (Fresnel) and a lower,
@@ -2178,17 +2182,15 @@ their shade from it (see [Middle clouds](#middle-clouds)).
     above), the mirror's weak answer to a slope (the lift and Schlick's
     form, above), and any wave in light airs (the old sea). With those,
     the water alone (specks of foam and sparkles replaced by the median
-    around them) has 1.9, 1.6, 1.5 % at 6 m/s looking 45 degrees down
-    from 0.3 km (1.3, 1.1, 1.0 before), and all of the picture 6.9, 4.5,
-    2.6 % looking 20 degrees down (4.2, 3.0, 1.8 before), 9.5, 8.3, 6.8 %
-    under a low sun at 9 m/s (7.4, 7.0, 5.9; the photograph: 13.1, 8.1,
-    4.1). From 1 km it is 1.6, 1.0, 0.5 % (1.2, 0.7, 0.4), and from 4 km
-    as before. The sea's light changes with it: looking 20 degrees down
-    from 0.3 km it is lighter (the median level 49.7 before, 53.5 now:
-    it mirrors a lower part of the sky, as the model's mean says, which
-    main was a quarter under); 45 degrees down and from 11 km it is as
-    it was within a level. In light airs the far sea is lighter still
-    (a smooth sea mirrors the sky near the horizon). A photograph's 3 to
+    around them) has 1.6, 1.3, 1.2 % at 6 m/s looking 45 degrees down
+    from 0.3 km, away from the sun (1.3, 1.1, 1.0 before; to the sun's
+    side 2.2, 2.0, 1.8, before 1.8, 1.6, 1.5), and all of the picture
+    5.5, 3.3, 1.9 % looking 20 degrees down (4.2, 3.0, 1.8 before), 8.8,
+    7.6, 6.2 % under a low sun at 9 m/s (7.4, 7.0, 5.9; the photograph:
+    13.1, 8.1, 4.1). From 1 km and from 4 km it is as before. The sea is
+    some 6 % lighter from 0.3 km (the median level 49.7 before, 51.0 now,
+    looking 20 degrees down; 54.7 and 56.2 at 45 degrees: Fresnel's
+    reflectance), and as it was from 11 km. A photograph's 3 to
     5 % steeply down is not reached: the rest is the camera's black point
     and contrast under the air's veil (the display, #56), not the
     surface.
