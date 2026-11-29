@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <!-- The Pages workflow replaces "dev" with the commit (and the pull request) it publishes: shown by ?debug=1. -->
-<meta name="build" content="fff1406 PR #186">
+<meta name="build" content="09870bf PR #186">
 <title>Sky — レイリー散乱の空</title>
 <style>
   :root {
@@ -962,13 +962,14 @@ precision highp float;
 precision highp int;
 precision highp sampler2D;
 
-// Draws the cirrus's textures once: its map (uZ = -2), its ice (-3, and
-// the ice's age into a second target), and the way of the ice's fibres and
-// its age (-4). Everything repeats.
+// Draws the cirrus's textures once: its map (uZ = -2), its ice (-3), the
+// ice's age (-5: the same field), and the way of the ice's fibres and its
+// age (-4). Everything repeats. One target a draw: ANGLE on Direct3D 11
+// compiles a program again, while the GPU process waits, at its first draw
+// into more than one (see warm in the page).
 uniform float uZ;
 uniform vec2 uSize;
-layout(location = 0) out vec4 outColor;
-layout(location = 1) out vec4 outAge;
+out vec4 outColor;
 
 // An integer hash: Wellons' lowbias32, as in the noise shader.
 uint ihash(uint x) {
@@ -1591,12 +1592,12 @@ vec4 iceAge(vec4 f, vec4 ag) {
 
 void main() {
   vec2 uv = gl_FragCoord.xy / uSize;
-  if (uZ < -3.5) {
+  if (uZ < -3.5 && uZ > -4.5) {
     outColor = iceWay(uv);
   } else if (uZ < -2.5) {
+    // (One call of iceField for both: each call is a copy for the compiler.)
     vec4 ag, f = iceField(uv * ICE_KM, 1000u, ag);
-    outColor = sqrt(clamp(f / ICE_STORE, 0.0, 1.0));
-    outAge = iceAge(f, ag);
+    outColor = uZ < -4.5 ? iceAge(f, ag) : sqrt(clamp(f / ICE_STORE, 0.0, 1.0));
   } else {
     outColor = ciMap(uv);
   }
@@ -2073,18 +2074,14 @@ const int DEPTH_MU = 512, DEPTH_R = 128;
 const vec2 AIR_TABLES = vec2(DEPTH_MU, MS_GROUPS * NH + DEPTH_R);
 const float H_TOP = 1132.2544;  // distance from the ground to the top, along the horizon: sqrt(RT^2 - RG^2)
 
-// Optical depth (per species) from p to the top of the atmosphere. From a
-// point above the top (the sun seen from orbit), the depth from where the
-// ray enters the air, tIn on (0 inside it: the same formula); none for a
-// ray that misses it.
+// Optical depth (per species) from p, inside the air, to its top. (From
+// the eye above the air, the sun's depth is read from where its ray enters
+// the air: see the sun's glare.)
 vec3 depthToTop(vec3 p, vec3 d) {
-  vec2 s = raySphere(p, d, RT);
-  if (s.y <= 0.0) return vec3(0.0);
-  float tIn = max(s.x, 0.0);
-  float r = length(p + d * tIn);
+  float r = length(p);
   float rho = sqrt(max((r - RG) * (r + RG), 0.0));
   float lo = RT - r, hi = rho + H_TOP;
-  vec2 x = vec2(clamp((s.y - tIn - lo) / (hi - lo), 0.0, 1.0), clamp(rho / H_TOP, 0.0, 1.0));
+  vec2 x = vec2(clamp((raySphere(p, d, RT).y - lo) / (hi - lo), 0.0, 1.0), clamp(rho / H_TOP, 0.0, 1.0));
   const vec2 N = vec2(DEPTH_MU, DEPTH_R);
   return textureLod(uMS, (x * (N - 1.0) + vec2(0.5, 0.5 + float(MS_GROUPS * NH))) / AIR_TABLES, 0.0).rgb;
 }
@@ -8033,7 +8030,10 @@ void main() {
       float slant = (CI_HI - max(uAlt, CI_LO)) / (CI_HI - CI_LO) / max(dot(normalize(glarePc), uSun), 0.05);
       glare *= exp(-ciGlare * slant);
     }
-    vec3 ol = depthToTop(o, uSun);
+    // (From above the air, from where the sun's ray enters it, none if it
+    // misses it; from inside, from the eye.)
+    vec2 sunAir = eyeSphere(o, uSun, RT - RG);
+    vec3 ol = sunAir.y > 0.0 ? depthToTop(o + uSun * max(sunAir.x, 0.0), uSun) : vec3(0.0);
     for (int k = 0; k < 3; k++) {
       // Only the glare is new here: G already holds the sun's disc or its
       // glitter, and L has it.
@@ -9107,14 +9107,16 @@ const SkySound = (() => {
   //   select, volume: the controls; their parents are hidden without Web Audio;
   //   note, volumeOut: <output>s, for the note that the sound waits for a
   //   click (waiting(): its text, in the page's language) and the volume;
-  //   params: the address's URLSearchParams; aircraft(): { alt, speed } now.
-  // Returns follow(), to call when the altitude or the speed changes, and
-  // show(), to call when the language changes.
-  function attach({ select, volume, note, volumeOut, waiting, params, aircraft }) {
+  //   params: the address's URLSearchParams; aircraft(): { alt, speed } now;
+  //   covered: whether the loading state covers the picture at the start.
+  // Returns follow(), to call when the altitude or the speed changes,
+  // show(), to call when the language changes, and cover(on), to call when
+  // the loading state comes over the picture (true) or goes (false).
+  function attach({ select, volume, note, volumeOut, waiting, params, aircraft, covered = false }) {
     const AC = window.AudioContext;
     if (!AC) {
       select.parentElement.hidden = volume.parentElement.hidden = true;
-      return { follow() {}, show() {} };
+      return { follow() {}, show() {}, cover() {} };
     }
     // The address, else the last choice, else off and half volume.
     let stored = [null, null];
@@ -9124,18 +9126,22 @@ const SkySound = (() => {
     let vol = v === undefined ? 0.5 : Math.min(1, Math.max(0, +v));
     select.value = kind;
     volume.value = vol;
-    let ctx = null, eng = null, timer = 0, gen = 0;
+    let ctx = null, eng = null, timer = 0, gen = 0, slept = 0, gestured = false;
+    // The sound plays only while it is chosen and its picture is seen: not
+    // in a hidden page, nor while the loading state covers the picture.
+    const wanted = () => kind !== 'off' && !document.hidden && !covered;
     const show = () => {
-      note.textContent = kind !== 'off' && (!ctx || ctx.state !== 'running') && !document.hidden ? waiting() : '';
+      note.textContent = wanted() && (!ctx || ctx.state !== 'running') ? waiting() : '';
       volumeOut.textContent = Math.round(vol * 100) + ' %';
     };
     const tick = () => eng.tick(ctx.currentTime + 4);
     // Starts or resumes the context and the chosen variation. Browsers allow
     // sound only from a user gesture: this runs from one, or waits for one.
     function wake() {
-      if (kind === 'off' || document.hidden) return;
+      if (!wanted()) return;
       // Without a gesture yet, a new context would only be refused (and warn).
-      if (navigator.userActivation && !navigator.userActivation.hasBeenActive) return;
+      // (Where the browser does not tell, a gesture seen by the page counts.)
+      if (navigator.userActivation ? !navigator.userActivation.hasBeenActive : !gestured) return;
       const my = ++gen;
       if (!ctx) {
         try { ctx = new AC({ latencyHint: 'playback' }); } catch (err) { return; }
@@ -9145,8 +9151,16 @@ const SkySound = (() => {
         ctx.onstatechange = show;
       }
       ctx.resume().then(() => {
-        if (my !== gen) return;
+        // (Overtaken: by another wake, or by a sleep. A resume that ends
+        // after that sleep's suspend is suspended again.)
+        if (my !== gen) {
+          if (slept === gen && !wanted()) ctx.suspend();
+          return;
+        }
         const t = ctx.currentTime;
+        // (The flight now: the noise goes on where it stopped, and only the
+        // air glides to the altitude and the speed of the moment.)
+        eng.fly(aircraft().alt, aircraft().speed, t);
         eng.hush(false, t);
         if (eng.kind !== kind) eng.play(kind, t);
         tick();
@@ -9155,20 +9169,26 @@ const SkySound = (() => {
         show();
       }, () => {});
     }
-    // Fades out, then suspends: nothing runs while it is off or hidden.
+    // Fades out, then suspends: nothing runs while it is off, hidden or
+    // covered. (Also while a resume is still on its way: it then finds the
+    // sound hushed, and the suspend follows.)
     function sleep(off) {
       const my = ++gen;
-      if (!ctx || ctx.state !== 'running') return;
+      if (!ctx) return;
       const t = ctx.currentTime;
       if (off) eng.play('off', t); else eng.hush(true, t);
       setTimeout(() => {
         if (my !== gen) return;
+        slept = my;
         clearInterval(timer);
         ctx.suspend();
       }, off ? 1300 : 600);
     }
     for (const type of ['pointerdown', 'pointerup', 'keydown', 'click']) {
-      window.addEventListener(type, () => { if (!ctx || ctx.state !== 'running') wake(); }, { capture: true, passive: true });
+      window.addEventListener(type, () => {
+        gestured = true;
+        if (!ctx || ctx.state !== 'running') wake();
+      }, { capture: true, passive: true });
     }
     document.addEventListener('visibilitychange', () => { if (document.hidden) sleep(false); else wake(); show(); });
     select.addEventListener('change', () => {
@@ -9184,7 +9204,16 @@ const SkySound = (() => {
       show();
     });
     show();
-    return { follow() { if (eng) eng.fly(aircraft().alt, aircraft().speed, ctx.currentTime); }, show };
+    return {
+      follow() { if (eng) eng.fly(aircraft().alt, aircraft().speed, ctx.currentTime); },
+      show,
+      cover(on) {
+        if (covered === !!on) return;
+        covered = !!on;
+        if (covered) sleep(false); else wake();
+        show();
+      },
+    };
   }
 
   return { engine, attach };
@@ -9371,6 +9400,18 @@ const SkySound = (() => {
   const MIN_SCALE = 0.35;  // the smallest picture a slow GPU may draw, relative to the canvas
   // Frames slower than this many ms shrink the picture by sqrt(SCALE_AIM / ms).
   const SCALE_AIM = 30;
+  // Two measures in a row slower than SCALE_SLOW ms shrink it. A measure
+  // grows it while frames that much larger would take at most SCALE_ROOM ms
+  // (their time times the growth's square), by SCALE_GROW at most and by
+  // 1 % at least; within SCALE_GROW of full size, to full size if frames
+  // there would take under SCALE_FULL ms. If the second slow measure comes
+  // within SCALE_SOON measures of a growth, that size was too large: the
+  // picture goes back to SCALE_BELOW of it (or to its size before the
+  // growth, if smaller), and grows no further for SCALE_HOLD ms; the next
+  // time twice as long, up to SCALE_HOLD_MAX. The hold is SCALE_HOLD again
+  // once a growth to the size that was too large holds, or frames at that
+  // size would take at most SCALE_ROOM ms.
+  const SCALE_SLOW = 40, SCALE_ROOM = 36, SCALE_FULL = 37, SCALE_GROW = 1.12, SCALE_SOON = 3, SCALE_BELOW = 0.92, SCALE_HOLD = 30000, SCALE_HOLD_MAX = 240000;
   // The exposure follows the picture (see exposureFor and the shader
   // "meter"). Levels are log2 of the luminance before exposure.
   const METER = [64, 36];        // blocks of the picture the meter reads
@@ -11686,11 +11727,13 @@ const SkySound = (() => {
     gl.enableVertexAttribArray(0);
     gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
     // ANGLE on Direct3D 11 compiles a program again at its first draw into
-    // more than one target, and the GPU process waits for it: the ice
-    // program took 4.6 s there, the air's table's (airProg) 0.3 to 0.7 s.
-    // Drawn into a pixel of as many targets (n) as soon as it is done, it is
-    // compiled again while the scene's program still compiles, instead of
-    // after it.
+    // more than one target, and the GPU process waits for it (the whole
+    // browser stands still): the air's table's program (airProg) took 0.3 to
+    // 0.7 s there when first measured, 1.2 s alone on a busy machine (d3d
+    // programs, 2026-11-30; see docs/development.md). (The ice program, which took 4.5 to 8 s, draws into one
+    // target a draw.) Drawn into a pixel of as many targets (n) as soon as it
+    // is done, it is compiled again while the scene's program still
+    // compiles, instead of after it.
     const warm = (p, n) => {
       const frame = gl.createFramebuffer(), pixels = [];
       gl.bindFramebuffer(gl.FRAMEBUFFER, frame);
@@ -11721,7 +11764,7 @@ const SkySound = (() => {
         if (!parallel) return false;
         if (!gl.getProgramParameter(p, parallel.COMPLETION_STATUS_KHR)) return true;
         mark(`program ${names.get(p)} compiled`);
-        if ((p === iceProgram || p === airProg) && gl.getProgramParameter(p, gl.LINK_STATUS)) warm(p, p === airProg ? LUT_MRT : 2);
+        if (p === airProg && gl.getProgramParameter(p, gl.LINK_STATUS)) warm(p, LUT_MRT);
         return false;
       });
       done(0.3 + 0.3 * (1 - left.length / programs.length));
@@ -11808,23 +11851,20 @@ const SkySound = (() => {
           [0, () => {
             gl.useProgram(draw);
             gl.bindFramebuffer(gl.FRAMEBUFFER, frame);
-            // The ice's age, a second target while the ice is drawn (unit
-            // 15, for a while): it folds into uIceWay.
-            gl.activeTexture(gl.TEXTURE15);
-            age = gl.createTexture();
-            gl.bindTexture(gl.TEXTURE_2D, age);
-            gl.texStorage2D(gl.TEXTURE_2D, Math.log2(iceSize) + 1, gl.RG8, iceSize, iceSize);
-            gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT1, gl.TEXTURE_2D, age, 0);
-            gl.drawBuffers([gl.COLOR_ATTACHMENT0, gl.COLOR_ATTACHMENT1]);
             target(10, gl.RGBA8, iceSize);
           }],
           ...pieces(-3, iceSize),
           [0, () => {
             sharp();
+            // The ice's age, from the same field in a draw of its own (unit
+            // 15, for a while): it folds into uIceWay.
+            target(15, gl.RG8, iceSize);
+            age = gl.getParameter(gl.TEXTURE_BINDING_2D);
+          }],
+          ...pieces(-5, iceSize),
+          [0, () => {
             gl.activeTexture(gl.TEXTURE15);
             smooth(gl.TEXTURE_2D);
-            gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT1, gl.TEXTURE_2D, null, 0);
-            gl.drawBuffers([gl.COLOR_ATTACHMENT0]);
             target(11, gl.RGBA8, iceSize / 4);
             gl.uniform1i(gl.getUniformLocation(draw, 'uIceIn'), 10);
             gl.uniform1i(gl.getUniformLocation(draw, 'uAgeIn'), 15);
@@ -12926,6 +12966,10 @@ const SkySound = (() => {
     // slider moved, took it down, and in flight at 30 frames a second, too
     // slow to grow back, it stayed down, stretched to the screen and soft.)
     let scale = fixedScale || 1, clock = 0, span = 0, count = 0, slow = 0, chained = false, pinnedScale = 0;
+    // The size a growth made too slow (ceiling, until ceilingUntil; 0: none;
+    // tooLarge: the last such size), how long the next one holds, the
+    // measures since the last growth and the size before it.
+    let ceiling = 0, ceilingUntil = 0, tooLarge = Infinity, hold = SCALE_HOLD, sinceGrow = Infinity, grownFrom = 1;
     // A frame smaller than the picture gives each of its pixels less (see
     // UPSCALE in "mean"): a still takes more frames to settle, by the ratio
     // of their pixels, and in motion the past counts for as many frames'
@@ -13303,9 +13347,41 @@ const SkySound = (() => {
       clock = wall;
       if (!fixedScale && !pinnedScale && count >= 4 && span >= 400) {
         const ms = span / count;
-        slow = ms > 40 ? slow + 1 : 0;
-        if (slow >= 2) scale = Math.max(Q.minScale || MIN_SCALE, scale * Math.sqrt(SCALE_AIM / ms));
-        else if (ms < 24) scale = Math.min(1, scale * 1.12);
+        slow = ms > SCALE_SLOW ? slow + 1 : 0;
+        if (wall > ceilingUntil) ceiling = 0;
+        // (Until issue #80 it grew only under 24 ms a frame, and frames of
+        // 24 to 40 ms, as at 30 frames a second, kept a picture shrunk by a
+        // few slow ones small for good. Grown whenever the larger frames
+        // were expected under SCALE_SLOW, with no room and no ceiling, it
+        // went up and down every few seconds where frames took about that
+        // long, and where frames wait for the screen's refresh, which hides
+        // the room left, at each try. Shrunk from a size too large as from
+        // any slow one, by sqrt(SCALE_AIM / ms), the picture fell further
+        // than the ceiling asked, to 0.76 of the canvas's width from 0.98
+        // with frames of 50 ms, and grew back over 2 s at each try.)
+        if (slow >= 2) {
+          if (sinceGrow < SCALE_SOON) {
+            ceiling = tooLarge = scale;
+            ceilingUntil = wall + hold;
+            hold = Math.min(2 * hold, SCALE_HOLD_MAX);
+            scale = Math.max(Q.minScale || MIN_SCALE, Math.min(SCALE_BELOW * ceiling, grownFrom));
+          } else scale = Math.max(Q.minScale || MIN_SCALE, scale * Math.sqrt(SCALE_AIM / ms));
+          sinceGrow = Infinity;
+        } else {
+          sinceGrow++;
+          if (sinceGrow === SCALE_SOON && scale >= tooLarge) hold = SCALE_HOLD;
+          if (ceiling && ms * (ceiling / scale) ** 2 <= SCALE_ROOM) {
+            ceiling = 0;
+            hold = SCALE_HOLD;
+          }
+          let next = Math.min(ceiling ? SCALE_BELOW * ceiling : 1, scale * Math.min(SCALE_GROW, Math.sqrt(SCALE_ROOM / ms)));
+          if (!ceiling && SCALE_GROW * scale >= 1 && ms / (scale * scale) < SCALE_FULL) next = 1;
+          if (next > scale && next >= Math.min(1, 1.01 * scale)) {
+            grownFrom = scale;
+            scale = next;
+            sinceGrow = 0;
+          }
+        }
         span = count = 0;
       }
       chained = flying || adapting || tinting || calm < settleFrames + RELIGHT || midWait;
@@ -14593,7 +14669,23 @@ const SkySound = (() => {
     select: document.getElementById('sound'), volume: document.getElementById('volume'),
     note: document.getElementById('soundOut'), volumeOut: document.getElementById('volumeOut'),
     waiting: () => TEXT[LANG].soundWait, params, aircraft: () => state,
+    covered: !hero.classList.contains('shown'),
   });
+  // The picture shown (true), or covered by the loading state: the hero's
+  // class, and the sound, which is silent while the picture is not seen.
+  // Covered, the sound fades out at once. Shown, it comes back in a task of
+  // its own, after the frame and the tasks that frame asked for (the scene's
+  // compile ahead): its first start builds the noise (tens of ms), which
+  // must not count in the first picture's time, and an error of the sound
+  // must never reach the drawing (a level lower for it).
+  const toSound = on => {
+    try { sound.cover(on); } catch (err) { console.error(err); }
+  };
+  const showPicture = on => {
+    hero.classList.toggle('shown', on);
+    if (!on) toSound(true);
+    else setTimeout(() => setTimeout(() => { if (hero.classList.contains('shown')) toSound(false); }, 0), 0);
+  };
   alt.addEventListener('input', sound.follow);
   speed.addEventListener('input', sound.follow);
 
@@ -15138,9 +15230,9 @@ const SkySound = (() => {
           parts: stats && stats.parts,
           marks: stats && (stats.marks = []),
           shown: () => {
-            hero.classList.add('shown');
             shownAt = performance.now();
             if (stats && stats.first === null) stats.first = shownAt;
+            showPicture(true);
             const at = level;
             setTimeout(() => {
               try { if (level === at && render) localStorage.removeItem('sky.qualityTrying'); } catch (err) {}
@@ -15173,7 +15265,7 @@ const SkySound = (() => {
     const said = hero.querySelector('.loading p');
     said.dataset.t = err.none ? 'noWebGL' : 'failed';
     said.textContent = TEXT[LANG][said.dataset.t];
-    hero.classList.remove('shown');
+    showPicture(false);
     hero.classList.add('failed');
     let why = hero.querySelector('.loading .why');
     if (!why) {
@@ -15219,7 +15311,7 @@ const SkySound = (() => {
     level = to;
     if (choice === 'auto') remember();
     showQuality();
-    hero.classList.remove('shown');
+    showPicture(false);
     hero.dataset.sky = 'loading';
     const said = hero.querySelector('.loading p');
     said.dataset.t = note;

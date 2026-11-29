@@ -192,9 +192,11 @@ The JS then runs once, at load, and does little:
      Direct3D 11 (Chrome and Edge on Windows) compiles a program at link
      for one target, and again at its first draw into two or more, while
      the GPU process waits: the scene and the cirrus's pass draw into one
-     target each (and the depth), and the ice program, which draws into
-     three, is drawn once into a pixel of three as soon as it is linked
-     (`warm`), while the others still compile. Once a
+     target each (and the depth), the ice program into one target a draw,
+     and the air's
+     table's program, which draws into several (`LUT_MRT`), is drawn once
+     into a pixel of as many as soon as it is linked (`warm`), while the others still
+     compile. Once a
      fence says the GPU is done, that frame is metered, and once another
      says the meter is drawn, it is read: the read does not wait. (Metered
      right after its draws, the meter sometimes read the picture before it
@@ -700,9 +702,11 @@ below and above the top, with no switch on the height: as the eye comes
 down to 100 km the entry comes to the eye, and below it every number is
 the one it was before. A ray that misses the air (from above, the sky over
 the limb) has none to march, and space is black behind it. The same holds
-for the depths: `depthToTop` from a point above the top (the sun seen from
-orbit) reads the table from where the ray enters the air, and gives none
-for a ray that misses it, and so do `sunDepth` and `litBy` in the JS. The
+for the depths: the sun's light at the eye (its disc and glare) is dimmed
+by the depth from where its ray enters the air (`depthToTop` from there),
+none for a ray that misses it, and so are `sunDepth` and `litBy` in the
+JS. (`depthToTop` itself is read only inside the air: the samples of the
+march and the clouds.) The
 air's table counts its slices from `tAir` too (see below). Before, the
 range ended at 40 km and a ray always started inside the air; above 100
 km, marched from the eye, the samples spent between the eye and the air
@@ -3872,10 +3876,17 @@ single draw keeps the GPU long; then `uIceWay` (a quarter as wide, RGBA8;
 `uZ` = -4, one draw): in R and G the way the ice runs, from the four
 kinds together and the ice's mipmaps; in B and A the mean age of the ice
 (its kinds weighed 1, 1, 0.5 and 1: `iceField` also sums the ice weighed
-by its age, and `iceAge` writes it while the ice is drawn, to a second
-target, RG8, as wide as the ice, deleted once read), stored with its
-weight (A, how much ice; B, A times the age) so that the mipmaps average
-it where there is ice. Nothing reads the ice over less than 20 m
+by its age, and `iceAge` writes it, RG8, as wide as the ice, deleted once
+read), stored with its weight (A, how much ice; B, A times the age) so
+that the mipmaps average it where there is ice. The age is drawn after
+the ice, from the same field again (`uZ` = -5, in pieces too), not into
+a second target of the ice's draw: ANGLE on Direct3D 11 compiles a
+program again at its first draw into two targets while the GPU process
+waits, and for the ice program that stopped the whole browser for 4.5 to
+8 s during the loading (issue #147); a draw into one target does not
+wait. The second pass draws the field once more, during the loading: the
+time from the noise to the cirrus built stayed within its spread there
+(0.3 to 0.5 s, against 0.3 to 0.8 s). Nothing reads the ice over less than 20 m
 (`CI_MINF`), so its finest level is read only through the mipmaps; built
 at 2048 (20 m) instead, it took a quarter of the time, but its texels,
 point-sampled where 4096's mipmap averages four, stood as rows of soft
@@ -3884,7 +3895,11 @@ softer. Both decks
 read the same textures, each in its own frame. They are built during the
 loading, in batches, if the page starts with cirrus; else when cirrus is
 first shown (`buildIce`, called by `render`, all at once), so that a sky
-without cirrus never pays for them. Its loops run to bounds the compiler
+without cirrus never pays for them. That one frame sends the GPU about
+twice the ice's work of before #147, as the age has a pass of its own.
+The browser stands still then: on Direct3D 11 15.3 to 17.9 s, against
+20.5 to 22.8 s before #147 (3 runs each, a busy machine). Most of it is
+the link of the ice program and the cirrus's pass, waited for. Its loops run to bounds the compiler
 cannot know (`ICE_N`), and `iceSystems` and `iceStrands` are called once
 each (the three kinds of systems in one loop): unrolled and copied (round
 16), the program took the driver some 0.9 s longer to finish, which the
@@ -5513,9 +5528,65 @@ no new ones: made anew at each step, their framebuffer checks waited for
 the GPU, up to some 100 ms on a phone. The mean reads the part drawn,
 `uFrameRes`.)
 The wall clock measures frames that follow one another: two measures in a
-row slower than 40 ms shrink `scale` (by `sqrt(SCALE_AIM / ms)`, with
-`SCALE_AIM` = 30, down to the level's `minScale`, else `MIN_SCALE` =
-0.35); faster than 24 ms grows it by 1.12, up to 1. At rest
+row slower than `SCALE_SLOW` (40 ms) shrink `scale` (by
+`sqrt(SCALE_AIM / ms)`, with `SCALE_AIM` = 30, down to the level's
+`minScale`, else `MIN_SCALE` = 0.35). A measure grows it while frames that
+much larger would take at most `SCALE_ROOM` (36 ms): their time times the
+growth's square (the pixels' share of a frame's time is at most all of
+it), so by `sqrt(SCALE_ROOM / ms)`, at most `SCALE_GROW` (1.12) and up to
+1, and only by 1 % or more. Within `SCALE_GROW` of full size it grows to
+full size if frames there would take under `SCALE_FULL` (37 ms). Frames
+of 37 to 40 ms at full size may therefore keep the picture at 0.95 to 0.99
+of the canvas's width, and the whole picture is resampled to the canvas
+to save a few percent of its pixels (simulated with 2 ms of noise in each
+frame: up to 38.5 ms the noise lets it reach full size, at 39 ms it stays
+at 0.98).
+A larger `SCALE_FULL` took the picture to full size there too, but frames
+then near 40 ms crossed it now and then by their noise, and it shrank to
+0.86 (5 times in 10 minutes at 39 ms, simulated).
+
+If the second of two slow measures comes within `SCALE_SOON` (3)
+measures of a growth (the growth's own measure not counted), that size
+was too large (`tooLarge`): the picture goes straight back to
+`SCALE_BELOW` (0.92) of it, or to its size before the growth if that was
+smaller, and grows no further than that (`ceiling`) for `hold` ms. The
+hold starts at `SCALE_HOLD` (30 s) and doubles at each such failure, up
+to `SCALE_HOLD_MAX` (4 minutes); it is `SCALE_HOLD` again once a growth
+to the size that was too large holds for `SCALE_SOON` measures, or once
+a measure under the ceiling says frames at the ceiling would take at most
+`SCALE_ROOM` (the load has fallen: the ceiling is lifted then). Slow
+frames at a size held for longer (a slider moved, the depth maps drawn
+again) set no ceiling, and shrink the picture as above.
+
+Each change of the size at `high` makes new textures and targets for the
+picture, the frame, the passes and the light (about 12 changes while the
+picture grows back from 0.6 of the canvas's width in steps of 4 %). The
+mean goes on: in flight the past is reprojected from its own size
+(`uResPast`), as from any frame, not begun again.
+
+Until issue #80 it grew only under 24 ms a frame, and frames of 24 to 40
+ms (30 frames a second) kept a picture that a few slow frames had shrunk
+small for good. A rule that grew it whenever the larger frames were
+expected under 40 ms still did not grow it at 33 ms (33 times 1.12
+squared is 41), and where frames took about 40 ms it went up and down
+every few seconds. The next one, with the room and a ceiling, shrank
+a size too large by `sqrt(SCALE_AIM / ms)` like any slow one: from 0.98
+of the width with frames of 50 ms to 0.765 (the `res` check below), far
+below the ceiling, and grew back over some 2 s at each try; and a failure at full size set no ceiling at all (its
+ceiling of 1 read as none). The
+`res` check drives frame times that follow the pixels drawn (`a`, their
+share of the canvas's) at `high`, 1280 x 720, after 16 frames of 60 ms.
+At `41 a` ms (with 2 ms of noise, 900 frames) the picture grows three
+times to 0.95 of the width and stays (the first rule: back to full size,
+then 11 changes of size after frame 300, four shrinks to as little as
+0.85). On a screen of 60 Hz with a GPU time of `35 a` ms (110 s), it
+grows to full size, where frames take 50 ms, goes back to 0.92, and tries
+again after 30 s and after 60 more: shrinks at 36.5 and 98.0 s, never
+under 0.92 of the width. Over 10 minutes (simulated, the same rule): with
+a GPU time of 35 ms at full size, 13 changes of size after the first
+10 s, four of them tries at full size that fail (at about 40, 105, 227
+and 468 s), never under 0.90; at 25 ms, full size from 3.4 s on and no
+change after. At rest
 the picture is drawn at full size; the smaller past then counts as one
 frame. `?res=` fixes `scale` for tests.
 
@@ -5529,8 +5600,7 @@ by the wall clock (headless), in that band. Measured on the fake clock:
 16 frames of 60 ms in flight, then 61 of 33 ms, left the picture at 1547 x
 870 of 2560 x 1440, stretched to the canvas: of the still's detail 3.5 to
 5 pixels across it kept 0.03, of 5 to 8 pixels 0.21 (at full size, 0.75
-and 0.92). The levels below still shrink, and still stay small after slow
-frames while frames take 24 to 40 ms.
+and 0.92). The levels below still shrink, and grow back as above.
 
 ## Quality levels
 
@@ -5689,7 +5759,8 @@ on purpose (`WEBGL_lose_context`), so that the old level's textures and
 programs are freed at once (a phone has little memory to hold two),
 waits until the browser gives the context back, empty, and runs
 `makeSky` again. Meanwhile the loading state shows, as at the start (the
-`.shown` class goes, `data-sky` is `loading`). A context lost for real
+`.shown` class goes, `data-sky` is `loading`), and the sound is silent
+(see [Sound](#sound)). A context lost for real
 (`webglcontextlost`) is kept for the browser to give back
 (`preventDefault`).
 
@@ -5982,4 +6053,29 @@ and the panel says so. Switching variations crossfades (0.15 s time
 constant). Off fades out and suspends the context; so does hiding the
 page, and showing it again resumes. Without `window.AudioContext` the two
 controls are hidden.
+
+The sound plays only while its picture is seen: also while the loading
+state covers the picture, it is silent. The page tells it through
+`cover(on)`, from `showPicture`, which sets the hero's `.shown` and is the
+only place that does: at the first picture (`shown()`), when another
+level is made (`restart`: a change of Quality, a step of the automatic
+choice, a level that fails or loses its context while it draws) and when
+every level failed (`fail`). Covered, the sound fades out through its last
+gain (`hush`, a time constant of 0.1 s: under -50 dB in 0.6 s), then the
+context is suspended; a gesture does not bring it back. (A resume still
+on its way when that suspend comes is suspended again as it ends.) Shown
+again, the context resumes and the gain fades in, in a task of its own
+just after the frame that takes the loading state away, and after the
+tasks that frame asked for (the scene's compile ahead). The first
+picture's time is taken before it, and an error of the sound is caught
+there: it never reaches the drawing. (The sound's first start builds its
+noise, tens of ms.) The suspended context keeps its state: the noise goes
+on where it stopped, and the air glides to the altitude and the speed of
+the moment. A choice made meanwhile (another variation, off, the volume)
+holds when the picture is back. At the first loading a click starts
+nothing: the sound starts with the first picture, if the browser lets it
+start after an earlier gesture (Chrome does); else at the next click.
+Where the browser does not say whether there was a gesture
+(`navigator.userActivation`), a click or key the page has seen counts;
+without one, the first picture starts nothing.
 
