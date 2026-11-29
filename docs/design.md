@@ -321,6 +321,22 @@ heights in km end below 300, those in metres start there), or as `m` or
 place: `?alt=11` draws at 11 km exactly, as before; a height set by the
 slider is rounded to 10 m.
 
+**The speed.** `state.speed` runs from 0 to `SPEED_MAX` = 30 000 km/h
+(a satellite in a low orbit flies at some 27 600). Its slider (`#speed`)
+holds places, as the altitude's: up to `SPEED_LINEAR` = 1000 km/h even,
+20 steps of `SPEED_STEP` = 50 km/h, then even in log(v) over
+`SPEED_LOG_STEPS` = 40 steps (9 % a step), each rounded to two digits
+(1100, 1200, ... 3000, 3300, ... 28 000, 30 000); `speedAt` and
+`speedPlace` turn one into the other. The state keeps the speed itself.
+`?speed=` up to `SPEED_OLD` = 3000 is read by a range input made like
+the old slider (0 to 3000, step 50: the nearest step, ties up, and the
+browser's own reading of the number, so `?speed=abc` still gives 1500),
+and every address of before flies as it did; a number above is taken as
+given, up to 30 000. The readout, the panel's and the HUD's (whose box
+holds four digits), is in km/h up to 9999 and in km/s from 10 000 km/h
+on (`speedText`: 7.78 km/s at 28 000). Before, the slider ran from
+0 to 3000 km/h in steps of 50, and `?speed=` above 3000 flew at 3000.
+
 ## Steering
 
 The aircraft is steered (`fly`, in the wiring of the script, once a frame
@@ -393,8 +409,8 @@ the overlays; it takes no pointer, so a drag on it turns the eye.
   middle of the screen, the glass from the nose, at the same size. Looking
   ahead the nose is in the middle of the screen, and the two make one HUD.
 - **The helmet's readouts**, upright on the screen (they bank with a view
-  from the aircraft, as the head does): the speed (km/h) in a box on the
-  left; the altitude (`altText`, the panel's unit) in a box on the right,
+  from the aircraft, as the head does): the speed (km/h, in km/s from
+  10 000 km/h on) in a box on the left; the altitude (`altText`, the panel's unit) in a box on the right,
   with the vertical speed (m/s) under it; the aircraft's heading (compass
   bearing, `bearing`; not the direction of view) in a box at the top. The
   heading is a number, not a tape: a tape fixed to the screen would put
@@ -2017,7 +2033,15 @@ above).
   column's before a frame whose cloud amount has; and a layer once the
   aircraft has flown `SHADOW_STALE` = 0.5 km since it was drawn (every 2 s
   at 900 km/h, every 0.6 s at 3000), one layer a frame (the first stale
-  one, the light's before the column's): so in flight a frame draws at
+  one, the light's before the column's; but a layer, or the middle
+  clouds' map, more than three times `SHADOW_STALE` out of date goes
+  first, the most out of date: when a frame flies far, the light's
+  layers grew stale again before the others had their turn, and the
+  column's last layers and the middle clouds' map were never drawn again,
+  at 30 000 km/h in frames of 16 ms and at 3000 km/h in frames over 76 ms
+  (86 ms without middle clouds); at 900 km/h, and at 3000 km/h at 13
+  frames a second or more, no layer gets that late, and the order is as
+  before): so in flight a frame draws at
   most one layer, the lowest at most as long as the whole map of round 19
   took. Drawn again, a layer is centred on the eye anew; its texels near
   the eye are fine for a few km. In between, the frames read each layer
@@ -5360,8 +5384,9 @@ count, capped by `uTrust`, which the JS sets per frame:
 | Situation | `uTrust` | New frame weighs |
 |---|---|---|
 | First frame, canvas resized, or a jump of more than 1 km | 0 | 1 |
-| The light changed (`look`: time, date, moon, haze, wind, cirrus, altitude, cloud, the middle clouds), for `RELIGHT` + 1 = 7 frames. A climb in flight, less than `CLIMB_STEP` = 50 m a frame, is motion, not a change: the past is moved along (`uWay.y`) | 1 | 1/2 |
+| The light changed (`look`: time, date, moon, haze, wind, cirrus, altitude, cloud, the middle clouds), for `RELIGHT` + 1 = 7 frames. A climb in flight is motion, not a change: the past is moved along (`uWay.y`); a jump of the altitude in flight (the slider, the field) of more than `CLIMB_STEP` = 50 m beside the flight's own climb (`state.climbed`, which `fly` adds to) is a change; a smaller one (a slider step of 20 m below 13 km, under 50 m up to some 18 km) is moved along as a climb. (Before, any change of more than 50 m a frame was one: a climb of 15 degrees passes that from 6955 km/h on in frames of 0.1 s, and every frame of it was drawn anew) | 1 | 1/2 |
 | The view moves, the aircraft flies, or the exposure moves | `IN_MOTION - 1` = 9 | 1/10 |
+| A frame of flight goes further than `WAY_HELD` (83 m: 3000 km/h for the longest frame, 0.1 s, so never up to 3000 km/h) | 9 times `WAY_HELD` over the way of the frame (5.4 at 30 000 km/h in frames of 16 ms, 2.7 in frames of 33 ms) | more |
 | At rest | 63 | 1/(n + 1): the plain mean |
 
 The frames are tone-mapped before they join the mean, so a frame drawn
