@@ -3980,6 +3980,61 @@
    ],
    "bad": "none seen",
    "note": "The top third of a view 5 degrees down (the horizon 20 degrees below the eye's level). 1 at 4bc7f01."
+  },
+  {
+   "name": "orbit-limb-air-no-streaks-400km",
+   "q": "date=80&time=17.6&alt=400&pitch=-30",
+   "reported": "2026-11-30",
+   "wrong": "new heights (#39): from 400 km, with the air's table and the march counted from the eye, the clouds' shadows on the air were read from the wrong slices: dark streaks across the air just under the limb",
+   "measures": [
+    {
+     "measure": "lumaPct",
+     "p": 10,
+     "region": [
+      0.3,
+      0.36,
+      0.4,
+      0.05
+     ],
+     "min": 125
+    }
+   ],
+   "bad": "b74febb",
+   "fixed": "09870bf",
+   "note": "Dusk (the sun 5 degrees up), 30 degrees down: the Earth just under the limb, across the middle of the view. Its 10th percentile: 104 on main at b74febb with only the range raised to 400 km (the streaks), 142 at 09870bf, where each ray's march and table start where it enters the air (tAir)."
+  },
+  {
+   "name": "orbit-sunward-limb-lit-400km",
+   "q": "date=80&lat=0&time=19.4&alt=400&yaw=90&pitch=-18",
+   "reported": "2026-11-30",
+   "wrong": "new heights (#39): from 400 km with the sun 21 degrees down at the eye (1.2 degrees under the eye's own horizon, which dips 19.8 degrees), the limb towards the sun is in daylight, but the sun's light was faded out by its height at the eye as on the ground (18 to 21 degrees down): the limb went black, and the exposure opened for night onto a large white cone over it",
+   "measures": [
+    {
+     "measure": "lumaPct",
+     "p": 50,
+     "region": [
+      0.1,
+      0.54,
+      0.1,
+      0.07
+     ],
+     "min": 40
+    },
+    {
+     "measure": "lumaPct",
+     "p": 50,
+     "region": [
+      0.4,
+      0.35,
+      0.2,
+      0.1
+     ],
+     "max": 60
+    }
+   ],
+   "bad": "09870bf",
+   "fixed": null,
+   "note": "Looking at the limb towards the sun, 18 degrees down, on the equator at the equinox. The band of the limb at the left (its median) and the sky over the limb's middle (its median). 8 and 152 at 09870bf; 87 and 6 once the light's height is counted from the eye's horizon (horizonDip)."
   }
  ]
 }

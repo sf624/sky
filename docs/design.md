@@ -543,10 +543,19 @@ the overlays; it takes no pointer, so a drag on it turns the eye.
   (`MOON_AIR`), a twentieth of a step of the screen or less. By day that
   saves a second light in every march (4.8 ms of 22 at 2560 x 1440); with
   a full moon it comes in fully with the sun 5 degrees down.
-- A light below the horizon still lights the air above until it is some
-  18 degrees down. `state.sunOn` (`uSunI`) fades from 1 to 0 as the sun goes
-  from 18 to 21 degrees down (a smoothstep, `lit`), so that no step shows
-  when it stops mattering; the moon's light fades the same way.
+- A light below the horizon still lights the air in view until it is some
+  18 degrees under the eye's horizon. `state.sunOn` (`uSunI`) fades from 1
+  to 0 as the sun goes from 18 to 21 degrees under that horizon (a
+  smoothstep, `lit`, of the sun's height plus the dip of the horizon,
+  `horizonDip(alt)`), so that no step shows when it stops mattering; the
+  moon's light fades the same way. On the ground the dip is 0 (the rule
+  is the sun's height alone); it is 3.4 degrees at 11 km and 19.8 at
+  400 km. Everything in view, the ground and the air up to its top beyond
+  the limb, lies up to that dip further round the planet towards the
+  light, where the light stands as much higher: the ground's rule holds
+  for the farthest air in view from every height. From 400 km with the
+  sun 21 degrees down at the eye, the limb towards it is in daylight. The
+  fade only saves work (the shader skips a light whose `uSunI` is 0).
 - One light for the clouds and the sea (`uLight`, `uLightI`): the sun,
   then the moon. It never steps: the sun's share (`state.lightShare`,
   `uLightShare`) fades from 1 to 0 as the sun goes from 3 to 4.5 degrees
