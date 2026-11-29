@@ -9631,18 +9631,14 @@ const SkySound = (() => {
     return true;
   }
 
-  // Multiple scattering, after Hillaire (2020): light scattered twice is
-  // gathered over the sphere as if scattering were isotropic, and the higher
-  // orders follow as a geometric series. Then one more gathering of that
-  // field itself (an order computed, not guessed): in deep twilight the
-  // series kept the colour of the light scattered twice, the red glow low
-  // on the horizon, and the air came out orange where the sky over it is
-  // blue. In it the light scattered once is scattered on by each phase
-  // function (readShape), and the ground gives back the sky's light: spread
-  // evenly and without that, the table's light at sea level in twilight was
-  // 0.85 of the reference's (issue #40). One value per wavelength: the mean light that reaches a point, to
-  // be times the scattering coefficient there; over altitude and sun angle.
-  // Depends on the haze.
+  // Multiple scattering, by orders (buildMultiScatter): the light scattered
+  // once, twice and three times is gathered over the sphere, each order
+  // scattered on by each phase function from its own spread (readShape),
+  // and the ground giving back each order's light from above; the orders
+  // after the third follow as a geometric series (see buildMultiScatter
+  // and docs/design.md). One value per wavelength: the mean light that
+  // reaches a point, to be times the scattering coefficient there; over
+  // altitude and sun angle. Depends on the haze.
   // A second table, for the low clouds (cloudSky in the shader): the light
   // of the sky on them. As bright as the mean light, but coloured as the
   // sky above, the light falling on a level surface: the mean light holds
@@ -9713,8 +9709,8 @@ const SkySound = (() => {
   // boundary layer's phase function (hazeLow) and the higher aerosol's
   // (hazeUp): a sum over the sphere, band by band and azimuth by azimuth as
   // the gathering has them (narrow where the light of twilight is, low on
-  // the horizon), each cut into HZ_CUT x HZ_CUT parts (HZ_NEAR within some
-  // 40 degrees of the view, where the phase functions peak), the light of a
+  // the horizon), each cut into HZ_CUT x HZ_CUT parts (HZ_NEAR where the
+  // cell's middle is within 50 degrees of the view, where the phase functions peak), the light of a
   // part read between the gathering's directions. (Directions drawn from
   // the phase function about the view, 12 round each ring, passed over the
   // band of glow on the horizon: from 13 km with the sun 4 degrees down,
@@ -9767,8 +9763,8 @@ const SkySound = (() => {
   // gathering's directions or on one: the light scattered once at a point
   // near the sea came out 1.06 to 1.08 times the reference's with the sun on
   // the horizon, 1.16 to 1.25 at haze 4, and 0.93 to 0.96 by day. Sampled
-  // PH_NEAR x PH_NEAR within some 50 degrees of the sun, PH_CUT x PH_CUT
-  // elsewhere. Made once, with the aerosol's weights.
+  // PH_NEAR x PH_NEAR where the cell's middle is within 59 degrees of the
+  // sun, PH_CUT x PH_CUT elsewhere. Made once, with the aerosol's weights.
   const PH_CUT = 4, PH_NEAR = 48;
   let cellPhase = null;
   function* cellPhases() {
@@ -9812,10 +9808,9 @@ const SkySound = (() => {
     // that again (pass 2: the third). Each order is scattered on by each
     // phase function, from its own spread (its shape and its aerosol's views),
     // and the ground gives back each order's light from above. The orders
-    // after the third follow as a geometric series whose ratio is the third's
-    // over the second's at that point and wavelength: in the reference the
-    // fourth order over the third is that ratio within a few hundredths, by
-    // day and in twilight. (A series from the first order alone, Hillaire's,
+    // after the third follow as a geometric series whose ratio is, at each
+    // height and wavelength, the third's over the second's under a high sun
+    // (ratio, below). (A series from the first order alone, Hillaire's,
     // takes the light around a point as even: near the ground half of it,
     // from below, is dark, and the orders above it fed by brighter air; the
     // table's mean light at sea level was 0.85 to 0.92 of the reference's by
@@ -10030,9 +10025,12 @@ const SkySound = (() => {
     const tail = new Float64Array(NC * NW), hazeAll = new Float64Array(NC * HZ_N * 4);
     const [o1, o2, o3] = ord;
     // The series' ratio at each height and wavelength: the third order's over the second's under a high sun (the
-    // sun's cosine 0.5 to 1). Far along the orders the ratio is the same for every source (the largest
+    // sun's cosine 0.5 to 1). Far along the orders the ratio depends less on the source (it tends to the largest
     // eigenvalue of scattering in this air): in the reference the fourth order over the third near the sea with
     // the sun on the horizon is 0.42 in the blue, as under a high sun, where the third over the second is 0.47.
+    // Deeper in twilight the later orders grow (the page's fourth over third near the sea 0.45 to 0.47 in the blue
+    // at 8 to 12 degrees down) and the tail falls 3 to 6 % short there; the views at 8 and 10 down are at or above
+    // the reference all the same (docs/design.md).
     // The third over the second at the point itself took the tail 1.2 to 1.6 times too bright there.
     const ratio = new Float64Array(NH * NW);
     for (let j = 0; j < NH; j++) for (let w = 0; w < NW; w++) {
@@ -11794,7 +11792,7 @@ const SkySound = (() => {
     // only every 50 ms or so while the page starts and the GPU is busy, and
     // a slice a frame made the tables take 1.8 s.
     await slices([buildDepths()], share => done(0.05 + 0.08 * share), soon);
-    // The table of multiple scattering, the longest (some 0.5 s),
+    // The table of multiple scattering, the longest (some 1.1 to 1.5 s in node),
     // reads the first table (`sunDepth`). It goes on beside the others, and
     // while the GPU compiles the programs and draws the textures below; the
     // first frame waits for it. Run after the others, in slices a frame, it
@@ -13614,7 +13612,7 @@ const SkySound = (() => {
   let queued = false, changed = false, running = false, lastFrame = 0;
   // ?debug=1: the smoothed time between frames (ms) while they run, and when it was last updated.
   const debug = { on: false, ms: 0, at: 0 };
-  // The table of multiple scattering takes 0.1 to 0.4 s of script to build.
+  // The table of multiple scattering takes some 1.05 to 1.25 s of script to build again (node).
   // While the haze slider moves it waits; HAZE_WAIT ms after the last move
   // (on the first frame, at once) it is built as a job, run by `slices`
   // between the frames (hazeJob), and the frames draw the old table until
