@@ -1780,6 +1780,19 @@ each cloud, not on its surface; no normal of the field enters it.
     plane, and they hide a low sun's glint from one another. (A level
     slab is half as bright at 85 degrees as at 45, and 4 to 20 times as
     bright towards a sun 10 to 5 degrees up.)
+  - *What the column lets through*, for the law (`thru`): `1 / (1 +
+    COLUMN col)` of the place's column, where a column deeper than
+    `DEEP_FROM` = 5 (by degrees) to 12 (wholly) counts as a deck's
+    (`LOW_DEPTH` = 25) at least. By its own depth alone (round 2), the
+    places where the page's deck is 10 to 20 deep among 20 to 30 lay on
+    it as even grey-blue stains some kilometres wide with plain outlines,
+    7 % darker, seen from cruise by day (the broad detail of the picture
+    over the cells' was 1.48; 0.88 before #164). A slab of 10 does send
+    back a quarter less than one of 25; but a real deck thins in the
+    seams between its cells and breaks there, and photographs of closed
+    decks by day show no such stains (broad over cells 0.98 and 1.02),
+    only seams, gaps to the sea, and the shadows of higher clouds. A veil
+    thinner than 5 keeps its own depth.
   - *`wide`*, how wide the cloud is about the place: the whole column
     under and over it (the map of the columns, read at the layer's base)
     and the columns at four places round it, at `BROAD.x` km per unit of
@@ -1838,12 +1851,56 @@ each cloud, not on its surface; no normal of the field enters it.
       height, the view and the depth of the place, so an even sheet
       stays even. Over a height that held no cloud none is read, and by
       day the ratio is 1: the first steps of a high light end over the
-      top. `RELIEF.z` = 0.5 is added to both; the ratio eases to at most
-      `RISE` = 5 (`rho RISE / (RELIEF.y + rho)`); its mean on the page,
-      `RISE_MEAN` = 1.25, is taken out. Without the fine noise: fine
-      billows have next to no relief in this light (a local share of
-      0.01 by day for 60 m), and with their depth a deck from cruise was
-      a field of specks.
+      top. `RELIEF.z` = 0.5 is added to both. Without the fine noise:
+      fine billows have next to no relief in this light (a local share
+      of 0.01 by day for 60 m), and with their depth a deck from cruise
+      was a field of specks.
+    - *To a power.* The ratio is raised to `RELIEF.y` = 2.5: the light
+      answers a relief that many times the field's. Measured (round 3 of
+      #164): the deck's top on the page stands 40 m up and down (5 to
+      95 % of the heights of its lit surface, under 2.5 km across; 30 m
+      under 1 km), a fifth to a tenth of what the Monte Carlo's billows
+      above have for their width. The Monte Carlo of a slab with the
+      page's relief gives the sun's light within 5 % by day at 45
+      degrees, 0.64 to 1.40 of its mean with the sun at 20 degrees, 0.41
+      to 1.73 at 10, 0.23 to 2.29 at 5 (5th to 95th percentile); the
+      page's own spread was that (0.79 to 1.23, 0.64 to 1.45, 0.58 to
+      1.67 between its 10th and 90th). So the ratio was not too weak:
+      the top is too flat. Photographs of decks have cells 2 to 10 times
+      as plain (`texture` 0.10 to 0.16 under a sun 12 to 22 degrees up
+      and 0.03 to 0.07 by day, at the size the page's cells have in the
+      frame; the page 0.015 to 0.018), and by day theirs are dark seams,
+      thin places between the cells, which the page's deck does not have
+      (its column is 20 to 31 deep everywhere). The power stands for the
+      taller tops until the deck's shape has them (left open in #164).
+      The ratio is kept as `r / (1 + r)` in the first stage's 6 bits (a
+      half on a level top), and a face takes at most `RISE` = 8 times a
+      level top's light. (Eased to at most 5, `rho 5 / (4 + rho)`, as in
+      round 2, the lit faces were flattened: `texture` from cruise with
+      the sun at 5 degrees 0.038 against 0.054 with the same power of
+      1.) Its mean over a deck grows as the sun sinks (more of the top
+      lies in shadow, and the lit faces take more: 1.0 by day, 1.3 to
+      1.5 under a low sun) and is taken out: `1 + local RISE_MEAN (1 -
+      mu0)`, `RISE_MEAN` = 0.5.
+    - *Tried in round 3, and left: the level top against all the light's
+      steps* (three reads at the mean heights of the steps 0 and 1, 2 and
+      3, 4 to 6). The steps grow with the pixel: far from the eye the
+      first ones are already longer than the top's relief is high and
+      the steps 3 to 6 pass over it, so that with those alone a deck
+      seen from cruise under a sun 20 degrees up stays a flat sheet
+      (`texture` 0.016; main 0.019). With all the steps it had its cells
+      there (0.033), by day from 3 km more than before #164 (0.030
+      against 0.027), and its brightest 5 % in `deck-white-11km` stood
+      at 216 as on main: the white a deck lacks there is that of its lit
+      faces. But every cell of the deck then has its shadow, and the
+      page's cells are small and of one size: the field of dark specks
+      of 2026-11-22 (`look`: `overcast-rows-11km` `speckDensity` 53.5
+      against a limit of 15, `many-clouds-3km` 28.9 against 22;
+      photographs of decks under a sun 12 to 22 degrees up 23 to 40,
+      with cells of every size: `specksCv` 2 to 5 against 1.2 to 1.45).
+      It waits for cells of more than one size (#164). Left too: a floor
+      of a quarter under `local`, for the seams (by day 0.021 against
+      0.0185 from 3 km: one constant more for little).
     - *What the loop's turns cost.* Tried first: the whole of the
       light's march mirrored (seven reads, and the first two steps read
       again without the fine noise), then the steps past the second
@@ -1865,8 +1922,8 @@ each cloud, not on its surface; no normal of the field enters it.
       specks came with the fine noise's depth. And with the fit's own
       relief alone a deck under a sun 5 degrees up was an even sheet
       (the contrast of its cells, `texture` of `look` at 5 to 50 px:
-      0.010, main 0.043, now 0.038; photographs of decks under a low sun
-      0.10 to 0.18, whose cells are larger in the frame).
+      0.010, main 0.043, round 2 0.038, now 0.063; photographs of decks
+      under a low sun 0.10 to 0.18).
   - *Its fine relief* is the fit's own, as far as it is more than what
     the fit gives a level top at that depth along the view: its `crease`
     (above) over `creaseTop`, the crease of a place with the level top's
@@ -1885,7 +1942,8 @@ each cloud, not on its surface; no normal of the field enters it.
     light everywhere. With the crease alone a deck by day was smooth,
     like whipped cream.)
   - *After* (the same measure, the mean of the deck over the slab):
-    0.88, 0.95, 1.07 and 1.09 (medians 0.87, 0.92, 0.98, 0.94) with the
+    0.94, 1.02, 1.13 and 1.10 (medians 0.92, 0.92, 0.90, 0.84: the lit
+    faces carry the mean under a low sun) with the
     sun at 55, 20, 10 and 5 degrees. Heaps: the
     brightest 5 % of a field of small heaps 0.36 of a white surface
     facing the sun (0.29 before), of many larger ones 0.42 (0.32); a dome
@@ -1894,19 +1952,37 @@ each cloud, not on its surface; no normal of the field enters it.
     0.24 with the sun at 5 degrees and 0.40 at 20, before and after).
     What is left: a heap's flank under a sun 20 degrees up is 0.6 of a
     dome's (the fit's, as before); a broad top that slopes is lit as if
-    level; by day a deck's cells from near stand out less than before
-    (`texture` 0.018 from 3 km against 0.027; from cruise as before).
+    level. A deck's cells (`texture`; before #164 | now): by day from
+    3 km 0.027 | 0.019, from cruise 0.014 | 0.012; from cruise with the
+    sun at 20 degrees 0.019 | 0.016, at 10 0.032 | 0.044, at 5 0.043 |
+    0.063; photographs 0.03 to 0.07 by day and 0.10 to 0.18 under a low
+    sun: by day from near they stand out less than before, and under a
+    sun 20 degrees up from cruise not at all.
   - *Its cost*: at each place whose light is worked out in full (the
     first stage, and the rays it does not serve), up to three reads of
     the field in turns the loop had already, and five of the map of the
     columns; in the second stage a few terms, and no read. On Direct3D
-    11 (`d3dperf`, three rounds a side, other work on the GPU meanwhile)
-    the frame over a deck takes 1.21 times main's (15.0 against 12.4
-    ms), and 1.15 times with the relief's and the width's reads taken
-    out (13.4 against 11.7); the clouds' pass links 4 to 10 s later.
-    Where the 1.15 lies is not found: not in those reads, not in the
-    loop's turns, and round 1 had it with five reads of the map in the
-    second stage. Left open in #164.
+    11 (`d3dperf`, five rounds a side, other work on the GPU meanwhile:
+    spreads up to 29 %) the frame over a deck takes 1.24 times main's
+    (14.8 against 11.9 ms; that view's own spreads 0.2 and 2.2 %), the
+    other views 1.04 to 1.15 within their spreads, and the clouds' pass
+    is ready 9 s later (26 against 17 s). Microsoft's compiler makes
+    4756 instructions of the clouds' pass against main's 4162, in 9.1 s
+    against 6.1: the block after the loop with its five reads of the
+    columns' map 426 of them, the law 92, the write of the heights at
+    the step's index 26 and 1.3 s. Round 3 looked for the frame's cost
+    part by part, in copies with one part taken out: the law in the
+    second stage, the relief's and the width's reads, the three values
+    kept through the loop, the 16 bits' packing and unpacking, the air's
+    light from below, the maps' lattice. Each alone leaves the frame
+    over a deck at 1.21 to 1.28 times main's; all together give main's
+    frame (0.99); and with the relief compiled in but never run it is
+    still 1.17 to 1.25. So the cost is not in what runs: it comes with
+    the program's size, later than the compiler, as the rule on merged
+    loops in [GLSL rules](development.md#glsl-rules) found before. Not
+    tried yet: the column at the layer's base as a function of one read
+    (the same value, some 400 instructions less), and the first stage
+    as a program of its own. Left open in #164.
 - *The sky's light*: how much of the sky the place sees (`sky`): the light
   that comes through the cloud along directions drawn over the sky's
   hemisphere by the cosine to the up, new for each pixel and frame, two of
