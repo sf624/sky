@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <!-- The Pages workflow replaces "dev" with the commit (and the pull request) it publishes: shown by ?debug=1. -->
-<meta name="build" content="838d1c6 PR #182">
+<meta name="build" content="964dfb2 PR #182">
 <title>Sky — レイリー散乱の空</title>
 <style>
   :root {
@@ -408,7 +408,7 @@
     </label>
     <label>
       <span class="row"><span data-t="speed">速度</span><output id="speedOut"></output></span>
-      <input id="speed" type="range" min="0" max="3000" step="50" value="900">
+      <input id="speed" type="range" min="0" max="60" step="1" value="18">
     </label>
     <label>
       <span class="row"><span data-t="cloud">雲</span><output id="cloudOut"></output></span>
@@ -962,13 +962,14 @@ precision highp float;
 precision highp int;
 precision highp sampler2D;
 
-// Draws the cirrus's textures once: its map (uZ = -2), its ice (-3, and
-// the ice's age into a second target), and the way of the ice's fibres and
-// its age (-4). Everything repeats.
+// Draws the cirrus's textures once: its map (uZ = -2), its ice (-3), the
+// ice's age (-5: the same field), and the way of the ice's fibres and its
+// age (-4). Everything repeats. One target a draw: ANGLE on Direct3D 11
+// compiles a program again, while the GPU process waits, at its first draw
+// into more than one (see warm in the page).
 uniform float uZ;
 uniform vec2 uSize;
-layout(location = 0) out vec4 outColor;
-layout(location = 1) out vec4 outAge;
+out vec4 outColor;
 
 // An integer hash: Wellons' lowbias32, as in the noise shader.
 uint ihash(uint x) {
@@ -1591,12 +1592,12 @@ vec4 iceAge(vec4 f, vec4 ag) {
 
 void main() {
   vec2 uv = gl_FragCoord.xy / uSize;
-  if (uZ < -3.5) {
+  if (uZ < -3.5 && uZ > -4.5) {
     outColor = iceWay(uv);
   } else if (uZ < -2.5) {
+    // (One call of iceField for both: each call is a copy for the compiler.)
     vec4 ag, f = iceField(uv * ICE_KM, 1000u, ag);
-    outColor = sqrt(clamp(f / ICE_STORE, 0.0, 1.0));
-    outAge = iceAge(f, ag);
+    outColor = uZ < -4.5 ? iceAge(f, ag) : sqrt(clamp(f / ICE_STORE, 0.0, 1.0));
   } else {
     outColor = ciMap(uv);
   }
@@ -9069,14 +9070,16 @@ const SkySound = (() => {
   //   select, volume: the controls; their parents are hidden without Web Audio;
   //   note, volumeOut: <output>s, for the note that the sound waits for a
   //   click (waiting(): its text, in the page's language) and the volume;
-  //   params: the address's URLSearchParams; aircraft(): { alt, speed } now.
-  // Returns follow(), to call when the altitude or the speed changes, and
-  // show(), to call when the language changes.
-  function attach({ select, volume, note, volumeOut, waiting, params, aircraft }) {
+  //   params: the address's URLSearchParams; aircraft(): { alt, speed } now;
+  //   covered: whether the loading state covers the picture at the start.
+  // Returns follow(), to call when the altitude or the speed changes,
+  // show(), to call when the language changes, and cover(on), to call when
+  // the loading state comes over the picture (true) or goes (false).
+  function attach({ select, volume, note, volumeOut, waiting, params, aircraft, covered = false }) {
     const AC = window.AudioContext;
     if (!AC) {
       select.parentElement.hidden = volume.parentElement.hidden = true;
-      return { follow() {}, show() {} };
+      return { follow() {}, show() {}, cover() {} };
     }
     // The address, else the last choice, else off and half volume.
     let stored = [null, null];
@@ -9086,18 +9089,22 @@ const SkySound = (() => {
     let vol = v === undefined ? 0.5 : Math.min(1, Math.max(0, +v));
     select.value = kind;
     volume.value = vol;
-    let ctx = null, eng = null, timer = 0, gen = 0;
+    let ctx = null, eng = null, timer = 0, gen = 0, slept = 0, gestured = false;
+    // The sound plays only while it is chosen and its picture is seen: not
+    // in a hidden page, nor while the loading state covers the picture.
+    const wanted = () => kind !== 'off' && !document.hidden && !covered;
     const show = () => {
-      note.textContent = kind !== 'off' && (!ctx || ctx.state !== 'running') && !document.hidden ? waiting() : '';
+      note.textContent = wanted() && (!ctx || ctx.state !== 'running') ? waiting() : '';
       volumeOut.textContent = Math.round(vol * 100) + ' %';
     };
     const tick = () => eng.tick(ctx.currentTime + 4);
     // Starts or resumes the context and the chosen variation. Browsers allow
     // sound only from a user gesture: this runs from one, or waits for one.
     function wake() {
-      if (kind === 'off' || document.hidden) return;
+      if (!wanted()) return;
       // Without a gesture yet, a new context would only be refused (and warn).
-      if (navigator.userActivation && !navigator.userActivation.hasBeenActive) return;
+      // (Where the browser does not tell, a gesture seen by the page counts.)
+      if (navigator.userActivation ? !navigator.userActivation.hasBeenActive : !gestured) return;
       const my = ++gen;
       if (!ctx) {
         try { ctx = new AC({ latencyHint: 'playback' }); } catch (err) { return; }
@@ -9107,8 +9114,16 @@ const SkySound = (() => {
         ctx.onstatechange = show;
       }
       ctx.resume().then(() => {
-        if (my !== gen) return;
+        // (Overtaken: by another wake, or by a sleep. A resume that ends
+        // after that sleep's suspend is suspended again.)
+        if (my !== gen) {
+          if (slept === gen && !wanted()) ctx.suspend();
+          return;
+        }
         const t = ctx.currentTime;
+        // (The flight now: the noise goes on where it stopped, and only the
+        // air glides to the altitude and the speed of the moment.)
+        eng.fly(aircraft().alt, aircraft().speed, t);
         eng.hush(false, t);
         if (eng.kind !== kind) eng.play(kind, t);
         tick();
@@ -9117,20 +9132,26 @@ const SkySound = (() => {
         show();
       }, () => {});
     }
-    // Fades out, then suspends: nothing runs while it is off or hidden.
+    // Fades out, then suspends: nothing runs while it is off, hidden or
+    // covered. (Also while a resume is still on its way: it then finds the
+    // sound hushed, and the suspend follows.)
     function sleep(off) {
       const my = ++gen;
-      if (!ctx || ctx.state !== 'running') return;
+      if (!ctx) return;
       const t = ctx.currentTime;
       if (off) eng.play('off', t); else eng.hush(true, t);
       setTimeout(() => {
         if (my !== gen) return;
+        slept = my;
         clearInterval(timer);
         ctx.suspend();
       }, off ? 1300 : 600);
     }
     for (const type of ['pointerdown', 'pointerup', 'keydown', 'click']) {
-      window.addEventListener(type, () => { if (!ctx || ctx.state !== 'running') wake(); }, { capture: true, passive: true });
+      window.addEventListener(type, () => {
+        gestured = true;
+        if (!ctx || ctx.state !== 'running') wake();
+      }, { capture: true, passive: true });
     }
     document.addEventListener('visibilitychange', () => { if (document.hidden) sleep(false); else wake(); show(); });
     select.addEventListener('change', () => {
@@ -9146,7 +9167,16 @@ const SkySound = (() => {
       show();
     });
     show();
-    return { follow() { if (eng) eng.fly(aircraft().alt, aircraft().speed, ctx.currentTime); }, show };
+    return {
+      follow() { if (eng) eng.fly(aircraft().alt, aircraft().speed, ctx.currentTime); },
+      show,
+      cover(on) {
+        if (covered === !!on) return;
+        covered = !!on;
+        if (covered) sleep(false); else wake();
+        show();
+      },
+    };
   }
 
   return { engine, attach };
@@ -9323,7 +9353,13 @@ const SkySound = (() => {
   // while it moves, of all of them at rest. When the light changes, RELIGHT
   // frames take half of each new one, so that the old light is soon gone.
   // SETTLE frames after that, a still picture is clean and the drawing stops.
-  const SETTLE = 32, IN_MOTION = 10, RELIGHT = 6;
+  // A frame of flight that goes further than WAY_HELD km (3000 km/h for the
+  // longest frame, 0.1 s: never up to 3000 km/h) holds frames in proportion
+  // fewer, so that the way flown over the frames held stays at most
+  // IN_MOTION times WAY_HELD: past that, things at depths that differ within
+  // a pixel (a cloud's front and back) part by more than the reuse of the
+  // past follows, and at 30 000 km/h the low clouds were drawn out in streaks.
+  const SETTLE = 32, IN_MOTION = 10, RELIGHT = 6, WAY_HELD = 3000 / 3600 * 0.1;
   const MIN_SCALE = 0.35;  // the smallest picture a slow GPU may draw, relative to the canvas
   // Frames slower than this many ms shrink the picture by sqrt(SCALE_AIM / ms).
   const SCALE_AIM = 30;
@@ -9678,6 +9714,10 @@ const SkySound = (() => {
   let cellPhase = null;
   function* cellPhases() {
     const out = new Float32Array(NMU * NT * NP * 3);
+    // The aerosol's two phase functions over the angle, read between PH_FINE steps (a hundredth of a degree;
+    // the sharp lobe is a few degrees wide).
+    const PH_FINE = 16384, tM = new Float64Array(PH_FINE + 2), tU = new Float64Array(PH_FINE + 2);
+    for (let k = 0; k <= PH_FINE + 1; k++) { const mu = Math.cos(Math.PI * Math.min(k, PH_FINE) / PH_FINE); tM[k] = phaseM(mu); tU[k] = phaseUp(mu); }
     for (let i = 0; i < NMU; i++) {
       const mus = msMu(i), sx = Math.sqrt(1 - mus * mus);
       for (let a = 0; a < NT; a++) for (let b = 0; b < NP; b++) {
@@ -9688,7 +9728,8 @@ const SkySound = (() => {
           const dy = band(a) + (band(a + 1) - band(a)) * (p + 0.5) / cut, st = Math.sqrt(1 - dy * dy);
           for (let q = 0; q < cut; q++) {
             const cg = st * Math.cos(Math.PI * (b + (q + 0.5) / cut) / NP) * sx + dy * mus;
-            r += phaseR(cg); m += phaseM(cg); u += phaseUp(cg);
+            const at = Math.acos(Math.min(1, Math.max(-1, cg))) * PH_FINE / Math.PI, k0 = Math.floor(at), f = at - k0;
+            r += phaseR(cg); m += tM[k0] + (tM[k0 + 1] - tM[k0]) * f; u += tU[k0] + (tU[k0 + 1] - tU[k0]) * f;
           }
         }
         const k = ((i * NT + a) * NP + b) * 3, nn = cut * cut;
@@ -9733,6 +9774,7 @@ const SkySound = (() => {
     const hz = new Float64Array(NW), sh = new Float64Array(NW), q4 = new Float64Array(8);
     // Between the four wavelengths SHAPE_W, as the shader reads them (twelve from four).
     const SHAPE_AT = [[0, 0], [0, 0.25], [0, 0.5], [0, 0.75], [1, 0], [1, 1 / 3], [1, 2 / 3], [1, 1], [2, 0.25], [2, 0.5], [2, 0.75], [2, 1]];
+    const SHAPE_C = SHAPE_AT.map(([c]) => c), SHAPE_F = SHAPE_AT.map(([, f]) => f);
     // What the aerosol (into hz) and the air (into sh: its phase function's part over an even light's) at
     // height h, the sun's cosine mus there, scatter towards a view (its cosines along the sun's side, ch,
     // and from the vertical, cv) of the order being scattered on, over its mean.
@@ -9755,10 +9797,17 @@ const SkySound = (() => {
         }
       }
       for (let w = 0; w < NW; w++) {
-        const [c, f] = SHAPE_AT[w], c1 = Math.min(c + 1, 3);
+        const c = SHAPE_C[w], f = SHAPE_F[w], c1 = Math.min(c + 1, 3);
         hz[w] = q4[c] + (q4[c1] - q4[c]) * f; sh[w] = q4[4 + c] + (q4[4 + c1] - q4[4 + c]) * f;
       }
     };
+    // The points of the paths from one height (NT x NP x NS): where they are, their densities and depths, and
+    // for the later orders the light's loss to them; and each path's end (pathHit, pathEnd, end*).
+    const NQ = NT * NP * NS, ptX = new Float64Array(NQ), ptY = new Float64Array(NQ), ptR = new Float64Array(NQ),
+      ptH = new Float64Array(NQ), ptB = new Float64Array(NQ), ptRay = new Float64Array(NQ), ptM = new Float64Array(NQ),
+      ptO0 = new Float64Array(NQ), ptO1 = new Float64Array(NQ), ptO2 = new Float64Array(NQ), ptV = new Float64Array(NQ),
+      ptT = new Float64Array(NQ * NW), pathHit = new Uint8Array(n), pathEnd = new Float64Array(n), endO0 = new Float64Array(n),
+      endO1 = new Float64Array(n), endO2 = new Float64Array(n), endT = new Float64Array(n * NW), hazeHere = new Float64Array(HZ_N * n), LdS = new Float64Array(n * 4);
     const L2 = new Float64Array(NW), ds = [0, 0, 0];
     const U = new Float64Array(NW);                // the same, from above only, times the cosine
     const XH = new Float64Array(NW), XV = new Float64Array(NW);   // the same, times the direction (the lean)
@@ -9792,47 +9841,71 @@ const SkySound = (() => {
       }
       for (let j = 0; j < NH; j++) {
         const r = RG + Math.min(Math.max((RT - RG) * (j / (NH - 1)) ** 2, 0.01), RT - RG - 0.01);
+        // The paths from this height do not depend on the sun: their points, the densities and the depths to
+        // them, and for the later orders the light's loss to them, are made once a height for all the columns.
+        const nb = pass > 0 ? 2 : 1;
+        // The weights of the gathering's directions in what the aerosol at this height scatters towards each view.
+        const lowShare = boundaryLayer(r - RG) / mieDensity(r - RG);
+        for (let k = 0; k < HZ_N * n; k++) hazeHere[k] = lowShare * hazeLow[k] + (1 - lowShare) * hazeUp[k];
+        for (let a = 0, q = 0; a < NT; a++) {
+          const dy = band(a + 0.5), st = Math.sqrt(1 - dy * dy);
+          for (let b = 0; b < NP; b += nb, q++) {
+            const phi = Math.PI * (b + 0.5 * nb) / NP, dx = st * Math.cos(phi), dz = st * Math.sin(phi);
+            const bq = r * dy, dg = bq * bq - (r * r - RG * RG);
+            const hit = dy < 0 && dg >= 0;
+            const tmax = hit ? -bq - Math.sqrt(dg) : -bq + Math.sqrt(bq * bq - (r * r - RT * RT));
+            pathHit[q] = hit ? 1 : 0; pathEnd[q] = tmax;
+            let o0 = 0, o1 = 0, o2 = 0, last = 0;
+            for (let s = 0; s < NS; s++) {
+              const f = (s + 1) / NS, t1 = tmax * f * f, dt = t1 - last, t = last + 0.5 * dt;
+              last = t1;
+              const px = dx * t, py = r + dy * t, pz = dz * t, rr = Math.hypot(px, py, pz);
+              const h = Math.max(0, rr - RG);
+              const dB = boundaryLayer(h) * dt, dR = Math.exp(-h / HR) * dt, dM = dB + mieUp(h) * dt;
+              const dO = Math.max(0, 1 - Math.abs(h - 25) / 15) * dt;
+              o0 += 0.5 * dR; o1 += 0.5 * dM; o2 += 0.5 * dO;
+              const k = q * NS + s;
+              ptX[k] = px; ptY[k] = py; ptR[k] = rr; ptH[k] = h; ptB[k] = dB; ptRay[k] = dR; ptM[k] = dM;
+              ptO0[k] = o0; ptO1[k] = o1; ptO2[k] = o2; ptV[k] = (px * dx + py * dy + pz * dz) / rr;
+              if (pass > 0) for (let w = 0; w < NW; w++) ptT[k * NW + w] = Math.exp(-(BR[w] * o0 + bMew[w] * o1 + BO[w] * o2));
+              o0 += 0.5 * dR; o1 += 0.5 * dM; o2 += 0.5 * dO;
+            }
+            endO0[q] = o0; endO1[q] = o1; endO2[q] = o2;
+            if (pass > 0) for (let w = 0; w < NW; w++) endT[q * NW + w] = Math.exp(-(BR[w] * o0 + bMew[w] * o1 + BO[w] * o2));
+          }
+        }
         for (let i = 0; i < NMU; i++) {
           const mus = msMu(i), sx = Math.sqrt(1 - mus * mus);
           L2.fill(0); U.fill(0); XH.fill(0); XV.fill(0); QH.fill(0); QV.fill(0); QC.fill(0); Ld.fill(0);
-          for (let a = 0; a < NT; a++) {
+          for (let a = 0, q = 0; a < NT; a++) {
             // The later gatherings take every other azimuth, each for two: their light is spread wider.
-            const dy = band(a + 0.5), st = Math.sqrt(1 - dy * dy), nb = pass > 0 ? 2 : 1, wa = (band(a + 1) - band(a)) * NT / 2 * nb;
+            const dy = band(a + 0.5), st = Math.sqrt(1 - dy * dy), wa = (band(a + 1) - band(a)) * NT / 2 * nb;
             const up = Math.max(dy, 0);
-            for (let b = 0; b < NP; b += nb) {       // half the sphere; the rest mirrors it
-              const phi = Math.PI * (b + 0.5 * nb) / NP, dx = st * Math.cos(phi), dz = st * Math.sin(phi);
+            for (let b = 0; b < NP; b += nb, q++) {       // half the sphere; the rest mirrors it
+              const phi = Math.PI * (b + 0.5 * nb) / NP, dx = st * Math.cos(phi);
               // The sun's light scattered once towards the point, with the
               // phase functions of the air and the aerosol: in twilight it
               // comes from the lit air towards the sun, scattered forwards.
               const cg = dx * sx + dy * mus, kp = ((i * NT + a) * NP + b) * 3;
               const pR = cellPhase[kp], pM = cellPhase[kp + 1], pU = cellPhase[kp + 2];
-              const bq = r * dy, dg = bq * bq - (r * r - RG * RG);
-              const hit = dy < 0 && dg >= 0;
-              const tmax = hit ? -bq - Math.sqrt(dg) : -bq + Math.sqrt(bq * bq - (r * r - RT * RT));
-              let o0 = 0, o1 = 0, o2 = 0, last = 0;
+              const hit = pathHit[q] === 1, tmax = pathEnd[q];
               for (let s = 0; s < NS; s++) {
-                const f = (s + 1) / NS, t1 = tmax * f * f, dt = t1 - last, t = last + 0.5 * dt;
-                last = t1;
-                const px = dx * t, py = r + dy * t, pz = dz * t, rr = Math.hypot(px, py, pz);
-                const h = Math.max(0, rr - RG), cs = (px * sx + py * mus) / rr;
-                const dB = boundaryLayer(h) * dt, dR = Math.exp(-h / HR) * dt, dM = dB + mieUp(h) * dt;
-                const dO = Math.max(0, 1 - Math.abs(h - 25) / 15) * dt;
-                o0 += 0.5 * dR; o1 += 0.5 * dM; o2 += 0.5 * dO;
+                const k = q * NS + s, rr = ptR[k], h = ptH[k], cs = (ptX[k] * sx + ptY[k] * mus) / rr;
+                const dB = ptB[k], dR = ptRay[k], dM = ptM[k];
                 const lit = pass === 0 && sunDepth(rr, cs, ds);
                 if (pass > 0) {
                   // The order before is scattered on towards the point by each phase function, not evenly.
-                  const cv = (px * dx + py * dy + pz * dz) / rr, ss = Math.sqrt(Math.max(1 - cs * cs, 1e-12));
+                  const cv = ptV[k], ss = Math.sqrt(Math.max(1 - cs * cs, 1e-12));
                   readPrev(h, cs);
                   readShape(h, cs, (cg - cs * cv) / ss, cv);
                 }
                 for (let w = 0; w < NW; w++) {
                   let v = 0;
                   if (pass === 0) {
-                    if (lit) v = wa * Math.exp(-(BR[w] * (o0 + ds[0]) + bMew[w] * (o1 + ds[1]) + BO[w] * (o2 + ds[2])))
+                    if (lit) v = wa * Math.exp(-(BR[w] * (ptO0[k] + ds[0]) + bMew[w] * (ptO1[k] + ds[1]) + BO[w] * (ptO2[k] + ds[2])))
                               * (BR[w] * dR * pR + bMw[w] * (dB * pM + (dM - dB) * pU));
                   } else {
-                    v = wa * Math.exp(-(BR[w] * o0 + bMew[w] * o1 + BO[w] * o2))
-                      * here[w] * (BR[w] * dR * (1 + sh[w]) + bMw[w] * dM * hz[w]);
+                    v = wa * ptT[k * NW + w] * here[w] * (BR[w] * dR * (1 + sh[w]) + bMw[w] * dM * hz[w]);
                   }
                   if (v > 0) {
                     L2[w] += v;
@@ -9845,7 +9918,6 @@ const SkySound = (() => {
                     QC[w] += v * dx * dy;
                   }
                 }
-                o0 += 0.5 * dR; o1 += 0.5 * dM; o2 += 0.5 * dO;
               }
               if (hit) {
                 // The ground's light: the sun's (pass 0), or the order before's light from above on it (over 4
@@ -9856,8 +9928,8 @@ const SkySound = (() => {
                 const fall = msFall(msMu(x)), f0 = (1 - fx) * fall / msFallAt[i0], f1 = fx * fall / msFallAt[i0 + 1];
                 if (ok) for (let w = 0; w < NW; w++) {
                   const v = pass === 0
-                    ? wa * Math.exp(-(BR[w] * (o0 + ds[0]) + bMew[w] * (o1 + ds[1]) + BO[w] * (o2 + ds[2]))) * c * ALBEDO / Math.PI
-                    : wa * Math.exp(-(BR[w] * o0 + bMew[w] * o1 + BO[w] * o2)) * 4 * ALBEDO * (ord[pass - 1].U[i0 * NW + w] * f0 + ord[pass - 1].U[(i0 + 1) * NW + w] * f1);
+                    ? wa * Math.exp(-(BR[w] * (endO0[q] + ds[0]) + bMew[w] * (endO1[q] + ds[1]) + BO[w] * (endO2[q] + ds[2]))) * c * ALBEDO / Math.PI
+                    : wa * endT[q * NW + w] * 4 * ALBEDO * (ord[pass - 1].U[i0 * NW + w] * f0 + ord[pass - 1].U[(i0 + 1) * NW + w] * f1);
                   L2[w] += v;
                   Ld[(a * NP + b) * NW + w] += v / wa;
                   XH[w] += v * dx;
@@ -9873,13 +9945,15 @@ const SkySound = (() => {
           const cell = j * NMU + i;
           {
             // What the aerosol at this height scatters of it towards each view.
-            const lowShare = boundaryLayer(r - RG) / mieDensity(r - RG);
+            for (let d = 0; d < n; d++) for (let c = 0; c < 4; c++) LdS[d * 4 + c] = Ld[d * NW + SHAPE_W[c]];
             for (let v = 0; v < HZ_N; v++) {
-              const kv = (cell * HZ_N + v) * 4;
-              for (let d = 0; d < n; d++) {
-                const wgt = lowShare * hazeLow[v * n + d] + (1 - lowShare) * hazeUp[v * n + d];
-                if (wgt > 0) for (let c = 0; c < 4; c++) O.HZ[kv + c] += wgt * Ld[d * NW + SHAPE_W[c]];
+              let h0 = 0, h1 = 0, h2 = 0, h3 = 0;
+              for (let d = 0, kw = v * n; d < n; d++, kw++) {
+                const wgt = hazeHere[kw];
+                if (wgt > 0) { const kd = d * 4; h0 += wgt * LdS[kd]; h1 += wgt * LdS[kd + 1]; h2 += wgt * LdS[kd + 2]; h3 += wgt * LdS[kd + 3]; }
               }
+              const kv = (cell * HZ_N + v) * 4;
+              O.HZ[kv] += h0; O.HZ[kv + 1] += h1; O.HZ[kv + 2] += h2; O.HZ[kv + 3] += h3;
             }
           }
           for (let w = 0; w < NW; w++) {
@@ -10001,8 +10075,10 @@ const SkySound = (() => {
     elev: 0, sun: [0, 1, 0], sunOn: 1, moon: [0, 1, 0], moonI: 0, sky: new Float32Array(9),
     alt: CRUISE, cloud: 0.5, wind: 6, light: [0, 1, 0], lightI: 1, lightShare: 1,
     // Flight: speed in km/h, heading like yaw, and the way made (km, wrapped to the weather map).
-    // The aircraft's climb (the nose up) and bank (the right wing down), radians (see fly).
-    speed: 900, heading: 0, climb: 0, bank: 0, drift: [0, 0], cirrus: 0.4,
+    // The aircraft's climb (the nose up) and bank (the right wing down), radians (see fly);
+    // climbed: the height the flight itself has climbed (km, a running sum), which
+    // tells the picture a climb from a jump of the altitude.
+    speed: 900, heading: 0, climb: 0, bank: 0, drift: [0, 0], climbed: 0, cirrus: 0.4,
     // The low layer's record, beside its amount (cloud): what cloudLayer in fs makes a layer of (uLow, uLowTowers).
     // base: km added to the level of the bases; depth: a factor on the depth; form: a bias on the amount that turns
     // heaps into a sheet (-1: heaps at every amount, 1: a sheet); smooth: how even a sheet is; towers: the share of
@@ -11655,11 +11731,13 @@ const SkySound = (() => {
     gl.enableVertexAttribArray(0);
     gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
     // ANGLE on Direct3D 11 compiles a program again at its first draw into
-    // more than one target, and the GPU process waits for it: the ice
-    // program took 4.6 s there, the air's table's (airProg) 0.3 to 0.7 s.
-    // Drawn into a pixel of as many targets (n) as soon as it is done, it is
-    // compiled again while the scene's program still compiles, instead of
-    // after it.
+    // more than one target, and the GPU process waits for it (the whole
+    // browser stands still): the air's table's program (airProg) took 0.3 to
+    // 0.7 s there when first measured, 1.2 s alone on a busy machine (d3d
+    // programs, 2026-11-30; see docs/development.md). (The ice program, which took 4.5 to 8 s, draws into one
+    // target a draw.) Drawn into a pixel of as many targets (n) as soon as it
+    // is done, it is compiled again while the scene's program still
+    // compiles, instead of after it.
     const warm = (p, n) => {
       const frame = gl.createFramebuffer(), pixels = [];
       gl.bindFramebuffer(gl.FRAMEBUFFER, frame);
@@ -11690,7 +11768,7 @@ const SkySound = (() => {
         if (!parallel) return false;
         if (!gl.getProgramParameter(p, parallel.COMPLETION_STATUS_KHR)) return true;
         mark(`program ${names.get(p)} compiled`);
-        if ((p === iceProgram || p === airProg) && gl.getProgramParameter(p, gl.LINK_STATUS)) warm(p, p === airProg ? LUT_MRT : 2);
+        if (p === airProg && gl.getProgramParameter(p, gl.LINK_STATUS)) warm(p, LUT_MRT);
         return false;
       });
       done(0.3 + 0.3 * (1 - left.length / programs.length));
@@ -11777,23 +11855,20 @@ const SkySound = (() => {
           [0, () => {
             gl.useProgram(draw);
             gl.bindFramebuffer(gl.FRAMEBUFFER, frame);
-            // The ice's age, a second target while the ice is drawn (unit
-            // 15, for a while): it folds into uIceWay.
-            gl.activeTexture(gl.TEXTURE15);
-            age = gl.createTexture();
-            gl.bindTexture(gl.TEXTURE_2D, age);
-            gl.texStorage2D(gl.TEXTURE_2D, Math.log2(iceSize) + 1, gl.RG8, iceSize, iceSize);
-            gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT1, gl.TEXTURE_2D, age, 0);
-            gl.drawBuffers([gl.COLOR_ATTACHMENT0, gl.COLOR_ATTACHMENT1]);
             target(10, gl.RGBA8, iceSize);
           }],
           ...pieces(-3, iceSize),
           [0, () => {
             sharp();
+            // The ice's age, from the same field in a draw of its own (unit
+            // 15, for a while): it folds into uIceWay.
+            target(15, gl.RG8, iceSize);
+            age = gl.getParameter(gl.TEXTURE_BINDING_2D);
+          }],
+          ...pieces(-5, iceSize),
+          [0, () => {
             gl.activeTexture(gl.TEXTURE15);
             smooth(gl.TEXTURE_2D);
-            gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT1, gl.TEXTURE_2D, null, 0);
-            gl.drawBuffers([gl.COLOR_ATTACHMENT0]);
             target(11, gl.RGBA8, iceSize / 4);
             gl.uniform1i(gl.getUniformLocation(draw, 'uIceIn'), 10);
             gl.uniform1i(gl.getUniformLocation(draw, 'uAgeIn'), 15);
@@ -12867,12 +12942,20 @@ const SkySound = (() => {
     };
     // What the last frame showed, to tell what has changed since.
     let camPast = null, driftPast = [0, 0], altPast = 0, lookPast = '';
-    // The altitude the picture is of: in flight a climb moves the eye a few
-    // metres a frame, and the past is moved along with it (way[1]) as over
-    // the sea; a step of the altitude slider (100 m), or any change at rest,
-    // is a new scene, as a change of the light.
+    // The altitude the picture is of: in flight a climb moves the eye
+    // (way[1]), and the past is moved along with it as over the sea; a jump
+    // of the altitude in flight of more than CLIMB_STEP besides the flight's
+    // own climb (state.climbed), any change at rest, and a new start of the
+    // picture (reset) are a new scene, as a change of the light. A step of
+    // the altitude slider is 20 m up to 13 km (ALT_STEP) and 37 to 112 m
+    // above: in flight a step under 50 m is moved along as a climb of that
+    // much, which the past follows (a climb of 15 degrees at 900 km/h makes
+    // 20 m in 0.3 s), and only the larger ones relight. (Before, any change
+    // over CLIMB_STEP was a jump: a climb of 15 degrees passes 50 m a frame
+    // from 6955 km/h on in frames of 0.1 s, and each frame of it was drawn
+    // anew.)
     const CLIMB_STEP = 0.05;
-    let altSeen = 0;
+    let altSeen = 0, climbedPast = 0;
     // Frames drawn since anything moved or changed, and since the light changed.
     let calm = 0, relit = RELIGHT + 1, lastStir = -1e9, still = 0;
     // The exposure moves towards the meter's target (adapting) in the page's
@@ -12941,11 +13024,12 @@ const SkySound = (() => {
       }
       const way = [wrapped(state.drift[0] - driftPast[0]), v.alt - altPast, wrapped(state.drift[1] - driftPast[1])];
       // Start again without a past: at first, when the canvas has changed,
-      // and when the place jumps (a weather chosen in the panel moves it).
+      // and when the place jumps (a weather chosen in the panel moves it;
+      // a frame of flight goes at most 0.83 km: 30 000 km/h for 0.1 s).
       const reset = restart || !camPast || fitted === 2 || Math.hypot(way[0], way[2]) > 1;
       restart = false;
       const flying = state.speed > 0;
-      if (!flying || Math.abs(way[1]) > CLIMB_STEP) altSeen = v.alt;
+      if (reset || !flying || Math.abs(way[1] - (state.climbed - climbedPast)) > CLIMB_STEP) altSeen = v.alt;
       // (The middle clouds: none until they are built, see midWanted.)
       const midWait = state.mid > 0 && midWanted(), midOn = !!mid && mid.ready && state.mid > 0;
       const look = [state.time, state.day, state.moonAge, state.lat, state.lon, state.clock, state.haze, builtHaze, state.wind, state.cirrus, altSeen, v.cloud, lowKey(), midOn ? midKey() : ''].join();
@@ -12990,7 +13074,7 @@ const SkySound = (() => {
       // How many frames the past may count for (the shader keeps count, up to
       // 64). While the exposure moves, as while the view does: the picture
       // then follows it within a few frames.
-      const trust = reset ? 0 : relit <= RELIGHT ? 1 : moved || adapting || tinting ? motionTrust : 63;
+      const trust = reset ? 0 : relit <= RELIGHT ? 1 : moved || adapting || tinting ? motionTrust * Math.min(1, WAY_HELD / Math.hypot(...way)) : 63;
       const steps = fine ? 2048 : 255;                 // every half float up to 1 is a multiple of 1/2048
       const pass = drawn % 64;
 
@@ -13097,20 +13181,36 @@ const SkySound = (() => {
         drawMid();
         mid.for = midFor;
       }
-      let stale = null;
+      // A layer more than three times SHADOW_STALE out of date (late) goes
+      // first, the most out of date. The first stale one alone starves the
+      // last in the order when a frame flies far: the light's layers grow
+      // stale again before the column's and the middle clouds' map get
+      // their turn, and those were never drawn again (at 30 000 km/h in
+      // frames of 16 ms; at 3000 km/h in frames over 76 ms, 13 a second,
+      // with the middle clouds, over 86 ms without). Where the first stale
+      // one keeps every layer within 1.5 km (900 km/h at any frame time,
+      // 3000 km/h at 13 frames a second or more), the order is as before.
+      let stale = null, late = null, lateBy = 3 * SHADOW_STALE;
       for (const [m, key, dir] of maps) {
         if (!key) continue;
         if (key !== m.for) {
           for (let layer = 0; layer < 4; layer++) drawLayer(m, dir, layer);
           m.for = key;
         }
-        for (let layer = 0; layer < 4 && !stale; layer++) {
-          const [x, z] = shiftOf(m.at[layer]);
-          if (Math.hypot(x, z) > SHADOW_STALE) stale = [m, dir, layer];
+        for (let layer = 0; layer < 4; layer++) {
+          const by = Math.hypot(...shiftOf(m.at[layer]));
+          if (!stale && by > SHADOW_STALE) stale = [m, dir, layer];
+          if (by > lateBy) [late, lateBy] = [[m, dir, layer], by];
         }
       }
-      if (stale && !benchSkip.maps) drawLayer(...stale);
-      else if (midOn && !benchSkip.maps && Math.hypot(...shiftOf(mid.at)) > SHADOW_STALE) drawMid();
+      const midBy = midOn ? Math.hypot(...shiftOf(mid.at)) : 0;
+      if (midBy > lateBy) late = 'mid';
+      if (!benchSkip.maps) {
+        if (late === 'mid') drawMid();
+        else if (late) drawLayer(...late);
+        else if (stale) drawLayer(...stale);
+        else if (midBy > SHADOW_STALE) drawMid();
+      }
       // (Where things were when each layer was drawn, for every program
       // that reads the maps.)
       const frame = [...each, ...(lut ? [['uniform1f', 'uLutScale', lutScale(v.alt)], ['uniform3fv', 'uLutLight', lutLight(v.alt)]] : []), ...maps.map(([m]) => ['uniform2fv', m.column ? 'uColumnShift' : 'uShadowShift', m.at.flatMap(shiftOf)]),
@@ -13159,6 +13259,7 @@ const SkySound = (() => {
       camPast = cam;
       driftPast = [state.drift[0], state.drift[1]];
       altPast = v.alt;
+      climbedPast = state.climbed;
       lookPast = look;
 
       // The first picture is metered, and begun again at that exposure: it is
@@ -13331,9 +13432,9 @@ const SkySound = (() => {
     // after the exposure, and with cirrus every first picture was drawn up
     // to six times: four in the default view.)
     const probe = () => {
-      const kept = [then, restart, lastStir, calm, relit, drawn, camPast, driftPast, altPast, altSeen, lookPast, turn];
+      const kept = [then, restart, lastStir, calm, relit, drawn, camPast, driftPast, altPast, climbedPast, altSeen, lookPast, turn];
       const more = render(true, performance.now(), true);
-      [then, restart, lastStir, calm, relit, drawn, camPast, driftPast, altPast, altSeen, lookPast, turn] = kept;
+      [then, restart, lastStir, calm, relit, drawn, camPast, driftPast, altPast, climbedPast, altSeen, lookPast, turn] = kept;
       return more;
     };
     const PRIME_DRAWS = 6;                   // at most
@@ -13529,9 +13630,11 @@ const SkySound = (() => {
       : Math.abs(a - 14.8) < 1 ? T.fullMoon : Math.abs(a - 22.1) < 1 ? T.lastQuarter : T.moonAge(a.toFixed(0));
     hazeOut.textContent = T.hazes[state.haze < 0.5 ? 0 : state.haze < 1.5 ? 1 : state.haze < 3 ? 2 : 3];
     if (document.activeElement !== altOut) altOut.value = altText(state.alt);
+    alt.setAttribute('aria-valuetext', altText(state.alt));      // (a screen reader reads the height, not the slider's place)
     cloudOut.textContent = T.clouds[state.cloud < 0.02 ? 0 : state.cloud < 0.35 ? 1 : state.cloud < 0.65 ? 2 : state.cloud < 0.9 ? 3 : 4];
     windOut.textContent = state.wind.toFixed(0) + ' m/s';
-    speedOut.textContent = state.speed.toFixed(0) + ' km/h';
+    speedOut.textContent = speedText(state.speed).join(' ');
+    speed.setAttribute('aria-valuetext', speedOut.textContent);
     cirrusOut.textContent = T.cirri[state.cirrus < 0.02 ? 0 : state.cirrus < 0.35 ? 1 : state.cirrus < 0.7 ? 2 : 3];
     midOut.textContent = T.cirri[state.mid < 0.02 ? 0 : state.mid < 0.35 ? 1 : state.mid < 0.7 ? 2 : 3];
   }
@@ -13563,7 +13666,7 @@ const SkySound = (() => {
   // Each slider sets its own part of the state: moving one does not round
   // the others (while playing, the time and the moon's age run unrounded).
   const sliders = { time: 'time', date: 'day', moon: 'moonAge', haze: 'haze',
-    cloud: 'cloud', wind: 'wind', speed: 'speed', cirrus: 'cirrus', mid: 'mid', lat: 'lat', lon: 'lon' };
+    cloud: 'cloud', wind: 'wind', cirrus: 'cirrus', mid: 'mid', lat: 'lat', lon: 'lon' };
   const read = id => {
     state[sliders[id]] = +document.getElementById(id).value;
     if (id === 'time' || id === 'date') state.dayShift = 0;
@@ -13789,6 +13892,40 @@ const SkySound = (() => {
     alt.value = altPlace(state.alt);
   }
 
+  // The speed: a slider like the altitude's, fine at an aircraft's speeds and
+  // coarse above. Up to SPEED_LINEAR it is even, a step SPEED_STEP (50 km/h,
+  // as when it ended at SPEED_OLD); above, even in log(v) in SPEED_LOG_STEPS
+  // steps up to SPEED_MAX (a step of 9 %), each rounded to two digits (1100,
+  // 1200, ... 2800, 3000, 3300, ... 25000, 28000, 30000 km/h; the space
+  // station flies at 27 600). speedPlace and speedAt turn a speed (km/h) into
+  // the slider's place and back; the state holds the speed itself.
+  // ?speed= up to SPEED_OLD is read by a range input like the old slider (0
+  // to SPEED_OLD, step SPEED_STEP: the nearest step, and the browser's own
+  // reading of the number), so that every address of before flies as it
+  // did; a number above is taken as it is, up to SPEED_MAX.
+  // The readout (the panel's and the HUD's, whose box holds four digits):
+  // km/h up to 9999, km/s from 10 000 km/h on (speedText). (Both units at
+  // once took two lines in the panel.)
+  const SPEED_LINEAR = 1000, SPEED_STEP = 50, SPEED_OLD = 3000, SPEED_MAX = 30000, SPEED_LOG_STEPS = 40;
+  const SPEED_PLACES = SPEED_LINEAR / SPEED_STEP, speedLog = Math.log(SPEED_MAX / SPEED_LINEAR);
+  const speedAt = u => u <= SPEED_PLACES ? u * SPEED_STEP
+    : +(SPEED_LINEAR * Math.exp((u - SPEED_PLACES) / SPEED_LOG_STEPS * speedLog)).toPrecision(2);
+  const speedPlace = v => Math.round(v <= SPEED_LINEAR ? v / SPEED_STEP
+    : SPEED_PLACES + SPEED_LOG_STEPS * Math.log(v / SPEED_LINEAR) / speedLog);
+  const speedText = v => Math.round(v) < 10000 ? [v.toFixed(0), 'km/h'] : [(v / 3600).toFixed(2), 'km/s'];
+  speed.max = SPEED_PLACES + SPEED_LOG_STEPS;
+  speed.addEventListener('input', () => {
+    state.speed = speedAt(+speed.value);
+    update();
+  });
+  if (params.has('speed')) {
+    const asked = params.get('speed'), old = Object.assign(document.createElement('input'), { type: 'range', max: SPEED_OLD, step: SPEED_STEP });
+    const typed = Object.assign(document.createElement('input'), { type: 'number' });
+    old.value = typed.value = asked;
+    state.speed = typed.value !== '' && +typed.value > SPEED_OLD ? Math.min(SPEED_MAX, +typed.value) : +old.value;
+  }
+  speed.value = speedPlace(state.speed);
+
   // Play: the time runs at a rate, a factor of real time (960, the first
   // choice: a day in a minute and a half). It moves by the time elapsed
   // since the last tick. Past midnight the date moves on (after the last day
@@ -14008,7 +14145,11 @@ const SkySound = (() => {
     const ahead = climb ? step * Math.cos(climb) : step;
     state.drift[0] = wrap(state.drift[0] + ahead * Math.sin(h));
     state.drift[1] = wrap(state.drift[1] + ahead * Math.cos(h));
-    if (climb && step) climbTo(state.alt + step * Math.sin(climb));
+    if (climb && step) {
+      const was = state.alt;
+      climbTo(state.alt + step * Math.sin(climb));
+      state.climbed += state.alt - was;
+    }
     return !!(roll || pitch || rudder || levelling || limited);
   }
   // Keys steer, but not where the focus takes them: no key in a select or a
@@ -14279,7 +14420,12 @@ const SkySound = (() => {
     const bx = Math.max(1, Math.min(D.boxes, (w / 2 - HUD_SIDE_PX) / u - altW));
     const hy = D.heading, hw = 1.6, hh = 1.25;
     const zone = (x0, y0, x1, y1) => [w / 2 + (x0 - pad) * u, h / 2 - (y1 + pad) * u, (x1 - x0 + 2 * pad) * u, (y1 - y0 + 2 * pad) * u];
-    const zones = { speed: zone(-bx - speedW, -1.4 - 0.5, -bx, bh), altitude: zone(bx, -2.8 - 0.5, bx + altW, bh),
+    // (The vertical speed, under the altitude's box: its zone reaches as far
+    // as the text does, at 0.6 of the font's size a character, past the box
+    // from nine characters on, "+2157 m/s" at 30 000 km/h; up to 3000 km/h
+    // the text is at most "+216 m/s", within the box.)
+    const vs = Math.round(state.speed / 3.6 * Math.sin(state.climb)), vsText = (vs > 0 ? '+' : '') + vs + ' m/s';
+    const zones = { speed: zone(-bx - speedW, -1.4 - 0.5, -bx, bh), altitude: zone(bx, -2.8 - 0.5, bx + Math.max(altW, 0.6 + 0.6 * vsText.length), bh),
       heading: zone(-hw, hy, hw, hy + hh) };
     hudLines = { w, h, scale: s0, unit: u, anchor: glass.on([0, 0]), horizon: null, airframe: false, helmet: zones };
 
@@ -14374,14 +14520,14 @@ const SkySound = (() => {
     ro.text(deg(0, hy + hh / 2), String(Math.round(bearing(state.heading)) % 360).padStart(3, '0'));
     // The speed on the left, the altitude and the vertical speed on the right.
     box(-bx - speedW, -bh, -bx, bh);
-    ro.text(deg(-bx - 0.4, 0), state.speed.toFixed(0), 'right');
-    ro.text(deg(-bx - 0.4, -1.4), 'km/h', 'right');
+    const [speedNum, speedUnit] = speedText(state.speed);
+    ro.text(deg(-bx - 0.4, 0), speedNum, 'right');
+    ro.text(deg(-bx - 0.4, -1.4), speedUnit, 'right');
     const [altNum, altUnit] = altText(state.alt).split(' ');
     box(bx, -bh, bx + altW, bh);
     ro.text(deg(bx + 0.4, 0), altNum, 'left');
     ro.text(deg(bx + 0.4, -1.4), altUnit, 'left');
-    const vs = Math.round(state.speed / 3.6 * Math.sin(state.climb));
-    ro.text(deg(bx + 0.4, -2.8), (vs > 0 ? '+' : '') + vs + ' m/s', 'left');
+    ro.text(deg(bx + 0.4, -2.8), vsText, 'left');
     helmet.paint(ro);
   }
   {
@@ -14486,7 +14632,23 @@ const SkySound = (() => {
     select: document.getElementById('sound'), volume: document.getElementById('volume'),
     note: document.getElementById('soundOut'), volumeOut: document.getElementById('volumeOut'),
     waiting: () => TEXT[LANG].soundWait, params, aircraft: () => state,
+    covered: !hero.classList.contains('shown'),
   });
+  // The picture shown (true), or covered by the loading state: the hero's
+  // class, and the sound, which is silent while the picture is not seen.
+  // Covered, the sound fades out at once. Shown, it comes back in a task of
+  // its own, after the frame and the tasks that frame asked for (the scene's
+  // compile ahead): its first start builds the noise (tens of ms), which
+  // must not count in the first picture's time, and an error of the sound
+  // must never reach the drawing (a level lower for it).
+  const toSound = on => {
+    try { sound.cover(on); } catch (err) { console.error(err); }
+  };
+  const showPicture = on => {
+    hero.classList.toggle('shown', on);
+    if (!on) toSound(true);
+    else setTimeout(() => setTimeout(() => { if (hero.classList.contains('shown')) toSound(false); }, 0), 0);
+  };
   alt.addEventListener('input', sound.follow);
   speed.addEventListener('input', sound.follow);
 
@@ -15031,9 +15193,9 @@ const SkySound = (() => {
           parts: stats && stats.parts,
           marks: stats && (stats.marks = []),
           shown: () => {
-            hero.classList.add('shown');
             shownAt = performance.now();
             if (stats && stats.first === null) stats.first = shownAt;
+            showPicture(true);
             const at = level;
             setTimeout(() => {
               try { if (level === at && render) localStorage.removeItem('sky.qualityTrying'); } catch (err) {}
@@ -15066,7 +15228,7 @@ const SkySound = (() => {
     const said = hero.querySelector('.loading p');
     said.dataset.t = err.none ? 'noWebGL' : 'failed';
     said.textContent = TEXT[LANG][said.dataset.t];
-    hero.classList.remove('shown');
+    showPicture(false);
     hero.classList.add('failed');
     let why = hero.querySelector('.loading .why');
     if (!why) {
@@ -15112,7 +15274,7 @@ const SkySound = (() => {
     level = to;
     if (choice === 'auto') remember();
     showQuality();
-    hero.classList.remove('shown');
+    showPicture(false);
     hero.dataset.sky = 'loading';
     const said = hero.querySelector('.loading p');
     said.dataset.t = note;
