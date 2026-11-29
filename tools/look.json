@@ -2566,7 +2566,7 @@
   },
   {
    "name": "shadow-air-red-away-0.3km",
-   "q": "weather=clear&date=80&clock=solar&lat=35&moon=0&alt=0.3&yaw=-90&pitch=8&time=18.3257",
+   "q": "date=80&clock=solar&lat=35&moon=0&alt=0.3&yaw=-90&pitch=8&cloud=0&cirrus=0&time=18.3257",
    "reported": "2026-11-28",
    "wrong": "near the sea, away from a sun 4 degrees down, the air in the Earth's shadow under 5 degrees up was too red: 1.2 to 1.4 times the reference's red (issue #40: the aerosol took the light scattered many times as even)",
    "measures": [
@@ -2587,16 +2587,16 @@
       0.6,
       0.159
      ],
-     "max": 9
+     "max": 1.05
     }
    ],
-   "bad": "ea13a3e",
+   "bad": "a85f2b6",
    "fixed": null,
-   "note": "TBD"
+   "note": "Clear air, the default haze. The r/g of the band 0.5 to 4 degrees up over that of the sky 20 to 30 degrees up, in one still, so that the exposure and the balance cancel: 1.13 on main a85f2b6, 0.99 with the aerosol's table of views (the reference's own ratio is about 0.96). Against tools/ref the red of those rays was 1.18 to 1.41 before and 0.88 to 1.00 after."
   },
   {
    "name": "shadow-air-red-away-11km",
-   "q": "weather=clear&date=80&clock=solar&lat=35&moon=0&alt=11&yaw=-90&pitch=-4&time=18.3257",
+   "q": "date=80&clock=solar&lat=35&moon=0&alt=11&yaw=-90&pitch=-4&cloud=0&cirrus=0&time=18.3257",
    "reported": "2026-11-28",
    "wrong": "from cruise, away from a sun 4 degrees down, the haze 6 to 10 degrees under the eye's level was too red: 1.16 to 1.25 times the reference's red in the air alone (issue #40)",
    "measures": [
@@ -2617,12 +2617,41 @@
       0.6,
       0.163
      ],
-     "max": 9
+     "max": 0.76
     }
    ],
-   "bad": "ea13a3e",
+   "bad": "a85f2b6",
    "fixed": null,
-   "note": "TBD"
+   "note": "Clear air, the default haze. The r/g of the Earth 6 to 10 degrees under the eye's level (the sea through the haze) over that of the sky 10 to 20 degrees up, in one still: 0.81 on main a85f2b6, 0.71 with the aerosol's table of views. Against tools/ref (the air alone) the red there was 1.16 to 1.18 before and 0.89 to 0.97 after."
+  },
+  {
+   "name": "belt-kept-away-11km",
+   "q": "date=80&clock=solar&lat=35&moon=0&alt=11&yaw=-90&pitch=-4&cloud=0&cirrus=0&time=18.2442",
+   "reported": "2026-11-28",
+   "wrong": "kept: from cruise, away from a sun 3 degrees down, the pink belt over the Earth's shadow stays as red against the sky over it as the reference has it (the cure of the red in the shadow must not take it)",
+   "measures": [
+    {
+     "measure": "meanColour",
+     "label": "r/g, the belt 4 to 6 up over the sky 10 to 20 up",
+     "region": [
+      0.2,
+      0.353,
+      0.6,
+      0.03
+     ],
+     "of": "rg",
+     "against": "belt-kept-away-11km",
+     "againstRegion": [
+      0.2,
+      0.13,
+      0.6,
+      0.163
+     ],
+     "min": 2.2,
+     "max": 2.85
+    }
+   ],
+   "note": "2.52 on main a85f2b6 and 2.51 with the aerosol's table of views. The page's light there is 0.97 to 0.99 of the reference's in every band, before and after."
   },
   {
    "name": "low-sun-side-sky-blue-0.3km",
