@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <!-- The Pages workflow replaces "dev" with the commit (and the pull request) it publishes: shown by ?debug=1. -->
-<meta name="build" content="062148e PR #167">
+<meta name="build" content="1f88e2a PR #167">
 <title>Sky — レイリー散乱の空</title>
 <style>
   :root {
@@ -1953,17 +1953,20 @@ uint halfPair(vec2 v) {
   return halfBits(v.x) | (halfBits(v.y) << 16);
 }
 // The first stage's values at a texel: tIn, tauCM, above, sky (a), and
-// skyLean, tauF, the width and the relief of a wide top, tauNn (b). The
-// width and the relief share 16 bits (widePair: 7 and 9), and come apart
-// here (b.z, c): the mean of several texels is taken of each.
-uint widePair(vec2 v) {
-  return (uint(clamp(v.x, 0.0, 1.0) * 127.0 + 0.5) << 9) | uint(clamp(v.y, 0.0, 1.0) * 511.0 + 0.5);
+// skyLean, tauF, three numbers of a wide cloud's top, tauNn (b). The three
+// share 16 bits (wideBits: the width in 4; the relief of its cells and what
+// its column lets through in 6 each, rounded up or down by a draw u, new
+// for each texel and frame, so that the mean over the frames has no steps),
+// and come apart here (b.z, c): the mean of several texels is taken of
+// each.
+uint wideBits(vec3 v, float u) {
+  return (uint(clamp(v.x, 0.0, 1.0) * 15.0 + 0.5) << 12) | (uint(min(clamp(v.y, 0.0, 1.0) * 63.0 + u, 63.0)) << 6) | uint(min(clamp(v.z, 0.0, 1.0) * 63.0 + u, 63.0));
 }
-void lightMapAt(ivec2 ij, out vec4 a, out vec4 b, out float c) {
+void lightMapAt(ivec2 ij, out vec4 a, out vec4 b, out vec2 c) {
   uvec4 u = texelFetch(uLightMap, ij, 0);
   a = vec4(unpackHalf2x16(u.x), unpackHalf2x16(u.y));
-  b = vec4(unpackHalf2x16(u.z), float((u.w >> 9) & 127u) / 127.0, unpackHalf2x16(u.w).y);
-  c = float(u.w & 511u) / 511.0;
+  b = vec4(unpackHalf2x16(u.z), float((u.w >> 12) & 15u) / 15.0, unpackHalf2x16(u.w).y);
+  c = vec2((u.w >> 6) & 63u, u.w & 63u) / 63.0;
 }
 
 const float PI = 3.14159265359;
@@ -2595,7 +2598,7 @@ const float SKY_UNIT = 0.35;
 // out (see clouds).
 const float LIGHT_TAU = 4.5;
 // The steps of the light's marches from such a point (see clouds).
-const int LIGHT_STEPS = 35;
+const int LIGHT_STEPS = 31;
 const float UNDER = 0.3;            // the light of the sky left in the air under a full deck
 const float COLUMN = 0.11;          // (1 - g) 0.75: how a deep column dims the light through it
 const float PENUMBRA = 0.06;        // how far light strays sideways in a cloud, km: shadows on it are soft
@@ -2629,7 +2632,7 @@ const float WIDE_DOWN = 0.05;   // ...for a view that looks down on the place by
 // depths, so that a place in the faintest fringe is level.
 const vec3 RELIEF = vec3(6.0, 4.0, 0.5);
 const float RISE = 5.0;   // RELIEF.y + 1: the most the eased ratio takes (what the first stage's 9 bits hold)
-const float RISE_MEAN = 1.15;   // ...and its mean over a deck's top (1.1 to 1.3 in the Monte Carlo, 1.0 to 1.2 on the page from cruise), taken out
+const float RISE_MEAN = 1.25;   // ...and its mean over a deck's top (1.1 to 1.3 in the Monte Carlo, 1.2 on the page from cruise), taken out
 // Its fine relief is the fit's own, against what the fit gives a level top;
 // SLAB_SIGMA is the extinction (per km) that stands for the cloud about a
 // place on a level top.
@@ -4028,8 +4031,9 @@ float hg(float mu, float g) {
   return (1.0 - g * g) / (4.0 * PI * pow(1.0 + g * g - 2.0 * g * mu, 1.5));
 }
 
-// The sun's light scattered more than once that the level top of a slab of
-// optical depth col sends towards a view at a cosine mv to the vertical,
+// The sun's light scattered more than once that the level top of a slab
+// which lets through thru of the light (1 / (1 + COLUMN its optical depth))
+// sends towards a view at a cosine mv to the vertical,
 // per unit of sunlight, with the sun at a cosine mu0 over the top and mu
 // the cosine between the view and the sun: mu0 / pi times the reflection of
 // a deep layer (the form of Kokhanovsky and Zege, 2004; its constants
@@ -4038,11 +4042,11 @@ float hg(float mu, float g) {
 // base share the light that falls on the cloud. With the light scattered
 // once it is 0.8 to 1.25 of the Monte Carlo for most views and heights of
 // the sun (see design.md).
-float slabTop(float mu0, float mv, float mu, float col) {
+float slabTop(float mu0, float mv, float mu, float thru) {
   float s = mu0 + mv;
   float deep = (SLAB_DEEP.x + SLAB_DEEP.y * s + SLAB_DEEP.z * mu0 * mv
                 + 4.0 * PI * (SLAB_LOBES.x * hg(mu, SLAB_LOBES.y) + SLAB_LOBES.z * hg(mu, SLAB_LOBES.w))) / (4.0 * max(s, 1e-3));
-  return mu0 / PI * max(deep - slabThrough(mu0, 1.0 / (1.0 + COLUMN * col)) * slabEscape(mv), 0.0);
+  return mu0 / PI * max(deep - slabThrough(mu0, thru) * slabEscape(mv), 0.0);
 }
 
 // The clouds along the ray from ta to tb: what gets through them (Tc), the
@@ -4341,9 +4345,9 @@ void clouds(vec3 o, vec3 d, float ta, float tb, float jitter,
       // against those behind them were worked out in full, 4 ms of the
       // frame among the tops.)
       float tauCM = 0.0, sky = 0.0, skyLean = 0.0, tauB = 0.0, tauF = -1.0, tauNn = 0.0, tauBn = 0.0;
-      // (And of a wide cloud's top, below: how wide the cloud is about the place, wideCol, and how its face takes the
-      // light against a level top, rise.)
-      float wideCol = 0.0, rise = 1.0, col = -1.0;
+      // (And of a wide cloud's top, below: how wide the cloud is about the place, wideCol, how its face takes the
+      // light against a level top, rise, and what its column lets through, thru.)
+      float wideCol = 0.0, rise = 1.0, thru = 1.0;
       // (For the sky's directions, below.)
       bool under0 = true;
       vec3 sunSide = vec3(0.0);
@@ -4356,11 +4360,12 @@ void clouds(vec3 o, vec3 d, float ta, float tb, float jitter,
         vec2 hp = gl_FragCoord.xy * 0.5 - 0.5, fr = fract(hp);
         ivec2 i0 = ivec2(floor(hp)), top = ivec2(ceil(uRes / (2.0 * Q_PASS))) - 1;
         vec4 A = vec4(0.0), B = vec4(0.0);
-        float Cw = 0.0, ws = 0.0, tol = 0.04 * tIn + 0.03;
+        vec2 Cw = vec2(0.0);
+        float ws = 0.0, tol = 0.04 * tIn + 0.03;
         for (int k = 0; k < 4; k++) {
           ivec2 o = ivec2(k & 1, k >> 1), ij = clamp(i0 + o, ivec2(0), top);
           vec4 a, b;
-          float c;
+          vec2 c;
           lightMapAt(ij, a, b, c);
           float wk = (o.x == 1 ? fr.x : 1.0 - fr.x) * (o.y == 1 ? fr.y : 1.0 - fr.y)
                    * max(1.0 - abs(a.x - tIn) / tol, 0.0) * (a.x >= 0.0 ? 1.0 : 0.0);
@@ -4397,7 +4402,8 @@ void clouds(vec3 o, vec3 d, float ta, float tb, float jitter,
           skyLean = B.x / ws;
           if (0.8 * pix * tE > 0.01 * (1.0 - even)) tauF = B.y / ws;
           wideCol = B.z / ws;
-          rise = RISE * Cw / ws;
+          rise = RISE * Cw.x / ws;
+          thru = Cw.y / ws;
           tauNn = B.w / ws;
         }
       }
@@ -4453,23 +4459,11 @@ void clouds(vec3 o, vec3 d, float ta, float tb, float jitter,
       // places were black pits on lit cloud.
       float slabbed = sunUp > 0.0 ? smoothstep(8.0, 14.0, above) * basal : 0.0;
       bool slab = slabbed == 1.0;
-      // How wide the cloud is about the place (wideCol, for a wide cloud's
-      // top, below): the share of the columns at four places round the
-      // place's own (at about half the cloud's depth) that are as deep as
-      // it. With the slow parts: from the first stage, else here. And only
-      // where the eye looks down on a place that the light reaches: the
-      // rest does not use it.
-      float mu0 = clamp(sunUp, 0.0, 1.0), mv = clamp(-dot(d, upL), 0.0, 1.0);
-      vec3 pb = (ps + eye()) * ((RG + CB) / length(ps + eye()));
-      if (!mapped && !fog && mv > 0.0 && mu0 > 0.0) {
-        col = columnDepth(pb);
-        float rw = clamp(WIDE.x * col, WIDE.y, WIDE.z);
-        vec3 w1 = rw * eastL, w2 = rw * northL;   // (turned anew each frame, the width flickered in flight at a cloud's edges)
-        float round4 = min(columnDepth(pb + w1), col) + min(columnDepth(pb - w1), col) + min(columnDepth(pb + w2), col) + min(columnDepth(pb - w2), col);
-        wideCol = smoothstep(WIDE_FROM.x, WIDE_FROM.y, 0.25 * round4 / max(col, 1e-3));
-      }
-      // (The relief's reads, below: only for such a place.)
-      bool rising = !mapped && !slab && wideCol > 0.0;
+      // (The relief of a wide cloud's top, below: its reads are made where
+      // the slow parts are worked out, for an eye that looks down on a
+      // place the light reaches. Nothing more is set up before the loop:
+      // what lives through it costs on Direct3D 11.)
+      bool rising = !mapped && !slab && !fog && dot(d, upL) < 0.0 && sunUp > 0.0;
       // The marches of the light, as one loop of LIGHT_STEPS reads of the
       // field: the sky's two directions (steps 0 to 9, five each), the depth
       // away from the light (tauB, 10 to 15) and towards it (16 to 25). Each
@@ -4531,9 +4525,9 @@ void clouds(vec3 o, vec3 d, float ta, float tb, float jitter,
       float sl = 0.0, dl = step, kl = min(log2(step / 0.05), 0.0), reach = 27.8 * max(step, 0.015), moveAt = 5.1 * max(step, 0.015);
       int i0 = wantF ? 0 : 2, i1 = wantCM ? 10 : 2;
       // (The relief of a wide top: the heights over the place of the light's steps 3 to 6, each moved aside by its
-      // stray, and the two depths, see below.)
+      // stray, and the level top's depth, see below.)
       vec4 zs = vec4(0.0);
-      float sunA = 0.0, level = 0.0, sr = 0.0, dr = step, zUp = 0.0, zClear = 1e9;
+      float level = 0.0, zUp = 0.0, zClear = 1e9;
       // (To bounds the compiler cannot know, as the long marches: unrolled, the field's code stood 26 times here,
       // and every line added to it made the scene's programs that much longer to compile.)
       for (int n = 0; n < LONG_N(LIGHT_STEPS); n++) {
@@ -4569,25 +4563,20 @@ void clouds(vec3 o, vec3 d, float ta, float tb, float jitter,
           fine = !moved;
           wt = dl;
         } else {
-          // The relief of a wide top: the light's first two steps again
-          // without the fine noise (26, 27), and the light's steps as a
-          // level top would have them (28 to 34): at each step's height
-          // over the place, straight over it.
-          if (!rising || (n >= 28 && sr >= reach)) continue;
-          if (n == 28) { sr = 0.0; dr = step; }
+          // The relief of a wide top: the light's steps past its first two
+          // as a level top would have them (26 to 30, for the steps 2 to
+          // 6): at each step's height over the place, straight over it,
+          // without the fine noise.
+          if (!rising) continue;
+          zUp = n == 26 ? sunUp * 3.88 * step + dot(jit, upL) : zs[max(n - 27, 0)];
+          // (Over a height that held no cloud there is none: by day four of
+          // the five reads lie over the top, and are not made.)
+          if (zUp >= zClear) continue;
           l = max(lod, kl - 1.0);
-          float along = sr + 0.5 * dr;
-          zUp = n < 31 ? sunUp * along + dot(jit, upL) : zs[max(n - 31, 0)];
-          // (Over a height that held no cloud there is none: by day five of
-          // the seven reads lie over the top, and are not made.)
-          if (n >= 28 && zUp >= zClear) {
-            sr += dr;
-            dr *= 1.6;
-            continue;
-          }
-          x = n < 28 ? ps + uLight * along + jit : ps + upL * zUp;
+          x = ps + upL * zUp;
           fine = false;
-          wt = dr;
+          // (The steps' lengths: the first times 1.6 for each step.)
+          wt = step * (n == 26 ? 2.56 : n == 27 ? 4.096 : n == 28 ? 6.5536 : n == 29 ? 10.48576 : 16.777216);
         }
         float dt = n < 16 || j >= i0 ? cloudDensity(x, l, fine) * wt : 0.0;
         if (n < 10) {
@@ -4611,10 +4600,8 @@ void clouds(vec3 o, vec3 d, float ta, float tb, float jitter,
           sl += dl;
           dl *= 1.6;
         } else {
-          if (n < 28) sunA += dt; else level += dt;
-          if (n >= 28 && dt <= 0.0 && zUp > 0.0) zClear = min(zClear, zUp);
-          sr += dr;
-          dr *= 1.6;
+          level += dt;
+          if (dt <= 0.0 && zUp > 0.0) zClear = min(zClear, zUp);
         }
       }
       if (skyOn) {
@@ -4663,16 +4650,29 @@ void clouds(vec3 o, vec3 d, float ta, float tb, float jitter,
           }
           tauCM = tauL + tauGap + cloudShadow(xr + eye());
           // The relief of a wide top (see below): the depth towards the
-          // light without the fine noise, with the long shadows, against
+          // light past its first two steps, with the long shadows, against
           // what a level top has at this very place: the same steps at the
           // same heights, straight over the place. On a level sheet the two
           // are one number whatever the sun's height, the view and the
           // depth of the place; a face turned to the light has less towards
           // it than over it, a place in another cell's shadow far more.
-          // Eased to at most RISE.
+          // Eased to at most RISE. (With the first two steps, each read
+          // again without the fine noise, and their two heights: 9 reads of
+          // the field where 5 serve; the clouds' pass took a quarter longer
+          // on Direct3D 11 in the overcast view and two fifths among heaps.)
           if (rising) {
-            float rho = (level + RELIEF.z) / (sunA + tauCM + RELIEF.z);
+            float rho = (level + RELIEF.z) / (tauCM + RELIEF.z);
             rise = rho * RISE / (RELIEF.y + rho);
+            // How wide the cloud is about the place (wideCol): the share
+            // of the columns at four places round the place's own (at
+            // about half the cloud's depth) that are as deep as it. And
+            // what the place's column lets through (thru), for the law.
+            vec3 pb = (ps + eye()) * ((RG + CB) / length(ps + eye()));
+            float col = columnDepth(pb), rw = clamp(WIDE.x * col, WIDE.y, WIDE.z);
+            vec3 w1 = rw * eastL, w2 = rw * northL;   // (turned anew each frame, the width flickered in flight at a cloud's edges)
+            float round4 = min(columnDepth(pb + w1), col) + min(columnDepth(pb - w1), col) + min(columnDepth(pb + w2), col) + min(columnDepth(pb - w2), col);
+            wideCol = smoothstep(WIDE_FROM.x, WIDE_FROM.y, 0.25 * round4 / max(col, 1e-3));
+            thru = 1.0 / (1.0 + COLUMN * col);
           }
           tauCM = mix(tauCM, above / max(sunUp, 0.05), slabbed);
         }
@@ -4691,7 +4691,7 @@ void clouds(vec3 o, vec3 d, float ta, float tb, float jitter,
       if (uStage == 0.0) {
         // The first stage keeps these, and its ray ends here.
         mapA = vec4(tIn, tauCM, above, sky);
-        mapB = vec4(skyLean, tauF, float(widePair(vec2(wideCol, rise / RISE))), tauNn);
+        mapB = vec4(skyLean, tauF, float(wideBits(vec3(wideCol, rise / RISE, thru), ign(gl_FragCoord.yx + 2.917 * uPass + 47.0))), tauNn);
         return;
       }
       // How deep the point lies under the cloud's surface (P: 0 there, 1 at
@@ -4769,7 +4769,7 @@ void clouds(vec3 o, vec3 d, float ta, float tb, float jitter,
         vec3 pa = ps + eye();
         under = max(columnDepth(pa * (RG + CB) / length(pa)) - columnDepth(pa), 0.0);
       }
-      float tDown = (1.0 + COLUMN * under) / (1.0 + COLUMN * (above + under));
+      float mu0 = clamp(sunUp, 0.0, 1.0), tDown = (1.0 + COLUMN * under) / (1.0 + COLUMN * (above + under));
       vec2 deck = fog ? throughDeck(mu0, tDown, dot(d, upL), COLUMN * under / (1.0 + COLUMN * under))
                       : throughDeck(mu0, tDown, max(dot(d, upL), 0.0), 0.0);
       float below = fog ? 1.0 : basal * smoothstep(2.0, 6.0, above);
@@ -4835,7 +4835,7 @@ void clouds(vec3 o, vec3 d, float ta, float tb, float jitter,
       // aslant that level depth was a fifth of the true one, the mean fell
       // to 0.5 to 0.8, and with the fine noise's depth a deck from cruise
       // was a field of specks.)
-      float wide = (1.0 - below) * wideCol * smoothstep(0.0, WIDE_DOWN, mv), slabLight = 0.0;
+      float mv = clamp(-dot(d, upL), 0.0, 1.0), wide = (1.0 - below) * wideCol * smoothstep(0.0, WIDE_DOWN, mv), slabLight = 0.0;
       // (Only for an eye that looks down on the place, from the horizontal
       // to WIDE_DOWN: the law is the light that leaves the top upwards.
       // Seen from under or beside, towards the sun, the upper parts of
@@ -4844,14 +4844,13 @@ void clouds(vec3 o, vec3 d, float ta, float tb, float jitter,
       // brighter than the sky about the sun, and the exposure 0.4 stops
       // lower.)
       if (wide > UNSEEN(0.0)) {
-        if (col < 0.0) col = columnDepth(pb);
         float local = 1.0 / (1.0 + RELIEF.x * mu0);
         float levelS = SLAB_DEPTH * mv / max(mu0, 0.02), deepB = SLAB_SIGMA * CREASE_KM, deepL = min(levelS, deepB), levelF = min(levelS, 2.6 * step * SLAB_SIGMA);
         float creaseTop = 1.0 - CREASE.x * smoothstep(CREASE.z, CREASE.w, deepB / (deepB + deepL + 1e-3)) * (1.0 - exp(-deepL / CREASE.y));
         float kbTop = MSD.y * (tauB - tauBn + deepB);
         float lobeTop = ms * (1.0 + kb) / (MS_UP + kb) * (MS_UP + kbTop) / (1.0 + kbTop) / clamp(exp(-MS1.z * (tauF - levelF)), 0.25, 4.0)
                         + diffuse * (1.0 + MSD.y * tauCM + kb) / (MSD.z + kb) * (MSD.z + kbTop) / (1.0 + MSD.y * tauCM + kbTop);
-        slabLight = slabTop(mu0, max(mv, SLAB_VIEW), mu, col) * (1.0 - local + local * rise) / (1.0 - local + local * RISE_MEAN)
+        slabLight = slabTop(mu0, max(mv, SLAB_VIEW), mu, thru) * (1.0 - local + local * rise) / (1.0 - local + local * RISE_MEAN)
                     * (ms + diffuse) / max(lobeTop, 1e-6) * crease / creaseTop;   // (ms and diffuse hold the crease alike: it cancels in their share)
       }
       many = (1.0 - wide) * ms + mix(mix(diffuse, slabLight, wide), cells * deck.x, below);
