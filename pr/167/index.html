@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <!-- The Pages workflow replaces "dev" with the commit (and the pull request) it publishes: shown by ?debug=1. -->
-<meta name="build" content="96142b5 PR #167">
+<meta name="build" content="1b3dada PR #167">
 <title>Sky — レイリー散乱の空</title>
 <style>
   :root {
@@ -1848,8 +1848,9 @@ uniform vec4 uWS[3];    // spectrum -> what the rods see (WS in the JS)
 // stacked in y; then the same for the light of the sky on the low clouds
 // (cloudSky); then the light's mean direction, towards the sun's side and
 // up (msLean); then the sky's light on the cirrus (ciSky), all over msFall;
-// then the mean light's shape (msShape). From y = MS_GROUPS * NH, the
-// depths of depthToTop.
+// then the mean light's shape (msShape). Beside them, from x = NMU, what
+// the aerosol scatters of that light towards a view (msHaze). From y =
+// MS_GROUPS * NH, the depths of depthToTop.
 uniform sampler2D uMS;
 uniform vec4 uWL[3];    // wavelength / 550 nm
 uniform vec4 uMA[3];    // the aerosol by wavelength, relative to 550 nm (ANGSTROM in the JS)
@@ -1967,8 +1968,9 @@ uint halfPair(vec2 v) {
 }
 // The first stage's values at a texel: tIn, tauCM, above, sky (a), and
 // skyLean, tauF, three numbers of a wide cloud's top, tauNn (b). The three
-// share 16 bits (wideBits: the width in 4; the relief of its cells and what
-// its column lets through in 6 each, rounded up or down by a draw u, new
+// share 16 bits (wideBits: the width in 4; the relief of its cells, as r /
+// (1 + r) of its ratio r, and what its column lets through in 6 each,
+// rounded up or down by a draw u, new
 // for each texel and frame, so that the mean over the frames has no steps),
 // and come apart here (b.z, c): the mean of several texels is taken of
 // each.
@@ -2001,13 +2003,6 @@ const vec2 BL = vec2(1.5, 0.3);
 // 0.66). See design.md; the same in the JS.
 const vec3 MIE_PHASE = vec3(0.149, 0.932, 0.609);
 const float MIE_G_UP = 0.6;
-// The aerosol sends the light scattered many times on forwards (msLean):
-// MIE_LEAN times the light's mean direction, towards a view that looks where
-// it comes from. Its first moment would give 3 times the asymmetry, 2.1;
-// 6 matches the reference (see design.md), as the forward peak is sharper
-// (4 until the table was read over msFall: between its columns it held up
-// to 1.4 times too much light, and the lean with it).
-const float MIE_LEAN = 6.0;
 // Aerosol above the haze of the lowest kilometres (mieDensity in the JS):
 // a thin layer in the free troposphere and one in the stratosphere.
 const vec3 AERO_FREE = vec3(0.048, 6.0, 5.0);    // density (as at sea level), height, half-width in km
@@ -2140,6 +2135,27 @@ void msShape(float h, float mus, out vec4 hh, out vec4 vv, out vec4 hv) {
   vv = textureLod(uMS, (xy + vec2(0.0, float(16 * NH))) / AIR_TABLES, 0.0);
   hv = textureLod(uMS, (xy + vec2(0.0, float(17 * NH))) / AIR_TABLES, 0.0);
 }
+// What the aerosol at height h scatters of that light towards a view (its
+// cosines along the sun's side, ch, and from the vertical, cv), over what it
+// would scatter of an even light, at the shape's four wavelengths: the
+// light gathered times the aerosol's own phase function about the view
+// (hazeData in the JS), read between HZ_NA azimuths from the sun's side
+// (even in the sine of the half angle) and HZ_NE heights (even in the
+// signed root of cv). The aerosol scatters forwards: in twilight, when the
+// light comes level from the glow, some 4 times an even light's share
+// towards the glow, and half of it away from the glow. (Until issue #40 the
+// mean light plus 6 times its mean direction along the view, where that
+// was positive: 1 for every view away from the glow, and the air in the
+// Earth's shadow came out 1.2 to 1.6 times too red.)
+const int HZ_NA = 6, HZ_NE = 9;
+vec4 msHaze(float h, float mus, float ch, float cv) {
+  float fa = sqrt(clamp(0.5 - 0.5 * ch * inversesqrt(max(1.0 - cv * cv, 1e-6)), 0.0, 1.0)) * float(HZ_NA - 1);
+  float fe = (sign(cv) * sqrt(abs(cv)) + 1.0) * 0.5 * float(HZ_NE - 1);
+  float a0 = min(floor(fa), float(HZ_NA - 2)), e0 = min(floor(fe), float(HZ_NE - 2));
+  vec2 at = msPlace(h, mus) + 0.5 + vec2((a0 + 1.0) * float(NMU), e0 * float(NH)), da = vec2(float(NMU), 0.0), de = vec2(0.0, float(NH));
+  return mix(mix(textureLod(uMS, at / AIR_TABLES, 0.0), textureLod(uMS, (at + da) / AIR_TABLES, 0.0), fa - a0),
+             mix(textureLod(uMS, (at + de) / AIR_TABLES, 0.0), textureLod(uMS, (at + de + da) / AIR_TABLES, 0.0), fa - a0), fe - e0);
+}
 // The sky's light on the cirrus: what enters the sheet through its faces
 // once the sun is under its horizon (see buildMultiScatter).
 void ciSky(float h, float mus, out vec4 ms[3]) { msTable(h, mus, 12, ms); }
@@ -2249,14 +2265,9 @@ float lowBack(float h, float mus);
 // was already scattered (the table).
 void addLight(vec3 p, float r, float h, vec3 od, vec4 dens, float scM, float extM,
               vec3 dir, float gain, float direct, float sky, vec3 phase, vec3 view, in vec4 Tv[3], inout vec4 L[3]) {
-  vec4 ms[3], lh[3], lv[3];
+  vec4 ms[3];
   float mus = dot(p, dir) / r;
   multiScatter(h, mus, ms);
-  msLean(h, mus, lh, lv);
-  // The aerosol scatters that light forwards: more of it towards a view
-  // that looks where it comes from (MIE_LEAN). Only the forward part: the
-  // first moment taken from the view away from it as well left that sky
-  // 0.65 of the reference's.
   vec3 up = p / r, side = dir - mus * up;
   float sl = length(side);
   float cv = dot(view, up), ch = sl > 1e-5 ? dot(view, side) / sl : 0.0;
@@ -2275,6 +2286,12 @@ void addLight(vec3 p, float r, float h, vec3 od, vec4 dens, float scM, float ext
   vec4 q = 0.75 * (qh * (ch * ch - cz) + qv * (cv * cv - cz) + 2.0 * qc * ch * cv);
   vec4 shape[3] = vec4[3](mix(q.xxxx, q.yyyy, vec4(0.0, 0.25, 0.5, 0.75)), mix(q.yyyy, q.zzzz, vec4(0.0, 1.0, 2.0, 3.0) / 3.0),
                           mix(q.zzzz, q.wwww, vec4(0.25, 0.5, 0.75, 1.0)));
+  // The aerosol scatters it by its own phase function too, forwards: its
+  // share by the view, from its table (msHaze), between the same four
+  // wavelengths.
+  q = msHaze(h, mus, ch, cv);
+  vec4 haze[3] = vec4[3](mix(q.xxxx, q.yyyy, vec4(0.0, 0.25, 0.5, 0.75)), mix(q.yyyy, q.zzzz, vec4(0.0, 1.0, 2.0, 3.0) / 3.0),
+                         mix(q.zzzz, q.wwww, vec4(0.25, 0.5, 0.75, 1.0)));
   bool lit = raySphere(p, dir, RG).y < 0.0;          // not behind the planet
   vec3 odl = lit ? od + depthToTop(p, dir) : vec3(0.0);
   // The low clouds under the place light its air from below (lowBack): by
@@ -2289,7 +2306,7 @@ void addLight(vec3 p, float r, float h, vec3 od, vec4 dens, float scM, float ext
   float under = max(exp(-LOW_TOPS / HR) - exp(-h / HR), 0.0) * HR / max(mus, 0.05);
   for (int k = 0; k < 3; k++) {
     vec4 sc = uBR[k] * dens.x, sm = scM * uMA[k];
-    vec4 a = Tv[k] * ((sc * (1.0 + shape[k]) + sm) * ms[k] + sm * MIE_LEAN * max(ch * lh[k] + cv * lv[k], 0.0)) * sky;
+    vec4 a = Tv[k] * (sc * (1.0 + shape[k]) + sm * haze[k]) * ms[k] * sky;
     if (lit) {
 //[ middle clouds
       vec4 tl = exp(-(uBR[k] * odl.x + extM * uMA[k] * odl.y + uBO[k] * odl.z));
@@ -2640,12 +2657,28 @@ const float BROAD_DOWN = 0.05;   // ...for a view that looks down on the place b
 // shadows: RELIEF.x times the sun's cosine is how much of the light that
 // falls on a place comes out elsewhere (the local share is 1 / (1 + RELIEF.x
 // mu0): a Monte Carlo of a slab with a billowed top gives 5 over the
-// billows' width in km); a face takes at most about RELIEF.y + 1 times a
-// level top's light (the ratio eases to it); RELIEF.z is added to both
-// depths, so that a place in the faintest fringe is level.
-const vec3 RELIEF = vec3(5.0, 4.0, 0.5);
-const float RISE = 5.0;   // RELIEF.y + 1: the most the eased ratio takes (what the first stage's 9 bits hold)
-const float RISE_MEAN = 1.25;   // ...and its mean over a deck's top (1.1 to 1.3 in the Monte Carlo, 1.2 on the page from cruise), taken out
+// billows' width in km). RELIEF.y is the power the ratio of the two depths
+// is raised to: the light answers a relief that many times the field's.
+// (The page's deck stands some 40 m up and down over cells half a
+// kilometre to a kilometre wide. By the Monte Carlo such a top has next to
+// no cells by day and faint ones under a low sun, and so had the page; the
+// decks of photographs have cells two to ten times as plain: their tops
+// stand taller. The power stands for that until the deck's shape has it.)
+// RELIEF.z is added to both depths, so that a place in the faintest fringe
+// is level.
+const vec3 RELIEF = vec3(5.0, 2.5, 0.5);
+const float RISE = 8.0;   // the most a face takes of a level top's light
+// The mean of that ratio over a deck's top, taken out: 1 + RISE_MEAN (1 - mu0): the lower the sun, the more of the
+// top lies in shadow and the more the lit faces take (measured on the page against the Monte Carlo's slab: the
+// deck's mean is 0.9 to 1.1 of the slab's with the sun 55 to 5 degrees up).
+const float RISE_MEAN = 0.5;
+// What a wide cloud's column lets through, for the law: from a depth of DEEP_FROM.x on by degrees, and from
+// DEEP_FROM.y wholly, that of a deck's depth (LOW_DEPTH) at least. (By its own depth, the places where the deck
+// is 10 to 20 deep among 20 to 30 lay on it as even grey-blue stains some kilometres wide, with plain outlines,
+// seen from cruise by day: a slab of 10 does send back a quarter less than one of 25, but a real deck thins
+// in the seams between its cells, not under a whole patch of them, and no photograph of a closed deck shows
+// such stains. Thinner than that, the cloud is a veil and keeps its own depth.)
+const vec2 DEEP_FROM = vec2(5.0, 12.0);
 // Its fine relief is the fit's own, against what the fit gives a level top;
 // SLAB_SIGMA is the extinction (per km) that stands for the cloud about a
 // place on a level top.
@@ -4360,7 +4393,7 @@ void clouds(vec3 o, vec3 d, float ta, float tb, float jitter,
       float tauCM = 0.0, sky = 0.0, skyLean = 0.0, tauB = 0.0, tauF = -1.0, tauNn = 0.0, tauBn = 0.0;
       // (And of a wide cloud's top, below: how wide the cloud is about the place, wideCol, how its face takes the
       // light against a level top, rise, and what its column lets through, thru.)
-      float wideCol = 0.0, rise = 1.0, thru = 1.0;
+      float wideCol = 0.0, rise = 0.5, thru = 1.0;
       // (For the sky's directions, below.)
       bool under0 = true;
       vec3 sunSide = vec3(0.0);
@@ -4415,7 +4448,7 @@ void clouds(vec3 o, vec3 d, float ta, float tb, float jitter,
           skyLean = B.x / ws;
           if (0.8 * pix * tE > 0.01 * (1.0 - even)) tauF = B.y / ws;
           wideCol = B.z / ws;
-          rise = RISE * Cw.x / ws;
+          rise = Cw.x / ws;
           thru = Cw.y / ws;
           tauNn = B.w / ws;
         }
@@ -4673,11 +4706,12 @@ void clouds(vec3 o, vec3 d, float ta, float tb, float jitter,
           // are one number whatever the sun's height, the view and the
           // depth of the place; a face turned to the light has less towards
           // it than over it, a place in another cell's shadow far more.
-          // Eased to at most RISE. From the light's fourth step on: its
-          // third is taken out of the depth the place has (tauThird).
+          // To the power RELIEF.y, and kept as r / (1 + r): a half on a
+          // level top. From the light's fourth step on: its third is taken
+          // out of the depth the place has (tauThird).
           if (rising) {
-            float rho = (level + RELIEF.z) / (tauCM - tauThird + RELIEF.z);
-            rise = rho * RISE / (RELIEF.y + rho);
+            float rho = pow((level + RELIEF.z) / max(tauCM - tauThird + RELIEF.z, 1e-3), RELIEF.y);
+            rise = rho / (1.0 + rho);
             // How wide the cloud is about the place (wideCol): the share
             // of the columns at four places round the place's own (at
             // about half the cloud's depth) that are as deep as it. And
@@ -4687,7 +4721,7 @@ void clouds(vec3 o, vec3 d, float ta, float tb, float jitter,
             vec3 w1 = rw * eastL, w2 = rw * northL;   // (turned anew each frame, the width flickered in flight at a cloud's edges)
             float round4 = min(columnDepth(pb + w1), col) + min(columnDepth(pb - w1), col) + min(columnDepth(pb + w2), col) + min(columnDepth(pb - w2), col);
             wideCol = smoothstep(BROAD_FROM.x, BROAD_FROM.y, 0.25 * round4 / max(col, 1e-3));
-            thru = 1.0 / (1.0 + COLUMN * col);
+            thru = 1.0 / (1.0 + COLUMN * mix(col, max(col, LOW_DEPTH), smoothstep(DEEP_FROM.x, DEEP_FROM.y, col)));
           }
           tauCM = mix(tauCM, above / max(sunUp, 0.05), slabbed);
         }
@@ -4706,7 +4740,7 @@ void clouds(vec3 o, vec3 d, float ta, float tb, float jitter,
       if (uStage == 0.0) {
         // The first stage keeps these, and its ray ends here.
         mapA = vec4(tIn, tauCM, above, sky);
-        mapB = vec4(skyLean, tauF, float(wideBits(vec3(wideCol, rise / RISE, thru), ign(gl_FragCoord.yx + 2.917 * uPass + 47.0))), tauNn);
+        mapB = vec4(skyLean, tauF, float(wideBits(vec3(wideCol, rise, thru), ign(gl_FragCoord.yx + 2.917 * uPass + 47.0))), tauNn);
         return;
       }
       // How deep the point lies under the cloud's surface (P: 0 there, 1 at
@@ -4822,9 +4856,9 @@ void clouds(vec3 o, vec3 d, float ta, float tb, float jitter,
       // as ratios to a level top, so that the mean stays the law's:
       // - Its cells: a face turned to the sun takes more of the light than
       //   a level place and one turned away or in another cell's shadow
-      //   less (rise, above: the depth a level top would have towards the
-      //   sun at the place over the depth it has; the light that falls on
-      //   the top is the same whatever its shape, so its mean is near 1).
+      //   less (face: rise, above, the depth a level top would have towards
+      //   the sun at the place over the depth it has, to a power; the light
+      //   that falls on the top is the same whatever its shape).
       //   Of the light that falls on a place, a share comes out near it
       //   (local) and the rest anywhere: the lower the sun, the shallower
       //   the light goes in and the more comes out where it fell. In a
@@ -4859,13 +4893,13 @@ void clouds(vec3 o, vec3 d, float ta, float tb, float jitter,
       // brighter than the sky about the sun, and the exposure 0.4 stops
       // lower.)
       if (wide > UNSEEN(0.0)) {
-        float local = 1.0 / (1.0 + RELIEF.x * mu0);
+        float local = 1.0 / (1.0 + RELIEF.x * mu0), face = min(rise / max(1.0 - rise, 0.02), RISE);
         float levelS = SLAB_DEPTH * mv / max(mu0, 0.02), deepB = SLAB_SIGMA * CREASE_KM, deepL = min(levelS, deepB), levelF = min(levelS, 2.6 * step * SLAB_SIGMA);
         float creaseTop = 1.0 - CREASE.x * smoothstep(CREASE.z, CREASE.w, deepB / (deepB + deepL + 1e-3)) * (1.0 - exp(-deepL / CREASE.y));
         float kbTop = MSD.y * (tauB - tauBn + deepB);
         float lobeTop = ms * (1.0 + kb) / (MS_UP + kb) * (MS_UP + kbTop) / (1.0 + kbTop) / clamp(exp(-MS1.z * (tauF - levelF)), 0.25, 4.0)
                         + diffuse * (1.0 + MSD.y * tauCM + kb) / (MSD.z + kb) * (MSD.z + kbTop) / (1.0 + MSD.y * tauCM + kbTop);
-        slabLight = slabTop(mu0, max(mv, SLAB_VIEW), mu, thru) * (1.0 - local + local * rise) / (1.0 - local + local * RISE_MEAN)
+        slabLight = slabTop(mu0, max(mv, SLAB_VIEW), mu, thru) * (1.0 - local + local * face) / (1.0 + local * RISE_MEAN * (1.0 - mu0))
                     * (ms + diffuse) / max(lobeTop, 1e-6) * crease / creaseTop;   // (ms and diffuse hold the crease alike: it cancels in their share)
       }
       many = (1.0 - wide) * ms + mix(mix(diffuse, slabLight, wide), cells * deck.x, below);
@@ -8786,19 +8820,52 @@ precision highp sampler2D;
 // picture, and holds the mean of its level (log2 of the luminance before
 // exposure, coded from 0 to 1) at 4 x 4 points, in 16 bits over two 8-bit
 // channels. The JS reads the blocks back and sets the exposure.
+// The other two channels hold the block's colour before the white balance,
+// as a camera's sensor has it (its red and its blue as shares of the sum of
+// the three, 8 bits each): the white balance reads the picture's colour in
+// twilight (balanceFor in the JS). At each point the picture's colour as
+// shown is undone step by step, as fs's main made it: the display power,
+// the tone curve (SHOULDER, as in fs), the look's power, the saturation and
+// the balance the frame was drawn with. So the colour read does not hang on
+// the balance shown, as the level does not. Light is held at PICTURE_CLIP
+// on the tone curve's way in (0.95 of white), channel by channel: the sun's
+// disc and its glitter count as white and no more than white, as on a
+// sensor that clips. (Where the rods' look took over the undoing is not
+// exact; the JS leaves the rods' share of a block out.)
 uniform sampler2D uPicture;
 uniform vec2 uBlocks;   // the number of blocks across and up
+uniform vec3 uBalance;        // the white balance the picture was drawn with
+uniform float uLook;          // the power of its look
+uniform float uSaturation;    // its saturation
 out vec4 outColor;
+
+const vec2 SHOULDER = vec2(0.75, 1.5);   // the tone curve's knee and the power of its shoulder, as in fs
+const float PICTURE_CLIP = 3.0;
+
+vec3 sensed(vec3 shown) {
+  vec3 left = max(1.0 - pow(max(shown, 0.0), vec3(2.2)), 1e-6);
+  float k = SHOULDER.x, m = SHOULDER.y;
+  vec3 lo = -log(left), hi = k + m * (pow(left * exp(k), vec3(-1.0 / m)) - 1.0);
+  vec3 x = min(mix(lo, hi, step(1.0 - exp(-k), 1.0 - left)), PICTURE_CLIP);
+  vec3 c = pow(x, vec3(1.0 / uLook));
+  float y = dot(c, vec3(0.2126, 0.7152, 0.0722));
+  return max(y + (c - y) / uSaturation, 0.0) / uBalance;
+}
 
 void main() {
   vec2 size = vec2(textureSize(uPicture, 0));
   float sum = 0.0;
+  vec3 colour = vec3(0.0);
   for (int k = 0; k < 16; k++) {
     vec2 at = (floor(gl_FragCoord.xy) + (vec2(k & 3, k >> 2) + 0.5) / 4.0) / uBlocks * size;
-    sum += texelFetch(uPicture, ivec2(at), 0).a;
+    vec4 t = texelFetch(uPicture, ivec2(at), 0);
+    sum += t.a;
+    colour += sensed(t.rgb);
   }
   float c = floor(sum / 16.0 * 65535.0 + 0.5), high = floor(c / 256.0);
-  outColor = vec4(high / 255.0, (c - 256.0 * high) / 255.0, 0.0, 1.0);
+  float all = colour.r + colour.g + colour.b;
+  vec2 share = all > 0.0 ? colour.rb / all : vec2(1.0 / 3.0);
+  outColor = vec4(high / 255.0, (c - 256.0 * high) / 255.0, floor(share * 255.0 + 0.5) / 255.0);
 }
 </script>
 
@@ -9463,6 +9530,11 @@ const SkySound = (() => {
   const DUSK_SHARE = 0.65;       // ...set by the level that the brighter third of the picture passes (the sky):
   const DUSK_MID = -3, DUSK_SHOWN = -0.8;   // ...at DUSK_MID at sunset, it is shown at DUSK_SHOWN...
   const DUSK_POW = 0.7;          // ...falling to the night's along a power of its distance from the night's
+  const SKY_LIGHT = [1.5, 10];   // once the sun's light at the eye stands this far under the sky's level (stops: none of it at the
+                                 // first, all at the second, a smoothstep), the sky is the light of the picture, and its shown level
+  const DUSK_HELD = -0.9, DUSK_HOLD = [-15, -8];   // is held at DUSK_HELD (about where sunset near the sea leaves it), not let fall with its
+                                 // light, while its level is DUSK_HOLD[1] or more (civil twilight); by DUSK_HOLD[0] the power's
+                                 // curve is back (a smoothstep; exposureAt, exposureOf),
   const ABOVE = 3.5, ABOVE_SPAN = 5;   // ...and the highlights may stand up to ABOVE stops above white,
                                        // reached ABOVE_SPAN degrees after twilight's exposure has taken over;
   const PEAK_SHARE = 0.002, PEAK_ABOVE = 1;   // ...but the brightest PEAK_SHARE (the band of glow) at most PEAK_ABOVE
@@ -9484,7 +9556,7 @@ const SkySound = (() => {
                                        // of below), all of it from the second (a smoothstep)
   const MONO_RATE = [1, 0.8], MONO_STEP = 0.25;  // as the sun goes down, the exposure opens up at most MONO_RATE
                                               // stops for each stop the sky darkens (in steps of MONO_STEP degrees):
-  const MONO_DEEP = [-3, -6];                 // the first in civil twilight, the second from the sun MONO_DEEP[1] down
+  const MONO_DEEP = [-3, -6];                 // the first in civil twilight, the second from the sun MONO_DEEP[1] down;
   const ADAPT_FAST = 0.2, ADAPT_SLOW = 0.5;  // s: towards less exposure, towards more
   const ADAPT_STOP = 0.01, ADAPT_START = 0.03;   // stops
   const ADAPT_TRACK = 0.002;                      // stops, in flight
@@ -9594,7 +9666,10 @@ const SkySound = (() => {
   // field itself (an order computed, not guessed): in deep twilight the
   // series kept the colour of the light scattered twice, the red glow low
   // on the horizon, and the air came out orange where the sky over it is
-  // blue. One value per wavelength: the mean light that reaches a point, to
+  // blue. In it the light scattered once is scattered on by each phase
+  // function (readShape), and the ground gives back the sky's light: spread
+  // evenly and without that, the table's light at sea level in twilight was
+  // 0.85 of the reference's (issue #40). One value per wavelength: the mean light that reaches a point, to
   // be times the scattering coefficient there; over altitude and sun angle.
   // Depends on the haze.
   // A second table, for the low clouds (cloudSky in the shader): the light
@@ -9644,15 +9719,117 @@ const SkySound = (() => {
   // wavelengths SHAPE_W of the twelve (405, 505, 580, 680 nm).
   const SHAPE_W = [0, 4, 7, 11];
   const shapeIndex = (part, j, i, c) => (((15 + part) * NH + j) * NMU + i) * 4 + c;
+  // What the aerosol scatters of that light towards a view (msHaze in the
+  // shader), over the mean light: the light gathered times the aerosol's
+  // phase function about the view, for HZ_NA x HZ_NE views (hazeView), at
+  // the wavelengths SHAPE_W. The views: the azimuth from the sun's side,
+  // even in the sine of its half (closer towards the sun's side, where the
+  // glow is), and the height, even in the signed root of the cosine from
+  // the vertical (closer near the horizon).
+  const HZ_NA = 6, HZ_NE = 9, HZ_N = HZ_NA * HZ_NE;
+  const hazeView = (a, e) => { const sh = a / (HZ_NA - 1), x = -1 + 2 * e / (HZ_NE - 1); return [1 - 2 * sh * sh, x * Math.abs(x)]; };   // the cosines of the azimuth and from the vertical
+  // RGBA texels beside the table of multiple scattering: (HZ_NA * NMU) x (HZ_NE * NH), view (a, e) at (a * NMU, e * NH).
+  const hazeData = new Float32Array(HZ_NA * NMU * HZ_NE * NH * 4).fill(1);
+  const hazeIndex = (a, e, j, i, c) => (((e * NH + j) * HZ_NA + a) * NMU + i) * 4 + c;
+  // The gathering's directions: NT bands of the sphere's height, narrower
+  // near the horizon (x |x|), times NP azimuths over half the sphere.
+  const NT = 16, NP = 8;
+  const band = k => { const x = -1 + 2 * k / NT; return x * Math.abs(x); };
+  // For each view and each of the gathering's directions, the weight of that
+  // direction's light in what the aerosol scatters towards the view, for the
+  // boundary layer's phase function (hazeLow) and the higher aerosol's
+  // (hazeUp): a sum over the sphere, band by band and azimuth by azimuth as
+  // the gathering has them (narrow where the light of twilight is, low on
+  // the horizon), each cut into HZ_CUT x HZ_CUT parts (HZ_NEAR within some
+  // 40 degrees of the view, where the phase functions peak), the light of a
+  // part read between the gathering's directions. (Directions drawn from
+  // the phase function about the view, 12 round each ring, passed over the
+  // band of glow on the horizon: from 13 km with the sun 4 degrees down,
+  // the aerosol's light came out 0.5 to 0.6 of the reference's.) Made once,
+  // by the first table's job (it does not depend on the haze).
+  const HZ_CUT = 4, HZ_NEAR = 16;
+  let hazeLow = null, hazeUp = null;
+  function* hazeWeights() {
+    const low = new Float32Array(HZ_N * NT * NP), up = new Float32Array(HZ_N * NT * NP);
+    // The two phase functions over the cosine, read between FINE steps of the
+    // angle (the sharp lobe is a few degrees wide).
+    const FINE = 2048, pLow = new Float64Array(FINE + 2), pUp = new Float64Array(FINE + 2);
+    for (let k = 0; k <= FINE + 1; k++) { const mu = Math.cos(Math.PI * Math.min(k, FINE) / FINE); pLow[k] = phaseM(mu); pUp[k] = phaseUp(mu); }
+    for (let e = 0; e < HZ_NE; e++) for (let az = 0; az < HZ_NA; az++) {
+      const [ca, cv] = hazeView(az, e);
+      const sv = Math.sqrt(1 - cv * cv), v = [sv * ca, cv, sv * Math.sqrt(1 - ca * ca)], n = (e * HZ_NA + az) * NT * NP;
+      let sumLow = 0, sumUp = 0;
+      for (let a = 0; a < NT; a++) for (let b = -NP; b < NP; b++) {     // both halves of the sphere
+        const yc = band(a + 0.5), sc = Math.sqrt(1 - yc * yc), pc = Math.PI * (b + 0.5) / NP;
+        const near = sc * Math.cos(pc) * v[0] + yc * v[1] + sc * Math.sin(pc) * v[2] > 0.766 - 2 / NT;
+        const cut = near ? HZ_NEAR : HZ_CUT;
+        for (let i = 0; i < cut; i++) {
+          const x = -1 + 2 * (a + (i + 0.5) / cut) / NT, dy = x * Math.abs(x), st = Math.sqrt(1 - dy * dy);
+          const share = 2 * Math.abs(x) / (cut * cut);     // the part's share of the sphere, but for a constant
+          // Between the bands (their middles) and the azimuths (mirrored).
+          const fa = Math.min(NT - 1, Math.max(0, (x + 1) * NT / 2 - 0.5)), a0 = Math.min(Math.floor(fa), NT - 2), wa = fa - a0;
+          for (let k = 0; k < cut; k++) {
+            const phi = Math.PI * (b + (k + 0.5) / cut) / NP;
+            const at = Math.acos(Math.min(1, Math.max(-1, st * Math.cos(phi) * v[0] + dy * v[1] + st * Math.sin(phi) * v[2]))) * FINE / Math.PI;
+            const k0 = Math.floor(at), f = at - k0;
+            const wLow = share * (pLow[k0] + (pLow[k0 + 1] - pLow[k0]) * f), wUp = share * (pUp[k0] + (pUp[k0 + 1] - pUp[k0]) * f);
+            sumLow += wLow; sumUp += wUp;
+            const fb = Math.min(NP - 1, Math.max(0, Math.abs(phi) * NP / Math.PI - 0.5)), b0 = Math.min(Math.floor(fb), NP - 2), wb = fb - b0;
+            const d = n + a0 * NP + b0, w00 = (1 - wa) * (1 - wb), w01 = (1 - wa) * wb, w10 = wa * (1 - wb), w11 = wa * wb;
+            low[d] += wLow * w00; low[d + 1] += wLow * w01; low[d + NP] += wLow * w10; low[d + NP + 1] += wLow * w11;
+            up[d] += wUp * w00; up[d + 1] += wUp * w01; up[d + NP] += wUp * w10; up[d + NP + 1] += wUp * w11;
+          }
+        }
+      }
+      for (let d = 0; d < NT * NP; d++) { low[n + d] /= sumLow; up[n + d] /= sumUp; }
+      yield;
+    }
+    hazeLow = low; hazeUp = up;
+  }
   function* buildMultiScatter(haze) {
+    if (!hazeLow) yield* hazeWeights();
     const bMw = MA.map(m => BETA_M * haze * m), bMew = bMw.map(b => b * MIE_EXT);
     // NT bands of the sphere's height, narrower near the horizon (x |x|):
     // in twilight the light comes from the lit air low on the horizon, and
     // 8 even bands, the nearest 3.6 degrees off, missed most of it (the sky
     // of nautical twilight came out 3 to 5 times too dark). Each band counts
     // by its share of the sphere (wa).
-    const NT = 16, NP = 4, NS = 14, n = NT * NP;
-    const band = k => { const x = -1 + 2 * k / NT; return x * Math.abs(x); };
+    const NS = 14, n = NT * NP;
+    const Ld = new Float64Array(n * NW);           // the light along each of the gathering's directions
+    // What the aerosol scatters towards each view, at SHAPE_W: of the light scattered once, and of the rest.
+    const hazeOnce = new Float64Array(NMU * NH * HZ_N * 4), hazeMore = new Float64Array(NMU * NH * HZ_N * 4);
+    // Of the light scattered once, at SHAPE_W: what the aerosol scatters towards each view over the mean light, and
+    // the shape (as hazeData and the shape's parts of msData are of all the light): for the second gathering.
+    const haze1 = new Float32Array(NMU * NH * HZ_N * 4), shape1 = new Float32Array(NMU * NH * 3 * 4);
+    const hz = new Float64Array(NW), sh = new Float64Array(NW), q4 = new Float64Array(8);
+    // Between the four wavelengths SHAPE_W, as the shader reads them (twelve from four).
+    const SHAPE_AT = [[0, 0], [0, 0.25], [0, 0.5], [0, 0.75], [1, 0], [1, 1 / 3], [1, 2 / 3], [1, 1], [2, 0.25], [2, 0.5], [2, 0.75], [2, 1]];
+    // What the aerosol (into hz) and the air (into sh: its phase function's part over an even light's) at
+    // height h, the sun's cosine mus there, scatter towards a view (its cosines along the sun's side, ch,
+    // and from the vertical, cv) of the light scattered once, over its mean.
+    const readShape = (h, mus, ch, cv) => {
+      const x = msColumn(mus), y = Math.sqrt(Math.min(1, Math.max(0, h / (RT - RG)))) * (NH - 1);
+      const i0 = Math.min(Math.floor(x), NMU - 2), j0 = Math.min(Math.floor(y), NH - 2), fx = x - i0, fy = y - j0;
+      const sv = Math.sqrt(Math.max(1 - cv * cv, 1e-12)), cz2 = Math.max(1 - ch * ch - cv * cv, 0);
+      const fa = Math.sqrt(Math.min(1, Math.max(0, 0.5 - 0.5 * ch / sv))) * (HZ_NA - 1), fe = (Math.sign(cv) * Math.sqrt(Math.abs(cv)) + 1) * 0.5 * (HZ_NE - 1);
+      const a0 = Math.min(Math.floor(fa), HZ_NA - 2), e0 = Math.min(Math.floor(fe), HZ_NE - 2), wa = fa - a0, we = fe - e0;
+      const n00 = (e0 * HZ_NA + a0) * 4, n01 = n00 + 4, n10 = n00 + HZ_NA * 4, n11 = n10 + 4;
+      const w00 = (1 - we) * (1 - wa), w01 = (1 - we) * wa, w10 = we * (1 - wa), w11 = we * wa;
+      const qh = ch * ch - cz2, qv = cv * cv - cz2, qc = 2 * ch * cv;
+      q4.fill(0);
+      for (let k = 0; k < 4; k++) {
+        const cell = (j0 + (k >> 1)) * NMU + i0 + (k & 1), wc = ((k & 1) ? fx : 1 - fx) * ((k >> 1) ? fy : 1 - fy);
+        const kh = cell * HZ_N * 4, ks = cell * 12;
+        for (let c = 0; c < 4; c++) {
+          q4[c] += wc * (haze1[kh + n00 + c] * w00 + haze1[kh + n01 + c] * w01 + haze1[kh + n10 + c] * w10 + haze1[kh + n11 + c] * w11);
+          q4[4 + c] += wc * 0.75 * (shape1[ks + c] * qh + shape1[ks + 4 + c] * qv + shape1[ks + 8 + c] * qc);
+        }
+      }
+      for (let w = 0; w < NW; w++) {
+        const [c, f] = SHAPE_AT[w], c1 = Math.min(c + 1, 3);
+        hz[w] = q4[c] + (q4[c1] - q4[c]) * f; sh[w] = q4[4 + c] + (q4[4 + c1] - q4[4 + c]) * f;
+      }
+    };
     const L2 = new Float64Array(NW), F = new Float64Array(NW), G = new Float64Array(NW), ds = [0, 0, 0];
     const U = new Float64Array(NW);                // the same, from above only, times the cosine
     const XH = new Float64Array(NW), XV = new Float64Array(NW);   // the same, times the direction (the lean)
@@ -9666,7 +9843,7 @@ const SkySound = (() => {
     const all = new Float64Array(NMU * NH * NW), upAll = new Float64Array(NMU * NH * NW);
     // The first table's light at height h and sun cosine mus, read as the
     // shader reads it (multiScatter): bilinear, clamped. Into here, by wavelength.
-    const here = new Float64Array(NW);
+    const here = new Float64Array(NW), here1 = new Float64Array(NW);   // all of it, and the part scattered once
     const readPrev = (h, mus) => {
       const x = msColumn(mus);
       const y = Math.sqrt(Math.min(1, Math.max(0, h / (RT - RG)))) * (NH - 1);
@@ -9675,7 +9852,10 @@ const SkySound = (() => {
       // Between two columns, over msFall (as the shader reads the table).
       const fall = msFall(msMu(x)), f0 = (1 - fx) * fall / msFallAt[i0], f1 = fx * fall / msFallAt[i0 + 1];
       const w00 = f0 * (1 - fy), w01 = f1 * (1 - fy), w10 = f0 * fy, w11 = f1 * fy;
-      for (let w = 0; w < NW; w++) here[w] = prev[k00 + w] * w00 + prev[k01 + w] * w01 + prev[k10 + w] * w10 + prev[k11 + w] * w11;
+      for (let w = 0; w < NW; w++) {
+        here[w] = prev[k00 + w] * w00 + prev[k01 + w] * w01 + prev[k10 + w] * w10 + prev[k11 + w] * w11;
+        here1[w] = once[k00 + w] * w00 + once[k01 + w] * w01 + once[k10 + w] * w10 + once[k11 + w] * w11;
+      }
     };
     for (let pass = 0; pass < 2; pass++) {
       for (let j = 0; j < NH; j++) {
@@ -9687,12 +9867,13 @@ const SkySound = (() => {
           // blended in down to 9 degrees.
           const order = Math.min(1, Math.max(0, (0.3 - mus) / 0.15));
           if (pass === 1 && order === 0) continue;
-          L2.fill(0); F.fill(0); G.fill(0); U.fill(0); XH.fill(0); XV.fill(0); QH.fill(0); QV.fill(0); QC.fill(0);
+          L2.fill(0); F.fill(0); G.fill(0); U.fill(0); XH.fill(0); XV.fill(0); QH.fill(0); QV.fill(0); QC.fill(0); Ld.fill(0);
           for (let a = 0; a < NT; a++) {
-            const dy = band(a + 0.5), st = Math.sqrt(1 - dy * dy), wa = (band(a + 1) - band(a)) * NT / 2;
+            // The second gathering takes every other azimuth, each for two: its light is spread wider.
+            const dy = band(a + 0.5), st = Math.sqrt(1 - dy * dy), nb = pass + 1, wa = (band(a + 1) - band(a)) * NT / 2 * nb;
             const up = Math.max(dy, 0);
-            for (let b = 0; b < NP; b++) {           // half the sphere; the rest mirrors it
-              const phi = Math.PI * (b + 0.5) / NP, dx = st * Math.cos(phi), dz = st * Math.sin(phi);
+            for (let b = 0; b < NP; b += nb) {       // half the sphere; the rest mirrors it
+              const phi = Math.PI * (b + 0.5 * nb) / NP, dx = st * Math.cos(phi), dz = st * Math.sin(phi);
               // The sun's light scattered once towards the point, with the
               // phase functions of the air and the aerosol: in twilight it
               // comes from the lit air towards the sun, scattered forwards.
@@ -9710,7 +9891,12 @@ const SkySound = (() => {
                 const dO = Math.max(0, 1 - Math.abs(h - 25) / 15) * dt;
                 o0 += 0.5 * dR; o1 += 0.5 * dM; o2 += 0.5 * dO;
                 const lit = pass === 0 && sunDepth(rr, cs, ds);
-                if (pass === 1) readPrev(h, cs);
+                if (pass === 1) {
+                  // The light there is scattered on towards the point by each phase function, not evenly.
+                  const cv = (px * dx + py * dy + pz * dz) / rr, ss = Math.sqrt(Math.max(1 - cs * cs, 1e-12));
+                  readPrev(h, cs);
+                  readShape(h, cs, (cg - cs * cv) / ss, cv);
+                }
                 for (let w = 0; w < NW; w++) {
                   const bM = bMw[w], bMe = bMew[w];
                   const sc = BR[w] * dR + bM * dM;
@@ -9721,6 +9907,7 @@ const SkySound = (() => {
                       const v = wa * Math.exp(-(BR[w] * (o0 + ds[0]) + bMe * (o1 + ds[1]) + BO[w] * (o2 + ds[2])))
                               * (BR[w] * dR * pR + bM * (dB * pM + (dM - dB) * pU));
                       L2[w] += v;
+                      Ld[(a * NP + b) * NW + w] += v / wa;
                       U[w] += v * up;
                       XH[w] += v * dx;
                       XV[w] += v * dy;
@@ -9729,8 +9916,10 @@ const SkySound = (() => {
                       QC[w] += v * dx * dy;
                     }
                   } else {
-                    const v = tr * here[w];
+                    const v = wa * Math.exp(-(BR[w] * o0 + bMe * o1 + BO[w] * o2))
+                            * (here[w] * sc + here1[w] * (BR[w] * dR * sh[w] + bM * dM * (hz[w] - 1)));
                     G[w] += v;
+                    Ld[(a * NP + b) * NW + w] += v / wa;
                     U[w] += v * up;
                     XH[w] += v * dx;
                     XV[w] += v * dy;
@@ -9741,6 +9930,24 @@ const SkySound = (() => {
                 }
                 o0 += 0.5 * dR; o1 += 0.5 * dM; o2 += 0.5 * dO;
               }
+              if (hit && pass === 1) {               // the sky's light bounced off the ground
+                // The light from above on the ground there (upOnce and its series, over 4 pi), read between its
+                // columns over msFall.
+                const x = msColumn((dx * tmax * sx + (r + dy * tmax) * mus) / RG), i0 = Math.min(Math.floor(x), NMU - 2), fx = x - i0;
+                const fall = msFall(msMu(x)), f0 = (1 - fx) * fall / msFallAt[i0], f1 = fx * fall / msFallAt[i0 + 1];
+                for (let w = 0; w < NW; w++) {
+                  const k0 = i0 * NW + w, k1 = k0 + NW;
+                  const v = wa * Math.exp(-(BR[w] * o0 + bMew[w] * o1 + BO[w] * o2)) * 4 * ALBEDO * (upOnce[k0] * series[k0] * f0 + upOnce[k1] * series[k1] * f1);
+                  G[w] += v;
+                  Ld[(a * NP + b) * NW + w] += v / wa;
+                  XH[w] += v * dx;
+                  XV[w] += v * dy;
+                  QH[w] += v * dx * dx;
+                  QV[w] += v * dy * dy;
+                  QC[w] += v * dx * dy;
+                }
+              }
+              if (pass === 1) for (let w = 0; w < NW; w++) Ld[(a * NP + b + 1) * NW + w] = Ld[(a * NP + b) * NW + w];
               if (hit && pass === 0) {               // sunlight bounced off the ground
                 const c = (dx * tmax * sx + (r + dy * tmax) * mus) / RG;
                 if (c > 0 && sunDepth(RG, c, ds)) {
@@ -9748,6 +9955,7 @@ const SkySound = (() => {
                     const v = wa * Math.exp(-(BR[w] * (o0 + ds[0]) + bMew[w] * (o1 + ds[1]) + BO[w] * (o2 + ds[2])))
                             * c * ALBEDO / Math.PI;
                     L2[w] += v;
+                    Ld[(a * NP + b) * NW + w] += v / wa;
                     XH[w] += v * dx;
                     XV[w] += v * dy;
                     QH[w] += v * dx * dx;
@@ -9755,6 +9963,17 @@ const SkySound = (() => {
                     QC[w] += v * dx * dy;
                   }
                 }
+              }
+            }
+          }
+          {
+            // What the aerosol at this height scatters of it towards each view.
+            const lowShare = boundaryLayer(r - RG) / mieDensity(r - RG), into = pass === 0 ? hazeOnce : hazeMore;
+            for (let v = 0; v < HZ_N; v++) {
+              const kv = ((j * NMU + i) * HZ_N + v) * 4;
+              for (let d = 0; d < n; d++) {
+                const wgt = lowShare * hazeLow[v * n + d] + (1 - lowShare) * hazeUp[v * n + d];
+                if (wgt > 0) for (let c = 0; c < 4; c++) into[kv + c] += wgt * Ld[d * NW + SHAPE_W[c]];
               }
             }
           }
@@ -9770,6 +9989,12 @@ const SkySound = (() => {
               shapeH[k] = (QH[w] - L2[w] / 3) / n;
               shapeV[k] = (QV[w] - L2[w] / 3) / n;
               shapeC[k] = QC[w] / n;
+              const c = SHAPE_W.indexOf(w);
+              if (c >= 0 && once[k] > 0) {
+                const cell = j * NMU + i;
+                shape1[cell * 12 + c] = shapeH[k] / once[k]; shape1[cell * 12 + 4 + c] = shapeV[k] / once[k]; shape1[cell * 12 + 8 + c] = shapeC[k] / once[k];
+                for (let v = 0; v < HZ_N; v++) haze1[(cell * HZ_N + v) * 4 + c] = hazeOnce[(cell * HZ_N + v) * 4 + c] / once[k];
+              }
             } else {
               all[k] = prev[k] + order * (once[k] + G[w] / n - prev[k]);
               upAll[k] = upOnce[k] * series[k] + order * (upOnce[k] + U[w] / n - upOnce[k] * series[k]);
@@ -9824,6 +10049,14 @@ const SkySound = (() => {
           msData[leanIndex(1, j, i, w)] = leanV[k + w] / fall;
           msData[ciSkyIndex(j, i, w)] = (all[k + w] + ci * (4 * upAll[k + w] - 2 * leanV[k + w] - all[k + w])) / fall;
         }
+        const order = Math.min(1, Math.max(0, (0.3 - mus) / 0.15));
+        for (let v = 0; v < HZ_N; v++) SHAPE_W.forEach((w, c) => {
+          // Without the second gathering (a high sun), the series' part is taken as even, as the shape has it:
+          // only the light scattered once keeps its own spread. (With its spread for all of it, the hazy air
+          // near the ground by day came out 0.7 to 0.8 of the reference's away from the sun at haze 4.)
+          const kv = ((j * NMU + i) * HZ_N + v) * 4 + c, h1 = hazeOnce[kv] + once[k + w] * (series[k + w] - 1);
+          hazeData[hazeIndex(v % HZ_NA, Math.floor(v / HZ_NA), j, i, c)] = all[k + w] > 0 ? (h1 + order * (hazeOnce[kv] + hazeMore[kv] - h1)) / all[k + w] : 1;
+        });
         SHAPE_W.forEach((w, c) => {
           const a = all[k + w];
           msData[shapeIndex(0, j, i, c)] = a > 0 ? shapeH[k + w] / a : 0;
@@ -10105,6 +10338,76 @@ const SkySound = (() => {
   // green 0.77, as shown, linear), and with 0.55 grey (1.02, 1.11) where
   // main keeps it blue (0.79, 1.91); now 0.96 and 1.25.
   const BALANCE_ADAPT = [0.6, 1], BALANCE_DAY = 0.1, BALANCE_TINT = 0.7, BALANCE_BLUE = 0.35;
+  // Across the line the balance follows the light only where the picture
+  // shows the light's own colour: on the Earth (the rays that meet the
+  // planet: the sea, the clouds below, the air before them), through a
+  // layer over the eye, and in the haze's glow. In the open sky the air's
+  // light counts across the line by the haze's share of what the air there
+  // sends towards the eye from the lights' side (litBy's litHaze: the haze
+  // scatters all colours nearly alike, and most of it forwards, so the
+  // glow about a low or a set sun is the light's colour; the air's own
+  // molecules scatter the blue), and along the line whole (alongLine).
+  // Twilight's sky is purple, by the sun's light through the ozone and the
+  // long way through the air, and a camera shows it purple; what it
+  // balances is blue against amber. Followed across the line everywhere
+  // (until #40's leftover), the balance took the sky's purple for the
+  // light's and added green: away from the sun with the sun 2 degrees
+  // down, from 0.3 km, the sky 20 degrees up came out blue-grey (red over
+  // green 0.77, as shown, linear) and the Belt of Venus grey (1.02), where
+  // the air's own light is 0.98 and 1.30 (the page's and the Monte Carlo
+  // reference's, within 3 %) and sixteen photographs from the ground show
+  // 1.00 (0.78 to 1.28) and 1.23.
+  // (v: a light's colour against daylight's; into out, the same along the
+  // line and `keep` of it across, of the same luminance.)
+  const alongLine = (v, keep, out) => {
+    const y = lumOf(v), lg = [Math.log(Math.max(v[0], 1e-9 * y)), Math.log(Math.max(v[1], 1e-9 * y)), Math.log(Math.max(v[2], 1e-9 * y))];
+    const m = (lg[0] + lg[1] + lg[2]) / 3;
+    const on = (lg[0] - m) * BALANCE_LINE[0] + (lg[1] - m) * BALANCE_LINE[1] + (lg[2] - m) * BALANCE_LINE[2];
+    for (let c = 0; c < 3; c++) out[c] = Math.exp(on * BALANCE_LINE[c] + keep * (lg[c] - m - on * BALANCE_LINE[c]));
+    const k = y / lumOf(out);
+    for (let c = 0; c < 3; c++) out[c] *= k;
+    return out;
+  };
+  // Along the line the balance also goes by the picture's own colour, as
+  // the light falls. A camera's automatic balance reads the picture: in
+  // twilight it takes out the blue the frame shows. The lights cannot tell
+  // it: the reddened beam on the far air stands against twilight's blue in
+  // their estimate (away from the sun with the sun 2 degrees down its place
+  // on the line is +0.05, the picture's +0.38), and twilight's skies came
+  // out too blue for their red, from the ground and from cruise (blue over
+  // green 1.48 and 2.00 to 2.35 as shown, where photographs have 1.14 to
+  // 1.29 and 0.9 to 1.6). The meter reads each block's colour before the
+  // balance (the meter's program); the mean over the blocks, each by its
+  // light as far as the picture shows it (no more than PICTURE_WHITE times
+  // the exposure's: what clips counts as white) and less its rods' share
+  // (what the rods see has no colour to read), is the picture's colour;
+  // its place on the line, as daylight's balance would show it against
+  // grey, is mixed with the lights' place, by the picture's share:
+  // PICTURE_SHARE from the exposure's level PICTURE_LEVEL[1] on (log2, the
+  // adaptation: about the ground's sky with the sun 3 degrees down), none
+  // up to PICTURE_LEVEL[0] (the day's views stand at -1 to 2, sunset's at 2
+  // to 3: there a camera holds its daylight balance, knowing from the
+  // light's level that it is outdoors by day, and the balance is the
+  // lights' alone, as before), smoothly between, and less the rods' share
+  // of the frame's light. With 0.8 the mix warms the ground's view away
+  // from the sun by 0.13 (log) at 2 degrees down and 0.32 at 4 down; the
+  // photographs are warmer than the air's own colour by 0.14 and 0.28 to
+  // 0.42 there. Across the line nothing is read from the picture.
+  // The share goes out again over PICTURE_NIGHT, from the level where the
+  // night eye is whole to the level where its grey begins (NIGHT_EYE[1],
+  // NIGHT_GREY[0]): the photographs that show what cameras do end with the
+  // sun 4.5 degrees down (level 8.7 from the ground), and deep twilight and
+  // the night keep the balance they had (with the share held on, thick
+  // cirrus with the sun 9 degrees down turned from blue-grey to mauve: red
+  // over green of its brightest tenth 0.93 to 0.97).
+  const PICTURE_SHARE = 0.8, PICTURE_LEVEL = [3, 6.5], PICTURE_NIGHT = [9, 12], PICTURE_WHITE = 2.2;
+  const pictureShare = level => PICTURE_SHARE * smooth01((level - PICTURE_LEVEL[0]) / (PICTURE_LEVEL[1] - PICTURE_LEVEL[0]))
+    * (1 - smooth01((level - PICTURE_NIGHT[0]) / (PICTURE_NIGHT[1] - PICTURE_NIGHT[0])));
+  // The place on the line of a colour (linear sRGB of any brightness).
+  const placeOn = v => {
+    const lg = [Math.log(v[0]), Math.log(v[1]), Math.log(v[2])], m = (lg[0] + lg[1] + lg[2]) / 3;
+    return (lg[0] - m) * BALANCE_LINE[0] + (lg[1] - m) * BALANCE_LINE[1] + (lg[2] - m) * BALANCE_LINE[2];
+  };
   // The light the meter gathers is followed in time as the exposure is
   // (BALANCE_TIME, s, exponentially in log), from the first reading on.
   const BALANCE_TIME = 0.5;
@@ -10235,6 +10538,9 @@ const SkySound = (() => {
   // Whether a ray from radius r0 that rises by dy (its unit vector's up)
   // meets the planet.
   const meets = (r0, dy) => dy < 0 && (r0 * dy) ** 2 - r0 * r0 + RG * RG >= 0;
+  // (litHaze: after litBy, the haze's share of what the air along the ray
+  // sends towards the eye from the lights' side, by the phase functions.)
+  let litHaze = 0;
   const lightsNow = () => ({ sun: state.sun, sunOn: state.sunOn, moon: state.moon, moonAir: state.moonI * moonAirFor(), moonI: state.moonI, low: lowCover() });
   function litBy(alt, dx, dy, dz, day, out, level, lights = lightsNow()) {
     const r0 = RG + alt, b = r0 * dy, s = lights.sun, m = lights.moon;
@@ -10244,13 +10550,15 @@ const SkySound = (() => {
     const nuS = dx * s[0] + dy * s[1] + dz * s[2], nuM = dx * m[0] + dy * m[1] + dz * m[2];
     const pS = [phaseR(nuS), phaseM(nuS), phaseUp(nuS)], pM = [phaseR(nuM), phaseM(nuM), phaseUp(nuM)];
     litSpec.fill(0);
-    let depth = 0;
+    let depth = 0, haze = 0, sent = 0;
     for (let k = 0; k < BALANCE_STEPS; k++) {
       const t0 = T * (k / BALANCE_STEPS) ** 2, t1 = T * ((k + 1) / BALANCE_STEPS) ** 2, t = (t0 + t1) / 2, dt = t1 - t0;
       const px = dx * t, py = r0 + dy * t, pz = dz * t, r = Math.hypot(px, py, pz), h = Math.max(0, r - RG);
       const ray = BR[6] * Math.exp(-h / HR), low = BETA_M * state.haze * MA[6] * boundaryLayer(h), up = BETA_M * state.haze * MA[6] * mieUp(h);
       const ext = (ray + MIE_EXT * (low + up)) * dt, g = dt * Math.exp(-(depth + ext / 2)), all = (ray + low + up) * g;
       depth += ext;
+      haze += g * ((low * pS[1] + up * pS[2]) * sun + (low * pM[1] + up * pM[2]) * moon);
+      sent += g * ((ray * pS[0] + low * pS[1] + up * pS[2]) * sun + (ray * pM[0] + low * pM[1] + up * pM[2]) * moon);
       // Under the low clouds' tops their deck takes the beam and the sky's
       // light, by their mean, as fs takes them for the air.
       const beam = 1 - (1 - LOW_BEAM) * lights.low * lowAbove(h), skyLeft = 1 - (1 - LOW_SKY) * lights.low * (1 - smooth01((h - LOW_SKY_H[0]) / (LOW_SKY_H[1] - LOW_SKY_H[0])));
@@ -10267,6 +10575,7 @@ const SkySound = (() => {
     }
     toRgb(litSpec, out);
     for (let c = 0; c < 3; c++) out[c] += NIGHT * day.air[c];
+    litHaze = sent > 0 ? haze / sent : 0;
     if (hit) {
       const px = dx * T, py = r0 + dy * T, pz = dz * T;
       litSpec.fill(0);
@@ -10327,7 +10636,8 @@ const SkySound = (() => {
   // mean: the low clouds' (LOW_BEAM under a whole deck, as in litBy) and a
   // middle sheet's (none under a whole one). For the exposure (exposureFor).
   const beamOnSea = () => (1 - (1 - LOW_BEAM) * lowCover()) * (1 - midSheet());
-  function balanceFor(est, day) {
+  // (picture: the picture's place on the line and its share, or null.)
+  function balanceFor(est, day, picture = null) {
     const [, , base, depth] = midUniform();
     const midOver = midSheet() * smooth01((base + depth - state.alt) / depth);
     const sheet = 1 - (1 - midOver) * (1 - lowCover() * lowOver(state.alt));
@@ -10341,7 +10651,8 @@ const SkySound = (() => {
       now = now.map((v, c) => v ** (1 - sheet) * (Math.max(slab[c], 1e-6 * ys) / ys) ** sheet);
     }
     const lg = now.map(Math.log), m = (lg[0] + lg[1] + lg[2]) / 3, v = lg.map(x => x - m);
-    const on = v.reduce((sum, x, c) => sum + x * BALANCE_LINE[c], 0), off = on - BALANCE_DAY * Math.tanh(on / BALANCE_DAY);
+    const on = v.reduce((sum, x, c) => sum + x * BALANCE_LINE[c], 0), mixed = picture ? on + picture.share * (picture.along - on) : on;
+    const off = mixed - BALANCE_DAY * Math.tanh(mixed / BALANCE_DAY);
     const along = off < 0 ? BALANCE_ADAPT[0] * off : BALANCE_BLUE * Math.tanh(BALANCE_ADAPT[1] * off / BALANCE_BLUE);
     const bal = DAY_BALANCE.map((d, c) => d * Math.exp(-(BALANCE_TINT * (v[c] - on * BALANCE_LINE[c]) + along * BALANCE_LINE[c]))), yb = lumOf(bal);
     return bal.map(v => v / yb);
@@ -10479,6 +10790,34 @@ const SkySound = (() => {
   //   (msData, at the eye's height) is darker now. Without it, the sky
   //   away from the sun rose by 70 levels of 255 from sunset to 2 degrees
   //   below, as the brighter twilight's exposure took over.
+  // - and once the sun no longer lights the eye, the sky is the light of
+  //   the picture, and through civil twilight it is held, not let fall
+  //   with its light: photographs of dusk from the ground, away from the
+  //   sun, have their sky at one level from sunset to 4.5 degrees down
+  //   (an automatic camera sets each picture anew), where the rules above
+  //   let it fall from 3 degrees down (the sky's upper quarter 156, 131 and
+  //   95 of 255 with the sun 3, 4 and 5 degrees down; now 156, 140, 115:
+  //   still under the photographs' 195, for the hold goes only as far as a
+  //   turn towards the sun and the exposure's steps allow, see
+  //   docs/design.md).
+  //   How far the sky is that light (st.own, in exposureOf): not at all
+  //   while the sun's light at the eye (a white surface in it, as the eye
+  //   is adapted to it: adaptedLevel) stands less than SKY_LIGHT[0] stops
+  //   under the sky's level, in full from SKY_LIGHT[1] stops under it. By
+  //   that share, and while the sky's level stands in civil twilight's
+  //   range (DUSK_HOLD), the twilight's rule shows the sky no lower than
+  //   DUSK_HELD (about where the rule above leaves it at sunset near the
+  //   sea, -0.82 to -0.95: a ceiling, seldom reached), and the envelope
+  //   keeps its first rate (MONO_RATE[0]) where deep twilight's would
+  //   come in. It is a hold, never a lift: in
+  //   the envelope the same view with the sun higher has its sky as the
+  //   light only as far as it was then, so the picture is never shown
+  //   lighter than it was before the sky took over, and it still never
+  //   grows brighter as the sun goes down. It follows the light, not the
+  //   eye's height: near the sea the sun's light is under the sky's from
+  //   sunset; from 11 km the sun shines on the eye until it is 3.4 degrees
+  //   down and the eye's adaptation holds it some degrees more, the sky is
+  //   under DUSK_HOLD by then, and dusk from cruise is as before.
   // - and at night the eye opens up no further than it can: the exposure
   //   is at most NIGHT_OPEN when the sky's level (DUSK_SHARE) is at
   //   NIGHT_SKY (a quarter moon's), and NIGHT_RATE stops more for each stop
@@ -10688,7 +11027,10 @@ const SkySound = (() => {
     const sky = Math.max(st.sky + d, NIGHT_LEVEL), peak = st.peak + d;
     const nightMid = NIGHT_LEVEL + MID_GAP, nightShown = KEY - EYE * NIGHT_LEVEL + nightMid;
     const far = Math.max(0, (sky - nightMid) / (DUSK_MID - nightMid));
-    const shown = nightShown + (DUSK_SHOWN - nightShown) * far ** DUSK_POW;
+    // ...but no lower than DUSK_HELD through civil twilight (DUSK_HOLD),
+    // where the sky is the light of the picture (st.own): held.
+    const deep = nightShown + (DUSK_SHOWN - nightShown) * far ** DUSK_POW;
+    const shown = deep + Math.max(0, DUSK_HELD - deep) * st.own * smooth01((sky - DUSK_HOLD[0]) / (DUSK_HOLD[1] - DUSK_HOLD[0]));
     const above = ABOVE * Math.min(1, Math.max(0, (DUSK[1] - elev) / ABOVE_SPAN));
     const byGlow = Math.max(WHITE + PEAK_ABOVE - peak - Math.min(DROP, DIM_BAND * Math.max(0, DAY_HIGH - peak)),
                             shown - sky - GLOW_HOLD * Math.max(0, peak - sky - GLOW_FREE));
@@ -10743,6 +11085,36 @@ const SkySound = (() => {
     }
     return s / w;
   };
+  // The exposure for the meter's statistics st, with the sun as it is and
+  // under the envelope of the sun higher.
+  function exposureOf(st) {
+    // How far the sky is the light of the picture (0 to 1), its level sky
+    // with the sun at e degrees: the sky's level against the sun's light at
+    // the eye (a white surface in it, as the eye is adapted to it:
+    // adaptedLevel; levels under the range of SKY_LIGHT are not worked out).
+    const ownAt = (sky, e) => sky - sunlitLevel(state.alt, e) <= SKY_LIGHT[0] ? 0
+      : smooth01((sky - adaptedLevel(state.alt, e, sky - SKY_LIGHT[1]) - SKY_LIGHT[0]) / (SKY_LIGHT[1] - SKY_LIGHT[0]));
+    const own = st.own = ownAt(st.sky, state.elev);
+    let E = exposureAt(st, state.elev, 0);
+    if (state.elev < DUSK[0]) {
+      const here = airLevel(state.alt, state.elev);
+      // MONO_RATE: its first, its second in deep twilight, and its first
+      // again while the sky is the light and stands in civil twilight's
+      // range (DUSK_HOLD): the picture is held, not lowered.
+      const deep = MONO_RATE[1] + (MONO_RATE[0] - MONO_RATE[1]) * smooth01((state.elev - MONO_DEEP[1]) / (MONO_DEEP[0] - MONO_DEEP[1]));
+      const rate = deep + (MONO_RATE[0] - deep) * own * smooth01((st.sky - DUSK_HOLD[0]) / (DUSK_HOLD[1] - DUSK_HOLD[0]));
+      for (let e = state.elev + MONO_STEP; e < DUSK[0] + MONO_STEP; e += MONO_STEP) {
+        const d = rate * (airLevel(state.alt, e) - here);
+        // The same view with the sun higher: its sky was the light only as
+        // far as it was then, so the hold never lifts the picture over what
+        // it was before the sky took over.
+        st.own = ownAt(st.sky + d, e);
+        E = Math.min(E, d + exposureAt(st, e, d));
+      }
+      st.own = own;
+    }
+    return E;
+  }
   // below: for each block, how far it looks down (0 to 1, see TOPS_SPAN).
   function exposureFor(v, near, below) {
     const q = Float64Array.from(v).sort(), share = k => bandOf(q, k, BAND);
@@ -10758,15 +11130,7 @@ const SkySound = (() => {
     const st = { low: share(LOW_SHARE), high: bandOf(q, 1 - HIGH_SHARE, HIGH_BAND), mid: share(0.5), sky: share(DUSK_SHARE),
                  peak: bandOf(q, 1 - PEAK_SHARE, 0), lit: bandOf(lit, 1 - HIGH_SHARE, HIGH_BAND), below: sum > 0 ? from / sum : 1,
                  cloud: sunlitLevel(TOPS_KM, state.elev) - TOPS_LIT, beam: beamOnSea() };
-    let E = exposureAt(st, state.elev, 0);
-    if (state.elev < DUSK[0]) {
-      const here = airLevel(state.alt, state.elev);
-      const rate = MONO_RATE[1] + (MONO_RATE[0] - MONO_RATE[1]) * smooth01((state.elev - MONO_DEEP[1]) / (MONO_DEEP[0] - MONO_DEEP[1]));
-      for (let e = state.elev + MONO_STEP; e < DUSK[0] + MONO_STEP; e += MONO_STEP) {
-        const d = rate * (airLevel(state.alt, e) - here);
-        E = Math.min(E, d + exposureAt(st, e, d));
-      }
-    }
+    const E = exposureOf(st);
     // How far the view looks down, block by block alike (for dayEye).
     const down = below.reduce((a, b) => a + b, 0) / below.length;
     return Math.min(E, dayEye(E, down), moonEye(E));
@@ -11282,7 +11646,7 @@ const SkySound = (() => {
     // only every 50 ms or so while the page starts and the GPU is busy, and
     // a slice a frame made the tables take 1.8 s.
     await slices([buildDepths()], share => done(0.05 + 0.08 * share), soon);
-    // The table of multiple scattering, the longest (some 0.2 to 0.3 s),
+    // The table of multiple scattering, the longest (some 0.5 s),
     // reads the first table (`sunDepth`). It goes on beside the others, and
     // while the GPU compiles the programs and draws the textures below; the
     // first frame waits for it. Run after the others, in slices a frame, it
@@ -11764,6 +12128,10 @@ const SkySound = (() => {
     // and the one shown, which follows it (null until the first picture
     // has been metered). window.__balance reads the one of the last frame.
     let balTarget = DAY_BALANCE, bal = null;
+    // What the last picture was drawn with (the meter's program undoes it to
+    // read the picture's colour before the balance): the exposure shown
+    // (log2), the look's power, the balance, the saturation.
+    const shownWith = { shown: 0, look: AIR_LOOK, balance: DAY_BALANCE, saturation: 1 };
     Object.defineProperty(window, '__balance', { configurable: true, get: () => bal });
     // ?expo=L in the address pins it at L (log2, for tests: the tools compare
     // a flight with a still at the exposure the flight ended with). Without
@@ -11792,6 +12160,7 @@ const SkySound = (() => {
     const draw = (v, cam, w, h, each, stage, vw = w, vh = h) => {
       if (tableHaze !== builtHaze) {
         gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, NMU, MS_GROUPS * NH, gl.RGBA, gl.FLOAT, msData);
+        gl.texSubImage2D(gl.TEXTURE_2D, 0, NMU, 0, HZ_NA * NMU, HZ_NE * NH, gl.RGBA, gl.FLOAT, hazeData);
         tableHaze = builtHaze;
       }
       gl.viewport(0, 0, vw, vh);
@@ -11805,10 +12174,10 @@ const SkySound = (() => {
         ['uniform1f', 'uMoonI', state.moonI * moonAirFor()],
         ['uniformMatrix3fv', 'uSky', false, state.sky],
         ['uniform1f', 'uHaze', state.haze],
-        ['uniform1f', 'uExposure', 2 ** shownFor(logE ?? firstE)],
-        ['uniform1f', 'uLook', v.look],
-        ['uniform3fv', 'uBalance', bal ?? DAY_BALANCE],
-        ['uniform1f', 'uSaturation', saturationFor()],
+        ['uniform1f', 'uExposure', 2 ** (shownWith.shown = shownFor(logE ?? firstE))],
+        ['uniform1f', 'uLook', shownWith.look = v.look],
+        ['uniform3fv', 'uBalance', shownWith.balance = bal ?? DAY_BALANCE],
+        ['uniform1f', 'uSaturation', shownWith.saturation = saturationFor()],
         ['uniform1f', 'uNightEye', nightEyeFor(logE ?? firstE)],
         ['uniform1f', 'uNightGrey', nightGreyFor(logE ?? firstE)],
         ['uniform1f', 'uNightDark', nightDarkFor(logE ?? firstE)],
@@ -11976,6 +12345,7 @@ const SkySound = (() => {
     gl.useProgram(meter);
     gl.uniform1i(gl.getUniformLocation(meter, 'uPicture'), 6);
     gl.uniform2fv(gl.getUniformLocation(meter, 'uBlocks'), METER);
+    const meterDrawn = ['uBalance', 'uLook', 'uSaturation'].map(name => gl.getUniformLocation(meter, name));
     gl.useProgram(prog);
     const blocks = { target: gl.createFramebuffer(), texture: gl.createTexture() };
     gl.activeTexture(gl.TEXTURE6);
@@ -11991,6 +12361,8 @@ const SkySound = (() => {
     // The exposure the meter last asked for (log2); the frames since the
     // blocks were drawn (null: none waiting).
     let target = null, waiting = null;
+    // The exposure the metered picture was drawn at (log2: see shownWith).
+    let metered = 0;
     const readMeter = () => {
       gl.bindFramebuffer(gl.FRAMEBUFFER, blocks.target);
       gl.readPixels(0, 0, METER[0], METER[1], gl.RGBA, gl.UNSIGNED_BYTE, meterBytes);
@@ -12008,16 +12380,36 @@ const SkySound = (() => {
       // give is the sea's and the clouds', lit from above. What the rods
       // see has no colour: their share of a block (as main in fs takes it,
       // from its luminance and the night eye) counts as daylight's colour.
+      // The picture's own colour (see PICTURE_SHARE): the mean of the
+      // blocks' colours before the balance, as the meter's program read
+      // them, each by its light as far as the picture shows it and less
+      // its rods' share.
       const est = [0, 0, 0], eye = nightEyeFor(logE ?? firstE), grey = nightGreyFor(logE ?? firstE);
+      const seen = [0, 0, 0], white = PICTURE_WHITE / 2 ** metered;
+      let light = 0, dim = 0;
       for (let i = 0; i < levels.length; i++) {
         const l = 2 ** levels[i], y = lumOf(litAir.subarray(3 * i, 3 * i + 3)), cd = CD * l;
         const rods = eye * (ROD_HALF / (ROD_HALF + cd) * (1 - grey) + grey * (1 - smooth01(Math.log(cd / MESOPIC[0]) / Math.log(MESOPIC[1] / MESOPIC[0]))));
         const air = litHit[i] ? Math.min(1, ISUN * y / l) : 1, yl = litHit[i] ? lumOf(litLevel.subarray(3 * i, 3 * i + 3)) : 0;
+        const red = meterBytes[4 * i + 2] / 255, blue = meterBytes[4 * i + 3] / 255, green = Math.max(0, 1 - red - blue);
+        const ys = 0.2126 * red + 0.7152 * green + 0.0722 * blue, shown = Math.min(l, white);
+        light += shown;
+        dim += shown * rods;
+        if (ys > 0) {
+          const k = shown * (1 - rods) / ys;
+          seen[0] += k * red;
+          seen[1] += k * green;
+          seen[2] += k * blue;
+        }
         for (let c = 0; c < 3; c++) {
-          est[c] += l * ((1 - rods) * (air * litAir[3 * i + c] / (y * litDay.air[c]) + (yl > 0 ? (1 - air) * litLevel[3 * i + c] / (yl * litDay.level[c]) : 0)) + rods);
+          const lit = litHit[i] ? air * litAir[3 * i + c] / (y * litDay.air[c]) + (yl > 0 ? (1 - air) * litLevel[3 * i + c] / (yl * litDay.level[c]) : 0) : litSky[3 * i + c];
+          est[c] += l * ((1 - rods) * lit + rods);
         }
       }
-      balTarget = lumOf(est) > 0 ? balanceFor(est, litDay) : DAY_BALANCE;
+      const share = light > 0 ? pictureShare(logE ?? target) * (1 - dim / light) : 0;
+      const picture = share > 0 && Math.min(...seen) > 0 ? { along: placeOn(seen.map((v, c) => v * DAY_BALANCE[c])), share } : null;
+      balTarget = lumOf(est) > 0 ? balanceFor(est, litDay, picture) : DAY_BALANCE;
+      window.__picture = picture;
     };
     // How much less each block counts for being near the sun (log2, for
     // the highlights by day: see exposureFor), from the view it was metered
@@ -12034,10 +12426,13 @@ const SkySound = (() => {
     // For the white balance: the light that falls on what each block
     // shows (litBy: the air's, and where its ray meets the planet the light
     // on the sea there), and daylight's lights (dayLights, made again with
-    // the table of multiple scattering).
+    // the table of multiple scattering). litSky: for a block of the open
+    // sky, its air's light against daylight's, along the line and, by the
+    // haze's share, across it (alongLine).
     const litAir = new Float64Array(METER[0] * METER[1] * 3), litOut = [0, 0, 0];
     const litLevel = new Float64Array(METER[0] * METER[1] * 3), levelOut = [0, 0, 0];
     const litHit = new Uint8Array(METER[0] * METER[1]);
+    const litSky = new Float64Array(METER[0] * METER[1] * 3), skyOut = [0, 0, 0];
     let litDay = null, litDayHaze = null, weighed = null;
     const weigh = p => {
       const v = view(), c = cameraOf(v), t = Math.tan(v.fov / 2), a = p.w / p.h, s = state.sun;
@@ -12068,11 +12463,17 @@ const SkySound = (() => {
             litHit[i] = hit;
             litAir.copyWithin(3 * i, 3 * from, 3 * from + 3);
             litLevel.copyWithin(3 * i, 3 * from, 3 * from + 3);
+            litSky.copyWithin(3 * i, 3 * from, 3 * from + 3);
             continue;
           }
           litHit[i] = litBy(state.alt, dx / n, up, dz / n, litDay, litOut, levelOut) ? 1 : 0;
           litAir.set(litOut, 3 * i);
           if (litHit[i]) litLevel.set(levelOut, 3 * i);
+          else {
+            const y = lumOf(litOut);
+            for (let c = 0; c < 3; c++) skyOut[c] = litOut[c] / (y * litDay.air[c]);
+            litSky.set(alongLine(skyOut, litHaze, skyOut), 3 * i);
+          }
         }
       }
     };
@@ -12083,6 +12484,10 @@ const SkySound = (() => {
       gl.bindFramebuffer(gl.FRAMEBUFFER, blocks.target);
       gl.viewport(0, 0, METER[0], METER[1]);
       gl.useProgram(meter);
+      gl.uniform3fv(meterDrawn[0], shownWith.balance);
+      gl.uniform1f(meterDrawn[1], shownWith.look);
+      gl.uniform1f(meterDrawn[2], shownWith.saturation);
+      metered = shownWith.shown;
       bind(6, p.colour);
       gl.activeTexture(gl.TEXTURE0);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
