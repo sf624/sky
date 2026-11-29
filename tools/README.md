@@ -245,7 +245,12 @@ Chrome (default `/mnt/c/Program Files/Google/Chrome/Application/chrome.exe`).
   `EXT_disjoint_timer_query_webgl2`) at `--size` (default 1920x1080):
   their mean, median and p90. Read the mean: in some views the frames
   alternate between cheap and dear ones, nearly half of each, and the
-  median jumps from one kind to the other from run to run.
+  median jumps from one kind to the other from run to run. Before that, the
+  gaps over 250 ms between animation frames before the first picture (the
+  script asks for a frame each frame meanwhile): while the GPU process
+  waits, the whole browser stands still, the loading screen with it. With
+  `--runs` over 1, a last line per page (per load, with `--warm`) gives
+  the median and range of the first picture and of the longest gap.
   With `--shot S`, instead of the GPU time: the canvas as a PNG, S s (real
   time) after the first picture, at the canvas's size (the page's own
   drawing size at this window's device pixel ratio of 1; no `res=1`), written to `PREFIX-<page>-<run>.png`. In flight, that is a
