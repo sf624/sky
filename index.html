@@ -10231,6 +10231,9 @@ const SkySound = (() => {
   // YEAR, the date slider's): the sun and the sidereal time come from the
   // moment (sunAndSidereal), and state.lon places the observer; the moon is
   // the moon of the moment, and state.moonAge is set from it.
+  // How far the horizon of an eye at height alt (km) lies under the level,
+  // in degrees: 0 on the ground, 3.4 at 11 km, 10.1 at 100, 19.8 at 400.
+  const horizonDip = alt => Math.acos(RG / (RG + Math.max(alt, 0))) / RAD;
   function celestial() {
     const lat = state.lat * RAD;
     let lon, H, siderealTime, sunRA, sunDec;
@@ -10246,11 +10249,24 @@ const SkySound = (() => {
     }
     state.sun = onSky(sunDec, H, lat);
     state.elev = Math.asin(state.sun[1]) / RAD;
-    // A light below the horizon still lights the air above until it is
-    // some 18 degrees down. Its light fades out between 18 and 21 degrees
-    // down, where it no longer matters (no more than the airglow), rather
-    // than stopping at once: no step shows. The same for the sun and the moon.
-    const lit = e => { const f = Math.min(1, Math.max(0, (e + 21) / 3)); return f * f * (3 - 2 * f); };
+    // A light below the horizon still lights air in view: seen from the
+    // ground, until it is some 18 degrees down. From a height, all in view
+    // (the ground and the air up to its top) lies up to horizonDip(alt)
+    // further round the planet towards the light, and there the light
+    // stands that much higher: air at height z beyond the limb, at
+    // horizonDip(alt) + horizonDip(z) from under the eye, is lit while
+    // e + horizonDip(alt) > -2 horizonDip(z), the ground's rule for e at
+    // every z. So the light's height is counted from the eye's horizon,
+    // e + horizonDip(alt): on the ground the light's own height, from
+    // 400 km 19.8 degrees more (with the sun 21 degrees down there, the
+    // limb towards it is in daylight). It fades out between 18 and 21
+    // degrees under that horizon, where nothing in view is lit by more
+    // than the airglow, rather than stopping at once: no step shows. The
+    // fade only saves work (the shader skips the light's march where
+    // uSunI is 0), where its light cannot be seen. The same for the sun
+    // and the moon. (state.alt moves in a climb: each fresh frame comes
+    // here, a frame after the altitude moved.)
+    const lit = e => { const f = Math.min(1, Math.max(0, (e + horizonDip(state.alt) + 21) / 3)); return f * f * (3 - 2 * f); };
     state.sunOn = lit(state.elev);
     // On the solar clock the moon runs ahead of the sun along the ecliptic
     // by its age (the slider's). On the UTC clock it is the moon of the
@@ -10364,9 +10380,9 @@ const SkySound = (() => {
   // dip of its own horizon), and the moon, faded in as the sun goes from 0
   // to 2 degrees under the horizon: while the sun is up, its light on the
   // cirrus is under a thousandth of the sky's.
-  const CI_TOP = 12.8, CI_DIP = Math.acos(RG / (RG + CI_TOP)) / RAD;   // CI_HI in the shader; 3.6 degrees
+  const CI_TOP = 12.8, CI_DIP = horizonDip(CI_TOP);   // CI_HI in the shader; 3.6 degrees
   const CI_REFR = 0.02;   // as in the shader: the most refraction lifts the sun seen from the cirrus, radians
-  const ciLightsFor = alt => [state.elev > -(2 * CI_DIP + Math.acos(RG / (RG + alt)) / RAD + CI_REFR / RAD) ? 1 : 0,
+  const ciLightsFor = alt => [state.elev > -(2 * CI_DIP + horizonDip(alt) + CI_REFR / RAD) ? 1 : 0,
                               state.moonI * smooth01(-state.elev / 2)];
 
   // The white balance (uBalance): a camera's for daylight (DAY_BALANCE),
@@ -10977,7 +10993,7 @@ const SkySound = (() => {
   const BARE = Math.log2(ISUN / Math.PI);   // sunlitLevel with no air in the way, its most
   function adaptedLevel(alt, e, floor) {
     let level = sunlitLevel(alt, e);
-    const set = -Math.acos(RG / (RG + alt)) / RAD;
+    const set = -horizonDip(alt);
     for (let k = Math.ceil(Math.max(e, set) / EYE_STEP); k * EYE_STEP <= 90; k++) {
       const up = k * EYE_STEP, fade = EYE_FADE * (up - e);
       if (BARE - fade <= Math.max(level, floor)) break;
