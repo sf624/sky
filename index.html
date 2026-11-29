@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <!-- The Pages workflow replaces "dev" with the commit (and the pull request) it publishes: shown by ?debug=1. -->
-<meta name="build" content="5568109 main">
+<meta name="build" content="d118012 main">
 <title>Sky — レイリー散乱の空</title>
 <style>
   :root {
@@ -2007,7 +2007,9 @@ const int MS_GROUPS = 18;       // ...and its groups of NH rows (MS_GROUPS in th
 const float MS_MU_MIN = -0.35;
 const float STAR_GAIN = 20.0;   // the core of a star of magnitude 6.5, of the airglow's radiance (see main)
 const float STAR_LN_MAG = 0.6447;   // a star's brightness as drawn, ln per magnitude (0.7 of the real 0.921: a "look")
-const float EYE_GAIN = 6.0;     // the Milky Way and the zodiacal cone, of their brightness (see main)
+const float EYE_GAIN = 6.0;     // the Milky Way and the zodiacal cone where they are faint, of their brightness (glowSeen)...
+const float GLOW_SEEN = 2000.0; // ...and less, down to their own, as their brightness passes this (S10)
+const float GLOW_AIR = 400.0;   // a glow this bright (S10) loses three quarters of what the air takes from a star (glowSeen)
 const float STAR_LOSS = 0.4;    // under a moon: magnitudes the eye, adapted to the moonlit world, loses (see main)
 const float STAR_FADE = 0.25;   // ...and a star this many magnitudes over the limit is shown in full
 const vec2 MOON_VEIL = vec2(45.0, 25.0);   // the moon's glare in the eye (glareShape) fades out from MOON_VEIL.y to .x degrees (see main)
@@ -2214,6 +2216,31 @@ vec4 zodiacal(float x, float y) {
   return vec4(cone * across,
               78.6 * across + 19.3 * exp(-(1.0 + x) / 0.01) + 62.3 * exp(-(1.0 + x) / 0.511),
               cone, 0.85 * exp(-b * b) + 0.15 * exp(-0.25 * b * b));
+}
+
+// A glow of the night sky (the Milky Way and the zodiacal cone together, b
+// in S10) as it is drawn. x: how many times its own light. A screen's dark
+// end hides a faint glow that the dark-adapted eye sees plainly, so a faint
+// glow is drawn EYE_GAIN times its light; a bright one shows by itself, and
+// the more of it, the less it is raised. By its own brightness alone, at
+// every hour: the brightness drawn rises with the real one throughout (by
+// 0.375 of it at the least, at 1.7 GLOW_SEEN). From the Milky Way's bright
+// clouds (300 to 650 S10) to the cone 22 degrees from the sun (3600) the
+// brightness drawn then goes as the number of the eye's threshold steps
+// that a glow stands above a sky of 300 S10 (Crumey, 2014: for a large
+// area the threshold contrast falls as the fourth root of the background),
+// within a quarter; with one factor the cone's base was drawn 5.6 times the
+// Milky Way's brightest, where the steps say 2.8.
+// y: the share of the air's loss that it bears (main). The air scatters
+// light out of every line of sight and the light of the whole sky into it:
+// a glow as faint as the sky around it gets back about what it loses, less
+// what goes down to the ground (half the loss, as the airglow); a glow far
+// brighter than the sky gets back next to nothing and is dimmed nearly as
+// a star (Noll et al., 2012, for the zodiacal light from the ground: 0.56
+// and 0.71 of a star's loss at 200 and 400 S10).
+vec2 glowSeen(float b) {
+  float x = b / GLOW_SEEN;
+  return vec2(1.0 + (EYE_GAIN - 1.0) / (1.0 + x * x), 1.0 - 0.5 / (1.0 + b / GLOW_AIR));
 }
 
 float cornetteShanks(float g, float mu) {
@@ -7834,26 +7861,46 @@ void main() {
     // the Milky Way come out by themselves as the twilight fades.
     float vanRhijn = 1.0 / sqrt(1.0 - 0.90 * (1.0 - d.y * d.y));   // a thin layer seen aslant
     float free = 1.0 - moonMask;                     // the moon hides what lies behind it
-    vec4 tk[3];
-    vec4 tg[3];                                      // ...and for the airglow (below)
-    for (int k = 0; k < 3; k++) {
-      tk[k] = vis * exp(-(uBR[k] * od.x + extM * uMA[k] * od.y + uBO[k] * od.z));
-      // The air dims the airglow, the Milky Way and the zodiacal light, but
-      // scatters much of that light back towards the eye: count half the loss.
-      tg[k] = vis * exp(-0.5 * (uBR[k] * od.x + extM * uMA[k] * od.y + uBO[k] * od.z));
-    }
     // Airglow and the Milky Way, relative to the airglow. The zodiacal light
     // (zodiacal), of the sun's colour: its floor and the gegenschein, and its
     // cone as drawn, of the fit's brightness along the ecliptic and the
-    // band's shape across it. The Milky Way and the cone are drawn EYE_GAIN
-    // times their light, at every hour: large faint glows that the
-    // dark-adapted eye sees plainly, where a screen's dark end would hide
-    // them. One gain for both keeps their ratio.
+    // band's shape across it. The Milky Way and the cone are drawn as the
+    // dark-adapted eye sees them (glowSeen), at every hour: by their own
+    // brightness together, EYE_GAIN times their light where they are faint,
+    // less where they are bright. One factor for both keeps their ratio.
     float mw = milkyWay(c);
     vec4 z = zodiacal(dot(d, uSun), dot(c, uEcliptic));
+    vec2 seen = glowSeen(uNight / S10 * mw + z.z * z.w);
+    vec4 tk[3];
+    vec4 tg[3];                                      // ...for the airglow and the zodiacal light's floor...
+    vec4 tz[3];                                      // ...and for the Milky Way and the cone (below)
+    for (int k = 0; k < 3; k++) {
+      vec4 depth = uBR[k] * od.x + extM * uMA[k] * od.y + uBO[k] * od.z;
+      tk[k] = vis * exp(-depth);
+      // The air dims the airglow, the Milky Way and the zodiacal light, but
+      // scatters much of that light back towards the eye: the airglow and
+      // the zodiacal light's floor, all over the sky, bear half the loss, a
+      // brighter glow more of it (glowSeen).
+      tg[k] = vis * exp(-0.5 * depth);
+      tz[k] = vis * exp(-seen.y * depth);
+    }
+    // The glow of the night sky (and the zodiacal light) is wide: thin
+    // cloud scatters it on forward and lets it through by CI_FWD of what
+    // it takes, as it does the air behind it (visX), and adds the rest as
+    // its own light (H); taken out whole, dense ice stood as dark streaks
+    // across the moonlit sky.
+    float vg = visX / max(vis, 1e-6);
+    // The glows at the eye: the airglow and the zodiacal light's floor
+    // (wide), and the Milky Way and the cone as drawn (own).
+    vec4 wide[3], own[3];
+    for (int k = 0; k < 3; k++) {
+      vec4 blue = pow(uWL[k], vec4(-3.0));
+      wide[k] = vg * free * tg[k] * (uNight * vanRhijn * blue + S10 * z.y);
+      own[k] = vg * free * seen.x * tz[k] * (uNight * mw * blue + S10 * z.z * z.w);
+    }
     // Under a moon what the eye sees of the stars is set by the light round
-    // each: the sky behind it (the air's light so far, the airglow, the
-    // Milky Way) and the moon's glare in the eye, and by the eye's
+    // each: the sky behind it (the air's light so far and the glows, as
+    // drawn) and the moon's glare in the eye, and by the eye's
     // adaptation to the moonlit world. The faintest star seen, mLim, is
     // Crumey's (2014) for that background, less STAR_LOSS. A star is then
     // shown as a star of the moonless night's scale that much fainter
@@ -7864,7 +7911,7 @@ void main() {
     float mLim = 99.0, shift = 0.0, ext = 1.0;
     if (uStarMoon > 0.0) {
       vec4 bg[3];
-      for (int k = 0; k < 3; k++) bg[k] = L[k] + tg[k] * (visX / max(vis, 1e-6)) * (uNight * (vanRhijn + EYE_GAIN * mw) * free * pow(uWL[k], vec4(-3.0)) + S10 * (z.y + EYE_GAIN * z.z * z.w) * free);
+      for (int k = 0; k < 3; k++) bg[k] = L[k] + wide[k] + own[k];
       float bgY = ISUN * (0.2126 * (dot(uWR[0], bg[0]) + dot(uWR[1], bg[1]) + dot(uWR[2], bg[2]))
                         + 0.7152 * (dot(uWG[0], bg[0]) + dot(uWG[1], bg[1]) + dot(uWG[2], bg[2]))
                         + 0.0722 * (dot(uWB[0], bg[0]) + dot(uWB[1], bg[1]) + dot(uWB[2], bg[2])));
@@ -7875,8 +7922,6 @@ void main() {
       shift = uStarMoon * max(6.5 - mLim, 0.0);
       ext = uStarLift * exp(-0.921 * shift);
     }
-    float glow = uNight * (vanRhijn + EYE_GAIN * mw * ext) * free;
-    float zodi = S10 * (z.y + EYE_GAIN * z.z * z.w * ext) * free;
     vec4 st[3];
     for (int k = 0; k < 3; k++) st[k] = vec4(0.0);
     ivec2 cell = starCell(c);
@@ -7908,18 +7953,12 @@ void main() {
         for (int k = 0; k < 3; k++) st[k] += fade * w * pow(uWL[k], vec4(tilt));
       }
     }
-    // The glow of the night sky (and the zodiacal light) is wide: thin
-    // cloud scatters it on forward and lets it through by CI_FWD of what
-    // it takes, as it does the air behind it (visX), and adds the rest as
-    // its own light (H); taken out whole, dense ice stood as dark streaks
-    // across the moonlit sky.
-    float vg = visX / max(vis, 1e-6);
     // The stars: the core of a star of magnitude 6.5 is STAR_GAIN times the
     // airglow's radiance, each magnitude brighter STAR_LN_MAG brighter.
     float stars = uNight * STAR_GAIN * free * uStarLift;
     for (int k = 0; k < 3; k++) {
       G[k] += tk[k] * sun;
-      L[k] += tk[k] * (sun + moon * moonMask + stars * st[k]) + tg[k] * vg * (glow * pow(uWL[k], vec4(-3.0)) + zodi);
+      L[k] += tk[k] * (sun + moon * moonMask + stars * st[k]) + wide[k] + ext * own[k];
     }
     starL = stars * dot(tk[1] * st[1], vec4(1.0));
   }
