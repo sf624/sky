@@ -447,6 +447,216 @@
    "note": "Stars 12 levels over their surroundings per 10 000 px, in the sky above some 33 degrees of the frame. main 3dd244b: 13.6 (to 6.75, as on a moonless night), c61d584: 1.98 (4.75); the fix: 3.91 (5.5). Target about 5.5; the Milky Way faint."
   },
   {
+   "name": "night-zodiacal-base-11km",
+   "q": "date=333&time=18.7&clock=solar&lat=35&lon=135&alt=11&at=22.941,19.995&yaw=59.68&pitch=2.29&heading=48.93&cloud=0.5&mid=0&cirrus=0.4&haze=1&wind=6&moon=19",
+   "reported": "2026-11-29",
+   "wrong": "at night from 11 km towards where the sun had set (the sun 21 degrees down, no moon up), the zodiacal cone stood on the horizon as a large pale glow, by far the brightest thing in the night sky: drawn 6 times its light like the faint Milky Way, at half the air's loss (#173)",
+   "measures": [
+    {
+     "measure": "lumaPct",
+     "region": [
+      0.4375,
+      0.4167,
+      0.1563,
+      0.1111
+     ],
+     "p": 50,
+     "max": 70,
+     "min": 30
+    },
+    {
+     "measure": "lumaPct",
+     "region": [
+      0.4375,
+      0.4167,
+      0.1563,
+      0.1111
+     ],
+     "p": 50,
+     "against": "night-zodiacal-base-11km",
+     "againstRegion": [
+      0.0781,
+      0.4167,
+      0.1563,
+      0.1111
+     ],
+     "max": 10.5,
+     "min": 4
+    }
+   ],
+   "bad": "b4f4430",
+   "note": "The cone's brightest part over the horizon (median luma), and that over the dark sky at the same height to the left. main b4f4430: 97.3 and 14.2; the fix: 55.4 and 8.1. In light the cone there is some 10 times the sky; the lower limits keep it the brightest glow of a moonless night."
+  },
+  {
+   "name": "night-milky-way-sgr-11km",
+   "q": "date=200&time=22&clock=solar&lat=35&lon=135&alt=11&yaw=-0.56&pitch=32.96&heading=-10.56&cloud=0&mid=0&cirrus=0&haze=1&wind=6&moon=0",
+   "reported": "2026-11-29",
+   "wrong": "a guard: the Milky Way in Sagittarius on a moonless night keeps its lift (it is faint: #173 changes only what is bright), over a dark sky",
+   "measures": [
+    {
+     "measure": "lumaPct",
+     "region": [
+      0.46,
+      0.35,
+      0.08,
+      0.3
+     ],
+     "p": 50,
+     "min": 20,
+     "max": 36
+    },
+    {
+     "measure": "lumaPct",
+     "region": [
+      0.28,
+      0.64,
+      0.06,
+      0.1
+     ],
+     "p": 50,
+     "max": 10
+    }
+   ],
+   "note": "A guard, not a flaw. The plane from galactic longitude 0 to 16 (median luma), and the sky 25 degrees off it. main b4f4430: 24.9 and 7.9; with the lift by brightness: 24.8 and 7.9."
+  },
+  {
+   "name": "night-zodiacal-cone-11km",
+   "q": "date=80&time=19.8142&clock=solar&lat=35&lon=135&alt=11&yaw=98.57&pitch=9.06&heading=88.57&cloud=0&mid=0&cirrus=0&haze=1&wind=6&moon=0",
+   "reported": "2026-11-29",
+   "wrong": "a moonless spring evening from 11 km (the sun 22 degrees down, a steep ecliptic): the cone 25 to 30 degrees from the sun at half of white, 4 times the level of the Milky Way in Sagittarius, where the eye sees it some 2 to 3 times as plain (#173)",
+   "measures": [
+    {
+     "measure": "lumaPct",
+     "region": [
+      0.474,
+      0.478,
+      0.06,
+      0.1
+     ],
+     "p": 50,
+     "against": "night-milky-way-sgr-11km",
+     "againstRegion": [
+      0.46,
+      0.35,
+      0.08,
+      0.3
+     ],
+     "max": 3.4,
+     "min": 1.5
+    },
+    {
+     "measure": "lumaPct",
+     "region": [
+      0.474,
+      0.478,
+      0.06,
+      0.1
+     ],
+     "p": 50,
+     "against": "night-zodiacal-cone-11km",
+     "againstRegion": [
+      0.152,
+      0.456,
+      0.06,
+      0.1
+     ],
+     "max": 10,
+     "min": 4
+    },
+    {
+     "measure": "lumaPct",
+     "region": [
+      0.434,
+      0.187,
+      0.06,
+      0.1
+     ],
+     "p": 50,
+     "min": 38
+    }
+   ],
+   "bad": "b4f4430",
+   "note": "The cone 30 degrees from the sun over the Milky Way's plane in Sagittarius (night-milky-way-sgr-11km), over the sky beside it, and the cone 50 degrees from the sun (a guard: the far cone keeps its lift). main b4f4430: 4.52, 13.8 and 46.6; the fix: 2.92, 8.2 and 43.8."
+  },
+  {
+   "name": "night-milky-way-anticentre-11km",
+   "q": "date=20&time=22&clock=solar&lat=35&lon=135&alt=11&yaw=44.85&pitch=81.71&heading=34.85&cloud=0&mid=0&cirrus=0&haze=1&wind=6&moon=0",
+   "reported": "2026-11-29",
+   "wrong": "a guard: the faint winter Milky Way (the anticentre) on a moonless night still shows over the sky",
+   "measures": [
+    {
+     "measure": "lumaPct",
+     "region": [
+      0.4,
+      0.4,
+      0.2,
+      0.2
+     ],
+     "p": 50,
+     "min": 12
+    },
+    {
+     "measure": "lumaPct",
+     "region": [
+      0.4,
+      0.4,
+      0.2,
+      0.2
+     ],
+     "p": 50,
+     "against": "night-milky-way-anticentre-11km",
+     "againstRegion": [
+      0.375,
+      0.07,
+      0.12,
+      0.12
+     ],
+     "min": 1.8
+    }
+   ],
+   "note": "A guard, not a flaw. The plane at the anticentre (median luma), and that over the sky 25 degrees off it. main b4f4430: 13.9 and 2.41; with the lift by brightness: the same."
+  },
+  {
+   "name": "dusk-zodiacal-no-second-dusk-0.3km",
+   "q": "date=80&clock=solar&lat=35&lon=135&alt=0.3&yaw=98.57&pitch=9.06&heading=88.57&cloud=0&mid=0&cirrus=0&haze=1&wind=6&moon=0",
+   "sweep": {
+    "param": "time",
+    "values": [
+     18.9802,
+     19.0626,
+     19.1452,
+     19.2279,
+     19.3109,
+     19.3941,
+     19.4775,
+     19.5612,
+     19.6452,
+     19.7296,
+     19.8142
+    ]
+   },
+   "reported": "2026-11-29",
+   "wrong": "a moonless spring evening from 0.3 km, looking at the cone as dusk ends: the twilight faded to luma 50 in the cone, then the cone came up again to 88 (the sun 18 degrees down), a second glow after dusk (#173)",
+   "measures": [
+    {
+     "measure": "lumaRise",
+     "region": [
+      0.45,
+      0.42,
+      0.1,
+      0.16
+     ],
+     "max": 10
+    },
+    {
+     "measure": "exposureStep",
+     "max": 0.7
+    }
+   ],
+   "bad": "b4f4430",
+   "note": "The sun from 12 to 22 degrees down (date 80, latitude 35, one degree a still). The largest rise of the cone's luma (the frame's centre) from a still to a later one, and the largest step of the exposure. main b4f4430: 30.6 and 0.58 stops; the fix: 2.6 and 0.58. From 11 km the cone still comes up as the exposure opens after the twilight (from 18 to 74): the eye adapting, like the stars."
+  },
+  {
    "name": "sky-40km-day",
    "q": "date=325&time=16.6256&alt=40&yaw=241.5&pitch=60&cirrus=0",
    "reported": "2026-11-21",

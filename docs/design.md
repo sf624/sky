@@ -3755,8 +3755,9 @@ exposure and lies over it, not because anything switches it off; as the
 twilight fades, the stars and the Milky Way come out by themselves, the
 brightest first. No switch on the hour, the sun's height or the moon's,
 and no threshold on one light's contrast, raises or hides a light. Where a
-light needs help to look as the eye sees it, the help is a constant gain
-(below) or the night's tone curve, which applies to everything alike.
+light needs help to look as the eye sees it, the help is a fixed function
+of that light's own brightness (below) or the night's tone curve, which
+applies to everything alike.
 
 Rays that reach the top of the air (no sea, not behind a thick cloud) get,
 all dimmed and reddened by the air:
@@ -3773,20 +3774,62 @@ all dimmed and reddened by the air:
 - **Airglow** (`uNight`), brighter towards the horizon (van Rhijn's factor),
   and **the Milky Way** (`milkyWay`): a noise pattern on the real galactic
   plane, brighter towards its centre, relative to the airglow. The air
-  takes only half of their light away: it scatters much of what it takes
-  back towards the eye, and the sky from cruise brightens towards the
-  horizon (by about 1.5 times at 5 degrees up) instead of staying flat.
-  The Milky Way is drawn `EYE_GAIN` = 6 times its light, at every hour,
-  and so is the zodiacal cone: large faint glows that the dark-adapted
-  eye sees plainly, where a screen's dark end would hide them. One gain
-  for both keeps their ratio. On a moonless night, towards Sagittarius
-  from cruise (`date=200&time=1.5&moon=0&yaw=20&pitch=8`), its brightest
-  parts stand at about 47 of 255 over a sky of 10; under a
-  quarter moon it is faint, and under a full moon it is lost in the
-  moonlit sky. Before, it was raised up to 6.5 times more as the night eye
-  came in, by its contrast with the sky and the moon's glare in the eye
-  (`MILKY_EYE`, `MILKY_SEEN`): as a moon set, that contrast crossed its
-  threshold within a few minutes and the Milky Way came in at once.
+  takes only half of the airglow's light away: it scatters much of what
+  it takes back towards the eye, and the sky from cruise brightens
+  towards the horizon (by about 1.5 times at 5 degrees up) instead of
+  staying flat.
+- **The glows as the eye sees them** (`glowSeen`). The Milky Way and the
+  zodiacal cone (below) are large faint glows that the dark-adapted eye
+  sees plainly, where a screen's dark end would hide them: a real sky is
+  some 300 S10 (stars of the 10th magnitude per square degree; Masana et
+  al., 2021: airglow 165, zodiacal light 95, starlight 75 nW/m2/sr at the
+  zenith), the Milky Way's bright clouds 300 to 650 S10 over it, twice to
+  three times the sky. So they are drawn more than their light, by a
+  fixed function of their own brightness together (`b`, in S10, before
+  the air), at every hour:
+  - the lift, `1 + (EYE_GAIN - 1) / (1 + (b / GLOW_SEEN)^2)`: `EYE_GAIN`
+    = 6 times its light for a faint glow, and less as its brightness
+    passes `GLOW_SEEN` = 2000 S10, down to its own light. The Milky Way
+    keeps 5.5 to 6 (its brightest clouds, 650 S10: 5.5), the cone 40
+    degrees from the sun and beyond 5.3 to 6; the cone at 30 degrees
+    (1700 S10) gets 3.9, at 25 degrees 2.8, at 22 degrees (3600 S10) 2.2,
+    at 15 degrees 1.2. The brightness drawn rises with the real one
+    throughout (by at least 0.375 of it). Before, one factor of 6 served
+    both: it drew the cone's base, which is 10 times the sky, 5.6 times
+    as far over the sky as the Milky Way's brightest clouds, as its light
+    is. The eye does not see it so: its threshold for a large area falls
+    as the fourth root of the background (Crumey, 2014, Eq. 35: a
+    contrast of 0.11 on a dark sky with a field factor of 2, 0.054 at 3000
+    S10), and counted in such steps the Milky Way's brightest clouds stand
+    13 steps above the sky, the cone at 30 degrees 24, at 25 degrees 30 and
+    at 22 degrees 36: 2 to 3 times as plain, not 5. With the lift by
+    brightness the light drawn goes as those steps from 300 to 3600 S10,
+    within a quarter. Observers on the ground, who see the cone from some
+    30 degrees on through the air of the horizon, call it "of similar
+    brightness to the Milky Way" (Cowley) and "bright enough to cast
+    shadows" under the darkest skies, as the Milky Way in Sagittarius
+    (Bortle, 2001). It remains a look: in light, both glows are drawn up
+    to 6 times too strong against the sky.
+  - the share of the air's loss it bears, `1 - 0.5 / (1 + b /
+    GLOW_AIR)`, `GLOW_AIR` = 400 S10: half for a faint glow, as the
+    airglow (it gets back from the rest of the sky about what it loses),
+    0.7 to 0.8 for the Milky Way's bright clouds, 0.94 for the cone's base, which
+    gets back next to nothing and is dimmed nearly as a star (for the
+    zodiacal light from the ground, Noll et al., 2012, find 0.56 of a
+    star's loss at 200 S10 and 0.71 at 400). Looking level from 11 km a
+    star keeps 0.19 of its light at 555 nm (ozone and the air), and the
+    cone's base now 0.22, where half the loss left it 0.44; 2 degrees up,
+    0.39 (0.60); from 0.3 km at 10 degrees up, 0.35 (0.56).
+
+  On a moonless night, towards Sagittarius from cruise
+  (`date=200&time=22&moon=0&yaw=-0.6&pitch=33`), the Milky Way's plane
+  stands at 22 to 39 of 255 over a sky of 7, as with the one factor
+  (within 2); under a quarter moon it is faint, and under a full moon it
+  is lost in the moonlit sky. Before, it was raised up to 6.5 times more
+  as the night eye came in, by its contrast with the sky and the moon's
+  glare in the eye (`MILKY_EYE`, `MILKY_SEEN`): as a moon set, that
+  contrast crossed its threshold within a few minutes and the Milky Way
+  came in at once.
 - **The zodiacal light** (`zodiacal`): sunlight scattered by the dust
   between the planets, of the sun's colour, a cone along the ecliptic
   that is brightest near the sun, a faint band along the rest of it, and
@@ -3816,10 +3859,12 @@ all dimmed and reddened by the air:
   shape across it.
 
   It is drawn at every hour; by day and in civil twilight the sky is
-  thousands of times brighter and lies over it. The air dims it as the
-  Milky Way. Its floor and the gegenschein are drawn as they are. Its cone
-  is drawn `EYE_GAIN` times the fit's brightness along the ecliptic, and
-  across it as the eye sees it: along the ecliptic the fit widens with the
+  thousands of times brighter and lies over it. Its floor and the
+  gegenschein are drawn as they are, at half the air's loss, as the
+  airglow (the gegenschein, some 40 S10 over the band, is at the eye's
+  threshold, and does not show on the page). Its cone is drawn as the eye
+  sees it (`glowSeen`, above), of the fit's brightness along the ecliptic,
+  and across it as the eye sees it: along the ecliptic the fit widens with the
   angle from the sun (it is flattened by the same ratio at every angle),
   and drawn so the cone spread into a fan and read as a soft glow on the
   horizon. The eye sees a cone instead, widest and brightest at its base,
@@ -3833,11 +3878,23 @@ all dimmed and reddened by the air:
   `ZODI_MOST` = 6 times the sky, faded by a moon above the horizon
   (`ZODI_MOON`), and drawn only once the night eye came in.
 
-  On a moonless spring evening (sun 18 degrees down, 35 degrees north;
-  `date=80&time=19.45&yaw=90&pitch=15`) the cone stands from the glow at
-  the horizon to some 60 degrees up, as on main before. Under a gibbous
-  moon in the last of the twilight it is a trace. It costs a few
-  operations per pixel of sky, now at every hour.
+  On a moonless spring evening (sun 22 degrees down, 35 degrees north;
+  `date=80&time=19.81&yaw=98.6&pitch=9&moon=0`) the cone stands from the
+  horizon to some 60 degrees up. From 11 km it is brightest 30 degrees
+  from the sun, at 73 of 255 over a sky of 9 (25 degrees: 52; 40: 64; 50:
+  46; 60: 33), some 3 times the level of the Milky Way in Sagittarius;
+  from 0.3 km, through the air of the horizon, at 47 and 41 at 40 and 50
+  degrees, about the Milky Way's brightest (39), as observers on the
+  ground describe it; from 40 km, with no air before it, 96 at 25
+  degrees. With one factor of 6 and half the air's loss it stood at 127
+  at 25 degrees from 11 km (115 at 30), half of white, 74 from 0.3 km and
+  160 from 40 km. As dusk ends near the ground the twilight now fades
+  into the cone (its level 33 to 38 from the sun 14 degrees down on);
+  before, the cone came up again after the twilight, from 50 to 88. From
+  cruise it still comes up as the exposure opens (18 at 14 degrees down,
+  74 at 20), as the stars do. Under a gibbous moon in the last of the
+  twilight it is a trace. It costs a few operations per pixel of sky, at
+  every hour.
 - **Stars** from Wikidata (CC0), to magnitude 6.5 (the `stars` block: six
   bytes per star, brightest first, about 8,800 stars; built by
   `tools/make-stars.py`, the source is named in `THIRD_PARTY_NOTICES.md`). About a hundred

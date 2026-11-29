@@ -2229,15 +2229,15 @@ vec4 zodiacal(float x, float y) {
 // brightness drawn then goes as the number of the eye's threshold steps
 // that a glow stands above a sky of 300 S10 (Crumey, 2014: for a large
 // area the threshold contrast falls as the fourth root of the background),
-// within a fifth; with one factor the cone's base was drawn 5.6 times the
+// within a quarter; with one factor the cone's base was drawn 5.6 times the
 // Milky Way's brightest, where the steps say 2.8.
 // y: the share of the air's loss that it bears (main). The air scatters
 // light out of every line of sight and the light of the whole sky into it:
 // a glow as faint as the sky around it gets back about what it loses, less
 // what goes down to the ground (half the loss, as the airglow); a glow far
 // brighter than the sky gets back next to nothing and is dimmed nearly as
-// a star (Noll et al., 2012, for the zodiacal light from the ground: 0.5
-// to 0.75 of a star's loss from 200 to 500 S10).
+// a star (Noll et al., 2012, for the zodiacal light from the ground: 0.56
+// and 0.71 of a star's loss at 200 and 400 S10).
 vec2 glowSeen(float b) {
   float x = b / GLOW_SEEN;
   return vec2(1.0 + (EYE_GAIN - 1.0) / (1.0 + x * x), 1.0 - 0.5 / (1.0 + b / GLOW_AIR));
