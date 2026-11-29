@@ -9412,7 +9412,10 @@ const SkySound = (() => {
   // field itself (an order computed, not guessed): in deep twilight the
   // series kept the colour of the light scattered twice, the red glow low
   // on the horizon, and the air came out orange where the sky over it is
-  // blue. One value per wavelength: the mean light that reaches a point, to
+  // blue. In it the light scattered once is scattered on by each phase
+  // function (readShape), and the ground gives back the sky's light: spread
+  // evenly and without that, the table's light at sea level in twilight was
+  // 0.85 of the reference's (issue #40). One value per wavelength: the mean light that reaches a point, to
   // be times the scattering coefficient there; over altitude and sun angle.
   // Depends on the haze.
   // A second table, for the low clouds (cloudSky in the shader): the light
@@ -11386,7 +11389,7 @@ const SkySound = (() => {
     // only every 50 ms or so while the page starts and the GPU is busy, and
     // a slice a frame made the tables take 1.8 s.
     await slices([buildDepths()], share => done(0.05 + 0.08 * share), soon);
-    // The table of multiple scattering, the longest (some 0.2 to 0.3 s),
+    // The table of multiple scattering, the longest (some 0.5 s),
     // reads the first table (`sunDepth`). It goes on beside the others, and
     // while the GPU compiles the programs and draws the textures below; the
     // first frame waits for it. Run after the others, in slices a frame, it

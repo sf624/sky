@@ -2565,6 +2565,66 @@
    "note": "The sky 15 to 25 degrees up, across the middle of the frame, in linear light (the page's power 2.2). r/g 1.095, b/g 1.042 on main 5d3f581; 0.791 and 1.333 with the balance of #159; 0.842 and 1.390 since the open sky counts across the line by the haze's share only (#40)."
   },
   {
+   "name": "shadow-air-red-away-0.3km",
+   "q": "weather=clear&date=80&clock=solar&lat=35&moon=0&alt=0.3&yaw=-90&pitch=8&time=18.3257",
+   "reported": "2026-11-28",
+   "wrong": "near the sea, away from a sun 4 degrees down, the air in the Earth's shadow under 5 degrees up was too red: 1.2 to 1.4 times the reference's red (issue #40: the aerosol took the light scattered many times as even)",
+   "measures": [
+    {
+     "measure": "meanColour",
+     "label": "r/g, 0.5 to 4 up over 20 to 30 up",
+     "region": [
+      0.2,
+      0.558,
+      0.6,
+      0.05
+     ],
+     "of": "rg",
+     "against": "shadow-air-red-away-0.3km",
+     "againstRegion": [
+      0.2,
+      0.164,
+      0.6,
+      0.159
+     ],
+     "max": 9
+    }
+   ],
+   "bad": "ea13a3e",
+   "fixed": null,
+   "note": "TBD"
+  },
+  {
+   "name": "shadow-air-red-away-11km",
+   "q": "weather=clear&date=80&clock=solar&lat=35&moon=0&alt=11&yaw=-90&pitch=-4&time=18.3257",
+   "reported": "2026-11-28",
+   "wrong": "from cruise, away from a sun 4 degrees down, the haze 6 to 10 degrees under the eye's level was too red: 1.16 to 1.25 times the reference's red in the air alone (issue #40)",
+   "measures": [
+    {
+     "measure": "meanColour",
+     "label": "r/g, 6 to 10 down over 10 to 20 up",
+     "region": [
+      0.2,
+      0.529,
+      0.6,
+      0.058
+     ],
+     "of": "rg",
+     "against": "shadow-air-red-away-11km",
+     "againstRegion": [
+      0.2,
+      0.13,
+      0.6,
+      0.163
+     ],
+     "max": 9
+    }
+   ],
+   "bad": "ea13a3e",
+   "fixed": null,
+   "note": "TBD"
+  },
+  {
    "name": "low-sun-side-sky-blue-0.3km",
    "q": "weather=clear&date=80&clock=solar&lat=35&alt=0.3&yaw=0&pitch=8&time=18",
    "reported": "2026-11-27",

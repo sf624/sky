@@ -24,6 +24,25 @@ export function loadPage(indexPath = PAGE) {
   return new Function(src)();
 }
 
+// The page's table of what the aerosol scatters of the mean light towards a view (hazeData), over the mean light,
+// read as the shader reads it (msHaze): between its columns and rows, and between its views. h: height in km;
+// mus: the sun's cosine there; ch, cv: the view's cosines along the sun's side and from the vertical. At the
+// table's four wavelengths (SHAPE_W).
+export function hazeShare(P, h, mus, ch, cv) {
+  const x = Math.min(1, Math.max(0, (mus - P.MS_MU_MIN) / (1 - P.MS_MU_MIN))) * (P.NMU - 1), y = Math.sqrt(Math.min(1, Math.max(0, h / (P.RT - P.RG)))) * (P.NH - 1);
+  const i0 = Math.min(Math.floor(x), P.NMU - 2), j0 = Math.min(Math.floor(y), P.NH - 2), fx = x - i0, fy = y - j0;
+  const fa = Math.sqrt(Math.min(1, Math.max(0, 0.5 - 0.5 * ch / Math.sqrt(Math.max(1 - cv * cv, 1e-6))))) * (P.HZ_NA - 1);
+  const fe = (Math.sign(cv) * Math.sqrt(Math.abs(cv)) + 1) * 0.5 * (P.HZ_NE - 1);
+  const a0 = Math.min(Math.floor(fa), P.HZ_NA - 2), e0 = Math.min(Math.floor(fe), P.HZ_NE - 2), wa = fa - a0, we = fe - e0;
+  return [0, 1, 2, 3].map(c => {
+    let v = 0;
+    for (const [a, e, wv] of [[a0, e0, (1 - wa) * (1 - we)], [a0 + 1, e0, wa * (1 - we)], [a0, e0 + 1, (1 - wa) * we], [a0 + 1, e0 + 1, wa * we]])
+      v += wv * ((P.hazeData[P.hazeIndex(a, e, j0, i0, c)] * (1 - fx) + P.hazeData[P.hazeIndex(a, e, j0, i0 + 1, c)] * fx) * (1 - fy)
+        + (P.hazeData[P.hazeIndex(a, e, j0 + 1, i0, c)] * (1 - fx) + P.hazeData[P.hazeIndex(a, e, j0 + 1, i0 + 1, c)] * fx) * fy);
+    return v;
+  });
+}
+
 // The reference's own atmosphere: densities by height, from the page's
 // constants. opts: { haze, ozone (factor), mieExt, bl: fn or null }.
 export function makeAir(P, opts = {}) {

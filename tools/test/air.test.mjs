@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { PAGE, loadPage, makeAir } from '../ref/air.mjs';
+import { PAGE, loadPage, makeAir, hazeShare } from '../ref/air.mjs';
 import { makeSolver, rng, dirOf, NORD } from '../ref/mc.mjs';
 
 // The table of multiple scattering with `columns` columns of the sun's cosine (the page's own build).
@@ -22,6 +22,26 @@ function table(columns) {
   };
   return P;
 }
+
+test('what the aerosol scatters of the mean light by the view: an even light\'s share over all views, less away from the glow in twilight', () => {
+  // Until issue #40 the aerosol took the mean light for every view away from the glow (and 6 times the lean on top
+  // towards it): its share over all views came to 1.3 to 2, and the air in the Earth's shadow was 1.2 to 1.6 times
+  // too red. The reference has 0.50 (red) away from the glow at sea level with the sun 4 degrees down, and 4.1 towards it.
+  const P = loadPage(PAGE);
+  for (const _ of P.buildDepths()); for (const _ of P.buildMultiScatter(1));
+  for (const h of [0.05, 3, 11, 30]) for (const sun of [60, 30, 5, 0, -4, -8]) {
+    const mus = Math.sin(sun * Math.PI / 180), mean = [0, 0, 0, 0], NA = 200, NB = 100;
+    for (let a = 0; a < NA; a++) for (let b = 0; b < NB; b++) {
+      const cv = -1 + 2 * (a + 0.5) / NA, sv = Math.sqrt(1 - cv * cv);
+      hazeShare(P, h, mus, sv * Math.cos(Math.PI * (b + 0.5) / NB), cv).forEach((q, c) => { assert.ok(q > 0 && q < 12, `share ${q} at ${h} km, sun ${sun}`); mean[c] += q / (NA * NB); });
+    }
+    for (const m of mean) assert.ok(m > 0.95 && m < 1.06, `the share over all views ${m.toFixed(3)} at ${h} km, sun ${sun}`);
+  }
+  const mus = Math.sin(-4 * Math.PI / 180), away = hazeShare(P, 0.05, mus, -1, 0), towards = hazeShare(P, 0.05, mus, 1, 0), side = hazeShare(P, 0.05, mus, 0, 0);
+  assert.ok(away[3] > 0.4 && away[3] < 0.6 && away[0] > 0.55 && away[0] < 0.8, `away from the glow ${away.map(q => q.toFixed(2))}`);
+  assert.ok(towards[3] > 3.4 && towards[3] < 4.8, `towards the glow ${towards.map(q => q.toFixed(2))}`);
+  assert.ok(side[3] > 0.8 && side[3] < 1.1, `to the side ${side.map(q => q.toFixed(2))}`);
+});
 
 test('the table of multiple scattering, read between its columns, is that of a table eight times as fine', () => {
   // Read straight between columns 2 degrees apart, the light of twilight (e-fold a degree) came out up to 1.4
