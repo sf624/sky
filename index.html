@@ -9363,9 +9363,14 @@ const SkySound = (() => {
   const MIN_SCALE = 0.35;  // the smallest picture a slow GPU may draw, relative to the canvas
   // Frames slower than this many ms shrink the picture by sqrt(SCALE_AIM / ms).
   const SCALE_AIM = 30;
-  // Two measures in a row slower than this many ms shrink it; it grows by
-  // SCALE_GROW at a time while frames that much larger would stay under it.
-  const SCALE_SLOW = 40, SCALE_GROW = 1.12;
+  // Two measures in a row slower than SCALE_SLOW ms shrink it. A measure
+  // grows it while frames that much larger would take at most SCALE_ROOM ms
+  // (their time times the growth's square), by SCALE_GROW at most and by
+  // 1 % at least. If frames turn slow within SCALE_SOON measures of a
+  // growth, that size was too large: for SCALE_HOLD ms the picture grows to
+  // SCALE_BELOW of it at most, and the next time twice as long, up to
+  // SCALE_HOLD_MAX.
+  const SCALE_SLOW = 40, SCALE_ROOM = 36, SCALE_GROW = 1.12, SCALE_SOON = 3, SCALE_BELOW = 0.92, SCALE_HOLD = 30000, SCALE_HOLD_MAX = 240000;
   // The exposure follows the picture (see exposureFor and the shader
   // "meter"). Levels are log2 of the luminance before exposure.
   const METER = [64, 36];        // blocks of the picture the meter reads
@@ -12907,6 +12912,9 @@ const SkySound = (() => {
     // slider moved, took it down, and in flight at 30 frames a second, too
     // slow to grow back, it stayed down, stretched to the screen and soft.)
     let scale = fixedScale || 1, clock = 0, span = 0, count = 0, slow = 0, chained = false, pinnedScale = 0;
+    // The size a growth made too slow (ceiling, until ceilingUntil; 1: none),
+    // how long the next one holds, and the measures since the last growth.
+    let ceiling = 1, ceilingUntil = 0, hold = SCALE_HOLD, sinceGrow = Infinity;
     // A frame smaller than the picture gives each of its pixels less (see
     // UPSCALE in "mean"): a still takes more frames to settle, by the ratio
     // of their pixels, and in motion the past counts for as many frames'
@@ -13285,14 +13293,30 @@ const SkySound = (() => {
       if (!fixedScale && !pinnedScale && count >= 4 && span >= 400) {
         const ms = span / count;
         slow = ms > SCALE_SLOW ? slow + 1 : 0;
-        // (It grows when its frames, larger by that much, would still not be
-        // slow: their pixels by its square, at most. Until issue #80 it grew
-        // only under 24 ms a frame, and frames of 24 to 40 ms, as at 30
-        // frames a second, kept a picture shrunk by a few slow ones small
-        // for good.)
-        const grow = Math.min(SCALE_GROW, 1 / scale);
-        if (slow >= 2) scale = Math.max(Q.minScale || MIN_SCALE, scale * Math.sqrt(SCALE_AIM / ms));
-        else if (grow > 1 && ms * grow * grow < SCALE_SLOW) scale = Math.min(1, scale * grow);
+        if (wall > ceilingUntil) ceiling = 1;
+        // (Until issue #80 it grew only under 24 ms a frame, and frames of
+        // 24 to 40 ms, as at 30 frames a second, kept a picture shrunk by a
+        // few slow ones small for good. Grown whenever the larger frames
+        // were expected under SCALE_SLOW, with no room and no ceiling, it
+        // went up and down every few seconds where frames took about that
+        // long, and where frames wait for the screen's refresh, which hides
+        // the room left, at each try.)
+        if (slow >= 2) {
+          if (sinceGrow <= SCALE_SOON) {
+            ceiling = scale;
+            ceilingUntil = wall + hold;
+            hold = Math.min(2 * hold, SCALE_HOLD_MAX);
+          }
+          scale = Math.max(Q.minScale || MIN_SCALE, scale * Math.sqrt(SCALE_AIM / ms));
+          sinceGrow = Infinity;
+        } else {
+          sinceGrow++;
+          const grow = Math.min(SCALE_GROW, Math.sqrt(SCALE_ROOM / ms), (ceiling < 1 ? SCALE_BELOW * ceiling : 1) / scale);
+          if (grow >= 1.01) {
+            scale = Math.min(1, scale * grow);
+            sinceGrow = 0;
+          }
+        }
         span = count = 0;
       }
       chained = flying || adapting || tinting || calm < settleFrames + RELIGHT || midWait;

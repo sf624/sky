@@ -5499,12 +5499,30 @@ the GPU, up to some 100 ms on a phone. The mean reads the part drawn,
 The wall clock measures frames that follow one another: two measures in a
 row slower than `SCALE_SLOW` (40 ms) shrink `scale` (by
 `sqrt(SCALE_AIM / ms)`, with `SCALE_AIM` = 30, down to the level's
-`minScale`, else `MIN_SCALE` = 0.35). A measure grows it by `SCALE_GROW`
-(1.12, or less up to 1) when frames that much larger would still take
-under 40 ms: their time times the growth's square (the pixels' share of
-a frame's time is at most all of it). Until issue #80 it grew only under
-24 ms a frame, and frames of 24 to 40 ms (30 frames a second) kept a
-picture that a few slow frames had shrunk small for good. At rest
+`minScale`, else `MIN_SCALE` = 0.35). A measure grows it while frames that
+much larger would take at most `SCALE_ROOM` (36 ms): their time times the
+growth's square (the pixels' share of a frame's time is at most all of
+it), so by `sqrt(SCALE_ROOM / ms)`, at most `SCALE_GROW` (1.12) and up to
+1, and only by 1 % or more. If two slow measures come within `SCALE_SOON`
+(3) measures of a growth, that size was too large: the picture shrinks as
+above, and for `SCALE_HOLD` (30 s) it grows to `SCALE_BELOW` (0.92) of
+that size at most; each time this happens again the hold doubles, up to
+`SCALE_HOLD_MAX` (4 minutes). Slow frames at a size held for longer (a
+slider moved, the depth maps drawn again) set no ceiling.
+
+Until issue #80 it grew only under 24 ms a frame, and frames of 24 to 40
+ms (30 frames a second) kept a picture that a few slow frames had shrunk
+small for good. A rule that grew it whenever the larger frames were
+expected under 40 ms still did not grow it at 33 ms (33 times 1.12
+squared is 41), and where frames took about 40 ms it went up and down
+every few seconds. Simulated measures of frame times that follow the
+pixels drawn (`a`, their share of the canvas's), after 16 frames of 60
+ms, over 3000 frames: at `41 a` ms (plus 2 ms of noise) that rule changed
+the size 49 times after the first 300 frames, this one once; at 33 ms
+this one is back at full size within 60 frames. Frames that wait for the
+screen's refresh (60 Hz) hide the room left: with a GPU time of `35 a`,
+each try to grow past 33 ms makes frames of 50 ms; the ceiling keeps such
+tries to one after 30 s, then 60 s, 120 s, and every 4 minutes. At rest
 the picture is drawn at full size; the smaller past then counts as one
 frame. `?res=` fixes `scale` for tests.
 
