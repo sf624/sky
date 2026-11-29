@@ -836,6 +836,15 @@ The shaders must run on any WebGL2. The code keeps these rules:
   `all` cost 1.30 times main's frame among the heaps at 3 km, 1.18 inside
   the cirrus at 12.5 km and 1.08 in the default view (1898 x 982,
   2026-11-24).
+  With the map of the heaps (2026-11-29) a term of the field by the slider
+  was the same trap: `e -= f(uCloud) * H * H`, with `H` from the map, made
+  the frame over a deck 1.12 times main's (13.3 against 11.9 ms,
+  `overcast`), in eight forms and places, also as a term of the map's
+  value alone and with the heaps' block as a loop of one turn (15.6 ms).
+  With the slider's part computed in the JS and given as a uniform (`uFew`)
+  it costs nothing (11.7 ms), and so does a term in the clusters' mark
+  (`HEAP_NONE`). The same frame is slow in about one run of five whatever
+  the code (13.4 where the others read 11.7): take three rounds or more.
 - **A factor of 0 does not keep the picture.** A term that a uniform
   switches off at the page's defaults (`x += even * jitter`) still changes
   what the compiler makes of the code round it. Three cases, on this
