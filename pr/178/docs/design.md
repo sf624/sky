@@ -477,7 +477,8 @@ the overlays; it takes no pointer, so a drag on it turns the eye.
   `sunAndSidereal` gives the sun's longitude and the local sidereal time
   from the Astronomical Almanac's low-precision formulas (the sun within
   0.01 degree of NOAA's solar calculator). The stars keep their J2000
-  places (precession is left out: up to 0.3 degree in 2026). The panel's
+  places (precession is left out: up to 0.3 degree in 2026, and about 1.4
+  degrees at the year's range's ends, 1900 and 2100). The panel's
   clock keeps the moment when it changes (`setClock`); the sun then moves by
   the solar clock's error, at most 1.5 degrees.
 - The place button asks the browser for the place (only when it is
@@ -552,9 +553,15 @@ the overlays; it takes no pointer, so a drag on it turns the eye.
   stars were drawn.
 - `state.sky` (`uSky`) turns J2000 equatorial directions into local axes.
 
-The date slider covers a year: `?year=` (1900 to 2100), else the current
-one. On the UTC clock the year is that of the moment: playing past the last
-day goes on into the next year, and the now button sets the present year.
+The date slider covers a year: `?year=` (a whole number from `YEAR_MIN` =
+1900 to `YEAR_MAX` = 2100), else the current one; the year stays in that
+range. On the UTC clock the year is that of the moment: playing past the
+last day goes on into the next year, and stops at the end of 2100 (23:59
+on 31 December); the now button sets the present year. A new clock moves
+the year too when the moment crosses New Year (`onClock`: 03:00 solar
+time on 1 January at 135 degrees east is 18:03 UTC on 31 December of the
+year before). The debug overlay's address gives the year on the UTC clock,
+and on either clock when the address gave one.
 The moon's age starts from the
 date (`moonAgeOn`: the mean lunation, from the new moon of 6 January 2000)
 and is set again whenever the date slider moves; the moon slider then

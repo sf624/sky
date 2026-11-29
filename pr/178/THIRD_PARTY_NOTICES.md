@@ -18,6 +18,7 @@ The page includes the following code and data by others (BSD-3-Clause, CC0-1.0, 
 | --- | --- | --- | --- |
 | [Precomputed Atmospheric Scattering](https://github.com/ebruneton/precomputed_atmospheric_scattering), by Eric Bruneton: `atmosphere/demo/demo.cc` | 2017 (checked at commit 34f14e7) | BSD-3-Clause | the tables `SOLAR` and `OZONE` in `index.html`, 12 values each, resampled from `kSolarIrradiance` and `kOzoneCrossSection`; the parameters of the air taken from the same demo (Rayleigh scattering 13.558e-3 per km at 550 nm, `BETA_M`, `MIE_EXT`, the ozone density 5.374e21, the scale heights `HR` and `HM`, the ozone layer from 10 to 40 km, the Mie phase factor 0.8) |
 | [CIE 1931 colour-matching functions, 2 degree observer](https://doi.org/10.25039/CIE.DS.xvudnb9b) | CIE 2019 data set | citation asked | the table `CMF` in `index.html`, 12 wavelengths |
+| The moon's periodic terms of the ELP-2000/82 lunar theory (Chapront-Touzé and Chapront, Astronomy and Astrophysics 124, 1983), as abridged in Jean Meeus, *Astronomical Algorithms* (2nd ed., Willmann-Bell, 1998), chapter 47, tables 47.A and 47.B and the additive terms | 2nd edition, 1998 | numerical constants of a published theory; citation given | the tables `MOON_LR` (the first 32 of the 60 rows of 47.A) and `MOON_B` (the first 29 of the 60 rows of 47.B), with the mean arguments and the additive terms, in `moonPlace` in `index.html`; typed in from the book, and checked against JPL Horizons (`tools/test/moon.test.mjs`) |
 | [Wikidata](https://www.wikidata.org/) | retrieved 2026-11-15 | CC0-1.0 | the star catalogue embedded in `index.html` (the block with the id `stars`), built by `tools/make-stars.py` |
 
 ## License texts
@@ -173,6 +174,17 @@ The CIE asks for this citation:
 CIE 2019, Colour-matching functions of CIE 1931 standard colorimetric observer,
 International Commission on Illumination (CIE), Vienna, AT,
 DOI: 10.25039/CIE.DS.xvudnb9b
+```
+
+### The moon's periodic terms
+
+Cited as:
+
+```text
+M. Chapront-Touzé and J. Chapront, "The lunar ephemeris ELP 2000",
+Astronomy and Astrophysics 124, 50-62 (1983).
+J. Meeus, Astronomical Algorithms, 2nd ed., Willmann-Bell, Richmond (1998),
+chapter 47, "Position of the Moon".
 ```
 
 ### Wikidata
