@@ -80,7 +80,10 @@ export function makeSolver(air, opts = {}) {
   // light by order into accAir (NORD values), or into accSurface when the
   // ray's first event is the ground (the surface's light through the air).
   // firstNEE false: the first order is left out (taken by quadrature).
-  function path(w, rand, ox, oy, oz, dx, dy, dz, sx, sy, sz, accAir, firstNEE, accSurface = accAir) {
+  // accBy: three more sets (the air, the boundary layer's aerosol, the higher
+  // aerosol): the higher orders go to the one of the species that scatters
+  // the light towards the eye (the ray's first collision), not into accAir.
+  function path(w, rand, ox, oy, oz, dx, dy, dz, sx, sy, sz, accAir, firstNEE, accSurface = accAir, accBy = null) {
     const maj = majs[w], bR = air.bR[w], bM = air.bM[w], bMe = air.bMe[w], bO = air.bO[w];
     let px = ox, py = oy, pz = oz, thr = 1, order = 1, acc = accAir;
     let r = Math.hypot(px, py, pz), h = r - RG;
@@ -155,6 +158,7 @@ export function makeSolver(air, opts = {}) {
         // A new direction from the phase function of the species that scatters.
         const u = rand() * sS;
         let mu;
+        if (accBy && order === 1) acc = accBy[u < sR ? 0 : u < sR + sB ? 1 : 2];
         if (u < sR) {
           do { mu = 2 * rand() - 1; } while (rand() * 2 > 1 + mu * mu);
         } else {
