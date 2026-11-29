@@ -654,7 +654,9 @@ uniform vec4 uLobes[128];
 uniform vec2 uTower;
 // The weather map, made before the map of the heaps, which reads it (uZ -2).
 uniform sampler2D uWeatherIn;
-out vec4 outColor;
+// (outMore: the second layer of the map of the heaps, drawn with the first; in every other draw nothing takes it.)
+layout(location = 0) out vec4 outColor;
+layout(location = 1) out vec4 outMore;
 
 // An integer hash: xor-shifts and multiplies, Wellons' lowbias32
 // (hash-prospector, public domain). Inputs one apart give unrelated words.
@@ -825,13 +827,8 @@ float heapDisc(vec2 d, float R) {
   float d2 = dot(d, d);
   return d2 < R * R ? (R * R - d2) / (2.0 * R) : R - sqrt(d2);
 }
-// (The larger of two, rounded where they are within k of each other.)
-float heapJoin(float a, float b, float k) {
-  float h = max(1.0 - abs(a - b) / k, 0.0);
-  return max(a, b) + 0.25 * k * h * h;
-}
-// (The same for whole clouds. y: half the radius of the cloud's discs; zw: the weather at its middle; taken over with
-// the larger, and blended where the two are within k.)
+// (The larger of two, rounded where they are within k of each other; yzw: what goes with each (a disc's half radius;
+// a cloud's, and the weather at its middle), taken over with the larger, and blended where the two are within k.)
 vec4 heapJoin(vec4 a, vec4 b, float k) {
   float h = max(1.0 - abs(a.x - b.x) / k, 0.0);
   return vec4(max(a.x, b.x) + 0.25 * k * h * h, mix(a.yzw, b.yzw, smoothstep(-k, k, b.x - a.x)));
@@ -882,56 +879,62 @@ float heapCoreOf(vec2 o, float R, float turn, uint word) {
   return 0.9 * R - length(o - clamp(dot(o, ax), -along, along) * ax);
 }
 // The top's field of a cloud at o (km from its middle; ax: its axis): x, how high its top stands at the place, of its
-// tallest (fs makes the cloud's depth of it); y, the large billows alone, 0 to 1 (fs moves the rim by them, and breaks
-// a body up along their seams when clouds are few); z, the most that x is within HEAP_REACHED km of the place (the
-// same billows, each as wide again by that: for the map of the tops). Each billow is a paraboloid about a jittered
+// tallest (fs makes the cloud's depth of it, and moves the rim by it); y, no less than the most that x is within
+// HEAP_REACHED km of the place (the large billows, each as wide again by that, with the small ones at their crowns
+// everywhere: for the map of the tops, which must not stand under a top. For it the large billows of two cells
+// about are read: the nearest alone left a billow out along straight lines, and the map stood too low beside it).
+// Each billow is a paraboloid about a jittered
 // place of its lattice: they meet in creases, as a cauliflower's heads do. The lattices lie in the cloud's own frame
 // and are hashed with its word: no two clouds have the same top. A lattice's cell is a share of the cloud's radius
 // (HEAP_BILLOW.xy), but no finer than the map shows (zw, km: four and three texels): a small cloud lies on one or two
 // billows and is a low or a tall one as a whole. (With cells of its own radius, a small cloud's billows were a
 // texel each: noise, which broke it into flakes where the amount had shrunk it.) (One loop over both sizes: see
 // heapMap for why.)
-vec3 heapTop(vec2 o, float R, vec2 ax, uint word) {
+vec2 heapTop(vec2 o, float R, vec2 ax, uint word) {
   vec2 u = vec2(dot(o, ax), dot(o, vec2(-ax.y, ax.x)));
-  vec2 large = vec2(0.0), small = vec2(0.0);
-  for (int n = 0; n < HEAP_UPTO(18); n++) {
-    bool fine = n >= 9;
-    int c = n % 9;
+  vec2 large = vec2(0.0);
+  float small = 0.0;
+  for (int n = 0; n < HEAP_UPTO(34); n++) {
+    bool fine = n >= 25;
+    int c = fine ? n - 25 : n;
     float cell = fine ? max(HEAP_BILLOW.y * R, HEAP_BILLOW.w) : max(HEAP_BILLOW.x * R, HEAP_BILLOW.z);
-    vec2 id = floor(u / cell) + vec2(c % 3 - 1, c / 3 - 1);
+    vec2 id = floor(u / cell) + (fine ? vec2(c % 3 - 1, c / 3 - 1) : vec2(c % 5 - 2, c / 5 - 2));
     uint h = ihash(word + uint(int(id.x) + 64) + 131u * uint(int(id.y) + 64) + (fine ? 0x9e3779b9u : 0x85ebca6bu));
     vec3 q = heapRnd(h);
     float d = length(u - (id + 0.5 + 0.7 * (q.xy - 0.5)) * cell);
     float r = cell * mix(0.85, 1.1, q.z), a = float(ihash(h) & 1023u) / 1023.0;
     vec2 near = vec2(d, max(d - HEAP_REACHED, 0.0)) / r;
     vec2 b = (fine ? mix(0.5, 1.0, a) : mix(HEAP_TUR.x, 1.0, pow(a, HEAP_TUR.y))) * max(1.0 - near * near, 0.0);
-    if (fine) small = max(small, b);
+    if (fine) small = max(small, b.x);
     else large = max(large, b);
   }
-  vec2 top = mix(vec2(HEAP_LOW), vec2(1.0), large) * (1.0 - HEAP_SMALL * (1.0 - small));
-  return vec3(top.x, large.x, top.y);
+  return mix(vec2(HEAP_LOW), vec2(1.0), large) * vec2(1.0 - HEAP_SMALL * (1.0 - small), 1.0);
 }
-// A cloud at o: x, km inside its rim: its discs and their lobes; yzw: its top's field (heapTop).
+// A cloud at o: x, km inside its rim: its discs and their lobes; y: half the radius of the place's own disc or lobe
+// (by it fs shrinks each of them about its own middle when clouds are few: a body goes over into a group of heaps);
+// zw: its top's field (heapTop).
 vec4 heapCloud(vec2 o, float R, float turn, uint word) {
   int K = heapDiscs(R, word);
-  float ang = 6.2832 * turn, gap = mix(HEAP_STEP.x, HEAP_STEP.y, heapRnd(ihash(word + 0x5bd1e995u)).x), p = -9.0;
+  float ang = 6.2832 * turn, gap = mix(HEAP_STEP.x, HEAP_STEP.y, heapRnd(ihash(word + 0x5bd1e995u)).x);
   vec2 ax = vec2(cos(ang), sin(ang));
+  vec4 p = vec4(-9.0, 0.5 * R, 0.0, 0.0);
   uint h = word;
   for (int j = 0; j < HEAP_UPTO(K); j++) {
     vec3 c = heapDiscOf(j, K, R, ax, gap, h);
-    float d = heapDisc(o - c.xy, c.z), turnOf = heapRnd(h).z;
+    vec4 d = vec4(heapDisc(o - c.xy, c.z), 0.5 * c.z, 0.0, 0.0);
+    float turnOf = heapRnd(h).z;
     if (c.z > HEAP_LOBED) {
       uint h2 = h;
       for (int l = 0; l < HEAP_UPTO(3); l++) {
         h2 = ihash(h2 + 0x165667b1u);
         vec3 v = heapRnd(h2);
         float a2 = 6.2832 * (turnOf + (float(l) + 0.9 * v.x) / 3.0), rl = c.z * mix(0.35, 0.65, v.y);
-        d = heapJoin(d, heapDisc(o - c.xy - c.z * mix(0.6, 0.95, v.z) * vec2(cos(a2), sin(a2)), rl), 0.25 * c.z);
+        d = heapJoin(d, vec4(heapDisc(o - c.xy - c.z * mix(0.6, 0.95, v.z) * vec2(cos(a2), sin(a2)), rl), 0.5 * rl, 0.0, 0.0), 0.25 * c.z);
       }
     }
-    p = j == 0 ? d : heapJoin(p, d, 0.35 * R);
+    p = heapJoin(p, d, 0.35 * R);
   }
-  return vec4(p, heapTop(o, R, ax, word));
+  return vec4(p.xy, heapTop(o, R, ax, word));
 }
 // The weather at a cloud's middle (km on the map), which every place of the cloud takes. x: how far the map's amount
 // there (over 1 km) is over a half (gather); y: the clusters: the map's amount over some 3 km, less most of its
@@ -973,7 +976,7 @@ float heapCore(vec2 p, int level, float ownR, uint ownWord) {
 // the functions above stands once in the program. Written out size by size, Direct3D's compiler took 13 s over it.)
 vec4 heapMap(vec2 x, out vec3 top) {
   vec4 P = vec4(-HEAP_FAR, 0.5 * HEAP_S.x, 0.0, 1.0);
-  top = vec3(0.5);
+  top = vec3(0.5 * HEAP_S.x, 0.5, 0.5);
   vec2 at;
   float R, turn;
   uint word;
@@ -998,7 +1001,7 @@ vec4 heapMap(vec2 x, out vec3 top) {
         }
         if (!skip) {
           vec4 cloud = heapCloud(o, R, turn, word);
-          // (The top's field goes with the cloud's other numbers: see heapJoin.)
+          // (The disc's half radius and the top's field go with the cloud's other numbers: see heapJoin.)
           top = mix(top, cloud.yzw, smoothstep(-HEAP_FILLET, HEAP_FILLET, cloud.x - P.x));
           P = heapJoin(P, vec4(cloud.x, 0.5 * R, heapWeather(at)), HEAP_FILLET);
         }
@@ -1011,14 +1014,16 @@ vec4 heapMap(vec2 x, out vec3 top) {
 void main() {
   vec2 uv = gl_FragCoord.xy / uSize;
   if (uZ < -1.5) {
-    // The map of the heaps. Its fields (uZ -2, layer 0): r, the way in from the rim; g, the top's field; b, its
-    // large billows alone; a, the top's slope, per km over HEAP_SLOPE (the difference of neighbouring texels). The
-    // numbers of the place's cloud (uZ -3, layer 2): r, H; g and b, the weather at its middle; a, the most the
-    // top's field is within the heads' reach of the place.
+    // The map of the heaps, both its layers in one draw. Its fields (outColor, layer 0): r, the way in from the
+    // rim; g, the top's field; b, half the radius of the place's own disc or lobe, over HEAP_P.z; a, the top's
+    // slope, per km over HEAP_SLOPE (the difference of neighbouring texels). The numbers of the place's cloud
+    // (outMore, layer 2): r, H; g and b, the weather at its middle; a, no less than the most the top's field is
+    // within the heads' reach of the place.
     vec3 top;
     vec4 map = heapMap(uv * 256.0, top);
-    float slope = length(vec2(dFdx(top.x), dFdy(top.x))) * uSize / 256.0;
-    outColor = uZ < -2.5 ? vec4(map.gba, top.z) : vec4(map.r, top.xy, slope / HEAP_SLOPE);
+    float slope = length(vec2(dFdx(top.y), dFdy(top.y))) * uSize / 256.0;
+    outColor = vec4(map.r, top.y, top.x / HEAP_P.z, slope / HEAP_SLOPE);
+    outMore = vec4(map.gba, top.z);
     return;
   }
   if (uZ >= 3.0) {
@@ -2140,7 +2145,7 @@ uniform float uCirrus;  // amount of high, thin cloud: 0 (none) to 1
 // on the depth; z: the form's bias, added to the amount that turns heaps into a sheet (-1: heaps at every amount,
 // 1: a sheet); w: how smooth a sheet is (0: cells, 1: an even sheet). As the page opens: 0, 1, 0, 0.
 uniform vec4 uLow;
-uniform vec2 uFew;          // with few clouds: how much the heaps' bodies shrink, and how much of every heap goes under a slider of 0.05 (fewFor in the JS; see cloudShape)
+uniform vec2 uFew;          // with few clouds: how much of itself each disc of a heap loses, and how much of every heap goes under a slider of 0.03 (fewFor in the JS; see cloudShape)
 uniform float uLowTowers;   // the record's towers: the share of them that the layer lets grow (1 as the page opens)
 // Cloud noise, repeating. R: Perlin-Worley; G, B, A: Worley at rising frequencies.
 uniform sampler3D uNoise;
@@ -2996,7 +3001,9 @@ const float HEAP_FLANK = 1.0;
 const float HEAP_ROUND = 1.0;        // the flank's profile: the height over the base, of the top, to this power falls as the way in from the rim
 const float HEAP_SLOPE = 8.0;        // the slope of the top's field, per km, that the map holds as 1 (the noise shader: the same number)
 const float HEAP_BULGE = 0.7;        // how far the rim stands out where a large billow stands at it, of the cloud's measure
-const float HEAP_FAIR = 0.4;         // with few clouds the smallest clouds grow by this share of H (see cut, in cloudShape)
+const float HEAP_KEEP = 0.1;         // with few clouds a disc of half this radius, km, loses half of what a wide one does (see cut, in cloudShape)
+// With few clouds the clusters spread into their lanes: how far their mark falls (x) as the slider goes from z down to y.
+const vec3 HEAP_SPREAD = vec3(0.12, 0.1, 0.5);
 const vec2 HEAP_UNDER = vec2(0.1, 0.15); // the undercut at the base, km, and the height over the base at which it ends
 const float HEAP_FOOT = 1.2;         // the body under a tower: its radius, km
 const float HEAP_MOST = 1.08;        // a cloud's radius at most, of its radius on the map
@@ -3332,10 +3339,10 @@ float cloudShape(vec3 p, float lod, bool fine, out float y, out vec4 q, out floa
     // cloud at its full size, 64 m with the clouds at 0.7 of it. Added here, to P: as a term of e with the clouds'
     // own share in it, or with a term of e by the slider, Direct3D's compiler made the frame over a deck 1.13
     // times main's (d3dperf's overcast; here 0.97).)
-    float P = hs.r * HEAP_P.y - HEAP_P.x + HEAP_COARSE * smoothstep(0.6, 3.2, lev), H = hc.r * HEAP_P.z, meso = hc.b * 1.6 - 0.3;
+    float P = hs.r * HEAP_P.y - HEAP_P.x + HEAP_COARSE * smoothstep(0.6, 3.2, lev), H = hc.r * HEAP_P.z, Hd = hs.b * HEAP_P.z, meso = hc.b * 1.6 - 0.3;
     // The clusters: where the map's amount over some 10 km and more (at the cloud's middle) is under a mark, which
     // falls as the slider rises, there are no heaps (lane); deep in a cluster they are larger (core).
-    float mark = mix(CF_MESO.x, CF_MESO.y, min(2.0 * uCloud, 1.0));
+    float mark = mix(CF_MESO.x, CF_MESO.y, min(2.0 * uCloud, 1.0)) - HEAP_SPREAD.x * (1.0 - smoothstep(HEAP_SPREAD.y, HEAP_SPREAD.z, uCloud));
     float lane = 1.0 - smoothstep(mark - CF_MESO.z, mark + CF_MESO.z, meso), core = smoothstep(mark + CF_MESO.z, mark + 4.0 * CF_MESO.z, meso);
     // The amount: a threshold from the slider (fair), the weather map's amount at the cloud's middle (gather: it
     // gathers the heaps) and the core, no lower than CF_DISC_MIN (clear air stays between heaps); rel: the share of
@@ -3348,34 +3355,33 @@ float cloudShape(vec3 p, float lod, bool fine, out float y, out vec4 q, out floa
     // stood still from a slider of 0.5 to 0.56 and then rose by 0.14 within 0.02.)
     float tn = CF_DISC - CF_DISC_AM * a.fair - CF_GATHER * (hc.g - 0.5) - CF_CORE * core - TW_FOOT.z * towerFoot;
     float rel = clamp((1.0 - tn) / (1.0 - CF_DISC_MIN), 0.0, HEAP_MOST + HEAP_GROW * turn);
-    // (cut: what the lanes and the few clouds take off the map, km. With few clouds (uFew.x: 1 up to a slider of
-    // 0.1, none from 0.5 on) the bodies shrink, by uFew.x H^2: a cloud 2 km wide keeps 0.7 of its radius, a small one
-    // nearly all of it; and the small clouds grow a little (HEAP_FAIR of H for the smallest, none for a cloud over
-    // 1 km wide): the cover straight down stays within a fifth of what the heaps before the map had there, from a
-    // slider of 0.05 on. (Shrunk half as much again, the cover fell to 0.6 of it and the bodies were smooth balls:
-    // their billows are shares of the radius on the map. Cut along the seams of their billows instead, they were torn
-    // masses full of holes. Still open: main's sky of few clouds is one of small heaps, this one of fewer, larger
-    // ones.) Under a slider of 0.05 every
-    // cloud goes (uFew.y H, to all of it at 0): by the threshold alone a cloud of the map is never under half its
-    // radius, and at 0.03, the weather of thin clouds, whole dark bodies stood under the cirrus.
+    // (cut: what the lanes and the few clouds take off the map, km. With few clouds each disc and lobe of a cloud
+    // shrinks about its own middle (Hd: half its own radius, from the map): it loses uFew.x Hd / (Hd + HEAP_KEEP) of
+    // what the map holds at its middle, a wide one most of it, a small one little. So a body goes over into a group
+    // of heaps, its discs and lobes each a heap of its own, and the sky of few clouds is one of many small heaps and
+    // a few larger ones, as measured skies of fair-weather cumulus are (their number falls about as the square of
+    // their width, up to 1 or 2 km). At the same time the clusters spread into their lanes (mark, above): the heaps
+    // are smaller and stand everywhere. (Shrunk as a whole by the square of its size, a body stayed one large heap,
+    // a smooth ball on one of its billows; cut along the seams of its billows, it was a torn mass full of holes.)
+    // Under a slider of 0.03 every heap goes (uFew.y, to all of it at 0).
     // The slider's parts come as a uniform (fewFor in the JS): computed here from uCloud, in any of eight forms,
     // Direct3D's compiler made the frame over a deck 1.12 times main's.)
-    float cut = CF_LANE * lane * (1.0 - towerFoot) + uFew.x * H * (H - HEAP_FAIR * max(1.0 - 4.0 * H, 0.0)) + uFew.y * H;
-    // (size: the cloud's own measure, km: what is left of the map at the middle of one of its discs; a disc is then
-    // 4 sqrt(H size) wide.)
-    float size = max(rel * rel * H - cut, 0.0);
-    // (The rim stands out where a large billow of the top stands at it, and in between them: HEAP_BULGE of the
-    // cloud's measure. The outline follows the billows, scallops that meet in notches. Of the measure, not of the
+    float cut = CF_LANE * lane * (1.0 - towerFoot) + uFew.x * Hd * Hd / (Hd + HEAP_KEEP) + uFew.y * Hd;
+    // (size: the measure of the place's disc, km: what is left of the map at its middle; it is then 4 sqrt(Hd size)
+    // wide.)
+    float size = max(Hd - (1.0 - rel * rel) * H - cut, 0.0);
+    // (The rim stands out where a billow of the top stands at it, and in between them: HEAP_BULGE of the disc's
+    // measure. The outline follows the billows, scallops that meet in notches. Of the measure, not of the
     // radius on the map: a cloud that the amount has shrunk keeps one outline, and no billow is left as a crumb
     // beside it.)
-    float e = P - (1.0 - rel * rel) * H - cut + HEAP_BULGE * size * (hs.b - 0.4);
+    float e = P - (1.0 - rel * rel) * H - cut + HEAP_BULGE * size * (hs.g - 0.5);
     // (Under a tower stands a body: a disc of HEAP_FOOT km about its middle, as the tower grows. A tower grows out
     // of the layer from its top down: without a body under it, the top turrets of its model hang in clear air.)
     float foot = towerGrow * (HEAP_FOOT * HEAP_FOOT - towerOff * towerOff) / (2.0 * HEAP_FOOT);
     bool footed = towerGrow > 0.0 && foot > e;
     if (footed) {
       e = foot;
-      H = 0.5 * HEAP_FOOT;
+      H = Hd = 0.5 * HEAP_FOOT;
       size = max(size, towerGrow * H);
     }
     // The top over it. A cloud's flank rises steeply from its rim, over the first HEAP_FLANK of its own measure, to
@@ -3386,8 +3392,8 @@ float cloudShape(vec3 p, float lod, bool fine, out float y, out vec4 q, out floa
     // A cloud's depth grows with its width (HEAP_DEEP), and no top is over the layer's bound for heaps. Lower than
     // HEAP_UNDER.y over the base the rim stands in by up to HEAP_UNDER.x (an undercut: a cloud is widest a little
     // over its base, not a block set on the sea of air).
-    float flank = max(HEAP_FLANK * size, 0.01), v = min(e / flank, 1.0);
-    float top = min(htall * HEAP_DEEP.x * pow(max(size, 1e-3), HEAP_DEEP.y), hbound);
+    float flank = max(HEAP_FLANK * size, 0.01), v = min(e / flank, 1.0), wide = max(4.0 * sqrt(Hd * size), 0.05);
+    float top = min(htall * HEAP_DEEP.x * pow(0.25 * wide, HEAP_DEEP.y), hbound);
     float hm = max(top * hs.g, 0.02), w = max(overBase, 0.0) / hm, low = max(1.0 - max(overBase, 0.0) / HEAP_UNDER.y, 0.0);
     float wr = pow(w, HEAP_ROUND);
     float F = 0.5 * flank * ((v > 0.0 ? v * (2.0 - v) : 2.0 * v) - wr) - HEAP_UNDER.x * low * low;
@@ -3413,7 +3419,7 @@ float cloudShape(vec3 p, float lod, bool fine, out float y, out vec4 q, out floa
     // (But a cloud bears heads up to HEAP_FIT.z of its own width all over it, flanks and rim too: fitted to the
     // distance from the rim alone, a body's flank bore none and was the smooth side of a ball. So that these cut no
     // crumbs off the rim, a seam goes in by no more than HEAP_HOLD of the way to the rim: see cloudField.)
-    float wide = max(4.0 * sqrt(H * size), 0.05), here = max(2.0 * max(e, 0.0), HEAP_FIT.z * wide);
+    float here = max(2.0 * max(e, 0.0), HEAP_FIT.z * wide);
     heapRim = max(e, 0.0);
     vec4 fit = smoothstep(HEAP_FIT.x, HEAP_FIT.y, here / vec4(2.0, 1.0, 0.5, 0.25));
     heapFine = smoothstep(HEAP_FIT.x, HEAP_FIT.y, here / vec4(0.285, 0.143, 0.071, 0.036));
@@ -7104,33 +7110,28 @@ float topsBound(vec2 x, float h) {
   return cloudShape(vec3(0.0), -4.0, false, y, q, body, lump, base);
 }
 // The highest such place over x (km over the sea); CB where there is none.
-// The bound falls with the height over the lowest 180 m of the field (rim),
-// so a search between there and CT finds it: at CT, at CB + 0.3 km (for the
-// level of the base), at the rim, at the base if not at the rim, else
-// halving 11 times. (One loop with one read of the field: each call of it is
-// a copy of the field for the compiler.)
+// Read just over the base, the field says how high the cloud of a place may stand (the bound less the height). But a
+// cloud leans with the wind's shear (CF_LEAN), so what stands over x at the height s over the base is the cloud of
+// the place x - CF_LEAN s: up a ladder of TOPS_RUNGS heights from the base to CT, the cloud of each rung's place is
+// over x where it stands as high as the rung, and no higher than the next rung there. (The heaps' bound is theirs
+// within the heads' reach about a place, CF_OUT, which is more than the lean between two rungs.)
+// (Searched by halving over x alone, a heap over 1.2 km deep had its top over places whose own bound was the base:
+// the march strode through it there, and from below it was cut along the map's texels, a white square in the sky.)
+// (One loop with one read of the field: each call of it is a copy of the field for the compiler.)
+const int TOPS_RUNGS = 13;
 float topAt(vec2 x) {
-  float level = 0.0, lo = 0.0, hi = CT;
-  for (int k = 0; k < LONG_N(15); k++) {
-    float h = k == 0 ? CT - 0.001 : k == 1 ? CB + 0.3 : k == 2 ? lo : k == 3 ? level + 0.001 : 0.5 * (lo + hi);
-    float b = topsBound(x, h);
+  float level = 0.0, top = CB, rung = 0.0;
+  for (int k = 0; k <= LONG_N(TOPS_RUNGS); k++) {
+    float s = float(k - 1) * rung;
+    float b = topsBound(k == 0 ? x : x - CF_LEAN * s, k == 0 ? CB + 0.3 : level + 0.001) + 0.001;
     if (k == 0) {
-      if (b >= 0.0) return CT;
-    } else if (k == 1) {
       level = CB + 0.3 - overBase;
-      lo = level + 0.04 * (CT - CB);
-    } else if (k == 2) {
-      // (On to the halving, past the base's read.)
-      if (b >= 0.0) k = 3;
-    } else if (k == 3) {
-      return b < 0.0 ? CB : lo;
-    } else if (b >= 0.0) {
-      lo = h;
-    } else {
-      hi = h;
+      rung = (CT - level) / float(TOPS_RUNGS - 1);
+    } else if (b >= s) {
+      top = max(top, level + min(b, s + rung));
     }
   }
-  return hi;
+  return min(top, CT);
 }
 void main() {
   ivec2 n = ivec2(uRes), ij = ivec2(gl_FragCoord.xy);
@@ -10336,13 +10337,13 @@ const SkySound = (() => {
   // The record as fs takes it (uLow), and as a key for what is built from the layer (the map of the tops, the
   // depth maps, the look of the frame).
   const lowUniform = () => [state.low.base, state.low.depth, state.low.form, state.low.smooth];
-  // With few clouds the heaps' bodies shrink and the small clouds grow a little (uFew.x; see cloudShape in fs):
-  // 4 HEAP_FEW up to a slider of 0.1, none from 0.5 on. Under a slider of 0.045 every heap goes (uFew.y: the share of
-  // its size that it loses; all at 0). (Uniforms, not terms by uCloud in the shader: see there.)
-  const HEAP_FEW = 0.25;
+  // With few clouds each disc of a heap shrinks about its own middle (uFew.x; see cloudShape in fs): by HEAP_FEW up
+  // to a slider of 0.1, by nothing from 0.5 on. Under a slider of 0.03 every heap goes (uFew.y: the share of its
+  // size that it loses; all at 0). (Uniforms, not terms by uCloud in the shader: see there.)
+  const HEAP_FEW = 1.0;
   const fewFor = (cloud) => {
-    const t = Math.min(Math.max((cloud - 0.1) / 0.4, 0), 1), u = Math.min(Math.max(cloud / 0.045, 0), 1);
-    return [4 * HEAP_FEW * (1 - t * t * (3 - 2 * t)), 1.2 * Math.sqrt(1 - u * u * (3 - 2 * u))];
+    const t = Math.min(Math.max((cloud - 0.1) / 0.4, 0), 1), u = Math.min(Math.max(cloud / 0.03, 0), 1);
+    return [HEAP_FEW * (1 - t * t * (3 - 2 * t)), 1.2 * Math.sqrt(1 - u * u * (3 - 2 * u))];
   };
   const lowKey = () => [...lowUniform(), state.low.towers].join();
   // The middle layer's record within its bounds (setMid), as the low layer's. Its base is at least the low shell's
@@ -12288,6 +12289,8 @@ const SkySound = (() => {
           gl.bindFramebuffer(gl.FRAMEBUFFER, target);
           gl.deleteFramebuffer(copy);
           gl.framebufferTextureLayer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, maps, 0, 0);
+          gl.framebufferTextureLayer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT1, maps, 0, 2);
+          gl.drawBuffers([gl.COLOR_ATTACHMENT0, gl.COLOR_ATTACHMENT1]);
           gl.uniform1i(gl.getUniformLocation(draw, 'uWeatherIn'), 3);
           gl.viewport(0, 0, HEAPS, HEAPS);
           gl.uniform1f(uSize, HEAPS);
@@ -12295,20 +12298,18 @@ const SkySound = (() => {
           gl.enable(gl.SCISSOR_TEST);
           heapsFrom = performance.now();
         }]);
-        // (Each strip into both of the map's layers, 0 and 2: the same field drawn twice, for its other numbers.)
+        // (Each strip into both of the map's layers at once, 0 and 2: two targets of one draw. Drawn twice, once for
+        // each layer, the map took twice as long.)
         for (let y = 0; y < HEAPS; y += STRIP) {
-          parts.push([8 * STRIP * HEAPS / (n * n), () => {
+          parts.push([4 * STRIP * HEAPS / (n * n), () => {
             gl.scissor(0, y, HEAPS, STRIP);
             gl.drawArrays(gl.TRIANGLES, 0, 3);
-            gl.framebufferTextureLayer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, maps, 0, 2);
-            gl.uniform1f(uZ, -3);
-            gl.drawArrays(gl.TRIANGLES, 0, 3);
-            gl.framebufferTextureLayer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, maps, 0, 0);
-            gl.uniform1f(uZ, -2);
           }]);
         }
         parts.push([0, () => {
           gl.disable(gl.SCISSOR_TEST);
+          gl.drawBuffers([gl.COLOR_ATTACHMENT0]);
+          gl.framebufferTextureLayer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT1, null, 0, 0);
           // (With ?timing: the time the map of the heaps took, to the GPU's end of it (a texel read back), with the
           // frames between its strips.)
           if (timed) {
