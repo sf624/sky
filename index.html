@@ -2756,14 +2756,26 @@ const vec3 TW_FOOT = vec3(1.4, 3.1, 0.14);
 // which also moves the bases, A: where the air rises, towers) and the Clouds
 // slider. (One record per layer: a stack of layers is this, once each.)
 struct Layer { float level, depth, amount, form, tower, fair, gather, lane, core; vec4 far; };
+// The weather map at uv on its level l (a whole number), between its four texels by weights in full precision.
+// (The GPU's filter takes only 8 bits of the place within a texel: a read of a coarse level steps every 1 / 256 of a
+// texel, along straight lines of x and z. Where such a read moves the place in the noise, as far does, by 8 km for
+// 1 of the map, each step moved the noise by up to tens of metres: the clouds were cut along straight lines, which
+// showed in near cloud as vertical seams.)
+vec4 weatherAt(vec2 uv, int l) {
+  ivec2 n = textureSize(uWeather, l);
+  vec2 st = uv * vec2(n) - 0.5, i = floor(st), f = st - i;
+  ivec2 a = ivec2(mod(i, vec2(n))), b = ivec2(mod(i + 1.0, vec2(n)));
+  return mix(mix(texelFetch(uWeather, a, l), texelFetch(uWeather, ivec2(b.x, a.y), l), f.x),
+             mix(texelFetch(uWeather, ivec2(a.x, b.y), l), texelFetch(uWeather, b, l), f.x), f.y);
+}
 Layer cloudLayer(vec2 x, float lod) {
   Layer a;
   vec4 wide = textureLod(uWeather, x / WEATHER_KM, 6.5);
   float region = wide.r;
   // (The map's texels are 250 m; a layer is read over 1 km at least.)
   vec4 w = textureLod(uWeather, x / WEATHER_KM, max(lod - 2.0, 2.0));
-  // (far: the map elsewhere, smoothed over tens of km: slow patterns.)
-  a.far = textureLod(uWeather, x / WEATHER_KM + 0.37, 5.5);
+  // (far: the map elsewhere, smoothed over tens of km: slow patterns. Its levels 5 and 6, by weatherAt: see there.)
+  a.far = 0.5 * (weatherAt(x / WEATHER_KM + 0.37, 5) + weatherAt(x / WEATHER_KM + 0.37, 6));
   a.level = CB + 0.15 + 0.15 * smoothstep(0.25, 0.75, a.far.b) + uLow.x;
   // (The record's form is a bias inside the smoothstep, not a form set in a branch: set so, Direct3D's compiler no
   // longer knew that the form lies from 0 to 1, and the frame over a deck took 5 % longer with the same picture.)
