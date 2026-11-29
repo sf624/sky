@@ -4443,9 +4443,10 @@ At the end of `main`:
      (0.77 and 1.36 as shown, linear) and the band grey (1.02 and 1.24),
      where sixteen photographs from the ground with the sun 1.2 to 4.5
      degrees down show 1.00 (0.78 to 1.28) in the sky's upper quarter and
-     1.23 in the band; now 0.87 and 1.48, 1.17 and 1.39 (with the sun 1 degree down, 0.86 and
-     1.35, 1.26 and 1.03, beside a photograph's 0.78 and 1.28, 1.23 and
-     0.88 at 1.2 down). What cameras did
+     1.23 in the band; with this rule 0.87 and 1.48, 1.17 and 1.39; with the picture read
+     too (below) 0.95 and 1.37, 1.26 and 1.22 (with the sun 1 degree down
+     0.86 and 1.34, 1.28 and 1.01, beside a photograph's 0.78 and 1.28,
+     1.23 and 0.88 at 1.2 down). What cameras did
      there is read from the photographs: against the air's own colour
      drawn with daylight's balance, their sky is warmer along the line (by
      0.14 in log with the sun 2 degrees down, 0.28 to 0.42 at 4 down: the
@@ -4502,6 +4503,30 @@ At the end of `main`:
        degrees down and 0.32 at 4 down; the photographs are warmer than
        the air's own colour by 0.14 and 0.28 to 0.42 there.
      - Across the line nothing is read from the picture.
+     - **What it does** (main, the open sky's rule alone, with the picture
+       read; red over green and blue over green of the sky's upper
+       quarter, as shown, linear). From 0.3 km away from the sun, clear,
+       2 degrees down: 0.77 and 1.36, 0.87 and 1.48, 0.95 and 1.37
+       (photographs 0.97 to 1.00, 1.14 to 1.18); 4 down: 0.69 and 1.59,
+       0.79 and 1.73, 0.85 and 1.56 (1.00, 1.69); with the default clouds
+       at 4 down 0.68 and 1.62, 0.75 and 1.74, 0.81 and 1.58 (0.99,
+       1.32). From 11 km away, 3 down: 0.58 and 1.77, 0.71 and 2.00, 0.83
+       and 1.65; 4 down: 0.56 and 2.09, 0.69 and 2.35, 0.82 and 1.83
+       (three photographs from aircraft: 0.58 to 1.09, 0.92 to 1.61).
+       Towards the sun from 0.3 km it cools a little at 4 down (0.82 and
+       1.23, 0.86 and 1.29, 0.80 and 1.41; photographs 0.54 to 0.92, 1.10
+       to 1.55). The twilit Earth from 30 km at 4 down: 0.65 and 1.90 to
+       0.75 and 1.44 (photographs from orbit 0.86 to 1.02, 1.2 to 1.5).
+       By day, at sunset, with the sun 9 degrees down and at night the
+       share is none and nothing moves.
+     - **In time.** As the view turns from away from the sun to towards
+       it (180 degrees in 2 s and in 10 s, at 2 and 4 degrees down, from
+       0.3 and 11 km) the balance goes from one to the other along one
+       smooth curve, with the exposure: by 0.6 % a frame at most, no
+       reversal and no overshoot after the turn, within 0.5 % of its end
+       1.1 s after it at the latest. In 20 s of flight at dusk over
+       broken cloud and sea it does not breathe (it comes back by 0.08 %
+       at most within any 2 s; main 0.06 %).
      `window.__picture` reads the place and the share (null where the
      share is none).
    - **Daylight's light** (`dayLights`, made again with the table of
