@@ -60,7 +60,7 @@ Every page the tools load gets `quality=max` in its query, unless the query name
 | `turning` | 40 frames of 16 ms at 900 km/h in a turn at a bank of 25 degrees, heading 135 |
 | `time-lapse` | the play button, pressed after 2 frames |
 | `drag` | a mouse drag across the hero after 2 frames |
-| `south-night`, `midnight-sun-69.6` | other places: the Southern Cross high at 33.9 S on the UTC clock; the midnight sun at 69.6 N |
+| `south-night`, `midnight-sun-69.6` | other places: the Southern Cross high at 33.9 S on the UTC clock, on a moonless night (`year=2031`: on the UTC clock the moon is the real one); the midnight sun at 69.6 N |
 | `weather-random` | a weather drawn by the die from a seed (`weather=random&seed=1`: altocumulus over cumulus), at 4 km |
 | `ui-en`, `ui-ja` | the text and the controls in English and in Japanese. `ui-ja` is skipped, with a line saying so, on a machine without a Japanese font |
 
@@ -472,5 +472,6 @@ Other copies broken on purpose, each caught: the loop stopping one frame early (
 | `lib/d3d.mjs` | The command `d3d`: Windows Chrome on Direct3D 11, its harness pages, its cleanup. |
 | `lib/d3dperf.mjs` | The command `d3dperf`: its views, the rounds in turns, the verdict. |
 | `test/d3dperf.test.mjs` | Unit tests of `d3dperf`'s arithmetic (the medians, the spread, the verdict, the summary line). |
-| `ref/` | The Monte Carlo reference of the page's atmosphere (see [The reference](#the-reference)). |
+| `ref/` | The Monte Carlo reference of the page's atmosphere (see [The reference](#the-reference)); `ref/sky.mjs` reads the page's places of the sun and the moon out of `index.html` (from `onSky` to `moonOnSky`). |
+| `test/moon.test.mjs` | Unit tests of the moon on the UTC clock against Meeus's worked example and JPL Horizons, the parallax, eclipses and the lunar standstills. |
 | `test/air.test.mjs` | Unit tests of the page's table of multiple scattering (read between its columns against a finer table) and of the reference's closure. |
