@@ -1886,8 +1886,9 @@ their shade from it (see [Middle clouds](#middle-clouds)).
   the wave map). The slopes have the variance of Cox and Munk (1954):
   `s2 = 0.003 + 0.00512 * wind`.
 - **Rougher and smoother water.** The wave map `uWaves` has two layers;
-  layer 1 holds four noises (mean 0.5, rms 0.125), each a sum of plane
-  waves drawn at start. Patches (R, read at two sizes: some 50 m to 3 km)
+  layer 1 holds three noises (mean 0.5, rms 0.125; R, G and B), each a
+  sum of plane waves drawn at start, and in A the breakers' slope (see
+  the foam below). Patches (R, read at two sizes: some 50 m to 3 km)
   vary the wind by a factor of about e^±0.45 in light airs, e^±0.2 from
   9 m/s: cat's paws and gusts. Slicks: where a smooth noise (G, waves of
   1 to 5 km) crosses its mean, a meandering line some 300 m wide has the
@@ -1915,6 +1916,66 @@ their shade from it (see [Middle clouds](#middle-clouds)).
   holds some of the longest waves at that size, so it fades into the mean
   over the factor of three before (R, G and B together, and `hidden` after
   the fade): no edge shows where the read stops.
+- **The few waves in a footprint** (`footprintTilt`). A footprint far
+  wider than the waves holds many of them and shows their mean. A
+  footprint about as wide as the waves holds a few, and a photograph
+  shows those few: one pixel brighter, the next darker. Inside the
+  glitter, photographs from aircraft and from orbit have 6 to 20 % of
+  contrast per octave at 1 to 4 px (the rms of the luminance in a band,
+  over its mean); the mean alone gave the page 1 to 4 % from 4 km up, a
+  blur whose patches read as thin cloud. The glitter of n waves, each
+  tilted by its own slope, differs from the mean of all as that of one
+  tilt of a variance n times smaller (to first order: it is the light
+  that is averaged, not the slope, whose own mean over a footprint falls
+  off much faster). So of the variance that the footprint averages away
+  (`hidden`), a share (`few`) becomes a tilt of the whole footprint for
+  the glitter, and only the rest spreads its light (`s2g`):
+  - **How much.** `GRAIN_FEW` = 0.5 of a band's lost variance while the
+    footprint is no longer and no wider than the band's longest wave
+    (the waves just under the footprint's size are few; the shorter ones
+    are many), and less beyond: as that wave's length over the
+    footprint's, along the view and across it, each on its own. A
+    footprint seen aslant is long and narrow: it holds many waves one
+    behind the other, though it is narrower than one. The same for the
+    swells, by the lengths of their two trains (0.26 and 0.15 km; a
+    length of its own for each of the 28, with a root and two divisions
+    apiece, took the scene's draw from 1.43 to 1.80 ms at 1280 x 720). Seen aslant, the eye sees the faces turned towards it and
+    none turned away, so the tilt also stays small against the slope of
+    the view (an rms of a third of the view's cosine to the vertical
+    along each axis).
+  - **Where.** Two numbers of variance 1 for each cell of a grid on the
+    sea as wide as the footprint is long (`GRAIN_CELL` = 1; cells of
+    0.5 m times a power of 2, read between the cells and between that
+    grid and the next one, as the moon's grain is), from an integer hash
+    of the cell, in one loop over the eight cells. Seen aslant, the
+    cells are streaks along the horizon a pixel high, as the crests one
+    behind the other are. The cells stay put on the sea: a still holds
+    still, and in flight the grain moves with the water (the change from
+    one flown frame to the next stays a fifth of the difference between
+    neighbouring pixels from 11 km).
+  - **On the glitter only.** The glitter is the light of the rare faces
+    that mirror the sun: a small tilt changes their number much, most at
+    the glitter's edges, where the grain is strongest, as in
+    photographs. The mirrored sky is the light of all the faces, whose
+    slopes are spread far wider than the tilt: it keeps its mean (the
+    slope and the variance of before), and outside the glitter the
+    picture is as it was. With the tilt on the mirror too (the first
+    state of #163), the far sea from 0.3 km away from the sun was a
+    grain of bright dots that drowned the forms of the waves: 11, 9 and
+    6 % of contrast per octave at 1 to 4 px, where photographs from low
+    level under a low sun have 5, 3 and 2 %, as the waves drawn give (6,
+    4.5, 2.4); and it was up to 2 levels lighter (the Fresnel curve
+    bends upwards towards grazing, so tilts to both sides do not
+    cancel).
+  - **The light is the same.** The mean over many pixels is the glitter
+    as before (variances add): the meter's exposure moves by 0.015 stops
+    at most. As shown, the middle of the glitter is darker where its
+    sparkles clip at white (by 10 levels from 0.3 km at noon, 6 from
+    3 km, 1.5 from 11 km).
+  - Measured after (2026-11-28; the bands of sigma 0.5 to 1, 1 to 2 and
+    2 to 4 px, main in brackets): from 4 km 10.9, 8.3, 5.6 % (4.0, 2.2, 2.4); from 11 km 6.0, 4.9, 3.6 (1.2, 1.6, 2.0), at a low sun 4.4, 3.9, 2.7 (1.1, 1.3, 0.8); from 40 km 2.6, 2.3, 2.1 (1.2, 1.5, 1.8). In light airs (2 m/s) the
+    waves are a few metres long and every footprint from 11 km holds
+    hundreds: there the glitter stays the soft patches it was.
 - **Glitter.** The share of slopes that mirror the light to the eye, with
   Fresnel and Smith's shadowing term (`waveShade`, in the rational form of
   Walter et al., 2007).
@@ -1983,14 +2044,102 @@ their shade from it (see [Middle clouds](#middle-clouds)).
   cloud's shadow outside the glitter is faint: mostly the shaded air
   under the cloud.
 - **Foam.** Whitecaps cover `2.95e-6 U^3.52` of the sea (Monahan and
-  O'Muircheartaigh, 1980), as separate breakers in a grid of cells: counted
-  sharp from near, averaged from far. Behind each breaker, up the wind,
-  lies a trail of older foam: 3 to 9 crests long (longer in a strong
-  wind), widening, at 0.45 of the crest's light and fading along it, torn
-  into streaks along the wind (A of layer 1, broken into patches by R
-  read three times as fine) that thin out as it ages.
-  From far, the mean counts the trails too. Before, a breaker was a white
-  blob on dark water.
+  O'Muircheartaigh, 1980). They are drawn from the waves of the picture,
+  in three parts:
+  - **Fresh foam, where a crest breaks.** Where the slope of the waves
+    down the wind is over a threshold, the water is breaking: on the
+    steep front of a crest. The slope is that of the middle band's longer
+    waves (A of layer 1 of the wave map: the first 53 of the map's 96
+    waves, read where the band is read; given `BODY` = 0.36 of a band's
+    variance), with `CAP` = 0.25 of the long band's and 0.3 of the short
+    one's. So waves of some metres break (waves a tenth to a third as
+    long as the longest break most; Gemmrich et al., 2008), more of them
+    on the front of a long wave, and the short ones fray the edge. A
+    breaker is a ragged piece of the crest it lies on, from a speck to
+    some metres, and it stands where the waves of the picture stand. It
+    sends back `FOAM.x` = 0.5 of the light, white. (With the whole middle
+    band, the crests of its shortest waves broke the foam into chains of
+    specks. Read wide instead, to leave them out, the slope kept a share
+    of its variance that depends on how the GPU filters: hence a channel
+    of the map.)
+  - **Which crests break.** The middle band's map repeats every ten of
+    its longest waves (231 m at 12 m/s), and the short band's tile
+    divides it: with those alone, a quarter of the breakers stood again
+    one tile on (straight down from 0.3 km, the foam's correlation with
+    itself moved one tile: 0.22 at 8 m/s, 0.28 at 12, 0.20 at 15). So a
+    noise counts as slope too (R of layer 1 at 0.6 of the band's tile:
+    some 6 to 46 m at 12 m/s; `GROUP` = 0.5 of a band's variance, for the
+    fresh foam and for the aged): 0.06, 0.05 and 0.04. Tried first: the
+    patches of rougher water (55 to 440 m), which gathered the foam into
+    clumps 80 m wide; and the long band's slope across the wind, which
+    made the breakers 28 m across at 15 m/s.
+  - **The threshold gives the cover.** It is the one that a share `FRESH`
+    = 0.3 of the cover passes, were the slope a normal variable of its
+    variance (`tailAt`: the inverse of `tail`, Page's logistic form of the
+    normal tail, 1977). A footprint that hides waves shows the share of it
+    that is over the threshold: `tail` of the threshold less the
+    footprint's mean slope, over the root of the variance hidden in it
+    (`hid`: `h` of the long and the short band, of the middle band's
+    longer waves what the footprint hides beyond the shorter ones, and of
+    the noise what the footprint does not keep).
+    Seen sharp that is a step at the crest; far off, where every band is
+    its mean, it is the cover itself. One expression from near to far,
+    and from light airs (the threshold out of reach: no foam) to the
+    slider's top. Checked on the map: the mean stays within a third of
+    the wanted share from a footprint of 0.2 m to one of 100 m.
+  - **Specks, not a wash.** A footprint that holds a few of the waves it
+    hides shows those few, as the glitter does (`footprintTilt`, the same
+    numbers): their share of the hidden variance (`steep.w`, as `few`)
+    moves the footprint's slope by a number drawn for the place. Foam too
+    small to show stays separate specks, some pixels white and most none;
+    without it, the far sea from 0.3 km and the whole sea from 1 km were
+    a pale wash of soft dashes.
+  - **Aged foam, where crests broke of late** (`dens`): the share of the
+    water around that is over a lower threshold (`AGED` = 0.35 of the
+    cover on average): the middle band's slope read `WIDE` of its tile
+    wide (8 texels, and up to 20 along the wind from 8 to 18 m/s), a
+    little down the wind (the crest has run on), with `LONG0` = 0.3 of
+    the long band's as it is at the place. What that read hides is in B
+    of the map, whatever the GPU's filter. A patch has no sharp edge, and
+    some lie where no crest breaks now.
+    - A **lace** of thin foam as dense as that share (`FOAM.y` = 0.18 of
+      the light, grey-white): where a noise (R of layer 1, in a frame
+      along the wind, a whole number of tiles each way so that it repeats;
+      `U^2 / 8` m to a tile) is over the threshold that such a share
+      passes. The tiles are drawn out along the wind, once at 10 m/s to
+      three times at 20: marbled in a breeze, towards streaks at a gale.
+      Its mean over a footprint is the share again (`keep`: how much of
+      the noise the footprint keeps).
+    - Under it the **plume** of bubbles that the breaker left in the
+      water: smooth, `FOAM.z` = 0.08 of the light times `PLUME`, the
+      colour of white light that has gone some 3 m through clear water
+      (the absorption of Pope and Fry, 1997): pale blue-green.
+  - From far, the three add up to about 0.23 of the light over the cover
+    (0.5 x 0.3, 0.18 x 0.35 and 0.08 x 0.35 x the plume's 0.8; Koepke,
+    1984: 0.22; the page before: 0.23 to 0.30).
+  - The sea does not move in time, only the aircraft: breakers stand on
+    their crests and pass with the water. None is born or fades while one
+    watches.
+  - Before, a breaker was a white blob of a size and place drawn by lot in
+    a cell of a grid (0.3 of the longest wave), with a trail of streaks
+    3 to 9 times its length up the wind: from 0.3 km the same comet
+    everywhere, pointing one way, 11 to 20 m across where photographs
+    have pieces of about 3 m and specks; from 1 to 4 km equal dots.
+  - Measured (2026-11-29; `look`'s foam measures, views away from the
+    sun, main at ea13a3e in brackets). Straight down from 0.3 km at
+    12 m/s, 0.5 m to a pixel: half of the foam lies in pieces larger than
+    126 px, 6 m across (1026 px, 18 m; a photograph from an aircraft,
+    its scale estimated within a factor of 2: 3 m); the pieces are 1.7
+    times as long as wide (2.4; photographs 1.8 to 2.0) and their long
+    axes agree by 0.13 (0.42; photographs 0.1 to 0.55). From 0.3 km
+    looking 30 degrees down: 2.5 times as long as wide (4.2). The foam's
+    light over the water's, over the view: 8, 32 and 68 % at 8, 12 and
+    15 m/s (13, 35 and 69 %): the cover is kept. Counted as pixels over
+    2.2 times the water it is 1.3, 3.8 and 6.0 % (0.8, 2.0 and 3.3 %;
+    Monahan 0.45, 1.9 and 4.1 %): the same foam in smaller pieces lights
+    more pixels a little, and the page shows foam some 40 times the water
+    where a hazy photograph shows 3 to 4 times, so that the faint aged
+    foam counts too.
 
 The shadow on the sea is the `tau` passed in: in `main`, the depth of the
 low clouds (`low`, from `seaShadow`: the map, with soft edges) and of the
@@ -3664,7 +3813,9 @@ a spring evening's view of its cone by 0.25 to 0.56 stops.
 
 **The meter.** After `mean`, the shader `meter` draws a target of 64 by 36
 texels (`METER`): each is a block of the picture and holds the mean level
-of 4 by 4 points in it, in 16 bits over two 8-bit channels. The JS reads
+of 4 by 4 points in it, in 16 bits over two 8-bit channels (the other
+two hold the block's colour before the white balance, for the balance:
+step 2 of the display chain below). The JS reads
 it back `METER_LAG` = 3 frames later, when the GPU has long drawn it, so
 that the read does not wait for the GPU's work. Counting frames, not
 polling a fence, keeps the page's frames the same from run to run on a
@@ -4421,6 +4572,122 @@ At the end of `main`:
      in log, under a sun 2 degrees up: +0.34 clear, +0.33 at 0.4, +0.19 at
      0.6, -0.15 overcast) and with the eye's height (-0.15 at 0.3 km under
      the overcast, -0.02 at 1.2, +0.15 from 1.8 km over it).
+   - **The open sky.** Across the black body's line (green against
+     magenta, below) the balance follows the light only where the picture
+     shows the light's own colour: on the Earth (the rays that meet the
+     planet: the sea, the clouds below, the air before them), through a
+     layer over the eye, and in the haze's glow. A block of the open sky
+     counts along the line whole, and across it by the haze's share of
+     what the air along its ray sends towards the eye from the lights'
+     side (`litHaze`, by the phase functions and the densities at
+     `litBy`'s points; `alongLine`, of the same luminance). The haze
+     scatters all colours nearly alike and most of it forwards: the glow
+     about a low or a set sun is the light's colour, as a cloud's is (the
+     share there 0.7 to 1 from 0.3 km, 0.2 to 0.5 at the side, 0.1 to 0.3
+     away from the sun, under 0.1 from 11 km away and looking up). The
+     air's own molecules scatter the blue: a sky of them under a purple
+     light is to a camera a purple sky, and what its automatic balance
+     follows there is blue against amber. Twilight's sky is purple: the sun's beam reaches the
+     air beyond the Earth's shadow reddened by its long way and without
+     the green and orange the ozone takes, and the air's own blue is added
+     to that. Photographs keep it purple. Away from the sun with the sun 2
+     degrees down, from 0.3 km, the air's own light is red over green
+     0.98 and blue over green 1.48 in the sky 20 degrees up, and 1.31 and
+     1.29 in the Belt of Venus 8 degrees up (the page's linear light; the
+     Monte Carlo reference's 0.99 and 1.54, 1.29 and 1.37: the air is
+     right there, within 3 to 9 %). The light of those blocks, against
+     daylight's, is purple too (red and blue both 1.25 times the green,
+     neither side of the line). Followed across the line (until #40's
+     leftover of #56), the balance added green: the sky came out blue-grey
+     (0.77 and 1.36 as shown, linear) and the band grey (1.02 and 1.24),
+     where sixteen photographs from the ground with the sun 1.2 to 4.5
+     degrees down show 1.00 (0.78 to 1.28) in the sky's upper quarter and
+     1.23 in the band; with this rule 0.87 and 1.48, 1.17 and 1.39; with the picture read
+     too (below) 0.95 and 1.37, 1.26 and 1.22 (with the sun 1 degree down
+     0.86 and 1.34, 1.28 and 1.01, beside a photograph's 0.78 and 1.28,
+     1.23 and 0.88 at 1.2 down). What cameras did
+     there is read from the photographs: against the air's own colour
+     drawn with daylight's balance, their sky is warmer along the line (by
+     0.14 in log with the sun 2 degrees down, 0.28 to 0.42 at 4 down: the
+     twilight's blue taken out) and not at all across it; and the white
+     things in them are neutral (boat hulls, 1.00 to 1.03 and 0.97) or
+     pink to purple (a roof, a shirt, sand: 1.2 to 1.4 and 1.0 to 1.5),
+     never green. The Earth seen from above keeps the rule it had (the
+     twilit Earth from 20 to 40 km, a deck from above: all their rays meet
+     the planet), and so does what is seen from under a layer.
+   - **The picture's own colour.** Along the line the balance also goes
+     by what the picture shows, as the light falls: a camera's automatic
+     balance reads the picture, and in twilight it takes out the blue the
+     frame has. The lights cannot tell it: the reddened beam on the far
+     air stands against twilight's blue in their estimate (away from the
+     sun 2 degrees down its place on the line is +0.05, the picture's
+     +0.38), and twilight's skies came out too blue for their red at every
+     height (blue over green 1.48 from the ground with the sun 2 degrees
+     down and 2.00 to 2.35 from 11 km at 3 to 4 down, as shown, where
+     photographs have 1.14 to 1.29 and 0.9 to 1.6).
+     - **The reading.** The meter's program gives each block's colour
+       before the balance in its two free channels (red and blue as shares
+       of the sum, 8 bits each; no further read and no further pass). At
+       each of its 16 points it undoes the picture as shown, step by step:
+       the display power, the tone curve, the look's power, the saturation
+       and the balance the frame was drawn with (`shownWith`). So the
+       reading does not hang on the balance shown, as the level does not,
+       and there is no loop. Light is held at `PICTURE_CLIP` = 3 on the
+       tone curve's way in (0.95 of white), channel by channel: the sun's
+       disc and its glitter count as white and no more. Where the rods'
+       look took over, the undoing is not exact.
+     - **The picture's colour** is the mean of the blocks' colours, each by
+       its light as far as the picture shows it (no more than
+       `PICTURE_WHITE` = 2.2 times the exposure's) and less its rods'
+       share: what the rods see has no colour to read. Its place on the
+       line is taken as daylight's balance would show it, against grey.
+     - **Its share.** The balance takes the lights' place and the
+       picture's mixed: the picture's by `PICTURE_SHARE` = 0.8 from the
+       exposure's level 6.5 on (the adaptation, log2: about the ground's
+       sky away from the sun 3 degrees down), none up to level 3, smoothly
+       between (`PICTURE_LEVEL`), and less the rods' share of the frame's
+       light. It goes out again from level 9 to 12 (`PICTURE_NIGHT`: from
+       where the night eye is whole to where its grey begins): the
+       photographs that show what cameras do end with the sun 4.5 degrees
+       down (level 8.7 from the ground), and deep twilight and the night
+       keep the balance they had. Held on, thick cirrus with the sun 9
+       degrees down turned from blue-grey to mauve. The margin, the warm side's 0.6 and the limit towards the
+       blue then apply to the mix. The day's views stand at levels -1 to
+       2 and sunset's at 2 to 3: there a camera holds its daylight
+       balance (it knows from the light's level that it is outdoors by
+       day), the share is none, and the balance is the lights' alone, the
+       same number as before. No height of the sun or the eye and no
+       direction enters: only the level the meter set. With 0.8 the mix
+       warms the ground's view away from the sun by 0.13 (log) at 2
+       degrees down and 0.32 at 4 down; the photographs are warmer than
+       the air's own colour by 0.14 and 0.28 to 0.42 there.
+     - Across the line nothing is read from the picture.
+     - **What it does** (main, the open sky's rule alone, with the picture
+       read; red over green and blue over green of the sky's upper
+       quarter, as shown, linear). From 0.3 km away from the sun, clear,
+       2 degrees down: 0.77 and 1.36, 0.87 and 1.48, 0.95 and 1.37
+       (photographs 0.97 to 1.00, 1.14 to 1.18); 4 down: 0.69 and 1.59,
+       0.79 and 1.73, 0.85 and 1.56 (1.00, 1.69); with the default clouds
+       at 4 down 0.68 and 1.62, 0.75 and 1.74, 0.81 and 1.58 (0.99,
+       1.32). From 11 km away, 3 down: 0.58 and 1.77, 0.71 and 2.00, 0.83
+       and 1.65; 4 down: 0.56 and 2.09, 0.69 and 2.35, 0.82 and 1.83
+       (three photographs from aircraft: 0.58 to 1.09, 0.92 to 1.61).
+       Towards the sun from 0.3 km it cools a little at 4 down (0.82 and
+       1.23, 0.86 and 1.29, 0.80 and 1.41; photographs 0.54 to 0.92, 1.10
+       to 1.55). The twilit Earth from 30 km at 4 down: 0.65 and 1.90 to
+       0.75 and 1.44 (photographs from orbit 0.86 to 1.02, 1.2 to 1.5).
+       By day, at sunset, with the sun 9 degrees down and at night the
+       share is none and nothing moves.
+     - **In time.** As the view turns from away from the sun to towards
+       it (180 degrees in 2 s and in 10 s, at 2 and 4 degrees down, from
+       0.3 and 11 km) the balance goes from one to the other along one
+       smooth curve, with the exposure: by 0.6 % a frame at most, no
+       reversal and no overshoot after the turn, within 0.5 % of its end
+       1.1 s after it at the latest. In 20 s of flight at dusk over
+       broken cloud and sea it does not breathe (it comes back by 0.08 %
+       at most within any 2 s; main 0.06 %).
+     `window.__picture` reads the place and the share (null where the
+     share is none).
    - **Daylight's light** (`dayLights`, made again with the table of
      multiple scattering): the clear sky's air seen all round from sea
      level with the sun at `DAY_SUN` = 40 degrees, and the level sea's
@@ -4430,7 +4697,7 @@ At the end of `main`:
      3.6 as shown, linear).
    - **How far.** In log, along the black body's line (`BALANCE_LINE`,
      4500 to 9000 K: blue against amber) and across it (green against
-     magenta). Along it, but for `BALANCE_DAY` = 0.1 about daylight's,
+     magenta; for the open sky's blocks by the haze's share, above). Along it, but for `BALANCE_DAY` = 0.1 about daylight's,
      taken off smoothly (x - d tanh(x / d)): a light warmer than
      daylight's (a low sun's) 0.6 of the way, a bluer one (twilight's, the
      light under a sheet) the whole way (`BALANCE_ADAPT`), but no further
@@ -4474,7 +4741,13 @@ At the end of `main`:
      beside the sun 15 to 25 degrees up from 0.3 km is red over green 0.63
      at 0 degrees (0.89 before; photographs of a low sun's sky 0.34 to
      0.46). In twilight the ground's sky is blue-grey to blue (towards the
-     sun at -2 degrees 0.74 and 1.47, before 1.10 and 1.05). From 30 km
+     sun at -2 degrees 0.74 and 1.47, before 1.10 and 1.05). Since the open
+     sky counts across the line by the haze's share only, that sky is 0.84
+     and 1.39 (the `look` entry's view; 0.79 and 1.33 before), the sky to
+     the side at sunset 0.70 (0.62), and away from the sun the sky is
+     lilac (above). From 11 km the sky away from a sun 2 to 4 degrees down
+     is redder by a fifth too (red over green 0.43 to 0.52 at 2 down,
+     where a photograph has 0.49 to 0.62; 0.56 to 0.69 at 4 down). From 30 km
      looking down, blue over green 1.5 to 2.7 from 2 to 9 degrees down and
      red over green 1.1 to 1.2 at 2 to 4 down (before 1.2 to 3.5, and 1.6 to
      1.7: mauve-brown, then navy); photographs from orbit 1.2 to 1.5 and 0.86 to
