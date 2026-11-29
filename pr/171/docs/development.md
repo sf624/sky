@@ -731,6 +731,9 @@ The shaders must run on any WebGL2. The code keeps these rules:
   - The density profile: `densities()` in `fs`, and in the JS
     (`boundaryLayer`, `mieUp`, `mieDensity`) for `buildDepths`,
     `buildMultiScatter` and the depth table in `makeSky`.
+  - The aerosol's table of views: `HZ_NA`, `HZ_NE` and the place of a
+    view in it (`msHaze` in `fs`; `hazeView`, `readShape` and `hazeIndex`
+    in the JS; `tools/ref/haze.mjs` reads it the same way).
   - The depth table: `DEPTH_MU`, `DEPTH_R` and `H_TOP` (1132.2544, from
     `RG` and `RT`) in `fs`; `NM`, `NR` and `H` in `makeSky`.
   - Constants in both the JS and `fs`: `RG`, `RT`, `HR`, `HM`, `BETA_M`,

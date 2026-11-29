@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <!-- The Pages workflow replaces "dev" with the commit (and the pull request) it publishes: shown by ?debug=1. -->
-<meta name="build" content="63b5b73 PR #171">
+<meta name="build" content="2b75af4 PR #171">
 <title>Sky — レイリー散乱の空</title>
 <style>
   :root {
@@ -761,18 +761,21 @@ float heads(vec3 p, float cells, float seed) {
   return m;
 }
 
-// The map of the heaps (layer 0 of uWeather in fs; see "Low clouds" in docs/design.md), 2048 texels over the weather
-// map's 256 km, unique over it. Four numbers a texel:
+// The map of the heaps (layers 0 and 2 of uWeather in fs; see "Low clouds" in docs/design.md), 2048 texels over the
+// weather map's 256 km, unique over it. Layer 0 holds its fields:
 // - P, km: outside every cloud, minus the distance to the nearest rim (no farther than HEAP_FAR); inside one,
 //   (R^2 - d^2) / 2R of its disc (as steep as the distance at the rim, round at the middle, R / 2 there).
+// - The cloud's top (heapTop): a field of its own on it, of which fs makes the cloud's depth, so that a top is not a
+//   dome over the rim; the large billows of it alone; and its slope.
+// Layer 2 holds the numbers of the place's cloud:
 // - H: half the radius of the discs of the cloud the place belongs to, blended where two clouds meet. P - q H is then
 //   a single disc with its radius sqrt(1 - q) times as large, whatever its size: an amount shrinks every cloud in
 //   proportion to its own size (fs).
 // - The weather at the middle of the place's cloud (heapWeather): fs shrinks a cloud as a whole by it, and no edge of
 //   a cluster cuts through a body.
+// - The most the top's field is near the place, for the map of the tops.
 // A cloud is a few discs along an axis (one for a small cloud, up to four for a body), each of the larger ones with
-// three lobes about its rim, joined with fillets: an elongated, lobed mass, not a circle. A body has three to six
-// turrets of unlike height (bumps on P: the dome of fs follows a power of P).
+// three lobes about its rim, joined with fillets: an elongated, lobed mass, not a circle.
 // The clouds come in three sizes, each with HEAP_N places in every cell of its own lattice (the chance that a place
 // holds a cloud: the size's own, times a slow pattern of patches over some 16 km); within a size the number per
 // radius falls as R^-HEAP_B. A cloud whose middle lies in or near the discs of a larger one, or of one of its own
@@ -792,8 +795,15 @@ const vec3 HEAP_CELL = vec3(5.12, 2.56, 1.28);
 const float HEAP_B = 2.4;
 const float HEAP_LOBED = 0.4;       // a disc over this radius, km, has lobes
 const float HEAP_FILLET = 0.12;     // the fillet where two clouds meet, km
-const float HEAP_TURRET = 0.45;     // a cloud whose discs are over this radius, km, has turrets
-const vec2 HEAP_TUR = vec2(0.5, 1.6); // a turret's bump at its middle, of its radius: the least and the most
+// The top's field of a cloud (see heapTop): billows of two sizes on jittered lattices of the cloud's own, their cells
+// HEAP_BILLOW of its discs' radius; the large ones of unlike height (HEAP_TUR: the least, of the tallest, and the
+// power of a random number between: most are low, a few tall); the small ones stand on them, HEAP_SMALL of the height
+// from their seams to their crowns. HEAP_LOW: the top between the large billows, of the tallest.
+const vec4 HEAP_BILLOW = vec4(1.1, 0.45, 0.5, 0.375);
+const float HEAP_REACHED = 0.45;    // how far about a place the map of the tops takes the top's field's most, km (fs: CF_OUT and a texel)
+const vec2 HEAP_TUR = vec2(0.15, 1.5);
+const float HEAP_SMALL = 0.35;
+const float HEAP_LOW = 0.25;
 const vec2 HEAP_STEP = vec2(0.55, 0.9); // the discs of a cloud along its axis: their spacing, of the radius
 const float HEAP_SIDE = 0.7;        // and how far they stand off the axis, of the radius (from side to side)
 const vec2 HEAP_PATCH = vec2(0.8, 0.4); // the chance of a place by the patches: its least, and half its range
@@ -805,6 +815,7 @@ const float HEAP_OWN = 1.4;
 // What the map's four channels hold of these, as 8 bits each: P from -HEAP_FAR over HEAP_P.y km; H over HEAP_P.z;
 // gather from -0.5; the clusters' value from -0.3 over 1.6. (fs: HEAP_P, the same numbers.)
 const vec3 HEAP_P = vec3(0.9, 2.7, 0.64);
+const float HEAP_SLOPE = 8.0;       // the slope of the top's field, per km, that the map holds as 1 (fs: the same number)
 vec3 heapRnd(uint h) {
   return vec3(h & 1023u, (h >> 10u) & 1023u, (h >> 20u) & 1023u) / 1023.0;
 }
@@ -868,19 +879,44 @@ float heapCoreOf(vec2 o, float R, float turn, uint word) {
   vec2 ax = vec2(cos(ang), sin(ang));
   return 0.9 * R - length(o - clamp(dot(o, ax), -along, along) * ax);
 }
-// A cloud at o: km inside its rim: its discs, their lobes, and the turrets.
-float heapCloud(vec2 o, float R, float turn, uint word) {
+// The top's field of a cloud at o (km from its middle; ax: its axis): x, how high its top stands at the place, of its
+// tallest (fs makes the cloud's depth of it); y, the large billows alone, 0 to 1 (fs moves the rim by them, and breaks
+// a body up along their seams when clouds are few); z, the most that x is within HEAP_REACHED km of the place (the
+// same billows, each as wide again by that: for the map of the tops). Each billow is a paraboloid about a jittered
+// place of its lattice: they meet in creases, as a cauliflower's heads do. The lattices lie in the cloud's own frame
+// and are hashed with its word: no two clouds have the same top. A lattice's cell is a share of the cloud's radius
+// (HEAP_BILLOW.xy), but no finer than the map shows (zw, km: four and three texels): a small cloud lies on one or two
+// billows and is a low or a tall one as a whole. (With cells of its own radius, a small cloud's billows were a
+// texel each: noise, which broke it into flakes where the amount had shrunk it.) (One loop over both sizes: see
+// heapMap for why.)
+vec3 heapTop(vec2 o, float R, vec2 ax, uint word) {
+  vec2 u = vec2(dot(o, ax), dot(o, vec2(-ax.y, ax.x)));
+  vec2 large = vec2(0.0), small = vec2(0.0);
+  for (int n = 0; n < HEAP_UPTO(18); n++) {
+    bool fine = n >= 9;
+    int c = n % 9;
+    float cell = fine ? max(HEAP_BILLOW.y * R, HEAP_BILLOW.w) : max(HEAP_BILLOW.x * R, HEAP_BILLOW.z);
+    vec2 id = floor(u / cell) + vec2(c % 3 - 1, c / 3 - 1);
+    uint h = ihash(word + uint(int(id.x) + 64) + 131u * uint(int(id.y) + 64) + (fine ? 0x9e3779b9u : 0x85ebca6bu));
+    vec3 q = heapRnd(h);
+    float d = length(u - (id + 0.5 + 0.7 * (q.xy - 0.5)) * cell);
+    float r = cell * mix(0.85, 1.1, q.z), a = float(ihash(h) & 1023u) / 1023.0;
+    vec2 near = vec2(d, max(d - HEAP_REACHED, 0.0)) / r;
+    vec2 b = (fine ? mix(0.5, 1.0, a) : mix(HEAP_TUR.x, 1.0, pow(a, HEAP_TUR.y))) * max(1.0 - near * near, 0.0);
+    if (fine) small = max(small, b);
+    else large = max(large, b);
+  }
+  vec2 top = mix(vec2(HEAP_LOW), vec2(1.0), large) * (1.0 - HEAP_SMALL * (1.0 - small));
+  return vec3(top.x, large.x, top.y);
+}
+// A cloud at o: x, km inside its rim: its discs and their lobes; yzw: its top's field (heapTop).
+vec4 heapCloud(vec2 o, float R, float turn, uint word) {
   int K = heapDiscs(R, word);
   float ang = 6.2832 * turn, gap = mix(HEAP_STEP.x, HEAP_STEP.y, heapRnd(ihash(word + 0x5bd1e995u)).x), p = -9.0;
   vec2 ax = vec2(cos(ang), sin(ang));
   uint h = word;
-  // (The middles and radii of the discs, kept for the turrets: as vectors, not an array written in a loop.)
-  vec4 cx = vec4(0.0), cz = vec4(0.0), cr = vec4(R);
   for (int j = 0; j < HEAP_UPTO(K); j++) {
     vec3 c = heapDiscOf(j, K, R, ax, gap, h);
-    cx = vec4(j == 0 ? c.x : cx.x, j == 1 ? c.x : cx.y, j == 2 ? c.x : cx.z, j == 3 ? c.x : cx.w);
-    cz = vec4(j == 0 ? c.y : cz.x, j == 1 ? c.y : cz.y, j == 2 ? c.y : cz.z, j == 3 ? c.y : cz.w);
-    cr = vec4(j == 0 ? c.z : cr.x, j == 1 ? c.z : cr.y, j == 2 ? c.z : cr.z, j == 3 ? c.z : cr.w);
     float d = heapDisc(o - c.xy, c.z), turnOf = heapRnd(h).z;
     if (c.z > HEAP_LOBED) {
       uint h2 = h;
@@ -893,22 +929,7 @@ float heapCloud(vec2 o, float R, float turn, uint word) {
     }
     p = j == 0 ? d : heapJoin(p, d, 0.35 * R);
   }
-  if (R > HEAP_TURRET && p > 0.0) {
-    float tur = 0.0;
-    int n = 3 + int((word >> 9u) & 3u);
-    for (int t = 0; t < HEAP_UPTO(n); t++) {
-      h = ihash(h + 0x27d4eb2fu);
-      vec3 q = heapRnd(h);
-      int j = t % K;
-      vec3 c = j == 0 ? vec3(cx.x, cz.x, cr.x) : j == 1 ? vec3(cx.y, cz.y, cr.y) : j == 2 ? vec3(cx.z, cz.z, cr.z) : vec3(cx.w, cz.w, cr.w);
-      float a2 = 6.2832 * q.x, rt = R * mix(0.25, 0.55, q.z), amp = float((h >> 3u) & 255u) / 255.0;
-      vec2 ot = o - c.xy - 0.55 * c.z * sqrt(q.y) * vec2(cos(a2), sin(a2));
-      float u = max(1.0 - dot(ot, ot) / (rt * rt), 0.0);
-      tur = max(tur, mix(HEAP_TUR.x, HEAP_TUR.y, amp * amp) * rt * u * u);
-    }
-    p += tur * smoothstep(0.0, 0.3, p);
-  }
-  return p;
+  return vec4(p, heapTop(o, R, ax, word));
 }
 // The weather at a cloud's middle (km on the map), which every place of the cloud takes. x: how far the map's amount
 // there (over 1 km) is over a half (gather); y: the clusters: the map's amount over some 3 km, less most of its
@@ -948,8 +969,9 @@ float heapCore(vec2 p, int level, float ownR, uint ownWord) {
 }
 // The map at x, km on it. (One loop over the three sizes and one over the sizes a cloud is tested against: each of
 // the functions above stands once in the program. Written out size by size, Direct3D's compiler took 13 s over it.)
-vec4 heapMap(vec2 x) {
+vec4 heapMap(vec2 x, out vec3 top) {
   vec4 P = vec4(-HEAP_FAR, 0.5 * HEAP_S.x, 0.0, 1.0);
+  top = vec3(0.5);
   vec2 at;
   float R, turn;
   uint word;
@@ -962,7 +984,7 @@ vec4 heapMap(vec2 x) {
       int c = n / HEAP_N;
       bool there = heapPlace(id + vec2(c % 3 - 1, c / 3 - 1), n % HEAP_N, cell, spec, seed, at, R, turn, word);
       vec2 o = x - at;
-      float reach = (R >= 0.5 ? 3.6 : R >= 0.3 ? 2.4 : 1.0) * R + HEAP_FAR;
+      float reach = (R >= 0.5 ? 3.8 : R >= 0.3 ? 2.6 : 1.2) * R + HEAP_FAR;
       if (there && dot(o, o) <= reach * reach) {
         // Left out near a larger size's body (how near: by the place's own number), and, but for the small ones,
         // near those of its own size that come before it.
@@ -972,7 +994,12 @@ vec4 heapMap(vec2 x) {
           bool own = big == level;
           if (!skip && !(own && level == 2)) skip = heapCore(at, big, own ? R : 0.0, own ? word : 0u) > (own ? -HEAP_OWN * R : -near);
         }
-        if (!skip) P = heapJoin(P, vec4(heapCloud(o, R, turn, word), 0.5 * R, heapWeather(at)), HEAP_FILLET);
+        if (!skip) {
+          vec4 cloud = heapCloud(o, R, turn, word);
+          // (The top's field goes with the cloud's other numbers: see heapJoin.)
+          top = mix(top, cloud.yzw, smoothstep(-HEAP_FILLET, HEAP_FILLET, cloud.x - P.x));
+          P = heapJoin(P, vec4(cloud.x, 0.5 * R, heapWeather(at)), HEAP_FILLET);
+        }
       }
     }
   }
@@ -982,7 +1009,14 @@ vec4 heapMap(vec2 x) {
 void main() {
   vec2 uv = gl_FragCoord.xy / uSize;
   if (uZ < -1.5) {
-    outColor = heapMap(uv * 256.0);
+    // The map of the heaps. Its fields (uZ -2, layer 0): r, the way in from the rim; g, the top's field; b, its
+    // large billows alone; a, the top's slope, per km over HEAP_SLOPE (the difference of neighbouring texels). The
+    // numbers of the place's cloud (uZ -3, layer 2): r, H; g and b, the weather at its middle; a, the most the
+    // top's field is within the heads' reach of the place.
+    vec3 top;
+    vec4 map = heapMap(uv * 256.0, top);
+    float slope = length(vec2(dFdx(top.x), dFdy(top.x))) * uSize / 256.0;
+    outColor = uZ < -2.5 ? vec4(map.gba, top.z) : vec4(map.r, top.xy, slope / HEAP_SLOPE);
     return;
   }
   if (uZ >= 3.0) {
@@ -2072,8 +2106,9 @@ uniform vec4 uWS[3];    // spectrum -> what the rods see (WS in the JS)
 // stacked in y; then the same for the light of the sky on the low clouds
 // (cloudSky); then the light's mean direction, towards the sun's side and
 // up (msLean); then the sky's light on the cirrus (ciSky), all over msFall;
-// then the mean light's shape (msShape). From y = MS_GROUPS * NH, the
-// depths of depthToTop.
+// then the mean light's shape (msShape). Beside them, from x = NMU, what
+// the aerosol scatters of that light towards a view (msHaze). From y =
+// MS_GROUPS * NH, the depths of depthToTop.
 uniform sampler2D uMS;
 uniform vec4 uWL[3];    // wavelength / 550 nm
 uniform vec4 uMA[3];    // the aerosol by wavelength, relative to 550 nm (ANGSTROM in the JS)
@@ -2103,7 +2138,7 @@ uniform float uCirrus;  // amount of high, thin cloud: 0 (none) to 1
 // on the depth; z: the form's bias, added to the amount that turns heaps into a sheet (-1: heaps at every amount,
 // 1: a sheet); w: how smooth a sheet is (0: cells, 1: an even sheet). As the page opens: 0, 1, 0, 0.
 uniform vec4 uLow;
-uniform float uFew;         // how much more the heaps' bodies shrink with few clouds (fewFor in the JS; see cloudShape)
+uniform vec2 uFew;          // with few clouds: how much the heaps' bodies shrink, and how much of every heap goes under a slider of 0.05 (fewFor in the JS; see cloudShape)
 uniform float uLowTowers;   // the record's towers: the share of them that the layer lets grow (1 as the page opens)
 // Cloud noise, repeating. R: Perlin-Worley; G, B, A: Worley at rising frequencies.
 uniform sampler3D uNoise;
@@ -2115,7 +2150,8 @@ uniform sampler3D uTower;
 // Layer 1: the weather map (see cloudLayer), read with `weather`. R: the amount of low cloud, G: its depth, B: gusts
 // on the sea (and the level of the bases), A: where the air rises (towers). Its texels are 250 m; the layer holds
 // each as four of its own (125 m), so the weather map and its mipmaps are the layer's levels from 1 on.
-// Layer 0: the map of the heaps (see heapMap in the noise shader, and cloudShape), read with `heapAt`.
+// Layers 0 and 2: the map of the heaps (see heapMap in the noise shader, and cloudShape): its fields, and the
+// numbers of the place's cloud.
 uniform highp sampler2DArray uWeather;
 vec4 weather(vec2 uv, float lod) {
   return textureLod(uWeather, vec3(uv, 1.0), lod + 1.0);
@@ -2222,13 +2258,6 @@ const vec2 BL = vec2(1.5, 0.3);
 // 0.66). See design.md; the same in the JS.
 const vec3 MIE_PHASE = vec3(0.149, 0.932, 0.609);
 const float MIE_G_UP = 0.6;
-// The aerosol sends the light scattered many times on forwards (msLean):
-// MIE_LEAN times the light's mean direction, towards a view that looks where
-// it comes from. Its first moment would give 3 times the asymmetry, 2.1;
-// 6 matches the reference (see design.md), as the forward peak is sharper
-// (4 until the table was read over msFall: between its columns it held up
-// to 1.4 times too much light, and the lean with it).
-const float MIE_LEAN = 6.0;
 // Aerosol above the haze of the lowest kilometres (mieDensity in the JS):
 // a thin layer in the free troposphere and one in the stratosphere.
 const vec3 AERO_FREE = vec3(0.048, 6.0, 5.0);    // density (as at sea level), height, half-width in km
@@ -2361,6 +2390,27 @@ void msShape(float h, float mus, out vec4 hh, out vec4 vv, out vec4 hv) {
   vv = textureLod(uMS, (xy + vec2(0.0, float(16 * NH))) / AIR_TABLES, 0.0);
   hv = textureLod(uMS, (xy + vec2(0.0, float(17 * NH))) / AIR_TABLES, 0.0);
 }
+// What the aerosol at height h scatters of that light towards a view (its
+// cosines along the sun's side, ch, and from the vertical, cv), over what it
+// would scatter of an even light, at the shape's four wavelengths: the
+// light gathered times the aerosol's own phase function about the view
+// (hazeData in the JS), read between HZ_NA azimuths from the sun's side
+// (even in the sine of the half angle) and HZ_NE heights (even in the
+// signed root of cv). The aerosol scatters forwards: in twilight, when the
+// light comes level from the glow, some 4 times an even light's share
+// towards the glow, and half of it away from the glow. (Until issue #40 the
+// mean light plus 6 times its mean direction along the view, where that
+// was positive: 1 for every view away from the glow, and the air in the
+// Earth's shadow came out 1.2 to 1.6 times too red.)
+const int HZ_NA = 6, HZ_NE = 9;
+vec4 msHaze(float h, float mus, float ch, float cv) {
+  float fa = sqrt(clamp(0.5 - 0.5 * ch * inversesqrt(max(1.0 - cv * cv, 1e-6)), 0.0, 1.0)) * float(HZ_NA - 1);
+  float fe = (sign(cv) * sqrt(abs(cv)) + 1.0) * 0.5 * float(HZ_NE - 1);
+  float a0 = min(floor(fa), float(HZ_NA - 2)), e0 = min(floor(fe), float(HZ_NE - 2));
+  vec2 at = msPlace(h, mus) + 0.5 + vec2((a0 + 1.0) * float(NMU), e0 * float(NH)), da = vec2(float(NMU), 0.0), de = vec2(0.0, float(NH));
+  return mix(mix(textureLod(uMS, at / AIR_TABLES, 0.0), textureLod(uMS, (at + da) / AIR_TABLES, 0.0), fa - a0),
+             mix(textureLod(uMS, (at + de) / AIR_TABLES, 0.0), textureLod(uMS, (at + de + da) / AIR_TABLES, 0.0), fa - a0), fe - e0);
+}
 // The sky's light on the cirrus: what enters the sheet through its faces
 // once the sun is under its horizon (see buildMultiScatter).
 void ciSky(float h, float mus, out vec4 ms[3]) { msTable(h, mus, 12, ms); }
@@ -2464,14 +2514,9 @@ float airDeck = 0.0;
 // was already scattered (the table).
 void addLight(vec3 p, float r, float h, vec3 od, vec4 dens, float scM, float extM,
               vec3 dir, float gain, float direct, float sky, vec3 phase, vec3 view, in vec4 Tv[3], inout vec4 L[3]) {
-  vec4 ms[3], lh[3], lv[3];
+  vec4 ms[3];
   float mus = dot(p, dir) / r;
   multiScatter(h, mus, ms);
-  msLean(h, mus, lh, lv);
-  // The aerosol scatters that light forwards: more of it towards a view
-  // that looks where it comes from (MIE_LEAN). Only the forward part: the
-  // first moment taken from the view away from it as well left that sky
-  // 0.65 of the reference's.
   vec3 up = p / r, side = dir - mus * up;
   float sl = length(side);
   float cv = dot(view, up), ch = sl > 1e-5 ? dot(view, side) / sl : 0.0;
@@ -2490,11 +2535,17 @@ void addLight(vec3 p, float r, float h, vec3 od, vec4 dens, float scM, float ext
   vec4 q = 0.75 * (qh * (ch * ch - cz) + qv * (cv * cv - cz) + 2.0 * qc * ch * cv);
   vec4 shape[3] = vec4[3](mix(q.xxxx, q.yyyy, vec4(0.0, 0.25, 0.5, 0.75)), mix(q.yyyy, q.zzzz, vec4(0.0, 1.0, 2.0, 3.0) / 3.0),
                           mix(q.zzzz, q.wwww, vec4(0.25, 0.5, 0.75, 1.0)));
+  // The aerosol scatters it by its own phase function too, forwards: its
+  // share by the view, from its table (msHaze), between the same four
+  // wavelengths.
+  q = msHaze(h, mus, ch, cv);
+  vec4 haze[3] = vec4[3](mix(q.xxxx, q.yyyy, vec4(0.0, 0.25, 0.5, 0.75)), mix(q.yyyy, q.zzzz, vec4(0.0, 1.0, 2.0, 3.0) / 3.0),
+                         mix(q.zzzz, q.wwww, vec4(0.25, 0.5, 0.75, 1.0)));
   bool lit = raySphere(p, dir, RG).y < 0.0;          // not behind the planet
   vec3 odl = lit ? od + depthToTop(p, dir) : vec3(0.0);
   for (int k = 0; k < 3; k++) {
     vec4 sc = uBR[k] * dens.x, sm = scM * uMA[k];
-    vec4 a = Tv[k] * ((sc * (1.0 + shape[k]) + sm) * ms[k] + sm * MIE_LEAN * max(ch * lh[k] + cv * lv[k], 0.0)) * sky;
+    vec4 a = Tv[k] * (sc * (1.0 + shape[k]) + sm * haze[k]) * ms[k] * sky;
     if (lit) {
 //[ middle clouds
       vec4 tl = exp(-(uBR[k] * odl.x + extM * uMA[k] * odl.y + uBO[k] * odl.z));
@@ -2844,7 +2895,7 @@ float overBase = 0.0, heapUp = 0.0, formAt = 0.0, veil = 0.0, knob = 0.5;
 vec3 swirl = vec3(0.0);
 // A heap (cloudShape): how far inside its dome the place is, km (negative outside); how much of the layer there is such heaps;
 // how far its heads of 1 km to 125 m move its surface out, km; and how much the smallest of them lets finer ones do.
-float heapKm = -9.0, heapMix = 0.0, heapHeads = 0.0, heapGate = 1.0, heapIn = 0.0, heapSmall = 1.0, heapOut = 0.28, sheetF = -9.0;
+float heapKm = -9.0, heapMix = 0.0, heapHeads = 0.0, heapGate = 1.0, heapIn = 0.0, heapSmall = 1.0, heapOut = 0.28, sheetF = -9.0, heapRim = 0.0;
 bool heapAll = false;
 // (How far a heap's heads of 285 to 36 m stand out, km: those that fit the cloud, see cloudShape.)
 vec4 heapFine = vec4(0.0);
@@ -2904,13 +2955,21 @@ const float CF_OUT = 0.28;           // how far heads may stand out of a dome at
 const vec3 HEAP_P = vec3(0.9, 2.7, 0.64);
 const float HEAP_LOD = 1.5;          // near the eye the map is read no smoother than this level of it (its texels are 125 m)
 const float HEAP_COARSE = 0.047;     // what is added to the map where it is read at a coarse level, km
-// The dome over the map: HEAP_TALL of the layer's depth where the map (less what the amount takes) holds 1 km, as its
-// power 2/3 elsewhere, up to HEAP_CAP km (the layer's bound for heaps: HEAP_BOUND = HEAP_TALL HEAP_CAP^(2/3) of its
-// depth).
-const float HEAP_TALL = 1.2, HEAP_CAP = 2.1, HEAP_BOUND = 1.968;
+// The heaps' tops: their scale, HEAP_TALL of the layer's depth, and the layer's bound for them, HEAP_BOUND of it.
+const float HEAP_TALL = 1.2, HEAP_BOUND = 1.968;
+// A cloud's top (layer 2 of uWeather: heapTop in the noise shader). Its tallest billow stands HEAP_DEEP.x of
+// HEAP_TALL of the layer's depth high where the cloud's own measure (`size`: what is left of the map at the middle
+// of one of its discs, a quarter of its width) is 1 km, and as its power HEAP_DEEP.y elsewhere: a wide cloud is
+// deeper for its width than a small one. The flank rises over HEAP_FLANK of that measure in from the rim; farther in
+// the top is the field's own.
+const vec2 HEAP_DEEP = vec2(3.2, 1.15);
+const float HEAP_FLANK = 1.0;
+const float HEAP_ROUND = 1.0;        // the flank's profile: the height over the base, of the top, to this power falls as the way in from the rim
+const float HEAP_SLOPE = 8.0;        // the slope of the top's field, per km, that the map holds as 1 (the noise shader: the same number)
+const float HEAP_BULGE = 0.7;        // how far the rim stands out where a large billow stands at it, of the cloud's measure
+const float HEAP_FAIR = 0.4;         // with few clouds the smallest clouds grow by this share of H (see cut, in cloudShape)
 const vec2 HEAP_UNDER = vec2(0.1, 0.15); // the undercut at the base, km, and the height over the base at which it ends
 const float HEAP_FOOT = 1.2;         // the body under a tower: its radius, km
-const float HEAP_NONE = 0.45;        // how far the clusters' mark rises as the slider goes from 0.2 to 0: no heaps there
 const float HEAP_MOST = 1.08;        // a cloud's radius at most, of its radius on the map
 const float HEAP_GROW = 0.35;        // how much further a cloud grows as the sheet comes, of its radius on the map
 // The heads on a heap: how far those of 2 km, 1 km, 500 and 250 m, and of 285, 143, 71 and 36 m stand out, km (on a
@@ -2918,7 +2977,10 @@ const float HEAP_GROW = 0.35;        // how much further a cloud grows as the sh
 // knobs and crumbs); which fit a cloud (HEAP_FIT: the cloud's width at the place, of a head's, under which there is
 // none of the head and from which it is whole); and how far they stand out of a cloud at most, of its width.
 const vec4 HEAP_HEAD = vec4(0.15, 0.4, 0.24, 0.12), HEAP_HEAD1 = vec4(0.13, 0.07, 0.04, 0.02);
-const vec2 HEAP_FIT = vec2(0.4, 1.0);
+const vec3 HEAP_FIT = vec3(0.4, 1.0, 0.33);
+// A seam between heads goes in by x km and y of the way to the rim at most; and into a head that stands out of the
+// cloud by z of its depth.
+const vec3 HEAP_HOLD = vec3(0.03, 0.7, 0.7);
 const float HEAP_REACH = 0.25;
 const float CF_EDGE = 0.25;         // a heap's density per km inside its surface is 1 over this (times CF_SHARP)
 const float CF_SWIRL = 0.3;         // how far the base shape's noise moves the fine noise's place, in its tiles (low in a cloud)
@@ -3024,6 +3086,7 @@ float cloudShape(vec3 p, float lod, bool fine, out float y, out vec4 q, out floa
   heapOut = CF_OUT;
   heapSmall = 1.0;
   heapFine = vec4(0.0);
+  heapRim = 0.0;
   y = (h - CB) / (CT - CB);
   if (y <= 0.0 || y >= 1.0) return -9.0;
   Layer a = cloudLayer(x, lod);
@@ -3234,23 +3297,16 @@ float cloudShape(vec3 p, float lod, bool fine, out float y, out vec4 q, out floa
     // stride's own size: read at 350 m texels there, every read missed the GPU's cache, and the frame level inside
     // the cirrus at 12.5 km took a tenth longer on Direct3D 11.)
     float lev = clamp(lod - 1.0, 0.0, HEAP_LOD) + 2.5 * smoothstep(1.5, 2.5, lod) + max(lod - 2.5, 0.0);
-    vec4 hp = textureLod(uWeather, vec3(xs / WEATHER_KM, 0.0), lev);
+    vec4 hs = textureLod(uWeather, vec3(xs / WEATHER_KM, 0.0), lev), hc = textureLod(uWeather, vec3(xs / WEATHER_KM, 2.0), lev);
     // (At a coarse level of the map the small clouds melt into its mean, and the cover falls, by a third at 1 km
     // texels: HEAP_COARSE km added back there keeps the cover, as measured on a copy of the map: 27 m with every
     // cloud at its full size, 64 m with the clouds at 0.7 of it. Added here, to P: as a term of e with the clouds'
     // own share in it, or with a term of e by the slider, Direct3D's compiler made the frame over a deck 1.13
     // times main's (d3dperf's overcast; here 0.97).)
-    float P = hp.r * HEAP_P.y - HEAP_P.x + HEAP_COARSE * smoothstep(0.6, 3.2, lev), H = hp.g * HEAP_P.z, meso = hp.a * 1.6 - 0.3;
+    float P = hs.r * HEAP_P.y - HEAP_P.x + HEAP_COARSE * smoothstep(0.6, 3.2, lev), H = hc.r * HEAP_P.z, meso = hc.b * 1.6 - 0.3;
     // The clusters: where the map's amount over some 10 km and more (at the cloud's middle) is under a mark, which
     // falls as the slider rises, there are no heaps (lane); deep in a cluster they are larger (core).
-    // (Under a slider of 0.2 the mark rises, by HEAP_NONE at 0: the lanes widen, the clusters shrink to their cores
-    // (a third of them left at 0.1) and no heap is left under about 0.03. By the threshold alone a cloud of the map
-    // is never under half its radius, and nearly whole from 0.05 on: at 0.03, the weather of thin clouds, whole
-    // dark bodies stood under the cirrus, and at 0.05 and 0.1 the sky was as full as at 0.5, where the discs
-    // before the map were few and small. As a term of P or of e by the slider, Direct3D's compiler made the frame
-    // over a deck 1.12 times as long.)
-    float none = 1.0 - smoothstep(0.0, 0.2, uCloud);
-    float mark = mix(CF_MESO.x, CF_MESO.y, min(2.0 * uCloud, 1.0)) + HEAP_NONE * none * none;
+    float mark = mix(CF_MESO.x, CF_MESO.y, min(2.0 * uCloud, 1.0));
     float lane = 1.0 - smoothstep(mark - CF_MESO.z, mark + CF_MESO.z, meso), core = smoothstep(mark + CF_MESO.z, mark + 4.0 * CF_MESO.z, meso);
     // The amount: a threshold from the slider (fair), the weather map's amount at the cloud's middle (gather: it
     // gathers the heaps) and the core, no lower than CF_DISC_MIN (clear air stays between heaps); rel: the share of
@@ -3261,14 +3317,29 @@ float cloudShape(vec3 p, float lod, bool fine, out float y, out vec4 q, out floa
     // (As the sheet comes, with turn, a cloud may grow further, by HEAP_GROW of its radius at most:
     // the heaps swell and meet before the sheet closes between them. Without, the cover seen 25 degrees down
     // stood still from a slider of 0.5 to 0.56 and then rose by 0.14 within 0.02.)
-    float tn = CF_DISC - CF_DISC_AM * a.fair - CF_GATHER * (hp.b - 0.5) - CF_CORE * core - TW_FOOT.z * towerFoot;
+    float tn = CF_DISC - CF_DISC_AM * a.fair - CF_GATHER * (hc.g - 0.5) - CF_CORE * core - TW_FOOT.z * towerFoot;
     float rel = clamp((1.0 - tn) / (1.0 - CF_DISC_MIN), 0.0, HEAP_MOST + HEAP_GROW * turn);
-    float e = P - (1.0 - rel * rel) * H - CF_LANE * lane * (1.0 - towerFoot);
-    // (With few clouds the bodies shrink more than the small clouds, by uFew H^2 km: a fair sky is one of small
-    // clouds; without, at a slider of 0.25 whole dark bodies stood over an eye at 0.3 km where main had small heaps.
-    // The slider's part of it comes as a uniform: computed here from uCloud, in any of eight forms, Direct3D's
-    // compiler made the frame over a deck 1.12 times main's.)
-    e -= uFew * H * H;
+    // (cut: what the lanes and the few clouds take off the map, km. With few clouds (uFew.x: 1 up to a slider of
+    // 0.1, none from 0.5 on) the bodies shrink, by uFew.x H^2: a cloud 2 km wide keeps 0.7 of its radius, a small one
+    // nearly all of it; and the small clouds grow a little (HEAP_FAIR of H for the smallest, none for a cloud over
+    // 1 km wide): the cover straight down stays within a fifth of what the heaps before the map had there, from a
+    // slider of 0.05 on. (Shrunk half as much again, the cover fell to 0.6 of it and the bodies were smooth balls:
+    // their billows are shares of the radius on the map. Cut along the seams of their billows instead, they were torn
+    // masses full of holes. Still open: main's sky of few clouds is one of small heaps, this one of fewer, larger
+    // ones.) Under a slider of 0.05 every
+    // cloud goes (uFew.y H, to all of it at 0): by the threshold alone a cloud of the map is never under half its
+    // radius, and at 0.03, the weather of thin clouds, whole dark bodies stood under the cirrus.
+    // The slider's parts come as a uniform (fewFor in the JS): computed here from uCloud, in any of eight forms,
+    // Direct3D's compiler made the frame over a deck 1.12 times main's.)
+    float cut = CF_LANE * lane * (1.0 - towerFoot) + uFew.x * H * (H - HEAP_FAIR * max(1.0 - 4.0 * H, 0.0)) + uFew.y * H;
+    // (size: the cloud's own measure, km: what is left of the map at the middle of one of its discs; a disc is then
+    // 4 sqrt(H size) wide.)
+    float size = max(rel * rel * H - cut, 0.0);
+    // (The rim stands out where a large billow of the top stands at it, and in between them: HEAP_BULGE of the
+    // cloud's measure. The outline follows the billows, scallops that meet in notches. Of the measure, not of the
+    // radius on the map: a cloud that the amount has shrunk keeps one outline, and no billow is left as a crumb
+    // beside it.)
+    float e = P - (1.0 - rel * rel) * H - cut + HEAP_BULGE * size * (hs.b - 0.4);
     // (Under a tower stands a body: a disc of HEAP_FOOT km about its middle, as the tower grows. A tower grows out
     // of the layer from its top down: without a body under it, the top turrets of its model hang in clear air.)
     float foot = towerGrow * (HEAP_FOOT * HEAP_FOOT - towerOff * towerOff) / (2.0 * HEAP_FOOT);
@@ -3276,28 +3347,45 @@ float cloudShape(vec3 p, float lod, bool fine, out float y, out vec4 q, out floa
     if (footed) {
       e = foot;
       H = 0.5 * HEAP_FOOT;
+      size = max(size, towerGrow * H);
     }
-    // The dome over it: HEAP_TALL of the layer's depth where e is 1 km, and as its power 2/3 elsewhere: a cloud's
-    // depth grows with its width, a small cloud is low and a body tall, and its turrets stand on it. F: positive
-    // inside the dome, about km near the rim; lower than HEAP_UNDER.y over the base the rim stands in by up to
-    // HEAP_UNDER.x (an undercut: a cloud is widest a little over its base, not a block set on the sea of air).
-    float hm = htall, w = max(overBase, 0.0) / hm, low = max(1.0 - max(overBase, 0.0) / HEAP_UNDER.y, 0.0), sw = sqrt(w);
-    float F = e - w * sw - HEAP_UNDER.x * low * low;
-    float gh = 1.5 * sw / hm, gu = 2.0 * HEAP_UNDER.x * low / HEAP_UNDER.y;
-    float topHere = hm * pow(clamp(e, 0.0, HEAP_CAP), 2.0 / 3.0);
+    // The top over it. A cloud's flank rises steeply from its rim, over the first HEAP_FLANK of its own measure, to
+    // the top, which is a field of its own on the cloud (hs.g: billows of two sizes that are shares of the cloud's
+    // width, the large ones of unlike height, off its middle; see heapTop): F is positive inside, about km near the
+    // rim, and its zero is at the height top (v (2 - v))^(1 / HEAP_ROUND), v the way in from the rim over the flank's width.
+    // (A height that followed the distance from the rim alone made every cloud a dome: from below, balls.)
+    // A cloud's depth grows with its width (HEAP_DEEP), and no top is over the layer's bound for heaps. Lower than
+    // HEAP_UNDER.y over the base the rim stands in by up to HEAP_UNDER.x (an undercut: a cloud is widest a little
+    // over its base, not a block set on the sea of air).
+    float flank = max(HEAP_FLANK * size, 0.01), v = min(e / flank, 1.0);
+    float top = min(htall * HEAP_DEEP.x * pow(max(size, 1e-3), HEAP_DEEP.y), hbound);
+    float hm = max(top * hs.g, 0.02), w = max(overBase, 0.0) / hm, low = max(1.0 - max(overBase, 0.0) / HEAP_UNDER.y, 0.0);
+    float wr = pow(w, HEAP_ROUND);
+    float F = 0.5 * flank * ((v > 0.0 ? v * (2.0 - v) : 2.0 * v) - wr) - HEAP_UNDER.x * low * low;
+    // (Its slope: across, 1 at the rim and none past the flank, and the top's field's own (hs.a); upwards.)
+    float gx = (v > 0.0 ? 1.0 - v : 1.0) + 0.5 * HEAP_ROUND * flank * wr * HEAP_SLOPE * hs.a / max(hs.g, 0.1);
+    float gh = 0.5 * HEAP_ROUND * flank * wr / max(overBase, 0.01), gu = 2.0 * HEAP_UNDER.x * low / HEAP_UNDER.y;
+    float topHere = hm * pow(max(v, 0.0) * (2.0 - max(v, 0.0)), 1.0 / HEAP_ROUND);
 #ifdef TOPS_MAP
-    // (The map of the tops: as high as the domes within the heads' reach of the place, and the heads on them.)
-    float tall = hm * pow(clamp(e + CF_OUT, 0.0, HEAP_CAP), 2.0 / 3.0);
+    // (The map of the tops: as high as the top is within the heads' reach of the place (hc.a: the top's field's most
+    // there), and the heads on it. As high as the cloud's tallest billow everywhere, the map stood up to four times
+    // over the tops, and the light's depth maps, which take their heights from it, showed their texels as a ruled
+    // grid on a broad top seen from close above.)
+    float vt = clamp((e + CF_OUT) / flank, 0.0, 1.0), tall = top * hc.a * pow(vt * (2.0 - vt), 1.0 / HEAP_ROUND);
     return max(topsOld, tall > 0.0 ? a.level + tall + CF_OUT - sink + 0.03 + 0.06 * a.depth - h : -9.0);
 #endif
-    // (In km, to first order: F over its slope, 1 across at the rim.)
-    vec2 near = vec2(F / sqrt(1.0 + (gh - gu) * (gh - gu)), topHere);
+    // (In km, to first order: F over its slope.)
+    vec2 near = vec2(F / sqrt(gx * gx + (gh - gu) * (gh - gu)), topHere);
     // The heads fit the cloud where they stand: of each size, as much as the cloud is wide there (2 e: twice the km
     // inside its rim) against the head's own width: none of a head wider than the cloud there, all of one under
     // 1 / HEAP_FIT.y of it. So a small cloud and the rim of a body bear only small heads, and a body's middle the
     // large ones. (At their full height everywhere, the heads of 1 km and of 500 m cut a small cloud and every rim
     // to knobs and loose crumbs: from 11 km, popcorn.)
-    float wide = max(4.0 * H * rel, 0.05), here = 2.0 * max(e, 0.0);
+    // (But a cloud bears heads up to HEAP_FIT.z of its own width all over it, flanks and rim too: fitted to the
+    // distance from the rim alone, a body's flank bore none and was the smooth side of a ball. So that these cut no
+    // crumbs off the rim, a seam goes in by no more than HEAP_HOLD of the way to the rim: see cloudField.)
+    float wide = max(4.0 * sqrt(H * size), 0.05), here = max(2.0 * max(e, 0.0), HEAP_FIT.z * wide);
+    heapRim = max(e, 0.0);
     vec4 fit = smoothstep(HEAP_FIT.x, HEAP_FIT.y, here / vec4(2.0, 1.0, 0.5, 0.25));
     heapFine = smoothstep(HEAP_FIT.x, HEAP_FIT.y, here / vec4(0.285, 0.143, 0.071, 0.036));
     // (A tower is a heap of its own shape: its heads are the heaps', at their full size.)
@@ -3326,7 +3414,11 @@ float cloudShape(vec3 p, float lod, bool fine, out float y, out vec4 q, out floa
       vec2 hk = (1.0 - smoothstep(2.5, 3.5, lod)) * headsKm2(textureLod(uHeads, q.xyz + shake * (shaken / 128.0), max(lod, 0.0)), hd * vec4(vec2(smoothstep(0.0, 0.4, up)), vec2(smoothstep(0.0, 0.2, up))), heapGate);
       // (On a low dome the heads are smaller too, by heapSmall: at their full size they cut it to crumbs.)
       heapSmall = mix(clamp(near.y / 0.4, 0.25, 1.0), TW_SMALL, tw);
-      heapHeads = max(hk.x, -heapIn) + heapSmall * hk.y;
+      // (Where a large head stands out of the cloud, the smaller ones' seams go into it by HEAP_HOLD.z of its depth
+      // at most: cut through at its neck, the head's crown was a loose ball beside the cloud. Inside the cloud's own
+      // surface they cut as deep as they are.)
+      float big = max(hk.x, -heapIn);
+      heapHeads = big + max(heapSmall * hk.y, -HEAP_HOLD.z * max(heapKm + big, 0.0) - 4.0 * max(heapKm, 0.0));
     }
     sheetF = f;
     // (Outside the heads' reach the march may stride farther: the field falls faster there.)
@@ -3391,7 +3483,8 @@ float cloudField(vec3 p, float lod, bool fine, out float y, out float bump, out 
     if (fine && heap && heapKm < heapIn + CF_OUT && lod < 1.5) {
       // A heap's heads of 143 to 18 m, and near the eye of 20 to 2.5 m.
       float gate = heapGate;
-      heads += heapSmall * (1.0 - smoothstep(0.5, 1.5, lod)) * headsKm(textureLod(uHeads, q.xyz * DETAIL, lod + 2.8), heapFine, gate);
+      heads += max(heapSmall * (1.0 - smoothstep(0.5, 1.5, lod)) * headsKm(textureLod(uHeads, q.xyz * DETAIL, lod + 2.8), heapFine, gate),
+                   -HEAP_HOLD.z * max(heapKm + heads, 0.0) - 4.0 * max(heapKm, 0.0));
 #if Q_MICRO
       float l1 = lod + 4.7;
       if (l1 < 1.5) {
@@ -3422,6 +3515,7 @@ float cloudField(vec3 p, float lod, bool fine, out float y, out float bump, out 
       // (The base is level but not smooth: the heads' seams reach up into it by up to CF_RAG, lighter ragged gaps
       // under a large heap; as a plane it was a featureless slab from below. Eased in and out: cut off at CF_RAG,
       // the hollows had flat roofs with hard edges, angular patches from below.)
+      heads = max(heads, -HEAP_HOLD.x - HEAP_HOLD.y * heapRim);
       float km = min(heapKm + min(heads, min(heapOut, max(overBase, 0.0))), overBase - CF_RAG * (1.0 - exp(-min(heads, 0.0) * min(heads, 0.0) / (CF_RAG * CF_RAG)))) / CF_EDGE;
       dn = max(dn, km < 0.0 ? 0.8 * km : km);
     }
@@ -5037,6 +5131,16 @@ float waveShade(float c, float s2) {
   return a < 1.6 ? (1.0 - 1.259 * a + 0.396 * a * a) / (3.535 * a + 2.181 * a * a) : 0.0;
 }
 
+// The reflectance of water (index 1.34) for light that is not polarised, by
+// Fresnel's formulas, over Schlick's form of it (0.02 + 0.98 (1 - c)^5), at
+// the cosine c of the angle to the face's normal: Schlick's form is too low
+// from 30 to 65 degrees (0.0221 against 0.0288 at 45 degrees), and a little
+// too high beyond 67.
+float waterOverSchlick(float c) {
+  float g = sqrt(0.7956 + c * c), a = (g - c) / (g + c), b = (c * (g + c) - 1.0) / (c * (g - c) + 1.0);
+  return 0.5 * a * a * (1.0 + b * b) / (0.02 + 0.98 * pow(1.0 - c, 5.0));
+}
+
 // Maps of the waves, repeating (drawn at start). Layer 0: R, G: the slope
 // of a wind sea along x and z, in units of its rms; B: the slope squared;
 // A: streaks. Layer 1: fields of roughness and foam (see the waves shader).
@@ -5081,6 +5185,17 @@ const vec4 SWELL[SWELLS] = vec4[SWELLS](
 // holds still; in flight zh moves and they twinkle.
 const float FACET = 0.0005;
 const float GRAIN_FEW = 0.5, GRAIN_CELL = 1.0;       // see footprintTilt
+// The variance of the slopes of a sea under a wind of u m/s (Cox and Munk, 1954).
+float coxMunk(float u) { return 0.003 + 0.00512 * u; }
+// The old sea: under 6 m/s the lengths of the waves follow a wind whose
+// square is OLD_SEA (1 - U^2 / 36)^2 more than the wind's, in (m/s)^2 (see
+// addSea). SHARP: the wave map is read at this share of the footprint's
+// size, where a trilinear read keeps what the mean over the footprint
+// keeps (at the footprint's own size it keeps what a box 1.6 times as wide
+// would: 0.39 of a band's variance for 6 texels, against 0.66). LIFT: the
+// level sea's mirrored direction is lifted by this much of the vertical
+// (rough water mirrors a higher part of the sky; see addSea).
+const float OLD_SEA = 18.0, SHARP = 0.62, LIFT = 0.3;
 const float FACET_TOL = 0.02;
 const float SPOT = 0.1;
 float sparkleAt(float size, float tol, vec2 x, vec2 zh, float s2r, vec2 fa, vec2 fc, int one) {
@@ -5282,7 +5397,7 @@ void addSea(vec3 pg, vec3 d, float t, vec3 od, float betaM, float extM, float vi
   float patches = 7.2 * (p1 - 0.5) + 3.6 * (p2 - 0.5);  // rms 1, mostly the larger
   float wind = uWind * exp(mix(1.2, 0.4, smoothstep(2.0, 9.0, uWind)) * (2.0 * gust - 1.0) + 0.3 * (streak - 0.5)
                          + mix(0.3, 0.12, smoothstep(2.0, 9.0, uWind)) * patches);
-  float s2 = 0.003 + 0.00512 * wind;
+  float s2 = coxMunk(wind);
   // Slicks: films on the water damp the short waves, to the slopes of
   // Cox and Munk's slick sea (0.008 + 0.00156 U), in meandering lines some
   // 200 m wide where a smooth noise (G) crosses its mean; waves of over
@@ -5300,7 +5415,14 @@ void addSea(vec3 pg, vec3 d, float t, vec3 od, float betaM, float extM, float vi
   // of Phillips), up to a fifth of the whole. slope: the tilt of the
   // footprint; hidden: the variance within it.
   float share = min(0.0075 / s2, 0.2) * s2;
-  float rep = max(round(WEATHER_KM / (0.0096 * uWind * uWind)), 1.0) / WEATHER_KM;
+  // The sea remembers the wind of the days before: in light airs its
+  // waves are still those that a breeze of some 4 m/s left (the old sea),
+  // and only from 6 m/s on are they the wind's own. w2: the square of the
+  // wind that the lengths of the waves follow (the slopes stay those of
+  // the wind that blows). Before, a sea at 2 m/s had no wave longer than
+  // 3.8 m: from 0.3 km it was a flat gradient.
+  float calm = 1.0 - min(uWind * uWind / 36.0, 1.0), w2 = uWind * uWind + OLD_SEA * calm * calm;
+  float rep = max(round(WEATHER_KM / (0.0096 * w2)), 1.0) / WEATHER_KM;
   vec2 slope = vec2(0.0);
   float hidden = 0.0, rep1 = 6.0 * rep;
   // For the breakers (see the foam): x, the slope down the wind of the long
@@ -5329,7 +5451,7 @@ void addSea(vec3 pg, vec3 d, float t, vec3 od, float betaM, float extM, float vi
   for (int i = 0; i < 3; i++) {
     float far = smoothstep(-1.585, 0.0, log2(along * rep / 0.12));
     vec4 w = vec4(0.5, 0.5, 0.125, 0.0);
-    if (far < 1.0) w = mix(textureGrad(uWaves, vec3(x * rep + 0.37 * float(i), 0.0), fa * rep, fc * rep), w, far);
+    if (far < 1.0) w = mix(textureGrad(uWaves, vec3(x * rep + 0.37 * float(i), 0.0), fa * (SHARP * rep), fc * (SHARP * rep)), w, far);
     vec2 s = 8.0 * w.rg - 4.0;
     float h = max(8.0 * w.b - dot(s, s), 0.0);
     slope += s;
@@ -5426,10 +5548,10 @@ void addSea(vec3 pg, vec3 d, float t, vec3 od, float betaM, float extM, float vi
     // aged (GROUP of a band's variance). gk: what the footprint keeps of it.
     float z = steep.x, some = 0.0, gk = 0.0, lim = sqrt(DOWN * CAP_VAR);
     if (steep.z < 1.0) {
-      float rg = max(round(WEATHER_KM / (9.6e-4 * uWind * uWind)), 1.0) / WEATHER_KM, gl = along * rg, gs = max(across * rg, gl / 8.0);
+      float rg = max(round(WEATHER_KM / (9.6e-4 * w2)), 1.0) / WEATHER_KM, gl = along * rg, gs = max(across * rg, gl / 8.0);
       gk = (1.0 - steep.z) * inversesqrt((1.0 + 453.0 * gl * gl) * (1.0 + 453.0 * gs * gs));
       some = (1.0 - steep.z) * 8.5 * (textureGrad(uWaves, vec3(x * rg + 0.19, 1.0), fa * rg, fc * rg).r - 0.5);
-      z += sqrt(DOWN * GROUP.x) * some + sqrt(DOWN * BODY) * (1.0 - steep.z) * (8.0 * textureGrad(uWaves, vec3(x * rep1 + 0.37, 1.0), fa * rep1, fc * rep1).a - 4.0);
+      z += sqrt(DOWN * GROUP.x) * some + sqrt(DOWN * BODY) * (1.0 - steep.z) * (8.0 * textureGrad(uWaves, vec3(x * rep1 + 0.37, 1.0), fa * (SHARP * rep1), fc * (SHARP * rep1)).a - 4.0);
     }
     float hid = steep.y + GROUP.x * (1.0 - gk);
     float fresh = tail((lim * tailAt(FRESH * white) - z - sqrt(DOWN * steep.w) * grain.y) / max(sqrt(DOWN * (hid - steep.w)), 0.08));
@@ -5447,7 +5569,7 @@ void addSea(vec3 pg, vec3 d, float t, vec3 od, float betaM, float extM, float vi
       // The noise in a frame along the wind (a whole number of tiles along
       // it and across it in the weather map: it repeats), some U^2 / 8 m
       // wide; keep: the share of its variance that the footprint keeps.
-      float kc = max(round(WEATHER_KM / (2.7e-4 * uWind * uWind)), 1.0), ka = max(round(kc / mix(1.0, 3.0, smoothstep(10.0, 20.0, uWind))), 1.0);
+      float kc = max(round(WEATHER_KM / (2.7e-4 * w2)), 1.0), ka = max(round(kc / mix(1.0, 3.0, smoothstep(10.0, 20.0, uWind))), 1.0);
       vec2 ja = vec2(ka * (2.0 * fa.x + fa.y), kc * (2.0 * fa.y - fa.x)) / WEATHER_KM, jc = vec2(ka * (2.0 * fc.x + fc.y), kc * (2.0 * fc.y - fc.x)) / WEATHER_KM;
       float wl = max(length(ja), length(jc)), ws = max(min(length(ja), length(jc)), wl / 8.0);
       float keep = inversesqrt((1.0 + 453.0 * wl * wl) * (1.0 + 453.0 * ws * ws));
@@ -5495,10 +5617,24 @@ void addSea(vec3 pg, vec3 d, float t, vec3 od, float betaM, float extM, float vi
   // variance), and mirrors a higher part of the sky.
   vec3 nr = normalize(n - slope.x * ex - slope.y * ez);
   float sigma = sqrt(0.5 * s2r);
-  float Fm = 0.02 + 0.98 * pow(1.0 - max(dot(nr, -d), 0.0), 5.0 * exp(-2.69 * sigma)) / (1.0 + 22.7 * pow(sigma, 1.5));
-  vec3 up = reflect(d, nr);
-  up += max(0.02 - dot(up, n), 0.0) * n;             // never into the sea
-  up = normalize(up + 0.3 * n);
+  // (The factor is fitted to Schlick's form of the reflectance, which is a
+  // fifth too low about 45 degrees: times Fresnel's own over it, where that
+  // is over 1.)
+  float cm = max(dot(nr, -d), 0.0);
+  float Fm = (0.02 + 0.98 * pow(1.0 - cm, 5.0 * exp(-2.69 * sigma)) / (1.0 + 22.7 * pow(sigma, 1.5))) * max(waterOverSchlick(cm), 1.0);
+  // (The lift is the level sea's: the slope of the footprint then turns the
+  // mirrored direction by its whole angle. Lifted after the turn, as
+  // before, a slope moved the mirrored sky by two thirds of its turn at 45
+  // degrees down. The sea's mean light stays as it was. A lift that falls
+  // off with the view's slant, as the faces that the eye sees give it
+  // (the slopes' variance over the cosine of the view), mirrors a lower and
+  // lighter sky from 10 to 40 degrees down, as a model of a real sea asks
+  // (see the document), but the sea was then 5 to 28 % lighter from 0.3
+  // and 1 km, most at dusk: not taken.)
+  vec3 lvl = reflect(d, n);
+  lvl += max(0.02 - dot(lvl, n), 0.0) * n;           // never into the sea
+  vec3 up = normalize(lvl + LIFT * n) + reflect(d, nr) - reflect(d, n);
+  up = normalize(up + max(0.02 - dot(up, n), 0.0) * n);
   vec4 S[3], msS[3], msM[3];
   skyAt(ps, up, betaM, extM, S);
   multiScatter(0.0, dot(n, uSun), msS);
@@ -8851,19 +8987,52 @@ precision highp sampler2D;
 // picture, and holds the mean of its level (log2 of the luminance before
 // exposure, coded from 0 to 1) at 4 x 4 points, in 16 bits over two 8-bit
 // channels. The JS reads the blocks back and sets the exposure.
+// The other two channels hold the block's colour before the white balance,
+// as a camera's sensor has it (its red and its blue as shares of the sum of
+// the three, 8 bits each): the white balance reads the picture's colour in
+// twilight (balanceFor in the JS). At each point the picture's colour as
+// shown is undone step by step, as fs's main made it: the display power,
+// the tone curve (SHOULDER, as in fs), the look's power, the saturation and
+// the balance the frame was drawn with. So the colour read does not hang on
+// the balance shown, as the level does not. Light is held at PICTURE_CLIP
+// on the tone curve's way in (0.95 of white), channel by channel: the sun's
+// disc and its glitter count as white and no more than white, as on a
+// sensor that clips. (Where the rods' look took over the undoing is not
+// exact; the JS leaves the rods' share of a block out.)
 uniform sampler2D uPicture;
 uniform vec2 uBlocks;   // the number of blocks across and up
+uniform vec3 uBalance;        // the white balance the picture was drawn with
+uniform float uLook;          // the power of its look
+uniform float uSaturation;    // its saturation
 out vec4 outColor;
+
+const vec2 SHOULDER = vec2(0.75, 1.5);   // the tone curve's knee and the power of its shoulder, as in fs
+const float PICTURE_CLIP = 3.0;
+
+vec3 sensed(vec3 shown) {
+  vec3 left = max(1.0 - pow(max(shown, 0.0), vec3(2.2)), 1e-6);
+  float k = SHOULDER.x, m = SHOULDER.y;
+  vec3 lo = -log(left), hi = k + m * (pow(left * exp(k), vec3(-1.0 / m)) - 1.0);
+  vec3 x = min(mix(lo, hi, step(1.0 - exp(-k), 1.0 - left)), PICTURE_CLIP);
+  vec3 c = pow(x, vec3(1.0 / uLook));
+  float y = dot(c, vec3(0.2126, 0.7152, 0.0722));
+  return max(y + (c - y) / uSaturation, 0.0) / uBalance;
+}
 
 void main() {
   vec2 size = vec2(textureSize(uPicture, 0));
   float sum = 0.0;
+  vec3 colour = vec3(0.0);
   for (int k = 0; k < 16; k++) {
     vec2 at = (floor(gl_FragCoord.xy) + (vec2(k & 3, k >> 2) + 0.5) / 4.0) / uBlocks * size;
-    sum += texelFetch(uPicture, ivec2(at), 0).a;
+    vec4 t = texelFetch(uPicture, ivec2(at), 0);
+    sum += t.a;
+    colour += sensed(t.rgb);
   }
   float c = floor(sum / 16.0 * 65535.0 + 0.5), high = floor(c / 256.0);
-  outColor = vec4(high / 255.0, (c - 256.0 * high) / 255.0, 0.0, 1.0);
+  float all = colour.r + colour.g + colour.b;
+  vec2 share = all > 0.0 ? colour.rb / all : vec2(1.0 / 3.0);
+  outColor = vec4(high / 255.0, (c - 256.0 * high) / 255.0, floor(share * 255.0 + 0.5) / 255.0);
 }
 </script>
 
@@ -9528,6 +9697,11 @@ const SkySound = (() => {
   const DUSK_SHARE = 0.65;       // ...set by the level that the brighter third of the picture passes (the sky):
   const DUSK_MID = -3, DUSK_SHOWN = -0.8;   // ...at DUSK_MID at sunset, it is shown at DUSK_SHOWN...
   const DUSK_POW = 0.7;          // ...falling to the night's along a power of its distance from the night's
+  const SKY_LIGHT = [1.5, 10];   // once the sun's light at the eye stands this far under the sky's level (stops: none of it at the
+                                 // first, all at the second, a smoothstep), the sky is the light of the picture, and its shown level
+  const DUSK_HELD = -0.9, DUSK_HOLD = [-15, -8];   // is held at DUSK_HELD (about where sunset near the sea leaves it), not let fall with its
+                                 // light, while its level is DUSK_HOLD[1] or more (civil twilight); by DUSK_HOLD[0] the power's
+                                 // curve is back (a smoothstep; exposureAt, exposureOf),
   const ABOVE = 3.5, ABOVE_SPAN = 5;   // ...and the highlights may stand up to ABOVE stops above white,
                                        // reached ABOVE_SPAN degrees after twilight's exposure has taken over;
   const PEAK_SHARE = 0.002, PEAK_ABOVE = 1;   // ...but the brightest PEAK_SHARE (the band of glow) at most PEAK_ABOVE
@@ -9549,7 +9723,7 @@ const SkySound = (() => {
                                        // of below), all of it from the second (a smoothstep)
   const MONO_RATE = [1, 0.8], MONO_STEP = 0.25;  // as the sun goes down, the exposure opens up at most MONO_RATE
                                               // stops for each stop the sky darkens (in steps of MONO_STEP degrees):
-  const MONO_DEEP = [-3, -6];                 // the first in civil twilight, the second from the sun MONO_DEEP[1] down
+  const MONO_DEEP = [-3, -6];                 // the first in civil twilight, the second from the sun MONO_DEEP[1] down;
   const ADAPT_FAST = 0.2, ADAPT_SLOW = 0.5;  // s: towards less exposure, towards more
   const ADAPT_STOP = 0.01, ADAPT_START = 0.03;   // stops
   const ADAPT_TRACK = 0.002;                      // stops, in flight
@@ -9659,7 +9833,10 @@ const SkySound = (() => {
   // field itself (an order computed, not guessed): in deep twilight the
   // series kept the colour of the light scattered twice, the red glow low
   // on the horizon, and the air came out orange where the sky over it is
-  // blue. One value per wavelength: the mean light that reaches a point, to
+  // blue. In it the light scattered once is scattered on by each phase
+  // function (readShape), and the ground gives back the sky's light: spread
+  // evenly and without that, the table's light at sea level in twilight was
+  // 0.85 of the reference's (issue #40). One value per wavelength: the mean light that reaches a point, to
   // be times the scattering coefficient there; over altitude and sun angle.
   // Depends on the haze.
   // A second table, for the low clouds (cloudSky in the shader): the light
@@ -9709,15 +9886,117 @@ const SkySound = (() => {
   // wavelengths SHAPE_W of the twelve (405, 505, 580, 680 nm).
   const SHAPE_W = [0, 4, 7, 11];
   const shapeIndex = (part, j, i, c) => (((15 + part) * NH + j) * NMU + i) * 4 + c;
+  // What the aerosol scatters of that light towards a view (msHaze in the
+  // shader), over the mean light: the light gathered times the aerosol's
+  // phase function about the view, for HZ_NA x HZ_NE views (hazeView), at
+  // the wavelengths SHAPE_W. The views: the azimuth from the sun's side,
+  // even in the sine of its half (closer towards the sun's side, where the
+  // glow is), and the height, even in the signed root of the cosine from
+  // the vertical (closer near the horizon).
+  const HZ_NA = 6, HZ_NE = 9, HZ_N = HZ_NA * HZ_NE;
+  const hazeView = (a, e) => { const sh = a / (HZ_NA - 1), x = -1 + 2 * e / (HZ_NE - 1); return [1 - 2 * sh * sh, x * Math.abs(x)]; };   // the cosines of the azimuth and from the vertical
+  // RGBA texels beside the table of multiple scattering: (HZ_NA * NMU) x (HZ_NE * NH), view (a, e) at (a * NMU, e * NH).
+  const hazeData = new Float32Array(HZ_NA * NMU * HZ_NE * NH * 4).fill(1);
+  const hazeIndex = (a, e, j, i, c) => (((e * NH + j) * HZ_NA + a) * NMU + i) * 4 + c;
+  // The gathering's directions: NT bands of the sphere's height, narrower
+  // near the horizon (x |x|), times NP azimuths over half the sphere.
+  const NT = 16, NP = 8;
+  const band = k => { const x = -1 + 2 * k / NT; return x * Math.abs(x); };
+  // For each view and each of the gathering's directions, the weight of that
+  // direction's light in what the aerosol scatters towards the view, for the
+  // boundary layer's phase function (hazeLow) and the higher aerosol's
+  // (hazeUp): a sum over the sphere, band by band and azimuth by azimuth as
+  // the gathering has them (narrow where the light of twilight is, low on
+  // the horizon), each cut into HZ_CUT x HZ_CUT parts (HZ_NEAR within some
+  // 40 degrees of the view, where the phase functions peak), the light of a
+  // part read between the gathering's directions. (Directions drawn from
+  // the phase function about the view, 12 round each ring, passed over the
+  // band of glow on the horizon: from 13 km with the sun 4 degrees down,
+  // the aerosol's light came out 0.5 to 0.6 of the reference's.) Made once,
+  // by the first table's job (it does not depend on the haze).
+  const HZ_CUT = 4, HZ_NEAR = 16;
+  let hazeLow = null, hazeUp = null;
+  function* hazeWeights() {
+    const low = new Float32Array(HZ_N * NT * NP), up = new Float32Array(HZ_N * NT * NP);
+    // The two phase functions over the cosine, read between FINE steps of the
+    // angle (the sharp lobe is a few degrees wide).
+    const FINE = 2048, pLow = new Float64Array(FINE + 2), pUp = new Float64Array(FINE + 2);
+    for (let k = 0; k <= FINE + 1; k++) { const mu = Math.cos(Math.PI * Math.min(k, FINE) / FINE); pLow[k] = phaseM(mu); pUp[k] = phaseUp(mu); }
+    for (let e = 0; e < HZ_NE; e++) for (let az = 0; az < HZ_NA; az++) {
+      const [ca, cv] = hazeView(az, e);
+      const sv = Math.sqrt(1 - cv * cv), v = [sv * ca, cv, sv * Math.sqrt(1 - ca * ca)], n = (e * HZ_NA + az) * NT * NP;
+      let sumLow = 0, sumUp = 0;
+      for (let a = 0; a < NT; a++) for (let b = -NP; b < NP; b++) {     // both halves of the sphere
+        const yc = band(a + 0.5), sc = Math.sqrt(1 - yc * yc), pc = Math.PI * (b + 0.5) / NP;
+        const near = sc * Math.cos(pc) * v[0] + yc * v[1] + sc * Math.sin(pc) * v[2] > 0.766 - 2 / NT;
+        const cut = near ? HZ_NEAR : HZ_CUT;
+        for (let i = 0; i < cut; i++) {
+          const x = -1 + 2 * (a + (i + 0.5) / cut) / NT, dy = x * Math.abs(x), st = Math.sqrt(1 - dy * dy);
+          const share = 2 * Math.abs(x) / (cut * cut);     // the part's share of the sphere, but for a constant
+          // Between the bands (their middles) and the azimuths (mirrored).
+          const fa = Math.min(NT - 1, Math.max(0, (x + 1) * NT / 2 - 0.5)), a0 = Math.min(Math.floor(fa), NT - 2), wa = fa - a0;
+          for (let k = 0; k < cut; k++) {
+            const phi = Math.PI * (b + (k + 0.5) / cut) / NP;
+            const at = Math.acos(Math.min(1, Math.max(-1, st * Math.cos(phi) * v[0] + dy * v[1] + st * Math.sin(phi) * v[2]))) * FINE / Math.PI;
+            const k0 = Math.floor(at), f = at - k0;
+            const wLow = share * (pLow[k0] + (pLow[k0 + 1] - pLow[k0]) * f), wUp = share * (pUp[k0] + (pUp[k0 + 1] - pUp[k0]) * f);
+            sumLow += wLow; sumUp += wUp;
+            const fb = Math.min(NP - 1, Math.max(0, Math.abs(phi) * NP / Math.PI - 0.5)), b0 = Math.min(Math.floor(fb), NP - 2), wb = fb - b0;
+            const d = n + a0 * NP + b0, w00 = (1 - wa) * (1 - wb), w01 = (1 - wa) * wb, w10 = wa * (1 - wb), w11 = wa * wb;
+            low[d] += wLow * w00; low[d + 1] += wLow * w01; low[d + NP] += wLow * w10; low[d + NP + 1] += wLow * w11;
+            up[d] += wUp * w00; up[d + 1] += wUp * w01; up[d + NP] += wUp * w10; up[d + NP + 1] += wUp * w11;
+          }
+        }
+      }
+      for (let d = 0; d < NT * NP; d++) { low[n + d] /= sumLow; up[n + d] /= sumUp; }
+      yield;
+    }
+    hazeLow = low; hazeUp = up;
+  }
   function* buildMultiScatter(haze) {
+    if (!hazeLow) yield* hazeWeights();
     const bMw = MA.map(m => BETA_M * haze * m), bMew = bMw.map(b => b * MIE_EXT);
     // NT bands of the sphere's height, narrower near the horizon (x |x|):
     // in twilight the light comes from the lit air low on the horizon, and
     // 8 even bands, the nearest 3.6 degrees off, missed most of it (the sky
     // of nautical twilight came out 3 to 5 times too dark). Each band counts
     // by its share of the sphere (wa).
-    const NT = 16, NP = 4, NS = 14, n = NT * NP;
-    const band = k => { const x = -1 + 2 * k / NT; return x * Math.abs(x); };
+    const NS = 14, n = NT * NP;
+    const Ld = new Float64Array(n * NW);           // the light along each of the gathering's directions
+    // What the aerosol scatters towards each view, at SHAPE_W: of the light scattered once, and of the rest.
+    const hazeOnce = new Float64Array(NMU * NH * HZ_N * 4), hazeMore = new Float64Array(NMU * NH * HZ_N * 4);
+    // Of the light scattered once, at SHAPE_W: what the aerosol scatters towards each view over the mean light, and
+    // the shape (as hazeData and the shape's parts of msData are of all the light): for the second gathering.
+    const haze1 = new Float32Array(NMU * NH * HZ_N * 4), shape1 = new Float32Array(NMU * NH * 3 * 4);
+    const hz = new Float64Array(NW), sh = new Float64Array(NW), q4 = new Float64Array(8);
+    // Between the four wavelengths SHAPE_W, as the shader reads them (twelve from four).
+    const SHAPE_AT = [[0, 0], [0, 0.25], [0, 0.5], [0, 0.75], [1, 0], [1, 1 / 3], [1, 2 / 3], [1, 1], [2, 0.25], [2, 0.5], [2, 0.75], [2, 1]];
+    // What the aerosol (into hz) and the air (into sh: its phase function's part over an even light's) at
+    // height h, the sun's cosine mus there, scatter towards a view (its cosines along the sun's side, ch,
+    // and from the vertical, cv) of the light scattered once, over its mean.
+    const readShape = (h, mus, ch, cv) => {
+      const x = msColumn(mus), y = Math.sqrt(Math.min(1, Math.max(0, h / (RT - RG)))) * (NH - 1);
+      const i0 = Math.min(Math.floor(x), NMU - 2), j0 = Math.min(Math.floor(y), NH - 2), fx = x - i0, fy = y - j0;
+      const sv = Math.sqrt(Math.max(1 - cv * cv, 1e-12)), cz2 = Math.max(1 - ch * ch - cv * cv, 0);
+      const fa = Math.sqrt(Math.min(1, Math.max(0, 0.5 - 0.5 * ch / sv))) * (HZ_NA - 1), fe = (Math.sign(cv) * Math.sqrt(Math.abs(cv)) + 1) * 0.5 * (HZ_NE - 1);
+      const a0 = Math.min(Math.floor(fa), HZ_NA - 2), e0 = Math.min(Math.floor(fe), HZ_NE - 2), wa = fa - a0, we = fe - e0;
+      const n00 = (e0 * HZ_NA + a0) * 4, n01 = n00 + 4, n10 = n00 + HZ_NA * 4, n11 = n10 + 4;
+      const w00 = (1 - we) * (1 - wa), w01 = (1 - we) * wa, w10 = we * (1 - wa), w11 = we * wa;
+      const qh = ch * ch - cz2, qv = cv * cv - cz2, qc = 2 * ch * cv;
+      q4.fill(0);
+      for (let k = 0; k < 4; k++) {
+        const cell = (j0 + (k >> 1)) * NMU + i0 + (k & 1), wc = ((k & 1) ? fx : 1 - fx) * ((k >> 1) ? fy : 1 - fy);
+        const kh = cell * HZ_N * 4, ks = cell * 12;
+        for (let c = 0; c < 4; c++) {
+          q4[c] += wc * (haze1[kh + n00 + c] * w00 + haze1[kh + n01 + c] * w01 + haze1[kh + n10 + c] * w10 + haze1[kh + n11 + c] * w11);
+          q4[4 + c] += wc * 0.75 * (shape1[ks + c] * qh + shape1[ks + 4 + c] * qv + shape1[ks + 8 + c] * qc);
+        }
+      }
+      for (let w = 0; w < NW; w++) {
+        const [c, f] = SHAPE_AT[w], c1 = Math.min(c + 1, 3);
+        hz[w] = q4[c] + (q4[c1] - q4[c]) * f; sh[w] = q4[4 + c] + (q4[4 + c1] - q4[4 + c]) * f;
+      }
+    };
     const L2 = new Float64Array(NW), F = new Float64Array(NW), G = new Float64Array(NW), ds = [0, 0, 0];
     const U = new Float64Array(NW);                // the same, from above only, times the cosine
     const XH = new Float64Array(NW), XV = new Float64Array(NW);   // the same, times the direction (the lean)
@@ -9731,7 +10010,7 @@ const SkySound = (() => {
     const all = new Float64Array(NMU * NH * NW), upAll = new Float64Array(NMU * NH * NW);
     // The first table's light at height h and sun cosine mus, read as the
     // shader reads it (multiScatter): bilinear, clamped. Into here, by wavelength.
-    const here = new Float64Array(NW);
+    const here = new Float64Array(NW), here1 = new Float64Array(NW);   // all of it, and the part scattered once
     const readPrev = (h, mus) => {
       const x = msColumn(mus);
       const y = Math.sqrt(Math.min(1, Math.max(0, h / (RT - RG)))) * (NH - 1);
@@ -9740,7 +10019,10 @@ const SkySound = (() => {
       // Between two columns, over msFall (as the shader reads the table).
       const fall = msFall(msMu(x)), f0 = (1 - fx) * fall / msFallAt[i0], f1 = fx * fall / msFallAt[i0 + 1];
       const w00 = f0 * (1 - fy), w01 = f1 * (1 - fy), w10 = f0 * fy, w11 = f1 * fy;
-      for (let w = 0; w < NW; w++) here[w] = prev[k00 + w] * w00 + prev[k01 + w] * w01 + prev[k10 + w] * w10 + prev[k11 + w] * w11;
+      for (let w = 0; w < NW; w++) {
+        here[w] = prev[k00 + w] * w00 + prev[k01 + w] * w01 + prev[k10 + w] * w10 + prev[k11 + w] * w11;
+        here1[w] = once[k00 + w] * w00 + once[k01 + w] * w01 + once[k10 + w] * w10 + once[k11 + w] * w11;
+      }
     };
     for (let pass = 0; pass < 2; pass++) {
       for (let j = 0; j < NH; j++) {
@@ -9752,12 +10034,13 @@ const SkySound = (() => {
           // blended in down to 9 degrees.
           const order = Math.min(1, Math.max(0, (0.3 - mus) / 0.15));
           if (pass === 1 && order === 0) continue;
-          L2.fill(0); F.fill(0); G.fill(0); U.fill(0); XH.fill(0); XV.fill(0); QH.fill(0); QV.fill(0); QC.fill(0);
+          L2.fill(0); F.fill(0); G.fill(0); U.fill(0); XH.fill(0); XV.fill(0); QH.fill(0); QV.fill(0); QC.fill(0); Ld.fill(0);
           for (let a = 0; a < NT; a++) {
-            const dy = band(a + 0.5), st = Math.sqrt(1 - dy * dy), wa = (band(a + 1) - band(a)) * NT / 2;
+            // The second gathering takes every other azimuth, each for two: its light is spread wider.
+            const dy = band(a + 0.5), st = Math.sqrt(1 - dy * dy), nb = pass + 1, wa = (band(a + 1) - band(a)) * NT / 2 * nb;
             const up = Math.max(dy, 0);
-            for (let b = 0; b < NP; b++) {           // half the sphere; the rest mirrors it
-              const phi = Math.PI * (b + 0.5) / NP, dx = st * Math.cos(phi), dz = st * Math.sin(phi);
+            for (let b = 0; b < NP; b += nb) {       // half the sphere; the rest mirrors it
+              const phi = Math.PI * (b + 0.5 * nb) / NP, dx = st * Math.cos(phi), dz = st * Math.sin(phi);
               // The sun's light scattered once towards the point, with the
               // phase functions of the air and the aerosol: in twilight it
               // comes from the lit air towards the sun, scattered forwards.
@@ -9775,7 +10058,12 @@ const SkySound = (() => {
                 const dO = Math.max(0, 1 - Math.abs(h - 25) / 15) * dt;
                 o0 += 0.5 * dR; o1 += 0.5 * dM; o2 += 0.5 * dO;
                 const lit = pass === 0 && sunDepth(rr, cs, ds);
-                if (pass === 1) readPrev(h, cs);
+                if (pass === 1) {
+                  // The light there is scattered on towards the point by each phase function, not evenly.
+                  const cv = (px * dx + py * dy + pz * dz) / rr, ss = Math.sqrt(Math.max(1 - cs * cs, 1e-12));
+                  readPrev(h, cs);
+                  readShape(h, cs, (cg - cs * cv) / ss, cv);
+                }
                 for (let w = 0; w < NW; w++) {
                   const bM = bMw[w], bMe = bMew[w];
                   const sc = BR[w] * dR + bM * dM;
@@ -9786,6 +10074,7 @@ const SkySound = (() => {
                       const v = wa * Math.exp(-(BR[w] * (o0 + ds[0]) + bMe * (o1 + ds[1]) + BO[w] * (o2 + ds[2])))
                               * (BR[w] * dR * pR + bM * (dB * pM + (dM - dB) * pU));
                       L2[w] += v;
+                      Ld[(a * NP + b) * NW + w] += v / wa;
                       U[w] += v * up;
                       XH[w] += v * dx;
                       XV[w] += v * dy;
@@ -9794,8 +10083,10 @@ const SkySound = (() => {
                       QC[w] += v * dx * dy;
                     }
                   } else {
-                    const v = tr * here[w];
+                    const v = wa * Math.exp(-(BR[w] * o0 + bMe * o1 + BO[w] * o2))
+                            * (here[w] * sc + here1[w] * (BR[w] * dR * sh[w] + bM * dM * (hz[w] - 1)));
                     G[w] += v;
+                    Ld[(a * NP + b) * NW + w] += v / wa;
                     U[w] += v * up;
                     XH[w] += v * dx;
                     XV[w] += v * dy;
@@ -9806,6 +10097,24 @@ const SkySound = (() => {
                 }
                 o0 += 0.5 * dR; o1 += 0.5 * dM; o2 += 0.5 * dO;
               }
+              if (hit && pass === 1) {               // the sky's light bounced off the ground
+                // The light from above on the ground there (upOnce and its series, over 4 pi), read between its
+                // columns over msFall.
+                const x = msColumn((dx * tmax * sx + (r + dy * tmax) * mus) / RG), i0 = Math.min(Math.floor(x), NMU - 2), fx = x - i0;
+                const fall = msFall(msMu(x)), f0 = (1 - fx) * fall / msFallAt[i0], f1 = fx * fall / msFallAt[i0 + 1];
+                for (let w = 0; w < NW; w++) {
+                  const k0 = i0 * NW + w, k1 = k0 + NW;
+                  const v = wa * Math.exp(-(BR[w] * o0 + bMew[w] * o1 + BO[w] * o2)) * 4 * ALBEDO * (upOnce[k0] * series[k0] * f0 + upOnce[k1] * series[k1] * f1);
+                  G[w] += v;
+                  Ld[(a * NP + b) * NW + w] += v / wa;
+                  XH[w] += v * dx;
+                  XV[w] += v * dy;
+                  QH[w] += v * dx * dx;
+                  QV[w] += v * dy * dy;
+                  QC[w] += v * dx * dy;
+                }
+              }
+              if (pass === 1) for (let w = 0; w < NW; w++) Ld[(a * NP + b + 1) * NW + w] = Ld[(a * NP + b) * NW + w];
               if (hit && pass === 0) {               // sunlight bounced off the ground
                 const c = (dx * tmax * sx + (r + dy * tmax) * mus) / RG;
                 if (c > 0 && sunDepth(RG, c, ds)) {
@@ -9813,6 +10122,7 @@ const SkySound = (() => {
                     const v = wa * Math.exp(-(BR[w] * (o0 + ds[0]) + bMew[w] * (o1 + ds[1]) + BO[w] * (o2 + ds[2])))
                             * c * ALBEDO / Math.PI;
                     L2[w] += v;
+                    Ld[(a * NP + b) * NW + w] += v / wa;
                     XH[w] += v * dx;
                     XV[w] += v * dy;
                     QH[w] += v * dx * dx;
@@ -9820,6 +10130,17 @@ const SkySound = (() => {
                     QC[w] += v * dx * dy;
                   }
                 }
+              }
+            }
+          }
+          {
+            // What the aerosol at this height scatters of it towards each view.
+            const lowShare = boundaryLayer(r - RG) / mieDensity(r - RG), into = pass === 0 ? hazeOnce : hazeMore;
+            for (let v = 0; v < HZ_N; v++) {
+              const kv = ((j * NMU + i) * HZ_N + v) * 4;
+              for (let d = 0; d < n; d++) {
+                const wgt = lowShare * hazeLow[v * n + d] + (1 - lowShare) * hazeUp[v * n + d];
+                if (wgt > 0) for (let c = 0; c < 4; c++) into[kv + c] += wgt * Ld[d * NW + SHAPE_W[c]];
               }
             }
           }
@@ -9835,6 +10156,12 @@ const SkySound = (() => {
               shapeH[k] = (QH[w] - L2[w] / 3) / n;
               shapeV[k] = (QV[w] - L2[w] / 3) / n;
               shapeC[k] = QC[w] / n;
+              const c = SHAPE_W.indexOf(w);
+              if (c >= 0 && once[k] > 0) {
+                const cell = j * NMU + i;
+                shape1[cell * 12 + c] = shapeH[k] / once[k]; shape1[cell * 12 + 4 + c] = shapeV[k] / once[k]; shape1[cell * 12 + 8 + c] = shapeC[k] / once[k];
+                for (let v = 0; v < HZ_N; v++) haze1[(cell * HZ_N + v) * 4 + c] = hazeOnce[(cell * HZ_N + v) * 4 + c] / once[k];
+              }
             } else {
               all[k] = prev[k] + order * (once[k] + G[w] / n - prev[k]);
               upAll[k] = upOnce[k] * series[k] + order * (upOnce[k] + U[w] / n - upOnce[k] * series[k]);
@@ -9889,6 +10216,14 @@ const SkySound = (() => {
           msData[leanIndex(1, j, i, w)] = leanV[k + w] / fall;
           msData[ciSkyIndex(j, i, w)] = (all[k + w] + ci * (4 * upAll[k + w] - 2 * leanV[k + w] - all[k + w])) / fall;
         }
+        const order = Math.min(1, Math.max(0, (0.3 - mus) / 0.15));
+        for (let v = 0; v < HZ_N; v++) SHAPE_W.forEach((w, c) => {
+          // Without the second gathering (a high sun), the series' part is taken as even, as the shape has it:
+          // only the light scattered once keeps its own spread. (With its spread for all of it, the hazy air
+          // near the ground by day came out 0.7 to 0.8 of the reference's away from the sun at haze 4.)
+          const kv = ((j * NMU + i) * HZ_N + v) * 4 + c, h1 = hazeOnce[kv] + once[k + w] * (series[k + w] - 1);
+          hazeData[hazeIndex(v % HZ_NA, Math.floor(v / HZ_NA), j, i, c)] = all[k + w] > 0 ? (h1 + order * (hazeOnce[kv] + hazeMore[kv] - h1)) / all[k + w] : 1;
+        });
         SHAPE_W.forEach((w, c) => {
           const a = all[k + w];
           msData[shapeIndex(0, j, i, c)] = a > 0 ? shapeH[k + w] / a : 0;
@@ -9913,13 +10248,13 @@ const SkySound = (() => {
   // The record as fs takes it (uLow), and as a key for what is built from the layer (the map of the tops, the
   // depth maps, the look of the frame).
   const lowUniform = () => [state.low.base, state.low.depth, state.low.form, state.low.smooth];
-  // With few clouds the heaps' bodies shrink more than the small clouds (uFew; see cloudShape in fs): HEAP_FEW km off
-  // the rim of a cloud 2 km wide and as its width's square for others, up to a slider of 0.1, none from 0.5 on.
-  // (A uniform, not a term by uCloud in the shader: see there.)
+  // With few clouds the heaps' bodies shrink and the small clouds grow a little (uFew.x; see cloudShape in fs):
+  // 4 HEAP_FEW up to a slider of 0.1, none from 0.5 on. Under a slider of 0.045 every heap goes (uFew.y: the share of
+  // its size that it loses; all at 0). (Uniforms, not terms by uCloud in the shader: see there.)
   const HEAP_FEW = 0.25;
   const fewFor = (cloud) => {
-    const t = Math.min(Math.max((cloud - 0.1) / 0.4, 0), 1);
-    return 4 * HEAP_FEW * (1 - t * t * (3 - 2 * t));
+    const t = Math.min(Math.max((cloud - 0.1) / 0.4, 0), 1), u = Math.min(Math.max(cloud / 0.045, 0), 1);
+    return [4 * HEAP_FEW * (1 - t * t * (3 - 2 * t)), 1.2 * Math.sqrt(1 - u * u * (3 - 2 * u))];
   };
   const lowKey = () => [...lowUniform(), state.low.towers].join();
   // The middle layer's record within its bounds (setMid), as the low layer's. Its base is at least the low shell's
@@ -10178,6 +10513,76 @@ const SkySound = (() => {
   // green 0.77, as shown, linear), and with 0.55 grey (1.02, 1.11) where
   // main keeps it blue (0.79, 1.91); now 0.96 and 1.25.
   const BALANCE_ADAPT = [0.6, 1], BALANCE_DAY = 0.1, BALANCE_TINT = 0.7, BALANCE_BLUE = 0.35;
+  // Across the line the balance follows the light only where the picture
+  // shows the light's own colour: on the Earth (the rays that meet the
+  // planet: the sea, the clouds below, the air before them), through a
+  // layer over the eye, and in the haze's glow. In the open sky the air's
+  // light counts across the line by the haze's share of what the air there
+  // sends towards the eye from the lights' side (litBy's litHaze: the haze
+  // scatters all colours nearly alike, and most of it forwards, so the
+  // glow about a low or a set sun is the light's colour; the air's own
+  // molecules scatter the blue), and along the line whole (alongLine).
+  // Twilight's sky is purple, by the sun's light through the ozone and the
+  // long way through the air, and a camera shows it purple; what it
+  // balances is blue against amber. Followed across the line everywhere
+  // (until #40's leftover), the balance took the sky's purple for the
+  // light's and added green: away from the sun with the sun 2 degrees
+  // down, from 0.3 km, the sky 20 degrees up came out blue-grey (red over
+  // green 0.77, as shown, linear) and the Belt of Venus grey (1.02), where
+  // the air's own light is 0.98 and 1.30 (the page's and the Monte Carlo
+  // reference's, within 3 %) and sixteen photographs from the ground show
+  // 1.00 (0.78 to 1.28) and 1.23.
+  // (v: a light's colour against daylight's; into out, the same along the
+  // line and `keep` of it across, of the same luminance.)
+  const alongLine = (v, keep, out) => {
+    const y = lumOf(v), lg = [Math.log(Math.max(v[0], 1e-9 * y)), Math.log(Math.max(v[1], 1e-9 * y)), Math.log(Math.max(v[2], 1e-9 * y))];
+    const m = (lg[0] + lg[1] + lg[2]) / 3;
+    const on = (lg[0] - m) * BALANCE_LINE[0] + (lg[1] - m) * BALANCE_LINE[1] + (lg[2] - m) * BALANCE_LINE[2];
+    for (let c = 0; c < 3; c++) out[c] = Math.exp(on * BALANCE_LINE[c] + keep * (lg[c] - m - on * BALANCE_LINE[c]));
+    const k = y / lumOf(out);
+    for (let c = 0; c < 3; c++) out[c] *= k;
+    return out;
+  };
+  // Along the line the balance also goes by the picture's own colour, as
+  // the light falls. A camera's automatic balance reads the picture: in
+  // twilight it takes out the blue the frame shows. The lights cannot tell
+  // it: the reddened beam on the far air stands against twilight's blue in
+  // their estimate (away from the sun with the sun 2 degrees down its place
+  // on the line is +0.05, the picture's +0.38), and twilight's skies came
+  // out too blue for their red, from the ground and from cruise (blue over
+  // green 1.48 and 2.00 to 2.35 as shown, where photographs have 1.14 to
+  // 1.29 and 0.9 to 1.6). The meter reads each block's colour before the
+  // balance (the meter's program); the mean over the blocks, each by its
+  // light as far as the picture shows it (no more than PICTURE_WHITE times
+  // the exposure's: what clips counts as white) and less its rods' share
+  // (what the rods see has no colour to read), is the picture's colour;
+  // its place on the line, as daylight's balance would show it against
+  // grey, is mixed with the lights' place, by the picture's share:
+  // PICTURE_SHARE from the exposure's level PICTURE_LEVEL[1] on (log2, the
+  // adaptation: about the ground's sky with the sun 3 degrees down), none
+  // up to PICTURE_LEVEL[0] (the day's views stand at -1 to 2, sunset's at 2
+  // to 3: there a camera holds its daylight balance, knowing from the
+  // light's level that it is outdoors by day, and the balance is the
+  // lights' alone, as before), smoothly between, and less the rods' share
+  // of the frame's light. With 0.8 the mix warms the ground's view away
+  // from the sun by 0.13 (log) at 2 degrees down and 0.32 at 4 down; the
+  // photographs are warmer than the air's own colour by 0.14 and 0.28 to
+  // 0.42 there. Across the line nothing is read from the picture.
+  // The share goes out again over PICTURE_NIGHT, from the level where the
+  // night eye is whole to the level where its grey begins (NIGHT_EYE[1],
+  // NIGHT_GREY[0]): the photographs that show what cameras do end with the
+  // sun 4.5 degrees down (level 8.7 from the ground), and deep twilight and
+  // the night keep the balance they had (with the share held on, thick
+  // cirrus with the sun 9 degrees down turned from blue-grey to mauve: red
+  // over green of its brightest tenth 0.93 to 0.97).
+  const PICTURE_SHARE = 0.8, PICTURE_LEVEL = [3, 6.5], PICTURE_NIGHT = [9, 12], PICTURE_WHITE = 2.2;
+  const pictureShare = level => PICTURE_SHARE * smooth01((level - PICTURE_LEVEL[0]) / (PICTURE_LEVEL[1] - PICTURE_LEVEL[0]))
+    * (1 - smooth01((level - PICTURE_NIGHT[0]) / (PICTURE_NIGHT[1] - PICTURE_NIGHT[0])));
+  // The place on the line of a colour (linear sRGB of any brightness).
+  const placeOn = v => {
+    const lg = [Math.log(v[0]), Math.log(v[1]), Math.log(v[2])], m = (lg[0] + lg[1] + lg[2]) / 3;
+    return (lg[0] - m) * BALANCE_LINE[0] + (lg[1] - m) * BALANCE_LINE[1] + (lg[2] - m) * BALANCE_LINE[2];
+  };
   // The light the meter gathers is followed in time as the exposure is
   // (BALANCE_TIME, s, exponentially in log), from the first reading on.
   const BALANCE_TIME = 0.5;
@@ -10308,6 +10713,9 @@ const SkySound = (() => {
   // Whether a ray from radius r0 that rises by dy (its unit vector's up)
   // meets the planet.
   const meets = (r0, dy) => dy < 0 && (r0 * dy) ** 2 - r0 * r0 + RG * RG >= 0;
+  // (litHaze: after litBy, the haze's share of what the air along the ray
+  // sends towards the eye from the lights' side, by the phase functions.)
+  let litHaze = 0;
   const lightsNow = () => ({ sun: state.sun, sunOn: state.sunOn, moon: state.moon, moonAir: state.moonI * moonAirFor(), moonI: state.moonI, low: lowCover() });
   function litBy(alt, dx, dy, dz, day, out, level, lights = lightsNow()) {
     const r0 = RG + alt, b = r0 * dy, s = lights.sun, m = lights.moon;
@@ -10317,13 +10725,15 @@ const SkySound = (() => {
     const nuS = dx * s[0] + dy * s[1] + dz * s[2], nuM = dx * m[0] + dy * m[1] + dz * m[2];
     const pS = [phaseR(nuS), phaseM(nuS), phaseUp(nuS)], pM = [phaseR(nuM), phaseM(nuM), phaseUp(nuM)];
     litSpec.fill(0);
-    let depth = 0;
+    let depth = 0, haze = 0, sent = 0;
     for (let k = 0; k < BALANCE_STEPS; k++) {
       const t0 = T * (k / BALANCE_STEPS) ** 2, t1 = T * ((k + 1) / BALANCE_STEPS) ** 2, t = (t0 + t1) / 2, dt = t1 - t0;
       const px = dx * t, py = r0 + dy * t, pz = dz * t, r = Math.hypot(px, py, pz), h = Math.max(0, r - RG);
       const ray = BR[6] * Math.exp(-h / HR), low = BETA_M * state.haze * MA[6] * boundaryLayer(h), up = BETA_M * state.haze * MA[6] * mieUp(h);
       const ext = (ray + MIE_EXT * (low + up)) * dt, g = dt * Math.exp(-(depth + ext / 2)), all = (ray + low + up) * g;
       depth += ext;
+      haze += g * ((low * pS[1] + up * pS[2]) * sun + (low * pM[1] + up * pM[2]) * moon);
+      sent += g * ((ray * pS[0] + low * pS[1] + up * pS[2]) * sun + (ray * pM[0] + low * pM[1] + up * pM[2]) * moon);
       // Under the low clouds' tops their deck takes the beam and the sky's
       // light, by their mean, as fs takes them for the air.
       const beam = 1 - (1 - LOW_BEAM) * lights.low * lowAbove(h), skyLeft = 1 - (1 - LOW_SKY) * lights.low * (1 - smooth01((h - LOW_SKY_H[0]) / (LOW_SKY_H[1] - LOW_SKY_H[0])));
@@ -10340,6 +10750,7 @@ const SkySound = (() => {
     }
     toRgb(litSpec, out);
     for (let c = 0; c < 3; c++) out[c] += NIGHT * day.air[c];
+    litHaze = sent > 0 ? haze / sent : 0;
     if (hit) {
       const px = dx * T, py = r0 + dy * T, pz = dz * T;
       litSpec.fill(0);
@@ -10400,7 +10811,8 @@ const SkySound = (() => {
   // mean: the low clouds' (LOW_BEAM under a whole deck, as in litBy) and a
   // middle sheet's (none under a whole one). For the exposure (exposureFor).
   const beamOnSea = () => (1 - (1 - LOW_BEAM) * lowCover()) * (1 - midSheet());
-  function balanceFor(est, day) {
+  // (picture: the picture's place on the line and its share, or null.)
+  function balanceFor(est, day, picture = null) {
     const [, , base, depth] = midUniform();
     const midOver = midSheet() * smooth01((base + depth - state.alt) / depth);
     const sheet = 1 - (1 - midOver) * (1 - lowCover() * lowOver(state.alt));
@@ -10414,7 +10826,8 @@ const SkySound = (() => {
       now = now.map((v, c) => v ** (1 - sheet) * (Math.max(slab[c], 1e-6 * ys) / ys) ** sheet);
     }
     const lg = now.map(Math.log), m = (lg[0] + lg[1] + lg[2]) / 3, v = lg.map(x => x - m);
-    const on = v.reduce((sum, x, c) => sum + x * BALANCE_LINE[c], 0), off = on - BALANCE_DAY * Math.tanh(on / BALANCE_DAY);
+    const on = v.reduce((sum, x, c) => sum + x * BALANCE_LINE[c], 0), mixed = picture ? on + picture.share * (picture.along - on) : on;
+    const off = mixed - BALANCE_DAY * Math.tanh(mixed / BALANCE_DAY);
     const along = off < 0 ? BALANCE_ADAPT[0] * off : BALANCE_BLUE * Math.tanh(BALANCE_ADAPT[1] * off / BALANCE_BLUE);
     const bal = DAY_BALANCE.map((d, c) => d * Math.exp(-(BALANCE_TINT * (v[c] - on * BALANCE_LINE[c]) + along * BALANCE_LINE[c]))), yb = lumOf(bal);
     return bal.map(v => v / yb);
@@ -10552,6 +10965,34 @@ const SkySound = (() => {
   //   (msData, at the eye's height) is darker now. Without it, the sky
   //   away from the sun rose by 70 levels of 255 from sunset to 2 degrees
   //   below, as the brighter twilight's exposure took over.
+  // - and once the sun no longer lights the eye, the sky is the light of
+  //   the picture, and through civil twilight it is held, not let fall
+  //   with its light: photographs of dusk from the ground, away from the
+  //   sun, have their sky at one level from sunset to 4.5 degrees down
+  //   (an automatic camera sets each picture anew), where the rules above
+  //   let it fall from 3 degrees down (the sky's upper quarter 156, 131 and
+  //   95 of 255 with the sun 3, 4 and 5 degrees down; now 156, 140, 115:
+  //   still under the photographs' 195, for the hold goes only as far as a
+  //   turn towards the sun and the exposure's steps allow, see
+  //   docs/design.md).
+  //   How far the sky is that light (st.own, in exposureOf): not at all
+  //   while the sun's light at the eye (a white surface in it, as the eye
+  //   is adapted to it: adaptedLevel) stands less than SKY_LIGHT[0] stops
+  //   under the sky's level, in full from SKY_LIGHT[1] stops under it. By
+  //   that share, and while the sky's level stands in civil twilight's
+  //   range (DUSK_HOLD), the twilight's rule shows the sky no lower than
+  //   DUSK_HELD (about where the rule above leaves it at sunset near the
+  //   sea, -0.82 to -0.95: a ceiling, seldom reached), and the envelope
+  //   keeps its first rate (MONO_RATE[0]) where deep twilight's would
+  //   come in. It is a hold, never a lift: in
+  //   the envelope the same view with the sun higher has its sky as the
+  //   light only as far as it was then, so the picture is never shown
+  //   lighter than it was before the sky took over, and it still never
+  //   grows brighter as the sun goes down. It follows the light, not the
+  //   eye's height: near the sea the sun's light is under the sky's from
+  //   sunset; from 11 km the sun shines on the eye until it is 3.4 degrees
+  //   down and the eye's adaptation holds it some degrees more, the sky is
+  //   under DUSK_HOLD by then, and dusk from cruise is as before.
   // - and at night the eye opens up no further than it can: the exposure
   //   is at most NIGHT_OPEN when the sky's level (DUSK_SHARE) is at
   //   NIGHT_SKY (a quarter moon's), and NIGHT_RATE stops more for each stop
@@ -10761,7 +11202,10 @@ const SkySound = (() => {
     const sky = Math.max(st.sky + d, NIGHT_LEVEL), peak = st.peak + d;
     const nightMid = NIGHT_LEVEL + MID_GAP, nightShown = KEY - EYE * NIGHT_LEVEL + nightMid;
     const far = Math.max(0, (sky - nightMid) / (DUSK_MID - nightMid));
-    const shown = nightShown + (DUSK_SHOWN - nightShown) * far ** DUSK_POW;
+    // ...but no lower than DUSK_HELD through civil twilight (DUSK_HOLD),
+    // where the sky is the light of the picture (st.own): held.
+    const deep = nightShown + (DUSK_SHOWN - nightShown) * far ** DUSK_POW;
+    const shown = deep + Math.max(0, DUSK_HELD - deep) * st.own * smooth01((sky - DUSK_HOLD[0]) / (DUSK_HOLD[1] - DUSK_HOLD[0]));
     const above = ABOVE * Math.min(1, Math.max(0, (DUSK[1] - elev) / ABOVE_SPAN));
     const byGlow = Math.max(WHITE + PEAK_ABOVE - peak - Math.min(DROP, DIM_BAND * Math.max(0, DAY_HIGH - peak)),
                             shown - sky - GLOW_HOLD * Math.max(0, peak - sky - GLOW_FREE));
@@ -10816,6 +11260,36 @@ const SkySound = (() => {
     }
     return s / w;
   };
+  // The exposure for the meter's statistics st, with the sun as it is and
+  // under the envelope of the sun higher.
+  function exposureOf(st) {
+    // How far the sky is the light of the picture (0 to 1), its level sky
+    // with the sun at e degrees: the sky's level against the sun's light at
+    // the eye (a white surface in it, as the eye is adapted to it:
+    // adaptedLevel; levels under the range of SKY_LIGHT are not worked out).
+    const ownAt = (sky, e) => sky - sunlitLevel(state.alt, e) <= SKY_LIGHT[0] ? 0
+      : smooth01((sky - adaptedLevel(state.alt, e, sky - SKY_LIGHT[1]) - SKY_LIGHT[0]) / (SKY_LIGHT[1] - SKY_LIGHT[0]));
+    const own = st.own = ownAt(st.sky, state.elev);
+    let E = exposureAt(st, state.elev, 0);
+    if (state.elev < DUSK[0]) {
+      const here = airLevel(state.alt, state.elev);
+      // MONO_RATE: its first, its second in deep twilight, and its first
+      // again while the sky is the light and stands in civil twilight's
+      // range (DUSK_HOLD): the picture is held, not lowered.
+      const deep = MONO_RATE[1] + (MONO_RATE[0] - MONO_RATE[1]) * smooth01((state.elev - MONO_DEEP[1]) / (MONO_DEEP[0] - MONO_DEEP[1]));
+      const rate = deep + (MONO_RATE[0] - deep) * own * smooth01((st.sky - DUSK_HOLD[0]) / (DUSK_HOLD[1] - DUSK_HOLD[0]));
+      for (let e = state.elev + MONO_STEP; e < DUSK[0] + MONO_STEP; e += MONO_STEP) {
+        const d = rate * (airLevel(state.alt, e) - here);
+        // The same view with the sun higher: its sky was the light only as
+        // far as it was then, so the hold never lifts the picture over what
+        // it was before the sky took over.
+        st.own = ownAt(st.sky + d, e);
+        E = Math.min(E, d + exposureAt(st, e, d));
+      }
+      st.own = own;
+    }
+    return E;
+  }
   // below: for each block, how far it looks down (0 to 1, see TOPS_SPAN).
   function exposureFor(v, near, below) {
     const q = Float64Array.from(v).sort(), share = k => bandOf(q, k, BAND);
@@ -10831,15 +11305,7 @@ const SkySound = (() => {
     const st = { low: share(LOW_SHARE), high: bandOf(q, 1 - HIGH_SHARE, HIGH_BAND), mid: share(0.5), sky: share(DUSK_SHARE),
                  peak: bandOf(q, 1 - PEAK_SHARE, 0), lit: bandOf(lit, 1 - HIGH_SHARE, HIGH_BAND), below: sum > 0 ? from / sum : 1,
                  cloud: sunlitLevel(TOPS_KM, state.elev) - TOPS_LIT, beam: beamOnSea() };
-    let E = exposureAt(st, state.elev, 0);
-    if (state.elev < DUSK[0]) {
-      const here = airLevel(state.alt, state.elev);
-      const rate = MONO_RATE[1] + (MONO_RATE[0] - MONO_RATE[1]) * smooth01((state.elev - MONO_DEEP[1]) / (MONO_DEEP[0] - MONO_DEEP[1]));
-      for (let e = state.elev + MONO_STEP; e < DUSK[0] + MONO_STEP; e += MONO_STEP) {
-        const d = rate * (airLevel(state.alt, e) - here);
-        E = Math.min(E, d + exposureAt(st, e, d));
-      }
-    }
+    const E = exposureOf(st);
     // How far the view looks down, block by block alike (for dayEye).
     const down = below.reduce((a, b) => a + b, 0) / below.length;
     return Math.min(E, dayEye(E, down), moonEye(E));
@@ -11355,7 +11821,7 @@ const SkySound = (() => {
     // only every 50 ms or so while the page starts and the GPU is busy, and
     // a slice a frame made the tables take 1.8 s.
     await slices([buildDepths()], share => done(0.05 + 0.08 * share), soon);
-    // The table of multiple scattering, the longest (some 0.2 to 0.3 s),
+    // The table of multiple scattering, the longest (some 0.5 s),
     // reads the first table (`sunDepth`). It goes on beside the others, and
     // while the GPU compiles the programs and draws the textures below; the
     // first frame waits for it. Run after the others, in slices a frame, it
@@ -11570,8 +12036,8 @@ const SkySound = (() => {
       const weather = gl.createTexture();
       gl.bindTexture(gl.TEXTURE_2D, weather);
       gl.texStorage2D(gl.TEXTURE_2D, Math.log2(m) + 1, gl.RGBA8, m, m);
-      // The maps' texture, on unit 3 (uWeather in fs): two layers of HEAPS texels a side over 256 km, RGBA8 with
-      // mipmaps, repeating. Layer 0: the map of the heaps, drawn below by the noise program (which reads the weather
+      // The maps' texture, on unit 3 (uWeather in fs): three layers of HEAPS texels a side over 256 km, RGBA8 with
+      // mipmaps, repeating. Layers 0 and 2: the map of the heaps, drawn below by the noise program (which reads the weather
       // map from the texture above, on the same unit as a plain 2D texture meanwhile). Layer 1: the weather map,
       // each of its texels copied to HEAPS / m squared of them, so that the level log2(HEAPS / m) of the layer and
       // those above it are the weather map and its own mipmaps (fs reads them so: `weather`). One texture for both:
@@ -11579,7 +12045,7 @@ const SkySound = (() => {
       const HEAPS = 2048;
       const maps = gl.createTexture();
       gl.bindTexture(gl.TEXTURE_2D_ARRAY, maps);
-      gl.texStorage3D(gl.TEXTURE_2D_ARRAY, Math.log2(HEAPS) + 1, gl.RGBA8, HEAPS, HEAPS, 2);
+      gl.texStorage3D(gl.TEXTURE_2D_ARRAY, Math.log2(HEAPS) + 1, gl.RGBA8, HEAPS, HEAPS, 3);
       {
         const draw = noiseProgram;
         gl.useProgram(draw);
@@ -11651,10 +12117,16 @@ const SkySound = (() => {
           gl.enable(gl.SCISSOR_TEST);
           heapsFrom = performance.now();
         }]);
+        // (Each strip into both of the map's layers, 0 and 2: the same field drawn twice, for its other numbers.)
         for (let y = 0; y < HEAPS; y += STRIP) {
-          parts.push([4 * STRIP * HEAPS / (n * n), () => {
+          parts.push([8 * STRIP * HEAPS / (n * n), () => {
             gl.scissor(0, y, HEAPS, STRIP);
             gl.drawArrays(gl.TRIANGLES, 0, 3);
+            gl.framebufferTextureLayer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, maps, 0, 2);
+            gl.uniform1f(uZ, -3);
+            gl.drawArrays(gl.TRIANGLES, 0, 3);
+            gl.framebufferTextureLayer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, maps, 0, 0);
+            gl.uniform1f(uZ, -2);
           }]);
         }
         parts.push([0, () => {
@@ -11884,6 +12356,10 @@ const SkySound = (() => {
     // and the one shown, which follows it (null until the first picture
     // has been metered). window.__balance reads the one of the last frame.
     let balTarget = DAY_BALANCE, bal = null;
+    // What the last picture was drawn with (the meter's program undoes it to
+    // read the picture's colour before the balance): the exposure shown
+    // (log2), the look's power, the balance, the saturation.
+    const shownWith = { shown: 0, look: AIR_LOOK, balance: DAY_BALANCE, saturation: 1 };
     Object.defineProperty(window, '__balance', { configurable: true, get: () => bal });
     // ?expo=L in the address pins it at L (log2, for tests: the tools compare
     // a flight with a still at the exposure the flight ended with). Without
@@ -11912,6 +12388,7 @@ const SkySound = (() => {
     const draw = (v, cam, w, h, each, stage, vw = w, vh = h) => {
       if (tableHaze !== builtHaze) {
         gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, NMU, MS_GROUPS * NH, gl.RGBA, gl.FLOAT, msData);
+        gl.texSubImage2D(gl.TEXTURE_2D, 0, NMU, 0, HZ_NA * NMU, HZ_NE * NH, gl.RGBA, gl.FLOAT, hazeData);
         tableHaze = builtHaze;
       }
       gl.viewport(0, 0, vw, vh);
@@ -11925,10 +12402,10 @@ const SkySound = (() => {
         ['uniform1f', 'uMoonI', state.moonI * moonAirFor()],
         ['uniformMatrix3fv', 'uSky', false, state.sky],
         ['uniform1f', 'uHaze', state.haze],
-        ['uniform1f', 'uExposure', 2 ** shownFor(logE ?? firstE)],
-        ['uniform1f', 'uLook', v.look],
-        ['uniform3fv', 'uBalance', bal ?? DAY_BALANCE],
-        ['uniform1f', 'uSaturation', saturationFor()],
+        ['uniform1f', 'uExposure', 2 ** (shownWith.shown = shownFor(logE ?? firstE))],
+        ['uniform1f', 'uLook', shownWith.look = v.look],
+        ['uniform3fv', 'uBalance', shownWith.balance = bal ?? DAY_BALANCE],
+        ['uniform1f', 'uSaturation', shownWith.saturation = saturationFor()],
         ['uniform1f', 'uNightEye', nightEyeFor(logE ?? firstE)],
         ['uniform1f', 'uNightGrey', nightGreyFor(logE ?? firstE)],
         ['uniform1f', 'uNightDark', nightDarkFor(logE ?? firstE)],
@@ -11937,7 +12414,7 @@ const SkySound = (() => {
         ['uniform1f', 'uMoonLux', state.moonI > 0 ? moonLux() : 0],
         ['uniform1f', 'uAlt', v.alt],
         ['uniform1f', 'uCloud', v.cloud],
-        ['uniform1f', 'uFew', fewFor(v.cloud)],
+        ['uniform2fv', 'uFew', fewFor(v.cloud)],
         ['uniform4fv', 'uLow', lowUniform()],
         ['uniform1f', 'uLowTowers', state.low.towers],
         ['uniform1f', 'uWind', state.wind],
@@ -12097,6 +12574,7 @@ const SkySound = (() => {
     gl.useProgram(meter);
     gl.uniform1i(gl.getUniformLocation(meter, 'uPicture'), 6);
     gl.uniform2fv(gl.getUniformLocation(meter, 'uBlocks'), METER);
+    const meterDrawn = ['uBalance', 'uLook', 'uSaturation'].map(name => gl.getUniformLocation(meter, name));
     gl.useProgram(prog);
     const blocks = { target: gl.createFramebuffer(), texture: gl.createTexture() };
     gl.activeTexture(gl.TEXTURE6);
@@ -12112,6 +12590,8 @@ const SkySound = (() => {
     // The exposure the meter last asked for (log2); the frames since the
     // blocks were drawn (null: none waiting).
     let target = null, waiting = null;
+    // The exposure the metered picture was drawn at (log2: see shownWith).
+    let metered = 0;
     const readMeter = () => {
       gl.bindFramebuffer(gl.FRAMEBUFFER, blocks.target);
       gl.readPixels(0, 0, METER[0], METER[1], gl.RGBA, gl.UNSIGNED_BYTE, meterBytes);
@@ -12129,16 +12609,36 @@ const SkySound = (() => {
       // give is the sea's and the clouds', lit from above. What the rods
       // see has no colour: their share of a block (as main in fs takes it,
       // from its luminance and the night eye) counts as daylight's colour.
+      // The picture's own colour (see PICTURE_SHARE): the mean of the
+      // blocks' colours before the balance, as the meter's program read
+      // them, each by its light as far as the picture shows it and less
+      // its rods' share.
       const est = [0, 0, 0], eye = nightEyeFor(logE ?? firstE), grey = nightGreyFor(logE ?? firstE);
+      const seen = [0, 0, 0], white = PICTURE_WHITE / 2 ** metered;
+      let light = 0, dim = 0;
       for (let i = 0; i < levels.length; i++) {
         const l = 2 ** levels[i], y = lumOf(litAir.subarray(3 * i, 3 * i + 3)), cd = CD * l;
         const rods = eye * (ROD_HALF / (ROD_HALF + cd) * (1 - grey) + grey * (1 - smooth01(Math.log(cd / MESOPIC[0]) / Math.log(MESOPIC[1] / MESOPIC[0]))));
         const air = litHit[i] ? Math.min(1, ISUN * y / l) : 1, yl = litHit[i] ? lumOf(litLevel.subarray(3 * i, 3 * i + 3)) : 0;
+        const red = meterBytes[4 * i + 2] / 255, blue = meterBytes[4 * i + 3] / 255, green = Math.max(0, 1 - red - blue);
+        const ys = 0.2126 * red + 0.7152 * green + 0.0722 * blue, shown = Math.min(l, white);
+        light += shown;
+        dim += shown * rods;
+        if (ys > 0) {
+          const k = shown * (1 - rods) / ys;
+          seen[0] += k * red;
+          seen[1] += k * green;
+          seen[2] += k * blue;
+        }
         for (let c = 0; c < 3; c++) {
-          est[c] += l * ((1 - rods) * (air * litAir[3 * i + c] / (y * litDay.air[c]) + (yl > 0 ? (1 - air) * litLevel[3 * i + c] / (yl * litDay.level[c]) : 0)) + rods);
+          const lit = litHit[i] ? air * litAir[3 * i + c] / (y * litDay.air[c]) + (yl > 0 ? (1 - air) * litLevel[3 * i + c] / (yl * litDay.level[c]) : 0) : litSky[3 * i + c];
+          est[c] += l * ((1 - rods) * lit + rods);
         }
       }
-      balTarget = lumOf(est) > 0 ? balanceFor(est, litDay) : DAY_BALANCE;
+      const share = light > 0 ? pictureShare(logE ?? target) * (1 - dim / light) : 0;
+      const picture = share > 0 && Math.min(...seen) > 0 ? { along: placeOn(seen.map((v, c) => v * DAY_BALANCE[c])), share } : null;
+      balTarget = lumOf(est) > 0 ? balanceFor(est, litDay, picture) : DAY_BALANCE;
+      window.__picture = picture;
     };
     // How much less each block counts for being near the sun (log2, for
     // the highlights by day: see exposureFor), from the view it was metered
@@ -12155,10 +12655,13 @@ const SkySound = (() => {
     // For the white balance: the light that falls on what each block
     // shows (litBy: the air's, and where its ray meets the planet the light
     // on the sea there), and daylight's lights (dayLights, made again with
-    // the table of multiple scattering).
+    // the table of multiple scattering). litSky: for a block of the open
+    // sky, its air's light against daylight's, along the line and, by the
+    // haze's share, across it (alongLine).
     const litAir = new Float64Array(METER[0] * METER[1] * 3), litOut = [0, 0, 0];
     const litLevel = new Float64Array(METER[0] * METER[1] * 3), levelOut = [0, 0, 0];
     const litHit = new Uint8Array(METER[0] * METER[1]);
+    const litSky = new Float64Array(METER[0] * METER[1] * 3), skyOut = [0, 0, 0];
     let litDay = null, litDayHaze = null, weighed = null;
     const weigh = p => {
       const v = view(), c = cameraOf(v), t = Math.tan(v.fov / 2), a = p.w / p.h, s = state.sun;
@@ -12189,11 +12692,17 @@ const SkySound = (() => {
             litHit[i] = hit;
             litAir.copyWithin(3 * i, 3 * from, 3 * from + 3);
             litLevel.copyWithin(3 * i, 3 * from, 3 * from + 3);
+            litSky.copyWithin(3 * i, 3 * from, 3 * from + 3);
             continue;
           }
           litHit[i] = litBy(state.alt, dx / n, up, dz / n, litDay, litOut, levelOut) ? 1 : 0;
           litAir.set(litOut, 3 * i);
           if (litHit[i]) litLevel.set(levelOut, 3 * i);
+          else {
+            const y = lumOf(litOut);
+            for (let c = 0; c < 3; c++) skyOut[c] = litOut[c] / (y * litDay.air[c]);
+            litSky.set(alongLine(skyOut, litHaze, skyOut), 3 * i);
+          }
         }
       }
     };
@@ -12204,6 +12713,10 @@ const SkySound = (() => {
       gl.bindFramebuffer(gl.FRAMEBUFFER, blocks.target);
       gl.viewport(0, 0, METER[0], METER[1]);
       gl.useProgram(meter);
+      gl.uniform3fv(meterDrawn[0], shownWith.balance);
+      gl.uniform1f(meterDrawn[1], shownWith.look);
+      gl.uniform1f(meterDrawn[2], shownWith.saturation);
+      metered = shownWith.shown;
       bind(6, p.colour);
       gl.activeTexture(gl.TEXTURE0);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
@@ -12423,7 +12936,7 @@ const SkySound = (() => {
     const drawTops = (cloud, key) => {
       gl.useProgram(topsProg);
       gl.uniform1f(uCloudTops, cloud);
-      gl.uniform1f(uFewTops, fewFor(cloud));
+      gl.uniform2fv(uFewTops, fewFor(cloud));
       gl.uniform4fv(uLowTops, lowUniform());
       gl.uniform1f(uLowTowersTops, state.low.towers);
       gl.viewport(0, 0, TOPS, TOPS);
@@ -12790,7 +13303,7 @@ const SkySound = (() => {
         gl.uniform1f(S.uLayer, layer);
         gl.uniform2fv(S.uDrift, state.drift);
         gl.uniform1f(S.uCloud, v.cloud);
-        gl.uniform1f(S.uFew, fewFor(v.cloud));
+        gl.uniform2fv(S.uFew, fewFor(v.cloud));
         gl.uniform4fv(S.uLow, lowUniform());
         gl.uniform1f(S.uLowTowers, state.low.towers);
         gl.drawArrays(gl.TRIANGLES, 0, 3);

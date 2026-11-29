@@ -156,8 +156,9 @@ The JS then runs once, at load, and does little:
      - `starData` (`buildStars`): the star texture.
      - the table of `depthToTop` (`depthTable`, see [The air](#the-air)).
      - `msData` (`buildMultiScatter(haze)`): the multiple-scattering table
-       (see [The air](#the-air)), for the haze given, the longest (0.2 to
-       0.3 s). It reads `odTable` (through `sunDepth`), so it starts when
+       (see [The air](#the-air)), for the haze given, the longest (some
+       0.5 s; 0.2 to 0.3 s until the gathering had 8 azimuths and the
+       aerosol's views). It reads `odTable` (through `sunDepth`), so it starts when
        that is done, and goes on beside the star and depth tables, while the
        GPU compiles the programs and draws the textures; the first frame
        waits for it.
@@ -628,10 +629,9 @@ the moon, `addLight`:
   (`depthToTop`) times the phase functions, times `direct`: the share of
   the light that the clouds let through there (below);
 - light scattered many times: the multiple-scattering table times the
-  local scattering coefficient, times the transmittance to the eye; and
-  for the aerosol, which sends light on forwards, `MIE_LEAN` = 4 times the
-  table's lean (below) towards the view, where it is positive: more of
-  that light when the view looks where it comes from.
+  local scattering coefficient, times the transmittance to the eye; each
+  species scatters it by its own phase function: the air by the light's
+  shape, the aerosol by its table of views (both below).
 
 The clouds and the cirrus enter the march as two layers (see
 [Low clouds](#low-clouds) and [Cirrus](#cirrus)). At each layer the march
@@ -684,8 +684,10 @@ that reaches a point, to be times the scattering coefficient there:
   scattered forwards; gathered as if isotropic, the table held 0.65 to
   0.75 of the reference's (below) in the planet's shadow, now 0.85 to 0.95:
   16 bands of height, narrower near the horizon (edges at `x |x|` for
-  even `x`), each counted by its share of the sphere, times 4 directions
-  over half the sphere, mirrored; 14 steps each. In twilight that light
+  even `x`), each counted by its share of the sphere, times 8 directions
+  over half the sphere, mirrored (4 until issue #40: what the aerosol
+  scatters towards the sun's side, below, came out 0.65 to 0.85 of the
+  reference's); 14 steps each. In twilight that light
   comes from the lit air low on the horizon: 8 even bands, the nearest
   3.6 degrees off it, missed most of it, and the sky of nautical twilight
   came out 3 to 5 times too dark.
@@ -695,7 +697,28 @@ that reaches a point, to be times the scattering coefficient there:
   than guessed. The series keeps the colour of the light scattered twice;
   in deep twilight that is the red glow on the horizon, and the air came
   out orange where the sky above is blue. One more order is enough: a
-  second changes the table by less than 1 %.
+  second changes the table by less than 1 %. This gathering takes every
+  other azimuth (its light is spread wider), and since issue #40:
+  - the light scattered once is scattered on towards the point by each
+    species' phase function, not evenly: the aerosol's share from its
+    table of views and the air's from the shape (both below, here of the
+    light scattered once: `readShape`); the rest (the series' part) evenly
+    as before. In twilight the light scattered once runs level, from the
+    glow into the shadow, and the aerosol sends it on the same way: spread
+    evenly, the table's light of the second order and beyond was 0.57 to
+    0.70 of the reference's at sea level with the sun 4 degrees down;
+  - and the sky's light off the ground (the light from above there, `ALBEDO`
+    of it), where a direction meets the ground: the first gathering has
+    the sun's alone.
+
+  With both, the table's mean light at sea level in twilight is 0.97,
+  0.94 and 0.89 of the reference's (red, green, blue; 0.85, 0.85 and 0.82
+  before). What is left is the series for the third order and beyond: it
+  takes the light around a point as even, and near the ground and in
+  twilight it is not (the reference's third order is 0.4 to 0.55 of its
+  second in the blue there, the series' 0.28). By day, where this
+  gathering is not made, the table at sea level stays at 0.92, 0.90 and
+  0.85.
 
 A second table holds the sky's light on the low clouds (`cloudSky`): as
 bright as the mean light, but in the colour of the light from above on a
@@ -712,23 +735,61 @@ were mauve and brown under a blue sky.
 
 A third and fourth hold the mean light's lean (`msLean`): the light
 gathered times the direction it comes from (pass 0 and the computed
-order), towards the sun's side and up. The table's light is a mean over
-directions, but the aerosol scatters forwards: below the band of glow,
-seen from cruise, the reference's light (scattered many times by the
-boundary layer, coming from the glow) was twice the table's and
-brown-orange where the table's was blue. The lean's first moment would
-weigh it by 3 times the asymmetry (2.1 in the boundary layer); with the forward peak sharper
-than that, 6 fits the reference best (`MIE_LEAN`; 4 until the table was
-read over `msFall`, below: between its columns it held up to 1.4 times too
-much light, and the lean with it), and taking it only where it is
-positive keeps the views away from the light as they were (the first
-moment taken there too left the sky away from the sun 0.65 of the
-reference's). What is left: under the glow towards a sun 3 to 5 degrees
-down, seen from cruise, the air is 0.85 to 0.93 of the reference's (the
-forward peak is sharper still close to the glow: the reference asks for 7
-to 9 there and 4.5 ten degrees under it), and away from it 1.1 to 1.3
-times too red (the aerosol sends little of the glow's light back, where
-the table's light is taken as even).
+order), towards the sun's side and up. The clouds' faces and the cirrus
+take it (see [Low clouds](#low-clouds) and `ciSky` below). Until issue
+#40 the aerosol took it too: the mean light plus `MIE_LEAN` = 6 times
+the lean along the view, where that was positive (the first moment would
+give 3 times the asymmetry, 2.1; 6 fitted the reference under the glow
+seen from cruise). Away from the glow that left the aerosol with the
+mean light, as if it scattered evenly: see the aerosol's table below.
+
+**What the aerosol scatters of that light, by the view** (`msHaze`,
+`hazeData`). The aerosol scatters forwards, and in twilight the light
+that reaches a point is far from even: most of it comes level, from the
+glow. At a point 50 m over the sea with the sun 4 degrees down, the
+reference's aerosol sends towards a view that looks at the glow 4.1
+times (red) to 2.1 times (blue) what it would send of an even light, to
+the side 0.9 to 1, and away from the glow 0.50 (red) to 0.73 (blue);
+with the sun 2 degrees down 0.77 to 0.91 away, at 6 down 0.4 to 0.7.
+With 1 away from the glow, and a table whose mean was low, the air in the
+Earth's shadow away from the sun came out too red: seen from 0.3 km under
+5 degrees up, 1.08 to 1.22 times the reference's red with the sun 3
+degrees down, 1.18 to 1.41 at 4 and 1.17 to 1.63 at 6; seen from 11 km, 6
+to 10 degrees under the eye's level, 1.15 to 1.25 (there more than half
+of the red is light scattered many times that the aerosol sends to the
+eye). No moment of the light gives this: the first two (the lean and the
+shape) put the view away from the glow at 0.86 where the reference has
+0.50, and a lobe of light about the lean misses the side (0.65 for 0.9).
+
+So the gathering does the sum itself. It has the light along each of its
+128 directions (16 bands by 8 azimuths); for `HZ_NA` x `HZ_NE` = 6 x 9
+views it sums that light times the aerosol's own phase function about the
+view (the boundary layer's two lobes and the higher aerosol's lobe, mixed
+by their shares at the table's height), over the mean light: 1 for an
+even light. The weights are made once (`hazeWeights`: each band and
+azimuth cut into 4 x 4 parts, 16 x 16 within some 40 degrees of the view
+where the phase function peaks, the light of a part read between the
+gathering's directions). The views are the azimuth from the sun's side,
+even in the sine of its half (0, 23, 47, 74, 106 and 180 degrees: closer
+towards the glow), and the height, even in the signed root of the cosine
+from the vertical (0, 3.6, 14.5 and 34 degrees either side of level, and
+straight up and down). One texel a view, the shape's four wavelengths;
+`addLight` reads the four views about its own (`msHaze`) and takes the
+mean light times that share for the aerosol. No factor is fitted.
+Where the second gathering is not made (a sun higher than 17 degrees),
+only the light scattered once keeps its own spread; the series' part is
+taken as even, as the shape has it. (With the spread of the light
+scattered once for all of it, hazy air near the ground by day came out
+0.7 to 0.8 of the reference's away from the sun, at haze 4 from 0.3 km;
+so it is 0.84 to 0.91, where the mean light plus the lean had 0.99 to
+1.17 away from the sun and 0.87 to 0.89 towards it. The level is the
+table's by day: its series is low in thick haze.) Over all views the
+share comes to 1 (0.95 to 1.04): the aerosol adds no light.
+Against the reference (`tools/ref/haze.mjs`), the table's share is
+within 0.9 to 1.1 of it from 0.05 to 11 km with the sun from 30 degrees
+up to 4 down, towards the sun's side, across and away (0.65 to 0.85
+towards a sun 0 to 5 degrees up from under 1 km: the sun's own aureole,
+finer than the gathering's 22 degrees of azimuth).
 
 A sixth holds the mean light's shape (`msShape`): its second moments
 (the light gathered times the direction twice: along the sun's side, up,
@@ -789,7 +850,9 @@ One value per wavelength. The texture is `NMU` by `MS_GROUPS * NH` (18
 groups of `NH` rows): the three
 groups of four wavelengths of the air stacked in y, then those of the
 clouds, then the lean towards the sun's side and up, then the cirrus's,
-then the shape's three parts. It depends on the haze, so `frame` rebuilds it when the haze
+then the shape's three parts. Beside them, from x = `NMU`, the aerosol's
+table (`hazeData`): `HZ_NA` blocks of `NMU` across by `HZ_NE` blocks of
+`NH` down, one a view. It depends on the haze, so `frame` rebuilds it when the haze
 changes, and the renderer uploads it again. `fs` reads it through the
 GPU's filter (`textureLod`; RGBA16F when full floats cannot be filtered).
 
@@ -879,8 +942,9 @@ reference's ground is grey):
 - The sun 3 to 5 degrees down, the Earth's shadow: before, 1.0 to 1.5 in
   the green and up to 1.8 in the red, across and away from the sun (the
   table between its columns, and its light taken as even); now 0.89 to
-  1.16 in the green; the red is still 1.1 to 1.3 away from the sun and
-  0.85 to 0.89 under the glow (the aerosol, above).
+  1.16 in the green; the red was still 1.1 to 1.3 away from the sun and
+  0.85 to 0.89 under the glow (the aerosol: cured with its table of
+  views, below).
 - The sun 6 to 10 degrees down, to the side: 1.1 to 2.1 before, 0.9 to
   1.5 now (the reference is noisy there).
 - From 0.3 and 3 km the sky is as it was by day and with the sun on the
@@ -897,6 +961,29 @@ reference's ground is grey):
   sun on the horizon (the sea then gives up to 17 % of it) and 1.1 to 3
   times under the glow of a sun 3 to 5 degrees down: the ground matters
   there, which is why the air was compared with the sea off.
+
+**Against the reference, the air in the Earth's shadow** (November 2026,
+issue #40: the aerosol's table of views, the second gathering by the
+phase functions, the sky's light off the ground). The reference's higher
+orders were split by the species that sends the light to the eye
+(`path`'s `accBy` in `tools/ref/mc.mjs`). The page's linear light over
+the reference's, red, green and blue, before and now (clear air, the
+reference's noise 0.01 to 0.04; from 11 km under the horizon the sea off
+and the reference without its ground's light):
+
+- Away from the sun from 0.3 km, 0.5 to 5 degrees up: the sun 3 degrees
+  down, 1.08 to 1.22, 1.00 to 1.08, 0.86 to 0.92 before; 0.90 to 0.96,
+  0.89 to 0.94, 0.80 to 0.90 now. At 4 down: 1.18 to 1.41, 1.04 to 1.17,
+  0.92 to 0.97; now 0.88 to 1.00, 0.87 to 0.92, 0.82 to 0.88. At 6 down:
+  1.17 to 1.63, 1.07 to 1.34, 0.94 to 0.97; now 0.83 to 1.02, 0.85 to
+  0.91, 0.75 to 0.86.
+- Away from the sun from 11 km, 6 to 10 degrees under the eye's level:
+  1.15 to 1.25, 1.03 to 1.09, 0.92 to 1.00 before; 0.89 to 1.01, 0.89 to
+  0.96, 0.89 to 0.94 now (the sun 3 to 6 degrees down).
+- The sky from 5 to 45 degrees up is as it was (0.94 to 1.03).
+- What is worse: the blue of those low rays from 0.3 km, 0.75 to 0.90
+  where it was 0.86 to 0.97. The aerosol sends less of the blue back too,
+  and the table's blue is still low there (the series, above).
 
 Photographs of the band opposite the sun from airliners were set against
 these numbers too (their profiles from the sky down, in linear light).
@@ -1261,15 +1348,32 @@ sideways, the carving moved a top by tens of metres and a side by hundreds:
 wide low rafts with frayed edges and nearly flat tops, in an even sprinkle
 seen from far above.)
 
-- **The map of the heaps** (layer 0 of `uWeather`, drawn once at start by
-  `heapMap` in the `noise` shader; see
+- **The map of the heaps** (layers 0 and 2 of `uWeather`, drawn once at
+  start by `heapMap` in the `noise` shader; see
   [Textures made at start](#textures-made-at-start)) says where each heap
-  is and how large: 2048 texels over the weather map's 256 km (125 m a
-  texel), unique over it, so no pattern of heaps comes back before the
-  weather does. Four numbers a texel:
+  is, how large, and what its top is like: 2048 texels over the weather
+  map's 256 km (125 m a texel), unique over it, so no pattern of heaps
+  comes back before the weather does. Layer 0 holds the fields:
   - `P`, km: outside every cloud, minus the distance to the nearest rim
     (no farther than `HEAP_FAR` = 0.9 km); inside one, `(R^2 - d^2) / 2R`
     of its disc: as steep as the distance at the rim, round at the middle.
+  - The top's field, 0 to 1: how high the cloud's top stands at the
+    place, of its tallest billow (`heapTop`). Billows of two sizes on
+    jittered lattices in the cloud's own frame, hashed with its word:
+    cells of 1.1 and 0.45 of the cloud's radius (`HEAP_BILLOW`; no finer
+    than four and three texels: a small cloud lies on one or two billows
+    and is low or tall as a whole), each billow a paraboloid 0.85 to 1.1
+    of a cell in radius, so that they meet in creases. The large ones are
+    of unlike height (0.15 to 1 of the tallest, as the power 1.5 of a
+    random number: most are low, a few tall, anywhere on the cloud); the
+    small ones stand on them, 0.35 of the height from seam to crown
+    (`HEAP_SMALL`); between the large ones the top is at 0.25
+    (`HEAP_LOW`).
+  - The large billows alone (the rim follows them, below), and the top's
+    slope, per km (the difference of neighbouring texels, over
+    `HEAP_SLOPE` = 8).
+
+  Layer 2 holds the numbers of the place's cloud, read plainly:
   - `H`: half the radius of the discs of the place's cloud, the same all
     over a cloud. `P - q H` is the cloud with every rim `q H` further in:
     an amount shrinks every cloud by the same share of its own size.
@@ -1277,11 +1381,13 @@ seen from far above.)
     amount over 1 km there, and its value for the clusters): the march
     shrinks a cloud as a whole by it, and no edge of a cluster cuts
     through a body.
+  - The most the top's field is within 0.45 km of the place
+    (`HEAP_REACHED`: the same billows, each wider by that), for the map
+    of the tops.
 
   A cloud is one to four discs along an axis (one for a small cloud, three
   or four for a body), the larger discs with three lobes about their rims,
-  joined with fillets: an elongated, lobed mass. A body has three to six
-  turrets of unlike height. The clouds come in three sizes (discs of 0.14
+  joined with fillets: an elongated, lobed mass. The clouds come in three sizes  turrets of unlike height. The clouds come in three sizes (discs of 0.14
   to 0.32, 0.3 to 0.5 and 0.5 to 1 km), each with three places in every
   cell of its own lattice (1.28, 2.56 and 5.12 km); the chance that a
   place holds a cloud follows a slow pattern of patches of some 16 km, and
@@ -1302,13 +1408,6 @@ seen from far above.)
   0.57 with few clouds, 0.54 from half on, eased over 0.05 either way)
   `CF_LANE` = 1.5 km is taken off the map and there are no heaps (`lane`):
   clusters, streets and the walls of open cells, with clear lanes between.
-  Under a slider of 0.2 the mark rises, by `HEAP_NONE` = 0.45 at 0 (as
-  the square of 1 - smoothstep(0, 0.2)): the lanes widen, the clusters
-  shrink to their cores and no heap is left under about 0.03. (A cloud of
-  the map is never under half its radius by the threshold alone, and
-  nearly whole from 0.05 on: at 0.03, the weather of thin clouds, whole
-  dark bodies stood under the cirrus, and at 0.1 the sky was as full as
-  at 0.5.)
   The amount's threshold is `CF_DISC` - `CF_DISC_AM` `fair` - `CF_GATHER`
   `gather` - `CF_CORE` `core`; `rel`, the share of its radius that a
   cloud keeps, is 1 at a threshold of `CF_DISC_MIN` = 0.52, `HEAP_MOST` =
@@ -1317,10 +1416,23 @@ seen from far above.)
   the map at most: heaps do not merge into one body as the slider rises.
   (With 1.08 the cover straight down from 11 km at 0.5 is 0.10 over
   twelve places, as before the map; with 1, 0.09.) With few clouds the
-  bodies shrink more than the small clouds: `uFew` `H^2` km more off the
-  map (`fewFor` in the JS: 0.25 km off the rim of a cloud 2 km wide up to
-  a slider of 0.1, none from 0.5 on): a fair sky is one of small clouds.
-  The slider's part comes as a uniform: computed in the shader from
+  bodies shrink and the small clouds grow a little: `uFew.x` (`fewFor`
+  in the JS: 1 up to a slider of 0.1, none from 0.5 on) times
+  `H (H - HEAP_FAIR max(1 - 4 H, 0))` km comes off the map (`HEAP_FAIR`
+  = 0.4): a cloud 2 km wide keeps 0.7 of its radius, a cloud 0.3 km
+  wide gains a tenth. The cover straight down from 11 km then stays
+  within a fifth of main's before the map from a slider of 0.05 on
+  (0.79 of it at 0.05 to 0.2, 0.97 at 0.5; three places). (Shrunk half
+  as much again, the cover fell to 0.6 and the bodies were smooth balls:
+  a body's billows are shares of its radius on the map, and what is left
+  of it lies on one or two of them. Cut along the seams of their billows
+  instead, the bodies were torn masses full of holes.) Main's sky of few
+  clouds was one of many small heaps; this one has fewer, larger ones
+  (see #109). Under a slider of 0.045 every heap goes
+  (`uFew.y` `H` km off: 1.2 `H`, all of a cloud, at 0): by the threshold
+  alone a cloud of the map is never under half its radius, and at 0.03,
+  the weather of thin clouds, whole dark bodies stood under the cirrus.
+  The slider's parts come as a uniform: computed in the shader from
   `uCloud`, Direct3D's compiler made the frame over a deck 1.12 times
   as long. (A lower least
   threshold, with a core that pulled the largest discs' down, merged the
@@ -1340,16 +1452,32 @@ seen from far above.)
   = 47 m is added to the map at 1 km texels (27 to 64 m would keep the
   cover exactly, by how far the clouds are shrunk, as measured on a copy
   of the map).
-- **A dome over the map**: `HEAP_TALL` = 1.2 of the layer's depth where
-  what is left of the map, `e`, is 1 km, and as its power 2/3 elsewhere
-  (up to `HEAP_CAP` = 2.1 km: the layer's bound for heaps is `HEAP_BOUND`
-  = 1.97 of its depth). So a cloud's depth grows with its width: a small
-  cloud is a low dome, a body a tall one, and its turrets stand on it;
-  seen from the side, bodies stand over the small clouds. The field is
-  the distance in km to first order (`heapKm`: `e - w^1.5` over its
-  slope, `w` the height over the base as a share of the dome's scale).
+- **The top** is a field of its own on each cloud, not a dome over its
+  rim. `size` is the cloud's own measure: what the amount, the lanes and
+  the few clouds leave of the map at the middle of one of its discs
+  (`rel^2 H` less `cut`; a disc is then `4 sqrt(H size)` wide). The rim
+  stands out where a large billow stands at it, and in between them:
+  `HEAP_BULGE` = 0.7 `size` (billow - 0.4) km is added to the map, so the
+  outline is scalloped, with notches between the billows. (Of the
+  measure, not of the radius on the map: added in the bake, a cloud that
+  the amount had shrunk broke into loose crumbs.) The cloud's tallest
+  billow stands `htall HEAP_DEEP.x size^HEAP_DEEP.y` high (3.2 and 1.15;
+  `htall` is `HEAP_TALL` = 1.2 of the layer's depth; no top over the
+  layer's bound for heaps, `HEAP_BOUND` = 1.97 of its depth): a wide
+  cloud is deeper for its width than a small one. The top at a place is
+  that times the top's field, and the flank rises to it over the whole
+  way in from the rim (`HEAP_FLANK` = 1 of `size`): the surface is at the
+  height `top v (2 - v)`, `v` the way in from the rim over the flank
+  (`HEAP_ROUND` = 1). The field is the distance in km to first order
+  (`heapKm`: `0.5 flank (v (2 - v) - w)` over its slope, `w` the height
+  over the base as a share of the top here; the slope across is 1 at the
+  rim, less inwards, plus the top's field's own, which the map holds).
   Under 150 m over the base the rim stands in by up to 100 m
-  (`HEAP_UNDER`): a cloud is widest a little over its base.
+  (`HEAP_UNDER`): a cloud is widest a little over its base. (As a dome,
+  `e^(2/3)` of the way in from the rim alone, every cloud was a ball
+  from below: a near sphere beside a flat slab, a round grey disc
+  overhead.) The map of the tops takes the most that the top's field is
+  within the heads' reach (layer 2), not the tallest billow everywhere.
 - **Heads** (`uHeads`, see [Textures made at start](#textures-made-at-start)):
   round heads on jittered lattices, the height of a ball's surface, meeting
   in sharp creases. Read three times: heads of 2 km, 1 km, 500 m and 250 m
@@ -1361,9 +1489,15 @@ seen from far above.)
   #113 were and a tower's still are, the small heads cut the large into
   knobs and loose crumbs: from 11 km, popcorn). A head fits the cloud where it stands
   (`HEAP_FIT`): there is none of a head wider than 2.5 times the cloud's
-  width at the place (twice `e`), and all of one as wide as the cloud
-  there; so a small cloud and the rim of a body bear small heads only,
-  and a body's middle the large ones. Each size carves the crowns of the
+  width at the place, and all of one as wide as the cloud there. That
+  width is twice `e`, or a third of the cloud's own width if that is
+  more (`HEAP_FIT.z`): a small cloud bears small heads only, a body's
+  flanks and rim heads up to a third of its width too. (Fitted to the
+  distance from the rim alone, a body's flank bore none: the smooth side
+  of a ball.) So that these cut no crumbs off, a seam goes in by 30 m
+  and 0.7 of the way to the rim at most (`HEAP_HOLD`), and into a head
+  that stands out of the cloud by 0.7 of its depth (cut through at its
+  neck, the crown was a loose ball beside the cloud). Each size carves the crowns of the
   size above it fully and its seams `CF_GATE` = 0.6 as much. A seam goes no
   deeper than `CF_SEAM` = 0.3: it has a floor, which bears the smaller
   heads. The two largest sizes' seams go in by half the dome's height here
@@ -1983,7 +2117,8 @@ their shade from it (see [Middle clouds](#middle-clouds)).
   outside it was smooth.
 - **Waves the picture shows.** Three bands of wind waves read from layer 0
   of the wave map (R, G: slopes) at sizes a factor 6 apart, the longest set
-  by the wind; and 28 swells (`SWELL`), each smoothed over the footprint:
+  by the wind (0.96 U^2 metres; in light airs by the old sea, below); and
+  28 swells (`SWELL`), each smoothed over the footprint:
   two trains, twenty waves of about 260 m spread over some 20 degrees and
   eight of about 150 m from elsewhere (rms slopes 0.010 and 0.004), each
   of an amplitude drawn at random, so that the crests break into groups a
@@ -1997,6 +2132,33 @@ their shade from it (see [Middle clouds](#middle-clouds)).
   holds some of the longest waves at that size, so it fades into the mean
   over the factor of three before (R, G and B together, and `hidden` after
   the fade): no edge shows where the read stops.
+- **The old sea.** A sea is not grown by the wind of the hour alone: in
+  light airs it still carries the waves that the days before left. So the
+  lengths of the bands follow `w2`, the square of a wind that never falls
+  under some 4 m/s: `U^2 + OLD_SEA (1 - U^2 / 36)^2` under 6 m/s (`OLD_SEA`
+  = 18: at 2 m/s the longest waves are 17 m, not 3.8 m), and the wind's
+  own square from 6 m/s on, where nothing changes. The slopes stay those
+  of Cox and Munk for the wind that blows (each band's share of them), so
+  the glitter is as wide as before; the breakers' noises take the same
+  lengths. Before, a sea in light airs had no wave that a pixel shows:
+  from 0.3 km at 2 m/s it was a flat gradient (0.6, 0.2 and 0.1 % of
+  contrast per octave in the bands of sigma 0.5 to 1, 1 to 2 and 2 to
+  4 px, looking 45 degrees down; 0.9, 0.7 and 0.5 % now, and 2.1, 1.0
+  and 0.9 % looking 20 degrees down, where it was 0.6, 0.4 and 0.7).
+- **A read as wide as the pixel** (`SHARP`). The bands are read with
+  `textureGrad` at 0.62 of the footprint's size. A trilinear read at the
+  footprint's own size blurs more than a pixel does: it keeps what the
+  mean over a box 1.6 times as wide keeps (computed on the map: of a
+  band's variance 0.39 for a footprint of 6 texels, where the mean over
+  the footprint keeps 0.66). At 0.62 it keeps what the footprint's mean
+  keeps (within 8 %, down to a fifth of the variance), and the waves near
+  a pixel's size come back as waves. Measured on a copy of the page that
+  draws the footprint's slope along the view as a grey level (0.3 km, 45
+  degrees down, 12 m/s; the slope of a footprint's mean computed from the
+  map's own waves: 26.8, 22.9, 23.3 thousandths per octave): 17.6, 20.7,
+  22.8 before, 21.4, 22.1, 23.2 now. `hidden` follows by itself (B is
+  read the same way), and the breakers' slope (A of layer 1) is read as
+  its band is.
 - **The few waves in a footprint** (`footprintTilt`). A footprint far
   wider than the waves holds many of them and shows their mean. A
   footprint about as wide as the waves holds a few, and a photograph
@@ -2091,7 +2253,75 @@ their shade from it (see [Middle clouds](#middle-clouds)).
   swell.
 - **Mirrored sky.** `skyAt` marches 8 steps of air in the mirrored
   direction of the tilted footprint. Rough water mirrors less at grazing
-  angles (the mean Fresnel factor of Bruneton et al., 2010).
+  angles (the mean Fresnel factor of Bruneton et al., 2010), times
+  Fresnel's own reflectance of water over Schlick's form of it where that
+  is over 1 (`waterOverSchlick`: the factor is fitted to Schlick's form,
+  which is too low from 30 to 65 degrees from the face's normal: 0.0221
+  against 0.0288 at 45 degrees; beyond 67 degrees Schlick's is the
+  higher, and the factor stays as fitted). Rough water mirrors a higher part
+  of the sky than a level sea: the level sea's mirrored direction is
+  lifted by `LIFT` = 0.3 of the vertical, and the slope of the footprint
+  then turns it by its whole angle. Before, the direction was lifted
+  after the slope had turned it: 45 degrees down, a slope moved the
+  mirrored sky by two thirds of its turn. (Tried in round 2: a lift that
+  falls off with the view's slant, the slopes' variance over the cosine
+  of the view, as the faces that the eye sees give it. It mirrors a lower
+  and lighter sky from 10 to 40 degrees down, as the model below asks,
+  whose mean mirrored light main is 12 to 30 % under from 20 to 60
+  degrees down. But the sea from 0.3 and 1 km was then 5 to 12 % lighter
+  by day and 13 to 28 % at dusk and under the moon, and taken from the
+  variance at the place it showed the patches of rougher and smoother
+  water as soft light blotches. Not taken: the sea's light is a question
+  of its own.)
+- **Relief outside the glitter** (2026-11-29, #11). What shows the faces
+  of the waves away from the sun's glitter is the mirrored sky alone: a
+  face turned away from the eye mirrors more (Fresnel) and a lower,
+  brighter part of the sky. The water's own light does not change with
+  the slope. Checked on a model of a real sea (Gaussian waves of
+  Phillips' spectrum with Cox and Munk's slopes, the CIE's clear sky,
+  Fresnel's formulas, every face of a footprint weighed as the eye sees
+  it): at 6 m/s, 45 degrees down from 0.3 km, the mirror alone has 9.2,
+  7.8, 7.0 % of contrast per octave (sigma 0.5 to 1, 1 to 2, 2 to 4 px),
+  two thirds of it Fresnel's and a third the sky's gradient; but the
+  mirror is 28 % of the surface's light there, so the surface has 2.6,
+  2.2, 1.9 %, and 8.8, 5.6, 2.7 % looking 20 degrees down, where the
+  mirror is 69 %. Times the look's 1.4, that is within a factor of 1.5 of
+  three sunlit photographs at 0.7 m to a pixel (4.5, 2.8, 1.9 and 4.7,
+  3.3, 2.3 steeply down; 13.1, 8.1, 4.1 some 20 degrees down under a low
+  sun).
+  - The page by its parts (copies that draw one part alone; main at
+    a85f2b6, 0.3 km, 45 degrees down, 6 m/s, away from the sun): of the
+    luminance at the eye, the air in front is 46 %, the water's own
+    light 41 %, the mirrored sky 14 % (20 degrees down: 46, 18, 36 %;
+    from 1 km: 75, 16, 9 %; from 4 km: 89, 6, 5 %). The mirror alone had
+    6.6, 7.0, 7.4 % of its own light, near the model's; as shown, 1.0 %.
+    The air's share is the atmosphere's: the reference (`tools/ref`, over
+    a flat sea) gives 41 to 51 % looking 45 degrees down from 0.3 km and
+    33 to 37 % at 20 degrees.
+  - So, at a sun 45 degrees up and outside the glitter, the sea from 1 km
+    and higher is a smooth sheet in the model too (4 km, 12 m/s: 5.0 and
+    2.4 % of the surface's light is 0.8 and 0.4 % behind the air; the
+    page 0.7 and 0.4 % without foam). Photographs from aircraft that show
+    the waves' faces all over have a high sun: every steep view then lies
+    in the skirt of the glitter, as on the page (4 km, 45 degrees down,
+    12 m/s, the sun 78 degrees up: 8.9, 7.5, 5.6 %; two photographs: 11.8,
+    7.4, 4.5 and 8.4, 7.9, 6.2).
+  - What the page lacked against the model: the read's blur (`SHARP`,
+    above), the mirror's weak answer to a slope (the lift and Schlick's
+    form, above), and any wave in light airs (the old sea). With those,
+    the water alone (specks of foam and sparkles replaced by the median
+    around them) has 1.6, 1.3, 1.2 % at 6 m/s looking 45 degrees down
+    from 0.3 km, away from the sun (1.3, 1.1, 1.0 before; to the sun's
+    side 2.2, 2.0, 1.8, before 1.8, 1.6, 1.5), and all of the picture
+    5.5, 3.3, 1.9 % looking 20 degrees down (4.2, 3.0, 1.8 before), 8.8,
+    7.6, 6.2 % under a low sun at 9 m/s (7.4, 7.0, 5.9; the photograph:
+    13.1, 8.1, 4.1). From 1 km and from 4 km it is as before. The sea is
+    some 6 % lighter from 0.3 km (the median level 49.7 before, 51.0 now,
+    looking 20 degrees down; 54.7 and 56.2 at 45 degrees: Fresnel's
+    reflectance), and as it was from 11 km. A photograph's 3 to
+    5 % steeply down is not reached: the rest is the camera's black point
+    and contrast under the air's veil (the display, #56), not the
+    surface.
 - **Clouds in the mirror.** The waves too small to show (`s2r`) spread
   what the sea mirrors over some ten to twenty degrees each way, so the
   sea shows the mean light of a wide patch of the clouds, never their
@@ -3894,7 +4124,9 @@ a spring evening's view of its cone by 0.25 to 0.56 stops.
 
 **The meter.** After `mean`, the shader `meter` draws a target of 64 by 36
 texels (`METER`): each is a block of the picture and holds the mean level
-of 4 by 4 points in it, in 16 bits over two 8-bit channels. The JS reads
+of 4 by 4 points in it, in 16 bits over two 8-bit channels (the other
+two hold the block's colour before the white balance, for the balance:
+step 2 of the display chain below). The JS reads
 it back `METER_LAG` = 3 frames later, when the GPU has long drawn it, so
 that the read does not wait for the GPU's work. Counting frames, not
 polling a fence, keeps the page's frames the same from run to run on a
@@ -4152,6 +4384,76 @@ to 0.011 stops over 20 frames from place to place. The band of glow
   now): in a time-lapse the sky away from the sun went from 75 to 148
   (of 255) between sunset and 2 degrees below it, and the view towards
   the sun from near the sea rose by 23 levels as the sun's disc set;
+- and once the sun no longer lights the eye, the sky is the light of the
+  picture, and through civil twilight its shown level is held, not let
+  fall with its light. Photographs of dusk from the ground, away from the
+  sun, have their sky at one level from sunset to 4.5 degrees down (eight
+  photographs: 187, 204, 210 at 1.2 to 1.7 degrees down, 193, 195, 203
+  at 2.6 to 4.5; their cameras opened by some four stops meanwhile, from
+  EV 9.7 and 8.3 to 5.5 and under): an automatic camera sets each picture
+  anew, and away from the sun nothing in the frame is brighter than the
+  sky. The rules above let that sky fall from 3 degrees down, as the
+  twilight's rule ties the shown level to the sky's fading light
+  (`DUSK_POW`) and the envelope's rate goes over to deep twilight's
+  (`MONO_DEEP`). How far the sky is the light (`own`, in `exposureOf`):
+  not at all while the sun's light at the eye (a white surface in it, as
+  the eye is adapted to it: `adaptedLevel`, as for the day's eye below)
+  stands less than `SKY_LIGHT[0]` = 1.5 stops under the sky's level (the
+  level that the brighter third passes), and in full from `SKY_LIGHT[1]`
+  = 10 stops under it (a smoothstep). By that share, and while the sky's
+  level stands in civil twilight's range (`DUSK_HOLD`: in full from -8,
+  the sun some 3.5 degrees down near the sea, to none at -15, some 8
+  degrees down, a smoothstep):
+  - the twilight's rule shows the sky's level no lower than `DUSK_HELD` =
+    -0.9, about where it leaves the sky at sunset near the sea (-0.82 to
+    -0.95). It is a ceiling for the hold, seldom reached: the envelope
+    below decides in the views measured;
+  - the envelope keeps its first rate (`MONO_RATE[0]` = 1) where deep
+    twilight's would come in.
+
+  It is a hold, never a lift. In the envelope, the same view with the
+  sun higher has its sky as the light only as far as it was then (`own`
+  for that height of the sun), so the exposure is never more than the
+  picture had before the sky took over, less the air's darkening since:
+  the picture still never grows brighter as the sun goes down. (A first
+  form showed the sky at a level of its own, -0.5, and opened the
+  envelope by 1.3 stops a stop: the frame's mean near the sea rose from
+  103 at sunset to 131 at 3 degrees down, and a turn from the view away
+  from the sun to the view towards it spanned 1.72 stops with the sun 4
+  degrees down, 0.95 before.) Near the sea, away from the sun, under a
+  clear sky, the frame's mean with the sun 5 and 2 degrees up, at the
+  horizon, and 1, 2, 3, 4, 5, 6, 7, 9 and 12 degrees down is 103, 102,
+  103, 103, 101, 97, 92, 81, 61, 51, 38 and 15 (before: the same down to
+  3, then 85, 66, 53, 49, 38, 15), and the sky's upper quarter 156, 140,
+  115 and 84 with the sun 3, 4, 5 and 6 degrees down (before: 156, 131,
+  95, 73): the exposure is 0.2 stops more at 4 degrees down and 0.35 to
+  0.4 at 5 and 6. Over fourteen views (near the sea away from the sun, to
+  the side, towards it and 40 degrees up, clear and under the default
+  clouds; from 1.5, 4 and 11 km) the largest rise of the frame's mean
+  from a still to a later one is the one of before in eight, and 0.4 to
+  1.5 levels more in five; looking up at a clear sky it is 2.9 more (137
+  at sunset, then 139, 140, 138: the envelope takes the air's mean
+  darkening for the view's, and the sky overhead darkens more slowly).
+  The hold goes no further for two reasons. The view towards the sun
+  stands at its glow's white and cannot follow, so every tenth of a stop
+  held away from the sun widens a turn between the two views by as much
+  (0.95 stops before, 1.06 now, with the sun 4 degrees down; at most 0.49
+  stops in 15 degrees of the turn, 0.41 before). And to hold, the
+  exposure must follow all of the sky's darkening where it is fastest:
+  in a sunset at 600 times real time its largest step from frame to
+  frame is 0.049 and 0.050 stops near the sea, away from the sun (0.047
+  and 0.045 before), and a hold that keeps the sky at 156, 142 and 127
+  down to 5 degrees gives 0.052 to 0.055. So the level held stays under
+  the photographs' (the sky at 165 to 172 from sunset to 2 degrees down,
+  where they have 187 to 210; 140 at 4 down, where they have 195 and
+  203). It follows the light, not the height of the eye or of the sun:
+  near the sea the sun's light at the eye is 4 stops under the sky's at
+  sunset and 9 at 2 degrees down (`own` 0.2 and 0.9); from 4 km the
+  exposure is 0.03 stops more at 4 degrees down and 0.2 to 0.4 at 6;
+  from 11 km the sun shines on the eye until it is 3.4 degrees down and
+  the eye's adaptation holds its light for some degrees more, the sky is
+  under `DUSK_HOLD` by then, and the dusk from cruise is the picture of
+  before (0.02 stops at most; 0.1 towards the sun at 9 degrees down);
 - and at night the eye opens up no further than it can: the exposure is
   at most `NIGHT_OPEN` = 16.75 when the sky's level (the level that the
   brighter third passes, as in twilight) is `NIGHT_SKY` = -22.5, about a
@@ -4581,6 +4883,122 @@ At the end of `main`:
      in log, under a sun 2 degrees up: +0.34 clear, +0.33 at 0.4, +0.19 at
      0.6, -0.15 overcast) and with the eye's height (-0.15 at 0.3 km under
      the overcast, -0.02 at 1.2, +0.15 from 1.8 km over it).
+   - **The open sky.** Across the black body's line (green against
+     magenta, below) the balance follows the light only where the picture
+     shows the light's own colour: on the Earth (the rays that meet the
+     planet: the sea, the clouds below, the air before them), through a
+     layer over the eye, and in the haze's glow. A block of the open sky
+     counts along the line whole, and across it by the haze's share of
+     what the air along its ray sends towards the eye from the lights'
+     side (`litHaze`, by the phase functions and the densities at
+     `litBy`'s points; `alongLine`, of the same luminance). The haze
+     scatters all colours nearly alike and most of it forwards: the glow
+     about a low or a set sun is the light's colour, as a cloud's is (the
+     share there 0.7 to 1 from 0.3 km, 0.2 to 0.5 at the side, 0.1 to 0.3
+     away from the sun, under 0.1 from 11 km away and looking up). The
+     air's own molecules scatter the blue: a sky of them under a purple
+     light is to a camera a purple sky, and what its automatic balance
+     follows there is blue against amber. Twilight's sky is purple: the sun's beam reaches the
+     air beyond the Earth's shadow reddened by its long way and without
+     the green and orange the ozone takes, and the air's own blue is added
+     to that. Photographs keep it purple. Away from the sun with the sun 2
+     degrees down, from 0.3 km, the air's own light is red over green
+     0.98 and blue over green 1.48 in the sky 20 degrees up, and 1.31 and
+     1.29 in the Belt of Venus 8 degrees up (the page's linear light; the
+     Monte Carlo reference's 0.99 and 1.54, 1.29 and 1.37: the air is
+     right there, within 3 to 9 %). The light of those blocks, against
+     daylight's, is purple too (red and blue both 1.25 times the green,
+     neither side of the line). Followed across the line (until #40's
+     leftover of #56), the balance added green: the sky came out blue-grey
+     (0.77 and 1.36 as shown, linear) and the band grey (1.02 and 1.24),
+     where sixteen photographs from the ground with the sun 1.2 to 4.5
+     degrees down show 1.00 (0.78 to 1.28) in the sky's upper quarter and
+     1.23 in the band; with this rule 0.87 and 1.48, 1.17 and 1.39; with the picture read
+     too (below) 0.95 and 1.37, 1.26 and 1.22 (with the sun 1 degree down
+     0.86 and 1.34, 1.28 and 1.01, beside a photograph's 0.78 and 1.28,
+     1.23 and 0.88 at 1.2 down). What cameras did
+     there is read from the photographs: against the air's own colour
+     drawn with daylight's balance, their sky is warmer along the line (by
+     0.14 in log with the sun 2 degrees down, 0.28 to 0.42 at 4 down: the
+     twilight's blue taken out) and not at all across it; and the white
+     things in them are neutral (boat hulls, 1.00 to 1.03 and 0.97) or
+     pink to purple (a roof, a shirt, sand: 1.2 to 1.4 and 1.0 to 1.5),
+     never green. The Earth seen from above keeps the rule it had (the
+     twilit Earth from 20 to 40 km, a deck from above: all their rays meet
+     the planet), and so does what is seen from under a layer.
+   - **The picture's own colour.** Along the line the balance also goes
+     by what the picture shows, as the light falls: a camera's automatic
+     balance reads the picture, and in twilight it takes out the blue the
+     frame has. The lights cannot tell it: the reddened beam on the far
+     air stands against twilight's blue in their estimate (away from the
+     sun 2 degrees down its place on the line is +0.05, the picture's
+     +0.38), and twilight's skies came out too blue for their red at every
+     height (blue over green 1.48 from the ground with the sun 2 degrees
+     down and 2.00 to 2.35 from 11 km at 3 to 4 down, as shown, where
+     photographs have 1.14 to 1.29 and 0.9 to 1.6).
+     - **The reading.** The meter's program gives each block's colour
+       before the balance in its two free channels (red and blue as shares
+       of the sum, 8 bits each; no further read and no further pass). At
+       each of its 16 points it undoes the picture as shown, step by step:
+       the display power, the tone curve, the look's power, the saturation
+       and the balance the frame was drawn with (`shownWith`). So the
+       reading does not hang on the balance shown, as the level does not,
+       and there is no loop. Light is held at `PICTURE_CLIP` = 3 on the
+       tone curve's way in (0.95 of white), channel by channel: the sun's
+       disc and its glitter count as white and no more. Where the rods'
+       look took over, the undoing is not exact.
+     - **The picture's colour** is the mean of the blocks' colours, each by
+       its light as far as the picture shows it (no more than
+       `PICTURE_WHITE` = 2.2 times the exposure's) and less its rods'
+       share: what the rods see has no colour to read. Its place on the
+       line is taken as daylight's balance would show it, against grey.
+     - **Its share.** The balance takes the lights' place and the
+       picture's mixed: the picture's by `PICTURE_SHARE` = 0.8 from the
+       exposure's level 6.5 on (the adaptation, log2: about the ground's
+       sky away from the sun 3 degrees down), none up to level 3, smoothly
+       between (`PICTURE_LEVEL`), and less the rods' share of the frame's
+       light. It goes out again from level 9 to 12 (`PICTURE_NIGHT`: from
+       where the night eye is whole to where its grey begins): the
+       photographs that show what cameras do end with the sun 4.5 degrees
+       down (level 8.7 from the ground), and deep twilight and the night
+       keep the balance they had. Held on, thick cirrus with the sun 9
+       degrees down turned from blue-grey to mauve. The margin, the warm side's 0.6 and the limit towards the
+       blue then apply to the mix. The day's views stand at levels -1 to
+       2 and sunset's at 2 to 3: there a camera holds its daylight
+       balance (it knows from the light's level that it is outdoors by
+       day), the share is none, and the balance is the lights' alone, the
+       same number as before. No height of the sun or the eye and no
+       direction enters: only the level the meter set. With 0.8 the mix
+       warms the ground's view away from the sun by 0.13 (log) at 2
+       degrees down and 0.32 at 4 down; the photographs are warmer than
+       the air's own colour by 0.14 and 0.28 to 0.42 there.
+     - Across the line nothing is read from the picture.
+     - **What it does** (main, the open sky's rule alone, with the picture
+       read; red over green and blue over green of the sky's upper
+       quarter, as shown, linear). From 0.3 km away from the sun, clear,
+       2 degrees down: 0.77 and 1.36, 0.87 and 1.48, 0.95 and 1.37
+       (photographs 0.97 to 1.00, 1.14 to 1.18); 4 down: 0.69 and 1.59,
+       0.79 and 1.73, 0.85 and 1.56 (1.00, 1.69); with the default clouds
+       at 4 down 0.68 and 1.62, 0.75 and 1.74, 0.81 and 1.58 (0.99,
+       1.32). From 11 km away, 3 down: 0.58 and 1.77, 0.71 and 2.00, 0.83
+       and 1.65; 4 down: 0.56 and 2.09, 0.69 and 2.35, 0.82 and 1.83
+       (three photographs from aircraft: 0.58 to 1.09, 0.92 to 1.61).
+       Towards the sun from 0.3 km it cools a little at 4 down (0.82 and
+       1.23, 0.86 and 1.29, 0.80 and 1.41; photographs 0.54 to 0.92, 1.10
+       to 1.55). The twilit Earth from 30 km at 4 down: 0.65 and 1.90 to
+       0.75 and 1.44 (photographs from orbit 0.86 to 1.02, 1.2 to 1.5).
+       By day, at sunset, with the sun 9 degrees down and at night the
+       share is none and nothing moves.
+     - **In time.** As the view turns from away from the sun to towards
+       it (180 degrees in 2 s and in 10 s, at 2 and 4 degrees down, from
+       0.3 and 11 km) the balance goes from one to the other along one
+       smooth curve, with the exposure: by 0.6 % a frame at most, no
+       reversal and no overshoot after the turn, within 0.5 % of its end
+       1.1 s after it at the latest. In 20 s of flight at dusk over
+       broken cloud and sea it does not breathe (it comes back by 0.08 %
+       at most within any 2 s; main 0.06 %).
+     `window.__picture` reads the place and the share (null where the
+     share is none).
    - **Daylight's light** (`dayLights`, made again with the table of
      multiple scattering): the clear sky's air seen all round from sea
      level with the sun at `DAY_SUN` = 40 degrees, and the level sea's
@@ -4590,7 +5008,7 @@ At the end of `main`:
      3.6 as shown, linear).
    - **How far.** In log, along the black body's line (`BALANCE_LINE`,
      4500 to 9000 K: blue against amber) and across it (green against
-     magenta). Along it, but for `BALANCE_DAY` = 0.1 about daylight's,
+     magenta; for the open sky's blocks by the haze's share, above). Along it, but for `BALANCE_DAY` = 0.1 about daylight's,
      taken off smoothly (x - d tanh(x / d)): a light warmer than
      daylight's (a low sun's) 0.6 of the way, a bluer one (twilight's, the
      light under a sheet) the whole way (`BALANCE_ADAPT`), but no further
@@ -4634,7 +5052,13 @@ At the end of `main`:
      beside the sun 15 to 25 degrees up from 0.3 km is red over green 0.63
      at 0 degrees (0.89 before; photographs of a low sun's sky 0.34 to
      0.46). In twilight the ground's sky is blue-grey to blue (towards the
-     sun at -2 degrees 0.74 and 1.47, before 1.10 and 1.05). From 30 km
+     sun at -2 degrees 0.74 and 1.47, before 1.10 and 1.05). Since the open
+     sky counts across the line by the haze's share only, that sky is 0.84
+     and 1.39 (the `look` entry's view; 0.79 and 1.33 before), the sky to
+     the side at sunset 0.70 (0.62), and away from the sun the sky is
+     lilac (above). From 11 km the sky away from a sun 2 to 4 degrees down
+     is redder by a fifth too (red over green 0.43 to 0.52 at 2 down,
+     where a photograph has 0.49 to 0.62; 0.56 to 0.69 at 4 down). From 30 km
      looking down, blue over green 1.5 to 2.7 from 2 to 9 degrees down and
      red over green 1.1 to 1.2 at 2 to 4 down (before 1.2 to 3.5, and 1.6 to
      1.7: mauve-brown, then navy); photographs from orbit 1.2 to 1.5 and 0.86 to
@@ -5059,7 +5483,7 @@ asks which level it is.
 | `Q_GOLD` | 1 | 1 | 0 | 0 |
 | `Q_WARP_MIP` | 2 | 2 | 1 | 1 |
 | `cost` | 1 | 1.4 | 7 | 7.3 |
-| GPU memory, a phone of 411 x 781 CSS pixels at DPR 2.63 (`?stats`, measured before the map of the heaps, which adds 39 MB at every level: its texture is the same size at all four) | 83 MB | 137 MB | 455 MB (as `max`'s) | 455 MB |
+| GPU memory, a phone of 411 x 781 CSS pixels at DPR 2.63 (`?stats`, measured before the map of the heaps, which adds 61 MB at every level: its texture is the same size at all four) | 83 MB | 137 MB | 455 MB (as `max`'s) | 455 MB |
 
 - `pixels` and `dpr` cap the canvas (`fit`, see [The drawing size](#the-drawing-size)):
   at most that many pixels, and at most that many per CSS pixel. The
@@ -5337,12 +5761,12 @@ later if the page starts without cirrus: when cirrus is first shown):
 
 | Texture | Unit | Size and format | Made by | Holds |
 |---|---|---|---|---|
-| `uMS` | 0 | 512 x 272, RGBA32F, or RGBA16F without float filtering | JS: `buildMultiScatter` (y 0 to 143, 40 wide), `makeSky` (y 144 to 271) | The air's tables in one texture (Direct3D 11 gives a program 16): multiple scattering, the sky's light on the clouds and its lean; then the depth to the top of the air (`depthToTop`) |
+| `uMS` | 0 | 512 x 344, RGBA32F, or RGBA16F without float filtering | JS: `buildMultiScatter` (y 0 to 215: 40 wide, and the aerosol's views from x 40 to 279, y 0 to 107), `makeSky` (y 216 to 343) | The air's tables in one texture (Direct3D 11 gives a program 16): multiple scattering, the sky's light on the clouds and the cirrus, its lean and shape, what the aerosol scatters of it by the view; then the depth to the top of the air (`depthToTop`) |
 | `uStars` | 1 | 1024 x 128, RGBA32F, nearest | JS, `buildStars` | Star catalogue |
 | `uNoise` | 2 | 128^3, RGBA8, mipmapped, repeating | `noise` shader | R: Perlin-Worley; G, B, A: Worley at 4, 8 and 16 cells per tile (G and B rounded at their points), each with half and a quarter of that size on it. The cirrus's fibres read G, B and A in a plane (see [Cirrus](#cirrus)) |
 | `uHeads` | 22 | 128^3, RGBA8, mipmapped, repeating (9.6 MB with its mipmaps) | `noise` shader, each slice with the noise's | The heads of heaps (see [Low clouds](#low-clouds)): R, G, B, A: round heads on jittered lattices of 4, 8, 16 and 32 cells per tile (each point kept 0.15 of a cell off the cell's sides; a ball of a radius of 0.4 to 0.64 of a cell, a little flatter than wide; the eight cells round the nearest corner hold every ball that reaches a place). The height of the ball's surface, 0.5 at its rim; where two meet the higher wins |
 | `uTower` | 30 | 384 x 64 x 64, R8, three levels, clamped (2 MB) | `noise` shader, a slice of each model with the noise's first 64 slices | The towers' models (see [Low clouds](#low-clouds)), six side by side along x, a slice a height: how far inside the model's surface a place is. |
-| `uWeather` | 3 | 2048^2 over 256 km, two layers, RGBA8, mipmapped, repeating (44.7 MB; the weather map alone was 5.6 MB) | `noise` shader | Layer 1: the weather map, the layer of low cloud (see `cloudLayer`), drawn at 1024^2 (250 m a texel) and copied in with each texel as four, so that the layer's levels from 1 on are the weather map and its mipmaps (fs reads them with `weather`). R: its amount; G: its depth; B: gusts on the sea (and the level of the bases); A: where the air rises (towers). Layer 0: the map of the heaps (see [Low clouds](#low-clouds)), 125 m a texel. R: `P`, km inside a cloud's rim, from -0.9 over 2.7 km; G: `H`, half the radius of the cloud's discs, over 0.64 km; B, A: the weather map's amount and its clusters' value at the cloud's middle. One texture for both maps: a program reads at most 16 textures on Direct3D 11 |
+| `uWeather` | 3 | 2048^2 over 256 km, three layers, RGBA8, mipmapped, repeating (67.1 MB; the weather map alone was 5.6 MB) | `noise` shader | Layer 1: the weather map, the layer of low cloud (see `cloudLayer`), drawn at 1024^2 (250 m a texel) and copied in with each texel as four, so that the layer's levels from 1 on are the weather map and its mipmaps (fs reads them with `weather`). R: its amount; G: its depth; B: gusts on the sea (and the level of the bases); A: where the air rises (towers). Layers 0 and 2: the map of the heaps (see [Low clouds](#low-clouds)), 125 m a texel. Layer 0, its fields: R: `P`, km inside a cloud's rim, from -0.9 over 2.7 km; G: the top's field; B: its large billows alone; A: the top's slope, over 8 per km. Layer 2, the numbers of the place's cloud: R: `H`, half the radius of the cloud's discs, over 0.64 km; G, B: the weather map's amount and its clusters' value at the cloud's middle; A: the most the top's field is within 0.45 km. One texture for the maps: a program reads at most 16 textures on Direct3D 11 |
 | `uWaves` | 4 | 512^2, RGBA8, mipmapped, anisotropic where available | `waves` shader | R, G: wave slopes; B: slope squared; A: streaks |
 | `uAirLut` | 29 | `LUT_AZ` x `LUT_EL` x (13 `LUT_N` + 2), RGBA16F, linear: 128 x 128 x 912 (`high`, `max`; 119.5 MB), 64 x 48 x 288 (`low`; 7.1 MB); none at `mid` | `fs` with `AIR_LUT`, straight into its layers, two draws a slice (four where the GPU draws into fewer than seven targets) | The air's light and depth along view rays (see [The air](#the-air)), made again when the light, the air, the height or the clouds change |
 | `uIce` | 10 | the level's `ice`: 4096 x 4096 (`low` 1024, `mid` 2048; 1024 x 1024 without a GPU), RGBA8, mipmapped, repeating, anisotropic where available | `ice` shader, in pieces | The ice of the cirrus, four kinds (see [Cirrus](#cirrus)) |
