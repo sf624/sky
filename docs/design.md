@@ -299,7 +299,8 @@ anyway.
 
 **Now.** The now button sets the date to today, the time to the device's
 clock (taken as local solar time), the moon's age as moving the date does,
-the rate to real time, and plays.
+the rate to real time, and plays. On the UTC clock it sets the date, the
+time and the year in UTC, and the moon is the moon of now.
 
 **The altitude.** `state.alt` runs from `ALT_MIN` = 0.3 to `ALT_MAX` = 40
 km. Its slider (`#alt`) has a row of its own under the time's, as long
@@ -476,14 +477,41 @@ the overlays; it takes no pointer, so a drag on it turns the eye.
   `sunAndSidereal` gives the sun's longitude and the local sidereal time
   from the Astronomical Almanac's low-precision formulas (the sun within
   0.01 degree of NOAA's solar calculator). The stars keep their J2000
-  places (precession is left out: up to 0.3 degree in 2026). The panel's
+  places (precession is left out: up to 0.3 degree in 2026, and about 1.4
+  degrees at the year's range's ends, 1900 and 2100). The panel's
   clock keeps the moment when it changes (`setClock`); the sun then moves by
   the solar clock's error, at most 1.5 degrees.
 - The place button asks the browser for the place (only when it is
   pressed; the browser asks the reader first), rounds it to 0.1 degree, and
   sets the UTC clock and now. The place stays in the page.
-- The moon runs ahead of the sun along the ecliptic by its age
-  (`state.moonAge / 29.53` of a turn). Its orbit's tilt is left out.
+- On the solar clock the moon runs ahead of the sun along the ecliptic by
+  its age (`state.moonAge / 29.53` of a turn, the moon slider's). Its
+  orbit's tilt (5.1 degrees) is left out there: the moon is up to 5 degrees
+  from the real one of its age, as before, and every address of the solar
+  clock draws as it did.
+- On the UTC clock the moon is the real moon of the moment (`moonOnSky`).
+  `moonPlace` gives its geocentric ecliptic longitude, latitude and
+  distance from the largest terms of the series in Meeus, "Astronomical
+  Algorithms" (2nd ed.), chapter 47 (32 terms of longitude and distance,
+  29 of latitude), with TT taken as UTC plus 69 s (`DELTA_T`). Against JPL
+  Horizons (DE441) at 14 moments from 2000 to 2040 it is within 0.01 degree
+  and 50 km (`tools/test/moon.test.mjs`, with the eclipses and the
+  standstills). The direction from the eye then takes the parallax, on a
+  round earth (`EARTH_KM`): the moon is up to a degree lower near the
+  horizon than from the earth's centre. The eye's height (0.002 degree at
+  13 km), nutation (0.005) and the stars' precession are left out. The
+  phase and the tilt of the crescent come from the directions of the sun
+  and the moon as before (the disc is a sphere lit by `uSun`); the
+  moonlight takes the phase angle from the real elongation. The moon's
+  size and its light do not change with its distance (14 % larger at
+  perigee than at apogee), and the earth's shadow at a lunar eclipse and
+  the moon before the sun's light at a solar one are not drawn.
+- The moon slider is greyed out on the UTC clock and shows the age of the
+  real moon (`state.moonAge`, set by `celestial`): the days its longitude
+  has run ahead of the sun's, at the mean month's 29.53 days. A new clock
+  keeps the age: to the UTC clock, the moon goes to the real moon and the
+  slider shows its age; back to the solar clock, the moon keeps that age
+  and goes back onto the ecliptic (at most 5.3 degrees away, its latitude).
 - Moonlight is 2.5e-6 of sunlight at full moon, falling with the phase
   angle (`state.moonI`). It is there at every hour, by day too. Only its
   light in the air (`uMoonI`, `moonAirFor`) is left out where it cannot
@@ -525,7 +553,16 @@ the overlays; it takes no pointer, so a drag on it turns the eye.
   stars were drawn.
 - `state.sky` (`uSky`) turns J2000 equatorial directions into local axes.
 
-The date slider covers the current year. The moon's age starts from the
+The date slider covers a year: `?year=` (a whole number from `YEAR_MIN` =
+1900 to `YEAR_MAX` = 2100), else the current one; the year stays in that
+range. On the UTC clock the year is that of the moment: playing past the
+last day goes on into the next year, and stops at the end of 2100 (23:59
+on 31 December); the now button sets the present year. A new clock moves
+the year too when the moment crosses New Year (`onClock`: 03:00 solar
+time on 1 January at 135 degrees east is 18:03 UTC on 31 December of the
+year before). The debug overlay's address gives the year on the UTC clock,
+and on either clock when the address gave one.
+The moon's age starts from the
 date (`moonAgeOn`: the mean lunation, from the new moon of 6 January 2000)
 and is set again whenever the date slider moves; the moon slider then
 changes it alone. With `date` and no `moon` in the address, it follows the
