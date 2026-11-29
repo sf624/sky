@@ -8216,6 +8216,18 @@ uniform vec3 uWay;      // how far the eye has moved since, km
 uniform float uTrust;   // the most frames a pixel's past may count for
 uniform float uSteps;   // the picture is kept in steps of 1 / uSteps
 uniform float uPass;    // the number of the frame
+#ifdef RING
+// The last RING frames as drawn (colour and level; depth), each with its
+// camera and the eye's way since then.
+precision highp sampler2DArray;
+uniform sampler2DArray uRing;
+uniform sampler2DArray uRingDepth;
+uniform mat3 uRingCam[RING];
+uniform vec3 uRingWay[RING];
+uniform float uRingOn[RING];
+uniform vec2 uRingBand;
+uniform float uOnly;   // probe: <0 off; else the slot read alone (99: the present frame alone)   // the motion, pixels a frame, over which the ring takes over (smoothstep)
+#endif
 #ifdef UPSCALE
 // The frame is smaller than the picture (a quality level's `frame`): each
 // of its rays crosses its pixel at uJitter (in its pixels, -0.5 to 0.5),
@@ -8264,15 +8276,53 @@ float keys6(float x) {
 // Clouds and sea have come nearer by the eye's way since, at the same height
 // above the ground; the sky stays (the air rides with the eye). The camera
 // of that frame says which pixel it was.
-vec2 whence(float inv) {
+vec3 whenceAt(float inv, mat3 camWas, vec3 way, vec2 resWas) {
   vec3 q = normalize(uCam * vec3((gl_FragCoord.xy * 2.0 - uRes) * uTan / uRes.y, 1.0));
+  float invWas = 0.0;
   if (inv > 0.0) {
     q /= inv;
-    q += vec3(uWay.x, uWay.y - dot(2.0 * q.xz + uWay.xz, uWay.xz) / (2.0 * (RG + uAlt + q.y)), uWay.z);
+    q += vec3(way.x, way.y - dot(2.0 * q.xz + way.xz, way.xz) / (2.0 * (RG + uAlt + q.y)), way.z);
+    invWas = 1.0 / length(q);
   }
-  q = q * uCamPast;
-  return q.z > 0.0 ? 0.5 + 0.5 * q.xy / (q.z * uTan) * vec2(uResPast.y / uResPast.x, 1.0) : vec2(-1.0);
+  q = q * camWas;
+  return vec3(q.z > 0.0 ? 0.5 + 0.5 * q.xy / (q.z * uTan) * vec2(resWas.y / resWas.x, 1.0) : vec2(-1.0), invWas);
 }
+vec2 whence(float inv) {
+  return whenceAt(inv, uCamPast, uWay, uResPast).xy;
+}
+
+#ifdef RING
+// A frame of the ring read once, through Catmull-Rom (nine bilinear reads),
+// clamped to the four texels around.
+vec4 ringRead(vec2 st, float layer) {
+  vec2 size = uRes;
+  vec2 pos = st * size - 0.5;
+  vec2 i = floor(pos), f = pos - i;
+  vec2 w0 = f * (-0.5 + f * (1.0 - 0.5 * f));
+  vec2 w1 = 1.0 + f * f * (-2.5 + 1.5 * f);
+  vec2 w2 = f * (0.5 + f * (2.0 - 1.5 * f));
+  vec2 w3 = f * f * (-0.5 + 0.5 * f);
+  vec2 w12 = w1 + w2;
+  vec2 c0 = (i - 0.5) / size, c12 = (i + 0.5 + w2 / w12) / size, c3 = (i + 2.5) / size;
+  vec4 r = (textureLod(uRing, vec3(c0.x, c0.y, layer), 0.0) * w0.x
+          + textureLod(uRing, vec3(c12.x, c0.y, layer), 0.0) * w12.x
+          + textureLod(uRing, vec3(c3.x, c0.y, layer), 0.0) * w3.x) * w0.y
+         + (textureLod(uRing, vec3(c0.x, c12.y, layer), 0.0) * w0.x
+          + textureLod(uRing, vec3(c12.x, c12.y, layer), 0.0) * w12.x
+          + textureLod(uRing, vec3(c3.x, c12.y, layer), 0.0) * w3.x) * w12.y
+         + (textureLod(uRing, vec3(c0.x, c3.y, layer), 0.0) * w0.x
+          + textureLod(uRing, vec3(c12.x, c3.y, layer), 0.0) * w12.x
+          + textureLod(uRing, vec3(c3.x, c3.y, layer), 0.0) * w3.x) * w3.y;
+  ivec2 last = ivec2(size) - 1;
+  vec4 lo = vec4(1e9), hi = vec4(-1e9);
+  for (int k = 0; k < 4; k++) {
+    vec4 c = texelFetch(uRing, ivec3(clamp(ivec2(i) + ivec2(k & 1, k >> 1), ivec2(0), last), int(layer)), 0);
+    lo = min(lo, c);
+    hi = max(hi, c);
+  }
+  return clamp(r, lo, hi);
+}
+#endif
 
 void main() {
 #ifdef UPSCALE
@@ -8452,6 +8502,39 @@ void main() {
     }
 #endif
   }
+#ifdef RING
+  {
+    // How far this pixel has moved since the last frame, pixels.
+    vec2 was = whence(nearness(codeNow));
+    float shift = uTrust > 0.0 && was == clamp(was, 0.0, 1.0) ? length(was * uResPast - gl_FragCoord.xy) : 0.0;
+    float m = smoothstep(uRingBand.x, uRingBand.y, shift);
+    if (m > 0.0) {
+#ifdef RING_DEP
+      float invNow = nearness(code);
+#else
+      float invNow = nearness(codeNow);
+#endif
+      vec4 sum = texelFetch(uFrame, here, 0);
+      float total = 1.0;
+      ivec2 last = ivec2(uRes) - 1;
+      for (int j = 0; j < RING; j++) {
+        if (uRingOn[j] < 0.5) continue;
+        vec3 w = whenceAt(invNow, uRingCam[j], uRingWay[j], uRes);
+        if (w.xy != clamp(w.xy, 0.0, 1.0)) continue;
+        float rawJ = texelFetch(uRingDepth, ivec3(clamp(ivec2(w.xy * uRes), ivec2(0), last), j), 0).r * 65536.0;
+        float invJ = nearness(floor(rawJ) / 65535.0);
+        float par = length(uRingWay[j]) * uRes.y / (2.0 * uTan);
+        float ok = 1.0 - smoothstep(0.1, 0.3, par * max(abs(invJ - w.z) - 0.2 * max(invJ, w.z), 0.0));
+        if (ok <= 0.0) continue;
+        sum += ringRead(w.xy, float(j)) * ok;
+        total += ok;
+      }
+      col = mix(col, sum / total, m);
+    }
+    if (uOnly > 98.0) col = texelFetch(uFrame, here, 0);
+    else if (uOnly >= 0.0) { vec3 w = whenceAt(nearness(codeNow), uRingCam[int(uOnly)], uRingWay[int(uOnly)], uRes); col = ringRead(w.xy, uOnly); }
+  }
+#endif
 #ifdef UPSCALE
   // Without a past, the frame read through the GPU's filter where its rays
   // fell, as one frame's worth: a sharper ray soon takes over.
@@ -11433,7 +11516,9 @@ const SkySound = (() => {
     const rollLink = () => ({ progs: canRoll() ? Object.fromEntries(ROLL_DRAWS.map(k => [k, link('rolls', '#define ROLL_' + k)])) : null, more: null });
     const iceProgram = state.cirrus > 0 ? link('ice') : null;
     const noiseProgram = link('noise'), wavesProgram = link('waves');
-    const mean = link('mean', [Q.frame < 1 ? '#define UPSCALE' : '', Q.keys ? '#define KEYS' : ''].filter(Boolean).join('\n')), show = link('show'), meter = link('meter');
+    const PROBE_SPIN = +(new URLSearchParams(location.search).get('p.spin') ?? 0), PROBE_DEP = +(new URLSearchParams(location.search).get('p.dep') ?? 0);
+    const RING_K = Q.frame < 1 ? 0 : +(new URLSearchParams(location.search).get('p.ring') ?? 8);
+    const mean = link('mean', [Q.frame < 1 ? '#define UPSCALE' : '', Q.keys ? '#define KEYS' : '', RING_K ? '#define RING ' + RING_K : '', PROBE_DEP ? '#define RING_DEP ' + PROBE_DEP : ''].filter(Boolean).join('\n')), show = link('show'), meter = link('meter');
     // fs again, as the map of the clouds' shadow (see cloudShadow).
     const shadowProg = link('fs', '#define SHADOW_MAP');
     // And as the map of the tops (see uTops), and as the sky's light on the
@@ -12265,6 +12350,13 @@ const SkySound = (() => {
     }
     // Texture units 6 to 9: the new frame and the picture so far.
     ['uFrame', 'uFrameAux', 'uPast', 'uPastAux'].forEach((n, i) => gl.uniform1i(gl.getUniformLocation(mean, n), 6 + i));
+    if (RING_K) {
+      gl.uniform1i(gl.getUniformLocation(mean, 'uRing'), 11);
+      gl.uniform1i(gl.getUniformLocation(mean, 'uRingDepth'), 12);
+      for (const n of ['uRingCam', 'uRingWay', 'uRingOn', 'uRingBand', 'uOnly']) M[n] = gl.getUniformLocation(mean, n);
+      const P = new URLSearchParams(location.search);
+      gl.uniform2f(M.uRingBand, +(P.get('p.lo') ?? 0.05), +(P.get('p.hi') ?? 0.4));
+    }
     gl.useProgram(show);
     gl.uniform1i(gl.getUniformLocation(show, 'uPicture'), 6);
     const uSize = gl.getUniformLocation(show, 'uSize'), uDither = gl.getUniformLocation(show, 'uDither');
@@ -12831,6 +12923,38 @@ const SkySound = (() => {
     // read while the next is drawn.
     let shot = null, turn = 0, drawn = 0;
     const pictures = [null, null];
+    // The ring of the last frames as drawn (see RING in "mean").
+    let ring = null;
+    const ringFor = (w, h) => {
+      if (ring && ring.w === w && ring.h === h && ring.fine === fine) return ring;
+      if (ring) {
+        ring.fbs.forEach(b => gl.deleteFramebuffer(b));
+        gl.deleteTexture(ring.colour);
+        gl.deleteTexture(ring.depth);
+      }
+      const K = RING_K;
+      ring = { w, h, fine, colour: gl.createTexture(), depth: gl.createTexture(), fbs: [], cams: new Float32Array(9 * K), ways: [], drift: [], alt: [], on: new Float32Array(K), next: 0 };
+      gl.activeTexture(gl.TEXTURE11);
+      for (const [t, format, filter] of [[ring.colour, fine ? gl.RGBA16F : gl.RGBA8, gl.LINEAR], [ring.depth, gl.DEPTH_COMPONENT32F, gl.NEAREST]]) {
+        gl.bindTexture(gl.TEXTURE_2D_ARRAY, t);
+        gl.texStorage3D(gl.TEXTURE_2D_ARRAY, 1, format, w, h, K);
+        gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MIN_FILTER, filter);
+        gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MAG_FILTER, filter);
+        gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+        gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      }
+      gl.bindTexture(gl.TEXTURE_2D_ARRAY, null);
+      gl.activeTexture(gl.TEXTURE0);
+      for (let j = 0; j < K; j++) {
+        const b = gl.createFramebuffer();
+        gl.bindFramebuffer(gl.FRAMEBUFFER, b);
+        gl.framebufferTextureLayer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, ring.colour, 0, j);
+        gl.framebufferTextureLayer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, ring.depth, 0, j);
+        ring.fbs.push(b);
+      }
+      complete('the ring of frames');
+      return ring;
+    };
     // What the first frame was drawn from when prime drew it (see there).
     let primed = null;
     const bind = (unit, texture) => {
@@ -12884,6 +13008,7 @@ const SkySound = (() => {
       lap('');
       const fitted = fit();
       if (!fitted) return false;
+      if (PROBE_SPIN && !probe) state.yaw += PROBE_SPIN * RAD;
       const v = view(), cam = cameraOf(v);
       lap('start');
       poll();
@@ -12971,7 +13096,7 @@ const SkySound = (() => {
       // The frame. New noise for each: where the ray crosses the pixel, and
       // where its samples lie.
       const k = drawn++ % 1024 + 1;
-      const jitter = [halton(k, 2) - 0.5, halton(k, 3) - 0.5];
+      const jitter = new URLSearchParams(location.search).get('p.nojit') ? [0, 0] : [halton(k, 2) - 0.5, halton(k, 3) - 0.5];
       const each = [['uniform2f', 'uJitter', ...jitter], ['uniform1f', 'uPass', pass],
         ...(Q.ciPass > 1 ? [['uniform2f', 'uPassJitter', halton(k, 5) - 0.5, halton(k, 7) - 0.5]] : []),
         // (The middle clouds' record, once they are built, an amount of 0 too: the scene of a page that began with
@@ -13127,7 +13252,39 @@ const SkySound = (() => {
       gl.uniform1f(M.uTrust, trust);
       gl.uniform1f(M.uSteps, steps);
       gl.uniform1f(M.uPass, pass);
+      const R = RING_K && pw === w && ph === h ? ringFor(w, h) : null;
+      if (R) {
+        if (trust <= 1) R.on.fill(0);
+        for (let j = 0; j < RING_K; j++) {
+          if (!R.on[j]) continue;
+          R.ways[j] = [wrapped(state.drift[0] - R.drift[j][0]), v.alt - R.alt[j], wrapped(state.drift[1] - R.drift[j][1])];
+        }
+        gl.uniformMatrix3fv(M.uRingCam, false, R.cams);
+        gl.uniform3fv(M.uRingWay, new Float32Array(Array.from({ length: RING_K }, (_, j) => R.on[j] ? R.ways[j] : [0, 0, 0]).flat()));
+        gl.uniform1fv(M.uRingOn, R.on);
+        { const a = +(new URLSearchParams(location.search).get('p.only') ?? -1); gl.uniform1f(M.uOnly, a < 0 ? -1 : a === 0 ? 99 : (R.next - a + 2 * RING_K) % RING_K); }
+        gl.activeTexture(gl.TEXTURE11);
+        gl.bindTexture(gl.TEXTURE_2D_ARRAY, R.colour);
+        gl.activeTexture(gl.TEXTURE12);
+        gl.bindTexture(gl.TEXTURE_2D_ARRAY, R.depth);
+        gl.activeTexture(gl.TEXTURE0);
+      }
       gl.drawArrays(gl.TRIANGLES, 0, 3);
+      if (R) {
+        // This frame joins the ring, in the place of the oldest.
+        const j = R.next;
+        gl.bindFramebuffer(gl.READ_FRAMEBUFFER, shot.target);
+        gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, R.fbs[j]);
+        gl.blitFramebuffer(0, 0, w, h, 0, 0, w, h, gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT, gl.NEAREST);
+        gl.bindFramebuffer(gl.READ_FRAMEBUFFER, null);
+        gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, null);
+        gl.bindFramebuffer(gl.FRAMEBUFFER, cur.target);
+        R.cams.set(cam, 9 * j);
+        R.drift[j] = [state.drift[0], state.drift[1]];
+        R.alt[j] = v.alt;
+        R.on[j] = 1;
+        R.next = (j + 1) % RING_K;
+      }
       camPast = cam;
       driftPast = [state.drift[0], state.drift[1]];
       altPast = v.alt;
