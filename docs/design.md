@@ -776,6 +776,15 @@ from the vertical (0, 3.6, 14.5 and 34 degrees either side of level, and
 straight up and down). One texel a view, the shape's four wavelengths;
 `addLight` reads the four views about its own (`msHaze`) and takes the
 mean light times that share for the aerosol. No factor is fitted.
+Where the second gathering is not made (a sun higher than 17 degrees),
+only the light scattered once keeps its own spread; the series' part is
+taken as even, as the shape has it. (With the spread of the light
+scattered once for all of it, hazy air near the ground by day came out
+0.7 to 0.8 of the reference's away from the sun, at haze 4 from 0.3 km;
+so it is 0.84 to 0.91, where the mean light plus the lean had 0.99 to
+1.17 away from the sun and 0.87 to 0.89 towards it. The level is the
+table's by day: its series is low in thick haze.) Over all views the
+share comes to 1 (0.95 to 1.04): the aerosol adds no light.
 Against the reference (`tools/ref/haze.mjs`), the table's share is
 within 0.9 to 1.1 of it from 0.05 to 11 km with the sun from 30 degrees
 up to 4 down, towards the sun's side, across and away (0.65 to 0.85
