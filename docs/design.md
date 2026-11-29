@@ -1025,6 +1025,43 @@ stop lower, so that the ground under the band reads dark where the page
 shows it mid grey, and their sky is bluer (see
 [issue #40](https://github.com/sf624/sky/issues/40)).
 
+**The sun's beam from inside the haze** (November 2026, issue #176). The
+table of `depthToTop` summed 16 even steps and missed the haze of the
+lowest kilometres (see `depthToTop` above): near the ground the sun's
+beam was too bright at a sun of 5 degrees and more, and too dim at 2.
+With the table summed along the ray's pieces, the page's linear light
+over the reference's from 0.3 km, on rays 1 to 5 degrees up (red, green,
+blue; before, then now; the reference's noise 0.01):
+
+- The sun 5 degrees up. Towards the sun (1 to 3 up): 1.23 to 1.27, 1.30
+  to 1.37, 1.45 to 1.58; now 0.95 to 0.97, 0.94 to 0.96, 0.94 to 0.96. To
+  the side: 1.05 to 1.14, 1.04 to 1.13, 1.00 to 1.05; now 0.99 to 1.01,
+  0.98 to 1.00, 0.96 to 0.98. Away: 1.02 to 1.11, 1.02 to 1.12, 1.00 to
+  1.05; now 0.96 to 0.97, 0.96 to 0.97, 0.93 to 0.95.
+- The sun 10 degrees up. Towards: 1.09 to 1.12, 1.12 to 1.17, 1.18 to
+  1.25; now 0.95 to 0.97, 0.94 to 0.97, 0.93 to 0.96. To the side and
+  away: 0.99 to 1.07; now 0.92 to 0.99.
+- The sun 2 degrees up: 0.93 to 1.04 away and to the side, now 0.93 to
+  1.01; towards the sun, 5 degrees up, 1.11, 1.12, 1.07, now 0.97.
+- At haze 4 with the sun 5 degrees up, towards the sun (1 to 3 up): 2.7
+  to 4.0 times the reference; now 0.89 to 0.92. To the side and away:
+  1.06 to 1.29 in red and green, 0.90 to 0.94 in blue; now 0.92 to 1.02
+  and 0.86 to 0.90.
+- What is worse: the day near the sea. With the sun 30 degrees up the low
+  rays were 0.92 to 1.00 of the reference and are now 0.87 to 0.97 (blue
+  0.87 to 0.93); at haze 4, 0.88 to 1.08 before and 0.78 to 0.90 now.
+  The beam was 1.1 to 1.2 times too bright there, and that hid the low
+  level of the table of multiple scattering by day (the series for the
+  third order and beyond, above; issue #40).
+- In twilight the JS reads the same table now (`sunDepth`), and the table
+  of multiple scattering is 3 to 8 % brighter: away from the sun from 0.3
+  km, 0.5 to 5 up, with the sun 2 degrees down 0.91 to 0.96, 0.92 to
+  0.94, 0.86 to 0.91 before and 0.98 to 1.01, 0.96 to 0.98, 0.89 to 0.94
+  now; at 4 down 0.87 to 0.94, 0.87 to 0.93, 0.82 to 0.85 and now 0.94 to
+  1.01, 0.92 to 0.98, 0.86 to 0.90. From 11 km with the sun 4 down, away
+  and to the side, the air alone: 0.88 to 1.04 before, 0.93 to 1.11 now
+  (the reference's noise there 0.03 to 0.06).
+
 **The air as a table** (`low`, `high` and `max`: the level's `airLut`,
 `Q_AIR_LUT` in `fs`; `mid` marches). A phone spent most of the scene's
 time on the march above (`?stats=bench3` on an Adreno 660: 107 ms of a

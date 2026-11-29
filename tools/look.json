@@ -3729,6 +3729,112 @@
    "bad": null,
    "fixed": null,
    "note": "Outside the glitter, 15 degrees down from 11 km, 6 m/s: grain 0.38 and texture 0.0023 on main b4f4430 and now (the air in front is nine tenths of the light there), the median luma 118.8 on main and 119.6 now."
+  },
+  {
+   "name": "sun-through-haze-glitter-0.3km-5deg",
+   "q": "date=80&lat=35&moon=0&alt=0.3&cloud=0&cirrus=0&haze=4&yaw=86.5&pitch=4&time=17.5928",
+   "reported": "2026-11-29",
+   "wrong": "near the sea in thick haze, a sun 5 degrees up shone through the haze 4 to 12 times too brightly: a white sun with a broad golden glitter, where the air towards it was 2.7 to 4 times the reference's (the table of depthToTop, 16 even steps, missed the haze of the lowest kilometres: issue #176)",
+   "measures": [
+    {
+     "measure": "lumaPct",
+     "label": "the glitter under the sun, luma p95",
+     "region": [
+      0.4,
+      0.6,
+      0.2,
+      0.35
+     ],
+     "p": 95,
+     "min": 125,
+     "max": 182
+    },
+    {
+     "measure": "lumaPct",
+     "label": "about the sun, median luma",
+     "region": [
+      0.44,
+      0.4,
+      0.12,
+      0.14
+     ],
+     "p": 50,
+     "min": 205,
+     "max": 236
+    }
+   ],
+   "bad": "05b6277",
+   "fixed": null,
+   "note": "Haze 4, towards the sun (its yaw 86.5 at that time). 209 and 242 on main 05b6277; 154 and 228 with the table summed along the ray's pieces. The page's linear light over the reference's on the rays 1 to 3 degrees up towards the sun: 2.7 to 4.0 before, 0.89 to 0.92 after."
+  },
+  {
+   "name": "low-sky-against-high-0.3km-5deg",
+   "q": "date=80&lat=35&moon=0&alt=0.3&cloud=0&cirrus=0&yaw=266.5&pitch=4&time=17.5928",
+   "reported": "2026-11-29",
+   "wrong": "near the sea with the sun 5 degrees up, the sky low over the horizon away from the sun was too bright against the sky higher up: the low rays 1.02 to 1.12 of the reference where the sky 20 to 45 degrees up was 1.00 to 1.03 (the sun's beam inside the haze of the lowest kilometres was 1.5 to 1.9 times too bright: issue #176)",
+   "measures": [
+    {
+     "measure": "lumaPct",
+     "label": "sky 1 to 3 degrees up over sky 20 to 30 up, median luma",
+     "region": [
+      0.1,
+      0.516,
+      0.8,
+      0.033
+     ],
+     "p": 50,
+     "against": "low-sky-against-high-0.3km-5deg",
+     "againstRegion": [
+      0.1,
+      0.1,
+      0.8,
+      0.16
+     ],
+     "min": 1.13,
+     "max": 1.205
+    }
+   ],
+   "bad": "05b6277",
+   "fixed": null,
+   "note": "A ratio within one still, so the exposure does not count. 1.233 on main 05b6277; 1.178 after (the low rays 0.93 to 0.97 of the reference, the sky higher up 0.98 to 1.00)."
+  },
+  {
+   "name": "sunlit-clouds-low-sun-0.3km-5deg",
+   "q": "date=80&lat=35&moon=0&alt=0.3&cloud=0.5&cirrus=0&yaw=266.5&pitch=4&time=17.5928&expo=0.85",
+   "reported": "2026-11-29",
+   "wrong": "seen from near the sea with the sun 5 degrees up, the clouds opposite the sun were lit too brightly and too yellow: the sun's beam at their height (1 to 2 km) was 1.1 to 1.45 times too bright, the blue most (issue #176)",
+   "measures": [
+    {
+     "measure": "lumaPct",
+     "label": "lit cloud, luma p95",
+     "region": [
+      0,
+      0,
+      1,
+      0.5
+     ],
+     "p": 95,
+     "min": 160,
+     "max": 180
+    },
+    {
+     "measure": "brightColour",
+     "label": "lit cloud, b/g",
+     "region": [
+      0,
+      0,
+      1,
+      0.5
+     ],
+     "p": 95,
+     "of": "bg",
+     "min": 0.812,
+     "max": 0.9
+    }
+   ],
+   "bad": "05b6277",
+   "fixed": null,
+   "note": "At a fixed exposure (0.85, about the meter's there), so that the level is the light's. 184 and 0.791 on main 05b6277; 175 and 0.832 after: the white balance reads a less yellow picture."
   }
  ]
 }
