@@ -218,20 +218,25 @@ const kill = (pids) => {
 };
 // The run going on, for the exit handler: an interrupted run kills its Chrome too.
 let current = null, fxcDir = null;
+// (The profiles kept for a second start, see runChrome's keep.)
+const kept = new Set();
 process.on('exit', () => {
   if (fxcDir) try { fs.rmSync(fxcDir, { recursive: true, force: true }); } catch {}
+  for (const dir of kept) try { fs.rmSync(dir, { recursive: true, force: true }); } catch {}
   if (!current) return;
   try { kill(processesOf(current.prof)); fs.rmSync(current.dir, { recursive: true, force: true }); } catch {}
 });
 
 // One headless Windows Chrome on Direct3D 11 at url, until finished() (the page reported `done`) or `limit` s
 // pass. Returns true when it was stopped by the limit.
-export async function runChrome(url, finished, id, { limit, size, flags = [] }) {
+// With cache, Chrome keeps its shader cache on disk, in the profile, as a browser normally does; with keep, the
+// profile stays for a next runChrome of the same id (which then starts with what the first one left in it).
+export async function runChrome(url, finished, id, { limit, size, flags = [], cache = false, keep = false }) {
   const temp = winTemp(), prof = `sky-d3d-${process.pid}-${id}`;
-  fs.mkdirSync(path.join(temp.wsl, prof));
+  fs.mkdirSync(path.join(temp.wsl, prof), { recursive: true });
   current = { prof, dir: path.join(temp.wsl, prof) };
   const child = spawn(CHROME, ['--headless=new', '--use-angle=d3d11', `--user-data-dir=${temp.win}\\${prof}`,
-    '--disable-gpu-shader-disk-cache', '--no-first-run', '--no-default-browser-check', '--disable-extensions',
+    ...(cache ? [] : ['--disable-gpu-shader-disk-cache']), '--no-first-run', '--no-default-browser-check', '--disable-extensions',
     `--window-size=${size.w},${size.h}`, ...flags, url], { cwd: '/mnt/c', stdio: 'ignore' });
   let failed = null;
   child.on('error', (e) => (failed = String(e)));
@@ -239,6 +244,8 @@ export async function runChrome(url, finished, id, { limit, size, flags = [] }) 
   while (Date.now() - t0 < limit * 1000 && !finished() && !failed) await sleep(250);
   if (failed) throw new Error(`d3d: Chrome did not start: ${failed}`);
   const timedOut = !finished();
+  // (A profile kept: a few seconds for Chrome to write its cache to disk before it is killed.)
+  if (keep) await sleep(3000);
   for (let i = 0; i < 10; i++) {
     const pids = processesOf(prof);
     if (!pids.length) break;
@@ -246,9 +253,11 @@ export async function runChrome(url, finished, id, { limit, size, flags = [] }) 
     await sleep(1000);
   }
   child.kill();
+  if (keep && !processesOf(prof).length) { kept.add(current.dir); current = null; return timedOut; }
   for (let i = 0; i < 10; i++) {
     try { fs.rmSync(path.join(temp.wsl, prof), { recursive: true, force: true }); break; } catch { await sleep(1000); }
   }
+  kept.delete(path.join(temp.wsl, prof));
   const left = processesOf(prof);
   if (left.length) throw new Error(`d3d: Chrome processes of ${prof} left: ${left.join(' ')}`);
   current = null;
@@ -434,7 +443,7 @@ function printFxc(pages, names, files, got) {
 }
 
 // `node tools/sky.mjs d3d [page|programs|switch|fxc] ...`: see tools/README.md.
-export async function d3d(pages, { mode = 'page', q = '', runs = 1, limit = 300, frames = 60, size = { w: 1920, h: 1080 }, shot = 0, out = null, weather = 'altocumulus', at = 5 }) {
+export async function d3d(pages, { mode = 'page', q = '', runs = 1, limit = 300, frames = 60, size = { w: 1920, h: 1080 }, shot = 0, out = null, weather = 'altocumulus', at = 5, warm = false }) {
   if (!windowsChrome()) throw new Error(`d3d: no Windows Chrome at ${CHROME} (SKY_WIN_CHROME)`);
   const srv = await d3dServer(), { reports, files, port } = srv;
   const results = [];
@@ -458,6 +467,21 @@ export async function d3d(pages, { mode = 'page', q = '', runs = 1, limit = 300,
             : pageUrl(srv, id, id, q, frames) + (mode === 'switch' ? `&d3dSwitch=${encodeURIComponent(weather)}&d3dAt=${at}` : '');
         }
         reports.set(id, []);
+        if (warm) {
+          // Three loads on one profile, its shader cache on disk: the first (cold), the same address again in
+          // that Chrome (a reload), then in a Chrome started again on the profile (a second visit).
+          const ids = [id, `${id}r`, `${id}v`], urls = ids.map((k) => url.replace(`d3d=${id}`, `d3d=${k}`));
+          ids.forEach((k) => reports.set(k, []));
+          srv.next.set(ids[0], urls[1]);
+          const t1 = await runChrome(urls[0], () => reports.get(ids[1]).some((g) => g.ev === 'done'), id, { limit, size, cache: true, keep: true });
+          const t2 = await runChrome(urls[2], () => reports.get(ids[2]).some((g) => g.ev === 'done'), id, { limit, size, cache: true });
+          for (const [k, what, timedOut] of [[ids[0], 'cold', t1], [ids[1], 'reload', t1], [ids[2], 'second visit', t2]]) {
+            const got = reports.get(k);
+            results.push({ page: page.name, run: r + 1, load: what, timedOut, got });
+            print(`${page.name} (${what})`, r + 1, mode, got, timedOut, limit);
+          }
+          continue;
+        }
         const timedOut = await runChrome(url, () => reports.get(id).some((g) => g.ev === 'done'), id, { limit, size });
         const got = reports.get(id);
         results.push({ page: page.name, run: r + 1, timedOut, got });
