@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <!-- The Pages workflow replaces "dev" with the commit (and the pull request) it publishes: shown by ?debug=1. -->
-<meta name="build" content="486adc5 PR #174">
+<meta name="build" content="447d709 PR #174">
 <title>Sky — レイリー散乱の空</title>
 <style>
   :root {
@@ -9299,6 +9299,11 @@ const SkySound = (() => {
   const DUSK_SHARE = 0.65;       // ...set by the level that the brighter third of the picture passes (the sky):
   const DUSK_MID = -3, DUSK_SHOWN = -0.8;   // ...at DUSK_MID at sunset, it is shown at DUSK_SHOWN...
   const DUSK_POW = 0.7;          // ...falling to the night's along a power of its distance from the night's
+  const SKY_LIGHT = [1.5, 10];   // once the sun's light at the eye stands this far under the sky's level (stops: none of it at the
+                                 // first, all at the second, a smoothstep), the sky is the light of the picture, and its shown level
+  const DUSK_HELD = -0.9, DUSK_HOLD = [-15, -8];   // is held at DUSK_HELD (about where sunset near the sea leaves it), not let fall with its
+                                 // light, while its level is DUSK_HOLD[1] or more (civil twilight); by DUSK_HOLD[0] the power's
+                                 // curve is back (a smoothstep; exposureAt, exposureOf),
   const ABOVE = 3.5, ABOVE_SPAN = 5;   // ...and the highlights may stand up to ABOVE stops above white,
                                        // reached ABOVE_SPAN degrees after twilight's exposure has taken over;
   const PEAK_SHARE = 0.002, PEAK_ABOVE = 1;   // ...but the brightest PEAK_SHARE (the band of glow) at most PEAK_ABOVE
@@ -9320,7 +9325,7 @@ const SkySound = (() => {
                                        // of below), all of it from the second (a smoothstep)
   const MONO_RATE = [1, 0.8], MONO_STEP = 0.25;  // as the sun goes down, the exposure opens up at most MONO_RATE
                                               // stops for each stop the sky darkens (in steps of MONO_STEP degrees):
-  const MONO_DEEP = [-3, -6];                 // the first in civil twilight, the second from the sun MONO_DEEP[1] down
+  const MONO_DEEP = [-3, -6];                 // the first in civil twilight, the second from the sun MONO_DEEP[1] down;
   const ADAPT_FAST = 0.2, ADAPT_SLOW = 0.5;  // s: towards less exposure, towards more
   const ADAPT_STOP = 0.01, ADAPT_START = 0.03;   // stops
   const ADAPT_TRACK = 0.002;                      // stops, in flight
@@ -10393,6 +10398,34 @@ const SkySound = (() => {
   //   (msData, at the eye's height) is darker now. Without it, the sky
   //   away from the sun rose by 70 levels of 255 from sunset to 2 degrees
   //   below, as the brighter twilight's exposure took over.
+  // - and once the sun no longer lights the eye, the sky is the light of
+  //   the picture, and through civil twilight it is held, not let fall
+  //   with its light: photographs of dusk from the ground, away from the
+  //   sun, have their sky at one level from sunset to 4.5 degrees down
+  //   (an automatic camera sets each picture anew), where the rules above
+  //   let it fall from 3 degrees down (the sky's upper quarter 156, 131 and
+  //   95 of 255 with the sun 3, 4 and 5 degrees down; now 156, 140, 115:
+  //   still under the photographs' 195, for the hold goes only as far as a
+  //   turn towards the sun and the exposure's steps allow, see
+  //   docs/design.md).
+  //   How far the sky is that light (st.own, in exposureOf): not at all
+  //   while the sun's light at the eye (a white surface in it, as the eye
+  //   is adapted to it: adaptedLevel) stands less than SKY_LIGHT[0] stops
+  //   under the sky's level, in full from SKY_LIGHT[1] stops under it. By
+  //   that share, and while the sky's level stands in civil twilight's
+  //   range (DUSK_HOLD), the twilight's rule shows the sky no lower than
+  //   DUSK_HELD (about where the rule above leaves it at sunset near the
+  //   sea, -0.82 to -0.95: a ceiling, seldom reached), and the envelope
+  //   keeps its first rate (MONO_RATE[0]) where deep twilight's would
+  //   come in. It is a hold, never a lift: in
+  //   the envelope the same view with the sun higher has its sky as the
+  //   light only as far as it was then, so the picture is never shown
+  //   lighter than it was before the sky took over, and it still never
+  //   grows brighter as the sun goes down. It follows the light, not the
+  //   eye's height: near the sea the sun's light is under the sky's from
+  //   sunset; from 11 km the sun shines on the eye until it is 3.4 degrees
+  //   down and the eye's adaptation holds it some degrees more, the sky is
+  //   under DUSK_HOLD by then, and dusk from cruise is as before.
   // - and at night the eye opens up no further than it can: the exposure
   //   is at most NIGHT_OPEN when the sky's level (DUSK_SHARE) is at
   //   NIGHT_SKY (a quarter moon's), and NIGHT_RATE stops more for each stop
@@ -10602,7 +10635,10 @@ const SkySound = (() => {
     const sky = Math.max(st.sky + d, NIGHT_LEVEL), peak = st.peak + d;
     const nightMid = NIGHT_LEVEL + MID_GAP, nightShown = KEY - EYE * NIGHT_LEVEL + nightMid;
     const far = Math.max(0, (sky - nightMid) / (DUSK_MID - nightMid));
-    const shown = nightShown + (DUSK_SHOWN - nightShown) * far ** DUSK_POW;
+    // ...but no lower than DUSK_HELD through civil twilight (DUSK_HOLD),
+    // where the sky is the light of the picture (st.own): held.
+    const deep = nightShown + (DUSK_SHOWN - nightShown) * far ** DUSK_POW;
+    const shown = deep + Math.max(0, DUSK_HELD - deep) * st.own * smooth01((sky - DUSK_HOLD[0]) / (DUSK_HOLD[1] - DUSK_HOLD[0]));
     const above = ABOVE * Math.min(1, Math.max(0, (DUSK[1] - elev) / ABOVE_SPAN));
     const byGlow = Math.max(WHITE + PEAK_ABOVE - peak - Math.min(DROP, DIM_BAND * Math.max(0, DAY_HIGH - peak)),
                             shown - sky - GLOW_HOLD * Math.max(0, peak - sky - GLOW_FREE));
@@ -10657,6 +10693,36 @@ const SkySound = (() => {
     }
     return s / w;
   };
+  // The exposure for the meter's statistics st, with the sun as it is and
+  // under the envelope of the sun higher.
+  function exposureOf(st) {
+    // How far the sky is the light of the picture (0 to 1), its level sky
+    // with the sun at e degrees: the sky's level against the sun's light at
+    // the eye (a white surface in it, as the eye is adapted to it:
+    // adaptedLevel; levels under the range of SKY_LIGHT are not worked out).
+    const ownAt = (sky, e) => sky - sunlitLevel(state.alt, e) <= SKY_LIGHT[0] ? 0
+      : smooth01((sky - adaptedLevel(state.alt, e, sky - SKY_LIGHT[1]) - SKY_LIGHT[0]) / (SKY_LIGHT[1] - SKY_LIGHT[0]));
+    const own = st.own = ownAt(st.sky, state.elev);
+    let E = exposureAt(st, state.elev, 0);
+    if (state.elev < DUSK[0]) {
+      const here = airLevel(state.alt, state.elev);
+      // MONO_RATE: its first, its second in deep twilight, and its first
+      // again while the sky is the light and stands in civil twilight's
+      // range (DUSK_HOLD): the picture is held, not lowered.
+      const deep = MONO_RATE[1] + (MONO_RATE[0] - MONO_RATE[1]) * smooth01((state.elev - MONO_DEEP[1]) / (MONO_DEEP[0] - MONO_DEEP[1]));
+      const rate = deep + (MONO_RATE[0] - deep) * own * smooth01((st.sky - DUSK_HOLD[0]) / (DUSK_HOLD[1] - DUSK_HOLD[0]));
+      for (let e = state.elev + MONO_STEP; e < DUSK[0] + MONO_STEP; e += MONO_STEP) {
+        const d = rate * (airLevel(state.alt, e) - here);
+        // The same view with the sun higher: its sky was the light only as
+        // far as it was then, so the hold never lifts the picture over what
+        // it was before the sky took over.
+        st.own = ownAt(st.sky + d, e);
+        E = Math.min(E, d + exposureAt(st, e, d));
+      }
+      st.own = own;
+    }
+    return E;
+  }
   // below: for each block, how far it looks down (0 to 1, see TOPS_SPAN).
   function exposureFor(v, near, below) {
     const q = Float64Array.from(v).sort(), share = k => bandOf(q, k, BAND);
@@ -10672,15 +10738,7 @@ const SkySound = (() => {
     const st = { low: share(LOW_SHARE), high: bandOf(q, 1 - HIGH_SHARE, HIGH_BAND), mid: share(0.5), sky: share(DUSK_SHARE),
                  peak: bandOf(q, 1 - PEAK_SHARE, 0), lit: bandOf(lit, 1 - HIGH_SHARE, HIGH_BAND), below: sum > 0 ? from / sum : 1,
                  cloud: sunlitLevel(TOPS_KM, state.elev) - TOPS_LIT, beam: beamOnSea() };
-    let E = exposureAt(st, state.elev, 0);
-    if (state.elev < DUSK[0]) {
-      const here = airLevel(state.alt, state.elev);
-      const rate = MONO_RATE[1] + (MONO_RATE[0] - MONO_RATE[1]) * smooth01((state.elev - MONO_DEEP[1]) / (MONO_DEEP[0] - MONO_DEEP[1]));
-      for (let e = state.elev + MONO_STEP; e < DUSK[0] + MONO_STEP; e += MONO_STEP) {
-        const d = rate * (airLevel(state.alt, e) - here);
-        E = Math.min(E, d + exposureAt(st, e, d));
-      }
-    }
+    const E = exposureOf(st);
     // How far the view looks down, block by block alike (for dayEye).
     const down = below.reduce((a, b) => a + b, 0) / below.length;
     return Math.min(E, dayEye(E, down), moonEye(E));
