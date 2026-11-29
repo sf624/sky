@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <!-- The Pages workflow replaces "dev" with the commit (and the pull request) it publishes: shown by ?debug=1. -->
-<meta name="build" content="f5ae3d6 PR #171">
+<meta name="build" content="02fa685 PR #171">
 <title>Sky — レイリー散乱の空</title>
 <style>
   :root {
@@ -2944,7 +2944,10 @@ const float CF_DISC_MIN = 0.52;
 // from half on, and half the width of the clusters' edge; what the lanes take off the map, km; and how much lower the
 // threshold is deep in a cluster.
 const vec3 CF_MESO = vec3(0.57, 0.54, 0.05);
-const float CF_LANE = 1.5, CF_CORE = 0.03;
+// (A deep core: the clusters are dense and the lanes clear, as the look's clumping from 40 km asks, and the cover
+// with few clouds is near main's. With 0.03 the heaps had to spread into the lanes for that cover, and the sky was
+// one even scatter.)
+const float CF_LANE = 1.5, CF_CORE = 0.3;
 const float CF_DOME = 1.0;         // the depth that the heaps' domes go by, of the layer's
 // How far the heads stand out of what bears them, km: those of 2 km, 1 km, 500 and 250 m; of 285, 143, 71 and 36 m; and
 // near the eye of 38, 19, 9 and 5 m.
@@ -2976,12 +2979,11 @@ const float HEAP_SLOPE = 8.0;        // the slope of the top's field, per km, th
 const float HEAP_BULGE = 0.7;        // how far the rim stands out where a large billow stands at it, of the cloud's measure
 const float HEAP_KEEP = 0.2;         // with few clouds a disc of half this radius, km, loses half of what a wide one does (see cut, in cloudShape)
 // With few clouds the clusters spread into their lanes: how far their mark falls (x) as the slider goes from z down to y.
-// (It comes back as the few clouds' cut goes (fewFor in the JS), not before: back by 0.5 while the cut went on to 0.5,
-// the cover from 11 km fell from a slider of 0.3 to 0.5, to half of main's seen 25 degrees down.)
-const vec3 HEAP_SPREAD = vec3(0.12, 0.35, 0.75);
+// (A little, and gone by half: more, or later, and the clusters seen from 40 km were an even scatter.)
+const vec3 HEAP_SPREAD = vec3(0.04, 0.25, 0.5);
 const vec2 HEAP_UNDER = vec2(0.1, 0.15); // the undercut at the base, km, and the height over the base at which it ends
 const float HEAP_FOOT = 1.2;         // the body under a tower: its radius, km
-const float HEAP_MOST = 1.08;        // a cloud's radius at most, of its radius on the map
+const float HEAP_MOST = 1.12;        // a cloud's radius at most, of its radius on the map
 const float HEAP_GROW = 0.35;        // how much further a cloud grows as the sheet comes, of its radius on the map
 // The heads on a heap: how far those of 2 km, 1 km, 500 and 250 m, and of 285, 143, 71 and 36 m stand out, km (on a
 // tower: CF_HEAD, CF_HEAD1): about half their width, a hemisphere (taller than wide, the small ones cut the large into
@@ -3324,7 +3326,8 @@ float cloudShape(vec3 p, float lod, bool fine, out float y, out vec4 q, out floa
     // its radius that a cloud keeps, 1 at the least threshold. Every cloud is shrunk as a whole and in proportion
     // (e = P - (1 - rel^2) H: see heapMap); the lanes take km off all alike.
     // (A cloud grows to HEAP_MOST of its radius on the map at most: with 1, the cover straight down from 11 km at a
-    // slider of 0.5 was 0.088 over twelve places, main's 0.103; with 1.08, 0.101.)
+    // slider of 0.5 was 0.088 over twelve places, main's 0.103; with 1.08, 0.101. With 1.12 the step of the cover
+    // from 0.55 to 0.6 stays within the look's limit.)
     // (As the sheet comes, with turn, a cloud may grow further, by HEAP_GROW of its radius at most:
     // the heaps swell and meet before the sheet closes between them. Without, the cover seen 25 degrees down
     // stood still from a slider of 0.5 to 0.56 and then rose by 0.14 within 0.02.)
