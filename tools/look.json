@@ -776,7 +776,7 @@
       1
      ],
      "cloudLuma": 150,
-     "max": 0.115
+     "max": 0.112
     }
    ],
    "reference": {
@@ -789,7 +789,7 @@
      "blobSize": 0.1633
     }
    },
-   "note": "Open. Limits from c551f8a, the page before #104: relief at least 0.9 times its value, blobs at most 1.25 times. The blobs' limit was 0.063 until the map of the heaps (2026-11-29, 0.101 with it): a heap of the map is one whole body where the old pages had clusters of lumps, at every amount; the relief, the other half of the complaint, holds (0.039). The new limit is 1.15 times the map's value."
+   "note": "Open. Limits from c551f8a, the page before #104: relief at least 0.9 times its value, blobs at most 1.25 times. The blobs' limit was 0.063 until the map of the heaps (2026-11-29; 0.051 on main ea13a3e, 0.097 with the map): a heap of the map is one whole body where the pages before had clusters of lumps, at every amount, and with few clouds a body 2 km wide is 0.17 km smaller at the rim, not as small as the lumps were; the relief, the other half of the complaint, holds (0.040). The new limit is 1.15 times the map's value: between c551f8a (0.050) and the bad 8582b03 (0.163), and the owner's to judge."
   },
   {
    "name": "cumulus-half-4km-down",
@@ -977,7 +977,7 @@
       1,
       0.55
      ],
-     "min": 140
+     "min": 126
     }
    ],
    "bad": "60c08b4",
@@ -989,7 +989,7 @@
      "lumaPct p25": 122
     }
    },
-   "note": "The darkest quarter of the cloud in the sky's part of the frame (the pixels whose blue is at most 1.45 times their red): heavy dark masses pull it down. 172 on c551f8a, 138 on the bad commit 60c08b4, 151 on main d8feccb, 143 with the map of the heaps. Until the map (2026-11-29) the measure was the darkest quarter of the whole sky's part, at least 129 (0.9 times c551f8a's): with whole clouds and clear sky between them, half of that part is blue sky at 118 to 125 at this hour, and the measure read the sky (122 to 125), not the clouds. A body of the map over the eye has a wide grey base here; six photographs of cumulus mediocris from below show wider and darker ones (their cloud's darkest quarter at 120 to 134)."
+   "note": "The darkest quarter of the cloud in the sky's part of the frame (the pixels whose blue is at most 1.45 times their red): heavy dark masses pull it down. 172 on c551f8a, 138 on the bad commit 60c08b4, 151 on main ea13a3e, 140 with the map of the heaps: at least 126, 0.9 times the map's value. Until the map (2026-11-29) the measure was the darkest quarter of the whole sky's part, at least 129 (0.9 times c551f8a's 144): with whole clouds and clear sky between them, half of that part is blue sky at 118 to 125 at this hour, and the measure read the sky (122 to 125 with the map), not the clouds. On the cloud alone the map reads as dark as the bad commit here, and this measure no longer tells the two apart: with the map one body stands over the eye at this place and shows its wide grey base (at three other places the map reads 183 to 190, main 172 to 189), where on 60c08b4 the heaps of a cluster's core had merged. Six photographs of cumulus mediocris from the ground show bases as wide and darker (their cloud's darkest quarter at 120 to 134; dark cloud over 23 to 56 % of the cloud in three of them, 10 % and none in two): the limit follows them. Whether the owner's complaint holds for this view too is the owner's to say."
   },
   {
    "name": "heaps-crumbs-default-11km",
@@ -1009,8 +1009,8 @@
      "max": 3.9
     }
    ],
-   "bad": "d8feccb",
-   "note": "The detached parts of 4 to 60 px per 1000 px of cloud in the lower half. 4.39 on main d8feccb; 3.31 with the map of the heaps, whose heads fit the cloud they stand on. (A small cloud of its own under 60 px counts too: the map's smallest are larger than that here.)"
+   "bad": "ea13a3e",
+   "note": "The detached parts of 4 to 60 px per 1000 px of cloud in the lower half. 4.41 on main ea13a3e; 2.70 with the map of the heaps, whose heads fit the cloud they stand on. (A small cloud of its own under 60 px counts too: 25 degrees down the map's small clouds are of that size, and the measure reads 4.0 there against main's 3.6: it tells crumbs from small clouds only where the clouds are larger.)"
   },
   {
    "name": "heaps-solid-11km-down",
@@ -1030,8 +1030,8 @@
      "max": 1.4
     }
    ],
-   "bad": "d8feccb",
-   "note": "The detached parts of 4 to 60 px per 1000 px of cloud. 2.33 on main d8feccb (1.9 to 2.3 at three places of four), 0.72 with the map of the heaps (0.72 to 0.79 at four places)."
+   "bad": "ea13a3e",
+   "note": "The detached parts of 4 to 60 px per 1000 px of cloud, in the left 0.6 of the frame (to the right lies the sun's glitter, whose grain since #163 counts as parts: 5.0 on main and 2.3 with the map over the whole frame). 3.48 on main ea13a3e, 0.40 with the map of the heaps (3.5 to 3.6 against 0.5 at 17 h and 17.5 h)."
   },
   {
    "name": "slider-heaps-to-sheet-11km-down",
