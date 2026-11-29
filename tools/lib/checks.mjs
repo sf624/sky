@@ -329,11 +329,66 @@ export const CHECKS = {
         const a = (await q.draws()).sky.size;
         await q.step(16, 60);
         const b = (await q.draws()).sky.size;
-        await q.step(200, 33);
+        await q.step(300, 33);
         const c = (await q.draws()).sky.size;
         lines.push(`${level}: frame time sets the size: ${a} at 16 ms, ${b} after slow frames, ${c} after frames of 33 ms`);
         if (level === 'max') expect(b === a && c === a, 'max keeps the canvas\'s size whatever the frame time');
         else expect(px(b) < px(a) && c === a, 'slow frames shrink the picture and fast ones restore it');
+      } finally {
+        await q.close();
+      }
+    }
+
+    // (3) Frame times that follow the pixels drawn (a: their share of the canvas's), at high, after 30 frames of 16
+    // ms and 16 of 60: the picture grows back as far as frames allow, and holds there (no grow, slow, shrink, grow).
+    // Proportional (41 a ms, with a seeded noise of 2 ms): it grows to at least 0.9 of the canvas's width and changes
+    // size at most once after the first 300 frames. Waiting for a screen of 60 Hz (a GPU time of 35 a ms, rounded up
+    // to 16.7, 33.3 or 50 ms; 110 s): the full size is too slow (50 ms). It grows to at least 0.9 of the width, never
+    // shrinks under 0.88 after that, and tries a larger size again only after the ceiling's hold of 30 s, then 60 s:
+    // after the first 10 s, one or two shrinks (the retries), the second at least 55 s after the first. (Until issue #80 the picture stayed small
+    // here; the first rule that grew it back went up and down in the first case, and fell to 0.76 at each try in
+    // the second.)
+    const VSYNC = 1000 / 60;
+    let seed = 7;
+    const rnd = () => (seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648;
+    const gauss = () => Math.sqrt(-2 * Math.log(rnd() + 1e-12)) * Math.cos(2 * Math.PI * rnd());
+    const models = [
+      ['proportional', 900, (a) => 41 * a + 2 * gauss()],
+      ['vsync', 0, (a) => Math.ceil(35 * a / VSYNC - 1e-9) * VSYNC],
+    ];
+    for (const [name, frames, model] of models) {
+      const q = await ctx.session.open(ctx.page, `${v}&speed=900&at=10,60&quality=high`, ctx.size);
+      pages.push(q);
+      try {
+        const size = (ms) => q.eval(`(window.__step(1, ${ms.toFixed(3)}), window.__draws.sky.size)`);
+        let full = '';
+        for (let i = 0; i < 30; i++) full = await size(16);
+        let last = full;
+        for (let i = 0; i < 16; i++) last = await size(60);
+        // (A pass larger than the picture in a frame, such as a depth map drawn again, is not the picture's size.)
+        const width = (s) => +s.split('x')[0] / +full.split('x')[0];
+        let ms = 33, t = 0, changes = 0, shrinks = [], grownTo = 0, low = 1;
+        for (let i = 0; frames ? i < frames : t < 110000; i++) {
+          let s = await size(ms);
+          if (px(s) > px(full)) s = last;
+          if (s !== last && i >= 300) changes++;
+          if (s !== last && px(s) < px(last) && t > 10000) shrinks.push(t);
+          if (t > 10000 && grownTo >= 0.9) low = Math.min(low, width(s));
+          grownTo = Math.max(grownTo, width(s));
+          last = s;
+          ms = model(px(s) / px(full), i);
+          t += ms;
+        }
+        lines.push(`high, ${name}: grown to ${grownTo.toFixed(3)} of the width, ${changes} changes of size after frame 300, ` +
+          `shrinks after 10 s at ${shrinks.map(x => (x / 1000).toFixed(1) + ' s').join(', ') || 'none'}, ` +
+          `smallest after that ${grownTo >= 0.9 ? low.toFixed(3) : '-'}, end ${width(last).toFixed(3)}`);
+        expect(grownTo >= 0.9, `${name}: the picture grows back to at least 0.9 of the width`);
+        if (name === 'proportional') expect(changes <= 1, `${name}: at most one change of size after frame 300`);
+        else {
+          expect(low >= 0.88, `${name}: once grown, never under 0.88 of the width`);
+          expect(shrinks.length >= 1 && shrinks.length <= 2 && (shrinks.length < 2 || shrinks[1] - shrinks[0] >= 55000),
+            `${name}: one retry after the ceiling's hold, the next only after twice that`);
+        }
       } finally {
         await q.close();
       }
