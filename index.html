@@ -11638,7 +11638,8 @@ const SkySound = (() => {
     // ANGLE on Direct3D 11 compiles a program again at its first draw into
     // more than one target, and the GPU process waits for it (the whole
     // browser stands still): the air's table's program (airProg) took 0.3 to
-    // 0.7 s there. (The ice program, which took 4.5 to 8 s, draws into one
+    // 0.7 s there when first measured, 1.2 s alone on a busy machine (d3d
+    // programs, 2026-11-30; see docs/development.md). (The ice program, which took 4.5 to 8 s, draws into one
     // target a draw.) Drawn into a pixel of as many targets (n) as soon as it
     // is done, it is compiled again while the scene's program still
     // compiles, instead of after it.
