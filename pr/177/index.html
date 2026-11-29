@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <!-- The Pages workflow replaces "dev" with the commit (and the pull request) it publishes: shown by ?debug=1. -->
-<meta name="build" content="ae108a9 PR #177">
+<meta name="build" content="0e92e55 PR #177">
 <title>Sky — レイリー散乱の空</title>
 <style>
   :root {
@@ -2007,7 +2007,9 @@ const int MS_GROUPS = 18;       // ...and its groups of NH rows (MS_GROUPS in th
 const float MS_MU_MIN = -0.35;
 const float STAR_GAIN = 20.0;   // the core of a star of magnitude 6.5, of the airglow's radiance (see main)
 const float STAR_LN_MAG = 0.6447;   // a star's brightness as drawn, ln per magnitude (0.7 of the real 0.921: a "look")
-const float EYE_GAIN = 6.0;     // the Milky Way and the zodiacal cone, of their brightness (see main)
+const float EYE_GAIN = 6.0;     // the Milky Way and the zodiacal cone where they are faint, of their brightness (glowSeen)...
+const float GLOW_SEEN = 2000.0; // ...and less, down to their own, as their brightness passes this (S10)
+const float GLOW_AIR = 400.0;   // a glow this bright (S10) loses three quarters of what the air takes from a star (glowSeen)
 const float STAR_LOSS = 0.4;    // under a moon: magnitudes the eye, adapted to the moonlit world, loses (see main)
 const float STAR_FADE = 0.25;   // ...and a star this many magnitudes over the limit is shown in full
 const vec2 MOON_VEIL = vec2(45.0, 25.0);   // the moon's glare in the eye (glareShape) fades out from MOON_VEIL.y to .x degrees (see main)
@@ -2214,6 +2216,31 @@ vec4 zodiacal(float x, float y) {
   return vec4(cone * across,
               78.6 * across + 19.3 * exp(-(1.0 + x) / 0.01) + 62.3 * exp(-(1.0 + x) / 0.511),
               cone, 0.85 * exp(-b * b) + 0.15 * exp(-0.25 * b * b));
+}
+
+// A glow of the night sky (the Milky Way and the zodiacal cone together, b
+// in S10) as it is drawn. x: how many times its own light. A screen's dark
+// end hides a faint glow that the dark-adapted eye sees plainly, so a faint
+// glow is drawn EYE_GAIN times its light; a bright one shows by itself, and
+// the more of it, the less it is raised. By its own brightness alone, at
+// every hour: the brightness drawn rises with the real one throughout (by
+// 0.375 of it at the least, at 1.7 GLOW_SEEN). From the Milky Way's bright
+// clouds (300 to 650 S10) to the cone 22 degrees from the sun (3600) the
+// brightness drawn then goes as the number of the eye's threshold steps
+// that a glow stands above a sky of 300 S10 (Crumey, 2014: for a large
+// area the threshold contrast falls as the fourth root of the background),
+// within a quarter; with one factor the cone's base was drawn 5.6 times the
+// Milky Way's brightest, where the steps say 2.8.
+// y: the share of the air's loss that it bears (main). The air scatters
+// light out of every line of sight and the light of the whole sky into it:
+// a glow as faint as the sky around it gets back about what it loses, less
+// what goes down to the ground (half the loss, as the airglow); a glow far
+// brighter than the sky gets back next to nothing and is dimmed nearly as
+// a star (Noll et al., 2012, for the zodiacal light from the ground: 0.56
+// and 0.71 of a star's loss at 200 and 400 S10).
+vec2 glowSeen(float b) {
+  float x = b / GLOW_SEEN;
+  return vec2(1.0 + (EYE_GAIN - 1.0) / (1.0 + x * x), 1.0 - 0.5 / (1.0 + b / GLOW_AIR));
 }
 
 float cornetteShanks(float g, float mu) {
@@ -4752,6 +4779,16 @@ float waveShade(float c, float s2) {
   return a < 1.6 ? (1.0 - 1.259 * a + 0.396 * a * a) / (3.535 * a + 2.181 * a * a) : 0.0;
 }
 
+// The reflectance of water (index 1.34) for light that is not polarised, by
+// Fresnel's formulas, over Schlick's form of it (0.02 + 0.98 (1 - c)^5), at
+// the cosine c of the angle to the face's normal: Schlick's form is too low
+// from 30 to 65 degrees (0.0221 against 0.0288 at 45 degrees), and a little
+// too high beyond 67.
+float waterOverSchlick(float c) {
+  float g = sqrt(0.7956 + c * c), a = (g - c) / (g + c), b = (c * (g + c) - 1.0) / (c * (g - c) + 1.0);
+  return 0.5 * a * a * (1.0 + b * b) / (0.02 + 0.98 * pow(1.0 - c, 5.0));
+}
+
 // Maps of the waves, repeating (drawn at start). Layer 0: R, G: the slope
 // of a wind sea along x and z, in units of its rms; B: the slope squared;
 // A: streaks. Layer 1: fields of roughness and foam (see the waves shader).
@@ -4796,6 +4833,17 @@ const vec4 SWELL[SWELLS] = vec4[SWELLS](
 // holds still; in flight zh moves and they twinkle.
 const float FACET = 0.0005;
 const float GRAIN_FEW = 0.5, GRAIN_CELL = 1.0;       // see footprintTilt
+// The variance of the slopes of a sea under a wind of u m/s (Cox and Munk, 1954).
+float coxMunk(float u) { return 0.003 + 0.00512 * u; }
+// The old sea: under 6 m/s the lengths of the waves follow a wind whose
+// square is OLD_SEA (1 - U^2 / 36)^2 more than the wind's, in (m/s)^2 (see
+// addSea). SHARP: the wave map is read at this share of the footprint's
+// size, where a trilinear read keeps what the mean over the footprint
+// keeps (at the footprint's own size it keeps what a box 1.6 times as wide
+// would: 0.39 of a band's variance for 6 texels, against 0.66). LIFT: the
+// level sea's mirrored direction is lifted by this much of the vertical
+// (rough water mirrors a higher part of the sky; see addSea).
+const float OLD_SEA = 18.0, SHARP = 0.62, LIFT = 0.3;
 const float FACET_TOL = 0.02;
 const float SPOT = 0.1;
 float sparkleAt(float size, float tol, vec2 x, vec2 zh, float s2r, vec2 fa, vec2 fc, int one) {
@@ -4997,7 +5045,7 @@ void addSea(vec3 pg, vec3 d, float t, vec3 od, float betaM, float extM, float vi
   float patches = 7.2 * (p1 - 0.5) + 3.6 * (p2 - 0.5);  // rms 1, mostly the larger
   float wind = uWind * exp(mix(1.2, 0.4, smoothstep(2.0, 9.0, uWind)) * (2.0 * gust - 1.0) + 0.3 * (streak - 0.5)
                          + mix(0.3, 0.12, smoothstep(2.0, 9.0, uWind)) * patches);
-  float s2 = 0.003 + 0.00512 * wind;
+  float s2 = coxMunk(wind);
   // Slicks: films on the water damp the short waves, to the slopes of
   // Cox and Munk's slick sea (0.008 + 0.00156 U), in meandering lines some
   // 200 m wide where a smooth noise (G) crosses its mean; waves of over
@@ -5015,7 +5063,14 @@ void addSea(vec3 pg, vec3 d, float t, vec3 od, float betaM, float extM, float vi
   // of Phillips), up to a fifth of the whole. slope: the tilt of the
   // footprint; hidden: the variance within it.
   float share = min(0.0075 / s2, 0.2) * s2;
-  float rep = max(round(WEATHER_KM / (0.0096 * uWind * uWind)), 1.0) / WEATHER_KM;
+  // The sea remembers the wind of the days before: in light airs its
+  // waves are still those that a breeze of some 4 m/s left (the old sea),
+  // and only from 6 m/s on are they the wind's own. w2: the square of the
+  // wind that the lengths of the waves follow (the slopes stay those of
+  // the wind that blows). Before, a sea at 2 m/s had no wave longer than
+  // 3.8 m: from 0.3 km it was a flat gradient.
+  float calm = 1.0 - min(uWind * uWind / 36.0, 1.0), w2 = uWind * uWind + OLD_SEA * calm * calm;
+  float rep = max(round(WEATHER_KM / (0.0096 * w2)), 1.0) / WEATHER_KM;
   vec2 slope = vec2(0.0);
   float hidden = 0.0, rep1 = 6.0 * rep;
   // For the breakers (see the foam): x, the slope down the wind of the long
@@ -5044,7 +5099,7 @@ void addSea(vec3 pg, vec3 d, float t, vec3 od, float betaM, float extM, float vi
   for (int i = 0; i < 3; i++) {
     float far = smoothstep(-1.585, 0.0, log2(along * rep / 0.12));
     vec4 w = vec4(0.5, 0.5, 0.125, 0.0);
-    if (far < 1.0) w = mix(textureGrad(uWaves, vec3(x * rep + 0.37 * float(i), 0.0), fa * rep, fc * rep), w, far);
+    if (far < 1.0) w = mix(textureGrad(uWaves, vec3(x * rep + 0.37 * float(i), 0.0), fa * (SHARP * rep), fc * (SHARP * rep)), w, far);
     vec2 s = 8.0 * w.rg - 4.0;
     float h = max(8.0 * w.b - dot(s, s), 0.0);
     slope += s;
@@ -5141,10 +5196,10 @@ void addSea(vec3 pg, vec3 d, float t, vec3 od, float betaM, float extM, float vi
     // aged (GROUP of a band's variance). gk: what the footprint keeps of it.
     float z = steep.x, some = 0.0, gk = 0.0, lim = sqrt(DOWN * CAP_VAR);
     if (steep.z < 1.0) {
-      float rg = max(round(WEATHER_KM / (9.6e-4 * uWind * uWind)), 1.0) / WEATHER_KM, gl = along * rg, gs = max(across * rg, gl / 8.0);
+      float rg = max(round(WEATHER_KM / (9.6e-4 * w2)), 1.0) / WEATHER_KM, gl = along * rg, gs = max(across * rg, gl / 8.0);
       gk = (1.0 - steep.z) * inversesqrt((1.0 + 453.0 * gl * gl) * (1.0 + 453.0 * gs * gs));
       some = (1.0 - steep.z) * 8.5 * (textureGrad(uWaves, vec3(x * rg + 0.19, 1.0), fa * rg, fc * rg).r - 0.5);
-      z += sqrt(DOWN * GROUP.x) * some + sqrt(DOWN * BODY) * (1.0 - steep.z) * (8.0 * textureGrad(uWaves, vec3(x * rep1 + 0.37, 1.0), fa * rep1, fc * rep1).a - 4.0);
+      z += sqrt(DOWN * GROUP.x) * some + sqrt(DOWN * BODY) * (1.0 - steep.z) * (8.0 * textureGrad(uWaves, vec3(x * rep1 + 0.37, 1.0), fa * (SHARP * rep1), fc * (SHARP * rep1)).a - 4.0);
     }
     float hid = steep.y + GROUP.x * (1.0 - gk);
     float fresh = tail((lim * tailAt(FRESH * white) - z - sqrt(DOWN * steep.w) * grain.y) / max(sqrt(DOWN * (hid - steep.w)), 0.08));
@@ -5162,7 +5217,7 @@ void addSea(vec3 pg, vec3 d, float t, vec3 od, float betaM, float extM, float vi
       // The noise in a frame along the wind (a whole number of tiles along
       // it and across it in the weather map: it repeats), some U^2 / 8 m
       // wide; keep: the share of its variance that the footprint keeps.
-      float kc = max(round(WEATHER_KM / (2.7e-4 * uWind * uWind)), 1.0), ka = max(round(kc / mix(1.0, 3.0, smoothstep(10.0, 20.0, uWind))), 1.0);
+      float kc = max(round(WEATHER_KM / (2.7e-4 * w2)), 1.0), ka = max(round(kc / mix(1.0, 3.0, smoothstep(10.0, 20.0, uWind))), 1.0);
       vec2 ja = vec2(ka * (2.0 * fa.x + fa.y), kc * (2.0 * fa.y - fa.x)) / WEATHER_KM, jc = vec2(ka * (2.0 * fc.x + fc.y), kc * (2.0 * fc.y - fc.x)) / WEATHER_KM;
       float wl = max(length(ja), length(jc)), ws = max(min(length(ja), length(jc)), wl / 8.0);
       float keep = inversesqrt((1.0 + 453.0 * wl * wl) * (1.0 + 453.0 * ws * ws));
@@ -5210,10 +5265,24 @@ void addSea(vec3 pg, vec3 d, float t, vec3 od, float betaM, float extM, float vi
   // variance), and mirrors a higher part of the sky.
   vec3 nr = normalize(n - slope.x * ex - slope.y * ez);
   float sigma = sqrt(0.5 * s2r);
-  float Fm = 0.02 + 0.98 * pow(1.0 - max(dot(nr, -d), 0.0), 5.0 * exp(-2.69 * sigma)) / (1.0 + 22.7 * pow(sigma, 1.5));
-  vec3 up = reflect(d, nr);
-  up += max(0.02 - dot(up, n), 0.0) * n;             // never into the sea
-  up = normalize(up + 0.3 * n);
+  // (The factor is fitted to Schlick's form of the reflectance, which is a
+  // fifth too low about 45 degrees: times Fresnel's own over it, where that
+  // is over 1.)
+  float cm = max(dot(nr, -d), 0.0);
+  float Fm = (0.02 + 0.98 * pow(1.0 - cm, 5.0 * exp(-2.69 * sigma)) / (1.0 + 22.7 * pow(sigma, 1.5))) * max(waterOverSchlick(cm), 1.0);
+  // (The lift is the level sea's: the slope of the footprint then turns the
+  // mirrored direction by its whole angle. Lifted after the turn, as
+  // before, a slope moved the mirrored sky by two thirds of its turn at 45
+  // degrees down. The sea's mean light stays as it was. A lift that falls
+  // off with the view's slant, as the faces that the eye sees give it
+  // (the slopes' variance over the cosine of the view), mirrors a lower and
+  // lighter sky from 10 to 40 degrees down, as a model of a real sea asks
+  // (see the document), but the sea was then 5 to 28 % lighter from 0.3
+  // and 1 km, most at dusk: not taken.)
+  vec3 lvl = reflect(d, n);
+  lvl += max(0.02 - dot(lvl, n), 0.0) * n;           // never into the sea
+  vec3 up = normalize(lvl + LIFT * n) + reflect(d, nr) - reflect(d, n);
+  up = normalize(up + max(0.02 - dot(up, n), 0.0) * n);
   vec4 S[3], msS[3], msM[3];
   skyAt(ps, up, betaM, extM, S);
   multiScatter(0.0, dot(n, uSun), msS);
@@ -7792,26 +7861,46 @@ void main() {
     // the Milky Way come out by themselves as the twilight fades.
     float vanRhijn = 1.0 / sqrt(1.0 - 0.90 * (1.0 - d.y * d.y));   // a thin layer seen aslant
     float free = 1.0 - moonMask;                     // the moon hides what lies behind it
-    vec4 tk[3];
-    vec4 tg[3];                                      // ...and for the airglow (below)
-    for (int k = 0; k < 3; k++) {
-      tk[k] = vis * exp(-(uBR[k] * od.x + extM * uMA[k] * od.y + uBO[k] * od.z));
-      // The air dims the airglow, the Milky Way and the zodiacal light, but
-      // scatters much of that light back towards the eye: count half the loss.
-      tg[k] = vis * exp(-0.5 * (uBR[k] * od.x + extM * uMA[k] * od.y + uBO[k] * od.z));
-    }
     // Airglow and the Milky Way, relative to the airglow. The zodiacal light
     // (zodiacal), of the sun's colour: its floor and the gegenschein, and its
     // cone as drawn, of the fit's brightness along the ecliptic and the
-    // band's shape across it. The Milky Way and the cone are drawn EYE_GAIN
-    // times their light, at every hour: large faint glows that the
-    // dark-adapted eye sees plainly, where a screen's dark end would hide
-    // them. One gain for both keeps their ratio.
+    // band's shape across it. The Milky Way and the cone are drawn as the
+    // dark-adapted eye sees them (glowSeen), at every hour: by their own
+    // brightness together, EYE_GAIN times their light where they are faint,
+    // less where they are bright. One factor for both keeps their ratio.
     float mw = milkyWay(c);
     vec4 z = zodiacal(dot(d, uSun), dot(c, uEcliptic));
+    vec2 seen = glowSeen(uNight / S10 * mw + z.z * z.w);
+    vec4 tk[3];
+    vec4 tg[3];                                      // ...for the airglow and the zodiacal light's floor...
+    vec4 tz[3];                                      // ...and for the Milky Way and the cone (below)
+    for (int k = 0; k < 3; k++) {
+      vec4 depth = uBR[k] * od.x + extM * uMA[k] * od.y + uBO[k] * od.z;
+      tk[k] = vis * exp(-depth);
+      // The air dims the airglow, the Milky Way and the zodiacal light, but
+      // scatters much of that light back towards the eye: the airglow and
+      // the zodiacal light's floor, all over the sky, bear half the loss, a
+      // brighter glow more of it (glowSeen).
+      tg[k] = vis * exp(-0.5 * depth);
+      tz[k] = vis * exp(-seen.y * depth);
+    }
+    // The glow of the night sky (and the zodiacal light) is wide: thin
+    // cloud scatters it on forward and lets it through by CI_FWD of what
+    // it takes, as it does the air behind it (visX), and adds the rest as
+    // its own light (H); taken out whole, dense ice stood as dark streaks
+    // across the moonlit sky.
+    float vg = visX / max(vis, 1e-6);
+    // The glows at the eye: the airglow and the zodiacal light's floor
+    // (wide), and the Milky Way and the cone as drawn (own).
+    vec4 wide[3], own[3];
+    for (int k = 0; k < 3; k++) {
+      vec4 blue = pow(uWL[k], vec4(-3.0));
+      wide[k] = vg * free * tg[k] * (uNight * vanRhijn * blue + S10 * z.y);
+      own[k] = vg * free * seen.x * tz[k] * (uNight * mw * blue + S10 * z.z * z.w);
+    }
     // Under a moon what the eye sees of the stars is set by the light round
-    // each: the sky behind it (the air's light so far, the airglow, the
-    // Milky Way) and the moon's glare in the eye, and by the eye's
+    // each: the sky behind it (the air's light so far and the glows, as
+    // drawn) and the moon's glare in the eye, and by the eye's
     // adaptation to the moonlit world. The faintest star seen, mLim, is
     // Crumey's (2014) for that background, less STAR_LOSS. A star is then
     // shown as a star of the moonless night's scale that much fainter
@@ -7822,7 +7911,7 @@ void main() {
     float mLim = 99.0, shift = 0.0, ext = 1.0;
     if (uStarMoon > 0.0) {
       vec4 bg[3];
-      for (int k = 0; k < 3; k++) bg[k] = L[k] + tg[k] * (visX / max(vis, 1e-6)) * (uNight * (vanRhijn + EYE_GAIN * mw) * free * pow(uWL[k], vec4(-3.0)) + S10 * (z.y + EYE_GAIN * z.z * z.w) * free);
+      for (int k = 0; k < 3; k++) bg[k] = L[k] + wide[k] + own[k];
       float bgY = ISUN * (0.2126 * (dot(uWR[0], bg[0]) + dot(uWR[1], bg[1]) + dot(uWR[2], bg[2]))
                         + 0.7152 * (dot(uWG[0], bg[0]) + dot(uWG[1], bg[1]) + dot(uWG[2], bg[2]))
                         + 0.0722 * (dot(uWB[0], bg[0]) + dot(uWB[1], bg[1]) + dot(uWB[2], bg[2])));
@@ -7833,8 +7922,6 @@ void main() {
       shift = uStarMoon * max(6.5 - mLim, 0.0);
       ext = uStarLift * exp(-0.921 * shift);
     }
-    float glow = uNight * (vanRhijn + EYE_GAIN * mw * ext) * free;
-    float zodi = S10 * (z.y + EYE_GAIN * z.z * z.w * ext) * free;
     vec4 st[3];
     for (int k = 0; k < 3; k++) st[k] = vec4(0.0);
     ivec2 cell = starCell(c);
@@ -7866,18 +7953,12 @@ void main() {
         for (int k = 0; k < 3; k++) st[k] += fade * w * pow(uWL[k], vec4(tilt));
       }
     }
-    // The glow of the night sky (and the zodiacal light) is wide: thin
-    // cloud scatters it on forward and lets it through by CI_FWD of what
-    // it takes, as it does the air behind it (visX), and adds the rest as
-    // its own light (H); taken out whole, dense ice stood as dark streaks
-    // across the moonlit sky.
-    float vg = visX / max(vis, 1e-6);
     // The stars: the core of a star of magnitude 6.5 is STAR_GAIN times the
     // airglow's radiance, each magnitude brighter STAR_LN_MAG brighter.
     float stars = uNight * STAR_GAIN * free * uStarLift;
     for (int k = 0; k < 3; k++) {
       G[k] += tk[k] * sun;
-      L[k] += tk[k] * (sun + moon * moonMask + stars * st[k]) + tg[k] * vg * (glow * pow(uWL[k], vec4(-3.0)) + zodi);
+      L[k] += tk[k] * (sun + moon * moonMask + stars * st[k]) + wide[k] + ext * own[k];
     }
     starL = stars * dot(tk[1] * st[1], vec4(1.0));
   }

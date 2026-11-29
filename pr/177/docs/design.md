@@ -2055,7 +2055,8 @@ their shade from it (see [Middle clouds](#middle-clouds)).
   outside it was smooth.
 - **Waves the picture shows.** Three bands of wind waves read from layer 0
   of the wave map (R, G: slopes) at sizes a factor 6 apart, the longest set
-  by the wind; and 28 swells (`SWELL`), each smoothed over the footprint:
+  by the wind (0.96 U^2 metres; in light airs by the old sea, below); and
+  28 swells (`SWELL`), each smoothed over the footprint:
   two trains, twenty waves of about 260 m spread over some 20 degrees and
   eight of about 150 m from elsewhere (rms slopes 0.010 and 0.004), each
   of an amplitude drawn at random, so that the crests break into groups a
@@ -2069,6 +2070,33 @@ their shade from it (see [Middle clouds](#middle-clouds)).
   holds some of the longest waves at that size, so it fades into the mean
   over the factor of three before (R, G and B together, and `hidden` after
   the fade): no edge shows where the read stops.
+- **The old sea.** A sea is not grown by the wind of the hour alone: in
+  light airs it still carries the waves that the days before left. So the
+  lengths of the bands follow `w2`, the square of a wind that never falls
+  under some 4 m/s: `U^2 + OLD_SEA (1 - U^2 / 36)^2` under 6 m/s (`OLD_SEA`
+  = 18: at 2 m/s the longest waves are 17 m, not 3.8 m), and the wind's
+  own square from 6 m/s on, where nothing changes. The slopes stay those
+  of Cox and Munk for the wind that blows (each band's share of them), so
+  the glitter is as wide as before; the breakers' noises take the same
+  lengths. Before, a sea in light airs had no wave that a pixel shows:
+  from 0.3 km at 2 m/s it was a flat gradient (0.6, 0.2 and 0.1 % of
+  contrast per octave in the bands of sigma 0.5 to 1, 1 to 2 and 2 to
+  4 px, looking 45 degrees down; 0.9, 0.7 and 0.5 % now, and 2.1, 1.0
+  and 0.9 % looking 20 degrees down, where it was 0.6, 0.4 and 0.7).
+- **A read as wide as the pixel** (`SHARP`). The bands are read with
+  `textureGrad` at 0.62 of the footprint's size. A trilinear read at the
+  footprint's own size blurs more than a pixel does: it keeps what the
+  mean over a box 1.6 times as wide keeps (computed on the map: of a
+  band's variance 0.39 for a footprint of 6 texels, where the mean over
+  the footprint keeps 0.66). At 0.62 it keeps what the footprint's mean
+  keeps (within 8 %, down to a fifth of the variance), and the waves near
+  a pixel's size come back as waves. Measured on a copy of the page that
+  draws the footprint's slope along the view as a grey level (0.3 km, 45
+  degrees down, 12 m/s; the slope of a footprint's mean computed from the
+  map's own waves: 26.8, 22.9, 23.3 thousandths per octave): 17.6, 20.7,
+  22.8 before, 21.4, 22.1, 23.2 now. `hidden` follows by itself (B is
+  read the same way), and the breakers' slope (A of layer 1) is read as
+  its band is.
 - **The few waves in a footprint** (`footprintTilt`). A footprint far
   wider than the waves holds many of them and shows their mean. A
   footprint about as wide as the waves holds a few, and a photograph
@@ -2163,7 +2191,75 @@ their shade from it (see [Middle clouds](#middle-clouds)).
   swell.
 - **Mirrored sky.** `skyAt` marches 8 steps of air in the mirrored
   direction of the tilted footprint. Rough water mirrors less at grazing
-  angles (the mean Fresnel factor of Bruneton et al., 2010).
+  angles (the mean Fresnel factor of Bruneton et al., 2010), times
+  Fresnel's own reflectance of water over Schlick's form of it where that
+  is over 1 (`waterOverSchlick`: the factor is fitted to Schlick's form,
+  which is too low from 30 to 65 degrees from the face's normal: 0.0221
+  against 0.0288 at 45 degrees; beyond 67 degrees Schlick's is the
+  higher, and the factor stays as fitted). Rough water mirrors a higher part
+  of the sky than a level sea: the level sea's mirrored direction is
+  lifted by `LIFT` = 0.3 of the vertical, and the slope of the footprint
+  then turns it by its whole angle. Before, the direction was lifted
+  after the slope had turned it: 45 degrees down, a slope moved the
+  mirrored sky by two thirds of its turn. (Tried in round 2: a lift that
+  falls off with the view's slant, the slopes' variance over the cosine
+  of the view, as the faces that the eye sees give it. It mirrors a lower
+  and lighter sky from 10 to 40 degrees down, as the model below asks,
+  whose mean mirrored light main is 12 to 30 % under from 20 to 60
+  degrees down. But the sea from 0.3 and 1 km was then 5 to 12 % lighter
+  by day and 13 to 28 % at dusk and under the moon, and taken from the
+  variance at the place it showed the patches of rougher and smoother
+  water as soft light blotches. Not taken: the sea's light is a question
+  of its own.)
+- **Relief outside the glitter** (2026-11-29, #11). What shows the faces
+  of the waves away from the sun's glitter is the mirrored sky alone: a
+  face turned away from the eye mirrors more (Fresnel) and a lower,
+  brighter part of the sky. The water's own light does not change with
+  the slope. Checked on a model of a real sea (Gaussian waves of
+  Phillips' spectrum with Cox and Munk's slopes, the CIE's clear sky,
+  Fresnel's formulas, every face of a footprint weighed as the eye sees
+  it): at 6 m/s, 45 degrees down from 0.3 km, the mirror alone has 9.2,
+  7.8, 7.0 % of contrast per octave (sigma 0.5 to 1, 1 to 2, 2 to 4 px),
+  two thirds of it Fresnel's and a third the sky's gradient; but the
+  mirror is 28 % of the surface's light there, so the surface has 2.6,
+  2.2, 1.9 %, and 8.8, 5.6, 2.7 % looking 20 degrees down, where the
+  mirror is 69 %. Times the look's 1.4, that is within a factor of 1.5 of
+  three sunlit photographs at 0.7 m to a pixel (4.5, 2.8, 1.9 and 4.7,
+  3.3, 2.3 steeply down; 13.1, 8.1, 4.1 some 20 degrees down under a low
+  sun).
+  - The page by its parts (copies that draw one part alone; main at
+    a85f2b6, 0.3 km, 45 degrees down, 6 m/s, away from the sun): of the
+    luminance at the eye, the air in front is 46 %, the water's own
+    light 41 %, the mirrored sky 14 % (20 degrees down: 46, 18, 36 %;
+    from 1 km: 75, 16, 9 %; from 4 km: 89, 6, 5 %). The mirror alone had
+    6.6, 7.0, 7.4 % of its own light, near the model's; as shown, 1.0 %.
+    The air's share is the atmosphere's: the reference (`tools/ref`, over
+    a flat sea) gives 41 to 51 % looking 45 degrees down from 0.3 km and
+    33 to 37 % at 20 degrees.
+  - So, at a sun 45 degrees up and outside the glitter, the sea from 1 km
+    and higher is a smooth sheet in the model too (4 km, 12 m/s: 5.0 and
+    2.4 % of the surface's light is 0.8 and 0.4 % behind the air; the
+    page 0.7 and 0.4 % without foam). Photographs from aircraft that show
+    the waves' faces all over have a high sun: every steep view then lies
+    in the skirt of the glitter, as on the page (4 km, 45 degrees down,
+    12 m/s, the sun 78 degrees up: 8.9, 7.5, 5.6 %; two photographs: 11.8,
+    7.4, 4.5 and 8.4, 7.9, 6.2).
+  - What the page lacked against the model: the read's blur (`SHARP`,
+    above), the mirror's weak answer to a slope (the lift and Schlick's
+    form, above), and any wave in light airs (the old sea). With those,
+    the water alone (specks of foam and sparkles replaced by the median
+    around them) has 1.6, 1.3, 1.2 % at 6 m/s looking 45 degrees down
+    from 0.3 km, away from the sun (1.3, 1.1, 1.0 before; to the sun's
+    side 2.2, 2.0, 1.8, before 1.8, 1.6, 1.5), and all of the picture
+    5.5, 3.3, 1.9 % looking 20 degrees down (4.2, 3.0, 1.8 before), 8.8,
+    7.6, 6.2 % under a low sun at 9 m/s (7.4, 7.0, 5.9; the photograph:
+    13.1, 8.1, 4.1). From 1 km and from 4 km it is as before. The sea is
+    some 6 % lighter from 0.3 km (the median level 49.7 before, 51.0 now,
+    looking 20 degrees down; 54.7 and 56.2 at 45 degrees: Fresnel's
+    reflectance), and as it was from 11 km. A photograph's 3 to
+    5 % steeply down is not reached: the rest is the camera's black point
+    and contrast under the air's veil (the display, #56), not the
+    surface.
 - **Clouds in the mirror.** The waves too small to show (`s2r`) spread
   what the sea mirrors over some ten to twenty degrees each way, so the
   sea shows the mean light of a wide patch of the clouds, never their
@@ -3725,8 +3821,9 @@ exposure and lies over it, not because anything switches it off; as the
 twilight fades, the stars and the Milky Way come out by themselves, the
 brightest first. No switch on the hour, the sun's height or the moon's,
 and no threshold on one light's contrast, raises or hides a light. Where a
-light needs help to look as the eye sees it, the help is a constant gain
-(below) or the night's tone curve, which applies to everything alike.
+light needs help to look as the eye sees it, the help is a fixed function
+of that light's own brightness (below) or the night's tone curve, which
+applies to everything alike.
 
 Rays that reach the top of the air (no sea, not behind a thick cloud) get,
 all dimmed and reddened by the air:
@@ -3743,20 +3840,62 @@ all dimmed and reddened by the air:
 - **Airglow** (`uNight`), brighter towards the horizon (van Rhijn's factor),
   and **the Milky Way** (`milkyWay`): a noise pattern on the real galactic
   plane, brighter towards its centre, relative to the airglow. The air
-  takes only half of their light away: it scatters much of what it takes
-  back towards the eye, and the sky from cruise brightens towards the
-  horizon (by about 1.5 times at 5 degrees up) instead of staying flat.
-  The Milky Way is drawn `EYE_GAIN` = 6 times its light, at every hour,
-  and so is the zodiacal cone: large faint glows that the dark-adapted
-  eye sees plainly, where a screen's dark end would hide them. One gain
-  for both keeps their ratio. On a moonless night, towards Sagittarius
-  from cruise (`date=200&time=1.5&moon=0&yaw=20&pitch=8`), its brightest
-  parts stand at about 47 of 255 over a sky of 10; under a
-  quarter moon it is faint, and under a full moon it is lost in the
-  moonlit sky. Before, it was raised up to 6.5 times more as the night eye
-  came in, by its contrast with the sky and the moon's glare in the eye
-  (`MILKY_EYE`, `MILKY_SEEN`): as a moon set, that contrast crossed its
-  threshold within a few minutes and the Milky Way came in at once.
+  takes only half of the airglow's light away: it scatters much of what
+  it takes back towards the eye, and the sky from cruise brightens
+  towards the horizon (by about 1.5 times at 5 degrees up) instead of
+  staying flat.
+- **The glows as the eye sees them** (`glowSeen`). The Milky Way and the
+  zodiacal cone (below) are large faint glows that the dark-adapted eye
+  sees plainly, where a screen's dark end would hide them: a real sky is
+  some 300 S10 (stars of the 10th magnitude per square degree; Masana et
+  al., 2021: airglow 165, zodiacal light 95, starlight 75 nW/m2/sr at the
+  zenith), the Milky Way's bright clouds 300 to 650 S10 over it, twice to
+  three times the sky. So they are drawn more than their light, by a
+  fixed function of their own brightness together (`b`, in S10, before
+  the air), at every hour:
+  - the lift, `1 + (EYE_GAIN - 1) / (1 + (b / GLOW_SEEN)^2)`: `EYE_GAIN`
+    = 6 times its light for a faint glow, and less as its brightness
+    passes `GLOW_SEEN` = 2000 S10, down to its own light. The Milky Way
+    keeps 5.5 to 6 (its brightest clouds, 650 S10: 5.5), the cone 40
+    degrees from the sun and beyond 5.3 to 6; the cone at 30 degrees
+    (1700 S10) gets 3.9, at 25 degrees 2.8, at 22 degrees (3600 S10) 2.2,
+    at 15 degrees 1.2. The brightness drawn rises with the real one
+    throughout (by at least 0.375 of it). Before, one factor of 6 served
+    both: it drew the cone's base, which is 10 times the sky, 5.6 times
+    as far over the sky as the Milky Way's brightest clouds, as its light
+    is. The eye does not see it so: its threshold for a large area falls
+    as the fourth root of the background (Crumey, 2014, Eq. 35: a
+    contrast of 0.11 on a dark sky with a field factor of 2, 0.054 at 3000
+    S10), and counted in such steps the Milky Way's brightest clouds stand
+    13 steps above the sky, the cone at 30 degrees 24, at 25 degrees 30 and
+    at 22 degrees 36: 2 to 3 times as plain, not 5. With the lift by
+    brightness the light drawn goes as those steps from 300 to 3600 S10,
+    within a quarter. Observers on the ground, who see the cone from some
+    30 degrees on through the air of the horizon, call it "of similar
+    brightness to the Milky Way" (Cowley) and "bright enough to cast
+    shadows" under the darkest skies, as the Milky Way in Sagittarius
+    (Bortle, 2001). It remains a look: in light, both glows are drawn up
+    to 6 times too strong against the sky.
+  - the share of the air's loss it bears, `1 - 0.5 / (1 + b /
+    GLOW_AIR)`, `GLOW_AIR` = 400 S10: half for a faint glow, as the
+    airglow (it gets back from the rest of the sky about what it loses),
+    0.7 to 0.8 for the Milky Way's bright clouds, 0.94 for the cone's base, which
+    gets back next to nothing and is dimmed nearly as a star (for the
+    zodiacal light from the ground, Noll et al., 2012, find 0.56 of a
+    star's loss at 200 S10 and 0.71 at 400). Looking level from 11 km a
+    star keeps 0.19 of its light at 555 nm (ozone and the air), and the
+    cone's base now 0.22, where half the loss left it 0.44; 2 degrees up,
+    0.39 (0.60); from 0.3 km at 10 degrees up, 0.35 (0.56).
+
+  On a moonless night, towards Sagittarius from cruise
+  (`date=200&time=22&moon=0&yaw=-0.6&pitch=33`), the Milky Way's plane
+  stands at 22 to 39 of 255 over a sky of 7, as with the one factor
+  (within 2); under a quarter moon it is faint, and under a full moon it
+  is lost in the moonlit sky. Before, it was raised up to 6.5 times more
+  as the night eye came in, by its contrast with the sky and the moon's
+  glare in the eye (`MILKY_EYE`, `MILKY_SEEN`): as a moon set, that
+  contrast crossed its threshold within a few minutes and the Milky Way
+  came in at once.
 - **The zodiacal light** (`zodiacal`): sunlight scattered by the dust
   between the planets, of the sun's colour, a cone along the ecliptic
   that is brightest near the sun, a faint band along the rest of it, and
@@ -3786,10 +3925,12 @@ all dimmed and reddened by the air:
   shape across it.
 
   It is drawn at every hour; by day and in civil twilight the sky is
-  thousands of times brighter and lies over it. The air dims it as the
-  Milky Way. Its floor and the gegenschein are drawn as they are. Its cone
-  is drawn `EYE_GAIN` times the fit's brightness along the ecliptic, and
-  across it as the eye sees it: along the ecliptic the fit widens with the
+  thousands of times brighter and lies over it. Its floor and the
+  gegenschein are drawn as they are, at half the air's loss, as the
+  airglow (the gegenschein, some 40 S10 over the band, is at the eye's
+  threshold, and does not show on the page). Its cone is drawn as the eye
+  sees it (`glowSeen`, above), of the fit's brightness along the ecliptic,
+  and across it as the eye sees it: along the ecliptic the fit widens with the
   angle from the sun (it is flattened by the same ratio at every angle),
   and drawn so the cone spread into a fan and read as a soft glow on the
   horizon. The eye sees a cone instead, widest and brightest at its base,
@@ -3803,11 +3944,23 @@ all dimmed and reddened by the air:
   `ZODI_MOST` = 6 times the sky, faded by a moon above the horizon
   (`ZODI_MOON`), and drawn only once the night eye came in.
 
-  On a moonless spring evening (sun 18 degrees down, 35 degrees north;
-  `date=80&time=19.45&yaw=90&pitch=15`) the cone stands from the glow at
-  the horizon to some 60 degrees up, as on main before. Under a gibbous
-  moon in the last of the twilight it is a trace. It costs a few
-  operations per pixel of sky, now at every hour.
+  On a moonless spring evening (sun 22 degrees down, 35 degrees north;
+  `date=80&time=19.81&yaw=98.6&pitch=9&moon=0`) the cone stands from the
+  horizon to some 60 degrees up. From 11 km it is brightest 30 degrees
+  from the sun, at 73 of 255 over a sky of 9 (25 degrees: 52; 40: 64; 50:
+  46; 60: 33), some 3 times the level of the Milky Way in Sagittarius;
+  from 0.3 km, through the air of the horizon, at 47 and 41 at 40 and 50
+  degrees, about the Milky Way's brightest (39), as observers on the
+  ground describe it; from 40 km, with no air before it, 96 at 25
+  degrees. With one factor of 6 and half the air's loss it stood at 127
+  at 25 degrees from 11 km (115 at 30), half of white, 74 from 0.3 km and
+  160 from 40 km. As dusk ends near the ground the twilight now fades
+  into the cone (its level 33 to 38 from the sun 14 degrees down on);
+  before, the cone came up again after the twilight, from 50 to 88. From
+  cruise it still comes up as the exposure opens (18 at 14 degrees down,
+  74 at 20), as the stars do. Under a gibbous moon in the last of the
+  twilight it is a trace. It costs a few operations per pixel of sky, at
+  every hour.
 - **Stars** from Wikidata (CC0), to magnitude 6.5 (the `stars` block: six
   bytes per star, brightest first, about 8,800 stars; built by
   `tools/make-stars.py`, the source is named in `THIRD_PARTY_NOTICES.md`). About a hundred
