@@ -2035,10 +2035,13 @@ above).
   at 900 km/h, every 0.6 s at 3000), one layer a frame (the first stale
   one, the light's before the column's; but a layer, or the middle
   clouds' map, more than three times `SHADOW_STALE` out of date goes
-  first, the most out of date: faster than 3000 km/h the light's layers
-  grew stale again before the others had their turn, and at 30 000 km/h
-  the column's and the middle clouds' maps were never drawn again; up to
-  3000 km/h no layer gets that late): so in flight a frame draws at
+  first, the most out of date: when a frame flies far, the light's
+  layers grew stale again before the others had their turn, and the
+  column's last layers and the middle clouds' map were never drawn again,
+  at 30 000 km/h in frames of 16 ms and at 3000 km/h in frames over 76 ms
+  (86 ms without middle clouds); at 900 km/h, and at 3000 km/h at 13
+  frames a second or more, no layer gets that late, and the order is as
+  before): so in flight a frame draws at
   most one layer, the lowest at most as long as the whole map of round 19
   took. Drawn again, a layer is centred on the eye anew; its texels near
   the eye are fine for a few km. In between, the frames read each layer
@@ -5381,7 +5384,7 @@ count, capped by `uTrust`, which the JS sets per frame:
 | Situation | `uTrust` | New frame weighs |
 |---|---|---|
 | First frame, canvas resized, or a jump of more than 1 km | 0 | 1 |
-| The light changed (`look`: time, date, moon, haze, wind, cirrus, altitude, cloud, the middle clouds), for `RELIGHT` + 1 = 7 frames. A climb in flight is motion, not a change: the past is moved along (`uWay.y`); a jump of the altitude in flight (the slider, the field) of more than `CLIMB_STEP` = 50 m beside the flight's own climb (`state.climbed`, which `fly` adds to) is a change. (Before, any change of more than 50 m a frame was one: a climb of 15 degrees passes that from 6955 km/h on in frames of 0.1 s, and every frame of it was drawn anew) | 1 | 1/2 |
+| The light changed (`look`: time, date, moon, haze, wind, cirrus, altitude, cloud, the middle clouds), for `RELIGHT` + 1 = 7 frames. A climb in flight is motion, not a change: the past is moved along (`uWay.y`); a jump of the altitude in flight (the slider, the field) of more than `CLIMB_STEP` = 50 m beside the flight's own climb (`state.climbed`, which `fly` adds to) is a change; a smaller one (a slider step of 20 m below 13 km, under 50 m up to some 18 km) is moved along as a climb. (Before, any change of more than 50 m a frame was one: a climb of 15 degrees passes that from 6955 km/h on in frames of 0.1 s, and every frame of it was drawn anew) | 1 | 1/2 |
 | The view moves, the aircraft flies, or the exposure moves | `IN_MOTION - 1` = 9 | 1/10 |
 | A frame of flight goes further than `WAY_HELD` (83 m: 3000 km/h for the longest frame, 0.1 s, so never up to 3000 km/h) | 9 times `WAY_HELD` over the way of the frame (5.4 at 30 000 km/h in frames of 16 ms, 2.7 in frames of 33 ms) | more |
 | At rest | 63 | 1/(n + 1): the plain mean |
