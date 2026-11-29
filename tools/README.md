@@ -479,5 +479,6 @@ Other copies broken on purpose, each caught: the loop stopping one frame early (
 | `lib/d3dperf.mjs` | The command `d3dperf`: its views, the rounds in turns, the verdict. |
 | `test/d3dperf.test.mjs` | Unit tests of `d3dperf`'s arithmetic (the medians, the spread, the verdict, the summary line). |
 | `ref/` | The Monte Carlo reference of the page's atmosphere (see [The reference](#the-reference)); `ref/sky.mjs` reads the page's places of the sun and the moon out of `index.html` (from `onSky` to `moonOnSky`). |
+| `test/sound.test.mjs` | Unit tests of when the page's sound plays (`SkySound.attach` on a fake Web Audio): silent under the loading state, back with the picture. |
 | `test/moon.test.mjs` | Unit tests of the moon on the UTC clock against Meeus's worked example and JPL Horizons, the parallax, eclipses and the lunar standstills. |
 | `test/air.test.mjs` | Unit tests of the page's table of multiple scattering (read between its columns against a finer table) and of the reference's closure. |
