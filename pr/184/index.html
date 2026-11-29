@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <!-- The Pages workflow replaces "dev" with the commit (and the pull request) it publishes: shown by ?debug=1. -->
-<meta name="build" content="db42e52 PR #184">
+<meta name="build" content="5ebdb85 PR #184">
 <title>Sky — レイリー散乱の空</title>
 <style>
   :root {
@@ -962,13 +962,14 @@ precision highp float;
 precision highp int;
 precision highp sampler2D;
 
-// Draws the cirrus's textures once: its map (uZ = -2), its ice (-3, and
-// the ice's age into a second target), and the way of the ice's fibres and
-// its age (-4). Everything repeats.
+// Draws the cirrus's textures once: its map (uZ = -2), its ice (-3), the
+// ice's age (-5: the same field), and the way of the ice's fibres and its
+// age (-4). Everything repeats. One target a draw: ANGLE on Direct3D 11
+// compiles a program again, while the GPU process waits, at its first draw
+// into more than one (see warm in the page).
 uniform float uZ;
 uniform vec2 uSize;
-layout(location = 0) out vec4 outColor;
-layout(location = 1) out vec4 outAge;
+out vec4 outColor;
 
 // An integer hash: Wellons' lowbias32, as in the noise shader.
 uint ihash(uint x) {
@@ -1591,12 +1592,12 @@ vec4 iceAge(vec4 f, vec4 ag) {
 
 void main() {
   vec2 uv = gl_FragCoord.xy / uSize;
-  if (uZ < -3.5) {
+  if (uZ < -3.5 && uZ > -4.5) {
     outColor = iceWay(uv);
   } else if (uZ < -2.5) {
+    // (One call of iceField for both: each call is a copy for the compiler.)
     vec4 ag, f = iceField(uv * ICE_KM, 1000u, ag);
-    outColor = sqrt(clamp(f / ICE_STORE, 0.0, 1.0));
-    outAge = iceAge(f, ag);
+    outColor = uZ < -4.5 ? iceAge(f, ag) : sqrt(clamp(f / ICE_STORE, 0.0, 1.0));
   } else {
     outColor = ciMap(uv);
   }
@@ -11664,11 +11665,13 @@ const SkySound = (() => {
     gl.enableVertexAttribArray(0);
     gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
     // ANGLE on Direct3D 11 compiles a program again at its first draw into
-    // more than one target, and the GPU process waits for it: the ice
-    // program took 4.6 s there, the air's table's (airProg) 0.3 to 0.7 s.
-    // Drawn into a pixel of as many targets (n) as soon as it is done, it is
-    // compiled again while the scene's program still compiles, instead of
-    // after it.
+    // more than one target, and the GPU process waits for it (the whole
+    // browser stands still): the air's table's program (airProg) took 0.3 to
+    // 0.7 s there when first measured, 1.2 s alone on a busy machine (d3d
+    // programs, 2026-11-30; see docs/development.md). (The ice program, which took 4.5 to 8 s, draws into one
+    // target a draw.) Drawn into a pixel of as many targets (n) as soon as it
+    // is done, it is compiled again while the scene's program still
+    // compiles, instead of after it.
     const warm = (p, n) => {
       const frame = gl.createFramebuffer(), pixels = [];
       gl.bindFramebuffer(gl.FRAMEBUFFER, frame);
@@ -11699,7 +11702,7 @@ const SkySound = (() => {
         if (!parallel) return false;
         if (!gl.getProgramParameter(p, parallel.COMPLETION_STATUS_KHR)) return true;
         mark(`program ${names.get(p)} compiled`);
-        if ((p === iceProgram || p === airProg) && gl.getProgramParameter(p, gl.LINK_STATUS)) warm(p, p === airProg ? LUT_MRT : 2);
+        if (p === airProg && gl.getProgramParameter(p, gl.LINK_STATUS)) warm(p, LUT_MRT);
         return false;
       });
       done(0.3 + 0.3 * (1 - left.length / programs.length));
@@ -11786,23 +11789,20 @@ const SkySound = (() => {
           [0, () => {
             gl.useProgram(draw);
             gl.bindFramebuffer(gl.FRAMEBUFFER, frame);
-            // The ice's age, a second target while the ice is drawn (unit
-            // 15, for a while): it folds into uIceWay.
-            gl.activeTexture(gl.TEXTURE15);
-            age = gl.createTexture();
-            gl.bindTexture(gl.TEXTURE_2D, age);
-            gl.texStorage2D(gl.TEXTURE_2D, Math.log2(iceSize) + 1, gl.RG8, iceSize, iceSize);
-            gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT1, gl.TEXTURE_2D, age, 0);
-            gl.drawBuffers([gl.COLOR_ATTACHMENT0, gl.COLOR_ATTACHMENT1]);
             target(10, gl.RGBA8, iceSize);
           }],
           ...pieces(-3, iceSize),
           [0, () => {
             sharp();
+            // The ice's age, from the same field in a draw of its own (unit
+            // 15, for a while): it folds into uIceWay.
+            target(15, gl.RG8, iceSize);
+            age = gl.getParameter(gl.TEXTURE_BINDING_2D);
+          }],
+          ...pieces(-5, iceSize),
+          [0, () => {
             gl.activeTexture(gl.TEXTURE15);
             smooth(gl.TEXTURE_2D);
-            gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT1, gl.TEXTURE_2D, null, 0);
-            gl.drawBuffers([gl.COLOR_ATTACHMENT0]);
             target(11, gl.RGBA8, iceSize / 4);
             gl.uniform1i(gl.getUniformLocation(draw, 'uIceIn'), 10);
             gl.uniform1i(gl.getUniformLocation(draw, 'uAgeIn'), 15);
