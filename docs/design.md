@@ -156,8 +156,9 @@ The JS then runs once, at load, and does little:
      - `starData` (`buildStars`): the star texture.
      - the table of `depthToTop` (`depthTable`, see [The air](#the-air)).
      - `msData` (`buildMultiScatter(haze)`): the multiple-scattering table
-       (see [The air](#the-air)), for the haze given, the longest (0.2 to
-       0.3 s). It reads `odTable` (through `sunDepth`), so it starts when
+       (see [The air](#the-air)), for the haze given, the longest (some
+       0.5 s; 0.2 to 0.3 s until the gathering had 8 azimuths and the
+       aerosol's views). It reads `odTable` (through `sunDepth`), so it starts when
        that is done, and goes on beside the star and depth tables, while the
        GPU compiles the programs and draws the textures; the first frame
        waits for it.
@@ -628,10 +629,9 @@ the moon, `addLight`:
   (`depthToTop`) times the phase functions, times `direct`: the share of
   the light that the clouds let through there (below);
 - light scattered many times: the multiple-scattering table times the
-  local scattering coefficient, times the transmittance to the eye; and
-  for the aerosol, which sends light on forwards, `MIE_LEAN` = 4 times the
-  table's lean (below) towards the view, where it is positive: more of
-  that light when the view looks where it comes from.
+  local scattering coefficient, times the transmittance to the eye; each
+  species scatters it by its own phase function: the air by the light's
+  shape, the aerosol by its table of views (both below).
 
 The clouds and the cirrus enter the march as two layers (see
 [Low clouds](#low-clouds) and [Cirrus](#cirrus)). At each layer the march
@@ -684,8 +684,10 @@ that reaches a point, to be times the scattering coefficient there:
   scattered forwards; gathered as if isotropic, the table held 0.65 to
   0.75 of the reference's (below) in the planet's shadow, now 0.85 to 0.95:
   16 bands of height, narrower near the horizon (edges at `x |x|` for
-  even `x`), each counted by its share of the sphere, times 4 directions
-  over half the sphere, mirrored; 14 steps each. In twilight that light
+  even `x`), each counted by its share of the sphere, times 8 directions
+  over half the sphere, mirrored (4 until issue #40: what the aerosol
+  scatters towards the sun's side, below, came out 0.65 to 0.85 of the
+  reference's); 14 steps each. In twilight that light
   comes from the lit air low on the horizon: 8 even bands, the nearest
   3.6 degrees off it, missed most of it, and the sky of nautical twilight
   came out 3 to 5 times too dark.
@@ -695,7 +697,28 @@ that reaches a point, to be times the scattering coefficient there:
   than guessed. The series keeps the colour of the light scattered twice;
   in deep twilight that is the red glow on the horizon, and the air came
   out orange where the sky above is blue. One more order is enough: a
-  second changes the table by less than 1 %.
+  second changes the table by less than 1 %. This gathering takes every
+  other azimuth (its light is spread wider), and since issue #40:
+  - the light scattered once is scattered on towards the point by each
+    species' phase function, not evenly: the aerosol's share from its
+    table of views and the air's from the shape (both below, here of the
+    light scattered once: `readShape`); the rest (the series' part) evenly
+    as before. In twilight the light scattered once runs level, from the
+    glow into the shadow, and the aerosol sends it on the same way: spread
+    evenly, the table's light of the second order and beyond was 0.57 to
+    0.70 of the reference's at sea level with the sun 4 degrees down;
+  - and the sky's light off the ground (the light from above there, `ALBEDO`
+    of it), where a direction meets the ground: the first gathering has
+    the sun's alone.
+
+  With both, the table's mean light at sea level in twilight is 0.97,
+  0.94 and 0.89 of the reference's (red, green, blue; 0.85, 0.85 and 0.82
+  before). What is left is the series for the third order and beyond: it
+  takes the light around a point as even, and near the ground and in
+  twilight it is not (the reference's third order is 0.4 to 0.55 of its
+  second in the blue there, the series' 0.28). By day, where this
+  gathering is not made, the table at sea level stays at 0.92, 0.90 and
+  0.85.
 
 A second table holds the sky's light on the low clouds (`cloudSky`): as
 bright as the mean light, but in the colour of the light from above on a
@@ -712,23 +735,52 @@ were mauve and brown under a blue sky.
 
 A third and fourth hold the mean light's lean (`msLean`): the light
 gathered times the direction it comes from (pass 0 and the computed
-order), towards the sun's side and up. The table's light is a mean over
-directions, but the aerosol scatters forwards: below the band of glow,
-seen from cruise, the reference's light (scattered many times by the
-boundary layer, coming from the glow) was twice the table's and
-brown-orange where the table's was blue. The lean's first moment would
-weigh it by 3 times the asymmetry (2.1 in the boundary layer); with the forward peak sharper
-than that, 6 fits the reference best (`MIE_LEAN`; 4 until the table was
-read over `msFall`, below: between its columns it held up to 1.4 times too
-much light, and the lean with it), and taking it only where it is
-positive keeps the views away from the light as they were (the first
-moment taken there too left the sky away from the sun 0.65 of the
-reference's). What is left: under the glow towards a sun 3 to 5 degrees
-down, seen from cruise, the air is 0.85 to 0.93 of the reference's (the
-forward peak is sharper still close to the glow: the reference asks for 7
-to 9 there and 4.5 ten degrees under it), and away from it 1.1 to 1.3
-times too red (the aerosol sends little of the glow's light back, where
-the table's light is taken as even).
+order), towards the sun's side and up. The clouds' faces and the cirrus
+take it (see [Low clouds](#low-clouds) and `ciSky` below). Until issue
+#40 the aerosol took it too: the mean light plus `MIE_LEAN` = 6 times
+the lean along the view, where that was positive (the first moment would
+give 3 times the asymmetry, 2.1; 6 fitted the reference under the glow
+seen from cruise). Away from the glow that left the aerosol with the
+mean light, as if it scattered evenly: see the aerosol's table below.
+
+**What the aerosol scatters of that light, by the view** (`msHaze`,
+`hazeData`). The aerosol scatters forwards, and in twilight the light
+that reaches a point is far from even: most of it comes level, from the
+glow. At a point 50 m over the sea with the sun 4 degrees down, the
+reference's aerosol sends towards a view that looks at the glow 4.1
+times (red) to 2.1 times (blue) what it would send of an even light, to
+the side 0.9 to 1, and away from the glow 0.50 (red) to 0.73 (blue);
+with the sun 2 degrees down 0.77 to 0.91 away, at 6 down 0.4 to 0.7.
+With 1 away from the glow, and a table whose mean was low, the air in the
+Earth's shadow away from the sun came out too red: seen from 0.3 km under
+5 degrees up, 1.08 to 1.22 times the reference's red with the sun 3
+degrees down, 1.18 to 1.41 at 4 and 1.17 to 1.63 at 6; seen from 11 km, 6
+to 10 degrees under the eye's level, 1.15 to 1.25 (there more than half
+of the red is light scattered many times that the aerosol sends to the
+eye). No moment of the light gives this: the first two (the lean and the
+shape) put the view away from the glow at 0.86 where the reference has
+0.50, and a lobe of light about the lean misses the side (0.65 for 0.9).
+
+So the gathering does the sum itself. It has the light along each of its
+128 directions (16 bands by 8 azimuths); for `HZ_NA` x `HZ_NE` = 6 x 9
+views it sums that light times the aerosol's own phase function about the
+view (the boundary layer's two lobes and the higher aerosol's lobe, mixed
+by their shares at the table's height), over the mean light: 1 for an
+even light. The weights are made once (`hazeWeights`: each band and
+azimuth cut into 4 x 4 parts, 16 x 16 within some 40 degrees of the view
+where the phase function peaks, the light of a part read between the
+gathering's directions). The views are the azimuth from the sun's side,
+even in the sine of its half (0, 23, 47, 74, 106 and 180 degrees: closer
+towards the glow), and the height, even in the signed root of the cosine
+from the vertical (0, 3.6, 14.5 and 34 degrees either side of level, and
+straight up and down). One texel a view, the shape's four wavelengths;
+`addLight` reads the four views about its own (`msHaze`) and takes the
+mean light times that share for the aerosol. No factor is fitted.
+Against the reference (`tools/ref/haze.mjs`), the table's share is
+within 0.9 to 1.1 of it from 0.05 to 11 km with the sun from 30 degrees
+up to 4 down, towards the sun's side, across and away (0.65 to 0.85
+towards a sun 0 to 5 degrees up from under 1 km: the sun's own aureole,
+finer than the gathering's 22 degrees of azimuth).
 
 A sixth holds the mean light's shape (`msShape`): its second moments
 (the light gathered times the direction twice: along the sun's side, up,
@@ -789,7 +841,9 @@ One value per wavelength. The texture is `NMU` by `MS_GROUPS * NH` (18
 groups of `NH` rows): the three
 groups of four wavelengths of the air stacked in y, then those of the
 clouds, then the lean towards the sun's side and up, then the cirrus's,
-then the shape's three parts. It depends on the haze, so `frame` rebuilds it when the haze
+then the shape's three parts. Beside them, from x = `NMU`, the aerosol's
+table (`hazeData`): `HZ_NA` blocks of `NMU` across by `HZ_NE` blocks of
+`NH` down, one a view. It depends on the haze, so `frame` rebuilds it when the haze
 changes, and the renderer uploads it again. `fs` reads it through the
 GPU's filter (`textureLod`; RGBA16F when full floats cannot be filtered).
 
@@ -879,8 +933,9 @@ reference's ground is grey):
 - The sun 3 to 5 degrees down, the Earth's shadow: before, 1.0 to 1.5 in
   the green and up to 1.8 in the red, across and away from the sun (the
   table between its columns, and its light taken as even); now 0.89 to
-  1.16 in the green; the red is still 1.1 to 1.3 away from the sun and
-  0.85 to 0.89 under the glow (the aerosol, above).
+  1.16 in the green; the red was still 1.1 to 1.3 away from the sun and
+  0.85 to 0.89 under the glow (the aerosol: cured with its table of
+  views, below).
 - The sun 6 to 10 degrees down, to the side: 1.1 to 2.1 before, 0.9 to
   1.5 now (the reference is noisy there).
 - From 0.3 and 3 km the sky is as it was by day and with the sun on the
@@ -897,6 +952,29 @@ reference's ground is grey):
   sun on the horizon (the sea then gives up to 17 % of it) and 1.1 to 3
   times under the glow of a sun 3 to 5 degrees down: the ground matters
   there, which is why the air was compared with the sea off.
+
+**Against the reference, the air in the Earth's shadow** (November 2026,
+issue #40: the aerosol's table of views, the second gathering by the
+phase functions, the sky's light off the ground). The reference's higher
+orders were split by the species that sends the light to the eye
+(`path`'s `accBy` in `tools/ref/mc.mjs`). The page's linear light over
+the reference's, red, green and blue, before and now (clear air, the
+reference's noise 0.01 to 0.04; from 11 km under the horizon the sea off
+and the reference without its ground's light):
+
+- Away from the sun from 0.3 km, 0.5 to 5 degrees up: the sun 3 degrees
+  down, 1.08 to 1.22, 1.00 to 1.08, 0.86 to 0.92 before; 0.90 to 0.96,
+  0.89 to 0.94, 0.80 to 0.90 now. At 4 down: 1.18 to 1.41, 1.04 to 1.17,
+  0.92 to 0.97; now 0.88 to 1.00, 0.87 to 0.92, 0.82 to 0.88. At 6 down:
+  1.17 to 1.63, 1.07 to 1.34, 0.94 to 0.97; now 0.83 to 1.02, 0.85 to
+  0.91, 0.75 to 0.86.
+- Away from the sun from 11 km, 6 to 10 degrees under the eye's level:
+  1.15 to 1.25, 1.03 to 1.09, 0.92 to 1.00 before; 0.89 to 1.01, 0.89 to
+  0.96, 0.89 to 0.94 now (the sun 3 to 6 degrees down).
+- The sky from 5 to 45 degrees up is as it was (0.94 to 1.03).
+- What is worse: the blue of those low rays from 0.3 km, 0.75 to 0.90
+  where it was 0.86 to 0.97. The aerosol sends less of the blue back too,
+  and the table's blue is still low there (the series, above).
 
 Photographs of the band opposite the sun from airliners were set against
 these numbers too (their profiles from the sky down, in linear light).
@@ -5450,7 +5528,7 @@ later if the page starts without cirrus: when cirrus is first shown):
 
 | Texture | Unit | Size and format | Made by | Holds |
 |---|---|---|---|---|
-| `uMS` | 0 | 512 x 272, RGBA32F, or RGBA16F without float filtering | JS: `buildMultiScatter` (y 0 to 143, 40 wide), `makeSky` (y 144 to 271) | The air's tables in one texture (Direct3D 11 gives a program 16): multiple scattering, the sky's light on the clouds and its lean; then the depth to the top of the air (`depthToTop`) |
+| `uMS` | 0 | 512 x 344, RGBA32F, or RGBA16F without float filtering | JS: `buildMultiScatter` (y 0 to 215: 40 wide, and the aerosol's views from x 40 to 279, y 0 to 107), `makeSky` (y 216 to 343) | The air's tables in one texture (Direct3D 11 gives a program 16): multiple scattering, the sky's light on the clouds and the cirrus, its lean and shape, what the aerosol scatters of it by the view; then the depth to the top of the air (`depthToTop`) |
 | `uStars` | 1 | 1024 x 128, RGBA32F, nearest | JS, `buildStars` | Star catalogue |
 | `uNoise` | 2 | 128^3, RGBA8, mipmapped, repeating | `noise` shader | R: Perlin-Worley; G, B, A: Worley at 4, 8 and 16 cells per tile (G and B rounded at their points), each with half and a quarter of that size on it. The cirrus's fibres read G, B and A in a plane (see [Cirrus](#cirrus)) |
 | `uHeads` | 22 | 128^3, RGBA8, mipmapped, repeating (9.6 MB with its mipmaps) | `noise` shader, each slice with the noise's | The heads of heaps (see [Low clouds](#low-clouds)): R, G, B, A: round heads on jittered lattices of 4, 8, 16 and 32 cells per tile (each point kept 0.15 of a cell off the cell's sides; a ball of a radius of 0.4 to 0.64 of a cell, a little flatter than wide; the eight cells round the nearest corner hold every ball that reaches a place). The height of the ball's surface, 0.5 at its rim; where two meet the higher wins |

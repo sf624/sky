@@ -408,15 +408,16 @@ node tools/ref/validate.mjs                        # the checks of the solver it
 node tools/ref/run.mjs --sun -2 --out sun-2.json   # rays from 11 km: 4 azimuths from the sun, 20 elevations
 node tools/ref/table.mjs 100000                    # the page's table of multiple scattering against the mean light
 node tools/ref/shape.mjs 200000                    # the table's shape (second moments) against the reference's
+node tools/ref/haze.mjs 100000                     # what the aerosol scatters of the mean light towards a view, against the reference's
 ```
 
 | File | What it does |
 |---|---|
 | `air.mjs` | The page's model read from `index.html` (`loadPage`; `PAGE` is this repository's), the reference's own air from its constants (`makeAir`: the haze, ozone and the aerosol's absorption can be set), the optical depth to the top (`makeDepth`: a table for rays that go up, the rest by symmetry about the ray's lowest point), spectrum to the page's linear sRGB (`toRGB`). |
-| `mc.mjs` | The solver: `path` (one path, its light by order; the surface's light apart from the air's), `once` (the light scattered once along a ray, by quadrature: air, aerosol, ground, and the ray's transmittance), `sunT`. `screen` takes the sun's beam in a layer of clouds far off (an experiment of issue #40). |
+| `mc.mjs` | The solver: `path` (one path, its light by order; the surface's light apart from the air's; with `accBy`, the higher orders by the species that sends the light to the eye: the air, the boundary layer's aerosol, the higher aerosol), `once` (the light scattered once along a ray, by quadrature: air, aerosol, ground, and the ray's transmittance), `sunT`. `screen` takes the sun's beam in a layer of clouds far off (an experiment of issue #40). |
 | `validate.mjs` | `depth`: the depth table against a direct sum. `closure`: in air that absorbs nothing over a white ground, under a sky equally bright from all sides, every ray sees that brightness: the sun's light summed over all its directions plus the unscattered way out is 1 (it tests the tracking, the phase functions and their sampling, the ground and the sun's depths at every order). `once`: the first order by paths against the quadrature. `twice`: the second order against a direct triple sum, without aerosol. `zenith`: the zenith from sea level in cd/m2 beside measurements. |
 | `run.mjs` | Rays from an eye (`--alt`, `--sun`, `--az`, `--el`, `--n` paths a wavelength, `--haze`, `--albedo`, `--ground`): a JSON file with each ray's spectrum by order and its linear sRGB (`rgb`, and `rgbR`, `rgbM`, `rgbMore`, `rgbSurf`: scattered once by the air and by the aerosol, the higher orders, the surface's light). `--index` takes another build's `index.html`. |
-| `table.mjs`, `shape.mjs` | The page's table of multiple scattering against the reference's mean radiance at a point (every order), its lean, and its shape. |
+| `table.mjs`, `shape.mjs`, `haze.mjs` | The page's table of multiple scattering against the reference's mean radiance at a point (every order), its lean, its shape, and what the aerosol scatters of it towards a view. |
 
 The sun's elevation is at the eye's place, in parallel light without refraction, as the page's. To set the page beside it, show the page's linear light: in a copy of `index.html`, replace the lines of `fs` from `col *= uExposure;` to the display encoding by `col = min(col * uExposure, 1.0);`, set `uExposure` to a fixed power of two, switch the glare off (`GLARE`) and the sea where the air alone is wanted (`addSea`), and undo the power 2.2 of the stills (`drive`, `cloud=0&cirrus=0&speed=0`). Two stills four stops apart hold a ray's light within 3 %. A pixel's ray: the camera's field is 62 degrees high.
 

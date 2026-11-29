@@ -2,27 +2,12 @@
 // view (hazeData, over the mean light) against the reference's: the mean of its radiance over directions drawn from
 // the aerosol's phase function about the view (the boundary layer's below 2 km, the higher aerosol's above), over
 // its mean radiance; at the table's four wavelengths. Views: azimuth from the sun's side and elevation, degrees.
-import { loadPage, makeAir } from './air.mjs';
+import { loadPage, makeAir, hazeShare } from './air.mjs';
 import { makeSolver, rng, NORD } from './mc.mjs';
 const P = loadPage(process.argv[5]), N = +(process.argv[2] ?? 100000);
 for (const _ of P.buildDepths()); for (const _ of P.buildMultiScatter(1));
 const air = makeAir(P), S = makeSolver(air, { ground: 'lambert', albedo: P.ALBEDO });
 const VIEWS = [[0, 0], [0, -10], [0, 15], [45, 0], [90, 0], [135, 0], [180, 0], [180, -10], [180, 15]];
-// The table read as the shader reads it (msHaze): between its columns and rows, and between its views.
-const table = (h, mus, ch, cv) => {
-  const x = Math.min(1, Math.max(0, (mus - P.MS_MU_MIN) / (1 - P.MS_MU_MIN))) * (P.NMU - 1), y = Math.sqrt(h / (P.RT - P.RG)) * (P.NH - 1);
-  const i0 = Math.min(Math.floor(x), P.NMU - 2), j0 = Math.min(Math.floor(y), P.NH - 2), fx = x - i0, fy = y - j0;
-  const fa = Math.sqrt(Math.min(1, Math.max(0, 0.5 - 0.5 * ch / Math.sqrt(Math.max(1 - cv * cv, 1e-6))))) * (P.HZ_NA - 1);
-  const fe = (Math.sign(cv) * Math.sqrt(Math.abs(cv)) + 1) * 0.5 * (P.HZ_NE - 1);
-  const a0 = Math.min(Math.floor(fa), P.HZ_NA - 2), e0 = Math.min(Math.floor(fe), P.HZ_NE - 2), wa = fa - a0, we = fe - e0;
-  return [0, 1, 2, 3].map(c => {
-    let v = 0;
-    for (const [a, e, wv] of [[a0, e0, (1 - wa) * (1 - we)], [a0 + 1, e0, wa * (1 - we)], [a0, e0 + 1, (1 - wa) * we], [a0 + 1, e0 + 1, wa * we]])
-      v += wv * ((P.hazeData[P.hazeIndex(a, e, j0, i0, c)] * (1 - fx) + P.hazeData[P.hazeIndex(a, e, j0, i0 + 1, c)] * fx) * (1 - fy)
-        + (P.hazeData[P.hazeIndex(a, e, j0 + 1, i0, c)] * (1 - fx) + P.hazeData[P.hazeIndex(a, e, j0 + 1, i0 + 1, c)] * fx) * fy);
-    return v;
-  });
-};
 // A cosine drawn from Cornette and Shanks' phase function of parameter g.
 const draw = (g, rand) => { let mu; do { const q = (1 - g * g) / (1 - g + 2 * g * rand()); mu = (1 + g * g - q * q) / (2 * g); } while (rand() * 2 > 1 + mu * mu); return mu; };
 const f = v => v.map(x => x.toFixed(2).padStart(5)).join(' ');
@@ -61,7 +46,7 @@ for (const h of (process.argv[3] ?? '0.05,1,11').split(',').map(Number)) for (co
       }
       ref[c] = s1 / N / mean[c]; se[c] = Math.sqrt(Math.max(0, s2 / N - (s1 / N) ** 2) / N) / mean[c];
     });
-    const tb = table(h, Math.sin(e), v[0], v[1]);
+    const tb = hazeShare(P, h, Math.sin(e), v[0], v[1]);
     console.log(`${String(h).padStart(5)} ${String(sun).padStart(4)}  ${String(az).padStart(3)} ${String(el).padStart(3)} | ${f(ref)}  ${Math.max(...se).toFixed(2)} | ${f(tb)} | ${f(tb.map((x, c) => x / ref[c]))}`);
   }
 }
