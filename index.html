@@ -4572,12 +4572,16 @@ void clouds(vec3 o, vec3 d, float ta, float tb, float jitter,
           // pixels: 6 specks. (From 30 m on, the heaps' grain stayed, and
           // the flight from cruise differed from the still there by 0.82
           // levels, against 0.71 on main: over the limit of 0.81.)
-          if (wBox > 0.0) {
-            Box /= wBox;
-            A.yw = Box.xy;
-            B.x = Box.z;
-            B.y = mix(B.y, Box.w, smoothstep(0.015, 0.03, 0.8 * pix * tE));
-          }
+          // (The box's weight on the tent's scale, a quarter a texel: below
+          // MAP_HELD the values read above make up the rest, as the last map
+          // does for the tent. Taken from the box wherever any of it met,
+          // however little, one texel that barely matched decided them, and
+          // they switched where none did.)
+          float wb = 0.25 * wBox;
+          Box = (0.25 * Box + max(MAP_HELD - wb, 0.0) * vec4(A.y, A.w, B.x, B.y)) / max(wb, MAP_HELD);
+          A.yw = Box.xy;
+          B.x = Box.z;
+          B.y = mix(B.y, Box.w, smoothstep(0.015, 0.03, 0.8 * pix * tE));
           // In motion (uMapSoft) and while fewer than four layers may be
           // read (after the view jumped), all come by degrees from the last
           // map round this pixel, read bilinearly. The frames then
