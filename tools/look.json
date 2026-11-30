@@ -4190,16 +4190,81 @@
       0.96,
       0.96
      ],
-     "max": 0.5
+     "max": 0.25
     }
    ],
-   "bad": "a929a6b",
-   "fixed": "5ed830e",
-   "note": "A deck (cloud 0.9) straight down from 400 km: a tile is some 384 px. The largest correlation of the picture with itself one tile on: 0.61 at a929a6b, 0.40 with the weather at large (bigCloud). Weather that does not repeat gives some 0.2: in the decks the grid can still be found."
+   "bad": "2290cf8",
+   "fixed": "c843b65",
+   "note": "A deck (cloud 0.9) straight down from 400 km: a tile is some 384 px. The largest correlation of the picture with itself one tile on: 0.61 at a929a6b, 0.40 with the weather at large (bigCloud, 2290cf8; the grid could still be found in the decks), 0.08 with the map turned and shifted from cell to cell (mapCells). Weather that does not repeat gives some 0.2."
+  },
+  {
+   "name": "orbit-weather-no-grid-half-400km",
+   "q": "alt=400&cloud=0.5&pitch=-90&time=12.5&yaw=60",
+   "reported": "2026-11-30",
+   "wrong": "new heights (#39): from 400 km at half cover the weather map of 256 km showed as a grid of like tiles",
+   "measures": [
+    {
+     "measure": "tileRepeat",
+     "region": [
+      0.02,
+      0.02,
+      0.96,
+      0.96
+     ],
+     "max": 0.25
+    }
+   ],
+   "bad": "2290cf8",
+   "fixed": "c843b65",
+   "note": "Half cover (cloud 0.5) straight down from 400 km. The largest correlation of the picture with itself one tile on: 0.40 at 2290cf8, 0.20 with the map turned and shifted from cell to cell (mapCells)."
+  },
+  {
+   "name": "orbit-deck-white-400km",
+   "q": "alt=400&cloud=0.9&pitch=-45&time=12.5&yaw=60",
+   "reported": "2026-11-30",
+   "wrong": "new heights (#39): from 400 km a deck was a grey, see-through, grainy sheet with a salt of dark holes, where photographs from the station show smooth white sheets",
+   "measures": [
+    {
+     "measure": "lumaPct",
+     "p": 50,
+     "region": [
+      0.35,
+      0.5,
+      0.3,
+      0.3
+     ],
+     "min": 180
+    }
+   ],
+   "bad": "2290cf8",
+   "fixed": "4ed82e4",
+   "note": "A deck (cloud 0.9) 45 degrees down from 400 km, the middle of the picture. Its median luma: 115 at 2290cf8 (a thinner cloud there, and the steps), 159 with the cloud whole and the old steps, 194 with steps of at most 0.4 km of height (upStep)."
+  },
+  {
+   "name": "orbit-airglow-no-dark-line-400km",
+   "q": "alt=400&time=0&moon=0&date=80&lat=0&pitch=-21&yaw=0&cloud=0.9",
+   "reported": "2026-11-30",
+   "wrong": "new heights (#39): from 400 km at night over a deck, a dark line under the airglow's line along the limb: the near airglow was lost where the clouds hid the rays to space",
+   "measures": [
+    {
+     "measure": "lineDip",
+     "region": [
+      0.47,
+      0.455,
+      0.06,
+      0.06
+     ],
+     "cols": 2,
+     "max": 0.1
+    }
+   ],
+   "bad": "2290cf8",
+   "fixed": "518f785",
+   "note": "The limb at night from 400 km over a deck (cloud 0.9), the top of its curve. The dip of a thin dark line under the airglow's: 0.26 at 2290cf8, 0.0003 with glowNear added after the rays' branches."
   },
   {
    "name": "orbit-weather-at-large-400km",
-   "q": "alt=400&cloud=0.9&pitch=-45&time=12.5&yaw=60",
+   "q": "alt=400&cloud=0.9&pitch=-45&time=12.5&yaw=60&at=3000,1000",
    "reported": "2026-11-30",
    "wrong": "new heights (#39): from 400 km the clouds were an even speckle to the limb, the same cover everywhere: no clear regions, decks with edges or bands of hundreds of km",
    "measures": [
@@ -4207,26 +4272,26 @@
      "measure": "cover",
      "region": [
       0.05,
+      0.55,
       0.3,
-      0.3,
-      0.25
+      0.3
      ],
-     "min": 0.45
+     "min": 0.5
     },
     {
      "measure": "cover",
      "region": [
-      0.7,
-      0.2,
-      0.28,
-      0.25
+      0.6,
+      0.55,
+      0.35,
+      0.3
      ],
-     "max": 0.4
+     "max": 0.3
     }
    ],
    "bad": "a929a6b",
-   "fixed": "5ed830e",
-   "note": "A deck (cloud 0.9) 45 degrees down: on the left a deck, on the right a clear region of the weather at large. Their cloud covers: 0.69 and 0.67 at a929a6b, 0.63 and 0.20 with the weather at large."
+   "fixed": "c843b65",
+   "note": "A deck (cloud 0.9) 45 degrees down, 3000 km from the start (the weather at large is whole within 1250 km of it, at every height): on the left a deck, on the right a clear region. Their cloud covers: 0.78 and 0.01 with the weather at large by place and the map turned by cell; at a929a6b the cover is the same everywhere (0.69 and 0.67 at the start). (At the start, as before step 5, the right was a clear region only from orbit.)"
   },
   {
    "name": "orbit-glint-no-blocks-400km",

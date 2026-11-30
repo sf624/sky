@@ -198,14 +198,15 @@ export const CHECKS = {
   },
 
   // No seam where the way flown wraps at 256 km. Pictures are compared tile by tile (8 x 8), so that a seam in
-  // one part of the picture is not lost in the mean of the whole: two stills 2.8 m apart across the wrap differ
+  // one part of the picture is not lost in the mean of the whole: two stills 2.8 m apart across the wrap (at 255.999
+  // and 256.001 km: the same place on the weather at large, which does not wrap there, and the way flown wrapped) differ
   // no more than two stills 2.8 m apart elsewhere, and a flight across the wrap matches stills along it no worse
   // than a flight elsewhere.
   async wrap(ctx) {
     const v = 'date=172&time=14&cloud=0.6&yaw=40&pitch=-14&heading=0';
     const f = (n) => path.join(ctx.dir, n + '.png');
     const pages = [];
-    for (const [n, x, z] of [['s1', 255.999, 255.999], ['s2', 0.001, 0.001], ['c1', 100.999, 100.999], ['c2', 101.001, 101.001]]) {
+    for (const [n, x, z] of [['s1', 255.999, 255.999], ['s2', 256.001, 256.001], ['c1', 100.999, 100.999], ['c2', 101.001, 101.001]]) {
       pages.push(await stillAt(ctx, ctx.page, `${v}&at=${x},${z}`, f(n)));
     }
     const across = diffPng(f('s1'), f('s2')), control = diffPng(f('c1'), f('c2'));
