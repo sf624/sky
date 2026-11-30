@@ -185,7 +185,7 @@
       1,
       0.52
      ],
-     "min": 0.024
+     "min": 0.022
     }
    ],
    "bad": "408ae3e",
@@ -193,11 +193,17 @@
     "408ae3e": {
      "texture": 0.019
     },
+    "a1406c6": {
+     "texture": 0.0194
+    },
+    "the domes on a1406c6 (#193)": {
+     "texture": 0.0259
+    },
     "domes as half-spheres (#167 round 4)": {
      "texture": 0.035
     }
    },
-   "note": "Limit about 0.9 of the domes (0.026); main before them 0.019."
+   "note": "Limit about midway between main (0.0194) and the domes (0.0259): five stills of each at 1280 x 720 gave the same value to 5 digits (at 1920 x 1080 main 0.0212, the domes 0.0382). The measure is the contrast of detail 5 to 50 px across: streaks would pass too, so the deck views are still looked at."
   },
   {
    "name": "deck-no-pancake-3km-sun20",
@@ -220,11 +226,14 @@
     "408ae3e": {
      "flatPlate": 0.515
     },
+    "a1406c6": {
+     "flatPlate": 0.177
+    },
     "domes as half-spheres (#167 round 4)": {
      "flatPlate": 0.42
     }
    },
-   "note": "The domes as paraboloids give 0.249. The measure also counts main's smooth sheet before the domes as flat (0.515): the entry guards the domes' crowns, not main."
+   "note": "The domes as paraboloids give 0.244 on 408ae3e and 0.079 on a1406c6 (#193). The measure also counts main's smooth sheet before the domes as flat (0.515 on 408ae3e, 0.177 on a1406c6): the entry guards the domes' crowns, not main."
   },
   {
    "name": "night-full-moon-8.9km",
