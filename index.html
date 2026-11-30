@@ -2966,12 +2966,11 @@ const vec2 CI_LEAD = vec2(260.0, -170.0), CI_EDGE = vec2(0.5, 0.85), MID_LEAD = 
 // near it). mapCells: false there; else the cell (c, by index), its neighbours' sides (n, 1 or -1 on each axis) and
 // their weights (w, 0 to 0.5 on each axis): the cell takes (1 - w.x)(1 - w.y), the neighbour along x w.x (1 - w.y),
 // and so on.
-const vec3 SHIFT = vec3(BIG_KM / 26.0, 20.0, 24.0);
+const vec3 SHIFT = vec3(BIG_KM / 26.0, 12.0, 24.0);
 const float SHIFT_FREE = 110.0;
 vec2 bend(vec2 a) {
   vec2 k = a * (6.2831853 / BIG_KM);
-  return vec2(sin(7.0 * k.y + 3.0 * k.x + 1.3 * sin(11.0 * k.x)) + 0.4 * sin(23.0 * k.y - 5.0 * k.x),
-              sin(9.0 * k.x - 4.0 * k.y + 1.1 * sin(13.0 * k.y)) + 0.4 * sin(19.0 * k.x + 6.0 * k.y)) / 1.4;
+  return vec2(sin(7.0 * k.y + 3.0 * k.x + 1.3 * sin(11.0 * k.x)), sin(9.0 * k.x - 4.0 * k.y + 1.1 * sin(13.0 * k.y)));
 }
 // The place read in the weather map for the place x there (x: on the map, p.xz + uDrift; a: on the weather at
 // large, bigPlace) in the cell c: x itself in the cell of the place 0,0; else a turned about the cell's middle and
@@ -2981,22 +2980,35 @@ vec2 cellPlace(vec2 x, vec2 a, vec2 c) {
   vec2 m = mod(c, 26.0);
   if (m.x + m.y == 0.0) return x;
   uint h = ihash(uint(m.x) + 32u * uint(m.y) + 0x2545f491u);
-  float t = 6.2831853 * float(h & 1023u) / 1024.0;
-  vec2 o = vec2((h >> 10u) & 255u, (h >> 18u) & 255u);
+  // (The turn as a unit vector from the hash: no cosine and sine at each read.)
+  vec2 e = normalize(vec2(h & 255u, (h >> 8u) & 255u) - 127.5), o = vec2((h >> 16u) & 255u, h >> 24u);
   vec2 d = a - c * SHIFT.x;
-  return o + vec2(cos(t) * d.x - sin(t) * d.y, sin(t) * d.x + cos(t) * d.y);
+  return o + vec2(e.x * d.x - e.y * d.y, e.y * d.x + e.x * d.y);
 }
+// (The last place found inside a cell, clear of its borders' blend: within cellsR km of it the place is in the same
+// cell and clear too, so the next reads of the march and of the maps take it as it is. The bend moves a cell's
+// borders by at most 0.38 km for a km of the place, so cellsR is the room to the blend over 1.5.)
+vec2 cellsA = vec2(1e9), cellsC;
+float cellsR = -1.0;
 bool mapCells(vec2 xe, out vec2 a, out vec2 c, out vec2 n, out vec2 w) {
   a = bigPlace(xe);
   c = vec2(0.0);
   n = vec2(1.0);
   w = vec2(0.0);
   if (dot(a, a) < SHIFT_FREE * SHIFT_FREE) return false;
+  vec2 to = a - cellsA;
+  if (dot(to, to) < cellsR * cellsR) {
+    c = cellsC;
+    return true;
+  }
   vec2 u = (a + SHIFT.z * bend(a)) / SHIFT.x, f;
   c = floor(u + 0.5);
   f = u - c;
   n = vec2(f.x < 0.0 ? -1.0 : 1.0, f.y < 0.0 ? -1.0 : 1.0);
   w = 0.5 - 0.5 * smoothstep(0.0, SHIFT.y / SHIFT.x, 0.5 - abs(f));
+  cellsA = a;
+  cellsC = c;
+  cellsR = ((0.5 - max(abs(f.x), abs(f.y))) * SHIFT.x - SHIFT.y) / 1.5;
   return true;
 }
 // Of the four cells of mapCells, the k-th's place on the cell grid and its weight.
@@ -3125,16 +3137,21 @@ float cloudShape(vec3 p, float lod, bool fine, out float y, out vec4 q, out floa
   if (uBigOn.x > 0.0) cloud *= bigCloud(p.xz);
   // The record, read at the cell's place in the map, and across a border blended with the neighbours' (mapCells).
   // The towers stand at the cell's own place (xt: cut along the border's middle, as no blend of two models is one).
-  vec2 sa, sc, sn, sw;
-  if (uBigOn.y <= 0.0 || !mapCells(p.xz, sa, sc, sn, sw)) sc = vec2(0.0), sn = vec2(1.0), sw = vec2(0.0);
-  vec2 xt = cellPlace(x, sa, sc);
-  Layer a;
-  a.level = 0.0; a.depth = 0.0; a.amount = 0.0; a.form = 0.0; a.tower = 0.0; a.fair = 0.0; a.gather = 0.0; a.lane = 0.0;
-  a.core = 0.0; a.far = vec4(0.0); a.cloud = cloud;
-  for (int k = 0; k < 4; k++) {
-    float wk;
-    vec2 ck = cellAt(k, sc, sn, sw, wk);
-    if (wk > 0.0) layerAdd(a, cloudLayer(k == 0 ? xt : cellPlace(x, sa, ck), lod, cloud), wk);
+  // (The cell's own record by itself, and the neighbours' only across a border: all in one loop, the frame at 11 km
+  // took a fifth longer.)
+  vec2 sa, sc, sn, sw, xt = x;
+  bool cells = uBigOn.y > 0.0 && mapCells(p.xz, sa, sc, sn, sw);
+  if (cells) xt = cellPlace(x, sa, sc);
+  Layer a = cloudLayer(xt, lod, cloud);
+  if (cells && sw.x + sw.y > 0.0) {
+    float w0 = (1.0 - sw.x) * (1.0 - sw.y);
+    a.level *= w0; a.depth *= w0; a.amount *= w0; a.form *= w0; a.tower *= w0; a.fair *= w0; a.gather *= w0; a.lane *= w0;
+    a.core *= w0; a.far *= w0;
+    for (int k = 1; k < 4; k++) {
+      float wk;
+      vec2 ck = cellAt(k, sc, sn, sw, wk);
+      if (wk > 0.0) layerAdd(a, cloudLayer(cellPlace(x, sa, ck), lod, cloud), wk);
+    }
   }
 #endif
   overBase = h - a.level;
