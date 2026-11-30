@@ -1990,9 +1990,10 @@ uniform float uSteps;
 // light on the clouds (SKY_LIGHT).
 uniform float uStage;
 // The first stage's last four maps, the layers of uLightMap: layer l's rays
-// went through one of the four frame pixels of each 2 by 2, mapShift(l), so
-// that together the four sample every pixel. uMapNew: the layer drawn last
-// (by this frame's first stage). For each layer, the camera it was drawn
+// went through one of the four frame pixels of each 2 by 2, uMapShift[l] (0
+// or 1 across and up), so that together the four sample every pixel.
+// uMapNew: the layer drawn last (by this frame's first stage), and its
+// shift (uMapNewShift). For each layer, the camera it was drawn
 // with (uMapCam), how far the eye has moved since, km (uMapWay.xyz; w: 1
 // where it may be read, 0 where it is from before the view or the light
 // changed), and the frame's size and tan(vertical fov / 2) then (uMapView).
@@ -2007,11 +2008,13 @@ uniform int uMapNew;
 uniform mat3 uMapCam[4];
 uniform vec4 uMapWay[4];
 uniform vec3 uMapView[4];
+uniform vec2 uMapShift[4];
+// (The shift of the layer drawn last as a uniform of its own: worked out in
+// the shader from uMapNew, the frame of the overcast view took 10 % more
+// on Direct3D 11.)
+uniform vec2 uMapNewShift;
 // Where in their pixels the rays of the layer drawn cross them (-0.5 to 0.5).
 uniform vec2 uMapJitter;
-vec2 mapShift(int l) {
-  return vec2(float((l ^ (l >> 1)) & 1), float((l >> 1) & 1));
-}
 // The bits of v as a half float, rounded towards zero, as the GPU rounds
 // into a target of half floats (the first stage's two targets of round 20;
 // packHalf2x16 rounds to the nearest, and the picture came out some levels
@@ -4174,7 +4177,7 @@ void clouds(vec3 o, vec3 d, float ta, float tb, float jitter,
   // of them miss is under 2 pixels wide.
   if (uStage > 0.5) {
     // (The light map drawn: its texture may be larger, see `full` in the JS.)
-    ivec2 c = ivec2(floor((gl_FragCoord.xy + 0.5 - mapShift(uMapNew)) * 0.5)), last = ivec2(ceil(uRes / (2.0 * Q_PASS))) - 1;
+    ivec2 c = ivec2(floor((gl_FragCoord.xy + 0.5 - uMapNewShift) * 0.5)), last = ivec2(ceil(uRes / (2.0 * Q_PASS))) - 1;
     float near = 1e9, hit = -1.0, missed = 1e9;
     for (int k = 0; k < 9; k++) {
       float a = unpackHalf2x16(texelFetch(uLightMap, ivec3(clamp(c + ivec2(k % 3, k / 3) - 1, ivec2(0), last), uMapNew), 0).x).x;
@@ -4452,7 +4455,7 @@ void clouds(vec3 o, vec3 d, float ta, float tb, float jitter,
           vec3 view = uMapView[l], q = xIn + vec3(way.x, way.y - dot(2.0 * xIn.xz + way.xz, way.xz) / (2.0 * (RG + uAlt + xIn.y)), way.z);
           float far = length(q);
           q = q * uMapCam[l];
-          vec2 s = mapShift(l), at = 0.5 * (q.xy / (max(q.z, 1e-6) * view.z) * view.y + view.xy) / Q_PASS - uJitter;
+          vec2 s = uMapShift[l], at = 0.5 * (q.xy / (max(q.z, 1e-6) * view.z) * view.y + view.xy) / Q_PASS - uJitter;
           ivec2 ij = ivec2(floor((at - s + 0.5) * 0.5));
           vec2 tent = max(1.0 - abs(at - 2.0 * vec2(ij) - s - 0.5), 0.0);
           if (way.w > 0.5 && q.z > 0.0 && ij == clamp(ij, ivec2(0), ivec2(ceil(view.xy / (2.0 * Q_PASS))) - 1)) {
@@ -4467,7 +4470,7 @@ void clouds(vec3 o, vec3 d, float ta, float tb, float jitter,
         if (ws < MAP_HELD) {
           // The last map round this pixel, by bilinear weights, where its
           // texels met this cloud at the same distance.
-          vec2 hp = (gl_FragCoord.xy - 0.5 - mapShift(uMapNew)) * 0.5, fr = fract(hp);
+          vec2 hp = (gl_FragCoord.xy - 0.5 - uMapNewShift) * 0.5, fr = fract(hp);
           ivec2 i0 = ivec2(floor(hp)), top = ivec2(ceil(uRes / (2.0 * Q_PASS))) - 1;
           vec4 An = vec4(0.0), Bn = vec4(0.0);
           float wn = 0.0;
@@ -7139,7 +7142,7 @@ void main() {
   vec3 o, d;
   float tmax;
   bool ground;
-  viewRay((uStage == 0.0 ? 2.0 : 1.0) * Q_PASS, Q_PASS, uStage == 0.0 ? uMapJitter + mapShift(uMapNew) - 0.5 : uJitter, o, d, tmax, ground);
+  viewRay((uStage == 0.0 ? 2.0 : 1.0) * Q_PASS, Q_PASS, uStage == 0.0 ? uMapJitter + uMapNewShift - 0.5 : uJitter, o, d, tmax, ground);
   float Tc = 1.0, tBar = -1.0, sOne = 0.0, sMany = 0.0, sAmb = 0.0, sLean = 0.0;
   vec4 mapA = vec4(-1.0), mapB = vec4(0.0);
   vec2 top = raySphere(o, d, RG + CT), base = raySphere(o, d, RG + CB);
@@ -13243,14 +13246,16 @@ const SkySound = (() => {
     // The uniforms of the four maps (see uMapCam in fs), for the view v.
     const lightMapUniforms = (m, v) => {
       const cams = new Float32Array(36), ways = new Float32Array(16), views = new Float32Array(12);
+      // (The pixel of each 2 by 2 whose ray each layer draws: all four in turn: see `layer` in drawFrame.)
+      const shift = l => [(l ^ l >> 1) & 1, l >> 1 & 1];
       m.drawn.forEach((d, l) => {
         if (!d) return;
         cams.set(d.cam, 9 * l);
         ways.set([wrapped(state.drift[0] - d.drift[0]), v.alt - d.alt, wrapped(state.drift[1] - d.drift[1]), 1], 4 * l);
         views.set([d.w, d.h, d.tan], 3 * l);
       });
-      return [['uniform1i', 'uMapNew', m.newest], ['uniformMatrix3fv', 'uMapCam', false, cams], ['uniform4fv', 'uMapWay', ways],
-        ['uniform3fv', 'uMapView', views]];
+      return [['uniform1i', 'uMapNew', m.newest], ['uniform2fv', 'uMapNewShift', shift(m.newest)], ['uniformMatrix3fv', 'uMapCam', false, cams],
+        ['uniform4fv', 'uMapWay', ways], ['uniform3fv', 'uMapView', views], ['uniform2fv', 'uMapShift', [0, 1, 2, 3].flatMap(shift)]];
     };
     let light = null;
     // The new frame, and two pictures that take turns: the one so far is
