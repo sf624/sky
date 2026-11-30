@@ -4197,7 +4197,11 @@ all dimmed and reddened by the air:
   edge-on, some 90 times as bright as straight up, a thin line under a
   black sky; and it lies over the planet too (1 to 2 times). The part of
   the layer before a ray's lowest point lies in front of the air and
-  keeps all its light; the rest takes the air's loss as below. Before, the
+  keeps all its light; the rest takes the air's loss as below. That near
+  part (`glowNear`) is added after the rest, whatever lies behind it:
+  added with the light from space, it was lost where a deck along the limb
+  hid that, a darker line under the airglow's and a step at each cloud's
+  edge. It is worked out only from 40 km up and off the ground. Before, the
   airglow was added to every ray to space at every height: from orbit the
   sky over the limb glowed grey and there was no line. Its colour is the
   page's airglow colour at every height (`uWL` to the power -3);
