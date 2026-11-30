@@ -4193,9 +4193,9 @@
      "max": 0.25
     }
    ],
-   "bad": "3d95ee1",
-   "fixed": "cfeab3a",
-   "note": "A deck (cloud 0.9) straight down from 400 km: a tile is some 384 px. The largest correlation of the picture with itself one tile on: 0.61 at 5472698, 0.40 with the weather at large (bigCloud, 3d95ee1; the grid could still be found in the decks), 0.08 with the map turned and shifted from cell to cell (mapCells). Weather that does not repeat gives some 0.2."
+   "bad": "0f42034",
+   "fixed": "7386935",
+   "note": "A deck (cloud 0.9) straight down from 400 km: a tile is some 384 px. The largest correlation of the picture with itself one tile on: 0.61 at 5472698, 0.40 with the weather at large (bigCloud, 0f42034; the grid could still be found in the decks), 0.08 with the map turned and shifted from cell to cell (mapCells). Weather that does not repeat gives some 0.2."
   },
   {
    "name": "orbit-weather-no-grid-half-400km",
@@ -4214,9 +4214,9 @@
      "max": 0.25
     }
    ],
-   "bad": "3d95ee1",
-   "fixed": "cfeab3a",
-   "note": "Half cover (cloud 0.5) straight down from 400 km. The largest correlation of the picture with itself one tile on: 0.40 at 3d95ee1, 0.20 with the map turned and shifted from cell to cell (mapCells)."
+   "bad": "0f42034",
+   "fixed": "7386935",
+   "note": "Half cover (cloud 0.5) straight down from 400 km. The largest correlation of the picture with itself one tile on: 0.40 at 0f42034, 0.20 with the map turned and shifted from cell to cell (mapCells)."
   },
   {
    "name": "orbit-weather-at-large-400km",
@@ -4246,7 +4246,7 @@
     }
    ],
    "bad": "5472698",
-   "fixed": "cfeab3a",
+   "fixed": "7386935",
    "note": "A deck (cloud 0.9) 45 degrees down, 3000 km from the start (the weather at large is whole within 1250 km of it, at every height): on the left a deck, on the right a clear region. Their cloud covers: 0.78 and 0.01 with the weather at large by place and the map turned by cell; at 5472698 the cover is the same everywhere (0.69 and 0.67 at the start). (At the start, as before step 5, the right was a clear region only from orbit.)"
   },
   {
