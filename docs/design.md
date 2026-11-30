@@ -1593,7 +1593,7 @@ the joins between its kinds drew flat-topped blocks, walls and rims.)
   and shifted, both from the cell's hash. The tiles' noise is read at the
   place itself, so the clouds' own shapes do not turn, nor the wind's
   lean. Across a border the records of the two cells (four at a corner)
-  are blended over `SHIFT.y` = 20 km on each side, and the borders bend by
+  are blended over `SHIFT.y` = 12 km on each side, and the borders bend by
   up to `SHIFT.z` = 24 km (`bend`, sines of whole numbers of turns over
   the torus), so that no straight line shows. The cell of the place 0,0
   reads the map at the place itself, and nothing is turned within
