@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <!-- The Pages workflow replaces "dev" with the commit (and the pull request) it publishes: shown by ?debug=1. -->
-<meta name="build" content="b74febb main">
+<meta name="build" content="9cc40de main">
 <title>Sky — レイリー散乱の空</title>
 <style>
   :root {
@@ -2074,7 +2074,9 @@ const int DEPTH_MU = 512, DEPTH_R = 128;
 const vec2 AIR_TABLES = vec2(DEPTH_MU, MS_GROUPS * NH + DEPTH_R);
 const float H_TOP = 1132.2544;  // distance from the ground to the top, along the horizon: sqrt(RT^2 - RG^2)
 
-// Optical depth (per species) from p to the top of the atmosphere.
+// Optical depth (per species) from p, inside the air, to its top. (From
+// the eye above the air, the sun's depth is read from where its ray enters
+// the air: see the sun's glare.)
 vec3 depthToTop(vec3 p, vec3 d) {
   float r = length(p);
   float rho = sqrt(max((r - RG) * (r + RG), 0.0));
@@ -2338,6 +2340,11 @@ void addSharp(vec3 p, vec3 od, vec4 dens, float scM, float extM, vec3 dir, float
 }
 #endif
 
+// The distance along this pixel's view ray at which it enters the air
+// (airIn): 0 from an eye inside the air. The air is marched, and its table
+// read, from there.
+float tAir = 0.0;
+
 #if Q_AIR_LUT || defined(AIR_LUT)
 // ---------- The air's light as a table (Q_AIR_LUT) ----------
 // At the levels with a table, the scene marches the air of each pixel no
@@ -2470,8 +2477,10 @@ void airSlice(vec2 uv, float z, float f, bool once, vec2 sh, out vec4 La[3], out
 // km with: between the slices on either side, linearly in t (a little
 // nearer the march than mixed evenly in log t). (Each read of the table in
 // the scene is one airSlice: Direct3D 11 compiles every call apart, and
-// the scene took longer to compile.)
+// the scene took longer to compile.) The slices' distances count from where
+// the ray enters the air (tAir: 0 from an eye inside it).
 vec2 lutZ(float t) {
+  t -= tAir;
   float f = 1.0;
   if (t < LUT_T0) { f = max(t, 0.0) / LUT_T0; t = LUT_T0; }
   float q = clamp(log(t / LUT_T0) / log(LUT_T1 / LUT_T0), 0.0, 1.0) * (LUT_S - 1.0);
@@ -2563,6 +2572,14 @@ vec2 eyeSphere(vec3 o, vec3 d, float h) {
   float q = b < 0.0 ? sqrt(D) - b : -b - sqrt(D);   // the crossing farther from the eye
   if (q == 0.0) return vec2(0.0);
   return b < 0.0 ? vec2(c / q, q) : vec2(q, c / q);
+}
+// How far a view ray from the eye runs before it enters the air, up to
+// tmax: 0 from an eye inside the air, so that the same formula holds below
+// and above its top (at the top the entry comes to the eye); tmax for a
+// ray from above that misses the air.
+float airIn(vec3 o, vec3 d, float tmax) {
+  vec2 a = eyeSphere(o, d, RT - RG);
+  return a.y < 0.0 ? tmax : min(max(a.x, 0.0), tmax);
 }
 
 // An integer hash: Wellons' lowbias32, as in the noise shader.
@@ -6686,7 +6703,7 @@ void main() {
   vec2 uv = ((gl_FragCoord.xy + CI_JIT) * Q_CI_PASS * 2.0 - uRes) / uRes.y;
   vec3 d = normalize(uCam * vec3(uv * uTan, 1.0));
   vec3 o = vec3(0.0, RG + uAlt, 0.0);
-  float tmax = raySphere(o, d, RT).y;
+  float tmax = max(raySphere(o, d, RT).y, 0.0);
   vec2 tg = raySphere(o, d, RG);
   if (tg.x > 0.0 && tg.x < 1e8) tmax = tg.x;
   float Th, tHigh, lkA;
@@ -6810,10 +6827,14 @@ void main() {
   vec3 sunD = cos(rot) * uSun + sin(rot) * cross(ax, uSun) + (1.0 - cos(rot)) * dot(ax, uSun) * ax;
   vec3 moonD = cos(rot) * uMoon + sin(rot) * cross(ax, uMoon) + (1.0 - cos(rot)) * dot(ax, uMoon) * ax;
   vec3 o = vec3(0.0, RG + alt, 0.0), d = lutDir(uv, vec3(0.0, 1.0, 0.0), alt);
-  float tmax = raySphere(o, d, RT).y;
+  vec2 top = raySphere(o, d, RT);
+  float tmax = max(top.y, 0.0);
   vec2 tg = raySphere(o, d, RG);
   if (tg.x > 0.0 && tg.x < 1e8) tmax = tg.x;
-  if (uLutSlice < LUT_S - 0.5) tmax = min(tmax, LUT_T0 * pow(LUT_T1 / LUT_T0, uLutSlice / (LUT_S - 1.0)));
+  // From above the air, the ray is marched from where it enters it (t0; 0
+  // from inside), and the slices' distances count from there (see lutZ).
+  float t0 = min(max(top.x, 0.0), tmax);
+  if (uLutSlice < LUT_S - 0.5) tmax = min(tmax, t0 + LUT_T0 * pow(LUT_T1 / LUT_T0, uLutSlice / (LUT_S - 1.0)));
   float betaM = BETA_M * uHaze, extM = betaM * MIE_EXT;
   float under = mix(1.0, UNDER, smoothstep(0.4, 1.0, uCloud));
   vec3 phaseSun = phases(dot(d, sunD), true), phaseMoon = phases(dot(d, moonD), true);
@@ -6821,7 +6842,7 @@ void main() {
   vec3 od = vec3(0.0);
   vec4 L[3], Tv[3], S[3], M[3];   // S, M: the sharp lobe's light from the sun, the moon
   for (int k = 0; k < 3; k++) { L[k] = vec4(0.0); S[k] = vec4(0.0); M[k] = vec4(0.0); }
-  float sa = tmax, sb = tmax, prev = 0.0;
+  float sa = tmax, sb = tmax, prev = t0;
   // A long ray has more samples, up to 4 times the level's: with 20 from
   // the eye to the end of a ray that runs 1000 km to the top along the
   // horizon, the first steps were 2.5, 7.5 and 12.5 km long, where a
@@ -6830,12 +6851,17 @@ void main() {
   // darker than a slice's, and clouds at the horizon, whose air is read
   // from the slices, stood out pale against the haze beside them. The
   // first step is now some 0.4 km on every ray.
-  float more = clamp(sqrt(tmax / 150.0), 1.0, 4.0);
+  float more = clamp(sqrt((tmax - t0) / 150.0), 1.0, 4.0);
   int nv = int(ceil(float(LUT_NV) * more)), ns = int(ceil(float(LUT_NSHADE) * more)), nf = int(ceil(float(LUT_NFAR) * more));
   int n = nv, j = 0;
   if (uSunI > 0.0 && shadowSpan(o, d, tmax, sunD, sa, sb)) {
-    n = sb < tmax ? nv + ns + nf : nv + ns;
-    if (sa <= 0.0) j = nv;
+    // (A shadow wholly before the air is none.)
+    if (sb <= t0) { sa = tmax; sb = tmax; }
+    else {
+      sa = max(sa, t0);
+      n = sb < tmax ? nv + ns + nf : nv + ns;
+      if (sa <= t0) j = nv;
+    }
   }
   float gain = 1.0 / max(uLutScale, 1e-30);
   bool sunLight = dot(uLight, uSun) > 0.999;
@@ -6844,7 +6870,7 @@ void main() {
     float t1;
     if (j < nv) {
       float f = (float(j) + 1.0) / float(nv);
-      t1 = sa * f * f;
+      t1 = t0 + (sa - t0) * f * f;
     } else if (j < nv + ns) {
       float f = (float(j - nv) + 1.0) / float(ns);
       t1 = sa + (sb - sa) * f * f;
@@ -6940,7 +6966,8 @@ void viewRay(float scale, float spread, vec2 jitter, out vec3 o, out vec3 d, out
   vec2 uv = ((gl_FragCoord.xy * scale + jitter * spread) * 2.0 - uRes) / uRes.y;
   d = normalize(uCam * vec3(uv * uTan, 1.0));
   o = vec3(0.0, RG + uAlt, 0.0);
-  tmax = raySphere(o, d, RT).y;
+  // (0 for a ray from above the air that misses it.)
+  tmax = max(raySphere(o, d, RT).y, 0.0);
   vec2 tg = raySphere(o, d, RG);
   ground = tg.x > 0.0 && tg.x < 1e8;
   if (ground) tmax = tg.x;
@@ -7283,6 +7310,7 @@ void main() {
   float tmax;
   bool ground;
   viewRay(1.0, 1.0, uJitter, o, d, tmax, ground);
+  tAir = airIn(o, d, tmax);
 
   float betaM = BETA_M * uHaze;
   float extM = betaM * MIE_EXT;
@@ -7709,18 +7737,24 @@ void main() {
   // Without the planet's shadow on the ray, NV samples from the eye to the
   // end. With it, NV up to the shadow, NSHADE in it and NFAR beyond, each
   // run denser at its start; a run of no length is skipped.
+  // From above the air, from where the ray enters it (tAir).
   float sa = tmax, sb = tmax;
   int n = NV, j = 0;
+  prev = tAir;
   if (uSunI > 0.0 && shadowSpan(o, d, tmax, uSun, sa, sb)) {
-    n = sb < tmax ? NV + NSHADE + NFAR : NV + NSHADE;
-    if (sa <= 0.0) j = NV;
+    if (sb <= tAir) { sa = tmax; sb = tmax; }
+    else {
+      sa = max(sa, tAir);
+      n = sb < tmax ? NV + NSHADE + NFAR : NV + NSHADE;
+      if (sa <= tAir) j = NV;
+    }
   }
   for (int i = 0; i < LONG_N(NV + NSHADE + NFAR + 2); i++) {
     if (j >= n) break;
     float t1;
     if (j < NV) {
       float f = (float(j) + 1.0) / float(NV);
-      t1 = sa * f * f;
+      t1 = tAir + (sa - tAir) * f * f;
     } else if (j < NV + NSHADE) {
       float f = (float(j - NV) + 1.0) / float(NSHADE);
       t1 = sa + (sb - sa) * f * f;
@@ -7996,7 +8030,10 @@ void main() {
       float slant = (CI_HI - max(uAlt, CI_LO)) / (CI_HI - CI_LO) / max(dot(normalize(glarePc), uSun), 0.05);
       glare *= exp(-ciGlare * slant);
     }
-    vec3 ol = depthToTop(o, uSun);
+    // (From above the air, from where the sun's ray enters it, none if it
+    // misses it; from inside, from the eye.)
+    vec2 sunAir = eyeSphere(o, uSun, RT - RG);
+    vec3 ol = sunAir.y > 0.0 ? depthToTop(o + uSun * max(sunAir.x, 0.0), uSun) : vec3(0.0);
     for (int k = 0; k < 3; k++) {
       // Only the glare is new here: G already holds the sun's disc or its
       // glitter, and L has it.
@@ -9265,7 +9302,7 @@ const SkySound = (() => {
   // The altitude's range, km. The slider is even in km in steps of ALT_STEP
   // up to ALT_LINEAR, then even in log(h) in ALT_LOG_STEPS steps up to
   // ALT_MAX (see the altitude's control, below).
-  const ALT_MIN = 0.3, ALT_LINEAR = 13, ALT_MAX = 40, ALT_STEP = 0.02, ALT_LOG_STEPS = 400;
+  const ALT_MIN = 0.3, ALT_LINEAR = 13, ALT_MAX = 400, ALT_STEP = 0.02, ALT_LOG_STEPS = 600;
   const NOISE = 128, WEATHER = 1024;   // sizes of the cloud textures
   const TOWER = 64, TOWERS = 6;        // the towers' models: the side of one's box in texels, and how many (TW_N in fs)
   // The towers' models (towering cumulus), each a list of lobes for the noise shader (x, y, z, radius, of the box's
@@ -9571,6 +9608,16 @@ const SkySound = (() => {
   // when the planet hides the sun.
   function sunDepth(r, mu, out) {
     if (mu < 0 && r * r * (1 - mu * mu) < RG * RG) return false;
+    // From above the air (the eye in orbit), the depth from where the ray
+    // enters it (tIn: 0 inside, the same formula), none if it misses.
+    const b0 = r * mu, top = b0 * b0 - r * r + RT * RT;
+    if (top <= 0 || Math.sqrt(top) <= b0) { out[0] = out[1] = out[2] = 0; return true; }
+    const tIn = Math.max(0, -b0 - Math.sqrt(top));
+    if (tIn > 0) {
+      const r1 = Math.sqrt(r * r + tIn * (2 * b0 + tIn));
+      mu = (b0 + tIn) / r1;
+      r = r1;
+    }
     const rho = Math.sqrt(Math.max(0, r * r - RG * RG)), lo = RT - r, b = r * mu;
     const t = Math.sqrt(Math.max(0, b * b + H_TOP * H_TOP - rho * rho)) - b;
     const x = Math.min(1, Math.max(0, (t - lo) / (rho + H_TOP - lo))) * (DEPTH_MU - 1);
@@ -10184,6 +10231,9 @@ const SkySound = (() => {
   // YEAR, the date slider's): the sun and the sidereal time come from the
   // moment (sunAndSidereal), and state.lon places the observer; the moon is
   // the moon of the moment, and state.moonAge is set from it.
+  // How far the horizon of an eye at height alt (km) lies under the level,
+  // in degrees: 0 on the ground, 3.4 at 11 km, 10.1 at 100, 19.8 at 400.
+  const horizonDip = alt => Math.acos(RG / (RG + Math.max(alt, 0))) / RAD;
   function celestial() {
     const lat = state.lat * RAD;
     let lon, H, siderealTime, sunRA, sunDec;
@@ -10199,11 +10249,24 @@ const SkySound = (() => {
     }
     state.sun = onSky(sunDec, H, lat);
     state.elev = Math.asin(state.sun[1]) / RAD;
-    // A light below the horizon still lights the air above until it is
-    // some 18 degrees down. Its light fades out between 18 and 21 degrees
-    // down, where it no longer matters (no more than the airglow), rather
-    // than stopping at once: no step shows. The same for the sun and the moon.
-    const lit = e => { const f = Math.min(1, Math.max(0, (e + 21) / 3)); return f * f * (3 - 2 * f); };
+    // A light below the horizon still lights air in view: seen from the
+    // ground, until it is some 18 degrees down. From a height, all in view
+    // (the ground and the air up to its top) lies up to horizonDip(alt)
+    // further round the planet towards the light, and there the light
+    // stands that much higher: air at height z beyond the limb, at
+    // horizonDip(alt) + horizonDip(z) from under the eye, is lit while
+    // e + horizonDip(alt) > -2 horizonDip(z), the ground's rule for e at
+    // every z. So the light's height is counted from the eye's horizon,
+    // e + horizonDip(alt): on the ground the light's own height, from
+    // 400 km 19.8 degrees more (with the sun 21 degrees down there, the
+    // limb towards it is in daylight). It fades out between 18 and 21
+    // degrees under that horizon, where nothing in view is lit by more
+    // than the airglow, rather than stopping at once: no step shows. The
+    // fade only saves work (the shader skips the light's march where
+    // uSunI is 0), where its light cannot be seen. The same for the sun
+    // and the moon. (state.alt moves in a climb: each fresh frame comes
+    // here, a frame after the altitude moved.)
+    const lit = e => { const f = Math.min(1, Math.max(0, (e + horizonDip(state.alt) + 21) / 3)); return f * f * (3 - 2 * f); };
     state.sunOn = lit(state.elev);
     // On the solar clock the moon runs ahead of the sun along the ecliptic
     // by its age (the slider's). On the UTC clock it is the moon of the
@@ -10317,9 +10380,9 @@ const SkySound = (() => {
   // dip of its own horizon), and the moon, faded in as the sun goes from 0
   // to 2 degrees under the horizon: while the sun is up, its light on the
   // cirrus is under a thousandth of the sky's.
-  const CI_TOP = 12.8, CI_DIP = Math.acos(RG / (RG + CI_TOP)) / RAD;   // CI_HI in the shader; 3.6 degrees
+  const CI_TOP = 12.8, CI_DIP = horizonDip(CI_TOP);   // CI_HI in the shader; 3.6 degrees
   const CI_REFR = 0.02;   // as in the shader: the most refraction lifts the sun seen from the cirrus, radians
-  const ciLightsFor = alt => [state.elev > -(2 * CI_DIP + Math.acos(RG / (RG + alt)) / RAD + CI_REFR / RAD) ? 1 : 0,
+  const ciLightsFor = alt => [state.elev > -(2 * CI_DIP + horizonDip(alt) + CI_REFR / RAD) ? 1 : 0,
                               state.moonI * smooth01(-state.elev / 2)];
 
   // The white balance (uBalance): a camera's for daylight (DAY_BALANCE),
@@ -10584,14 +10647,17 @@ const SkySound = (() => {
   function litBy(alt, dx, dy, dz, day, out, level, lights = lightsNow()) {
     const r0 = RG + alt, b = r0 * dy, s = lights.sun, m = lights.moon;
     const sun = lights.sunOn, moon = lights.moonAir;
-    const dg = b * b - r0 * r0 + RG * RG, hit = meets(r0, dy);
-    const T = hit ? -b - Math.sqrt(dg) : -b + Math.sqrt(b * b - r0 * r0 + RT * RT);
+    const dg = b * b - r0 * r0 + RG * RG, hit = meets(r0, dy), top = Math.max(0, b * b - r0 * r0 + RT * RT);
+    // From above the air, the points lie from where the ray enters it (tIn:
+    // 0 inside it), and a ray that misses it has none.
+    const tIn = Math.max(0, -b - Math.sqrt(top));
+    const T = Math.max(tIn, hit ? -b - Math.sqrt(dg) : -b + Math.sqrt(top));
     const nuS = dx * s[0] + dy * s[1] + dz * s[2], nuM = dx * m[0] + dy * m[1] + dz * m[2];
     const pS = [phaseR(nuS), phaseM(nuS), phaseUp(nuS)], pM = [phaseR(nuM), phaseM(nuM), phaseUp(nuM)];
     litSpec.fill(0);
     let depth = 0, haze = 0, sent = 0;
     for (let k = 0; k < BALANCE_STEPS; k++) {
-      const t0 = T * (k / BALANCE_STEPS) ** 2, t1 = T * ((k + 1) / BALANCE_STEPS) ** 2, t = (t0 + t1) / 2, dt = t1 - t0;
+      const t0 = tIn + (T - tIn) * (k / BALANCE_STEPS) ** 2, t1 = tIn + (T - tIn) * ((k + 1) / BALANCE_STEPS) ** 2, t = (t0 + t1) / 2, dt = t1 - t0;
       const px = dx * t, py = r0 + dy * t, pz = dz * t, r = Math.hypot(px, py, pz), h = Math.max(0, r - RG);
       const ray = BR[6] * Math.exp(-h / HR), low = BETA_M * state.haze * MA[6] * boundaryLayer(h), up = BETA_M * state.haze * MA[6] * mieUp(h);
       const ext = (ray + MIE_EXT * (low + up)) * dt, g = dt * Math.exp(-(depth + ext / 2)), all = (ray + low + up) * g;
@@ -10927,7 +10993,7 @@ const SkySound = (() => {
   const BARE = Math.log2(ISUN / Math.PI);   // sunlitLevel with no air in the way, its most
   function adaptedLevel(alt, e, floor) {
     let level = sunlitLevel(alt, e);
-    const set = -Math.acos(RG / (RG + alt)) / RAD;
+    const set = -horizonDip(alt);
     for (let k = Math.ceil(Math.max(e, set) / EYE_STEP); k * EYE_STEP <= 90; k++) {
       const up = k * EYE_STEP, fade = EYE_FADE * (up - e);
       if (BARE - fade <= Math.max(level, floor)) break;
@@ -13818,22 +13884,26 @@ const SkySound = (() => {
 
   // The altitude: a slider on a row of its own, as long as the panel. Up to
   // ALT_LINEAR it is even in km, a step (of the arrow keys too) ALT_STEP, 20 m:
-  // a pixel of it is some 27 m on the desktop's panel and 63 m on a phone
-  // 411 px wide (before, even from 0.3 to 13 km over a quarter of the panel:
-  // 77 m and 86 m). Above, even in log(h), 37 to 112 m a step. The heights of
+  // a pixel of it is some 32 m on the desktop's panel and 75 m on a phone
+  // 411 px wide (27 and 63 m while the range ended at 40 km; before that,
+  // even from 0.3 to 13 km over a quarter of the panel: 77 m and 86 m).
+  // Above, even in log(h) up to ALT_MAX, the station's height: 0.57 % of the
+  // height a step, 74 m at 13 km, 2.3 km at 400 km. The heights of
   // ALT_TICKS are written under it. altPlace and altAt turn a height (km)
   // into the slider's place and back; the state holds the height itself, so
   // that ?alt=11 (km, as before) draws at 11 km exactly. Beside it, the value
   // is a field: a number typed there is read in km below 300 and in metres
-  // from 300 on (the heights in km end below 300, those in metres start
-  // there); "m" or "km" after it says so.
-  const ALT_TICKS = [1, 5, 11, 20, 40];
+  // from 300 on (the heights in km below 300, those in metres from there, as
+  // before the range reached 300 km: "400" is still 400 m); "m" or "km"
+  // after it says so, and 300 to 400 km are typed with it ("400 km"). From
+  // 100 km the field shows whole km.
+  const ALT_TICKS = [1, 5, 11, 20, 40, 100, 400];
   const ALT_PLACES = Math.round((ALT_LINEAR - ALT_MIN) / ALT_STEP), altLog = Math.log(ALT_MAX / ALT_LINEAR);
   const altPlace = h => Math.round(h <= ALT_LINEAR ? (h - ALT_MIN) / ALT_STEP
     : ALT_PLACES + ALT_LOG_STEPS * Math.log(h / ALT_LINEAR) / altLog);
   const altAt = u => Math.round(100 * (u <= ALT_PLACES ? ALT_MIN + u * ALT_STEP
     : ALT_LINEAR * Math.exp((u - ALT_PLACES) / ALT_LOG_STEPS * altLog))) / 100;
-  const altText = h => h < 20 ? Math.round(h * 100) * 10 + ' m' : h.toFixed(1) + ' km';
+  const altText = h => h < 20 ? Math.round(h * 100) * 10 + ' m' : h < 100 ? h.toFixed(1) + ' km' : Math.round(h) + ' km';
   alt.max = ALT_PLACES + ALT_LOG_STEPS;
   for (const h of ALT_TICKS) {
     const tick = document.createElement('span');
@@ -14532,7 +14602,8 @@ const SkySound = (() => {
     bank: state.bank / RAD, climb: state.climb / RAD, alt: state.alt, at: [...state.drift], sun: [...state.sun],
     cam: [...cameraOf(view())] });
 
-  // Drag to look around.
+  // Drag to look around, up to straight up and straight down (from orbit,
+  // at the Earth under the eye).
   let drag = null;
   heroCanvas.addEventListener('pointerdown', e => {
     drag = { x: e.clientX, y: e.clientY, yaw: state.yaw, pitch: state.pitch };
@@ -14542,7 +14613,7 @@ const SkySound = (() => {
     if (!drag) return;
     const k = FOV / heroCanvas.clientHeight;
     state.yaw = drag.yaw - (e.clientX - drag.x) * k;
-    state.pitch = Math.min(89 * RAD, Math.max(-89 * RAD, drag.pitch + (e.clientY - drag.y) * k));
+    state.pitch = Math.min(90 * RAD, Math.max(-90 * RAD, drag.pitch + (e.clientY - drag.y) * k));
     update();
   });
   const endDrag = () => { drag = null; };
