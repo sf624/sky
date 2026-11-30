@@ -2884,21 +2884,27 @@ vec2 headsKm2(vec4 h, vec4 km, inout float gate) {
 // cell's edges and a small one from the large one of its cell: so the gaps between heaps are clear, and one cell's
 // hash is all a place needs (no seam at the edges). x: the place on the map, leaned; c, r: the site's middle and radius.
 const vec2 FS_CELL = vec2(5.12, 2.56);
-const float FS_GAP = 0.35;          // the clear air a site's lobes keep from its cell's edges and from the large site, km
-const vec2 FS_LARGE = vec2(1.2, 3.2), FS_SMALL = vec2(0.3, 1.2); // the diameters of the large and the small sites, km
-const float FS_TALL = 0.8;          // a site's dome is no higher than this of its radius
+const float FS_GAP = 0.3;          // the clear air a site's lobes keep from its cell's edges and from the large site, km
+const vec2 FS_LARGE = vec2(1.4, 2.6), FS_SMALL = vec2(0.35, 1.1); // the diameters of the large and the small sites, km
+const float FS_TALL = 1.0;          // a site's dome is no higher than this of its radius
 const float FS_LOBE = 1.2;          // the dome the discs stand within, of the site's radius and height
-vec3 fewSite(vec2 cell, float C, uint salt, float p, float k, vec2 dr) {
+const float FS_GROW = 1.36;
+const float FS_LEAN = 0.7;          // how far a small site leans away from the middle of its large cell
+const float FS_WARP = 0.3;          // how far the noise moves a site's outline in and out, of its radius
+const float FS_FILL = 0.2;          // how much lower the discs' thresholds are within a site's lobe         // the sites' size at 0.3 on the slider, of theirs at none
+vec3 fewSite(vec2 cell, float C, uint salt, float p, float k, vec2 dr, vec2 lean) {
   float n = WEATHER_KM / C;
   vec2 cw = cell - n * floor(cell / n);
   uint h = ihash(uint(cw.x) + 1024u * uint(cw.y) + salt);
   vec4 r = vec4(h & 255u, (h >> 8u) & 255u, (h >> 16u) & 255u, h >> 24u) / 255.0;
-  vec2 j = 0.7 * (r.xy - 0.5), c = (cell + 0.5 + j) * C;
   // (The diameter drawn from D^-1.7 between dr.x and dr.y, times k; present as p passes the hash, growing from nothing.
-  // dr is a constant: its powers are the compiler's.)
-  float rad = 0.5 * k * pow(mix(pow(dr.x, -0.7), pow(dr.y, -0.7), r.z), -1.0 / 0.7) * smoothstep(r.w, r.w + 0.25, p);
-  rad = min(rad, ((0.5 - max(abs(j.x), abs(j.y))) * C - FS_GAP) / FS_LOBE);
-  return vec3(c, rad);
+  // dr is a constant: its powers are the compiler's. The site moves off its cell's middle as far as its lobe leaves
+  // room at its largest (k of FS_GROW): a large heap stands near the middle, a small one anywhere.)
+  float d = pow(mix(pow(dr.x, -0.7), pow(dr.y, -0.7), r.z), -1.0 / 0.7);
+  vec2 j = (2.0 * r.xy - 1.0 + lean) / (1.0 + abs(lean)) * max(0.5 * C - FS_GAP - 0.5 * FS_LOBE * FS_GROW * d, 0.0);
+  float rad = 0.5 * k * d * smoothstep(r.w, r.w + 0.25, p);
+  rad = min(rad, (0.5 * C - max(abs(j.x), abs(j.y)) - FS_GAP) / FS_LOBE);
+  return vec3((cell + 0.5) * C + j, rad);
 }
 // A site's dome, as a disc's (see cloudShape): half an ellipsoid of radius r and height hs, how far inside it the place
 // is (km, to first order) and its height there. d: the distance from the site's middle; ob: the height over the base.
@@ -3155,19 +3161,21 @@ float cloudShape(vec3 p, float lod, bool fine, out float y, out vec4 q, out floa
     vec3 sb = vec3(0.0, 0.0, -1.0), ss = sb;
     float hb = 1.0, hs = 1.0, db = 9.0, ds = 9.0;
     if (few > UNSEEN(0.0)) {
-      float pr = min((0.55 + 1.3 * uCloud) * mix(1.5 + 0.5 * a.core, 0.35 * max(1.0 - 2.2 * uCloud, 0.0), a.lane) * clamp(1.0 + 2.5 * a.gather, 0.3, 1.7), 0.85);
-      float sz = 1.0 + 1.2 * uCloud;
+      float pr = min((0.7 + 0.9 * uCloud) * mix(1.5 + 0.5 * a.core, 0.1 + uCloud, a.lane) * clamp(1.0 + 2.5 * a.gather, 0.4, 1.7), 0.85);
+      float sz = (1.0 + 1.2 * uCloud) * (1.0 - 0.25 * a.lane);
       vec2 cs = floor(xs / FS_CELL.y);
-      sb = fewSite(floor(0.5 * cs), FS_CELL.x, 0x5bd1e995u, pr - 0.1, sz, FS_LARGE);
-      ss = fewSite(cs, FS_CELL.y, 0x27d4eb2fu, pr, sz, FS_SMALL);
+      sb = fewSite(floor(0.5 * cs), FS_CELL.x, 0x5bd1e995u, pr - 0.1, sz, FS_LARGE, vec2(0.0));
+      ss = fewSite(cs, FS_CELL.y, 0x27d4eb2fu, pr, sz, FS_SMALL, FS_LEAN * (2.0 * (cs - 2.0 * floor(0.5 * cs)) - 1.0));
       ss.z = min(ss.z, (length(ss.xy - sb.xy) - FS_GAP) / FS_LOBE - max(sb.z, 0.0));
       float g = 1.0 - smoothstep(0.4, 1.0, swap);
       sb.z *= g;
       ss.z *= g;
-      db = length(xs - sb.xy);
-      ds = length(xs - ss.xy);
-      hb = min(hmax * clamp(0.15 + 0.45 * sb.z, 0.25, 0.9), FS_TALL * sb.z);
-      hs = min(hmax * clamp(0.15 + 0.45 * ss.z, 0.25, 0.9), FS_TALL * ss.z);
+      db = length(xs - sb.xy) + FS_WARP * sb.z * (c.b - 0.5);
+      ds = length(xs - ss.xy) + FS_WARP * ss.z * (c.a - 0.5);
+      hb = min(hmax, FS_TALL * sb.z);
+      hs = min(hmax, FS_TALL * ss.z);
+      // (Within a site's lobe the discs are more: lobes and turrets of main's on its heap.)
+      thr -= FS_FILL * max(1.0 - smoothstep(0.5, 1.0, db / max(FS_LOBE * sb.z, 1e-3)), 1.0 - smoothstep(0.5, 1.0, ds / max(FS_LOBE * ss.z, 1e-3)));
     }
     const vec3 SLOPE = vec3(0.3125, 0.625, 1.25);
     // A dome over each disc, half an ellipsoid: as wide as the disc, and as high as the layer lets a whole cell's be
@@ -3187,6 +3195,9 @@ float cloudShape(vec3 p, float lod, bool fine, out float y, out vec4 q, out floa
     // (With few heaps: the discs only within their reach of the sites, and the sites' domes.)
     // (Over the change to main's heaps, from 0.3 on, as high as the higher of the two.)
     if (few > UNSEEN(0.0)) {
+      // (As far as the noise may move a site's outline: read here at another level, it differs.)
+      db -= 0.5 * FS_WARP * max(sb.z, 0.0);
+      ds -= 0.5 * FS_WARP * max(ss.z, 0.0);
       if (few >= UNSEEN(1.0) && min(db - FS_LOBE * max(sb.z, 0.0), ds - FS_LOBE * max(ss.z, 0.0)) > 3.0 * towerFoot + CF_OUT + 0.1) tall = 0.0;
       if (sb.z > 0.0) tall = max(tall, hb * sqrt(max(1.0 - pow(max(db - CF_OUT, 0.0) / sb.z, 2.0), 0.0)));
       if (ss.z > 0.0) tall = max(tall, hs * sqrt(max(1.0 - pow(max(ds - CF_OUT, 0.0) / ss.z, 2.0), 0.0)));
