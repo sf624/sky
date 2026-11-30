@@ -4032,6 +4032,13 @@ const int SHADOW_TAPS = Q_SHADOW_TAPS;
 float seaShadow(vec3 p, float jitter) {
   if (uCloud <= 0.0) return 0.0;
   float r = min(SHADOW_PEN * SHADOW_OCC / max(uLight.y, 0.05), 0.75);
+  // (From orbit, no less than the map's texel there: a texel of the far map
+  // is some 14 km wide 500 km off, where the clouds are 1 to 3 km; read at a
+  // point, the glitter was cut into blocks drawn out along the light.)
+  vec3 x = p - vec3(0.0, RG + uAlt, 0.0);
+  vec2 v = abs(vec2(dot(x, shX), dot(x, shY)));
+  float texel = 2.0 * (SHADOW_K + max(v.x, v.y)) * (SHADOW_K + max(v.x, v.y)) / (SHADOW_K * float(textureSize(uShadow, 0).x));
+  r = mix(r, max(r, texel), orbitShare());
   float lit = 0.0;
   for (int i = 0; i < LONG_N(SHADOW_TAPS); i++) {
     float a = 6.2832 * jitter + 2.39996 * float(i);   // the golden angle
