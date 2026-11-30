@@ -8166,6 +8166,18 @@ void main() {
 #endif
 
   float starL = 0.0;                                 // the stars' light in L[1] (below)
+  // The airglow's layer seen aslant: up to ORBIT_KM.x as tuned from below
+  // (the van Rhijn factor of a layer whose 3.2 at the horizon takes in the
+  // air's loss there), then its depth along the ray (airglowDepth): from
+  // above the layer it lies along the limb, and the sky over it is black.
+  // There the part of the layer before the ray's lowest point (glowNear)
+  // lies in front of the air and of the clouds, and keeps all its light:
+  // taken out with the rest, the rays that graze the limb low, through air
+  // of great depth, lost it, a dark line between the line and the planet.
+  // (Added after the rest, whatever lies behind: added with the light from
+  // space, it was lost where a deck along the limb hid that, a darker line
+  // under the airglow's and a step at each cloud's edge.)
+  float orbit = orbitShare(), glowNear = ground || orbit <= 0.0 ? 0.0 : orbit * airglowDepth(o, d, max(-dot(o, d), 0.0));
   if (vis <= 0.0) {
     // Behind a thick cloud.
   } else if (ground) {
@@ -8209,15 +8221,7 @@ void main() {
     // it. The exposure and the tone curve then decide what shows. A star by
     // day is lost under the bright sky, not switched off, and the stars and
     // the Milky Way come out by themselves as the twilight fades.
-    // The airglow's layer seen aslant: up to ORBIT_KM.x as tuned from below
-    // (the van Rhijn factor of a layer whose 3.2 at the horizon takes in the
-    // air's loss there), then its depth along the ray (airglowDepth): from
-    // above the layer it lies along the limb, and the sky over it is black.
-    // There the part of the layer before the ray's lowest point (glowNear)
-    // lies in front of the air and of the clouds, and keeps all its light:
-    // taken out with the rest, the rays that graze the limb low, through air
-    // of great depth, lost it, a dark line between the line and the planet.
-    float orbit = orbitShare(), glowNear = orbit * airglowDepth(o, d, max(-dot(o, d), 0.0));
+    // (The airglow's layer: see glowNear above.)
     float vanRhijn = mix(1.0 / sqrt(1.0 - 0.90 * (1.0 - d.y * d.y)), airglowDepth(o, d, 1e9), orbit) - glowNear;
     float free = 1.0 - moonMask;                     // the moon hides what lies behind it
     // Airglow and the Milky Way, relative to the airglow. The zodiacal light
@@ -8254,7 +8258,7 @@ void main() {
     vec4 wide[3], own[3];
     for (int k = 0; k < 3; k++) {
       vec4 blue = pow(uWL[k], vec4(-3.0));
-      wide[k] = vg * free * tg[k] * (uNight * vanRhijn * blue + S10 * z.y) + uNight * glowNear * blue;
+      wide[k] = vg * free * tg[k] * (uNight * vanRhijn * blue + S10 * z.y);
       own[k] = vg * free * seen.x * tz[k] * (uNight * mw * blue + S10 * z.z * z.w);
     }
     // Under a moon what the eye sees of the stars is set by the light round
@@ -8270,7 +8274,7 @@ void main() {
     float mLim = 99.0, shift = 0.0, ext = 1.0;
     if (uStarMoon > 0.0) {
       vec4 bg[3];
-      for (int k = 0; k < 3; k++) bg[k] = L[k] + wide[k] + own[k];
+      for (int k = 0; k < 3; k++) bg[k] = L[k] + wide[k] + own[k] + uNight * glowNear * pow(uWL[k], vec4(-3.0));
       float bgY = ISUN * (0.2126 * (dot(uWR[0], bg[0]) + dot(uWR[1], bg[1]) + dot(uWR[2], bg[2]))
                         + 0.7152 * (dot(uWG[0], bg[0]) + dot(uWG[1], bg[1]) + dot(uWG[2], bg[2]))
                         + 0.0722 * (dot(uWB[0], bg[0]) + dot(uWB[1], bg[1]) + dot(uWB[2], bg[2])));
@@ -8326,6 +8330,9 @@ void main() {
   if (ground && uAlt > AIRGLOW.x) {
     float glow = uNight * airglowDepth(o, d, tmax);
     for (int k = 0; k < 3; k++) L[k] += glow * pow(uWL[k], vec4(-3.0));
+  }
+  if (glowNear > 0.0) {
+    for (int k = 0; k < 3; k++) L[k] += uNight * glowNear * pow(uWL[k], vec4(-3.0));
   }
   // Glare: light of the sun strayed inside the eye or the lens. Its shape is
   // the eye's, the CIE general disability glare function (CIE 146:2002;
