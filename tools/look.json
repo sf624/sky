@@ -4038,6 +4038,81 @@
    "note": "Looking at the limb towards the sun, 18 degrees down, on the equator at the equinox. The band of the limb at the left (its median) and the sky over the limb's middle (its median). 8 and 152 at 09870bf; 87 and 6 once the light's height is counted from the eye's horizon (horizonDip)."
   },
   {
+   "name": "orbit-airglow-line-400km",
+   "q": "alt=400&time=0&moon=0&date=80&lat=0&pitch=-21&yaw=0",
+   "reported": "2026-11-30",
+   "wrong": "new heights (#39): the airglow was added to every ray to space as a layer seen from below: from 400 km on a moonless night the sky over the limb glowed grey and there was no airglow line along the limb",
+   "measures": [
+    {
+     "measure": "lumaPct",
+     "p": 50,
+     "region": [
+      0.35,
+      0.22,
+      0.3,
+      0.1
+     ],
+     "max": 5
+    },
+    {
+     "measure": "lumaPct",
+     "p": 99,
+     "region": [
+      0.35,
+      0.4,
+      0.3,
+      0.08
+     ],
+     "min": 60
+    }
+   ],
+   "bad": "707f9a2",
+   "fixed": null,
+   "note": "A moonless night 21 degrees down (the limb near the middle). The median of the sky over the limb's middle, and the 99th percentile of a band round the limb's middle (the line): 9.9 and 9.9 on main at 707f9a2 (a grey glow, no line), 1 and 148 with the airglow drawn as its layer (airglowDepth)."
+  },
+  {
+   "name": "orbit-middle-clouds-to-limb-400km",
+   "q": "alt=400&weather=ac-cumulus&pitch=-45&time=12.5&yaw=60",
+   "reported": "2026-11-30",
+   "wrong": "new heights (#39): from 400 km the middle clouds' march stopped 400 km from the eye: the altocumulus was a small white disc under the eye, plain sea round it",
+   "measures": [
+    {
+     "measure": "cover",
+     "region": [
+      0.25,
+      0.15,
+      0.5,
+      0.2
+     ],
+     "min": 0.15
+    }
+   ],
+   "bad": "707f9a2",
+   "fixed": null,
+   "note": "Altocumulus over cumulus 45 degrees down, the same region. Its cloud cover: 0.002 on main at 707f9a2, 0.353 once the march reaches the limb (marchReach)."
+  },
+  {
+   "name": "orbit-clouds-to-limb-400km",
+   "q": "alt=400&cloud=0.9&pitch=-45&time=12.5&yaw=60",
+   "reported": "2026-11-30",
+   "wrong": "new heights (#39): from 400 km the low clouds' march stopped 600 km from the eye: the clouds filled a disc of 436 km under the eye, plain sea beyond it to the limb, 2290 km off",
+   "measures": [
+    {
+     "measure": "cover",
+     "region": [
+      0.25,
+      0.15,
+      0.5,
+      0.2
+     ],
+     "min": 0.4
+    }
+   ],
+   "bad": "707f9a2",
+   "fixed": null,
+   "note": "A deck (cloud 0.9) 45 degrees down: the Earth between the disc's old edge and the limb, across the middle of the view. Its cloud cover (cloud mask: 120 levels or more, saturation 0.22 or less): 0.038 on main at 707f9a2 (the plain sea beyond the disc), 0.767 once the march reaches the limb (marchReach)."
+  },
+  {
    "name": "twilight-low-sky-away-0.3km",
    "q": "date=80&lat=35&moon=0&alt=0.3&cloud=0&cirrus=0&pitch=4&yaw=-85.78&time=18.48875",
    "reported": "2026-11-29",

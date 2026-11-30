@@ -84,6 +84,17 @@ today: there is no stratus (`low.smooth`) in it, and no `low.*` field.
   the eye is outside the air, and the air along a view ray starts where the
   ray enters it (`tAir`, see [The air](#the-air)); everything else starts
   at the eye.
+- **From orbit** (`ORBIT_KM` = 40 to 100 km, in the JS, and passed to the
+  shaders as a `#define`): the rules tuned at cruise and in the
+  stratosphere that end or count at the eye go over, as the eye climbs
+  from 40 to 100 km (a smoothstep, `orbitShare` in both), to the geometry
+  of a view from orbit: how far the clouds' march reaches (`marchReach`,
+  [Low clouds](#low-clouds)), the airglow's layer (`airglowDepth`,
+  [Sun, moon, stars](#sun-moon-stars)) and the sun's height at which the
+  clouds' light turns to the moon (`farElev`, [Sun, moon and sky in the
+  JS](#sun-moon-and-sky-in-the-js)). Up to 40 km nothing of it changes the
+  picture: every still at 11, 20 and 40 km is the one before, pixel for
+  pixel.
 - **Directions**: `yaw` 0 looks south, 90 degrees west, -90 degrees east;
   a larger `yaw` turns the view to the right (clockwise seen from above),
   and a drag to the right lowers it. `pitch` is positive upwards.
@@ -565,6 +576,20 @@ the overlays; it takes no pointer, so a drag on it turns the eye.
   go with the share. In between, both lights are faint beside the light of
   the twilight's sky. Before, the light turned from the sun to the moon at
   once at -3 degrees, and with it the shadows on the sea.
+- The sun's height that this hand-over follows is `farElev(e, alt)`:
+  up to 40 km the height at the eye, as tuned; from 100 km on its height
+  over the eye's own horizon, `e + horizonDip(alt)` (in between by
+  `orbitShare`, see [Conventions](#conventions)). From orbit the Earth in
+  view goes through its dusk across the view, from under the eye at the
+  eye's height of the sun to the limb towards it at that one, and the limb
+  is what the sun lights last: from 400 km the clouds there are in
+  daylight with the sun 20 degrees down at the eye. Before, the light
+  turned to the moon with the sun 4.5 degrees down at the eye. The
+  exposure's twilight (`DUSK`) still counts the sun's height at the eye:
+  counted from the eye's horizon, it darkened a view straight down at
+  sunset from 400 km by a stop, and opened a view of the limb towards the
+  set sun (12 degrees down at the eye) by 2.7 stops, its band burnt white,
+  both further from photographs from the station.
 - The cirrus has two lights of its own, with no hand-over (`ciLightsFor`,
   `uCiLights`; see [Cirrus](#cirrus)): the sun, while its rays can reach any
   cirrus in view past the planet (the sun higher than `2 CI_DIP` plus the
@@ -1719,9 +1744,21 @@ seen from far above.)
   base is as light as the heap is narrow: no term of its own.
 
 **The march** (`clouds`) runs from where the ray enters the shell (`ta`) to
-where it leaves it (`tb`, at most 600 km). A ray that goes on to the sea
-leaves it at the cloud base; from under the base, such a ray has no
-clouds.
+where it leaves it (`tb`). A ray that goes on to the sea leaves it at the
+cloud base; from under the base, such a ray has no clouds. Up to 40 km
+the march ends 600 km from the eye at the latest (the middle clouds' 400
+km), as tuned: the farthest rays reach further (a ray just over the
+horizon leaves the tops 626 km off at 11 km, 967 at 40), but there the
+clouds are lost in the haze along the horizon (without the limit, stills
+at 11 and 20 km differ by at most 3 and 4 levels, at 40 km by 19 and, with
+the middle clouds, 59). From 40 to 100 km the limit goes over to the
+farthest a ray can meet the layer's top, past the limb (`marchReach`; 2540
+km from 400 km): before, from 400 km the low clouds filled only a disc of
+436 km under the eye, where the horizon is 2290 km off, and the middle
+clouds one of some 60 km. The far clouds take no more steps than the near
+ones did: the steps grow with the distance to fit the march's budget over
+the whole plan (below), and the noise is read at a level of detail that
+grows with them.
 
 - The steps grow with the distance: `ds = max(DS_NEAR, t * min(DS_REL *
   (1 + t / L), rel))`, with `DS_NEAR` = 8 m and `DS_REL` = 0.0045 (the
@@ -4038,10 +4075,25 @@ all dimmed and reddened by the air:
   grey at night. At its own brightness the night exposure takes it near
   white, and a crescent shows as a whole pale disc with a brighter rim.
 - **Airglow** (`uNight`), brighter towards the horizon (van Rhijn's factor),
-  and **the Milky Way** (`milkyWay`): a noise pattern on the real galactic
-  plane, brighter towards its centre, relative to the airglow. The air
-  takes only half of the airglow's light away: it scatters much of what
-  it takes back towards the eye, and the sky from cruise brightens
+  up to 40 km. From 40 to 100 km (`ORBIT_KM`) it goes over to the light of
+  its layer itself (`airglowDepth`): a shell of the air some 85 to 100 km
+  up (`AIRGLOW`, the mean of a wide and a narrow shell, a layer brightest
+  in its middle), its depth along the ray over its depth straight up. Seen
+  from below it is van Rhijn's factor of a thin layer (6 at the horizon,
+  where the old factor's 3.2 takes in the air's loss). From above the
+  layer no ray to space meets it but along the limb: there it lies
+  edge-on, some 90 times as bright as straight up, a thin line under a
+  black sky; and it lies over the planet too (1 to 2 times). The part of
+  the layer before a ray's lowest point lies in front of the air and
+  keeps all its light; the rest takes the air's loss as below. Before, the
+  airglow was added to every ray to space at every height: from orbit the
+  sky over the limb glowed grey and there was no line. Its colour is the
+  page's airglow colour at every height (`uWL` to the power -3);
+  photographs from orbit show the line green (the oxygen's 557.7 nm).
+- **The Milky Way** (`milkyWay`): a noise pattern on the real galactic
+  plane, brighter towards its centre, relative to the airglow.
+- The air takes only half of the airglow's light away: it scatters much
+  of what it takes back towards the eye, and the sky from cruise brightens
   towards the horizon (by about 1.5 times at 5 degrees up) instead of
   staying flat.
 - **The glows as the eye sees them** (`glowSeen`). The Milky Way and the
