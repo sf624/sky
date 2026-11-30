@@ -1837,7 +1837,12 @@ grows with them.
   landing in it or not by the jitter, so the deck was a grey, see-through,
   grainy sheet (the same with 300 frames; with steps four times shorter, a
   smooth white sheet). It acts only where the clouds are more than some
-  90 km below the eye (`DS_UP / DS_REL`), continuous in the distance.
+  90 km below the eye (`DS_UP / DS_REL`), continuous in the distance. It
+  caps the step's share of the distance (`rel`) at `upStep` over the
+  distance where the ray enters the shell, once a ray: through the shell
+  the distance grows by a few km of some hundreds. (As a cap on each step
+  the picture was the same, but the frame over a deck at 0.5 km took 1.15x
+  as long on Direct3D 11.)
 - The plan must not jump where the end of the ray does: a ray that meets
   the sea is planned as if the sea were a mirror and the ray went on up to
   `CT`. So a cloud in front of the horizon looks the same above and below
