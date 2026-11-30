@@ -2936,32 +2936,17 @@ const float FS_GAP = 0.35;          // the clear air a site's lobes keep from it
 const vec2 FS_LARGE = vec2(1.2, 3.2), FS_SMALL = vec2(0.3, 1.2); // the diameters of the large and the small sites, km
 const float FS_TALL = 0.8;          // a site's dome is no higher than this of its radius
 const float FS_LOBE = 1.2;          // the dome the discs stand within, of the site's radius and height
-vec3 fewSite(vec2 cell, float C, uint salt, float p, vec2 dr) {
+vec3 fewSite(vec2 cell, float C, uint salt, float p, float k, vec2 dr) {
   float n = WEATHER_KM / C;
   vec2 cw = cell - n * floor(cell / n);
   uint h = ihash(uint(cw.x) + 1024u * uint(cw.y) + salt);
   vec4 r = vec4(h & 255u, (h >> 8u) & 255u, (h >> 16u) & 255u, h >> 24u) / 255.0;
   vec2 j = 0.7 * (r.xy - 0.5), c = (cell + 0.5 + j) * C;
-  // (The diameter drawn from D^-1.7 between dr.x and dr.y; present as p passes the hash, growing from nothing.)
-  float a = pow(dr.x, -0.7), b = pow(dr.y, -0.7);
-  float rad = 0.5 * pow(a - r.z * (a - b), -1.0 / 0.7) * smoothstep(r.w, r.w + 0.25, p);
+  // (The diameter drawn from D^-1.7 between dr.x and dr.y, times k; present as p passes the hash, growing from nothing.
+  // dr is a constant: its powers are the compiler's.)
+  float rad = 0.5 * k * pow(mix(pow(dr.x, -0.7), pow(dr.y, -0.7), r.z), -1.0 / 0.7) * smoothstep(r.w, r.w + 0.25, p);
   rad = min(rad, ((0.5 - max(abs(j.x), abs(j.y))) * C - FS_GAP) / FS_LOBE);
   return vec3(c, rad);
-}
-// When a place goes over from the sites to main's heaps, as the slider passes 0.3 to 0.5 (t, 0 to 1): at a time of
-// its own, from a value noise over cells of FS_SWAP km (smooth; not tied to the clusters, so that places that gain
-// cloud and places that lose it go over together, and the cover rises all the way).
-const float FS_SWAP = 2.56;
-float fewHash(vec2 c) {
-  c -= (WEATHER_KM / FS_SWAP) * floor(c * (FS_SWAP / WEATHER_KM));
-  return float(ihash(uint(c.x) + 1024u * uint(c.y) + 0x165667b1u) & 1023u) / 1023.0;
-}
-float fewSwap(vec2 x, float t) {
-  vec2 g = x / FS_SWAP, i = floor(g), f = g - i;
-  f = f * f * (3.0 - 2.0 * f);
-  float v = mix(mix(fewHash(i), fewHash(i + vec2(1.0, 0.0)), f.x), mix(fewHash(i + vec2(0.0, 1.0)), fewHash(i + 1.0), f.x), f.y);
-  v = smoothstep(0.15, 0.85, v);
-  return smoothstep(v - 0.15, v + 0.15, 1.3 * t - 0.15);
 }
 // A site's dome, as a disc's (see cloudShape): half an ellipsoid of radius r and height hs, how far inside it the place
 // is (km, to first order) and its height there. d: the distance from the site's middle; ob: the height over the base.
@@ -3244,17 +3229,22 @@ float cloudShape(vec3 p, float lod, bool fine, out float y, out vec4 q, out floa
     // larger as the slider rises, fewer in the lanes between the clusters. A dome stands on each, and the discs below
     // only within a dome a little larger (FS_LOBE): so the gaps between sites are clear. (The sites say where heaps
     // stand: the lanes leave the discs on them.) From 0.3 to 0.5 (few from 1 to 0) the field goes over into main's
-    // heaps, each place at a time of its own (fewSwap): the sites' heaps shrink there as main's grow.
-    float few = 1.0 - smoothstep(0.3, 0.5, uCloud), swap = few >= 1.0 ? 0.0 : few <= 0.0 ? 1.0 : fewSwap(xs, 1.0 - few);
+    // heaps, each place at a time of its own (swap): the sites' heaps shrink there as main's grow.
+    // (swap: how far this place has gone over, at a time of its own from the Perlin-Worley noise of the discs' read,
+    // which changes over a km or two and is not tied to the clusters: places that gain cloud and places that lose it go
+    // over together, and the cover rises all the way. UNSEEN: few is a smoothstep, and Direct3D's compiler would else
+    // know its bounds and fold the tests below.)
+    float few = 1.0 - smoothstep(0.3, 0.5, uCloud), at = smoothstep(0.25, 0.75, c.r);
+    float swap = smoothstep(at - 0.15, at + 0.15, 1.3 * (1.0 - few) - 0.15);
     vec3 thr = max(CF_DISC - CF_DISC_AM * a.fair - CF_GATHER * a.gather - vec3(CF_CORE * a.core, 0.0, 0.0) - TW_FOOT.z * towerFoot * vec3(1.0, 1.0, 0.0), CF_DISC_MIN) + CF_LANE * a.lane * (1.0 - towerFoot) * swap;
     vec3 sb = vec3(0.0, 0.0, -1.0), ss = sb;
     float hb = 1.0, hs = 1.0, db = 9.0, ds = 9.0;
-    if (few > 0.0) {
+    if (few > UNSEEN(0.0)) {
       float pr = min((0.55 + 1.3 * uCloud) * mix(1.5 + 0.5 * a.core, 0.35 * max(1.0 - 2.2 * uCloud, 0.0), a.lane) * clamp(1.0 + 2.5 * a.gather, 0.3, 1.7), 0.85);
       float sz = 1.0 + 1.2 * uCloud;
       vec2 cs = floor(xs / FS_CELL.y);
-      sb = fewSite(floor(0.5 * cs), FS_CELL.x, 0x5bd1e995u, pr - 0.1, sz * FS_LARGE);
-      ss = fewSite(cs, FS_CELL.y, 0x27d4eb2fu, pr, sz * FS_SMALL);
+      sb = fewSite(floor(0.5 * cs), FS_CELL.x, 0x5bd1e995u, pr - 0.1, sz, FS_LARGE);
+      ss = fewSite(cs, FS_CELL.y, 0x27d4eb2fu, pr, sz, FS_SMALL);
       ss.z = min(ss.z, (length(ss.xy - sb.xy) - FS_GAP) / FS_LOBE - max(sb.z, 0.0));
       float g = 1.0 - smoothstep(0.4, 1.0, swap);
       sb.z *= g;
@@ -3281,8 +3271,8 @@ float cloudShape(vec3 p, float lod, bool fine, out float y, out vec4 q, out floa
     float tall = max(to.x, max(to.y, to.z));
     // (With few heaps: the discs only within their reach of the sites, and the sites' domes.)
     // (Over the change to main's heaps, from 0.3 on, as high as the higher of the two.)
-    if (few > 0.0) {
-      if (few >= 1.0 && min(db - FS_LOBE * max(sb.z, 0.0), ds - FS_LOBE * max(ss.z, 0.0)) > 3.0 * towerFoot + CF_OUT + 0.1) tall = 0.0;
+    if (few > UNSEEN(0.0)) {
+      if (few >= UNSEEN(1.0) && min(db - FS_LOBE * max(sb.z, 0.0), ds - FS_LOBE * max(ss.z, 0.0)) > 3.0 * towerFoot + CF_OUT + 0.1) tall = 0.0;
       if (sb.z > 0.0) tall = max(tall, hb * sqrt(max(1.0 - pow(max(db - CF_OUT, 0.0) / sb.z, 2.0), 0.0)));
       if (ss.z > 0.0) tall = max(tall, hs * sqrt(max(1.0 - pow(max(ds - CF_OUT, 0.0) / ss.z, 2.0), 0.0)));
     }
@@ -3292,7 +3282,7 @@ float cloudShape(vec3 p, float lod, bool fine, out float y, out vec4 q, out floa
     // loop.)
     vec2 near = km.x >= km.y && km.x >= km.z ? vec2(km.x, top.x) : km.y >= km.z ? vec2(km.y, top.y) : vec2(km.z, top.z);
     // (The sites' domes, where there are few heaps.)
-    if (few > 0.0) {
+    if (few > UNSEEN(0.0)) {
       vec3 kb = fewDome(db, sb.z, hb, overBase), ks = fewDome(ds, ss.z, hs, overBase);
       // (Round a tower's foot the discs stand free, out to 3 km.)
       vec2 nf = vec2(min(near.x, max(kb.z, ks.z) + 3.0 * towerFoot), near.y);
