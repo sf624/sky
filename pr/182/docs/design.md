@@ -79,9 +79,11 @@ today: there is no stratus (`low.smooth`) in it, and no `low.*` field.
 - **Lengths** are in km, in the shaders and in the JS.
 - **Axes**: x west, y up, z south. The centre of the planet is the origin.
   The eye is at `(0, RG + uAlt, 0)`, with `RG` = 6360 km (the ground) and
-  `RT` = 6460 km (the top of the air). `uAlt` runs from 0.3 to 40 km (see
-  [The altitude](#from-the-address-bar-to-the-first-frame)): the eye is
-  always inside the air, and every ray starts at the eye.
+  `RT` = 6460 km (the top of the air). `uAlt` runs from 0.3 to 400 km (see
+  [The altitude](#from-the-address-bar-to-the-first-frame)): above 100 km
+  the eye is outside the air, and the air along a view ray starts where the
+  ray enters it (`tAir`, see [The air](#the-air)); everything else starts
+  at the eye.
 - **Directions**: `yaw` 0 looks south, 90 degrees west, -90 degrees east;
   a larger `yaw` turns the view to the right (clockwise seen from above),
   and a drag to the right lowers it. `pitch` is positive upwards.
@@ -302,24 +304,29 @@ clock (taken as local solar time), the moon's age as moving the date does,
 the rate to real time, and plays. On the UTC clock it sets the date, the
 time and the year in UTC, and the moon is the moon of now.
 
-**The altitude.** `state.alt` runs from `ALT_MIN` = 0.3 to `ALT_MAX` = 40
-km. Its slider (`#alt`) has a row of its own under the time's, as long
-as the panel, and is not in km: up to `ALT_LINEAR` = 13 km it is even in
-km, 635 steps of `ALT_STEP` = 20 m, then even in log(h) over
-`ALT_LOG_STEPS` = 400 steps, 37 m a step at 13 km and 112 m at 40 km.
+**The altitude.** `state.alt` runs from `ALT_MIN` = 0.3 to `ALT_MAX` = 400
+km, the height of the International Space Station. Its slider (`#alt`) has
+a row of its own under the time's, as long as the panel, and is not in km:
+up to `ALT_LINEAR` = 13 km it is even in km, 635 steps of `ALT_STEP` = 20
+m, then even in log(h) over `ALT_LOG_STEPS` = 600 steps, 0.57 % of the
+height a step: 74 m at 13 km, 230 m at 40 km, 2.3 km at 400 km.
 `altPlace` and `altAt` turn a height into the slider's place and back;
 every height in steps of 0.1 km up to 13 km has a place of its own. The
-heights of `ALT_TICKS` (1, 5, 11, 20 and 40 km) are written under the
-track (`.ticks`). On the desktop's panel (a track of 778 px) a pixel is
-27 m up to 13 km, 75 m at 20 km and 150 m at 40 km; on a phone 411 px
-wide (329 px), 63, 177 and 354 m. Before, the slider shared a row with
-three others and was even from 0.3 to 13 km in steps of 0.1 km: 77 m a
-pixel on the desktop, 86 m on the phone, 100 m a step. The value beside it
+heights of `ALT_TICKS` (1, 5, 11, 20, 40, 100 and 400 km) are written
+under the track (`.ticks`). On the desktop's panel (a track of 778 px) a
+pixel is 32 m up to 13 km, 180 m at 20 km, 360 m at 40 km and 3.6 km at
+400 km; on a phone 411 px wide (329 px), 75 m, 430 m, 860 m and 8.6 km.
+While the range ended at 40 km (400 log steps), a pixel was 27 m up to 13
+km on the desktop and 63 m on the phone. Before that, the slider shared a
+row with three others and was even from 0.3 to 13 km in steps of 0.1 km:
+77 m a pixel on the desktop, 86 m on the phone, 100 m a step. The value beside it
 (`#altOut`) is a text field: it shows the height as the other values do
-(in m below 20 km, to 10 m; in km above, to 0.1 km) and reads a number
-typed into it (`altTyped`): in km below 300, in metres from 300 on (the
-heights in km end below 300, those in metres start there), or as `m` or
-`km` after it says. The state keeps the height itself, not the slider's
+(in m below 20 km, to 10 m; in km above, to 0.1 km, and from 100 km in
+whole km) and reads a number typed into it (`altTyped`): in km below 300,
+in metres from 300 on, or as `m` or `km` after it says. (The rule is older
+than the range above 40 km, and is kept, so that a number typed means what
+it meant: "400" is 400 m. Heights from 300 to 400 km are typed with their
+unit, "400 km", as the field shows them.) The state keeps the height itself, not the slider's
 place: `?alt=11` draws at 11 km exactly, as before; a height set by the
 slider is rounded to 10 m.
 
@@ -366,7 +373,7 @@ before the renderer). A simple model, not a simulator:
   `v cos(climb)`; the altitude changes at `v sin(climb)`, through
   `climbTo` (the sound) and `setAltitude` (the state, the slider, the field,
   the limits `ALT_MIN` and `ALT_MAX`; the one path of every altitude),
-  within 0.3 to 40 km. At the top or the bottom of the range the
+  within 0.3 to 400 km. At the top or the bottom of the range the
   climb eases back to 0 at `PITCH_RATE`.
 - **The controls** give rates from -1 to 1: the keys (by `code`, so WASD
   sits in the same place on every layout; not while the focus is in a
@@ -536,10 +543,19 @@ the overlays; it takes no pointer, so a drag on it turns the eye.
   (`MOON_AIR`), a twentieth of a step of the screen or less. By day that
   saves a second light in every march (4.8 ms of 22 at 2560 x 1440); with
   a full moon it comes in fully with the sun 5 degrees down.
-- A light below the horizon still lights the air above until it is some
-  18 degrees down. `state.sunOn` (`uSunI`) fades from 1 to 0 as the sun goes
-  from 18 to 21 degrees down (a smoothstep, `lit`), so that no step shows
-  when it stops mattering; the moon's light fades the same way.
+- A light below the horizon still lights the air in view until it is some
+  18 degrees under the eye's horizon. `state.sunOn` (`uSunI`) fades from 1
+  to 0 as the sun goes from 18 to 21 degrees under that horizon (a
+  smoothstep, `lit`, of the sun's height plus the dip of the horizon,
+  `horizonDip(alt)`), so that no step shows when it stops mattering; the
+  moon's light fades the same way. On the ground the dip is 0 (the rule
+  is the sun's height alone); it is 3.4 degrees at 11 km and 19.8 at
+  400 km. Everything in view, the ground and the air up to its top beyond
+  the limb, lies up to that dip further round the planet towards the
+  light, where the light stands as much higher: the ground's rule holds
+  for the farthest air in view from every height. From 400 km with the
+  sun 21 degrees down at the eye, the limb towards it is in daylight. The
+  fade only saves work (the shader skips a light whose `uSunI` is 0).
 - One light for the clouds and the sea (`uLight`, `uLightI`): the sun,
   then the moon. It never steps: the sun's share (`state.lightShare`,
   `uLightShare`) fades from 1 to 0 as the sun goes from 3 to 4.5 degrees
@@ -685,6 +701,27 @@ the moon, `addLight`:
   local scattering coefficient, times the transmittance to the eye; each
   species scatters it by its own phase function: the air by the light's
   shape, the aerosol by its table of views (both below).
+
+**From above the air.** Above 100 km the eye is outside the air. Each
+view ray enters it at `tAir` (`airIn`: the near crossing of the top's
+sphere, from the heights, as `eyeSphere` finds it without rounding), and
+the march runs from there to its end: `NV` samples from `tAir`, not from
+the eye. From an eye inside the air `tAir` is 0, so the same formula holds
+below and above the top, with no switch on the height: as the eye comes
+down to 100 km the entry comes to the eye, and below it every number is
+the one it was before. A ray that misses the air (from above, the sky over
+the limb) has none to march, and space is black behind it. The same holds
+for the depths: the sun's light at the eye (its disc and glare) is dimmed
+by the depth from where its ray enters the air (`depthToTop` from there),
+none for a ray that misses it, and so are `sunDepth` and `litBy` in the
+JS. (`depthToTop` itself is read only inside the air: the samples of the
+march and the clouds.) The
+air's table counts its slices from `tAir` too (see below). Before, the
+range ended at 40 km and a ray always started inside the air; above 100
+km, marched from the eye, the samples spent between the eye and the air
+were lost (from 400 km 300 to 1160 km of empty space), and the table's
+slices, counted from the eye, mostly fell there, and ended before the
+ground at the horizon (2290 km away from 400 km).
 
 The clouds and the cirrus enter the march as two layers (see
 [Low clouds](#low-clouds) and [Cirrus](#cirrus)). At each layer the march
@@ -1213,7 +1250,10 @@ that its first step is some 0.4 km; and without the clouds' shadows) for
 `LUT_AZ` x `LUT_EL`
 directions round the eye and `LUT_S` distances along each (the level's
 `airLut`: 64 x 48 and 16 at `low`, 128 x 128 and 64 at `high` and `max`), from `LUT_T0` (0.05 km) to `LUT_T1` (1200 km),
-evenly in their log; a ray that ends sooner (at the sea) keeps its end's
+evenly in their log, counted from where the ray enters the air (from an
+eye above 100 km; from inside it, the eye: see
+[From above the air](#the-air); `lutZ` takes `tAir` off the distance it
+is given); a ray that ends sooner (at the sea) keeps its end's
 values beyond. The directions are the azimuth from the stronger light's (the sun's,
 or the moon's at night: `uLutLight`; from the sun's, the moonlit sky
 stepped at the table's seam behind it), squeezed towards it (a square
@@ -5578,9 +5618,65 @@ no new ones: made anew at each step, their framebuffer checks waited for
 the GPU, up to some 100 ms on a phone. The mean reads the part drawn,
 `uFrameRes`.)
 The wall clock measures frames that follow one another: two measures in a
-row slower than 40 ms shrink `scale` (by `sqrt(SCALE_AIM / ms)`, with
-`SCALE_AIM` = 30, down to the level's `minScale`, else `MIN_SCALE` =
-0.35); faster than 24 ms grows it by 1.12, up to 1. At rest
+row slower than `SCALE_SLOW` (40 ms) shrink `scale` (by
+`sqrt(SCALE_AIM / ms)`, with `SCALE_AIM` = 30, down to the level's
+`minScale`, else `MIN_SCALE` = 0.35). A measure grows it while frames that
+much larger would take at most `SCALE_ROOM` (36 ms): their time times the
+growth's square (the pixels' share of a frame's time is at most all of
+it), so by `sqrt(SCALE_ROOM / ms)`, at most `SCALE_GROW` (1.12) and up to
+1, and only by 1 % or more. Within `SCALE_GROW` of full size it grows to
+full size if frames there would take under `SCALE_FULL` (37 ms). Frames
+of 37 to 40 ms at full size may therefore keep the picture at 0.95 to 0.99
+of the canvas's width, and the whole picture is resampled to the canvas
+to save a few percent of its pixels (simulated with 2 ms of noise in each
+frame: up to 38.5 ms the noise lets it reach full size, at 39 ms it stays
+at 0.98).
+A larger `SCALE_FULL` took the picture to full size there too, but frames
+then near 40 ms crossed it now and then by their noise, and it shrank to
+0.86 (5 times in 10 minutes at 39 ms, simulated).
+
+If the second of two slow measures comes within `SCALE_SOON` (3)
+measures of a growth (the growth's own measure not counted), that size
+was too large (`tooLarge`): the picture goes straight back to
+`SCALE_BELOW` (0.92) of it, or to its size before the growth if that was
+smaller, and grows no further than that (`ceiling`) for `hold` ms. The
+hold starts at `SCALE_HOLD` (30 s) and doubles at each such failure, up
+to `SCALE_HOLD_MAX` (4 minutes); it is `SCALE_HOLD` again once a growth
+to the size that was too large holds for `SCALE_SOON` measures, or once
+a measure under the ceiling says frames at the ceiling would take at most
+`SCALE_ROOM` (the load has fallen: the ceiling is lifted then). Slow
+frames at a size held for longer (a slider moved, the depth maps drawn
+again) set no ceiling, and shrink the picture as above.
+
+Each change of the size at `high` makes new textures and targets for the
+picture, the frame, the passes and the light (about 12 changes while the
+picture grows back from 0.6 of the canvas's width in steps of 4 %). The
+mean goes on: in flight the past is reprojected from its own size
+(`uResPast`), as from any frame, not begun again.
+
+Until issue #80 it grew only under 24 ms a frame, and frames of 24 to 40
+ms (30 frames a second) kept a picture that a few slow frames had shrunk
+small for good. A rule that grew it whenever the larger frames were
+expected under 40 ms still did not grow it at 33 ms (33 times 1.12
+squared is 41), and where frames took about 40 ms it went up and down
+every few seconds. The next one, with the room and a ceiling, shrank
+a size too large by `sqrt(SCALE_AIM / ms)` like any slow one: from 0.98
+of the width with frames of 50 ms to 0.765 (the `res` check below), far
+below the ceiling, and grew back over some 2 s at each try; and a failure at full size set no ceiling at all (its
+ceiling of 1 read as none). The
+`res` check drives frame times that follow the pixels drawn (`a`, their
+share of the canvas's) at `high`, 1280 x 720, after 16 frames of 60 ms.
+At `41 a` ms (with 2 ms of noise, 900 frames) the picture grows three
+times to 0.95 of the width and stays (the first rule: back to full size,
+then 11 changes of size after frame 300, four shrinks to as little as
+0.85). On a screen of 60 Hz with a GPU time of `35 a` ms (110 s), it
+grows to full size, where frames take 50 ms, goes back to 0.92, and tries
+again after 30 s and after 60 more: shrinks at 36.5 and 98.0 s, never
+under 0.92 of the width. Over 10 minutes (simulated, the same rule): with
+a GPU time of 35 ms at full size, 13 changes of size after the first
+10 s, four of them tries at full size that fail (at about 40, 105, 227
+and 468 s), never under 0.90; at 25 ms, full size from 3.4 s on and no
+change after. At rest
 the picture is drawn at full size; the smaller past then counts as one
 frame. `?res=` fixes `scale` for tests.
 
@@ -5594,8 +5690,7 @@ by the wall clock (headless), in that band. Measured on the fake clock:
 16 frames of 60 ms in flight, then 61 of 33 ms, left the picture at 1547 x
 870 of 2560 x 1440, stretched to the canvas: of the still's detail 3.5 to
 5 pixels across it kept 0.03, of 5 to 8 pixels 0.21 (at full size, 0.75
-and 0.92). The levels below still shrink, and still stay small after slow
-frames while frames take 24 to 40 ms.
+and 0.92). The levels below still shrink, and grow back as above.
 
 ## Quality levels
 

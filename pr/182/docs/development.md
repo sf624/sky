@@ -40,7 +40,7 @@ debug overlay shows them so).
 | `lon` | -180 to 180, 0.1 | 135 | Longitude of the observer, degrees, east positive. Only the UTC clock uses it: at a given local solar time the sky is the same at every longitude |
 | `haze` | 0 to 6, 0.05 | 1 | Multiplier on the aerosol (an optical depth of 0.09 at 550 nm at 1, a clear day; see [The air](design.md#the-air)) |
 | `wind` | 1 to 15, 0.5 | 6 | Wind over the sea, m/s |
-| `alt` | 0.3 to 40, any | 11 | Altitude of the eye, km. The slider is even in km (20 m a step) up to 13 km and even in log(h) above; the value beside it takes a number typed in m or km |
+| `alt` | 0.3 to 400, any | 11 | Altitude of the eye, km. The slider is even in km (20 m a step) up to 13 km and even in log(h) above (0.57 % a step); the value beside it takes a number typed in m or km (a bare number from 300 on is metres) |
 | `speed` | 0 to 30000 | 900 | Speed, km/h. 0 stands still, and drawing stops once the picture is clean. Up to 3000 rounded to 50 (as when the slider ended there); above, as given. The slider: steps of 50 up to 1000, then 40 steps even in log up to 30 000 |
 | `cloud` | 0 to 1, 0.01 | 0.5 | Amount of low cloud |
 | `mid` | 0 to 1, 0.01 | 0 | Amount of middle cloud (altocumulus, altostratus; see [design.md](design.md#middle-clouds)). Nothing of it is compiled until it is over 0 |
@@ -51,7 +51,7 @@ These are read directly.
 | Parameter | Default | Meaning |
 |---|---|---|
 | `yaw` | the sun's direction as a `yaw`, + 65 | Direction of view, degrees: 0 south, 90 west, -90 east. A larger `yaw` turns the view to the right (clockwise seen from above) |
-| `pitch` | -8 | Elevation of the view, degrees, up positive. Not clamped (a drag clamps to 89) |
+| `pitch` | -8 | Elevation of the view, degrees, up positive. Not clamped (a drag clamps to 90: straight up or down) |
 | `heading` | `yaw` - 60 | Direction flown at the start, degrees, as `yaw` (0 south, 90 west; the HUD shows it as a compass bearing, 180 more). The aircraft can turn from it (see [design.md](design.md#steering)) |
 | `bank` | 0 | The aircraft's bank, degrees, right wing down positive, clamped to ±60. In flight it turns; at speed 0 it only tilts the view |
 | `climb` | 0 | The aircraft's climb, degrees, nose up positive, clamped to ±15. In flight the altitude changes; at speed 0 it only tilts the view |
@@ -231,7 +231,10 @@ night, haze, strong wind.
 A change of the picture is checked over a matrix of scenes, each beside a
 photograph of the same kind: altitude (about 0.3 km, 3 to 5 km, 11 km) by
 time (day, dusk, night) by clouds (low clouds, thin clouds, few and many),
-towards the sun and away from it, at rest and in flight. The rule and what
+towards the sun and away from it, at rest and in flight; a change of the
+air, the light or the exposure also at 40, 100 and 400 km (the
+stratosphere, the top of the air, the station's height), looking level, 30
+degrees down and straight down. The rule and what
 to report are in [`CLAUDE.md`](https://github.com/sf624/sky/blob/main/CLAUDE.md).
 The picture comes before the processing load.
 
