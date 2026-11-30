@@ -2791,6 +2791,15 @@ const float CF_LO = 0.45, CF_HI = 0.95; // the range of the heaps' base shape (P
 const vec2 CF_VEIL = vec2(0.4, 0.3); // the veil at the base of a closed sheet: its density, and the share of the depth it fades over
 const float CF_CLOSE = 0.68, CF_FLOOR = 0.6;  // the amount over which the cover closes, and the floor under the shape that closes it
 const float CF_RELIEF = 0.35;       // a sheet: how far its cells raise and lower its top, of its height
+// A sheet's domes (uHeads' balls of 2 km, 1 km and 500 m, see cloudShape): how far its top sinks at the creases
+// between them, of its height, and the power on 1 - dome (broad crowns, narrow creases); the weights of the 2 km
+// and the 1 km domes where the cells are small and where they are large (CF_DOME_W: 2 km small, 2 km large, 1 km
+// small, 1 km large) and of the 500 m ones; and the mean of (1 - dome)^power where they are small and large,
+// which the top sinks by where the read is too coarse to show them (from a Monte Carlo of the balls).
+const vec2 CF_DOMES = vec2(0.4, 1.5);
+const vec4 CF_DOME_W = vec4(0.3, 1.0, 1.0, 0.6);
+const float CF_DOME_B = 0.7;
+const vec2 CF_DOME_MEAN = vec2(0.332, 0.306);
 const float CF_SMALL = 0.35;        // heaps: the weight of the 1 km cells by themselves
 const float CF_BIG = 0.25;          // heaps: the weight of the base shape read 4 times larger (8 km)
 const vec2 CF_LEAN = vec2(0.22, 0.11); // how far a cloud leans with the wind's shear, km per km of height
@@ -3031,7 +3040,7 @@ float cloudShape(vec3 p, float lod, bool fine, out float y, out vec4 q, out floa
   if (t >= tTop && towerKm < -CF_OUT) return max(-(t - tTop) * a.depth - 0.02, towerKm + 0.5 * CF_OUT);
   if (overBase <= -0.1) return base;
 #endif
-  float rise = 0.0;
+  float rise = 0.0, dip = 0.0;
   // The place in the noise: its tile is BASE_KM wide; a depth into it that
   // drifts from place to place (far) keeps two tiles from showing the same
   // clouds; and it leans with the wind's shear.
@@ -3103,13 +3112,25 @@ float cloudShape(vec3 p, float lod, bool fine, out float y, out vec4 q, out floa
       // (The record's smooth: long swells in place of the cells' relief, from the same Perlin-Worley noise, some 100 m
       // over 8 km and half of that over 2 km; within the same bound, 0.7 CF_RELIEF, that the map of the tops takes.)
       rise = CF_RELIEF * max(0.35 * m.b + 0.35 * c.g + 0.3 * c.b - 0.3, 0.0) * (1.0 - a.form) * (1.0 - uLow.w) + CF_RELIEF * clamp(0.8 * (pm - 0.3) + 0.4 * (pn - 0.3), 0.0, 0.7) * (1.0 - a.form) * uLow.w;
+      // Domes of unlike size packed edge to edge: the top sinks between them (dip, a shift of the profile below, so that
+      // the lumps on it keep their size). Each ball of uHeads (2 km, 1 km, 500 m) as a paraboloid, 1 - d^2 / 2 of its
+      // radius d: wider than the ball, to the read's floor at d^2 = 2, so that every place lies under some dome and
+      // neighbours meet in V-shaped creases. (As the balls themselves, flat-topped half-spheres on a floor, the largest
+      // was a pancake a km wide from 3 km, and the floor between them broad soft hollows.) Where the noise of 32 km is
+      // high the 2 km domes stand highest, elsewhere those of 1 km: patches of large and of small cells. (A second read
+      // drawn out along or across the wind, for rows, gave streaks or nothing to see.)
+      float big = smoothstep(0.45, 0.75, m.r);
+      vec3 v = 2.0 * textureLod(uHeads, q.xyz, max(lod, 0.0)).rgb - 1.0;
+      vec3 hs = clamp(0.5 * (mix(v, v * v, step(0.0, v)) + 1.0), 0.0, 1.0);
+      float dome = max(mix(CF_DOME_W.x, CF_DOME_W.y, big) * hs.r, max(mix(CF_DOME_W.z, CF_DOME_W.w, big) * hs.g, CF_DOME_B * hs.b));
+      dip = CF_DOMES.x * mix(pow(1.0 - dome, CF_DOMES.y), mix(CF_DOME_MEAN.x, CF_DOME_MEAN.y, big), smoothstep(1.5, 3.0, lod)) * (1.0 - a.form) * (1.0 - uLow.w);
     }
   }
   swirl = CF_SWIRL * (1.0 - 0.7 * heapUp) * (n.gba - n.bag);
   knob = 1.0 - (0.6 * n.b + 0.4 * n.a);
   // (A tower stands highest over the middle of its large cell and lower
   // towards its sides: a dome of turrets, not a block with a flat top.)
-  float prof = 1.0 - pow(max(t / (1.0 + rise), 0.0), k);
+  float prof = 1.0 - pow(max((t + dip) / (1.0 + rise), 0.0), k);
   // (Where the amount is over CF_CLOSE the cover closes: no place is quite
   // empty. Only where the sheet's shape is (nearly) whole: under a shape held
   // back, the floor and the veil below were flat pale plates with straight
