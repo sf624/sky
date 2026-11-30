@@ -4458,14 +4458,18 @@ void clouds(vec3 o, vec3 d, float ta, float tb, float jitter,
           vec2 s = uMapShift[l], at = 0.5 * (q.xy / (max(q.z, 1e-6) * view.z) * view.y + view.xy) / Q_PASS - uJitter;
           ivec2 ij = ivec2(floor((at - s + 0.5) * 0.5));
           vec2 tent = max(1.0 - abs(at - 2.0 * vec2(ij) - s - 0.5), 0.0);
-          if (way.w > 0.5 && q.z > 0.0 && ij == clamp(ij, ivec2(0), ivec2(ceil(view.xy / (2.0 * Q_PASS))) - 1)) {
-            vec4 a, b;
-            lightMapAt(ij, l, a, b);
-            float wk = tent.x * tent.y * max(1.0 - abs(a.x - far) / tol, 0.0) * (a.x >= 0.0 ? 1.0 : 0.0);
-            A += wk * a;
-            B += wk * b;
-            ws += wk;
-          }
+          // (Each layer read, also where it may not be, at a weight of 0:
+          // read only where it may be, the frame of the overcast view took
+          // 1.5 ms more on Direct3D 11, the reads waiting one after the
+          // other.)
+          ivec2 inside = clamp(ij, ivec2(0), ivec2(ceil(view.xy / (2.0 * Q_PASS))) - 1);
+          vec4 a, b;
+          lightMapAt(inside, l, a, b);
+          float wk = way.w > 0.5 && q.z > 0.0 && ij == inside ? tent.x * tent.y : 0.0;
+          wk *= max(1.0 - abs(a.x - far) / tol, 0.0) * (a.x >= 0.0 ? 1.0 : 0.0);
+          A += wk * a;
+          B += wk * b;
+          ws += wk;
         }
         if (ws < MAP_HELD) {
           // The last map round this pixel, by bilinear weights, where its
