@@ -4190,6 +4190,35 @@
    "bad": "661690d",
    "fixed": null,
    "note": "The band 1 to 3 degrees over the horizon over the sky 21 to 29 degrees up, in the same still. 661690d: 1.112; the table of multiple scattering by orders: 1.191 (the page's light 1 to 8 degrees up to the side over the reference's, in a float64 copy of addLight: 0.79 to 0.91 on main, 0.96 to 1.02 now). Its colour against the sky above barely moves (linear b/g over the sky's 0.709 and 0.706): the entry holds the level only."
+  },
+  {
+   "name": "few-heaps-apart-11km",
+   "q": "date=172&time=15.75&cirrus=0&at=60,40&cloud=0.2&alt=11&pitch=-45",
+   "reported": "2026-11-30",
+   "wrong": "with few low clouds (cloud 0.3 or less) the heaps joined into sprawling masses with swarms of crumbs, in clusters with empty sea between; photographs show separate heaps of unlike size with clean gaps",
+   "measures": [
+    {
+     "measure": "blobSize",
+     "region": [
+      0.3,
+      0.15,
+      0.7,
+      0.6
+     ],
+     "max": 0.004
+    }
+   ],
+   "bad": "408ae3e",
+   "fixed": "378a102",
+   "note": "The heaps in the middle of the view, away from the sun's glitter: the cloud mask's parts weighted by their area. Main 408ae3e: 0.0082 (masses of merged heaps); the sites of #189: 0.0020. Limit 0.004, about the middle of the two on a log scale.",
+   "reference": {
+    "408ae3e": {
+     "blobSize": 0.0082
+    },
+    "378a102": {
+     "blobSize": 0.002
+    }
+   }
   }
  ]
 }
