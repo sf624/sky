@@ -4177,6 +4177,113 @@
    "note": "A deck (cloud 0.9) 45 degrees down: the Earth between the disc's old edge and the limb, across the middle of the view. Its cloud cover (cloud mask: 120 levels or more, saturation 0.22 or less): 0.038 on main at 707f9a2 (the plain sea beyond the disc), 0.767 once the march reaches the limb (marchReach)."
   },
   {
+   "name": "orbit-weather-no-grid-400km",
+   "q": "alt=400&cloud=0.9&pitch=-90&time=12.5&yaw=60",
+   "reported": "2026-11-30",
+   "wrong": "new heights (#39): from 400 km the weather map of 256 km showed as a grid of like tiles, the same holes in a deck again and again",
+   "measures": [
+    {
+     "measure": "tileRepeat",
+     "region": [
+      0.02,
+      0.02,
+      0.96,
+      0.96
+     ],
+     "max": 0.5
+    }
+   ],
+   "bad": "a929a6b",
+   "fixed": "FIXED",
+   "note": "A deck (cloud 0.9) straight down from 400 km: a tile is some 384 px. The largest correlation of the picture with itself one tile on: 0.61 at a929a6b, 0.40 with the weather at large (bigCloud). Weather that does not repeat gives some 0.2: in the decks the grid can still be found."
+  },
+  {
+   "name": "orbit-weather-at-large-400km",
+   "q": "alt=400&cloud=0.9&pitch=-45&time=12.5&yaw=60",
+   "reported": "2026-11-30",
+   "wrong": "new heights (#39): from 400 km the clouds were an even speckle to the limb, the same cover everywhere: no clear regions, decks with edges or bands of hundreds of km",
+   "measures": [
+    {
+     "measure": "cover",
+     "region": [
+      0.05,
+      0.3,
+      0.3,
+      0.25
+     ],
+     "min": 0.45
+    },
+    {
+     "measure": "cover",
+     "region": [
+      0.7,
+      0.2,
+      0.28,
+      0.25
+     ],
+     "max": 0.4
+    }
+   ],
+   "bad": "a929a6b",
+   "fixed": "FIXED",
+   "note": "A deck (cloud 0.9) 45 degrees down: on the left a deck, on the right a clear region of the weather at large. Their cloud covers: 0.69 and 0.67 at a929a6b, 0.63 and 0.20 with the weather at large."
+  },
+  {
+   "name": "orbit-glint-no-blocks-400km",
+   "q": "alt=400&cloud=0.5&pitch=-30&date=80&lat=0&time=16&yaw=90",
+   "reported": "2026-11-30",
+   "wrong": "new heights (#39): from 400 km the sun's glint on the sea was a field of dark blocks drawn out along the light (the clouds' shadow map has texels of some 14 km there)",
+   "measures": [
+    {
+     "measure": "lumaPct",
+     "p": 2,
+     "region": [
+      0.4,
+      0.35,
+      0.2,
+      0.4
+     ],
+     "min": 152
+    }
+   ],
+   "bad": "a929a6b",
+   "fixed": "FIXED",
+   "note": "The glint 30 degrees down with the sun 30 degrees up. The darkest 2 % of its middle: 123 at a929a6b (the blocks), 163 once the sea reads the shadow over a texel from orbit."
+  },
+  {
+   "name": "orbit-aerosol-veil-400km",
+   "q": "alt=400&cloud=0&cirrus=0&date=80&lat=0&time=15.8667&yaw=-90&pitch=-89.9",
+   "reported": "2026-11-30",
+   "wrong": "new heights (#39): from orbit the Earth by day was too blue: the air's march from the top of the air read the aerosol, within 2 km of the sea, at 5 km up, and its veil gave less than half its light",
+   "measures": [
+    {
+     "measure": "meanColour",
+     "of": "rg",
+     "region": [
+      0.3,
+      0.3,
+      0.4,
+      0.4
+     ],
+     "min": 0.24
+    },
+    {
+     "measure": "meanColour",
+     "of": "bg",
+     "region": [
+      0.3,
+      0.3,
+      0.4,
+      0.4
+     ],
+     "max": 3.3
+    }
+   ],
+   "bad": "a929a6b",
+   "fixed": "FIXED",
+   "note": "The clear sea straight down from 400 km, the sun 32 degrees up, away from it. Red and blue over green of the middle, in linear light: 0.21 and 3.47 at a929a6b, 0.27 and 3.07 with the march denser near the ground (airRun). In the page's linear light (no camera) the air now matches the reference (tools/ref) within 4 %; photographs from the station show the sea at 0.55 to 0.75 and 1.16 to 1.61: the rest is the camera's colour."
+  },
+  {
    "name": "twilight-low-sky-away-0.3km",
    "q": "date=80&lat=35&moon=0&alt=0.3&cloud=0&cirrus=0&pitch=4&yaw=-85.78&time=18.48875",
    "reported": "2026-11-29",

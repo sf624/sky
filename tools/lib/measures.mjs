@@ -838,4 +838,29 @@ export function foamLong(img, { region: box, k = 1.6, min = 12 } = {}) {
   return median(foamPieces(foamRatio(img, box), k).filter((q) => q.area >= min).map((q) => q.long));
 }
 
-export const MEASURES = { fray, foamCover, foamLight, foamRepeat, foamBig, foamWays, foamLong, lumaPct, brightColour, meanColour, cover, coverRise, coverFall, exposureStep, balanceStep, lumaRise, flatPlate, clumping, regularity, spectrumPeak, detailScale, specksCv, speckDensity, grain, verticalWalls, edgeRatio, relief, blobSize, lineDip, columnJump, patchStops, stars, starShape, texture, fringe, rollEven, rollLong };
+// tileRepeat: a picture that shows the same tile again one tile on: the largest correlation of the luma (over the
+// region) with itself moved by r px, r from opt.r[0] to opt.r[1] (every 6 px), over all directions (every 3
+// degrees). Straight down from 400 km, the weather map of 256 km is some 384 px of a still 720 px high: 0.61 with
+// cloud 0.9 at a929a6b (the map repeating in a grid); weather that does not repeat, about 0.2.
+export function tileRepeat(img, { region: box, r = [330, 440] } = {}) {
+  const R = region(img, box), { w, h, l } = R;
+  let best = -1;
+  for (let deg = 0; deg < 180; deg += 3) {
+    for (let d = r[0]; d <= r[1]; d += 6) {
+      const dx = Math.round(d * Math.cos(deg * Math.PI / 180)), dy = Math.round(d * Math.sin(deg * Math.PI / 180));
+      if (Math.abs(dx) >= w - 50 || dy >= h - 50) continue;
+      let n = 0, sa = 0, sb = 0, saa = 0, sbb = 0, sab = 0;
+      for (let y = 0; y + dy < h; y += 2) {
+        for (let x = Math.max(0, -dx); x < w && x + dx < w; x += 2) {
+          const a = l[y * w + x], b = l[(y + dy) * w + x + dx];
+          n++; sa += a; sb += b; saa += a * a; sbb += b * b; sab += a * b;
+        }
+      }
+      const va = saa - sa * sa / n, vb = sbb - sb * sb / n;
+      if (n > 1000 && va > 0 && vb > 0) best = Math.max(best, (sab - sa * sb / n) / Math.sqrt(va * vb));
+    }
+  }
+  return best;
+}
+
+export const MEASURES = { tileRepeat, fray, foamCover, foamLight, foamRepeat, foamBig, foamWays, foamLong, lumaPct, brightColour, meanColour, cover, coverRise, coverFall, exposureStep, balanceStep, lumaRise, flatPlate, clumping, regularity, spectrumPeak, detailScale, specksCv, speckDensity, grain, verticalWalls, edgeRatio, relief, blobSize, lineDip, columnJump, patchStops, stars, starShape, texture, fringe, rollEven, rollLong };
