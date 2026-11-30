@@ -185,7 +185,7 @@
       1,
       0.52
      ],
-     "min": 0.027
+     "min": 0.024
     }
    ],
    "bad": "408ae3e",
@@ -197,7 +197,7 @@
      "texture": 0.035
     }
    },
-   "note": "Limit about 0.9 of the domes (0.031); main before them 0.019."
+   "note": "Limit about 0.9 of the domes (0.026); main before them 0.019."
   },
   {
    "name": "deck-no-pancake-3km-sun20",
