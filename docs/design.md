@@ -1854,7 +1854,7 @@ first two steps, and over its own steps past those without the map of the
 clouds' shadow, `tauN`, and over those of them within 175 m, `tauNn`), taken an optical depth of 1 into the cloud. (Until #77, where the ray entered it: for a cloud with a soft edge that is its faint fringe, the light there was that of a wisp or of a crease behind one, and stage 1 drew thin dark lines along the lobes of near tops.) A ray that leaves a cloud before the depth its light was to be taken at takes it at the middle, by weight, of what it met there: at the place it left, a ray that grazed a lobe took the light of the lobe's far side. Stage 0 keeps its last four maps, the layers of one texture
 (`uLightMap`). Each frame it draws one of them, and its ray of a block of
 2 by 2 pixels goes through one of the four, all four in turn
-(`mapShift`: layer 0 to 3, (0, 0), (1, 0), (1, 1), (0, 1)), at a jitter
+(`uMapShift`: layers 0 to 3, (0, 0), (1, 0), (1, 1), (0, 1)), at a jitter
 of the layer's own (`uMapJitter`, Halton (2, 3) of the layer's own count,
 so that over its frames each layer's rays cover their pixels evenly).
 For each layer the page keeps the camera it was drawn with, where the eye
