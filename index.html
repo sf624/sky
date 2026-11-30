@@ -4500,7 +4500,12 @@ void clouds(vec3 o, vec3 d, float ta, float tb, float jitter,
         // the four layers left unread where the read is wholly soft, the
         // loop over them a branch of its own, 10 % more.)
         float soft = max(uMapSoft, clamp((4.0 - valid) / 1.5, 0.0, 1.0));
-        vec2 hp = (gl_FragCoord.xy - 0.5 - uMapNewShift) * 0.5, fr = fract(hp);
+        // (Where this pixel's ray crossed it, in the last map's texels: its
+        // rays went through 2 i + uMapNewShift + 0.5 + uMapJitter (see the
+        // first stage's viewRay), this one through gl_FragCoord + uJitter.
+        // Without the two jitters the weights were off by up to half a texel,
+        // at random from frame to frame.)
+        vec2 hp = (gl_FragCoord.xy + uJitter - uMapJitter - 0.5 - uMapNewShift) * 0.5, fr = fract(hp);
         ivec2 i0 = ivec2(floor(hp)), top = ivec2(ceil(uRes / (2.0 * Q_PASS))) - 1;
         vec4 An = vec4(0.0), Bn = vec4(0.0);
         float wn = 0.0;
