@@ -1956,8 +1956,10 @@ uniform float uPass;
 // How far the aircraft has flown, km: clouds and sea are read at p.xz + uDrift.
 // It wraps at the width of the weather map, which every pattern must divide.
 uniform vec2 uDrift;
-// The same way flown on the weather at large (see bigCloud), km: it wraps at BIG_KM.
+// The same way flown on the weather at large (see bigCloud), km: it wraps at BIG_KM. uBigOn: 1 where a place in
+// view may be thinned by it (bigWhole in the JS), else 0.
 uniform vec2 uPlace;
+uniform float uBigOn;
 uniform float uCirrus;  // amount of high, thin cloud: 0 (none) to 1
 // The low layer's record (state.low in the JS; see cloudLayer). x: km added to the level of the bases; y: a factor
 // on the depth; z: the form's bias, added to the amount that turns heaps into a sheet (-1: heaps at every amount,
@@ -3034,7 +3036,11 @@ float cloudShape(vec3 p, float lod, bool fine, out float y, out vec4 q, out floa
 #ifdef TOPS_MAP
   Layer a = cloudLayer(x, lod, uCloud);
 #else
-  Layer a = cloudLayer(x, lod, uCloud * bigCloud(p.xz));
+  // (Not read at all where no place in view is thinned, uBigOn 0: read there too, the frame took up to a fifth
+  // longer on Direct3D 11 among heaps at 3 km.)
+  float cloud = uCloud;
+  if (uBigOn > 0.0) cloud *= bigCloud(p.xz);
+  Layer a = cloudLayer(x, lod, cloud);
 #endif
   overBase = h - a.level;
   formAt = a.form;
@@ -4532,7 +4538,7 @@ void clouds(vec3 o, vec3 d, float ta, float tb, float jitter,
           // (The tops for the slider's cloud, and below them those for any less: where the weather at large
           // thins it, heaps may stand where the slider's cloud is a sheet, and higher.)
           ivec2 n = textureSize(uTops, 0) / ivec2(1, 2), at = ivec2(fract((p.xz + uDrift) / WEATHER_KM) * vec2(n)) % n;
-          if (bigCloud(p.xz) < 1.0) at.y += n.y;
+          if (uBigOn > 0.0 && bigCloud(p.xz) < 1.0) at.y += n.y;
           vec4 top = CB + (CT - CB) * texelFetch(uTops, at, 0);
           vec4 room = min((heightAt(p) - top) / max(-dy, 1e-4), vec4(0.25, 0.5, 1.0, 2.0) / sqrt(max(1.0 - dy * dy, 1e-6)));
           next = max(next, max(max(room.x, room.y), max(room.z, room.w)) - jitter * COARSE * dsAir);
@@ -12877,6 +12883,7 @@ const SkySound = (() => {
         ['uniform1f', 'uWind', state.wind],
         ['uniform2fv', 'uDrift', state.drift],
         ['uniform2fv', 'uPlace', state.place],
+        ['uniform1f', 'uBigOn', bigWhole(v.alt) ? 0 : 1],
         ['uniform1f', 'uCirrus', state.cirrus],
         ['uniform3fv', 'uLight', state.light],
         ['uniform1f', 'uLightI', state.lightI],
@@ -13247,7 +13254,7 @@ const SkySound = (() => {
     const SHADOW = Q.shadow, COLUMN = Q.column, SHADOW_STALE = Q.stale || 0.5;
     const S = {};
     gl.useProgram(shadowProg);
-    for (const n of ['uRes', 'uAlt', 'uDir', 'uColumnMap', 'uLayer', 'uDrift', 'uPlace', 'uCloud', 'uLow', 'uLowTowers']) S[n] = gl.getUniformLocation(shadowProg, n);
+    for (const n of ['uRes', 'uAlt', 'uDir', 'uColumnMap', 'uLayer', 'uDrift', 'uPlace', 'uBigOn', 'uCloud', 'uLow', 'uLowTowers']) S[n] = gl.getUniformLocation(shadowProg, n);
     gl.uniform1i(gl.getUniformLocation(shadowProg, 'uNoise'), 2);
     gl.uniform1i(gl.getUniformLocation(shadowProg, 'uHeads'), 22);
     gl.uniform1i(gl.getUniformLocation(shadowProg, 'uTower'), 30);
@@ -13828,6 +13835,7 @@ const SkySound = (() => {
         gl.uniform1f(S.uLayer, layer);
         gl.uniform2fv(S.uDrift, state.drift);
         gl.uniform2fv(S.uPlace, state.place);
+        gl.uniform1f(S.uBigOn, bigWhole(v.alt) ? 0 : 1);
         gl.uniform1f(S.uCloud, v.cloud);
         gl.uniform4fv(S.uLow, lowUniform());
         gl.uniform1f(S.uLowTowers, state.low.towers);
