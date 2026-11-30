@@ -374,9 +374,9 @@ shows nothing: Microsoft's compiler may fold or flatten a branch after a
 harmless-looking edit, and the frame gets a fifth slower with the same
 picture (see the GLSL rules). Before a pull request that changes what is
 drawn is shown, run `node tools/sky.mjs d3dperf` on the owner's machine
-(WSL with Windows Chrome; it skips elsewhere): eight views, the branch
-against `origin/main` in turns, some 10 minutes. Put its last line
-(`d3dperf: 8 views, worst …`) in the pull request's description. A view
+(WSL with Windows Chrome; it skips elsewhere): ten views, the branch
+against `origin/main` in turns, some 12 minutes. Put its last line
+(`d3dperf: 10 views, worst …`) in the pull request's description. A view
 fails above 1.10 times main's frame time, the working limit for one pull
 request; an `undecided` view is not a pass: run it again (`--views`,
 `--rounds`). See

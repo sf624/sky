@@ -2859,7 +2859,7 @@ const vec3 TW_FOOT = vec3(1.4, 3.1, 0.14);
 // stratocumulus; 1: heaps, cumulus; tower: how much of a heap is a tower). From the weather map (R: amount, G: depth, B: the gusts' map,
 // which also moves the bases, A: where the air rises, towers) and the Clouds
 // slider. (One record per layer: a stack of layers is this, once each.)
-struct Layer { float level, depth, amount, form, tower, fair, gather, lane, core, meso; vec4 far; };
+struct Layer { float level, depth, amount, form, tower, fair, gather, lane, core; vec4 far; };
 Layer cloudLayer(vec2 x, float lod) {
   Layer a;
   vec4 wide = textureLod(uWeather, x / WEATHER_KM, 6.5);
@@ -2894,7 +2894,6 @@ Layer cloudLayer(vec2 x, float lod) {
   vec2 xm = x / WEATHER_KM + vec2(-0.3125, 0.469);
   float meso = textureLod(uWeather, xm, 3.5).r - 0.6 * (textureLod(uWeather, xm, 6.5).r - 0.5), mark = mix(CF_MESO.x, CF_MESO.y, min(2.0 * uCloud, 1.0));
   a.lane = 1.0 - smoothstep(mark - CF_MESO.z, mark + CF_MESO.z, meso);
-  a.meso = meso;
   a.core = smoothstep(mark + CF_MESO.z, mark + 4.0 * CF_MESO.z, meso);
   // Towers: how far the layer lets them grow where the air rises (see cloudShape), with the slider and among heaps.
   // (Among heaps only, a form over 0.6: in a sheet that forms, the heaps gathered round a tower's foot, sunk into
@@ -2936,7 +2935,7 @@ const vec2 FS_CELL = vec2(5.12, 2.56);
 const float FS_GAP = 0.35;          // the clear air a site's lobes keep from its cell's edges and from the large site, km
 const vec2 FS_LARGE = vec2(1.4, 4.0), FS_SMALL = vec2(0.3, 1.2); // the diameters of the large and the small sites, km
 const float FS_TALL = 0.8;          // a site's dome is no higher than this of its radius
-const vec2 FS_LOBE = vec2(1.2, 1.2);
+const vec2 FS_LOBE = vec2(1.2, 1.2); // the dome the discs stand within, of the site's radius and height
 vec3 fewSite(vec2 cell, float C, uint salt, float p, vec2 dr) {
   float n = WEATHER_KM / C;
   vec2 cw = cell - n * floor(cell / n);
@@ -2949,8 +2948,6 @@ vec3 fewSite(vec2 cell, float C, uint salt, float p, vec2 dr) {
   rad = min(rad, ((0.5 - max(abs(j.x), abs(j.y))) * C - FS_GAP) / FS_LOBE.x);
   return vec3(c, rad);
 }
-// A site's dome, as a disc's (see cloudShape): half an ellipsoid of radius r and height hs, how far inside it the place
-// is (km, to first order) and its height there. d: the distance from the site's middle; ob: the height over the base.
 // When a place goes over from the sites to main's heaps, as the slider passes 0.3 to 0.5 (t, 0 to 1): at a time of
 // its own, from a value noise over cells of FS_SWAP km (smooth; not tied to the clusters, so that places that gain
 // cloud and places that lose it go over together, and the cover rises all the way).
@@ -2966,6 +2963,8 @@ float fewSwap(vec2 x, float t) {
   v = smoothstep(0.15, 0.85, v);
   return smoothstep(v - 0.15, v + 0.15, 1.3 * t - 0.15);
 }
+// A site's dome, as a disc's (see cloudShape): half an ellipsoid of radius r and height hs, how far inside it the place
+// is (km, to first order) and its height there. d: the distance from the site's middle; ob: the height over the base.
 vec2 fewDome(float d, float r, float hs, float ob) {
   // (No site, or one too small to matter: as far as its middle. Smaller, the ellipsoid's measure overflowed.)
   if (r <= 0.01) return vec2(-sqrt(d * d + ob * ob), 0.0);
@@ -3245,7 +3244,7 @@ float cloudShape(vec3 p, float lod, bool fine, out float y, out vec4 q, out floa
     // only within a dome a little larger (FS_LOBE): so the gaps between sites are clear. (The sites say where heaps
     // stand: the lanes leave the discs on them.) From 0.3 to 0.5 (few from 1 to 0) the field goes over into main's
     // heaps, each place at a time of its own (fewSwap): the sites' heaps shrink there as main's grow.
-    float few = 1.0 - smoothstep(0.3, 0.5, uCloud), swap = few < 1.0 ? fewSwap(xs, 1.0 - few) : 0.0;
+    float few = 1.0 - smoothstep(0.3, 0.5, uCloud), swap = few >= 1.0 ? 0.0 : few <= 0.0 ? 1.0 : fewSwap(xs, 1.0 - few);
     vec3 thr = max(CF_DISC - CF_DISC_AM * a.fair - CF_GATHER * a.gather - vec3(CF_CORE * a.core, 0.0, 0.0) - TW_FOOT.z * towerFoot * vec3(1.0, 1.0, 0.0), CF_DISC_MIN) + CF_LANE * a.lane * (1.0 - towerFoot) * swap;
     vec3 sb = vec3(0.0, 0.0, -1.0), ss = sb;
     float hb = 1.0, hs = 1.0, db = 9.0, ds = 9.0;
