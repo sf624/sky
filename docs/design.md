@@ -1592,6 +1592,20 @@ the joins between its kinds drew flat-topped blocks, walls and rims.)
   them as broad soft hollows. A power over 1.5 on a narrower dome made
   mesas: flat tops with cliffs. A second read drawn out along the wind,
   for rows, drew streaks towards the horizon from cruise height.)
+  The dip only lowers the field, so it is worked out only where the
+  sheet holds cloud without it (elsewhere the place is outside either
+  way), and read only where it does not fade to its mean. The early way
+  out (`tTop`) is lower by the least dip, its mean from afar, where no
+  heap stands. In clear air between the top without the dip and the
+  sunk top the march takes longer steps (see the march). Counted per
+  pixel in the overcast view of `d3dperf` (1920 x 1080, the second
+  stage), the dip read at every place under the bound took a read of
+  `uHeads` at 14.3 of the 19.5 reads of the field, mostly in clear air
+  over the top, and the sunk top 1.7 more reads with the whole shape
+  worked out; the low clouds' two stages took 45 % longer on GL and the
+  frame a third longer on Direct3D 11. Now 6.9 reads of `uHeads`, and
+  about as many whole shapes as before the domes (12.8 against 12.6);
+  the two stages take 18 % longer than without the domes on GL.
 - **The fine noise** (`cloudField`): `uNoise` again, 7 times finer
   (`DETAIL`: Worley cells of 285, 143 and 71 m), read at the pixel's own
   mip level (from far, cells of a few pixels thin the cloud evenly and do
@@ -1809,9 +1823,17 @@ grows with them.
   `CT`. So a cloud in front of the horizon looks the same above and below
   it.
 - In clear air the field tells roughly how far the next surface is: steps
-  of `0.35 * |f|`, between `FINE * ds` and `COARSE * dsAir`. A long stride
+  of `0.6 * |f|`, between `FINE * ds` and `COARSE * dsAir`. A long stride
   that lands inside a cloud steps back, and the next three steps in clear
-  air are at most `ds`, so edges come out crisp. Inside, steps of
+  air are at most `ds`, so edges come out crisp. Under a sheet's top as it
+  stands without its domes but over the top sunk between them
+  (`sheetGap`, how far over it, from the profile solved for the field's
+  0), a ray going down steps 0.8 of the way down to the sunk top: the
+  field there is the sheet's density, near 0, and the march crept through
+  that band at `FINE * ds`. (Steps no finer than `1.5 ds` there besides
+  went into the deck without stepping back where `ds` is long: from 40
+  km, a field of dark specks.)
+  Inside, steps of
   `0.5 * f`, at most `ds` while more than 60 % gets through, growing to
   `dsAir` where little does; in a faint fringe as long as takes a seventh
   of the light, up to `dsAir`.
