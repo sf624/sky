@@ -4131,7 +4131,7 @@
     }
    ],
    "bad": "707f9a2",
-   "fixed": "fae11b3",
+   "fixed": "6671cbc",
    "note": "A moonless night 21 degrees down (the limb near the middle). The median of the sky over the limb's middle, and the 99th percentile of a band round the limb's middle (the line): 9.9 and 9.9 on main at 707f9a2 (a grey glow, no line), 1 and 148 with the airglow drawn as its layer (airglowDepth)."
   },
   {
@@ -4152,7 +4152,7 @@
     }
    ],
    "bad": "707f9a2",
-   "fixed": "fae11b3",
+   "fixed": "6671cbc",
    "note": "Altocumulus over cumulus 45 degrees down, the same region. Its cloud cover: 0.002 on main at 707f9a2, 0.353 once the march reaches the limb (marchReach)."
   },
   {
@@ -4173,7 +4173,7 @@
     }
    ],
    "bad": "707f9a2",
-   "fixed": "fae11b3",
+   "fixed": "6671cbc",
    "note": "A deck (cloud 0.9) 45 degrees down: the Earth between the disc's old edge and the limb, across the middle of the view. Its cloud cover (cloud mask: 120 levels or more, saturation 0.22 or less): 0.038 on main at 707f9a2 (the plain sea beyond the disc), 0.767 once the march reaches the limb (marchReach)."
   },
   {
@@ -4296,6 +4296,105 @@
    "bad": "fd75a1d",
    "fixed": "2c8f6e3",
    "note": "#80 (found in review, not by the owner). The region is all shade. grain 2.36 on fd75a1d, 2.05 on 2c8f6e3 (the box of the four layers' nearest texels), 2.01 on main 408ae3e. Limit about halfway between the fix and the grain."
+  },
+  {
+   "name": "orbit-deck-white-400km",
+   "q": "alt=400&cloud=0.9&pitch=-45&time=12.5&yaw=60",
+   "reported": "2026-11-30",
+   "wrong": "new heights (#39): from 400 km a deck was a grey, see-through, grainy sheet with a salt of dark holes, where photographs from the station show smooth white sheets",
+   "measures": [
+    {
+     "measure": "lumaPct",
+     "p": 50,
+     "region": [
+      0.35,
+      0.5,
+      0.3,
+      0.3
+     ],
+     "min": 180
+    }
+   ],
+   "bad": "5472698",
+   "fixed": "6896dd2",
+   "note": "A deck (cloud 0.9) 45 degrees down from 400 km, the middle of the picture. Its median luma: 154 at 5472698 (steps of a share of the distance, 2.5 km there, crossing the deck in one or two), 195 with steps of at most 0.4 km of height (upStep)."
+  },
+  {
+   "name": "orbit-airglow-no-dark-line-400km",
+   "q": "alt=400&time=0&moon=0&date=80&lat=0&pitch=-21&yaw=0&cloud=0.9",
+   "reported": "2026-11-30",
+   "wrong": "new heights (#39): from 400 km at night over a deck, a dark line under the airglow's line along the limb: the near airglow was lost where the clouds hid the rays to space",
+   "measures": [
+    {
+     "measure": "lineDip",
+     "region": [
+      0.47,
+      0.455,
+      0.06,
+      0.06
+     ],
+     "cols": 2,
+     "max": 0.1
+    }
+   ],
+   "bad": "5472698",
+   "fixed": "d4b33be",
+   "note": "The limb at night from 400 km over a deck (cloud 0.9), the top of its curve. The dip of a thin dark line under the airglow's: 0.357 at 5472698, 0.005 with glowNear added after the rays' branches."
+  },
+  {
+   "name": "orbit-glint-no-blocks-400km",
+   "q": "alt=400&cloud=0.5&pitch=-30&date=80&lat=0&time=16&yaw=90",
+   "reported": "2026-11-30",
+   "wrong": "new heights (#39): from 400 km the sun's glint on the sea was a field of dark blocks drawn out along the light (the clouds' shadow map has texels of some 14 km there)",
+   "measures": [
+    {
+     "measure": "lumaPct",
+     "p": 2,
+     "region": [
+      0.4,
+      0.35,
+      0.2,
+      0.4
+     ],
+     "min": 152
+    }
+   ],
+   "bad": "5472698",
+   "fixed": "4ec6b3b",
+   "note": "The glint 30 degrees down with the sun 30 degrees up. The darkest 2 % of its middle: 123 at 5472698 (the blocks), 160 once the sea reads the shadow over a texel from orbit."
+  },
+  {
+   "name": "orbit-aerosol-veil-400km",
+   "q": "alt=400&cloud=0&cirrus=0&date=80&lat=0&time=15.8667&yaw=-90&pitch=-89.9",
+   "reported": "2026-11-30",
+   "wrong": "new heights (#39): from orbit the Earth by day was too blue: the air's march from the top of the air read the aerosol, within 2 km of the sea, at 5 km up, and its veil gave less than half its light",
+   "measures": [
+    {
+     "measure": "meanColour",
+     "of": "rg",
+     "region": [
+      0.3,
+      0.3,
+      0.4,
+      0.4
+     ],
+     "min": 0.24
+    },
+    {
+     "measure": "meanColour",
+     "of": "bg",
+     "region": [
+      0.3,
+      0.3,
+      0.4,
+      0.4
+     ],
+     "max": 3.3
+    }
+   ],
+   "bad": "5472698",
+   "fixed": "48a8df2",
+   "note": "The clear sea straight down from 400 km, the sun 32 degrees up, away from it. Red and blue over green of the middle, in linear light: 0.21 and 3.47 at 5472698, 0.27 and 3.07 with the march denser near the ground (airRun). In the page's linear light (no camera) the air now matches the reference (tools/ref) within 4 %; photographs from the station show the sea at 0.55 to 0.75 and 1.16 to 1.61: the rest is the camera's colour."
   }
  ]
 }
