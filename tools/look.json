@@ -4395,6 +4395,35 @@
    "bad": "5472698",
    "fixed": "cef356b",
    "note": "The clear sea straight down from 400 km, the sun 32 degrees up, away from it. Red and blue over green of the middle, in linear light: 0.21 and 3.47 at 5472698, 0.27 and 3.07 with the march denser near the ground (airRun). In the page's linear light (no camera) the air now matches the reference (tools/ref) within 4 %; photographs from the station show the sea at 0.55 to 0.75 and 1.16 to 1.61: the rest is the camera's colour."
+  },
+  {
+   "name": "few-heaps-apart-11km",
+   "q": "date=172&time=15.75&cirrus=0&at=60,40&cloud=0.2&alt=11&pitch=-45",
+   "reported": "2026-11-30",
+   "wrong": "with few low clouds (cloud 0.3 or less) the heaps joined into sprawling masses with swarms of crumbs, in clusters with empty sea between; photographs show separate heaps of unlike size with clean gaps",
+   "measures": [
+    {
+     "measure": "blobSize",
+     "region": [
+      0.3,
+      0.15,
+      0.7,
+      0.6
+     ],
+     "max": 0.004
+    }
+   ],
+   "bad": "408ae3e",
+   "fixed": "378a102",
+   "note": "The heaps in the middle of the view, away from the sun's glitter: the cloud mask's parts weighted by their area. Main 408ae3e: 0.0082 (masses of merged heaps); the sites of #189: 0.0020. Limit 0.004, about the middle of the two on a log scale.",
+   "reference": {
+    "408ae3e": {
+     "blobSize": 0.0082
+    },
+    "378a102": {
+     "blobSize": 0.002
+    }
+   }
   }
  ]
 }
