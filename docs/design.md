@@ -1579,8 +1579,8 @@ the joins between its kinds drew flat-topped blocks, walls and rims.)
     clouds below.)
   - **The middle and thin clouds** follow the field too (`bigShare`, by
     the same rule of the place): their amount stands where the field read
-    some 300 km off (`CI_LEAD`, `MID_LEAD`) is over a mark (`CI_EDGE` 0.5 to
-    0.85, `MID_EDGE` 0.4 to 0.75). Clear regions are clear; cirrus lies in
+    some 300 km off (`BIG_CI.xy`, `BIG_MID.xy`) is over a mark (`BIG_CI.zw`
+    0.5 to 0.85, `BIG_MID.zw` 0.4 to 0.75). Clear regions are clear; cirrus lies in
     shields and bands ahead of the cloud. Read only where a place in view
     may be thinned (`uBigOn.x`, `bigOn` in the JS).
 - **The weather map turned from cell to cell** (`mapCells`, `cellPlace`):
