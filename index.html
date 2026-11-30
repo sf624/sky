@@ -2946,7 +2946,7 @@ float bigCloud(vec2 xe) {
 }
 // The share of the middle and the thin clouds' amount that stands at xe, by the same field and the same rule of
 // place (whole within BIG_NEAR.x of the place 0,0): where the field read lead km off is over edge.x, up to
-// edge.y. (Cirrus lies in shields and bands ahead of the cloud of a front, and where the low clouds are thin
+// edge.y (BIG_CI for the thin clouds, BIG_MID for the middle ones: lead in xy, edge in zw). (Cirrus lies in shields and bands ahead of the cloud of a front, and where the low clouds are thin
 // and few, so is the sky above them, mostly: clear regions are clear.)
 float bigShare(vec2 xe, vec2 lead, vec2 edge) {
   vec2 a = bigPlace(xe);
@@ -2954,7 +2954,7 @@ float bigShare(vec2 xe, vec2 lead, vec2 edge) {
   if (r <= BIG_NEAR.x) return 1.0;
   return min(smoothstep(edge.x, edge.y, bigField(a + lead)) + 1.0 - smoothstep(BIG_NEAR.x, BIG_NEAR.y, r), 1.0);
 }
-const vec2 CI_LEAD = vec2(260.0, -170.0), CI_EDGE = vec2(0.5, 0.85), MID_LEAD = vec2(-90.0, 120.0), MID_EDGE = vec2(0.4, 0.75);
+const vec4 BIG_CI = vec4(260.0, -170.0, 0.5, 0.85), BIG_MID = vec4(-90.0, 120.0, 0.4, 0.75);
 // The weather map's place, turned and shifted from one cell to the next, so that the map (WEATHER_KM) shows no grid
 // from above, and its systems (some 85 km, three to the map) no lattice: cells of SHIFT.x km over the weather at
 // large (26 to its torus), each reading the map turned by an angle of its own about the cell's middle and shifted
@@ -4111,7 +4111,7 @@ float midDensity(vec3 p, float lod, bool fine, bool eye) {
   midLump = mix(midMottle, midLump, form);
   float den = (MID_SIGMA.x * (1.0 - form) * sheet + MID_SIGMA.y * form * cells) / mix(MID_SIGMA.x, MID_SIGMA.y, form);
   // (As much as the weather at large leaves at the place, see bigShare.)
-  return uBigOn.x > 0.0 && den > 0.0 ? den * bigShare(p.xz, MID_LEAD, MID_EDGE) : den;
+  return uBigOn.x > 0.0 && den > 0.0 ? den * bigShare(p.xz, BIG_MID.xy, BIG_MID.zw) : den;
 }
 float midExtinction(float den) {
   return mix(MID_SIGMA.x, MID_SIGMA.y, uMid.y) * min(den / MID_FULL, MID_THICK_MAX);
@@ -6663,7 +6663,7 @@ float ciDensityAll(vec2 x, int k, vec2 f1, vec2 f2, bool fibres, bool lite, vec4
 // may be thinned, uBigOn.x 0).
 float ciDensity(vec2 x, int k, vec2 f1, vec2 f2, bool fibres, bool lite, vec4 fieldsIn, vec2 fibIn) {
   float d = ciDensityAll(x, k, f1, f2, fibres, lite, fieldsIn, fibIn);
-  return uBigOn.x > 0.0 && d > 0.0 ? d * bigShare(x - uDrift, CI_LEAD, CI_EDGE) : d;
+  return uBigOn.x > 0.0 && d > 0.0 ? d * bigShare(x - uDrift, BIG_CI.xy, BIG_CI.zw) : d;
 }
 
 // The height (km) of the ice of deck k by its age: the heads near the top
