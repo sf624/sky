@@ -13,8 +13,8 @@ const KMS = (kmh) => kmh / 3600;
 // not move (the page starts its clock there).
 const reached = (x, z, kmh, heading, frames, ms) => {
   const d = KMS(kmh) * (frames - 1) * ms / 1000, h = heading * Math.PI / 180;
-  const w = (v) => ((v % WEATHER_KM) + WEATHER_KM) % WEATHER_KM;
-  return [w(x + d * Math.sin(h)), w(z + d * Math.cos(h))];
+  // (Not wrapped: ?at= wraps the way flown itself, and the place on the weather at large wraps elsewhere.)
+  return [x + d * Math.sin(h), z + d * Math.cos(h)];
 };
 const at = ([x, z]) => `at=${x.toFixed(6)},${z.toFixed(6)}`;
 
@@ -37,7 +37,9 @@ const flownPath = ({ x, z, heading, bank = 0, climb = 0, rudder = 0, kmh, frames
 // The distance of two places on the map, km, across its wrap.
 const apart = (a, b) => Math.hypot(...[0, 1].map((i) => ((a[i] - b[i] + 1.5 * WEATHER_KM) % WEATHER_KM) - 0.5 * WEATHER_KM));
 // A view of the page's flight now (window.__flight()) as a query: a still there, at rest.
-const flightQuery = (fl) => `heading=${fl.heading}&yaw=${fl.yaw}&pitch=${fl.pitch}&bank=${fl.bank}&climb=${fl.climb}&at=${fl.at[0]},${fl.at[1]}`;
+// (At the place on the weather at large where the page has one: the way flown, fl.at, wraps at 256 km, and the same
+// place on the map 256 km on is another on the weather at large.)
+const flightQuery = (fl) => { const a = fl.place || fl.at; return `heading=${fl.heading}&yaw=${fl.yaw}&pitch=${fl.pitch}&bank=${fl.bank}&climb=${fl.climb}&at=${a[0]},${a[1]}`; };
 // Where the camera cam (column-major: right, up, forward) puts the direction s on a picture w by h (pixels from
 // the top left; the page's vertical field of view is 62 degrees), or null behind the eye.
 const onScreen = (cam, s, w, h) => {
