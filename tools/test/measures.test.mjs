@@ -194,6 +194,10 @@ test('lumaRise: the largest rise of the mean luma from a picture to a later one'
   assert.equal(M.lumaRise([60, 40, 20, 10].map(grey)), 0);
   assert.ok(Math.abs(M.lumaRise([60, 15, 20, 18, 45, 30].map(grey)) - 30) < 1e-9);
   assert.ok(Math.abs(M.lumaRise([grey(10), pic(8, 8, (x) => (x < 4 ? 10 : 50))], { region: [0.5, 0, 0.5, 1] }) - 40) < 1e-9);
+  // from: the stills before it are left out (a rise into the first counted still is not one).
+  assert.equal(M.lumaRise([40, 60, 50, 30].map(grey), { from: 1 }), 0);
+  assert.ok(Math.abs(M.lumaRise([40, 60, 50, 55].map(grey), { from: 1 }) - 5) < 1e-9);
+  assert.ok(Math.abs(M.lumaRise([40, 60, 50, 55].map(grey)) - 20) < 1e-9);
 });
 
 test('flatPlate: a large smooth bright part, not knobbly cloud', () => {

@@ -99,10 +99,11 @@ export function balanceStep(imgs, { of = 'rg' } = {}) {
 
 // lumaRise, of a sweep: the largest rise of the mean luma of the region (levels of 255) from any picture to a
 // later one. A sweep of the sun's height, going down: the picture never grows brighter, so about 0. Over the whole
-// sweep, not between neighbours: a slow rise over many stills counts in full.
+// sweep, not between neighbours: a slow rise over many stills counts in full. opt.from: the first still that
+// counts (its index in the sweep, 0 by default): the stills before it are left out.
 export function lumaRise(imgs, opt = {}) {
   let low = Infinity, rise = 0;
-  for (const img of imgs) {
+  for (const img of imgs.slice(opt.from || 0)) {
     const m = mean(region(img, opt.region).l);
     rise = Math.max(rise, m - low);
     low = Math.min(low, m);
