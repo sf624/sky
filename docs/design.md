@@ -1555,7 +1555,7 @@ the joins between its kinds drew flat-topped blocks, walls and rims.)
     and turned about two lows (spirals of some 1000 km); and a quarter of
     it more or less over 250 to 500 km. It is read twice: at its own size,
     and `BIG_FINE.x` = 7 times smaller (tiles of 1170 km, 4.57 weather
-    maps), which takes up to `BIG_FINE.y` = 0.35 of the cloud. No two
+    maps), which takes up to `BIG_FINE.y` = 0.25 of the cloud. No two
     weather maps side by side meet the same of it, so the same tile shows
     other holes, or heaps instead of a deck. (Read at its own size alone,
     the decks still showed the grid: a correlation of the picture with
@@ -1564,19 +1564,53 @@ the joins between its kinds drew flat-topped blocks, walls and rims.)
   - It is read at the place on the field (`uPlace`, `state.place`: the way
     flown, as `uDrift` but wrapped at `BIG_KM`). `?at=x,z` sets it
     unwrapped.
-  - **Under 40 km near the start nothing changes.** Below `ORBIT_KM.x`
-    the field is exactly 1 within `BIG_NEAR.x` = 1200 km of the place 0,0
-    (where the page opens; the weathers' places and every view of the
-    tools are within 256 km of it, and the low clouds' march reaches 600
-    km), and comes in by `BIG_NEAR.y` = 2000 km. From `ORBIT_KM.y` up it
-    applies everywhere. A flight at 11 km meets the weather at large some
-    1200 km from the start (80 minutes at 900 km/h): over hundreds of km
-    the deck thins to heaps, opens to clear sea, closes again along a
-    band. Climbing from 40 to 100 km over the start, the weather beyond
-    some 1200 km comes in.
-  - Where the field thins the cloud, heaps and towers may stand higher
-    than the slider's own cloud: the map of the tops has a second half
-    for there (see Over the tops).
+  - **A rule of the place alone, the same at every height.** The field is
+    exactly 1 within `BIG_NEAR.x` = 1250 km of the place 0,0 (where the
+    page opens; the weathers' places and every view of the tools are
+    within 256 km of it, and the clouds' marches reach 600 to 970 km below
+    40 km), and its own from `BIG_NEAR.y` = 2000 km. In between it is
+    raised by a share that falls from 1 to 0 with the distance, so the
+    start's weather ends where the field's own cloud and that share make it
+    whole: along the field's own shapes, not on a circle. From orbit over
+    the start it is a region of cloud among the others. A flight at 11 km
+    meets the weather at large some 1250 km from the start (80 minutes at
+    900 km/h). (Before, it was whole near the start only below 40 km, and
+    applied everywhere above 100 km: climbing over one place changed the
+    clouds below.)
+  - **The middle and thin clouds** follow the field too (`bigShare`, by
+    the same rule of the place): their amount stands where the field read
+    some 300 km off (`CI_LEAD`, `MID_LEAD`) is over a mark (`CI_EDGE` 0.5 to
+    0.85, `MID_EDGE` 0.4 to 0.75). Clear regions are clear; cirrus lies in
+    shields and bands ahead of the cloud. Read only where a place in view
+    may be thinned (`uBigOn.x`, `bigOn` in the JS).
+- **The weather map turned from cell to cell** (`mapCells`, `cellPlace`):
+  from orbit the 256 km map showed as a grid, and its systems (some 85 km,
+  three to the map, on the lattice of their noise) as a lattice of blotches
+  across the whole planet. So the place on the field is cut into cells of
+  `SHIFT.x` = `BIG_KM` / 26 = 315 km, and each cell reads the low and the
+  middle clouds' record (`cloudLayer`, the middle clouds' `wm`, `wf`, `wq`
+  and streets) in the map turned by an angle of its own about its middle
+  and shifted, both from the cell's hash. The tiles' noise is read at the
+  place itself, so the clouds' own shapes do not turn, nor the wind's
+  lean. Across a border the records of the two cells (four at a corner)
+  are blended over `SHIFT.y` = 20 km on each side, and the borders bend by
+  up to `SHIFT.z` = 24 km (`bend`, sines of whole numbers of turns over
+  the torus), so that no straight line shows. The cell of the place 0,0
+  reads the map at the place itself, and nothing is turned within
+  `SHIFT_FREE` = 110 km of it (`uBigOn.y`, `bigOn` in the JS, says whether
+  a place in view may be turned).
+  - Straight down from 400 km, the correlation of the picture with itself
+    one map on (`tileRepeat`) falls from 0.40 to some 0.1 over a deck and
+    0.2 at half cover; weather that does not repeat gives about 0.2.
+  - **Under 40 km** the clouds beyond some 110 km of the place 0,0 are other
+    clouds of the same map: the views near the start keep their near
+    clouds, and the far ones along the horizon are rearranged (from 11 km a
+    band of some 45 rows of 720 under the horizon, up to 54 levels in 1 % of
+    the pixels; from 40 km some 190 rows).
+  - The map of the tops (see Over the tops) is read only in the cell of the
+    place 0,0: elsewhere the map is read turned and the noise is not, so
+    the heaps' tops are not those of the map. Its stride is for clouds
+    within some 100 km, where the map is read at its own level.
 - **The profile**: `1 - t^k`, `t` the height over the level as a share of
   the depth: flat under, round over, `k` = 2.
 - **The base shape**, from `uNoise` (128^3; R Perlin-Worley, G, B, A Worley
@@ -1944,14 +1978,8 @@ grows with them.
   100 km), and not again over a stride that met cloud. Above the heaps
   (from 4.6 and 5 km) it saved a third of the march; the picture is the
   same within the noise of the mean (outlines change where steps land).
-  Where the weather at large thins the cloud (`bigCloud` under 1), the
-  march reads a second map under the first: the highest of the tops for
-  the slider's cloud times 1, 0.9 … 0.1 (`BIG_TOPS`, drawn over each other
-  with the GPU's blend keeping the greater). Heaps and towers of a lower
-  cloud stand higher than a deck's tops. It is drawn only where the eye
-  may see such a place (`bigWhole`: above `ORBIT_KM[0]`, or within
-  `BIG_REACH` = 700 km of the edge of `BIG_NEAR`), ten more draws of the
-  first kind when the slider moves.
+  Only in the cell of the place 0,0 (`mapCells`): elsewhere the march
+  strides by the field alone.
   (A second map, of how far the nearest tops over four heights stood,
   saved nothing: a heap's bound stands up to 800 m out of it, where its
   bumps may be, so no gap was clear. Radii up to 16 km for far rays did
@@ -6292,7 +6320,7 @@ changes), by `fs` itself compiled with `TOPS_MAP` (`topsProg`):
 
 | Texture | Unit | Size and format | Holds |
 |---|---|---|---|
-| `uTops` | 23 | 1024 x 2048, RGBA8, nearest | How high the march may meet cloud within 1, 2, 4 and 8 texels (250 m to 2 km), rounded up (see the march): for the slider's cloud, and below that for any less (the weather at large) |
+| `uTops` | 23 | 1024^2, RGBA8, nearest | How high the march may meet cloud within 1, 2, 4 and 8 texels (250 m to 2 km), rounded up (see the march) |
 
 The moved maps take a draw each (`uTopsPass` -2 and -1: one target a
 draw, as ANGLE on Direct3D 11 compiles a program again for a draw into
