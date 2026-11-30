@@ -1397,7 +1397,12 @@ its end, and the sea seen from above came out darker (down from 40 km, 10
 levels of 255). The table holds
 the clouds' shadows only by their mean (the direct light below the tops
 times 1 to 0.15 as the amount of cloud goes from 0.4 to 1: without it, the
-air under a deck shone orange at its far edge at dusk). So the part of each
+air under a deck shone orange at its far edge at dusk), `shadeMean`: the
+amount at the place, the slider times the weather at large (`bigCloud`;
+the table is drawn again when the place has moved 20 km where that field
+acts). (With the slider's amount alone, where the weather at large had
+cleared the sea the pieces below gave back up to 6.7 times their light, a
+piece at a time: rings round the glint from orbit.) So the part of each
 segment below the tops is cut into `Q_LUT_SHADE` pieces (16; 4 at `low`),
 shorter near the eye, and each takes the shadow at a place in it, new each
 frame (`shaftJitter`, as the march's shafts), over that mean: the piece's
@@ -1595,22 +1600,36 @@ the joins between its kinds drew flat-topped blocks, walls and rims.)
   lean. Across a border the records of the two cells (four at a corner)
   are blended over `SHIFT.y` = 12 km on each side, and the borders bend by
   up to `SHIFT.z` = 24 km (`bend`, sines of whole numbers of turns over
-  the torus), so that no straight line shows. The cell of the place 0,0
-  reads the map at the place itself, and nothing is turned within
-  `SHIFT_FREE` = 110 km of it (`uBigOn.y`, `bigOn` in the JS, says whether
-  a place in view may be turned).
+  the torus), so that no straight line shows. Every cell is turned, the
+  one under the start too: a rule of the place alone.
+  - **Only from orbit, by programs of their own.** The map repeats in
+    sight only from orbit, and on Direct3D 11 the cells' code cost every
+    view under 40 km 1.06 to 1.14 times the frame time even where it never
+    ran (1.12 to 1.34 run, in every form tried). So the programs that read
+    the low and middle clouds' field (the scene, the low clouds' pass, the
+    light's maps, and the middle clouds' scene, pass and map) come in two
+    variants: without the cells' code (`#ifdef CELLS` in `fs`), which draw
+    below `ORBIT_KM[0]`, and with it (`cells` in the JS), which draw above.
+    Over 40 km the share of the turned map (`uBigOn.y`) is `orbitShare`, 0
+    at 40 km and 1 at 100 km, and the record read is the unturned map's
+    and the turned one's mixed by it (`layerAdd`; both only while the share
+    is between 0 and 1, the turned one alone over 100 km). So the clouds
+    change their arrangement as the eye climbs from 40 to 100 km.
+  - The variants with the cells are linked only once the eye is over
+    `CELLS_KM` = 30 km (`cellsWanted`; on a page that opens over it, with
+    the others, and the start waits for them), compiled in the background
+    (`KHR_parallel_shader_compile`) while the frames go on with the others
+    and the share held at 0; once done, the share comes in over
+    `CELLS_EASE` = 1 s. A page that stays under 30 km compiles and draws
+    what it did without them, call for call. At share 0 the two variants
+    draw the same picture.
   - Straight down from 400 km, the correlation of the picture with itself
     one map on (`tileRepeat`) falls from 0.40 to some 0.1 over a deck and
     0.2 at half cover; weather that does not repeat gives about 0.2.
-  - **Under 40 km** the clouds beyond some 110 km of the place 0,0 are other
-    clouds of the same map: the views near the start keep their near
-    clouds, and the far ones along the horizon are rearranged (from 11 km a
-    band of some 45 rows of 720 under the horizon, up to 54 levels in 1 % of
-    the pixels; from 40 km some 190 rows).
-  - The map of the tops (see Over the tops) is read only in the cell of the
-    place 0,0: elsewhere the map is read turned and the noise is not, so
-    the heaps' tops are not those of the map. Its stride is for clouds
-    within some 100 km, where the map is read at its own level.
+  - The map of the tops (see Over the tops) is not read where the map is
+    read turned: the noise is not turned, so the heaps' tops are not those
+    of the map. Its stride is for clouds within some 100 km, where the map
+    is read at its own level.
 - **The profile**: `1 - t^k`, `t` the height over the level as a share of
   the depth: flat under, round over, `k` = 2.
 - **The base shape**, from `uNoise` (128^3; R Perlin-Worley, G, B, A Worley
@@ -1978,7 +1997,7 @@ grows with them.
   100 km), and not again over a stride that met cloud. Above the heaps
   (from 4.6 and 5 km) it saved a third of the march; the picture is the
   same within the noise of the mean (outlines change where steps land).
-  Only in the cell of the place 0,0 (`mapCells`): elsewhere the march
+  Not from orbit where the map is read turned (`mapCells`): there the march
   strides by the field alone.
   (A second map, of how far the nearest tops over four heights stood,
   saved nothing: a heap's bound stands up to 800 m out of it, where its

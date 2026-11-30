@@ -1957,8 +1957,8 @@ uniform float uPass;
 // It wraps at the width of the weather map, which every pattern must divide.
 uniform vec2 uDrift;
 // The same way flown on the weather at large (see bigCloud), km: it wraps at BIG_KM. uBigOn (bigOn in the JS): x, 1
-// where a place in view may be thinned by it, else 0; y, 1 where the place read in the weather map may be shifted
-// there (see mapCells), else 0.
+// where a place in view may be thinned by it, else 0; y, in the programs with CELLS, the share of the weather map
+// read turned and shifted by cell (see mapCells), 0 to 1.
 uniform vec2 uPlace;
 uniform vec2 uBigOn;
 uniform float uCirrus;  // amount of high, thin cloud: 0 (none) to 1
@@ -2955,30 +2955,43 @@ float bigShare(vec2 xe, vec2 lead, vec2 edge) {
   return min(smoothstep(edge.x, edge.y, bigField(a + lead)) + 1.0 - smoothstep(BIG_NEAR.x, BIG_NEAR.y, r), 1.0);
 }
 const vec4 BIG_CI = vec4(260.0, -170.0, 0.5, 0.85), BIG_MID = vec4(-90.0, 120.0, 0.4, 0.75);
+// The mean share of the light that the low clouds let through to the air at p (h km high), which the table of the
+// air's light takes (it has no place for their shadows) and the scene's pieces of shade undo where the clouds' map
+// has its own (see Q_LUT_SHADE): under the tops, down to 0.15 under a full deck. By the cloud at the place
+// (bigCloud). (By the slider's alone, where the weather at large had cleared the place, the pieces gave back up to
+// 6.7 times their light, a piece at a time: rings in the clear sea round the glint from orbit.)
+float shadeMean(vec3 p, float h) {
+  float c = uCloud;
+  if (uBigOn.x > 0.0 && h < CT) c *= bigCloud(p.xz);
+  return mix(1.0, mix(1.0, 0.15, smoothstep(0.4, 1.0, c) * (1.0 - smoothstep(CB, CT, h))), uLightShare);
+}
+struct Layer { float level, depth, amount, form, tower, fair, gather, lane, core, cloud; vec4 far; };
+#ifdef CELLS
 // The weather map's place, turned and shifted from one cell to the next, so that the map (WEATHER_KM) shows no grid
-// from above, and its systems (some 85 km, three to the map) no lattice: cells of SHIFT.x km over the weather at
+// from orbit, and its systems (some 85 km, three to the map) no lattice: cells of SHIFT.x km over the weather at
 // large (26 to its torus), each reading the map turned by an angle of its own about the cell's middle and shifted
-// (cellPlace). Only the clouds' record is read there (cloudLayer: where cloud stands, how much, how deep, of what
-// form); the noise of the tiles is read at the place itself, so that the clouds' own shapes do not turn. Across a
-// border the records of the two cells are blended over SHIFT.y km on each side (a cell holds a half at its border),
-// and the borders bend by up to SHIFT.z km (bend), so that they lie along no straight line. The cell of the place
-// 0,0 reads the map at the place itself: within SHIFT_FREE km of it nothing is turned (the views of the tools are
-// near it). mapCells: false there; else the cell (c, by index), its neighbours' sides (n, 1 or -1 on each axis) and
-// their weights (w, 0 to 0.5 on each axis): the cell takes (1 - w.x)(1 - w.y), the neighbour along x w.x (1 - w.y),
-// and so on.
+// (cellPlace), by its place alone (also the cell of the place 0,0). Only the clouds' record is read there
+// (cloudLayer: where cloud stands, how much, how deep, of what form); the noise of the tiles is read at the place
+// itself, so that the clouds' own shapes do not turn. Across a border the records of the two cells are blended over
+// SHIFT.y km on each side (a cell holds a half at its border), and the borders bend by up to SHIFT.z km (bend), so
+// that they lie along no straight line. mapCells: the cell (c, by index), its neighbours' sides (n, 1 or -1 on each
+// axis) and their weights (w, 0 to 0.5 on each axis): the cell takes (1 - w.x)(1 - w.y), the neighbour along x
+// w.x (1 - w.y), and so on.
+// Only in the programs compiled with CELLS, which the page draws with above ORBIT_KM.x (cellsFor in the JS): there
+// uBigOn.y, the share of the turned map, goes from 0 at ORBIT_KM.x to 1 at ORBIT_KM.y (orbitShare), and the record
+// is the unturned map's and the turned one's mixed by it (turnedLayer). Below, where the map's repetition is not
+// seen, the programs have none of this code: on Direct3D 11 the code alone, never run, made every frame there up to
+// a seventh longer.
 const vec3 SHIFT = vec3(BIG_KM / 26.0, 12.0, 24.0);
-const float SHIFT_FREE = 110.0;
 vec2 bend(vec2 a) {
   vec2 k = a * (6.2831853 / BIG_KM);
   return vec2(sin(7.0 * k.y + 3.0 * k.x + 1.3 * sin(11.0 * k.x)), sin(9.0 * k.x - 4.0 * k.y + 1.1 * sin(13.0 * k.y)));
 }
-// The place read in the weather map for the place x there (x: on the map, p.xz + uDrift; a: on the weather at
-// large, bigPlace) in the cell c: x itself in the cell of the place 0,0; else a turned about the cell's middle and
-// shifted, both by the cell's hash. (From a, not x: x jumps by the map's width where the way flown wraps, and a
-// turn of the jump is no whole number of maps.)
-vec2 cellPlace(vec2 x, vec2 a, vec2 c) {
+// The place read in the weather map in the cell c for the place a on the weather at large (bigPlace): a turned about
+// the cell's middle and shifted, both by the cell's hash. (From a, not from the place on the map: that jumps by the
+// map's width where the way flown wraps, and a turn of the jump is no whole number of maps.)
+vec2 cellPlace(vec2 a, vec2 c) {
   vec2 m = mod(c, 26.0);
-  if (m.x + m.y == 0.0) return x;
   uint h = ihash(uint(m.x) + 32u * uint(m.y) + 0x2545f491u);
   // (The turn as a unit vector from the hash: no cosine and sine at each read.)
   vec2 e = normalize(vec2(h & 255u, (h >> 8u) & 255u) - 127.5), o = vec2((h >> 16u) & 255u, h >> 24u);
@@ -2990,16 +3003,14 @@ vec2 cellPlace(vec2 x, vec2 a, vec2 c) {
 // borders by at most 0.38 km for a km of the place, so cellsR is the room to the blend over 1.5.)
 vec2 cellsA = vec2(1e9), cellsC;
 float cellsR = -1.0;
-bool mapCells(vec2 xe, out vec2 a, out vec2 c, out vec2 n, out vec2 w) {
+void mapCells(vec2 xe, out vec2 a, out vec2 c, out vec2 n, out vec2 w) {
   a = bigPlace(xe);
-  c = vec2(0.0);
   n = vec2(1.0);
   w = vec2(0.0);
-  if (dot(a, a) < SHIFT_FREE * SHIFT_FREE) return false;
   vec2 to = a - cellsA;
   if (dot(to, to) < cellsR * cellsR) {
     c = cellsC;
-    return true;
+    return;
   }
   vec2 u = (a + SHIFT.z * bend(a)) / SHIFT.x, f;
   c = floor(u + 0.5);
@@ -3009,7 +3020,6 @@ bool mapCells(vec2 xe, out vec2 a, out vec2 c, out vec2 n, out vec2 w) {
   cellsA = a;
   cellsC = c;
   cellsR = ((0.5 - max(abs(f.x), abs(f.y))) * SHIFT.x - SHIFT.y) / 1.5;
-  return true;
 }
 // Of the four cells of mapCells, the k-th's place on the cell grid and its weight.
 vec2 cellAt(int k, vec2 c, vec2 n, vec2 w, out float wk) {
@@ -3017,20 +3027,21 @@ vec2 cellAt(int k, vec2 c, vec2 n, vec2 w, out float wk) {
   wk = mix(1.0 - w.x, w.x, s.x) * mix(1.0 - w.y, w.y, s.y);
   return c + s * n;
 }
-struct Layer { float level, depth, amount, form, tower, fair, gather, lane, core, cloud; vec4 far; };
-// s plus w times b, field by field (the records of the cells across a border, see mapCells).
-void layerAdd(inout Layer s, Layer b, float w) {
-  s.level += w * b.level;
-  s.depth += w * b.depth;
-  s.amount += w * b.amount;
-  s.form += w * b.form;
-  s.tower += w * b.tower;
-  s.fair += w * b.fair;
-  s.gather += w * b.gather;
-  s.lane += w * b.lane;
-  s.core += w * b.core;
-  s.far += w * b.far;
+// s times sw plus w times b, field by field (the records of the cells across a border, see mapCells; and of the
+// map unturned and turned, see turnedLayer).
+void layerAdd(inout Layer s, float sw, Layer b, float w) {
+  s.level = sw * s.level + w * b.level;
+  s.depth = sw * s.depth + w * b.depth;
+  s.amount = sw * s.amount + w * b.amount;
+  s.form = sw * s.form + w * b.form;
+  s.tower = sw * s.tower + w * b.tower;
+  s.fair = sw * s.fair + w * b.fair;
+  s.gather = sw * s.gather + w * b.gather;
+  s.lane = sw * s.lane + w * b.lane;
+  s.core = sw * s.core + w * b.core;
+  s.far = sw * s.far + w * b.far;
 }
+#endif
 Layer cloudLayer(vec2 x, float lod, float cloud) {
   Layer a;
   a.cloud = cloud;
@@ -3135,24 +3146,38 @@ float cloudShape(vec3 p, float lod, bool fine, out float y, out vec4 q, out floa
   // longer on Direct3D 11 among heaps at 3 km.)
   float cloud = uCloud;
   if (uBigOn.x > 0.0) cloud *= bigCloud(p.xz);
-  // The record, read at the cell's place in the map, and across a border blended with the neighbours' (mapCells).
-  // The towers stand at the cell's own place (xt: cut along the border's middle, as no blend of two models is one).
-  // (The cell's own record by itself, and the neighbours' only across a border: all in one loop, the frame at 11 km
-  // took a fifth longer.)
-  vec2 sa, sc, sn, sw, xt = x;
-  bool cells = uBigOn.y > 0.0 && mapCells(p.xz, sa, sc, sn, sw);
-  if (cells) xt = cellPlace(x, sa, sc);
-  Layer a = cloudLayer(xt, lod, cloud);
-  if (cells && sw.x + sw.y > 0.0) {
-    float w0 = (1.0 - sw.x) * (1.0 - sw.y);
-    a.level *= w0; a.depth *= w0; a.amount *= w0; a.form *= w0; a.tower *= w0; a.fair *= w0; a.gather *= w0; a.lane *= w0;
-    a.core *= w0; a.far *= w0;
-    for (int k = 1; k < 4; k++) {
-      float wk;
-      vec2 ck = cellAt(k, sc, sn, sw, wk);
-      if (wk > 0.0) layerAdd(a, cloudLayer(cellPlace(x, sa, ck), lod, cloud), wk);
+  vec2 xt = x;
+#ifdef CELLS
+  // The record, read at the cell's place in the map, and across a border blended with the neighbours' (mapCells);
+  // mixed with the unturned map's by uBigOn.y (a read of each only while it is between 0 and 1). The towers stand at
+  // the cell's own place (xt: cut along the border's middle, and at the middle of the mix, as no blend of two models
+  // is one). (The cell's own record by itself, and the neighbours' only across a border: all in one loop, the frame
+  // at 11 km took a fifth longer.)
+  Layer a;
+  float turned = uBigOn.y;
+  if (turned > 0.0) {
+    vec2 sa, sc, sn, sw;
+    mapCells(p.xz, sa, sc, sn, sw);
+    vec2 xc = cellPlace(sa, sc);
+    a = cloudLayer(xc, lod, cloud);
+    if (sw.x + sw.y > 0.0) {
+      layerAdd(a, (1.0 - sw.x) * (1.0 - sw.y), a, 0.0);
+      for (int k = 1; k < 4; k++) {
+        float wk;
+        vec2 ck = cellAt(k, sc, sn, sw, wk);
+        if (wk > 0.0) layerAdd(a, 1.0, cloudLayer(cellPlace(sa, ck), lod, cloud), wk);
+      }
     }
+    if (turned >= 0.5) xt = xc;
   }
+  if (turned < 1.0) {
+    Layer b = cloudLayer(x, lod, cloud);
+    if (turned > 0.0) layerAdd(a, turned, b, 1.0 - turned);
+    else a = b;
+  }
+#else
+  Layer a = cloudLayer(x, lod, cloud);
+#endif
 #endif
   overBase = h - a.level;
   formAt = a.form;
@@ -4081,32 +4106,41 @@ float midDensity(vec3 p, float lod, bool fine, bool eye) {
   // (wm: the map over 4 km; wf: over some 20 km; wq: elsewhere on it over some 10 km, for the cells' regions; ws:
   // the streets' read, or -1 for midCells to read it.)
   vec4 wm, wf, wq;
-  float ws = -1.0;
-  // Out of the cell of the place 0,0, the map read turned and shifted by cell, as the low clouds' (see mapCells).
-  vec2 sa, sc, sn, sw;
-  bool turned = uBigOn.y > 0.0 && mapCells(p.xz, sa, sc, sn, sw) && (any(notEqual(mod(sc, 26.0), vec2(0.0))) || sw.x + sw.y > 0.0);
-  if (turned) {
+  float ws = -1.0, turned = 0.0;
+#ifdef CELLS
+  // From orbit, the map read turned and shifted by cell, as the low clouds' (see mapCells), and mixed with the
+  // unturned map's by uBigOn.y.
+  turned = uBigOn.y;
+  if (turned > 0.0) {
     wm = vec4(0.0);
     wf = vec4(0.0);
     wq = vec4(0.0);
     ws = 0.0;
-    for (int k = 0; k < 4; k++) {
-      float wk;
-      vec2 ck = cellAt(k, sc, sn, sw, wk);
+    vec2 sa, sc, sn, sw;
+    mapCells(p.xz, sa, sc, sn, sw);
+    for (int k = 0; k < 5; k++) {
+      float wk = 1.0 - turned;
+      vec2 xk = xw;
+      if (k < 4) {
+        vec2 ck = cellAt(k, sc, sn, sw, wk);
+        wk *= turned;
+        xk = cellPlace(sa, ck).yx / WEATHER_KM + vec2(0.21, 0.63);
+      }
       if (wk > 0.0) {
-        vec2 xk = cellPlace(x, sa, ck).yx / WEATHER_KM + vec2(0.21, 0.63);
         wm += wk * textureLod(uWeather, xk, 4.0);
         wf += wk * textureLod(uWeather, xk, 6.5);
         wq += wk * textureLod(uWeather, xk + vec2(0.43, 0.29), 5.5);
         ws += wk * textureLod(uWeather, xk, MID_STREET.z).r;
       }
     }
-  } else {
+  }
+#endif
+  if (turned == 0.0) {
     wm = textureLod(uWeather, xw, 4.0);
     wf = textureLod(uWeather, xw, 6.5);
   }
   float wr = wf.r, form = uMid.y, cells = 0.0, sheet = 0.0;
-  if (form > UNSEEN(0.0)) cells = min(midCells(p, h, t, x, xw, ws, wm, wf, turned ? wq : textureLod(uWeather, xw + vec2(0.43, 0.29), 5.5), lod, fine, eye), MID_FULL);
+  if (form > UNSEEN(0.0)) cells = min(midCells(p, h, t, x, xw, ws, wm, wf, turned > 0.0 ? wq : textureLod(uWeather, xw + vec2(0.43, 0.29), 5.5), lod, fine, eye), MID_FULL);
   if (form < UNSEEN(1.0)) sheet = midSheet(h, t, x, wm.r, wr, lod, eye);
   midLump = mix(midMottle, midLump, form);
   float den = (MID_SIGMA.x * (1.0 - form) * sheet + MID_SIGMA.y * form * cells) / mix(MID_SIGMA.x, MID_SIGMA.y, form);
@@ -4674,13 +4708,14 @@ void clouds(vec3 o, vec3 d, float ta, float tb, float jitter,
         if (lod < 2.0 && t > skipped) {
           vec3 up = normalize(p + eye());
           float dy = dot(d, up);
-          // (Only in the cell of the place 0,0 (mapCells): elsewhere the map is read turned, and the tiles' noise is not, so that the tops of the
-          // heaps are not those of the map; this stride is only for clouds within some 100 km, where the map is read
-          // at its own level.)
-          vec2 sa, sc, sn, sw;
-          bool turned = uBigOn.y > 0.0 && mapCells(p.xz, sa, sc, sn, sw) && (any(notEqual(mod(sc, 26.0), vec2(0.0))) || sw.x + sw.y > 0.0);
           ivec2 n = textureSize(uTops, 0);
-          vec4 top = turned ? vec4(CT) : CB + (CT - CB) * texelFetch(uTops, ivec2(fract((p.xz + uDrift) / WEATHER_KM) * vec2(n)) % n, 0);
+          vec4 top = CB + (CT - CB) * texelFetch(uTops, ivec2(fract((p.xz + uDrift) / WEATHER_KM) * vec2(n)) % n, 0);
+#ifdef CELLS
+          // (Not where the map is read turned: the tiles' noise is not, so that the tops of the heaps are not those
+          // of the map (see mapCells); this stride is only for clouds within some 100 km, where the map is read at
+          // its own level.)
+          if (uBigOn.y > 0.0) top = vec4(CT);
+#endif
           vec4 room = min((heightAt(p) - top) / max(-dy, 1e-4), vec4(0.25, 0.5, 1.0, 2.0) / sqrt(max(1.0 - dy * dy, 1e-6)));
           next = max(next, max(max(room.x, room.y), max(room.z, room.w)) - jitter * COARSE * dsAir);
         }
@@ -7471,10 +7506,10 @@ void main() {
     vec4 dens = densities(h) * vec4(dt, dt, dt, 1.0);
     od += 0.5 * dens.xyz;
     float scM = betaM * dens.y;
-    // The clouds' shadows, by their mean: below the tops, a deck lets
-    // through little of the light (the table has no place for them; without
-    // this, the air under a deck shone orange at its far edge at dusk).
-    float direct = mix(1.0, mix(1.0, 0.15, smoothstep(0.4, 1.0, uCloud) * (1.0 - smoothstep(CB, CT, h))), uLightShare);
+    // The clouds' shadows, by their mean (shadeMean): below the tops, a deck
+    // lets through little of the light (the table has no place for them;
+    // without this, the air under a deck shone orange at its far edge at dusk).
+    float direct = shadeMean(p, h);
     if (sharp) {
       if (uSunI > 0.0) addSharp(p, od, dens, scM, extM, sunD, uSunI * gain * (sunLight ? direct : 1.0), S);
       if (uMoonI > 0.0) addSharp(p, od, dens, scM, extM, moonD, uMoonI * gain * (sunLight ? 1.0 : direct), M);
@@ -8286,7 +8321,7 @@ void main() {
 //| without
           float lit = mix(1.0, exp(-cloudShadow(o + d * ts)) * mix(1.0, ciShade, 1.0 - smoothstep(0.6, 2.0, h)), uLightShare);
 //]
-          float mean = mix(1.0, mix(1.0, 0.15, smoothstep(0.4, 1.0, uCloud) * (1.0 - smoothstep(CB, CT, h))), uLightShare);
+          float mean = shadeMean(o + d * ts, h);
           f = float(m + 1) / float(Q_LUT_SHADE);
           zf = m + 1 == Q_LUT_SHADE && b >= tEnd && !atLayer ? vec2(LUT_END, 1.0) : lutZ(a + (b - a) * f * f);
           airSlice(uv, zf.x, zf.y, true, sh, Sd, odx);
@@ -9853,12 +9888,14 @@ const SkySound = (() => {
   // The weather at large (bigCloud in fs): it repeats after BIG_KM km (the
   // way flown on it, state.place, wraps there; BIG_KM in fs). It leaves the
   // slider's cloud whole within BIG_NEAR km of the place 0,0 (BIG_NEAR in
-  // fs), and the weather map is read unshifted within SHIFT_FREE km of it
-  // (mapCells in fs). The low clouds' march reaches BIG_REACH km at most
-  // below ORBIT_KM[0], and as far as a ray can meet their tops from orbit
-  // (marchReach in fs): bigOn says whether a place in view may be thinned,
-  // and whether one may be shifted.
-  const BIG_KM = 8192, BIG_NEAR = 1250, SHIFT_FREE = 110, BIG_REACH = 700;
+  // fs). The low clouds' march reaches BIG_REACH km at most below
+  // ORBIT_KM[0], and as far as a ray can meet their tops from orbit
+  // (marchReach in fs): bigOn says whether a place in view may be thinned.
+  // From orbit the weather map is read turned and shifted by cell (mapCells
+  // in fs), by programs of their own (cells, see cellsWanted), which are
+  // compiled once the eye is over CELLS_KM, and whose share comes in over
+  // CELLS_EASE ms once they are done.
+  const BIG_KM = 8192, BIG_NEAR = 1250, BIG_REACH = 700, CELLS_KM = 30, CELLS_EASE = 1000;
   const MOON_AIR = [-14, -11];       // stops of the moonlit air below the sunlit: the moon's light in the air fades in (moonAirFor)
   const FOV = 62 * RAD;
   const AIR_LOOK = 1.4;    // from the air: as deep as photographs taken there
@@ -10946,13 +10983,14 @@ const SkySound = (() => {
     return f * f * (3 - 2 * f);
   };
   // The place on the weather at large wrapped to -BIG_KM / 2 to BIG_KM / 2,
-  // and whether the weather at large leaves every place in view whole.
+  // and whether the weather at large thins a place in view (1) or leaves
+  // every one whole (0).
   const bigWrap = x => x - BIG_KM * Math.floor(x / BIG_KM + 0.5);
   const bigOn = alt => {
     const r = Math.hypot(bigWrap(state.place[0]), bigWrap(state.place[1]));
     const eye = Math.sqrt(alt * (2 * RG + alt)), low = Math.max(BIG_REACH, orbitShare(alt) * (eye + Math.sqrt(5 * (2 * RG + 5)) + 100));
     // (The middle and thin clouds follow the weather at large too, as far as a ray can meet a top of 13 km.)
-    return [r + Math.max(low, eye + Math.sqrt(13 * (2 * RG + 13))) > BIG_NEAR ? 1 : 0, r + low > SHIFT_FREE ? 1 : 0];
+    return r + Math.max(low, eye + Math.sqrt(13 * (2 * RG + 13))) > BIG_NEAR ? 1 : 0;
   };
   // A light's height e (degrees) as the clouds' hand-over from the sun to
   // the moon counts it (LIGHT_SWAP): up to ORBIT_KM[0] the height at the
@@ -12228,7 +12266,7 @@ const SkySound = (() => {
     };
     const link = (id, defs, mid = false) => {
       const prog = gl.createProgram(), shaders = [];
-      names.set(prog, id + (defs ? ' (' + defs.replace('#define ', '') + ')' : '') + (mid ? ' with middle clouds' : ''));
+      names.set(prog, id + (defs ? ' (' + defs.replace(/#define /g, '').replace(/\n/g, ', ') + ')' : '') + (mid ? ' with middle clouds' : ''));
       for (const [type, src] of [[gl.VERTEX_SHADER, VS], [gl.FRAGMENT_SHADER, fragment(id, defs, mid)]]) {
         shaders.push(compile(type, src));
         gl.attachShader(prog, shaders[shaders.length - 1]);
@@ -12298,6 +12336,28 @@ const SkySound = (() => {
       mid = midLink();
       roll = rollLink();
     }
+    // The programs that read the weather map turned and shifted by cell
+    // from orbit (CELLS in fs, see mapCells there): fs again as the scene,
+    // the low clouds' pass and the light's maps, and as the middle clouds'
+    // scene, pass and map while the page has those (mid). Below ORBIT_KM[0]
+    // the page draws with the others, which have none of their code: on
+    // Direct3D 11 that code alone, never run, made every frame up to a
+    // seventh longer. They are linked once the eye is over CELLS_KM (see
+    // cellsWanted), never before: a page that stays below compiles and draws
+    // what it did without them, call for call. On a page that starts over
+    // CELLS_KM they are linked with the others, and the start waits for them.
+    // (ready: compiled and set up; since: when, ms, for their share's ease; of: the program of each of the others;
+    // S, U: the uniforms of the light's map and of the middle clouds' map, as S and mid.U; failed: one did not
+    // compile, and the page stays without them.)
+    let cells = null;
+    const cellsMidLink = () => ({ scene: midFirst ? cells.scene : link('fs', '#define CELLS', true), pass: link('fs', '#define MID_PASS\n#define CELLS', true),
+      map: link('fs', '#define MID_MAP\n#define CELLS', true), ready: false });
+    const cellsLink = () => {
+      cells = { scene: link('fs', '#define CELLS', midFirst), cloud: link('fs', '#define CLOUD_PASS\n#define CELLS'), shadow: link('fs', '#define SHADOW_MAP\n#define CELLS'),
+        mid: null, ready: false, since: 0, ease: 0, of: new Map(), S: {}, U: {}, failed: false };
+      if (mid) cells.mid = cellsMidLink();
+    };
+    if (state.alt > CELLS_KM) cellsLink();
     // The two passes of the enlargement, where the level has it (see the
     // shader "enlarge" and shownSize).
     const enlarge = Q.enlarge && !NO_ENLARGE ? [link('enlarge'), link('enlarge', '#define SHARPEN')] : null;
@@ -13002,6 +13062,7 @@ const SkySound = (() => {
     // (stage 1), the passes first, the cirrus's and the low clouds' (see
     // passTarget), then the frame into shot (see render).
     const draw = (v, cam, w, h, each, stage, vw = w, vh = h) => {
+      const turned = cellsShare(v.alt);
       if (tableHaze !== builtHaze) {
         gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, NMU, MS_GROUPS * NH, gl.RGBA, gl.FLOAT, msData);
         gl.texSubImage2D(gl.TEXTURE_2D, 0, NMU, 0, HZ_NA * NMU, HZ_NE * NH, gl.RGBA, gl.FLOAT, hazeData);
@@ -13035,7 +13096,7 @@ const SkySound = (() => {
         ['uniform1f', 'uWind', state.wind],
         ['uniform2fv', 'uDrift', state.drift],
         ['uniform2fv', 'uPlace', state.place],
-        ['uniform2fv', 'uBigOn', bigOn(v.alt)],
+        ['uniform2f', 'uBigOn', bigOn(v.alt), turned],
         ['uniform1f', 'uCirrus', state.cirrus],
         ['uniform3fv', 'uLight', state.light],
         ['uniform1f', 'uLightI', state.lightI],
@@ -13062,15 +13123,15 @@ const SkySound = (() => {
         if (ciPass > 1) gl.viewport(0, 0, Math.ceil(w / ciPass), Math.ceil(h / ciPass));
         if (state.cirrus > 0 && ciProg) pass(ciUse || ciProg, 0);
         if (ciPass !== Q.pass) gl.viewport(0, 0, Math.ceil(w / Q.pass), Math.ceil(h / Q.pass));
-        if (v.cloud > 0) pass(cloudUse, 1);
-        if (midOn) pass(mid.pass, 2);
+        if (v.cloud > 0) pass(variant(cloudUse, turned), 1);
+        if (midOn) pass(variant(mid.pass, turned), 2);
         if (ciPass > 1) gl.viewport(0, 0, vw, vh);
         gl.bindFramebuffer(gl.FRAMEBUFFER, shot.target);
       }
       // The first stage of the clouds' light is the clouds' pass's, the
       // sky's light on the clouds skyProg's (into the bound framebuffer).
       // (The scene with the middle clouds only while there are any.)
-      const p = stage === 0 ? cloudUse : stage === 2 ? skyProg : stage === 3 ? (midOn ? mid.air : airProg) : sceneUse !== prog ? sceneUse : midOn ? mid.scene : prog;
+      const p = variant(stage === 0 ? cloudUse : stage === 2 ? skyProg : stage === 3 ? (midOn ? mid.air : airProg) : sceneUse !== prog ? sceneUse : midOn ? mid.scene : prog, turned);
       gl.useProgram(p);
       set(p, view);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
@@ -13405,13 +13466,17 @@ const SkySound = (() => {
     // where the GPU can draw to them, else 8 bits.
     const SHADOW = Q.shadow, COLUMN = Q.column, SHADOW_STALE = Q.stale || 0.5;
     const S = {};
-    gl.useProgram(shadowProg);
-    for (const n of ['uRes', 'uAlt', 'uDir', 'uColumnMap', 'uLayer', 'uDrift', 'uPlace', 'uBigOn', 'uCloud', 'uLow', 'uLowTowers']) S[n] = gl.getUniformLocation(shadowProg, n);
-    gl.uniform1i(gl.getUniformLocation(shadowProg, 'uNoise'), 2);
-    gl.uniform1i(gl.getUniformLocation(shadowProg, 'uHeads'), 22);
-    gl.uniform1i(gl.getUniformLocation(shadowProg, 'uTower'), 30);
-    gl.uniform1i(gl.getUniformLocation(shadowProg, 'uWeather'), 3);
-    gl.uniform1i(gl.getUniformLocation(shadowProg, 'uFar'), 12);
+    // (Of the map's program p, into L: its uniforms, and its textures' units. Also for its program with CELLS.)
+    const shadowUniforms = (p, L) => {
+      gl.useProgram(p);
+      for (const n of ['uRes', 'uAlt', 'uDir', 'uColumnMap', 'uLayer', 'uDrift', 'uPlace', 'uBigOn', 'uCloud', 'uLow', 'uLowTowers']) L[n] = gl.getUniformLocation(p, n);
+      gl.uniform1i(gl.getUniformLocation(p, 'uNoise'), 2);
+      gl.uniform1i(gl.getUniformLocation(p, 'uHeads'), 22);
+      gl.uniform1i(gl.getUniformLocation(p, 'uTower'), 30);
+      gl.uniform1i(gl.getUniformLocation(p, 'uWeather'), 3);
+      gl.uniform1i(gl.getUniformLocation(p, 'uFar'), 12);
+    };
+    shadowUniforms(shadowProg, S);
     // (layered: a map's texture, of n layers, on its unit.)
     const layered = (m, n) => {
       gl.bindFramebuffer(gl.FRAMEBUFFER, m.target);
@@ -13585,19 +13650,83 @@ const SkySound = (() => {
         gl.activeTexture(gl.TEXTURE0);
       }
       for (const p of [mid.scene, mid.pass, mid.air]) if (p && p !== prog && p !== airProg) fixedFor(p);
-      gl.useProgram(mid.map);
-      for (const n of ['uRes', 'uAlt', 'uDrift', 'uPlace', 'uBigOn', 'uMid', 'uMidRolls']) mid.U[n] = gl.getUniformLocation(mid.map, n);
-      for (const [n, unit] of [['uNoise', 2], ['uHeads', 22], ['uWeather', 3], ['uFar', 12], ['uRolls', 25]]) gl.uniform1i(gl.getUniformLocation(mid.map, n), unit);
-      // (The pass reads the rolls too; the scene and the air's table do not.)
-      gl.useProgram(mid.pass);
-      gl.uniform1i(gl.getUniformLocation(mid.pass, 'uRolls'), 25);
-      gl.useProgram(prog);
+      midUniforms(mid.map, mid.pass, mid.U);
       gl.deleteTexture(shadowMap.texture);
       layered(shadowMap, 5);
       shadowMap.for = '';
+      if (cells && cells.ready) cellsSetup();
       mid.ready = true;
     };
+    // (Of their map's program and their pass's: the map's uniforms into U, and the textures' units. Also for their
+    // programs with CELLS.)
+    const midUniforms = (map, pass, U) => {
+      gl.useProgram(map);
+      for (const n of ['uRes', 'uAlt', 'uDrift', 'uPlace', 'uBigOn', 'uMid', 'uMidRolls']) U[n] = gl.getUniformLocation(map, n);
+      for (const [n, unit] of [['uNoise', 2], ['uHeads', 22], ['uWeather', 3], ['uFar', 12], ['uRolls', 25]]) gl.uniform1i(gl.getUniformLocation(map, n), unit);
+      // (The pass reads the rolls too; the scene and the air's table do not.)
+      gl.useProgram(pass);
+      gl.uniform1i(gl.getUniformLocation(pass, 'uRolls'), 25);
+      gl.useProgram(prog);
+    };
+    // The programs with CELLS, once compiled (see cells): set up as the others, the middle clouds' once those are.
+    const cellsSetup = () => {
+      if (!cells.ready) {
+        fixedFor(cells.scene);
+        fixedFor(cells.cloud);
+        shadowUniforms(cells.shadow, cells.S);
+        gl.useProgram(prog);
+        cells.of.set(prog, cells.scene).set(cloudProg, cells.cloud).set(shadowProg, cells.shadow);
+        cells.ready = true;
+      }
+      if (cells.mid && !cells.mid.ready && mid) {
+        if (cells.mid.scene !== cells.scene) fixedFor(cells.mid.scene);
+        fixedFor(cells.mid.pass);
+        midUniforms(cells.mid.map, cells.mid.pass, cells.U);
+        cells.of.set(mid.scene, cells.mid.scene).set(mid.pass, cells.mid.pass).set(mid.map, cells.mid.map);
+        cells.mid.ready = true;
+      }
+    };
+    // (On a page that starts over CELLS_KM: ready from the first picture, with no ease.)
+    if (cells) {
+      cellsSetup();
+      cells.since = -Infinity;
+      cells.ease = 1;
+    }
     if (mid) midSetup();
+    // Whether all of the programs in `list` are compiled (asked without waiting), and the compiler's message, thrown,
+    // if one of them failed.
+    const through = list => !parallel || list.every(p => gl.getProgramParameter(p, parallel.COMPLETION_STATUS_KHR));
+    const checked = list => {
+      for (const entry of programs) if (list.includes(entry[0])) check(entry);
+    };
+    // The share of the weather map read turned by cell at the height alt (uBigOn.y in fs, see mapCells there):
+    // orbitShare, once the programs with CELLS are done, from 0 over CELLS_EASE ms after (ease, set a frame at a
+    // time); 0 while they are not, or failed.
+    const cellsShare = alt => (cells && cells.ready && !cells.failed ? orbitShare(alt) * cells.ease * cells.ease * (3 - 2 * cells.ease) : 0);
+    // The program with CELLS in place of p where the share t is over 0 (p itself where there is none).
+    const variant = (p, t) => (t > 0 && cells.of.get(p)) || p;
+    // The eye over CELLS_KM: the programs with CELLS are linked, and asked a frame at a time whether they are done
+    // (as the middle clouds', see midWanted), and the frames go on with the others meanwhile. If one fails, the page
+    // stays without them. Returns true while they are waited for.
+    const cellsWanted = now => {
+      if (cells && (cells.failed || cells.ready)) return false;
+      try {
+        if (!cells) {
+          cellsLink();
+          gl.flush();
+        }
+        const list = [cells.scene, cells.cloud, cells.shadow, ...(cells.mid ? [cells.mid.scene, cells.mid.pass, cells.mid.map] : [])];
+        if (!through(list)) return true;
+        checked(list);
+        cellsSetup();
+        cells.since = now;
+        mark('programs with cells built');
+      } catch (err) {
+        cells.failed = true;
+        console.error(err);
+      }
+      return false;
+    };
     // The slider raised from 0 on a page that began without middle clouds:
     // their programs are compiled now, and the frames go on without the
     // layer until all of them are done (asked a frame at a time, as while the
@@ -13607,10 +13736,6 @@ const SkySound = (() => {
     // Returns true while they are waited for.
     const midWanted = () => {
       if (midFailed || (mid && mid.ready)) return false;
-      const through = list => !parallel || list.every(p => gl.getProgramParameter(p, parallel.COMPLETION_STATUS_KHR));
-      const checked = list => {
-        for (const entry of programs) if (list.includes(entry[0])) check(entry);
-      };
       try {
         // The map of the rolls first, from the frame the slider is raised in: its small programs (on Direct3D 11
         // from the store, see `ahead`), then a batch of its draws a frame (see rollParts), while the worker and
@@ -13634,11 +13759,20 @@ const SkySound = (() => {
           // minute at most.)
           if (ahead && !ahead.done && (!ahead.at || performance.now() - ahead.at < 60000)) return true;
           mid = midLink();
+          // (With theirs with CELLS, where the page has those: see cells.)
+          if (cells && !cells.failed) cells.mid = cellsMidLink();
           gl.flush();
         }
         const progs = [mid.scene, mid.pass, mid.map, mid.air].filter(Boolean);
-        if (growing || !through(progs)) return true;
+        const withCells = cells && cells.mid ? [cells.mid.scene, cells.mid.pass, cells.mid.map] : [];
+        if (growing || !through(progs) || !through(withCells)) return true;
         checked(progs);
+        try {
+          checked(withCells);
+        } catch (err) {
+          cells.failed = true;
+          console.error(err);
+        }
         midSetup();
         mark('middle clouds built');
       } catch (err) {
@@ -13841,10 +13975,14 @@ const SkySound = (() => {
       if (reset || !flying || Math.abs(way[1] - (state.climbed - climbedPast)) > CLIMB_STEP) altSeen = v.alt;
       // (The middle clouds: none until they are built, see midWanted.)
       const midWait = state.mid > 0 && midWanted(), midOn = !!mid && mid.ready && state.mid > 0;
-      const look = [state.time, state.day, state.moonAge, state.lat, state.lon, state.clock, state.haze, builtHaze, state.wind, state.cirrus, altSeen, v.cloud, lowKey(), midOn ? midKey() : ''].join();
+      // (The programs with CELLS: from CELLS_KM up, see cellsWanted; their share's ease goes on a frame at a time.)
+      const cellsWait = v.alt > CELLS_KM && cellsWanted(now);
+      if (cells && cells.ready) cells.ease = Math.min(1, (now - cells.since) / CELLS_EASE);
+      const turned = cellsShare(v.alt), easing = turned > 0 && cells.ease < 1;
+      const look = [state.time, state.day, state.moonAge, state.lat, state.lon, state.clock, state.haze, builtHaze, state.wind, state.cirrus, altSeen, v.cloud, lowKey(), midOn ? midKey() : '', turned].join();
       const moved = flying || (!reset && cam.some((c, i) => c !== camPast[i]));
       const lit = !reset && look !== lookPast;
-      if (!reset && !moved && !lit && !adapting && !tinting && calm >= settleFrames + RELIGHT) return midWait;   // settled (the frames go on, undrawn, while the middle clouds' programs compile)
+      if (!reset && !moved && !lit && !adapting && !tinting && calm >= settleFrames + RELIGHT) return midWait || cellsWait || easing;   // settled (the frames go on, undrawn, while the middle clouds' programs compile)
       if (moved || lit) lastStir = now;
       const small = now - lastStir < 150 ? scale : 1;
       // The picture (pw by ph), and the frame (w by h): smaller by the
@@ -13908,13 +14046,18 @@ const SkySound = (() => {
         ...(Q.ciPass > 1 ? [['uniform2f', 'uPassJitter', halton(k, 5) - 0.5, halton(k, 7) - 0.5]] : []),
         // (The middle clouds' record, once they are built, an amount of 0 too: the scene of a page that began with
         // them reads it. uSteps: the scene's own program has it set below.)
-        ...(mid && mid.ready ? [['uniform4fv', 'uMid', midUniform()], ['uniform1f', 'uMidRolls', state.midLayer.rolls], ['uniform1f', 'uSteps', steps]] : [])];
+        ...(mid && mid.ready ? [['uniform4fv', 'uMid', midUniform()], ['uniform1f', 'uMidRolls', state.midLayer.rolls], ['uniform1f', 'uSteps', steps]] : []),
+        // (The scene with CELLS has no uSteps of its own set either.)
+        ...(turned > 0 ? [['uniform1f', 'uSteps', steps]] : [])];
       gl.uniform1f(uSteps, steps);
       // The map of the tops, for this frame's clouds.
       const topsKey = [v.cloud, lowKey()].join();
       if (v.cloud > 0 && topsKey !== topsFor) drawTops(v.cloud, topsKey);
       // The table of the air's light, for this frame's light, air and height.
-      const lutKey = lut ? [...state.sun, state.sunOn, ...state.moon, state.moonI * moonAirFor(), state.haze, builtHaze, v.alt, v.cloud, ...state.light, state.lightShare, midOn ? midKey() : ''].join() : '';
+      // (And where the weather at large thins a place in view, the place to 20 km: the table's mean shade of the
+      // clouds follows it, see shadeMean in fs.)
+      const lutKey = lut ? [...state.sun, state.sunOn, ...state.moon, state.moonI * moonAirFor(), state.haze, builtHaze, v.alt, v.cloud, ...state.light, state.lightShare, midOn ? midKey() : '',
+        ...(bigOn(v.alt) ? state.place.map(c => Math.round(c / 20)) : [])].join() : '';
       if (lut && lutKey !== lut.for) {
         // (Not read while drawn into.)
         gl.activeTexture(gl.TEXTURE29);
@@ -13956,25 +14099,26 @@ const SkySound = (() => {
       // The depth maps, for this frame's light and clouds, and a place near
       // enough: all of a map whose light or clouds have changed, else the
       // first layer that is stale (flown too far), one a frame.
-      const shade = v.cloud > 0 && state.lightI > 0 ? [v.alt, v.cloud, lowKey(), ...state.light].join() : '';
-      const maps = [[shadowMap, shade, state.light], [columnMap, v.cloud > 0 ? [v.cloud, lowKey()].join() : '', [0, 1, 0]]];
+      const shade = v.cloud > 0 && state.lightI > 0 ? [v.alt, v.cloud, lowKey(), ...state.light, turned].join() : '';
+      const maps = [[shadowMap, shade, state.light], [columnMap, v.cloud > 0 ? [v.cloud, lowKey(), turned].join() : '', [0, 1, 0]]];
       const shiftOf = at => [wrapped(state.drift[0] - at[0]), wrapped(state.drift[1] - at[1])];
       const drawLayer = (m, dir, layer) => {
         gl.bindFramebuffer(gl.FRAMEBUFFER, m.target);
         gl.framebufferTextureLayer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, m.texture, 0, layer);
         gl.viewport(0, 0, m.size, m.size);
-        gl.useProgram(shadowProg);
-        gl.uniform2f(S.uRes, m.size, m.size);
-        gl.uniform1f(S.uAlt, v.alt);
-        gl.uniform3fv(S.uDir, dir);
-        gl.uniform1f(S.uColumnMap, m.column ? 1 : 0);
-        gl.uniform1f(S.uLayer, layer);
-        gl.uniform2fv(S.uDrift, state.drift);
-        gl.uniform2fv(S.uPlace, state.place);
-        gl.uniform2fv(S.uBigOn, bigOn(v.alt));
-        gl.uniform1f(S.uCloud, v.cloud);
-        gl.uniform4fv(S.uLow, lowUniform());
-        gl.uniform1f(S.uLowTowers, state.low.towers);
+        const sp = variant(shadowProg, turned), L = sp === shadowProg ? S : cells.S;
+        gl.useProgram(sp);
+        gl.uniform2f(L.uRes, m.size, m.size);
+        gl.uniform1f(L.uAlt, v.alt);
+        gl.uniform3fv(L.uDir, dir);
+        gl.uniform1f(L.uColumnMap, m.column ? 1 : 0);
+        gl.uniform1f(L.uLayer, layer);
+        gl.uniform2fv(L.uDrift, state.drift);
+        gl.uniform2fv(L.uPlace, state.place);
+        gl.uniform2f(L.uBigOn, bigOn(v.alt), turned);
+        gl.uniform1f(L.uCloud, v.cloud);
+        gl.uniform4fv(L.uLow, lowUniform());
+        gl.uniform1f(L.uLowTowers, state.low.towers);
         gl.drawArrays(gl.TRIANGLES, 0, 3);
         gl.useProgram(prog);
         gl.bindFramebuffer(gl.FRAMEBUFFER, shot.target);
@@ -13987,20 +14131,21 @@ const SkySound = (() => {
         gl.bindFramebuffer(gl.FRAMEBUFFER, shadowMap.target);
         gl.framebufferTextureLayer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, shadowMap.texture, 0, 4);
         gl.viewport(0, 0, shadowMap.size, shadowMap.size);
-        gl.useProgram(mid.map);
-        gl.uniform2f(mid.U.uRes, shadowMap.size, shadowMap.size);
-        gl.uniform1f(mid.U.uAlt, v.alt);
-        gl.uniform2fv(mid.U.uDrift, state.drift);
-        gl.uniform2fv(mid.U.uPlace, state.place);
-        gl.uniform2fv(mid.U.uBigOn, bigOn(v.alt));
-        gl.uniform4fv(mid.U.uMid, midUniform());
-        gl.uniform1f(mid.U.uMidRolls, state.midLayer.rolls);
+        const mp = variant(mid.map, turned), L = mp === mid.map ? mid.U : cells.U;
+        gl.useProgram(mp);
+        gl.uniform2f(L.uRes, shadowMap.size, shadowMap.size);
+        gl.uniform1f(L.uAlt, v.alt);
+        gl.uniform2fv(L.uDrift, state.drift);
+        gl.uniform2fv(L.uPlace, state.place);
+        gl.uniform2f(L.uBigOn, bigOn(v.alt), turned);
+        gl.uniform4fv(L.uMid, midUniform());
+        gl.uniform1f(L.uMidRolls, state.midLayer.rolls);
         gl.drawArrays(gl.TRIANGLES, 0, 3);
         gl.useProgram(prog);
         gl.bindFramebuffer(gl.FRAMEBUFFER, shot.target);
         mid.at = [state.drift[0], state.drift[1]];
       };
-      const midFor = midOn ? [midKey(), altSeen].join() : '';
+      const midFor = midOn ? [midKey(), altSeen, turned].join() : '';
       if (midOn && midFor !== mid.for) {
         drawMid();
         mid.for = midFor;
