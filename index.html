@@ -2646,6 +2646,13 @@ float airIn(vec3 o, vec3 d, float tmax) {
   return a.y < 0.0 ? tmax : min(max(a.x, 0.0), tmax);
 }
 
+// How far the eye's height has gone over from the rules tuned up to
+// ORBIT_KM.x km to the geometry of a view from orbit, by ORBIT_KM.y (see
+// ORBIT_KM in the JS): 0 below, 1 above.
+float orbitShare() {
+  return smoothstep(ORBIT_KM.x, ORBIT_KM.y, uAlt);
+}
+
 // The airglow's layer: the night's own light (uNight straight up) comes
 // from a shell of the air near 85 to 100 km up, the oxygen's green line
 // and the hydroxyl's bands. Its light along a view ray, from the eye up to
@@ -4148,11 +4155,18 @@ float hg(float mu, float g) {
   return (1.0 - g * g) / (4.0 * PI * pow(1.0 + g * g - 2.0 * g * mu, 1.5));
 }
 
-// How far the eye's height has gone over from the rules tuned up to
-// ORBIT_KM.x km to the geometry of a view from orbit, by ORBIT_KM.y (see
-// ORBIT_KM in the JS): 0 below, 1 above.
-float orbitShare() {
-  return smoothstep(ORBIT_KM.x, ORBIT_KM.y, uAlt);
+// Where the f-th share of a run of the air's march from t0 to t1 ends, as a share of the run: f^2, denser at its
+// start, as tuned for an eye in the air, where the air is densest near the eye. From orbit the eye is above the
+// air, and the densest air of the run is where it comes nearest the ground, at its end (a ray to the sea) or about
+// its lowest point (along the limb): there the runs are denser, a share of the samples on each side as long as it
+// is. (With f^2 from the top of the air, the last of 20 steps of a ray straight down to the sea was 10 km long and
+// read the air 5 km up: the aerosol, within 2 km of the sea, gave half its light, and the Earth by day was too
+// blue under too thin a veil: 0.016 of green against the reference's 0.034, from 400 km straight down.)
+float airRun(float f, vec3 o, vec3 d, float t0, float t1) {
+  float orbit = orbitShare();
+  float c = clamp((-dot(o, d) - t0) / max(t1 - t0, 1e-6), 0.0, 1.0);
+  float g = f < c ? c * (1.0 - (1.0 - f / c) * (1.0 - f / c)) : c + (1.0 - c) * ((f - c) / max(1.0 - c, 1e-6)) * ((f - c) / max(1.0 - c, 1e-6));
+  return mix(f * f, g, orbit);
 }
 
 // How far from the eye a march through a layer of cloud whose top is at
@@ -7178,6 +7192,7 @@ void main() {
     if (j < nv) {
       float f = (float(j) + 1.0) / float(nv);
       t1 = t0 + (sa - t0) * f * f;
+      if (uAlt > ORBIT_KM.x) t1 = t0 + (sa - t0) * airRun(f, o, d, t0, sa);
     } else if (j < nv + ns) {
       float f = (float(j - nv) + 1.0) / float(ns);
       t1 = sa + (sb - sa) * f * f;
@@ -8068,6 +8083,7 @@ void main() {
     if (j < NV) {
       float f = (float(j) + 1.0) / float(NV);
       t1 = tAir + (sa - tAir) * f * f;
+      if (uAlt > ORBIT_KM.x) t1 = tAir + (sa - tAir) * airRun(f, o, d, tAir, sa);
     } else if (j < NV + NSHADE) {
       float f = (float(j - NV) + 1.0) / float(NSHADE);
       t1 = sa + (sb - sa) * f * f;

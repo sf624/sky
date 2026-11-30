@@ -709,13 +709,22 @@ the span was cut by the chord's middle alone, so that every ray above a
 curve through the sun was marched as if it crossed the shadow, with 8
 samples instead of 20: a step of about 1 % across the sky. Then the
 march has three runs, each
-denser at its start: `NV` samples from the eye to the shadow, `NSHADE` = 8
+denser at its start (from 40 km up see below): `NV` samples from the eye to the shadow, `NSHADE` = 8
 in it, and `NFAR` = 16 in the lit air beyond (a run of no length is
 skipped). The light scattered once rises steeply from the shadow's edge;
 20 samples over the whole ray left layers of colour above the band of
 glow that came and went with the angle (a purple one at 7 degrees with the
 sun 14 degrees down). A ray that misses the shadow is marched as before,
-so the day's picture is unchanged. Each sample adds, for the sun and for
+so the day's picture is unchanged. From orbit the first run is denser
+where the air is densest, where the ray comes nearest the ground: at its
+end on a ray to the sea, about its lowest point along the limb, a share of
+the samples on each side as long as it is (`airRun`, going over from 40 to
+100 km; the air's table marches its runs alike). Denser at its start from
+the top of the air, the last of 20 steps of a ray straight down was 10 km
+long and read the air 5 km up: the aerosol, within 2 km of the sea, gave
+less than half its light (0.016 of green from 100 km straight down, 0.038
+from 11 km, the reference's 0.034), and the Earth by day was too blue
+under too thin a veil. Each sample adds, for the sun and for
 the moon, `addLight`:
 
 - light scattered once, if the planet does not hide the source: the
