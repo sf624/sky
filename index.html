@@ -1735,9 +1735,58 @@ vec4 weatherAt(vec2 uv, int l) {
              mix(texelFetch(uWeather, ivec2(a.x, b.y), l), texelFetch(uWeather, b, l), f.x), f.y);
 }
 
+// The weather at large, in A (see bigCloud in fs): over a torus of BIG_KM, the share of the slider's low
+// cloud that stands at a place, 0 to 1. Gradient noise of whole cells to the torus, as an integer hash of the cell
+// (Wellons' lowbias32, hash-prospector, public domain) gives the gradient's angle.
+uint ihash(uint x) {
+  x ^= x >> 16u;
+  x *= 0x7feb352du;
+  x ^= x >> 15u;
+  x *= 0x846ca68bu;
+  x ^= x >> 16u;
+  return x;
+}
+float bigNoise(vec2 uv, float n, uint seed) {
+  vec2 x = uv * n, i = floor(x), f = x - i, s = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
+  vec4 v;
+  for (int k = 0; k < 4; k++) {
+    vec2 o = vec2(k & 1, k >> 1), m = mod(i + o, n);
+    float a = float(ihash(uint(m.x) + 1024u * uint(m.y) + seed * 0x9e3779b9u)) * (6.2831853 / 4294967296.0);
+    v[k] = dot(vec2(cos(a), sin(a)), f - o);
+  }
+  return 1.4 * mix(mix(v.x, v.y, s.x), mix(v.z, v.w, s.x), s.y);
+}
+float bigFbm(vec2 uv, float n, int octaves, uint seed, float gain) {
+  float sum = 0.0, w = 1.0, all = 0.0;
+  for (int k = 0; k < octaves; k++) {
+    sum += w * bigNoise(uv, n * exp2(float(k)), seed + uint(k));
+    all += w;
+    w *= gain;
+  }
+  return sum / all;
+}
+// Regions of a few thousand km, cloudy or clear (blob), what lies between them over some hundreds of km (mid), and
+// fronts: long bands along the lines where a third noise crosses nought. All of it read at a place moved by a slow
+// noise (bent bands) and turned about two lows (spirals of a thousand km). And a fifth of it less over 250 to 500 km
+// (fine), also where the rest is whole: so that no two tiles of the weather map side by side are alike. Over the
+// torus a third of it is whole and a tenth under 0.1; its mean is some 0.7.
+float weatherLarge(vec2 uv) {
+  vec2 q = uv + 0.12 * vec2(bigFbm(uv, 2.0, 3, 11u, 0.5), bigFbm(uv, 2.0, 3, 18u, 0.5));
+  const vec4 LOWS[2] = vec4[2](vec4(0.3, 0.6, 0.10, 2.5), vec4(0.75, 0.2, 0.08, -2.0));
+  for (int k = 0; k < 2; k++) {
+    vec2 d = fract(q - LOWS[k].xy + 0.5) - 0.5;
+    float a = LOWS[k].w * exp(-dot(d, d) / (LOWS[k].z * LOWS[k].z));
+    q = LOWS[k].xy + mat2(cos(a), sin(a), -sin(a), cos(a)) * d;
+  }
+  float blob = bigFbm(q, 3.0, 2, 37u, 0.5), mid = bigFbm(q, 8.0, 3, 51u, 0.55);
+  float front = 1.0 - min(abs(bigNoise(q, 3.0, 71u)) / 0.3, 1.0);
+  float fine = smoothstep(0.0, 1.0, 0.5 + 1.5 * bigFbm(uv, 16.0, 2, 91u, 0.5));
+  return min(smoothstep(0.0, 1.0, 2.2 * blob + 1.3 * mid + 0.7 * front * front + 0.7) * (0.8 + 0.4 * fine), 1.0);
+}
+
 void main() {
   vec2 uv = floor(gl_FragCoord.xy) / uSize;
-  outColor = 0.5 * (weatherAt(uv, 5) + weatherAt(uv, 6));
+  outColor = vec4((0.5 * (weatherAt(uv, 5) + weatherAt(uv, 6))).rgb, weatherLarge(uv));
 }
 </script>
 
@@ -1907,6 +1956,8 @@ uniform float uPass;
 // How far the aircraft has flown, km: clouds and sea are read at p.xz + uDrift.
 // It wraps at the width of the weather map, which every pattern must divide.
 uniform vec2 uDrift;
+// The same way flown on the weather at large (see bigCloud), km: it wraps at BIG_KM.
+uniform vec2 uPlace;
 uniform float uCirrus;  // amount of high, thin cloud: 0 (none) to 1
 // The low layer's record (state.low in the JS; see cloudLayer). x: km added to the level of the bases; y: a factor
 // on the depth; z: the form's bias, added to the amount that turns heaps into a sheet (-1: heaps at every amount,
@@ -1932,7 +1983,9 @@ uniform sampler2D uWeather;
 uniform sampler2D uFar;
 // The tops (see clouds): for each texel of the weather map, how high the
 // march may meet cloud within 1, 2, 4 and 8 texels of it (R, G, B, A: 250
-// m to 2 km), as a share of CB to CT. Made with the clouds' amount.
+// m to 2 km), as a share of CB to CT. Two maps, one over the other: made
+// with the slider's cloud, and below that the highest for any less (where
+// the weather at large thins the cloud, see bigCloud).
 uniform sampler2D uTops;
 #ifdef CIRRUS_PASS
 // The cirrus's pass (see highCloud): tHigh and lk, as their bits, and Th as
@@ -2689,6 +2742,13 @@ const float CB = 0.6;               // cloud base, km
 const float CT = 5.0;               // the highest tops, km
 const float WEATHER_KM = 256.0;     // size of the weather map
 const float FAR_MAP = 128.0;       // texels a side of far's map (uFar), over WEATHER_KM (FAR_MAP in the JS)
+const float BIG_KM = 8192.0;       // the weather at large repeats after this many km (BIG_KM in the JS; see bigCloud)
+// Below ORBIT_KM.x the weather at large is whole within BIG_NEAR.x km of the place 0,0, and its own from BIG_NEAR.y.
+const vec2 BIG_NEAR = vec2(1200.0, 2000.0);
+// The same pattern read again BIG_FINE.x times smaller (tiles of 1170 km, 4.57 weather maps: no two weather maps side
+// by side meet the same of it), which takes up to BIG_FINE.y of the cloud. (Kept whole where it is over a half, the
+// decks stayed whole over a third of the planet, and showed the weather map's grid there.)
+const vec2 BIG_FINE = vec2(7.0, 0.25);
 const float BASE_KM = 8.0;          // size of one tile of the noise
 const float TEXEL_KM = BASE_KM / 128.0;
 const float DETAIL = 7.0;           // tiles of the fine noise per tile (whole numbers: see uDrift)
@@ -2857,11 +2917,27 @@ const vec3 TW_FOOT = vec3(1.4, 3.1, 0.14);
 // (km), its depth (km), its amount (0 to 1: how much of the base shape is
 // kept; over CF_CLOSE the cover closes) and its form (0: a sheet of cells,
 // stratocumulus; 1: heaps, cumulus; tower: how much of a heap is a tower). From the weather map (R: amount, G: depth, B: the gusts' map,
-// which also moves the bases, A: where the air rises, towers) and the Clouds
-// slider. (One record per layer: a stack of layers is this, once each.)
-struct Layer { float level, depth, amount, form, tower, fair, gather, lane, core; vec4 far; };
-Layer cloudLayer(vec2 x, float lod) {
+// which also moves the bases, A: where the air rises, towers) and the cloud
+// here (cloud: the Clouds slider times the weather at large, bigCloud). (One
+// record per layer: a stack of layers is this, once each.)
+// The weather at large over the place xe (km from the eye, across): the share of the Clouds slider that stands
+// there, from A of far's map (the shader far draws it: regions cloudy and clear, bands and spirals of hundreds to
+// thousands of km, BIG_KM to the torus). Below ORBIT_KM.x it is whole within BIG_NEAR.x of the place 0,0, where the
+// page opens and the tools look (the weathers' places are within 256 km of it), and comes in by BIG_NEAR.y; from
+// ORBIT_KM.y up it is whole nowhere. (So flying at 11 km the weather changes from some 1200 km from the start on, and
+// climbing from 40 to 100 km it comes in at every place.)
+float bigCloud(vec2 xe) {
+  vec2 a = xe + uPlace;
+  a -= BIG_KM * floor(a / BIG_KM + 0.5);
+  float s = max(smoothstep(BIG_NEAR.x, BIG_NEAR.y, length(a)), orbitShare());
+  if (s <= 0.0) return 1.0;
+  float l = textureLod(uFar, a / BIG_KM + 0.5 / FAR_MAP, 0.0).a, m = textureLod(uFar, a * (BIG_FINE.x / BIG_KM) + 0.37, 0.0).a;
+  return mix(1.0, l * (1.0 - BIG_FINE.y * (1.0 - m)), s);
+}
+struct Layer { float level, depth, amount, form, tower, fair, gather, lane, core, cloud; vec4 far; };
+Layer cloudLayer(vec2 x, float lod, float cloud) {
   Layer a;
+  a.cloud = cloud;
   vec4 wide = textureLod(uWeather, x / WEATHER_KM, 6.5);
   float region = wide.r;
   // (The map's texels are 250 m; a layer is read over 1 km at least.)
@@ -2874,16 +2950,16 @@ Layer cloudLayer(vec2 x, float lod) {
   a.level = CB + 0.15 + 0.15 * smoothstep(0.25, 0.75, a.far.b) + uLow.x;
   // (The record's form is a bias inside the smoothstep, not a form set in a branch: set so, Direct3D's compiler no
   // longer knew that the form lies from 0 to 1, and the frame over a deck took 5 % longer with the same picture.)
-  a.form = 1.0 - smoothstep(0.5, 0.85, uCloud + 0.4 * (region - 0.5) + uLow.z);
+  a.form = 1.0 - smoothstep(0.5, 0.85, cloud + 0.4 * (region - 0.5) + uLow.z);
   // Few clouds stand in fields (the map's clumps and streets), with clear
   // sea between: the map decides where, steeply; with more, it only thins
   // and thickens the cover. Heaps keep clear air between them inside a
   // field.
   // (At the top of the slider the cover is whole everywhere.)
-  a.amount = 0.44 + 0.44 * uCloud - 0.03 * smoothstep(0.5, 0.7, uCloud) + 0.09 * smoothstep(0.6, 0.8, uCloud) - 0.04 * smoothstep(0.8, 1.0, uCloud) + mix(2.2, 0.6, smoothstep(0.1, 0.8, uCloud)) * (1.0 - 0.85 * smoothstep(0.88, 1.0, uCloud)) * (w.r - 0.5);
-  a.amount = clamp(a.amount, 0.0, mix(1.0, 0.72, a.form)) * smoothstep(0.0, 0.05, uCloud);
+  a.amount = 0.44 + 0.44 * cloud - 0.03 * smoothstep(0.5, 0.7, cloud) + 0.09 * smoothstep(0.6, 0.8, cloud) - 0.04 * smoothstep(0.8, 1.0, cloud) + mix(2.2, 0.6, smoothstep(0.1, 0.8, cloud)) * (1.0 - 0.85 * smoothstep(0.88, 1.0, cloud)) * (w.r - 0.5);
+  a.amount = clamp(a.amount, 0.0, mix(1.0, 0.72, a.form)) * smoothstep(0.0, 0.05, cloud);
   // (Heaps: the slider says how many there are, and the map where they gather, at every amount alike.)
-  a.fair = (0.63 + 0.44 * uCloud) * smoothstep(0.0, 0.05, uCloud);
+  a.fair = (0.63 + 0.44 * cloud) * smoothstep(0.0, 0.05, cloud);
   a.gather = w.r - 0.5;
   // Heaps stand in clusters, streets and the walls of open cells, with clear lanes between: where the map's amount
   // over some 10 km and more is under a mark, which falls as the slider rises, there are none (lane); deep in a
@@ -2892,7 +2968,7 @@ Layer cloudLayer(vec2 x, float lod) {
   // (Read elsewhere on the map, as far: the clusters lie apart from the sheets' systems, and the place where the
   // page opens has heaps about it.)
   vec2 xm = x / WEATHER_KM + vec2(-0.3125, 0.469);
-  float meso = textureLod(uWeather, xm, 3.5).r - 0.6 * (textureLod(uWeather, xm, 6.5).r - 0.5), mark = mix(CF_MESO.x, CF_MESO.y, min(2.0 * uCloud, 1.0));
+  float meso = textureLod(uWeather, xm, 3.5).r - 0.6 * (textureLod(uWeather, xm, 6.5).r - 0.5), mark = mix(CF_MESO.x, CF_MESO.y, min(2.0 * cloud, 1.0));
   a.lane = 1.0 - smoothstep(mark - CF_MESO.z, mark + CF_MESO.z, meso);
   a.core = smoothstep(mark + CF_MESO.z, mark + 4.0 * CF_MESO.z, meso);
   // Towers: how far the layer lets them grow where the air rises (see cloudShape), with the slider and among heaps.
@@ -2900,7 +2976,7 @@ Layer cloudLayer(vec2 x, float lod) {
   // the layer, were a flat pale plate in a gap of the deck.)
   // None where next to no air rises for some 20 km around (A of the map's mip 6.5): a third of the map, where the
   // field then skips the towers' cells altogether.
-  a.tower = smoothstep(0.15, 0.4, uCloud) * smoothstep(0.6, 0.95, a.form) * smoothstep(0.01, 0.025, wide.a) * uLowTowers;
+  a.tower = smoothstep(0.15, 0.4, cloud) * smoothstep(0.6, 0.95, a.form) * smoothstep(0.01, 0.025, wide.a) * uLowTowers;
   // (The record's smooth: an even sheet is as deep as the sheets of its region, mip 6.5, with a little of the place's
   // own: under a depth that changed every few km, its base was mottled like a stratocumulus's.)
   a.depth = mix(mix((0.5 + 0.5 * w.g) * (0.55 + 0.9 * w.r), (0.5 + 0.5 * wide.g) * (0.55 + 0.9 * wide.r), 0.85 * uLow.w), 0.6 + 1.2 * w.g * w.g, a.form) * uLow.y;
@@ -2955,7 +3031,11 @@ float cloudShape(vec3 p, float lod, bool fine, out float y, out vec4 q, out floa
   heapSmall = 1.0;
   y = (h - CB) / (CT - CB);
   if (y <= 0.0 || y >= 1.0) return -9.0;
-  Layer a = cloudLayer(x, lod);
+#ifdef TOPS_MAP
+  Layer a = cloudLayer(x, lod, uCloud);
+#else
+  Layer a = cloudLayer(x, lod, uCloud * bigCloud(p.xz));
+#endif
   overBase = h - a.level;
   formAt = a.form;
   y = overBase / (CT - CB);
@@ -2983,7 +3063,7 @@ float cloudShape(vec3 p, float lod, bool fine, out float y, out vec4 q, out floa
   // the heaps had sunk before it came. Without turn, at 0.5 and at 0.8, both are as they were: the form there also
   // follows the region, and from 40 km some places at 0.5 have a form of 0.8.) (heapMix: 1 where there are heaps at
   // all; all: nothing but heaps.)
-  float turn = smoothstep(0.5, 0.575, uCloud) * (1.0 - smoothstep(0.75, 0.8, uCloud));
+  float turn = smoothstep(0.5, 0.575, a.cloud) * (1.0 - smoothstep(0.75, 0.8, a.cloud));
   float hmax = CF_DOME * a.depth;
   float sink = (hmax + CF_OUT) * min((1.0 - a.form) * (1.0 - a.form) * (1.0 - turn * smoothstep(0.15, 0.92, a.form)), 1.0);
   float tHeap = (hmax + CF_OUT - sink) / a.depth;
@@ -4449,8 +4529,11 @@ void clouds(vec3 o, vec3 d, float ta, float tb, float jitter,
         if (lod < 2.0 && t > skipped) {
           vec3 up = normalize(p + eye());
           float dy = dot(d, up);
-          ivec2 n = textureSize(uTops, 0);
-          vec4 top = CB + (CT - CB) * texelFetch(uTops, ivec2(fract((p.xz + uDrift) / WEATHER_KM) * vec2(n)) % n, 0);
+          // (The tops for the slider's cloud, and below them those for any less: where the weather at large
+          // thins it, heaps may stand where the slider's cloud is a sheet, and higher.)
+          ivec2 n = textureSize(uTops, 0) / ivec2(1, 2), at = ivec2(fract((p.xz + uDrift) / WEATHER_KM) * vec2(n)) % n;
+          if (bigCloud(p.xz) < 1.0) at.y += n.y;
+          vec4 top = CB + (CT - CB) * texelFetch(uTops, at, 0);
           vec4 room = min((heightAt(p) - top) / max(-dy, 1e-4), vec4(0.25, 0.5, 1.0, 2.0) / sqrt(max(1.0 - dy * dy, 1e-6)));
           next = max(next, max(max(room.x, room.y), max(room.z, room.w)) - jitter * COARSE * dsAir);
         }
@@ -7128,11 +7211,13 @@ void main() {
     outColor = vec4(ceil(clamp((m + 0.05 - CB) / (CT - CB), 0.0, 1.0) * 255.0) / 255.0);
     return;
   }
+  // (Each of the two maps, one over the other, wraps on itself: o, its corner.)
   vec4 m = vec4(0.0);
+  ivec2 o = ij / n * n;
   // (To bounds the compiler cannot know, as the long marches.)
   for (int j = -8; j <= LONG_N(8); j++) {
     for (int i = -8; i <= LONG_N(8); i++) {
-      float v = texelFetch(uTopsIn, (ij + ivec2(i, j) + n) % n, 0).r;
+      float v = texelFetch(uTopsIn, o + (ij - o + ivec2(i, j) + n) % n, 0).r;
       int r = max(abs(i), abs(j));
       m = max(m, v * vec4(r <= 1, r <= 2, r <= 4, true));
     }
@@ -9614,6 +9699,13 @@ const SkySound = (() => {
   // at which the clouds' light turns to the moon (farElev).
   // Up to ORBIT_KM[0] nothing of it changes the picture.
   const ORBIT_KM = [40, 100];
+  // The weather at large (bigCloud in fs): it repeats after BIG_KM km (the
+  // way flown on it, state.place, wraps there; BIG_KM in fs). Below
+  // ORBIT_KM[0] it leaves the slider's cloud whole within BIG_NEAR[0] km of
+  // the place 0,0 (BIG_NEAR in fs), and the low clouds' march reaches
+  // BIG_REACH km at most there: bigWhole says when no place in view is
+  // thinned by it.
+  const BIG_KM = 8192, BIG_NEAR = 1200, BIG_REACH = 700;
   const MOON_AIR = [-14, -11];       // stops of the moonlit air below the sunlit: the moon's light in the air fades in (moonAirFor)
   const FOV = 62 * RAD;
   const AIR_LOOK = 1.4;    // from the air: as deep as photographs taken there
@@ -10531,7 +10623,7 @@ const SkySound = (() => {
     // The aircraft's climb (the nose up) and bank (the right wing down), radians (see fly);
     // climbed: the height the flight itself has climbed (km, a running sum), which
     // tells the picture a climb from a jump of the altitude.
-    speed: 900, heading: 0, climb: 0, bank: 0, drift: [0, 0], climbed: 0, cirrus: 0.4,
+    speed: 900, heading: 0, climb: 0, bank: 0, drift: [0, 0], place: [0, 0], climbed: 0, cirrus: 0.4,
     // The low layer's record, beside its amount (cloud): what cloudLayer in fs makes a layer of (uLow, uLowTowers).
     // base: km added to the level of the bases; depth: a factor on the depth; form: a bias on the amount that turns
     // heaps into a sheet (-1: heaps at every amount, 1: a sheet); smooth: how even a sheet is; towers: the share of
@@ -10700,6 +10792,10 @@ const SkySound = (() => {
     const f = Math.min(1, Math.max(0, (alt - ORBIT_KM[0]) / (ORBIT_KM[1] - ORBIT_KM[0])));
     return f * f * (3 - 2 * f);
   };
+  // The place on the weather at large wrapped to -BIG_KM / 2 to BIG_KM / 2,
+  // and whether the weather at large leaves every place in view whole.
+  const bigWrap = x => x - BIG_KM * Math.floor(x / BIG_KM + 0.5);
+  const bigWhole = alt => alt <= ORBIT_KM[0] && Math.hypot(bigWrap(state.place[0]), bigWrap(state.place[1])) < BIG_NEAR - BIG_REACH;
   // A light's height e (degrees) as the clouds' hand-over from the sun to
   // the moon counts it (LIGHT_SWAP): up to ORBIT_KM[0] the height at the
   // eye, as tuned; from orbit, over the horizon of the farthest place in
@@ -12780,6 +12876,7 @@ const SkySound = (() => {
         ['uniform1f', 'uLowTowers', state.low.towers],
         ['uniform1f', 'uWind', state.wind],
         ['uniform2fv', 'uDrift', state.drift],
+        ['uniform2fv', 'uPlace', state.place],
         ['uniform1f', 'uCirrus', state.cirrus],
         ['uniform3fv', 'uLight', state.light],
         ['uniform1f', 'uLightI', state.lightI],
@@ -13150,7 +13247,7 @@ const SkySound = (() => {
     const SHADOW = Q.shadow, COLUMN = Q.column, SHADOW_STALE = Q.stale || 0.5;
     const S = {};
     gl.useProgram(shadowProg);
-    for (const n of ['uRes', 'uAlt', 'uDir', 'uColumnMap', 'uLayer', 'uDrift', 'uCloud', 'uLow', 'uLowTowers']) S[n] = gl.getUniformLocation(shadowProg, n);
+    for (const n of ['uRes', 'uAlt', 'uDir', 'uColumnMap', 'uLayer', 'uDrift', 'uPlace', 'uCloud', 'uLow', 'uLowTowers']) S[n] = gl.getUniformLocation(shadowProg, n);
     gl.uniform1i(gl.getUniformLocation(shadowProg, 'uNoise'), 2);
     gl.uniform1i(gl.getUniformLocation(shadowProg, 'uHeads'), 22);
     gl.uniform1i(gl.getUniformLocation(shadowProg, 'uTower'), 30);
@@ -13266,8 +13363,13 @@ const SkySound = (() => {
     // The map of the tops (see uTops in fs), on unit 23, one texel for each
     // of the weather map's: fs draws it (topsProg) in two draws, the tops
     // over each texel into a first texture (on unit 24), then the highest of
-    // them round each, for each amount of cloud. 8 bits, rounded up.
-    const TOPS = 1024;
+    // them round each, for each amount of cloud. 8 bits, rounded up. Two
+    // maps one over the other: for the slider's cloud, and below it the
+    // highest for any less (BIG_TOPS of it, drawn over each other with the
+    // greater kept), read where the weather at large thins the cloud
+    // (bigCloud in fs); drawn only where the eye may see such a place
+    // (bigWhole).
+    const TOPS = 1024, BIG_TOPS = [1, 0.9, 0.8, 0.7, 0.6, 0.5, 0.4, 0.3, 0.2, 0.1];
     gl.useProgram(topsProg);
     const uCloudTops = gl.getUniformLocation(topsProg, 'uCloud'), uTopsPass = gl.getUniformLocation(topsProg, 'uTopsPass');
     const uLowTops = gl.getUniformLocation(topsProg, 'uLow'), uLowTowersTops = gl.getUniformLocation(topsProg, 'uLowTowers');
@@ -13283,7 +13385,7 @@ const SkySound = (() => {
       const t = { texture: gl.createTexture(), target: gl.createFramebuffer() };
       gl.activeTexture(gl.TEXTURE0 + unit);
       gl.bindTexture(gl.TEXTURE_2D, t.texture);
-      gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA8, TOPS, TOPS);
+      gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA8, TOPS, 2 * TOPS);
       for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.NEAREST], [gl.TEXTURE_MAG_FILTER, gl.NEAREST]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
       gl.bindFramebuffer(gl.FRAMEBUFFER, t.target);
       gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t.texture, 0);
@@ -13295,12 +13397,10 @@ const SkySound = (() => {
     C('uniform1i', 'uTops', 23);
     let topsFor = null;
     const uResTops = gl.getUniformLocation(topsProg, 'uRes');
-    const drawTops = (cloud, key) => {
+    const drawTops = (cloud, key, big) => {
       gl.useProgram(topsProg);
-      gl.uniform1f(uCloudTops, cloud);
       gl.uniform4fv(uLowTops, lowUniform());
       gl.uniform1f(uLowTowersTops, state.low.towers);
-      gl.viewport(0, 0, TOPS, TOPS);
       gl.uniform2f(uResTops, TOPS, TOPS);
       // (The first texture is on its unit only while the second draw reads it.)
       tops.forEach((t, pass) => {
@@ -13308,7 +13408,20 @@ const SkySound = (() => {
         gl.bindTexture(gl.TEXTURE_2D, pass ? tops[0].texture : null);
         gl.bindFramebuffer(gl.FRAMEBUFFER, t.target);
         gl.uniform1f(uTopsPass, pass);
+        gl.uniform1f(uCloudTops, cloud);
+        gl.viewport(0, 0, TOPS, pass && big ? 2 * TOPS : TOPS);
         gl.drawArrays(gl.TRIANGLES, 0, 3);
+        if (pass || !big) return;
+        // (The first over what the map held before, the others kept where higher.)
+        gl.viewport(0, TOPS, TOPS, TOPS);
+        gl.blendEquation(gl.MAX);
+        BIG_TOPS.forEach((share, k) => {
+          if (k === 1) gl.enable(gl.BLEND);
+          gl.uniform1f(uCloudTops, share * cloud);
+          gl.drawArrays(gl.TRIANGLES, 0, 3);
+        });
+        gl.blendEquation(gl.FUNC_ADD);
+        gl.disable(gl.BLEND);
       });
       gl.activeTexture(gl.TEXTURE0);
       gl.useProgram(prog);
@@ -13655,8 +13768,8 @@ const SkySound = (() => {
         ...(mid && mid.ready ? [['uniform4fv', 'uMid', midUniform()], ['uniform1f', 'uMidRolls', state.midLayer.rolls], ['uniform1f', 'uSteps', steps]] : [])];
       gl.uniform1f(uSteps, steps);
       // The map of the tops, for this frame's clouds.
-      const topsKey = [v.cloud, lowKey()].join();
-      if (v.cloud > 0 && topsKey !== topsFor) drawTops(v.cloud, topsKey);
+      const bigTops = !bigWhole(v.alt), topsKey = [v.cloud, lowKey(), bigTops].join();
+      if (v.cloud > 0 && topsKey !== topsFor) drawTops(v.cloud, topsKey, bigTops);
       // The table of the air's light, for this frame's light, air and height.
       const lutKey = lut ? [...state.sun, state.sunOn, ...state.moon, state.moonI * moonAirFor(), state.haze, builtHaze, v.alt, v.cloud, ...state.light, state.lightShare, midOn ? midKey() : ''].join() : '';
       if (lut && lutKey !== lut.for) {
@@ -13714,6 +13827,7 @@ const SkySound = (() => {
         gl.uniform1f(S.uColumnMap, m.column ? 1 : 0);
         gl.uniform1f(S.uLayer, layer);
         gl.uniform2fv(S.uDrift, state.drift);
+        gl.uniform2fv(S.uPlace, state.place);
         gl.uniform1f(S.uCloud, v.cloud);
         gl.uniform4fv(S.uLow, lowUniform());
         gl.uniform1f(S.uLowTowers, state.low.towers);
@@ -13839,7 +13953,7 @@ const SkySound = (() => {
       // meter is read at once: the only frame that waits for the GPU.
       if (logE === null) {
         const from = [pw, ph, w, h, cam, v.fov, v.alt, v.cloud, v.look, state.sun, state.sunOn, state.moon, state.moonI,
-          state.sky, state.haze, state.wind, state.drift, state.cirrus, state.light, state.lightI, state.lightShare, builtHaze, fine, midOn ? midKey() : ''].join();
+          state.sky, state.haze, state.wind, state.drift, state.place, state.cirrus, state.light, state.lightI, state.lightShare, builtHaze, fine, midOn ? midKey() : ''].join();
         if (!probe) meterPicture(cur, from === primed ? null : 'now');
         if (probe) {
           primed = from;
@@ -14406,6 +14520,7 @@ const SkySound = (() => {
     setWeather(w, values, mid, random);
     for (const id of WEATHER_SLIDERS) read(id);
     state.drift = [wrap(at[0]), wrap(at[1])];
+    state.place = [bigWrap(at[0]), bigWrap(at[1])];
     weatherAddress(random ? 'random' : w.id, random ? seed : undefined);
     showWeather();
     showLabels();
@@ -14752,6 +14867,8 @@ const SkySound = (() => {
     const ahead = climb ? step * Math.cos(climb) : step;
     state.drift[0] = wrap(state.drift[0] + ahead * Math.sin(h));
     state.drift[1] = wrap(state.drift[1] + ahead * Math.cos(h));
+    state.place[0] = bigWrap(state.place[0] + ahead * Math.sin(h));
+    state.place[1] = bigWrap(state.place[1] + ahead * Math.cos(h));
     if (climb && step) {
       const was = state.alt;
       climbTo(state.alt + step * Math.sin(climb));
@@ -15154,7 +15271,7 @@ const SkySound = (() => {
   window.__hud = () => hudOn && hudLines;
   // For the tools: the flight as it is now (degrees, km), and the camera.
   window.__flight = () => ({ heading: state.heading / RAD, yaw: state.yaw / RAD, pitch: state.pitch / RAD,
-    bank: state.bank / RAD, climb: state.climb / RAD, alt: state.alt, at: [...state.drift], sun: [...state.sun],
+    bank: state.bank / RAD, climb: state.climb / RAD, alt: state.alt, at: [...state.drift], place: [...state.place], sun: [...state.sun],
     cam: [...cameraOf(view())] });
 
   // Drag to look around, up to straight up and straight down (from orbit,
@@ -15324,7 +15441,11 @@ const SkySound = (() => {
   if (params.has('at')) {
     const [x, z] = params.get('at').split(',');
     state.drift = [wrap(+x || 0), wrap(+z || 0)];
-  } else if (weatherAt) state.drift = [wrap(weatherAt[0]), wrap(weatherAt[1])];
+    state.place = [bigWrap(+x || 0), bigWrap(+z || 0)];
+  } else if (weatherAt) {
+    state.drift = [wrap(weatherAt[0]), wrap(weatherAt[1])];
+    state.place = [bigWrap(weatherAt[0]), bigWrap(weatherAt[1])];
+  }
   showWeather();
 
   // ---------- Loading ----------
@@ -15916,7 +16037,7 @@ const SkySound = (() => {
     const q = {
       date: rounded(state.day, 0), time: rounded(state.time, 3), clock: state.clock,
       lat: rounded(state.lat, 2), lon: rounded(state.lon, 2), alt: rounded(state.alt, 4),
-      at: rounded(wrap(state.drift[0]), 3) + ',' + rounded(wrap(state.drift[1]), 3),
+      at: rounded(state.place[0], 3) + ',' + rounded(state.place[1], 3),
       yaw: deg(state.yaw), pitch: rounded(state.pitch / RAD, 2),
       heading: deg(state.heading), bank: rounded(state.bank / RAD, 2), climb: rounded(state.climb / RAD, 2),
       speed: rounded(state.speed, 1), cloud: rounded(state.cloud, 3), mid: rounded(state.mid, 3), cirrus: rounded(state.cirrus, 3),

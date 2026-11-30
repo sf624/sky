@@ -1538,6 +1538,45 @@ the joins between its kinds drew flat-topped blocks, walls and rims.)
   height, 2.1 to 3.7 km, is not a field yet). The record is part of the
   keys of what is built from the layer: the map of the tops, both depth
   maps, and the frame's look (a still is drawn again).
+- **The weather at large** (`bigCloud`): the weather map repeats every
+  256 km, and from orbit it showed as a grid of like tiles, an even
+  speckle to the limb. So the slider's cloud is scaled by a field over
+  thousands of km: every rule of the layer above that reads the slider
+  (amount, form, towers, the clusters' mark, `turn`) reads the cloud here,
+  the slider times the field (`cloudLayer`'s `cloud`). Where the field is
+  1 the slider means what it says; at a half, a deck of 0.9 is a field of
+  heaps of 0.45; at 0 the sea is clear. The slider is the most cloud
+  anywhere.
+  - The field is A of far's map (unused before; the shader `far` draws it
+    once, no new sampler): gradient noise of whole cells to a torus of
+    `BIG_KM` = 8192 km, regions of 1000 to 3000 km cloudy or clear, what
+    lies between over some hundreds of km, fronts along the lines where a
+    third noise crosses nought, all read at a place moved by a slow noise
+    and turned about two lows (spirals of some 1000 km); and a quarter of
+    it more or less over 250 to 500 km. It is read twice: at its own size,
+    and `BIG_FINE.x` = 7 times smaller (tiles of 1170 km, 4.57 weather
+    maps), which takes up to `BIG_FINE.y` = 0.35 of the cloud. No two
+    weather maps side by side meet the same of it, so the same tile shows
+    other holes, or heaps instead of a deck. (Read at its own size alone,
+    the decks still showed the grid: a correlation of the picture with
+    itself one tile on of 0.47 from 400 km 45 degrees down, against 0.51
+    before.)
+  - It is read at the place on the field (`uPlace`, `state.place`: the way
+    flown, as `uDrift` but wrapped at `BIG_KM`). `?at=x,z` sets it
+    unwrapped.
+  - **Under 40 km near the start nothing changes.** Below `ORBIT_KM.x`
+    the field is exactly 1 within `BIG_NEAR.x` = 1200 km of the place 0,0
+    (where the page opens; the weathers' places and every view of the
+    tools are within 256 km of it, and the low clouds' march reaches 600
+    km), and comes in by `BIG_NEAR.y` = 2000 km. From `ORBIT_KM.y` up it
+    applies everywhere. A flight at 11 km meets the weather at large some
+    1200 km from the start (80 minutes at 900 km/h): over hundreds of km
+    the deck thins to heaps, opens to clear sea, closes again along a
+    band. Climbing from 40 to 100 km over the start, the weather beyond
+    some 1200 km comes in.
+  - Where the field thins the cloud, heaps and towers may stand higher
+    than the slider's own cloud: the map of the tops has a second half
+    for there (see Over the tops).
 - **The profile**: `1 - t^k`, `t` the height over the level as a share of
   the depth: flat under, round over, `k` = 2.
 - **The base shape**, from `uNoise` (128^3; R Perlin-Worley, G, B, A Worley
@@ -1905,6 +1944,14 @@ grows with them.
   100 km), and not again over a stride that met cloud. Above the heaps
   (from 4.6 and 5 km) it saved a third of the march; the picture is the
   same within the noise of the mean (outlines change where steps land).
+  Where the weather at large thins the cloud (`bigCloud` under 1), the
+  march reads a second map under the first: the highest of the tops for
+  the slider's cloud times 1, 0.9 … 0.1 (`BIG_TOPS`, drawn over each other
+  with the GPU's blend keeping the greater). Heaps and towers of a lower
+  cloud stand higher than a deck's tops. It is drawn only where the eye
+  may see such a place (`bigWhole`: above `ORBIT_KM[0]`, or within
+  `BIG_REACH` = 700 km of the edge of `BIG_NEAR`), ten more draws of the
+  first kind when the slider moves.
   (A second map, of how far the nearest tops over four heights stood,
   saved nothing: a heap's bound stands up to 800 m out of it, where its
   bumps may be, so no gap was clear. Radii up to 16 km for far rays did
@@ -6232,7 +6279,7 @@ later if the page starts without cirrus: when cirrus is first shown):
 | `uHeads` | 22 | 128^3, RGBA8, mipmapped, repeating (9.6 MB with its mipmaps) | `noise` shader, each slice with the noise's | The heads of heaps, and (R, G, B) the domes of a sheet's top (see [Low clouds](#low-clouds)): R, G, B, A: round heads on jittered lattices of 4, 8, 16 and 32 cells per tile (each point kept 0.15 of a cell off the cell's sides; a ball of a radius of 0.4 to 0.64 of a cell, a little flatter than wide; the eight cells round the nearest corner hold every ball that reaches a place). The height of the ball's surface, 0.5 at its rim; where two meet the higher wins |
 | `uTower` | 30 | 384 x 64 x 64, R8, three levels, clamped (2 MB) | `noise` shader, a slice of each model with the noise's first 64 slices | The towers' models (see [Low clouds](#low-clouds)), six side by side along x, a slice a height: how far inside the model's surface a place is. |
 | `uWeather` | 3 | 1024^2 over 256 km, RGBA8, mipmapped, repeating | `noise` shader | The layer of low cloud (see `cloudLayer`). R: its amount; G: its depth; B: gusts on the sea (and the level of the bases); A: where the air rises (towers) |
-| `uFar` | 12 | `FAR_MAP` = 128^2 over 256 km, RGBA32F (RGBA16F where the GPU cannot draw or filter full floats, RGBA8 where it draws no half floats), linear, repeating (256 kB) | `far` shader, one draw after the weather map's mipmaps | `far` (see `cloudLayer`): the weather map's levels 5 and 6 in equal parts, texel (i, j) at the place (i, j) / `FAR_MAP`, where both levels have their kinks, so that the filter between texels gives the field the levels give. Its texels are 2 km: the filter steps every 7.8 m (1 / 256 of a texel) and moves the noise by 4 m at most, where a read of the weather map's level 5.5 moved it by up to 25 m every 31 m. A finer map falls out of the GPU's cache and costs frame time (1024^2: 1.04 to 1.08x on Direct3D 11). Half floats come out of the filter rounded to 1 / 2048, which moves the noise by up to 10 m |
+| `uFar` | 12 | `FAR_MAP` = 128^2 over 256 km, RGBA32F (RGBA16F where the GPU cannot draw or filter full floats, RGBA8 where it draws no half floats), linear, repeating (256 kB) | `far` shader, one draw after the weather map's mipmaps | `far` (see `cloudLayer`): the weather map's levels 5 and 6 in equal parts, texel (i, j) at the place (i, j) / `FAR_MAP`, where both levels have their kinks, so that the filter between texels gives the field the levels give. Its texels are 2 km: the filter steps every 7.8 m (1 / 256 of a texel) and moves the noise by 4 m at most, where a read of the weather map's level 5.5 moved it by up to 25 m every 31 m. A finer map falls out of the GPU's cache and costs frame time (1024^2: 1.04 to 1.08x on Direct3D 11). Half floats come out of the filter rounded to 1 / 2048, which moves the noise by up to 10 m. A: the weather at large (see `bigCloud`), over `BIG_KM` |
 | `uWaves` | 4 | 512^2, RGBA8, mipmapped, anisotropic where available | `waves` shader | R, G: wave slopes; B: slope squared; A: streaks |
 | `uAirLut` | 29 | `LUT_AZ` x `LUT_EL` x (13 `LUT_N` + 2), RGBA16F, linear: 128 x 128 x 912 (`high`, `max`; 119.5 MB), 64 x 48 x 288 (`low`; 7.1 MB); none at `mid` | `fs` with `AIR_LUT`, straight into its layers, two draws a slice (four where the GPU draws into fewer than seven targets) | The air's light and depth along view rays (see [The air](#the-air)), made again when the light, the air, the height or the clouds change |
 | `uIce` | 10 | the level's `ice`: 4096 x 4096 (`low` 1024, `mid` 2048; 1024 x 1024 without a GPU), RGBA8, mipmapped, repeating, anisotropic where available | `ice` shader, in pieces | The ice of the cirrus, four kinds (see [Cirrus](#cirrus)) |
@@ -6245,7 +6292,7 @@ changes), by `fs` itself compiled with `TOPS_MAP` (`topsProg`):
 
 | Texture | Unit | Size and format | Holds |
 |---|---|---|---|
-| `uTops` | 23 | 1024^2, RGBA8, nearest | How high the march may meet cloud within 1, 2, 4 and 8 texels (250 m to 2 km), rounded up (see the march) |
+| `uTops` | 23 | 1024 x 2048, RGBA8, nearest | How high the march may meet cloud within 1, 2, 4 and 8 texels (250 m to 2 km), rounded up (see the march): for the slider's cloud, and below that for any less (the weather at large) |
 
 The moved maps take a draw each (`uTopsPass` -2 and -1: one target a
 draw, as ANGLE on Direct3D 11 compiles a program again for a draw into

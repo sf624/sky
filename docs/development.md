@@ -57,7 +57,7 @@ These are read directly.
 | `climb` | 0 | The aircraft's climb, degrees, nose up positive, clamped to ±15. In flight the altitude changes; at speed 0 it only tilts the view |
 | `stick` | none | `1`: shows the steering stick, which otherwise shows only on a touch screen (`pointer: coarse`) |
 | `hud` | stored choice, else off | `1`: shows the HUD, `0`: hides it (see [design.md](design.md#the-hud)). Not stored; the panel's switch and `H` store their choice |
-| `at` | `0,0` | Starting place, `x,z` in km on the weather map (wrapped to 0 to 256) |
+| `at` | `0,0` | Starting place, `x,z` in km: on the weather map wrapped to 0 to 256, on the weather at large (see [design.md](design.md#low-clouds), `bigCloud`) to -4096 to 4096. Below 40 km the weather at large leaves the cloud whole within 1200 km of 0,0 |
 | `weather` | none | A weather of the panel's list, by its id: `clear`, `fair`, `mixed`, `overcast`, `cirrus`, `altocumulus`, `ac-cumulus`, `altostratus` (see `WEATHERS` and [design.md](design.md#weathers)). It sets `cloud`, `mid`, `cirrus`, `haze`, `wind`, the middle layer's record and the place; those parameters, given with it, win. `random` draws one from `seed`. Another value counts as none |
 | `seed` | drawn at random | With `weather=random`: a whole number that gives the weather, its values and its place. Without it, the page draws a seed and adds it to the address |
 | `pixels` | stored choice, else `wqhd` | The hero's drawing limit: `fhd`, `wqhd` or `4k`. Not stored |
