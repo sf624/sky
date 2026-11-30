@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <!-- The Pages workflow replaces "dev" with the commit (and the pull request) it publishes: shown by ?debug=1. -->
-<meta name="build" content="707f9a2 main">
+<meta name="build" content="408ae3e main">
 <title>Sky — レイリー散乱の空</title>
 <style>
   :root {
@@ -1712,6 +1712,35 @@ void main() {
 }
 </script>
 
+<script id="far" type="x-shader/x-fragment">
+#version 300 es
+precision highp float;
+precision highp int;
+precision highp sampler2D;
+
+// Draws the map of far (uFar in fs, see cloudLayer) once, when the weather map is made: the weather map smoothed
+// over tens of km, its levels 5 and 6 in equal parts (what a read at level 5.5 gives), at the place of texel
+// (i, j) i / uSize and j / uSize. Those places hold the kinks of both levels (at the middles of their texels), so
+// that between them the field is bilinear, and the GPU's filter between this map's texels gives it again.
+uniform sampler2D uWeather;
+uniform float uSize;
+out vec4 outColor;
+
+// The weather map at uv on its level l, between its four texels by weights in full precision.
+vec4 weatherAt(vec2 uv, int l) {
+  ivec2 n = textureSize(uWeather, l);
+  vec2 st = uv * vec2(n) - 0.5, i = floor(st), f = st - i;
+  ivec2 a = ivec2(mod(i, vec2(n))), b = ivec2(mod(i + 1.0, vec2(n)));
+  return mix(mix(texelFetch(uWeather, a, l), texelFetch(uWeather, ivec2(b.x, a.y), l), f.x),
+             mix(texelFetch(uWeather, ivec2(a.x, b.y), l), texelFetch(uWeather, b, l), f.x), f.y);
+}
+
+void main() {
+  vec2 uv = floor(gl_FragCoord.xy) / uSize;
+  outColor = 0.5 * (weatherAt(uv, 5) + weatherAt(uv, 6));
+}
+</script>
+
 <script id="fs" type="x-shader/x-fragment">
 #version 300 es
 precision highp float;
@@ -1894,6 +1923,13 @@ uniform sampler3D uTower;
 // its depth, B: gusts on the sea (and the level of the bases), A: where
 // the air rises (towers).
 uniform sampler2D uWeather;
+// far (see cloudLayer): the weather map smoothed over tens of km, as its level 5.5 at the place of texel (i, j) i /
+// FAR_MAP and j / FAR_MAP (drawn by the shader "far"), repeating, in full floats. Finer than what it holds, so that the
+// GPU's filter, which takes only 8 bits of the place within a texel, steps every 1 / 256 of its texels of 2 km (7.8 m),
+// where the noise moves by 4 m at most; a read of the weather map's level 5.5 stepped every 31 m, by up to 25 m.
+// (Finer maps cost frame time on Direct3D 11, as they fall out of the GPU's cache: 1024 texels, 1.04 to 1.08x. So
+// did the read shaken by a step from frame to frame, which would have smoothed the steps in the mean: overcast 1.15x.)
+uniform sampler2D uFar;
 // The tops (see clouds): for each texel of the weather map, how high the
 // march may meet cloud within 1, 2, 4 and 8 texels of it (R, G, B, A: 250
 // m to 2 km), as a share of CB to CT. Made with the clouds' amount.
@@ -2598,6 +2634,7 @@ uint ihash(uint x) {
 const float CB = 0.6;               // cloud base, km
 const float CT = 5.0;               // the highest tops, km
 const float WEATHER_KM = 256.0;     // size of the weather map
+const float FAR_MAP = 128.0;       // texels a side of far's map (uFar), over WEATHER_KM (FAR_MAP in the JS)
 const float BASE_KM = 8.0;          // size of one tile of the noise
 const float TEXEL_KM = BASE_KM / 128.0;
 const float DETAIL = 7.0;           // tiles of the fine noise per tile (whole numbers: see uDrift)
@@ -2762,8 +2799,11 @@ Layer cloudLayer(vec2 x, float lod) {
   float region = wide.r;
   // (The map's texels are 250 m; a layer is read over 1 km at least.)
   vec4 w = textureLod(uWeather, x / WEATHER_KM, max(lod - 2.0, 2.0));
-  // (far: the map elsewhere, smoothed over tens of km: slow patterns.)
-  a.far = textureLod(uWeather, x / WEATHER_KM + 0.37, 5.5);
+  // (far: the map elsewhere, smoothed over tens of km: slow patterns. From its own map, uFar: see there. Read from
+  // the weather map's level 5.5, it stepped every 1 / 256 of a texel of 8 km, along straight lines of x and z, and
+  // as far moves the place in the noise, by 8 km for 1 of the map, each step moved the noise by up to 25
+  // m: the clouds were cut along straight lines, which showed in near cloud as vertical seams.)
+  a.far = textureLod(uFar, x / WEATHER_KM + (0.37 + 0.5 / FAR_MAP), 0.0);
   a.level = CB + 0.15 + 0.15 * smoothstep(0.25, 0.75, a.far.b) + uLow.x;
   // (The record's form is a bias inside the smoothstep, not a form set in a branch: set so, Direct3D's compiler no
   // longer knew that the form lies from 0 to 1, and the frame over a deck took 5 % longer with the same picture.)
@@ -9304,6 +9344,7 @@ const SkySound = (() => {
   // ALT_MAX (see the altitude's control, below).
   const ALT_MIN = 0.3, ALT_LINEAR = 13, ALT_MAX = 400, ALT_STEP = 0.02, ALT_LOG_STEPS = 600;
   const NOISE = 128, WEATHER = 1024;   // sizes of the cloud textures
+  const FAR_MAP = 128;   // texels a side of far's map (uFar), over the weather map (as in fs)
   const TOWER = 64, TOWERS = 6;        // the towers' models: the side of one's box in texels, and how many (TW_N in fs)
   // The towers' models (towering cumulus), each a list of lobes for the noise shader (x, y, z, radius, of the box's
   // side; y up from the base, the top at TW_TOP of fs): a pile of lobes about half as wide as high, and
@@ -11612,7 +11653,7 @@ const SkySound = (() => {
     let roll = null, midFailed = false;
     const rollLink = () => ({ progs: canRoll() ? Object.fromEntries(ROLL_DRAWS.map(k => [k, link('rolls', '#define ROLL_' + k)])) : null, more: null });
     const iceProgram = state.cirrus > 0 ? link('ice') : null;
-    const noiseProgram = link('noise'), wavesProgram = link('waves');
+    const noiseProgram = link('noise'), wavesProgram = link('waves'), farProgram = link('far');
     const mean = link('mean', [Q.frame < 1 ? '#define UPSCALE' : '', Q.keys ? '#define KEYS' : ''].filter(Boolean).join('\n')), show = link('show'), meter = link('meter');
     // fs again, as the map of the clouds' shadow (see cloudShadow).
     const shadowProg = link('fs', '#define SHADOW_MAP');
@@ -12065,6 +12106,32 @@ const SkySound = (() => {
         gl.deleteProgram(draw);
       }
       smooth(gl.TEXTURE_2D);
+      // far's map on unit 12 (uFar in fs, see there; the shader "far" draws it from the weather map's levels 5 and
+      // 6): full floats where the GPU can draw and filter them, else half floats, else 8 bits. (Half floats come
+      // out of the GPU's filter as half floats, in steps of 1 / 2048: the noise moves by up to 10 m at each.)
+      {
+        const draw = farProgram, target = gl.createFramebuffer();
+        gl.activeTexture(gl.TEXTURE12);
+        gl.bindFramebuffer(gl.FRAMEBUFFER, target);
+        const floats = fullFloat && gl.getExtension('EXT_color_buffer_float');
+        for (const format of [...(floats ? [gl.RGBA32F] : []), ...(fine ? [gl.RGBA16F] : []), gl.RGBA8]) {
+          const far = gl.createTexture();
+          gl.bindTexture(gl.TEXTURE_2D, far);
+          gl.texStorage2D(gl.TEXTURE_2D, 1, format, FAR_MAP, FAR_MAP);
+          for (const k of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, k, gl.LINEAR);
+          gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, far, 0);
+          if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE) break;
+          gl.deleteTexture(far);
+        }
+        gl.useProgram(draw);
+        gl.uniform1i(gl.getUniformLocation(draw, 'uWeather'), 3);
+        gl.uniform1f(gl.getUniformLocation(draw, 'uSize'), FAR_MAP);
+        gl.viewport(0, 0, FAR_MAP, FAR_MAP);
+        gl.drawArrays(gl.TRIANGLES, 0, 3);
+        gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+        gl.deleteFramebuffer(target);
+        gl.deleteProgram(draw);
+      }
       gl.activeTexture(gl.TEXTURE2);
       smooth(gl.TEXTURE_3D);
       gl.activeTexture(gl.TEXTURE22);
@@ -12230,6 +12297,7 @@ const SkySound = (() => {
     C('uniform1i', 'uHeads', 22);
     C('uniform1i', 'uTower', 30);
     C('uniform1i', 'uWeather', 3);
+    C('uniform1i', 'uFar', 12);
     C('uniform1i', 'uWaves', 4);
     C('uniform1i', 'uIce', 10);
     C('uniform1i', 'uIceWay', 11);
@@ -12710,6 +12778,7 @@ const SkySound = (() => {
     gl.uniform1i(gl.getUniformLocation(shadowProg, 'uHeads'), 22);
     gl.uniform1i(gl.getUniformLocation(shadowProg, 'uTower'), 30);
     gl.uniform1i(gl.getUniformLocation(shadowProg, 'uWeather'), 3);
+    gl.uniform1i(gl.getUniformLocation(shadowProg, 'uFar'), 12);
     // (layered: a map's texture, of n layers, on its unit.)
     const layered = (m, n) => {
       gl.bindFramebuffer(gl.FRAMEBUFFER, m.target);
@@ -12885,7 +12954,7 @@ const SkySound = (() => {
       for (const p of [mid.scene, mid.pass, mid.air]) if (p && p !== prog && p !== airProg) fixedFor(p);
       gl.useProgram(mid.map);
       for (const n of ['uRes', 'uAlt', 'uDrift', 'uMid', 'uMidRolls']) mid.U[n] = gl.getUniformLocation(mid.map, n);
-      for (const [n, unit] of [['uNoise', 2], ['uHeads', 22], ['uWeather', 3], ['uRolls', 25]]) gl.uniform1i(gl.getUniformLocation(mid.map, n), unit);
+      for (const [n, unit] of [['uNoise', 2], ['uHeads', 22], ['uWeather', 3], ['uFar', 12], ['uRolls', 25]]) gl.uniform1i(gl.getUniformLocation(mid.map, n), unit);
       // (The pass reads the rolls too; the scene and the air's table do not.)
       gl.useProgram(mid.pass);
       gl.uniform1i(gl.getUniformLocation(mid.pass, 'uRolls'), 25);
