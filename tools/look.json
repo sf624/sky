@@ -4190,6 +4190,48 @@
    "bad": "661690d",
    "fixed": null,
    "note": "The band 1 to 3 degrees over the horizon over the sky 21 to 29 degrees up, in the same still. 661690d: 1.112; the table of multiple scattering by orders: 1.191 (the page's light 1 to 8 degrees up to the side over the reference's, in a float64 copy of addLight: 0.79 to 0.91 on main, 0.96 to 1.02 now). Its colour against the sky above barely moves (linear b/g over the sky's 0.709 and 0.706): the entry holds the level only."
+  },
+  {
+   "name": "deck-fine-light-6.4km",
+   "q": "alt=6.4&weather=overcast&cirrus=0.5&haze=0.8&time=15.1&date=325&heading=51.00353498352552&yaw=114.05353498352532&pitch=-8.0&bank=0&climb=0&at=0,0",
+   "reported": "2026-11-21",
+   "wrong": "the overcast deck from 6.4 km soft at rest: the lit and shaded sides of the small billows blurred, their outlines in steps of 2 pixels (the clouds' first-stage light map at half size, read with weights fixed to the screen)",
+   "measures": [
+    {
+     "measure": "grain",
+     "region": [
+      0.1,
+      0.55,
+      0.8,
+      0.45
+     ],
+     "min": 1.5
+    }
+   ],
+   "bad": "408ae3e",
+   "fixed": "2c8f6e3",
+   "note": "#80. The deck's finest light, pixel to pixel: grain 1.24 on main 408ae3e (half-size light map), 1.79 with the four light maps read pixel by pixel (2c8f6e3); 2.48 on fd75a1d, before the smoother values came from the box (grain). Limit about halfway between main and the fix."
+  },
+  {
+   "name": "tower-shade-no-grain-3km",
+   "q": "date=172&time=15&alt=3&at=36.3,58.9&yaw=90&pitch=4&cloud=0.5",
+   "reported": "2026-11-30",
+   "wrong": "the shaded side of a tower from 3 km sprinkled with a grain of single pixels: the depth towards the light and the sky the place sees read from one texel of the four light maps, a sample a pixel every fourth frame",
+   "measures": [
+    {
+     "measure": "grain",
+     "region": [
+      0.36,
+      0.6,
+      0.2,
+      0.2
+     ],
+     "max": 2.2
+    }
+   ],
+   "bad": "fd75a1d",
+   "fixed": "2c8f6e3",
+   "note": "#80 (found in review, not by the owner). The region is all shade. grain 2.36 on fd75a1d, 2.05 on 2c8f6e3 (the box of the four layers' nearest texels), 2.01 on main 408ae3e. Limit about halfway between the fix and the grain."
   }
  ]
 }
