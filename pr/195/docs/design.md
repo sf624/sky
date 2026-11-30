@@ -1658,20 +1658,27 @@ seen from far above.)
     the map of the tops held it too low: its top was cut flat.) Round a
     tower's foot they stand free, out to 3 km.
   - *To main's heaps*: from 0.3 to 0.5 each place goes over at a time of
-    its own (`fewSwap`: a value noise over cells of `FS_SWAP` = 2.56 km, not
-    tied to the clusters), within some 0.05 of the slider: first main's
-    heaps rise out of the place's field (their field less what is left of
-    `hmax + CF_OUT`, the most any can be high), then the sites shrink to
-    nothing; the field is the `max` of the two. At 0.5 and over, nothing of
-    this is read. The cover from 30 km straight down, the mean of four
-    places, rises all the way (COVER30); a single view can fall by some
-    0.006 where its lanes lose their sites. (Changed all at once, by
-    shrinking the sites while the discs came free, by mixing the two fields
-    or by sinking the sites as main's rose, the cover fell by 0.01 to 0.04
-    between 0.3 and 0.45: the sites' low domes went before main's heaps
-    came. Mixed or sunk, the sites' heaps also thinned into flat lenses
-    first.) A site under 10 m counts as none: the ellipsoid's measure
-    overflowed on a shrinking one, and masses of cloud stood in the lanes.
+    its own (`swap`, from the Perlin-Worley noise of the discs' own read,
+    which changes over a km or two and is not tied to the clusters), within
+    some 0.05 of the slider: first main's heaps rise out of the place's
+    field (their field less what is left of `hmax + CF_OUT`, the most any
+    can be high), then the sites shrink to nothing; the field is the `max`
+    of the two. At 0.5 and over, the sites are not read. The cover from 30
+    km straight down, the mean of four places, rises all the way: 0.018, 0.020, 0.022, 0.024, 0.028, 0.033, 0.037, 0.042, 0.080
+    and 0.113 at 0.05 to 0.5 (main: 0.046 to 0.113).
+    (Changed all at once, by shrinking the sites while the discs came free,
+    by mixing the two fields or by sinking the sites as main's rose, the
+    cover fell by 0.01 to 0.04 between 0.3 and 0.45: the sites' low domes
+    went before main's heaps came. Mixed or sunk, the sites' heaps also
+    thinned into flat lenses first.) A site under 10 m counts as none: the
+    ellipsoid's measure overflowed on a shrinking one, and masses of cloud
+    stood in the lanes.
+  - *Cost*: two hashes, two domes and their lobes at each read of the
+    heaps' field under 0.5. The tests on `few` take `UNSEEN` (see the GLSL
+    rules in [development.md](development.md)): without it, and with the
+    time of the change from a value noise of four hashes, the frame over a
+    deck took 1.15 times main's on Direct3D 11 and the clouds' program took
+    1.9 times as long to compile.
   - *The map of the tops* takes the sites' domes, and the discs only within
     reach of a site (up to 0.3; from there on, all of them).
 - **Heads** (`uHeads`, see [Textures made at start](#textures-made-at-start)):
