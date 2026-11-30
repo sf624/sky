@@ -3148,10 +3148,12 @@ float cloudShape(vec3 p, float lod, bool fine, out float y, out vec4 q, out floa
   // read drawn out along or across the wind, for rows, gave streaks or nothing to see.) From afar (the read's level
   // -1.75 to -0.25) the top only sinks by the mean, unread: the creases of domes a few pixels wide were fields of
   // equal dark specks from 40 km.
-  // The dip only lowers the field, so only where the sheet holds cloud without it: elsewhere the place is outside
+  // The dip only lowers the field, so only where the sheet may hold cloud without it: elsewhere the place is outside
   // either way. (Read at every place under the layer's bound, mostly clear air over the top, the read and its dome
-  // made the overcast deck's frame a quarter dearer on Direct3D 11 and on GL.)
-  if (d > 0.0 && domed > 0.0) {
+  // made the overcast deck's frame a quarter dearer on Direct3D 11 and on GL.) That is where its field is over 0, or
+  // under it by no more than the knobs that the fine noise raises where the form is high (see cloudField): from the
+  // field over 0 alone, such knobs kept the top undipped just over it, and could stand over a crease.
+  if (d > -0.2 * CF_KNOB * a.form && domed > 0.0) {
     float fade = smoothstep(-1.75, -0.25, lod), fall = mix(CF_DOME_MEAN.x, CF_DOME_MEAN.y, big);
     if (fade < 1.0) {
       vec3 v = 2.0 * textureLod(uHeads, q.xyz, max(lod, 0.0)).rgb - 1.0;
@@ -3162,8 +3164,9 @@ float cloudShape(vec3 p, float lod, bool fine, out float y, out vec4 q, out floa
     float dip = CF_DOMES.x * fall * domed;
     prof = 1.0 - pow(max((t + dip) / (1.0 + rise), 0.0), k);
     d = shape * prof - (1.0 - am);
-    // Over the sunk top: how far, km, from the profile solved for d = 0 here (see the march).
-    if (d <= 0.0) sheetGap = max(t + dip - (1.0 + rise) * pow(max(1.0 - (1.0 - am) / max(shape, 1e-3), 0.0), 1.0 / k), 0.0) * a.depth;
+    // Over the sunk top: how far, km, from the profile solved for d = 0 here (see the march). Not where heaps or towers
+    // stand in the sheet: the march's stride by it would not see them.
+    if (d <= 0.0 && heapMix <= 0.0) sheetGap = max(t + dip - (1.0 + rise) * pow(max(1.0 - (1.0 - am) / max(shape, 1e-3), 0.0), 1.0 / k), 0.0) * a.depth;
   }
   // And a veil lies at the base of a closed sheet, which the fine noise
   // does not erode: through the thinnest places between cells one sees
@@ -4391,10 +4394,13 @@ void clouds(vec3 o, vec3 d, float ta, float tb, float jitter,
         // a ray going down steps as far as takes it 0.8 of the way down to the sunk top: the field there is the
         // sheet's density, near 0, and the march crept through that band at its finest steps, with the domes read at
         // each. (The same picture within the noise of the mean. Steps no finer than 1.5 ds there besides went into
-        // the deck without stepping back where ds is long: from 40 km, a field of dark specks.)
+        // the deck without stepping back where ds is long: from 40 km, a field of dark specks.) Only for rays going down
+        // by over 0.05 to 0.1 (faded in): a ray that grazes the sheet goes far sideways in such a stride and may cut a
+        // crown standing there. Less a share new for each pixel and frame, as over the tops below. (Not among heaps:
+        // a stride there cut the heads off a heap standing over the band, sheetGap.)
         if (sheetGap >= 0.0) {
           float dn = dot(d, normalize(p + eye()));
-          if (dn < -0.05) next = max(next, min(0.8 * sheetGap / -dn, COARSE * dsAir));
+          next = max(next, smoothstep(0.05, 0.1, -dn) * min((0.8 - 0.3 * jitter) * sheetGap / max(-dn, 0.05), COARSE * dsAir));
         }
         // Over the tops round here (uTops), the ray meets no cloud before it
         // has come down to them or gone as far sideways as they hold: it
