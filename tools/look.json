@@ -4194,7 +4194,7 @@
     }
    ],
    "bad": "a929a6b",
-   "fixed": "FIXED",
+   "fixed": "5ed830e",
    "note": "A deck (cloud 0.9) straight down from 400 km: a tile is some 384 px. The largest correlation of the picture with itself one tile on: 0.61 at a929a6b, 0.40 with the weather at large (bigCloud). Weather that does not repeat gives some 0.2: in the decks the grid can still be found."
   },
   {
@@ -4225,7 +4225,7 @@
     }
    ],
    "bad": "a929a6b",
-   "fixed": "FIXED",
+   "fixed": "5ed830e",
    "note": "A deck (cloud 0.9) 45 degrees down: on the left a deck, on the right a clear region of the weather at large. Their cloud covers: 0.69 and 0.67 at a929a6b, 0.63 and 0.20 with the weather at large."
   },
   {
@@ -4247,7 +4247,7 @@
     }
    ],
    "bad": "a929a6b",
-   "fixed": "FIXED",
+   "fixed": "5ed830e",
    "note": "The glint 30 degrees down with the sun 30 degrees up. The darkest 2 % of its middle: 123 at a929a6b (the blocks), 163 once the sea reads the shadow over a texel from orbit."
   },
   {
@@ -4280,7 +4280,7 @@
     }
    ],
    "bad": "a929a6b",
-   "fixed": "FIXED",
+   "fixed": "5ed830e",
    "note": "The clear sea straight down from 400 km, the sun 32 degrees up, away from it. Red and blue over green of the middle, in linear light: 0.21 and 3.47 at a929a6b, 0.27 and 3.07 with the march denser near the ground (airRun). In the page's linear light (no camera) the air now matches the reference (tools/ref) within 4 %; photographs from the station show the sea at 0.55 to 0.75 and 1.16 to 1.61: the rest is the camera's colour."
   },
   {
