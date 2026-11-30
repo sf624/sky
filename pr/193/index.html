@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <!-- The Pages workflow replaces "dev" with the commit (and the pull request) it publishes: shown by ?debug=1. -->
-<meta name="build" content="64b12e4 PR #193">
+<meta name="build" content="a0ce133 PR #193">
 <title>Sky — レイリー散乱の空</title>
 <style>
   :root {
@@ -2711,6 +2711,9 @@ vec3 shake = vec3(0.0);
 // place is (km), and as a share of the layer's depth (0 to 1); and how
 // far the fine noise is read from its own place there (cloudField).
 float overBase = 0.0, heapUp = 0.0, formAt = 0.0, veil = 0.0, knob = 0.5;
+// And, in clear air under a sheet's top as it stands without its domes but over the top sunk between them, how far
+// over the sunk top the place is, km (-1 elsewhere: see the march).
+float sheetGap = -1.0;
 vec3 swirl = vec3(0.0);
 // A heap (cloudShape): how far inside its dome the place is, km (negative outside); how much of the layer there is such heaps;
 // how far its heads of 1 km to 125 m move its surface out, km; and how much the smallest of them lets finer ones do.
@@ -2890,6 +2893,7 @@ float cloudShape(vec3 p, float lod, bool fine, out float y, out vec4 q, out floa
   // read before. Nor heapGate: set here too, it moved a few pixels by a few levels on this machine's GL.)
   overBase = 0.0;
   formAt = 0.0;
+  sheetGap = -1.0;
   heapHeads = 0.0;
   heapIn = 0.0;
   heapOut = CF_OUT;
@@ -2989,10 +2993,14 @@ float cloudShape(vec3 p, float lod, bool fine, out float y, out vec4 q, out floa
   // (A sheet's top stands higher and lower with its cells, below: by up to
   // 0.7 CF_RELIEF of its height.)
   tTop *= 1.0 + 0.7 * CF_RELIEF * (1.0 - a.form);
+  // (And lower by the least its domes sink it, below, where no heap stands: from afar that is their mean. Over the
+  // old bound, the march stepped through clear air with the whole shape worked out at each step.)
+  if (heapMix <= 0.0) tTop -= CF_DOMES.x * CF_DOME_MEAN.y * smoothstep(-1.75, -0.25, lod) * (1.0 - a.form) * (1.0 - uLow.w);
   if (t >= tTop && towerKm < -CF_OUT) return max(-(t - tTop) * a.depth - 0.02, towerKm + 0.5 * CF_OUT);
   if (overBase <= -0.1) return base;
 #endif
-  float rise = 0.0, dip = 0.0;
+  // (big, domed: a sheet's domes, below.)
+  float rise = 0.0, big = 0.0, domed = 0.0;
   // The place in the noise: its tile is BASE_KM wide; a depth into it that
   // drifts from place to place (far) keeps two tiles from showing the same
   // clouds; and it leans with the wind's shear.
@@ -3064,27 +3072,16 @@ float cloudShape(vec3 p, float lod, bool fine, out float y, out vec4 q, out floa
       // (The record's smooth: long swells in place of the cells' relief, from the same Perlin-Worley noise, some 100 m
       // over 8 km and half of that over 2 km; within the same bound, 0.7 CF_RELIEF, that the map of the tops takes.)
       rise = CF_RELIEF * max(0.35 * m.b + 0.35 * c.g + 0.3 * c.b - 0.3, 0.0) * (1.0 - a.form) * (1.0 - uLow.w) + CF_RELIEF * clamp(0.8 * (pm - 0.3) + 0.4 * (pn - 0.3), 0.0, 0.7) * (1.0 - a.form) * uLow.w;
-      // Domes of unlike size packed edge to edge: the top sinks between them (dip, a shift of the profile below, so that
-      // the lumps on it keep their size). Each ball of uHeads (2 km, 1 km, 500 m) as a paraboloid, 1 - d^2 / 2 of its
-      // radius d: wider than the ball, to the read's floor at d^2 = 2, so that every place lies under some dome and
-      // neighbours meet in V-shaped creases. (As the balls themselves, flat-topped half-spheres on a floor, the largest
-      // was a pancake a km wide from 3 km, and the floor between them broad soft hollows.) Where the noise of 32 km is
-      // high the 2 km domes stand highest, elsewhere those of 1 km: patches of large and of small cells. (A second read
-      // drawn out along or across the wind, for rows, gave streaks or nothing to see.) From afar (the read's level
-      // -1.75 to -0.25) the top only sinks by the mean: the creases of domes a few pixels wide were fields of equal dark
-      // specks from 40 km.
-      float big = smoothstep(0.45, 0.75, m.r);
-      vec3 v = 2.0 * textureLod(uHeads, q.xyz, max(lod, 0.0)).rgb - 1.0;
-      vec3 hs = clamp(0.5 * (mix(v, v * v, step(0.0, v)) + 1.0), 0.0, 1.0);
-      float dome = max(mix(CF_DOME_W.x, CF_DOME_W.y, big) * hs.r, max(mix(CF_DOME_W.z, CF_DOME_W.w, big) * hs.g, CF_DOME_B * hs.b));
-      dip = CF_DOMES.x * mix(pow(1.0 - dome, CF_DOMES.y), mix(CF_DOME_MEAN.x, CF_DOME_MEAN.y, big), smoothstep(-1.75, -0.25, lod)) * (1.0 - a.form) * (1.0 - uLow.w);
+      // (Its domes, below: patches of large and of small ones, and how much they sink it.)
+      big = smoothstep(0.45, 0.75, m.r);
+      domed = (1.0 - a.form) * (1.0 - uLow.w);
     }
   }
   swirl = CF_SWIRL * (1.0 - 0.7 * heapUp) * (n.gba - n.bag);
   knob = 1.0 - (0.6 * n.b + 0.4 * n.a);
   // (A tower stands highest over the middle of its large cell and lower
   // towards its sides: a dome of turrets, not a block with a flat top.)
-  float prof = 1.0 - pow(max((t + dip) / (1.0 + rise), 0.0), k);
+  float prof = 1.0 - pow(max(t / (1.0 + rise), 0.0), k);
   // (Where the amount is over CF_CLOSE the cover closes: no place is quite
   // empty. Only where the sheet's shape is (nearly) whole: under a shape held
   // back, the floor and the veil below were flat pale plates with straight
@@ -3094,6 +3091,32 @@ float cloudShape(vec3 p, float lod, bool fine, out float y, out vec4 q, out floa
   // (Outside, the field falls about as fast as the shape does per km: the
   // march strides by it.)
   float d = shape * prof - (1.0 - am);
+  // A sheet's domes of unlike size packed edge to edge: the top sinks between them (dip, a shift of the profile, so
+  // that the lumps on it keep their size). Each ball of uHeads (2 km, 1 km, 500 m) as a paraboloid, 1 - d^2 / 2 of its
+  // radius d: wider than the ball, to the read's floor at d^2 = 2, so that every place lies under some dome and
+  // neighbours meet in V-shaped creases. (As the balls themselves, flat-topped half-spheres on a floor, the largest
+  // was a pancake a km wide from 3 km, and the floor between them broad soft hollows.) Where the noise of 32 km is
+  // high (big) the 2 km domes stand highest, elsewhere those of 1 km: patches of large and of small cells. (A second
+  // read drawn out along or across the wind, for rows, gave streaks or nothing to see.) From afar (the read's level
+  // -1.75 to -0.25) the top only sinks by the mean, unread: the creases of domes a few pixels wide were fields of
+  // equal dark specks from 40 km.
+  // The dip only lowers the field, so only where the sheet holds cloud without it: elsewhere the place is outside
+  // either way. (Read at every place under the layer's bound, mostly clear air over the top, the read and its dome
+  // made the overcast deck's frame a quarter dearer on Direct3D 11 and on GL.)
+  if (d > 0.0 && domed > 0.0) {
+    float fade = smoothstep(-1.75, -0.25, lod), fall = mix(CF_DOME_MEAN.x, CF_DOME_MEAN.y, big);
+    if (fade < 1.0) {
+      vec3 v = 2.0 * textureLod(uHeads, q.xyz, max(lod, 0.0)).rgb - 1.0;
+      vec3 hs = clamp(0.5 * (mix(v, v * v, step(0.0, v)) + 1.0), 0.0, 1.0);
+      float dome = max(mix(CF_DOME_W.x, CF_DOME_W.y, big) * hs.r, max(mix(CF_DOME_W.z, CF_DOME_W.w, big) * hs.g, CF_DOME_B * hs.b));
+      fall = mix(pow(1.0 - dome, CF_DOMES.y), fall, fade);
+    }
+    float dip = CF_DOMES.x * fall * domed;
+    prof = 1.0 - pow(max((t + dip) / (1.0 + rise), 0.0), k);
+    d = shape * prof - (1.0 - am);
+    // Over the sunk top: how far, km, from the profile solved for d = 0 here (see the march).
+    if (d <= 0.0) sheetGap = max(t + dip - (1.0 + rise) * pow(max(1.0 - (1.0 - am) / max(shape, 1e-3), 0.0), 1.0 / k), 0.0) * a.depth;
+  }
   // And a veil lies at the base of a closed sheet, which the fine noise
   // does not erode: through the thinnest places between cells one sees
   // grey cloud, not the sea (pits through a sheet were dark specks from far
@@ -4291,6 +4314,15 @@ void clouds(vec3 o, vec3 d, float ta, float tb, float jitter,
         // level top for tens of km crept along it, ran out of steps, and showed the sea in a dark band under the
         // horizon. Only beyond 12 to 30 km: nearer, such steps left a thin ring on the sheet seen from 11 km.)
         next = clamp(-0.6 * f, mix(FINE, 1.0, uLow.w * (1.0 - formAt) * smoothstep(12.0, 30.0, t)) * dsIn, COARSE * dsAir);
+        // Under a sheet's top as it stands without its domes but over the top sunk between them (sheetGap, km over it),
+        // a ray going down steps as far as takes it 0.8 of the way down to the sunk top: the field there is the
+        // sheet's density, near 0, and the march crept through that band at its finest steps, with the domes read at
+        // each. (The same picture within the noise of the mean. Steps no finer than 1.5 ds there besides went into
+        // the deck without stepping back where ds is long: from 40 km, a field of dark specks.)
+        if (sheetGap >= 0.0) {
+          float dn = dot(d, normalize(p + eye()));
+          if (dn < -0.05) next = max(next, min(0.8 * sheetGap / -dn, COARSE * dsAir));
+        }
         // Over the tops round here (uTops), the ray meets no cloud before it
         // has come down to them or gone as far sideways as they hold: it
         // strides there, less a share of a stride new for each pixel and
