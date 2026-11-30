@@ -5717,7 +5717,7 @@ count, capped by `uTrust`, which the JS sets per frame:
 | First frame, canvas resized, or a jump of more than 1 km | 0 | 1 |
 | The light changed (`look`: time, date, moon, haze, wind, cirrus, altitude, cloud, the middle clouds), for `RELIGHT` + 1 = 7 frames. A climb in flight is motion, not a change: the past is moved along (`uWay.y`); a jump of the altitude in flight (the slider, the field) of more than `CLIMB_STEP` = 50 m beside the flight's own climb (`state.climbed`, which `fly` adds to) is a change; a smaller one (a slider step of 20 m below 13 km, under 50 m up to some 18 km) is moved along as a climb. (Before, any change of more than 50 m a frame was one: a climb of 15 degrees passes that from 6955 km/h on in frames of 0.1 s, and every frame of it was drawn anew) | 1 | 1/2 |
 | The view moves, the aircraft flies, or the exposure moves | `IN_MOTION - 1` = 9 | 1/10 |
-| A frame of flight goes further than `WAY_HELD` (83 m: 3000 km/h for the longest frame, 0.1 s, so never up to 3000 km/h) | 9 times `WAY_HELD` over the way of the frame (5.4 at 30 000 km/h in frames of 16 ms, 2.7 in frames of 33 ms) | more |
+| A frame of flight goes further than `wayHeld` (`WAY_HELD`, 83 m: 3000 km/h for the longest frame, 0.1 s, so never up to 3000 km/h; times the square of the eye's height over 13 km, the highest tops, over `WAY_NEAR` = 27 km, from 40 km up: the depths within a pixel part by the way over their distance squared, 17 km from 400 km) | 9 times `wayHeld` over the way of the frame (5.4 at 30 000 km/h in frames of 16 ms, 2.7 in frames of 33 ms) | more |
 | At rest | 63 | 1/(n + 1): the plain mean |
 
 The frames are tone-mapped before they join the mean, so a frame drawn
