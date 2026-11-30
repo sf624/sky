@@ -4316,7 +4316,7 @@
     }
    ],
    "bad": "5472698",
-   "fixed": "6896dd2",
+   "fixed": "5014a6e",
    "note": "A deck (cloud 0.9) 45 degrees down from 400 km, the middle of the picture. Its median luma: 154 at 5472698 (steps of a share of the distance, 2.5 km there, crossing the deck in one or two), 195 with steps of at most 0.4 km of height (upStep)."
   },
   {
@@ -4338,7 +4338,7 @@
     }
    ],
    "bad": "5472698",
-   "fixed": "d4b33be",
+   "fixed": "a109299",
    "note": "The limb at night from 400 km over a deck (cloud 0.9), the top of its curve. The dip of a thin dark line under the airglow's: 0.357 at 5472698, 0.005 with glowNear added after the rays' branches."
   },
   {
@@ -4360,7 +4360,7 @@
     }
    ],
    "bad": "5472698",
-   "fixed": "4ec6b3b",
+   "fixed": "05642f4",
    "note": "The glint 30 degrees down with the sun 30 degrees up. The darkest 2 % of its middle: 123 at 5472698 (the blocks), 160 once the sea reads the shadow over a texel from orbit."
   },
   {
@@ -4393,7 +4393,7 @@
     }
    ],
    "bad": "5472698",
-   "fixed": "48a8df2",
+   "fixed": "10ff4ab",
    "note": "The clear sea straight down from 400 km, the sun 32 degrees up, away from it. Red and blue over green of the middle, in linear light: 0.21 and 3.47 at 5472698, 0.27 and 3.07 with the march denser near the ground (airRun). In the page's linear light (no camera) the air now matches the reference (tools/ref) within 4 %; photographs from the station show the sea at 0.55 to 0.75 and 1.16 to 1.61: the rest is the camera's colour."
   }
  ]
