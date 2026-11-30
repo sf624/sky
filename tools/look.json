@@ -710,7 +710,7 @@
       1,
       0.6
      ],
-     "min": 0.031
+     "min": 0.0308
     }
    ],
    "reference": {
@@ -721,7 +721,7 @@
      "relief": 0.0164
     }
    },
-   "note": "Open. Limits from c551f8a, the page before #104: relief at least 0.9 times its value, blobs at most 1.25 times."
+   "note": "Open. Limits from c551f8a, the page before #104: relief at least 0.9 times its value (0.0308), blobs at most 1.25 times."
   },
   {
    "name": "cumulus-half-0.3km-sun",
