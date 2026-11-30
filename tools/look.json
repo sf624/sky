@@ -4398,10 +4398,20 @@
   },
   {
    "name": "few-heaps-apart-11km",
-   "q": "date=172&time=15.75&cirrus=0&at=60,40&cloud=0.2&alt=11&pitch=-45",
+   "q": "date=172&time=15.75&cirrus=0&at=0,0&cloud=0.2&alt=11&pitch=-45",
    "reported": "2026-11-30",
    "wrong": "with few low clouds (cloud 0.3 or less) the heaps joined into sprawling masses with swarms of crumbs, in clusters with empty sea between; photographs show separate heaps of unlike size with clean gaps",
    "measures": [
+    {
+     "measure": "crumbs",
+     "region": [
+      0.3,
+      0.15,
+      0.7,
+      0.6
+     ],
+     "max": 0.09
+    },
     {
      "measure": "blobSize",
      "region": [
@@ -4410,18 +4420,19 @@
       0.7,
       0.6
      ],
-     "max": 0.004
+     "max": 0.12
     }
    ],
-   "bad": "408ae3e",
-   "fixed": "378a102",
-   "note": "The heaps in the middle of the view, away from the sun's glitter: the cloud mask's parts weighted by their area. Main 408ae3e: 0.0082 (masses of merged heaps); the sites of #189: 0.0020. Limit 0.004, about the middle of the two on a log scale.",
+   "bad": "a1406c6",
+   "note": "The heaps in the middle of the view, away from the sun's glitter, inside the group that holds the place where the page opens (at=0,0; until round 3 of #189 the view was at=60,40, now clear sea). Heaps inside a group may touch and fuse. crumbs: the share of the mask in parts under 0.0005 of the region. Main a1406c6: 0.163 (masses fringed with crumbs); the even sites of #189's round 2 (6fbe886): 0.070; the groups of round 3: 0.059; photographs of fair-weather cumulus from an airliner (Indiana, Virginia; local only): 0.011, 0.027. Limit 0.09. blobSize, for one merged mass: main 0.0092, round 2 0.0195, round 3 0.0172 (0.047 with sites of 2 to 3.8 km), the photographs 0.076 and 0.080 (larger in their frames); limit 0.12.",
    "reference": {
-    "408ae3e": {
-     "blobSize": 0.0082
+    "a1406c6": {
+     "crumbs": 0.163,
+     "blobSize": 0.0092
     },
-    "378a102": {
-     "blobSize": 0.002
+    "6fbe886": {
+     "crumbs": 0.07,
+     "blobSize": 0.0195
     }
    }
   }
