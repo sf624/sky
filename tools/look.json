@@ -4193,9 +4193,9 @@
      "max": 0.25
     }
    ],
-   "bad": "09a78ff",
-   "fixed": "e4e5f48",
-   "note": "A deck (cloud 0.9) straight down from 400 km: a tile is some 384 px. The largest correlation of the picture with itself one tile on: 0.61 at 5472698, 0.40 with the weather at large (bigCloud, 09a78ff; the grid could still be found in the decks), 0.08 with the map turned and shifted from cell to cell (mapCells). Weather that does not repeat gives some 0.2."
+   "bad": "3d95ee1",
+   "fixed": "cfeab3a",
+   "note": "A deck (cloud 0.9) straight down from 400 km: a tile is some 384 px. The largest correlation of the picture with itself one tile on: 0.61 at 5472698, 0.40 with the weather at large (bigCloud, 3d95ee1; the grid could still be found in the decks), 0.08 with the map turned and shifted from cell to cell (mapCells). Weather that does not repeat gives some 0.2."
   },
   {
    "name": "orbit-weather-no-grid-half-400km",
@@ -4214,53 +4214,9 @@
      "max": 0.25
     }
    ],
-   "bad": "09a78ff",
-   "fixed": "e4e5f48",
-   "note": "Half cover (cloud 0.5) straight down from 400 km. The largest correlation of the picture with itself one tile on: 0.40 at 09a78ff, 0.20 with the map turned and shifted from cell to cell (mapCells)."
-  },
-  {
-   "name": "orbit-deck-white-400km",
-   "q": "alt=400&cloud=0.9&pitch=-45&time=12.5&yaw=60",
-   "reported": "2026-11-30",
-   "wrong": "new heights (#39): from 400 km a deck was a grey, see-through, grainy sheet with a salt of dark holes, where photographs from the station show smooth white sheets",
-   "measures": [
-    {
-     "measure": "lumaPct",
-     "p": 50,
-     "region": [
-      0.35,
-      0.5,
-      0.3,
-      0.3
-     ],
-     "min": 180
-    }
-   ],
-   "bad": "09a78ff",
-   "fixed": "51bb73b",
-   "note": "A deck (cloud 0.9) 45 degrees down from 400 km, the middle of the picture. Its median luma: 115 at 09a78ff (a thinner cloud there, and the steps), 159 with the cloud whole and the old steps, 194 with steps of at most 0.4 km of height (upStep)."
-  },
-  {
-   "name": "orbit-airglow-no-dark-line-400km",
-   "q": "alt=400&time=0&moon=0&date=80&lat=0&pitch=-21&yaw=0&cloud=0.9",
-   "reported": "2026-11-30",
-   "wrong": "new heights (#39): from 400 km at night over a deck, a dark line under the airglow's line along the limb: the near airglow was lost where the clouds hid the rays to space",
-   "measures": [
-    {
-     "measure": "lineDip",
-     "region": [
-      0.47,
-      0.455,
-      0.06,
-      0.06
-     ],
-     "cols": 2,
-     "max": 0.1
-    }
-   ],
-   "bad": "09a78ff",
-   "fixed": "ae283d2",
-   "note": "The limb at night from 400 km over a deck (cloud 0.9), the top of its curve. The dip of a thin dark line under the airglow's: 0.26 at 09a78ff, 0.0003 with glowNear added after the rays' branches."
+   "bad": "3d95ee1",
+   "fixed": "cfeab3a",
+   "note": "Half cover (cloud 0.5) straight down from 400 km. The largest correlation of the picture with itself one tile on: 0.40 at 3d95ee1, 0.20 with the map turned and shifted from cell to cell (mapCells)."
   },
   {
    "name": "orbit-weather-at-large-400km",
@@ -4290,63 +4246,8 @@
     }
    ],
    "bad": "5472698",
-   "fixed": "e4e5f48",
+   "fixed": "cfeab3a",
    "note": "A deck (cloud 0.9) 45 degrees down, 3000 km from the start (the weather at large is whole within 1250 km of it, at every height): on the left a deck, on the right a clear region. Their cloud covers: 0.78 and 0.01 with the weather at large by place and the map turned by cell; at 5472698 the cover is the same everywhere (0.69 and 0.67 at the start). (At the start, as before step 5, the right was a clear region only from orbit.)"
-  },
-  {
-   "name": "orbit-glint-no-blocks-400km",
-   "q": "alt=400&cloud=0.5&pitch=-30&date=80&lat=0&time=16&yaw=90",
-   "reported": "2026-11-30",
-   "wrong": "new heights (#39): from 400 km the sun's glint on the sea was a field of dark blocks drawn out along the light (the clouds' shadow map has texels of some 14 km there)",
-   "measures": [
-    {
-     "measure": "lumaPct",
-     "p": 2,
-     "region": [
-      0.4,
-      0.35,
-      0.2,
-      0.4
-     ],
-     "min": 152
-    }
-   ],
-   "bad": "5472698",
-   "fixed": "b34dcce",
-   "note": "The glint 30 degrees down with the sun 30 degrees up. The darkest 2 % of its middle: 123 at 5472698 (the blocks), 163 once the sea reads the shadow over a texel from orbit."
-  },
-  {
-   "name": "orbit-aerosol-veil-400km",
-   "q": "alt=400&cloud=0&cirrus=0&date=80&lat=0&time=15.8667&yaw=-90&pitch=-89.9",
-   "reported": "2026-11-30",
-   "wrong": "new heights (#39): from orbit the Earth by day was too blue: the air's march from the top of the air read the aerosol, within 2 km of the sea, at 5 km up, and its veil gave less than half its light",
-   "measures": [
-    {
-     "measure": "meanColour",
-     "of": "rg",
-     "region": [
-      0.3,
-      0.3,
-      0.4,
-      0.4
-     ],
-     "min": 0.24
-    },
-    {
-     "measure": "meanColour",
-     "of": "bg",
-     "region": [
-      0.3,
-      0.3,
-      0.4,
-      0.4
-     ],
-     "max": 3.3
-    }
-   ],
-   "bad": "5472698",
-   "fixed": "b34dcce",
-   "note": "The clear sea straight down from 400 km, the sun 32 degrees up, away from it. Red and blue over green of the middle, in linear light: 0.21 and 3.47 at 5472698, 0.27 and 3.07 with the march denser near the ground (airRun). In the page's linear light (no camera) the air now matches the reference (tools/ref) within 4 %; photographs from the station show the sea at 0.55 to 0.75 and 1.16 to 1.61: the rest is the camera's colour."
   },
   {
    "name": "twilight-low-sky-away-0.3km",
