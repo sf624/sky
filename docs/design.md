@@ -1455,8 +1455,8 @@ the joins between its kinds drew flat-topped blocks, walls and rims.)
     field. Set so that the share of the sea covered, seen straight down
     from 11 km, is 0.25, 0.46, 0.60, 0.87, 0.92 and 1 at `cloud` 0.25, 0.5,
     0.65, 0.8, 0.9 and 1 (measured on stills). With heaps (cloud
-    up to about 0.5) the heaps' own thresholds set the cover (below): 0.30
-    and 0.38 at 0.25 and 0.5, seen so over one place.
+    up to about 0.5) the heaps' own thresholds set the cover (below): 0.38
+    at 0.5, seen so over one place; under 0.5, the sites of few heaps.
   - `tower`: how far the layer lets towers grow (0 to 1): from `uCloud`
     0.15 to 0.4, among heaps only (a form over 0.6 to 0.95), and where
     some air rises within 20 km (A of the map's mip 6.5 over 0.01 to
@@ -1628,7 +1628,8 @@ seen from far above.)
   eased over 0.05 either way) the discs' thresholds are `CF_LANE` = 0.4
   higher and there are no heaps: clusters, streets and the walls of open
   cells, with clear lanes between. The map's amount at 1 km (`gather`)
-  moves the thresholds too (`CF_GATHER`).
+  moves the thresholds too (`CF_GATHER`). Under 0.5 the sites of few heaps
+  (below) say where heaps stand, fewer of them in the lanes.
 - **Discs**: the noise's Worley cells of 2 km, 1 km and 500 m (G, B, A),
   read at one level (a cut through balls: discs of many sizes) and at mip
   1.5 to 2.5 (smoother, their smaller cells stood as columns; smoother
@@ -1645,6 +1646,53 @@ seen from far above.)
   the gradient's length, `E` the ellipsoid's own measure). So a small disc
   is a low dome and a large one a high one, and discs that overlap keep
   their domes, with a cleft between; the nearest of the three sizes counts.
+- **Few heaps** (the slider up to 0.5): the heaps stand apart, at sites of
+  unlike size, with clear sea between. (Until #189 the discs alone made
+  them: with few clouds they stood only in the clusters, where the discs of
+  three sizes overlapped into sprawling masses fringed with small discs,
+  and the lanes between were empty.)
+  - *Sites* (`fewSite`): one large site at most in each cell of
+    `FS_CELL` = 5.12 km, and one small one in each of the four cells of
+    2.56 km inside it. The cell's hash gives the site's middle (anywhere in
+    the middle half of the cell), its size and when it is present. The
+    diameters follow a power law, many small and few large: the number of
+    clouds of diameter D goes as D^-1.7 up to a break (Neggers, Jonker and
+    Siebesma 2003, from simulations, close to what is measured). Large
+    sites are 1.4 to 4 km across, small ones 0.3 to 1.2 km, both times `1 +
+    1.2 uCloud`. A site keeps `FS_GAP` = 0.35 km from its cell's edges, and
+    a small one as much from the large one of its cell: so one cell's hash
+    is all a place needs, and no edge cuts a heap. A site is present as the
+    slider passes its hash, growing from nothing: more of them as the
+    slider rises, and fewer in the lanes between the clusters (from 0.1 on
+    fewer and fewer there; at 0.45 none).
+  - *A dome on each site* (`fewDome`), as on a disc: half an ellipsoid of
+    the site's radius, as high as `0.15 + 0.45 r` (r in km) of the layer's
+    depth, at most 0.9 of it and `FS_TALL` = 0.8 of the radius. (Higher,
+    a small site with a deep layer was a column twice as tall as wide.)
+  - *The discs* stand only within a dome 1.2 times as large as the site's
+    (`FS_LOBE`; the fields' `min`): lobes and clefts on the site's heap,
+    nothing in the gaps. The lanes leave them there: the sites say where
+    heaps stand. (With the discs' thresholds raised outside the sites, a
+    tall disc was cut by the steep rise into a column with flat walls, and
+    the map of the tops held it too low: its top was cut flat.) Round a
+    tower's foot they stand free, out to 3 km.
+  - *To main's heaps*: from 0.3 to 0.5 each place goes over at a time of
+    its own (`fewSwap`: a value noise over cells of `FS_SWAP` = 2.56 km, not
+    tied to the clusters), within some 0.05 of the slider: first main's
+    heaps rise out of the place's field (their field less what is left of
+    `hmax + CF_OUT`, the most any can be high), then the sites shrink to
+    nothing; the field is the `max` of the two. At 0.5 and over, nothing of
+    this is read. The cover from 30 km straight down, the mean of four
+    places, rises all the way (COVER30); a single view can fall by some
+    0.006 where its lanes lose their sites. (Changed all at once, by
+    shrinking the sites while the discs came free, by mixing the two fields
+    or by sinking the sites as main's rose, the cover fell by 0.01 to 0.04
+    between 0.3 and 0.45: the sites' low domes went before main's heaps
+    came. Mixed or sunk, the sites' heaps also thinned into flat lenses
+    first.) A site under 10 m counts as none: the ellipsoid's measure
+    overflowed on a shrinking one, and masses of cloud stood in the lanes.
+  - *The map of the tops* takes the sites' domes, and the discs only within
+    reach of a site (up to 0.3; from there on, all of them).
 - **Heads** (`uHeads`, see [Textures made at start](#textures-made-at-start)):
   round heads on jittered lattices, the height of a ball's surface, meeting
   in sharp creases. Read three times: heads of 2 km, 1 km, 500 m and 250 m

@@ -2889,7 +2889,6 @@ const float FS_GAP = 0.35;          // the clear air a site's lobes keep from it
 const vec2 FS_LARGE = vec2(1.4, 4.0), FS_SMALL = vec2(0.3, 1.2); // the diameters of the large and the small sites, km
 const float FS_TALL = 0.8;          // a site's dome is no higher than this of its radius
 const vec2 FS_LOBE = vec2(1.2, 1.2);
-const float FS_MIX = 0.6;           // over the change to main's heaps: how far from their surfaces the two fields mix, km // how far the discs may stand out of a site's dome, of its radius and its height
 vec3 fewSite(vec2 cell, float C, uint salt, float p, vec2 dr) {
   float n = WEATHER_KM / C;
   vec2 cw = cell - n * floor(cell / n);
@@ -2920,8 +2919,8 @@ float fewSwap(vec2 x, float t) {
   return smoothstep(v - 0.15, v + 0.15, 1.3 * t - 0.15);
 }
 vec2 fewDome(float d, float r, float hs, float ob) {
-  // (No site: as far as its middle.)
-  if (r <= 0.0) return vec2(-sqrt(d * d + ob * ob), 0.0);
+  // (No site, or one too small to matter: as far as its middle. Smaller, the ellipsoid's measure overflowed.)
+  if (r <= 0.01) return vec2(-sqrt(d * d + ob * ob), 0.0);
   float U = d / r, W = max(ob, 0.0) / hs, E = sqrt(U * U + W * W);
   float km = E < 1e-3 ? hs : (1.0 - E) * E / max(sqrt(U * U / (r * r) + W * W / (hs * hs)), 1e-4);
   return vec2(km, hs * sqrt(max(1.0 - U * U, 0.0)));
@@ -3160,8 +3159,7 @@ float cloudShape(vec3 p, float lod, bool fine, out float y, out vec4 q, out floa
     // larger as the slider rises, fewer in the lanes between the clusters. A dome stands on each, and the discs below
     // only within a dome a little larger (FS_LOBE): so the gaps between sites are clear. (The sites say where heaps
     // stand: the lanes leave the discs on them.) From 0.3 to 0.5 (few from 1 to 0) the field goes over into main's
-    // heaps, the two fields mixed within FS_MIX km of their surfaces: there the sites' heaps shrink as fast as the
-    // others grow, and the cover rises all the way.
+    // heaps, each place at a time of its own (fewSwap): the sites' heaps shrink there as main's grow.
     float few = 1.0 - smoothstep(0.3, 0.5, uCloud), swap = few < 1.0 ? fewSwap(xs, 1.0 - few) : 0.0;
     vec3 thr = max(CF_DISC - CF_DISC_AM * a.fair - CF_GATHER * a.gather - vec3(CF_CORE * a.core, 0.0, 0.0) - TW_FOOT.z * towerFoot * vec3(1.0, 1.0, 0.0), CF_DISC_MIN) + CF_LANE * a.lane * (1.0 - towerFoot) * swap;
     vec3 sb = vec3(0.0, 0.0, -1.0), ss = sb;
@@ -3172,6 +3170,9 @@ float cloudShape(vec3 p, float lod, bool fine, out float y, out vec4 q, out floa
       sb = fewSite(floor(0.5 * cs), FS_CELL.x, 0x5bd1e995u, pr - 0.1, sz * FS_LARGE);
       ss = fewSite(cs, FS_CELL.y, 0x27d4eb2fu, pr, sz * FS_SMALL);
       ss.z = min(ss.z, (length(ss.xy - sb.xy) - FS_GAP) / FS_LOBE.x - max(sb.z, 0.0));
+      float g = 1.0 - smoothstep(0.4, 1.0, swap);
+      sb.z *= g;
+      ss.z *= g;
       db = length(xs - sb.xy);
       ds = length(xs - ss.xy);
       hb = min(hmax * clamp(0.15 + 0.45 * sb.z, 0.25, 0.9), FS_TALL * sb.z);
@@ -3212,10 +3213,11 @@ float cloudShape(vec3 p, float lod, bool fine, out float y, out vec4 q, out floa
       vec2 nf = vec2(min(near.x, lobe), near.y);
       if (kb.x > nf.x) nf = kb;
       if (ks.x > nf.x) nf = ks;
-      // (The mix: within FS_MIX of both surfaces, each field clamped to it, so that a place far inside or outside one
-      // of them does not hold the other back; outside both, the nearer, for the march's strides.)
-      near = nf.x <= -FS_MIX && near.x <= -FS_MIX ? vec2(max(nf.x, near.x), nf.x > near.x ? nf.y : near.y)
-           : vec2(mix(clamp(nf.x, -FS_MIX, FS_MIX), clamp(near.x, -FS_MIX, FS_MIX), swap), mix(nf.y, near.y, swap));
+      // (Over the change, main's heaps rise out of the place's field, by as much as any can be high, and then the
+      // sites shrink (above): the cover rises. Mixed, both thinned into grey ghosts first; with the sites sunk as fast
+      // as main's rose, the cover fell by 0.02 between 0.3 and 0.45; sunk, a site's heap was a thin lens.)
+      vec2 nm = vec2(near.x - (1.0 - smoothstep(0.0, 0.6, swap)) * (hmax + CF_OUT), near.y);
+      near = nf.x > nm.x ? nf : nm;
     }
     // (A tower is a heap of its own shape: its heads are the heaps', at their full size.)
     // (Its heads go over into the heaps' where a heap's dome stands out of it, within 150 m either way: switched at
