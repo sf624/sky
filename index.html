@@ -2795,8 +2795,8 @@ const float CF_RELIEF = 0.35;       // a sheet: how far its cells raise and lowe
 // between them, of its height, and the power on 1 - dome (broad crowns, narrow creases); the weights of the 2 km
 // and the 1 km domes where the cells are small and where they are large (CF_DOME_W: 2 km small, 2 km large, 1 km
 // small, 1 km large) and of the 500 m ones; and the mean of (1 - dome)^power where they are small and large,
-// which the top sinks by where the read is too coarse to show them (from a Monte Carlo of the balls).
-const vec2 CF_DOMES = vec2(0.4, 1.5);
+// which the top sinks by where the domes are a few pixels wide (from a Monte Carlo of the balls).
+const vec2 CF_DOMES = vec2(0.35, 1.5);
 const vec4 CF_DOME_W = vec4(0.3, 1.0, 1.0, 0.6);
 const float CF_DOME_B = 0.7;
 const vec2 CF_DOME_MEAN = vec2(0.332, 0.306);
@@ -3118,12 +3118,14 @@ float cloudShape(vec3 p, float lod, bool fine, out float y, out vec4 q, out floa
       // neighbours meet in V-shaped creases. (As the balls themselves, flat-topped half-spheres on a floor, the largest
       // was a pancake a km wide from 3 km, and the floor between them broad soft hollows.) Where the noise of 32 km is
       // high the 2 km domes stand highest, elsewhere those of 1 km: patches of large and of small cells. (A second read
-      // drawn out along or across the wind, for rows, gave streaks or nothing to see.)
+      // drawn out along or across the wind, for rows, gave streaks or nothing to see.) From afar (the read's level -1
+      // to 0.5) the top only sinks by the mean: the creases of domes a few pixels wide were fields of equal dark
+      // specks from 40 km.
       float big = smoothstep(0.45, 0.75, m.r);
       vec3 v = 2.0 * textureLod(uHeads, q.xyz, max(lod, 0.0)).rgb - 1.0;
       vec3 hs = clamp(0.5 * (mix(v, v * v, step(0.0, v)) + 1.0), 0.0, 1.0);
       float dome = max(mix(CF_DOME_W.x, CF_DOME_W.y, big) * hs.r, max(mix(CF_DOME_W.z, CF_DOME_W.w, big) * hs.g, CF_DOME_B * hs.b));
-      dip = CF_DOMES.x * mix(pow(1.0 - dome, CF_DOMES.y), mix(CF_DOME_MEAN.x, CF_DOME_MEAN.y, big), smoothstep(1.5, 3.0, lod)) * (1.0 - a.form) * (1.0 - uLow.w);
+      dip = CF_DOMES.x * mix(pow(1.0 - dome, CF_DOMES.y), mix(CF_DOME_MEAN.x, CF_DOME_MEAN.y, big), smoothstep(-1.0, 0.5, lod)) * (1.0 - a.form) * (1.0 - uLow.w);
     }
   }
   swirl = CF_SWIRL * (1.0 - 0.7 * heapUp) * (n.gba - n.bag);

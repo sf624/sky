@@ -172,6 +172,61 @@
    "fixed": "354c671"
   },
   {
+   "name": "deck-cells-11km-sun20",
+   "q": "date=80&lat=35&moon=0&time=16.35475&alt=11&cloud=0.96&cirrus=0&yaw=165.24&pitch=-8",
+   "reported": "2026-11-30",
+   "wrong": "the overcast deck from cruise height a smooth white sheet with fine grain, where photographs show packed cells (#192)",
+   "measures": [
+    {
+     "measure": "texture",
+     "region": [
+      0,
+      0.46,
+      1,
+      0.52
+     ],
+     "min": 0.027
+    }
+   ],
+   "bad": "408ae3e",
+   "reference": {
+    "408ae3e": {
+     "texture": 0.019
+    },
+    "domes as half-spheres (#167 round 4)": {
+     "texture": 0.035
+    }
+   },
+   "note": "Limit about 0.9 of the domes (0.031); main before them 0.019."
+  },
+  {
+   "name": "deck-no-pancake-3km-sun20",
+   "q": "date=80&lat=35&moon=0&time=16.35475&alt=3&cloud=0.96&cirrus=0&yaw=165.24&pitch=-45",
+   "reported": "2026-11-30",
+   "wrong": "a dome of the deck a flat pancake a km wide with a crusted top (#192, the domes as half-spheres)",
+   "measures": [
+    {
+     "measure": "flatPlate",
+     "region": [
+      0,
+      0,
+      1,
+      1
+     ],
+     "max": 0.33
+    }
+   ],
+   "reference": {
+    "408ae3e": {
+     "flatPlate": 0.515
+    },
+    "domes as half-spheres (#167 round 4)": {
+     "flatPlate": 0.42
+    }
+   },
+   "note": "The domes as paraboloids give 0.249. The measure also counts main's smooth sheet before the domes as flat (0.515): the entry guards the domes' crowns, not main."
+  },
+  {
    "name": "night-full-moon-8.9km",
    "q": "date=328&time=23.87&lat=35&lon=135&alt=8.88&at=168.127,91.019&yaw=63.98&pitch=-1.61&heading=62.77&cloud=0.5&cirrus=0.4&haze=1&wind=6&moon=14.288&quality=high",
    "reported": "2026-11-23",
