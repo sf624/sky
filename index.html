@@ -4087,6 +4087,9 @@ float orbitShare() {
 // the eye, where the horizon is 2290 km off. The far clouds need no more
 // steps: the march's steps grow with the distance to fit its budget over
 // the whole plan, and the noise's level of detail grows with them.
+// (The low clouds' march takes the literal 600 below ORBIT_KM.x, not this:
+// the same value, but compiled so, their march came out up to 3 levels
+// apart in places at 0.3 and 6.4 km, from main's.)
 float marchReach(float near, float top) {
   float graze = sqrt(uAlt * (2.0 * RG + uAlt)) + sqrt(top * (2.0 * RG + top));
   return mix(near, max(near, graze), orbitShare());
@@ -4113,7 +4116,7 @@ void clouds(vec3 o, vec3 d, float ta, float tb, float jitter,
   vec2 sea = raySphere(o, d, RG);
   if (sea.x > 0.0 && sea.x < 1e8) {
     vec3 pg = o + d * sea.x;
-    plan = min(sea.x + raySphere(pg, reflect(d, normalize(pg)), RG + CT).y, marchReach(600.0, CT));
+    plan = min(sea.x + raySphere(pg, reflect(d, normalize(pg)), RG + CT).y, uAlt > ORBIT_KM.x ? marchReach(600.0, CT) : 600.0);
   }
   // Up to knee the steps are DS_MIN; beyond it, rel * t. On a long path,
   // rel used to grow for the whole ray, and clouds 2 to 5 km off were
@@ -7068,7 +7071,7 @@ void main() {
   vec4 mapA = vec4(-1.0), mapB = vec4(0.0);
   vec2 top = raySphere(o, d, RG + CT), base = raySphere(o, d, RG + CB);
   float ta = max(uAlt > CT ? top.x : uAlt < CB ? base.y : 0.0, 0.0);
-  float tb = min(ground ? (uAlt < CB ? -1.0 : base.x) : top.y, marchReach(600.0, CT));
+  float tb = min(ground ? (uAlt < CB ? -1.0 : base.x) : top.y, uAlt > ORBIT_KM.x ? marchReach(600.0, CT) : 600.0);
   if (uCloud > 0.0 && tb > ta) {
     // (Q_GOLD: the march's jitters over the frames, here and for the
     // light's point (tauStar), step by the golden ratio and the plastic
