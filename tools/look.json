@@ -4067,7 +4067,7 @@
     }
    ],
    "bad": "707f9a2",
-   "fixed": null,
+   "fixed": "fae11b3",
    "note": "A moonless night 21 degrees down (the limb near the middle). The median of the sky over the limb's middle, and the 99th percentile of a band round the limb's middle (the line): 9.9 and 9.9 on main at 707f9a2 (a grey glow, no line), 1 and 148 with the airglow drawn as its layer (airglowDepth)."
   },
   {
@@ -4088,7 +4088,7 @@
     }
    ],
    "bad": "707f9a2",
-   "fixed": null,
+   "fixed": "fae11b3",
    "note": "Altocumulus over cumulus 45 degrees down, the same region. Its cloud cover: 0.002 on main at 707f9a2, 0.353 once the march reaches the limb (marchReach)."
   },
   {
@@ -4109,7 +4109,7 @@
     }
    ],
    "bad": "707f9a2",
-   "fixed": null,
+   "fixed": "fae11b3",
    "note": "A deck (cloud 0.9) 45 degrees down: the Earth between the disc's old edge and the limb, across the middle of the view. Its cloud cover (cloud mask: 120 levels or more, saturation 0.22 or less): 0.038 on main at 707f9a2 (the plain sea beyond the disc), 0.767 once the march reaches the limb (marchReach)."
   },
   {
