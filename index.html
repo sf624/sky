@@ -4234,7 +4234,14 @@ void clouds(vec3 o, vec3 d, float ta, float tb, float jitter,
   float s0 = max(ta, knee), E = exp(DS_REL * BUDGET);
   float L = plan > E * s0 ? s0 * plan * (E - 1.0) / (plan - E * s0) : 1e9;
   float rel = DS_REL * max(1.0, log(max(plan, knee) / max(ta, knee)) / DS_REL / BUDGET);
-  float ds = max(DS_NEAR, ta * min(DS_REL * (1.0 + ta / L), rel)), dsAir = max(DS_MIN, ds);
+  // Seen from far above, the steps are no longer than DS_UP km of height (upStep): a deck is some hundreds of
+  // metres deep, and steps of a share of the distance (2.5 km from 400 km, 45 degrees down) crossed it in one or
+  // two, landing in it or not by the jitter: it came out a grey, see-through, grainy sheet, where photographs show
+  // smooth white decks. Only where the clouds are more than some 90 km below the eye (DS_UP / DS_REL), so the same
+  // as before up to 90 km; continuous in the distance.
+  const float DS_UP = 0.4;
+  float upStep = DS_UP / max(abs(dot(d, normalize(d * max(ta, 0.0) + eye()))), 0.05);
+  float ds = min(max(DS_NEAR, ta * min(DS_REL * (1.0 + ta / L), rel)), upStep), dsAir = max(DS_MIN, ds);
   // The march shakes the noise of the tile too, near the eye (see
   // cloudShape): read through the GPU's filter its surfaces are facets 62 m
   // across, and from inside a cloud's fringe the fog showed them as flat
@@ -4311,7 +4318,7 @@ void clouds(vec3 o, vec3 d, float ta, float tb, float jitter,
         tauAt = log(TcIn / max(Tc, 1e-30));
         break;
       }
-      ds = max(DS_NEAR, t * min(DS_REL * (1.0 + t / L), rel));
+      ds = min(max(DS_NEAR, t * min(DS_REL * (1.0 + t / L), rel)), upStep);
       dsAir = max(DS_MIN, ds);
       lod = log2(max(0.8 * pix * t, 0.2 * ds) / TEXEL_KM);
       p = d * t;

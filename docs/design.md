@@ -1830,6 +1830,14 @@ grows with them.
   the near part no longer took from the budget). With 160, rays that pass under a deck towards the horizon ran
   out of steps before they met it, and the sky behind showed as a thin
   pale-blue line.
+- Seen from far above, the steps are no longer than `DS_UP` = 0.4 km of
+  height (`upStep`, from the ray's slope where it enters the shell): from
+  400 km, 45 degrees down, steps of a share of the distance were 2.5 km
+  long and crossed a deck of some hundreds of metres in one or two,
+  landing in it or not by the jitter, so the deck was a grey, see-through,
+  grainy sheet (the same with 300 frames; with steps four times shorter, a
+  smooth white sheet). It acts only where the clouds are more than some
+  90 km below the eye (`DS_UP / DS_REL`), continuous in the distance.
 - The plan must not jump where the end of the ray does: a ray that meets
   the sea is planned as if the sea were a mirror and the ray went on up to
   `CT`. So a cloud in front of the horizon looks the same above and below
