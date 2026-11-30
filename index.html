@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <!-- The Pages workflow replaces "dev" with the commit (and the pull request) it publishes: shown by ?debug=1. -->
-<meta name="build" content="408ae3e main">
+<meta name="build" content="5472698 main">
 <title>Sky — レイリー散乱の空</title>
 <style>
   :root {
@@ -2618,6 +2618,25 @@ float airIn(vec3 o, vec3 d, float tmax) {
   return a.y < 0.0 ? tmax : min(max(a.x, 0.0), tmax);
 }
 
+// The airglow's layer: the night's own light (uNight straight up) comes
+// from a shell of the air near 85 to 100 km up, the oxygen's green line
+// and the hydroxyl's bands. Its light along a view ray, from the eye up to
+// tmax, is its depth along the ray over its depth straight up: here as the
+// mean of a wide shell (AIRGLOW.x to .w km) and a narrow one (.y to .z), a
+// layer brightest in its middle. Seen from below, straight up, 1; towards
+// the horizon some 6 (a thin layer seen aslant, van Rhijn's factor). Seen
+// from above, 1 to 2 over the planet, and edge-on along the limb some 90:
+// a thin line, under a black sky (above the layer no ray to space meets it).
+const vec4 AIRGLOW = vec4(85.0, 89.0, 96.0, 100.0);
+float airglowDepth(vec3 o, vec3 d, float tmax) {
+  vec4 inside;
+  for (int k = 0; k < 4; k++) {
+    vec2 s = eyeSphere(o, d, AIRGLOW[k]);
+    inside[k] = max(min(s.y, tmax) - max(s.x, 0.0), 0.0);
+  }
+  return 0.5 * (inside.w - inside.x) / (AIRGLOW.w - AIRGLOW.x) + 0.5 * (inside.z - inside.y) / (AIRGLOW.z - AIRGLOW.y);
+}
+
 // An integer hash: Wellons' lowbias32, as in the noise shader.
 uint ihash(uint x) {
   x ^= x >> 16u;
@@ -4051,6 +4070,31 @@ float hg(float mu, float g) {
   return (1.0 - g * g) / (4.0 * PI * pow(1.0 + g * g - 2.0 * g * mu, 1.5));
 }
 
+// How far the eye's height has gone over from the rules tuned up to
+// ORBIT_KM.x km to the geometry of a view from orbit, by ORBIT_KM.y (see
+// ORBIT_KM in the JS): 0 below, 1 above.
+float orbitShare() {
+  return smoothstep(ORBIT_KM.x, ORBIT_KM.y, uAlt);
+}
+
+// How far from the eye a march through a layer of cloud whose top is at
+// height top (km) goes: near km, as tuned up to ORBIT_KM.x; from orbit, as
+// far as a ray can meet that top, past the limb (2540 km from 400 km). Up
+// to 40 km, the farthest rays reach farther than near (a ray just over the
+// horizon leaves the low clouds' tops 626 km off at 11 km, 967 at 40), but
+// what lies beyond near there is lost in the haze along the horizon. From
+// 400 km near (600 for the low clouds) ended them in a disc of 436 km under
+// the eye, where the horizon is 2290 km off. The far clouds need no more
+// steps: the march's steps grow with the distance to fit its budget over
+// the whole plan, and the noise's level of detail grows with them.
+// (The low clouds' march takes the literal 600 below ORBIT_KM.x, not this:
+// the same value, but compiled so, their march came out up to 3 levels
+// apart in places at 0.3 and 6.4 km, from main's.)
+float marchReach(float near, float top) {
+  float graze = sqrt(uAlt * (2.0 * RG + uAlt)) + sqrt(top * (2.0 * RG + top));
+  return mix(near, max(near, graze), orbitShare());
+}
+
 // The clouds along the ray from ta to tb: what gets through them (Tc), the
 // light they send to the eye per unit of sunlight (sOne: scattered once;
 // sMany: many times) and of skylight (sAmb), and the distance it comes from
@@ -4072,7 +4116,7 @@ void clouds(vec3 o, vec3 d, float ta, float tb, float jitter,
   vec2 sea = raySphere(o, d, RG);
   if (sea.x > 0.0 && sea.x < 1e8) {
     vec3 pg = o + d * sea.x;
-    plan = min(sea.x + raySphere(pg, reflect(d, normalize(pg)), RG + CT).y, 600.0);
+    plan = min(sea.x + raySphere(pg, reflect(d, normalize(pg)), RG + CT).y, uAlt > ORBIT_KM.x ? marchReach(600.0, CT) : 600.0);
   }
   // Up to knee the steps are DS_MIN; beyond it, rel * t. On a long path,
   // rel used to grow for the whole ray, and clouds 2 to 5 km off were
@@ -7027,7 +7071,7 @@ void main() {
   vec4 mapA = vec4(-1.0), mapB = vec4(0.0);
   vec2 top = raySphere(o, d, RG + CT), base = raySphere(o, d, RG + CB);
   float ta = max(uAlt > CT ? top.x : uAlt < CB ? base.y : 0.0, 0.0);
-  float tb = min(ground ? (uAlt < CB ? -1.0 : base.x) : top.y, 600.0);
+  float tb = min(ground ? (uAlt < CB ? -1.0 : base.x) : top.y, uAlt > ORBIT_KM.x ? marchReach(600.0, CT) : 600.0);
   if (uCloud > 0.0 && tb > ta) {
     // (Q_GOLD: the march's jitters over the frames, here and for the
     // light's point (tauStar), step by the golden ratio and the plastic
@@ -7330,8 +7374,8 @@ void main() {
   vec2 top = eyeSphere(o, d, hi), base = eyeSphere(o, d, lo);
   bool down = base.x > 0.0 && base.x < 1e8;
   float ta = uAlt > hi ? (top.x > 0.0 && top.x < 1e8 ? top.x : 1e9) : uAlt < lo ? (ground ? 1e9 : base.y) : 0.0;
-  float tb = min(uAlt >= lo && down ? base.x : top.y, 400.0);
-  if (uMid.x > 0.0 && tb > ta) midClouds(o, d, ta, tb, min(min(top.y, 2.0 * tb), 400.0), ign(gl_FragCoord.xy + 5.588238 * uPass), Tm, sSun, sAmb, tMid, tWide);
+  float reach = marchReach(400.0, hi), tb = min(uAlt >= lo && down ? base.x : top.y, reach);
+  if (uMid.x > 0.0 && tb > ta) midClouds(o, d, ta, tb, min(min(top.y, 2.0 * tb), reach), ign(gl_FragCoord.xy + 5.588238 * uPass), Tm, sSun, sAmb, tMid, tWide);
   // The sun's disc through the layer. The picture's sun is SUN_DIM times
   // dimmer than the real one (SUN_L against ISUN over the disc's solid
   // angle), white on the screen all the same; so through cloud it stays
@@ -7936,7 +7980,16 @@ void main() {
     // it. The exposure and the tone curve then decide what shows. A star by
     // day is lost under the bright sky, not switched off, and the stars and
     // the Milky Way come out by themselves as the twilight fades.
-    float vanRhijn = 1.0 / sqrt(1.0 - 0.90 * (1.0 - d.y * d.y));   // a thin layer seen aslant
+    // The airglow's layer seen aslant: up to ORBIT_KM.x as tuned from below
+    // (the van Rhijn factor of a layer whose 3.2 at the horizon takes in the
+    // air's loss there), then its depth along the ray (airglowDepth): from
+    // above the layer it lies along the limb, and the sky over it is black.
+    // There the part of the layer before the ray's lowest point (glowNear)
+    // lies in front of the air and of the clouds, and keeps all its light:
+    // taken out with the rest, the rays that graze the limb low, through air
+    // of great depth, lost it, a dark line between the line and the planet.
+    float orbit = orbitShare(), glowNear = orbit * airglowDepth(o, d, max(-dot(o, d), 0.0));
+    float vanRhijn = mix(1.0 / sqrt(1.0 - 0.90 * (1.0 - d.y * d.y)), airglowDepth(o, d, 1e9), orbit) - glowNear;
     float free = 1.0 - moonMask;                     // the moon hides what lies behind it
     // Airglow and the Milky Way, relative to the airglow. The zodiacal light
     // (zodiacal), of the sun's colour: its floor and the gegenschein, and its
@@ -7972,7 +8025,7 @@ void main() {
     vec4 wide[3], own[3];
     for (int k = 0; k < 3; k++) {
       vec4 blue = pow(uWL[k], vec4(-3.0));
-      wide[k] = vg * free * tg[k] * (uNight * vanRhijn * blue + S10 * z.y);
+      wide[k] = vg * free * tg[k] * (uNight * vanRhijn * blue + S10 * z.y) + uNight * glowNear * blue;
       own[k] = vg * free * seen.x * tz[k] * (uNight * mw * blue + S10 * z.z * z.w);
     }
     // Under a moon what the eye sees of the stars is set by the light round
@@ -8038,6 +8091,12 @@ void main() {
       L[k] += tk[k] * (sun + moon * moonMask + stars * st[k]) + wide[k] + ext * own[k];
     }
     starL = stars * dot(tk[1] * st[1], vec4(1.0));
+  }
+  // From above the airglow's layer, it lies in front of the planet too
+  // (none from below it: a ray down never meets it there).
+  if (ground && uAlt > AIRGLOW.x) {
+    float glow = uNight * airglowDepth(o, d, tmax);
+    for (int k = 0; k < 3; k++) L[k] += glow * pow(uWL[k], vec4(-3.0));
   }
   // Glare: light of the sun strayed inside the eye or the lens. Its shape is
   // the eye's, the CIE general disability glare function (CIE 146:2002;
@@ -9266,6 +9325,13 @@ const SkySound = (() => {
   const RAD = Math.PI / 180;
   const OBLIQUITY = 23.44 * RAD;     // tilt of the earth's axis
   const LIGHT_SWAP = [-3, -4.5, -6]; // sun's elevation: the clouds' light from the sun to the moon (see celestial)
+  // From ORBIT_KM[0] up to ORBIT_KM[1] km of the eye's height, the page goes
+  // over from the rules it was tuned with at cruise and in the stratosphere
+  // to the geometry of a view from orbit (orbitShare; ORBIT_KM in fs): how
+  // far the clouds' march reaches, the airglow's layer, and the sun's height
+  // at which the clouds' light turns to the moon (farElev).
+  // Up to ORBIT_KM[0] nothing of it changes the picture.
+  const ORBIT_KM = [40, 100];
   const MOON_AIR = [-14, -11];       // stops of the moonlit air below the sunlit: the moon's light in the air fades in (moonAirFor)
   const FOV = 62 * RAD;
   const AIR_LOOK = 1.4;    // from the air: as deep as photographs taken there
@@ -10339,6 +10405,24 @@ const SkySound = (() => {
   // How far the horizon of an eye at height alt (km) lies under the level,
   // in degrees: 0 on the ground, 3.4 at 11 km, 10.1 at 100, 19.8 at 400.
   const horizonDip = alt => Math.acos(RG / (RG + Math.max(alt, 0))) / RAD;
+  // How far the eye's height alt has gone over to the geometry of a view
+  // from orbit (see ORBIT_KM): 0 up to ORBIT_KM[0], 1 from ORBIT_KM[1].
+  const orbitShare = alt => {
+    const f = Math.min(1, Math.max(0, (alt - ORBIT_KM[0]) / (ORBIT_KM[1] - ORBIT_KM[0])));
+    return f * f * (3 - 2 * f);
+  };
+  // A light's height e (degrees) as the clouds' hand-over from the sun to
+  // the moon counts it (LIGHT_SWAP): up to ORBIT_KM[0] the height at the
+  // eye, as tuned; from orbit, over the horizon of the farthest place in
+  // view, the limb towards the light, horizonDip(alt) higher (19.8 degrees
+  // from 400 km). From there the Earth below goes through its dusk across
+  // the view, from under the eye at the eye's own height of the light to the
+  // limb at that one, and the limb is what the light still lights last.
+  // (The exposure's twilight, DUSK, still counts at the eye: counted so, it
+  // darkened a view straight down at sunset by a stop and opened a view of
+  // the limb towards the set sun by 2.7, its band burnt white, both further
+  // from photographs from the station.)
+  const farElev = (e, alt) => e + orbitShare(alt) * horizonDip(alt);
   function celestial() {
     const lat = state.lat * RAD;
     let lon, H, siderealTime, sunRA, sunDec;
@@ -10403,9 +10487,13 @@ const SkySound = (() => {
     // sun lights only the farthest clouds towards it, and the moon's light
     // is weak beside the sky's (a full moon's 0.25 lux against some 10 to
     // 30 lux at -4.5 degrees).
-    const swap = state.elev > LIGHT_SWAP[1];
-    const share = swap ? (state.elev - LIGHT_SWAP[1]) / (LIGHT_SWAP[0] - LIGHT_SWAP[1])
-                       : (LIGHT_SWAP[1] - state.elev) / (LIGHT_SWAP[1] - LIGHT_SWAP[2]);
+    // (By the sun's height over the farthest place in view, farElev: from
+    // orbit the clouds towards the sun are in its light long after it has
+    // set under the eye, and the light turned to the moon with the sun 4.5
+    // degrees down at the eye took the sun off the clouds along the limb.)
+    const far = farElev(state.elev, state.alt), swap = far > LIGHT_SWAP[1];
+    const share = swap ? (far - LIGHT_SWAP[1]) / (LIGHT_SWAP[0] - LIGHT_SWAP[1])
+                       : (LIGHT_SWAP[1] - far) / (LIGHT_SWAP[1] - LIGHT_SWAP[2]);
     const f = Math.min(1, Math.max(0, share));
     state.light = swap ? state.sun : state.moon;
     state.lightShare = f * f * (3 - 2 * f);
@@ -11591,7 +11679,7 @@ const SkySound = (() => {
       // (A last newline: the last line, an #endif, is a directive.)
       let fsrc = document.getElementById(id).textContent.trim() + '\n';
       if (id === 'fs') fsrc = midLines(fsrc, mid);
-      if (id === 'fs') defs = Object.entries({ ...Q.fs, ...(Q.pass > 1 ? { Q_PASS: Q.pass.toFixed(1) } : {}), ...(Q.ciPass > Q.pass ? { Q_CI_PASS: Q.ciPass.toFixed(1) } : {}), ...(Q.ciPass > 1 ? { Q_CI_JITTER: 1 } : {}), ...(Q.frame < 1 ? { Q_FRAME: Q.frame.toFixed(2) } : {}), ...(Q.airLut && fine ? { Q_AIR_LUT: 1, Q_LUT_AZ: Q.airLut[0], Q_LUT_EL: Q.airLut[1], Q_LUT_S: Q.airLut[2], Q_LUT_MRT: LUT_MRT } : {}), ...(mid && rollSize !== ROLLS ? { Q_ROLL_KM: (rollSize * ROLL_TEXEL).toFixed(1) } : {}) }).map(([k, v]) => `#define ${k} ${v}\n`).join('') + (defs || '');
+      if (id === 'fs') defs = Object.entries({ ...Q.fs, ORBIT_KM: `vec2(${ORBIT_KM.map(k => k.toFixed(1))})`, ...(Q.pass > 1 ? { Q_PASS: Q.pass.toFixed(1) } : {}), ...(Q.ciPass > Q.pass ? { Q_CI_PASS: Q.ciPass.toFixed(1) } : {}), ...(Q.ciPass > 1 ? { Q_CI_JITTER: 1 } : {}), ...(Q.frame < 1 ? { Q_FRAME: Q.frame.toFixed(2) } : {}), ...(Q.airLut && fine ? { Q_AIR_LUT: 1, Q_LUT_AZ: Q.airLut[0], Q_LUT_EL: Q.airLut[1], Q_LUT_S: Q.airLut[2], Q_LUT_MRT: LUT_MRT } : {}), ...(mid && rollSize !== ROLLS ? { Q_ROLL_KM: (rollSize * ROLL_TEXEL).toFixed(1) } : {}) }).map(([k, v]) => `#define ${k} ${v}\n`).join('') + (defs || '');
       if (defs) fsrc = fsrc.replace('#version 300 es', '#version 300 es\n' + defs);
       return fsrc;
     };
