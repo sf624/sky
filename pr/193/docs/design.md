@@ -84,6 +84,17 @@ today: there is no stratus (`low.smooth`) in it, and no `low.*` field.
   the eye is outside the air, and the air along a view ray starts where the
   ray enters it (`tAir`, see [The air](#the-air)); everything else starts
   at the eye.
+- **From orbit** (`ORBIT_KM` = 40 to 100 km, in the JS, and passed to the
+  shaders as a `#define`): the rules tuned at cruise and in the
+  stratosphere that end or count at the eye go over, as the eye climbs
+  from 40 to 100 km (a smoothstep, `orbitShare` in both), to the geometry
+  of a view from orbit: how far the clouds' march reaches (`marchReach`,
+  [Low clouds](#low-clouds)), the airglow's layer (`airglowDepth`,
+  [Sun, moon, stars](#sun-moon-stars)) and the sun's height at which the
+  clouds' light turns to the moon (`farElev`, [Sun, moon and sky in the
+  JS](#sun-moon-and-sky-in-the-js)). Up to 40 km nothing of it changes the
+  picture: every still at 11, 20 and 40 km is the one before, pixel for
+  pixel.
 - **Directions**: `yaw` 0 looks south, 90 degrees west, -90 degrees east;
   a larger `yaw` turns the view to the right (clockwise seen from above),
   and a drag to the right lowers it. `pitch` is positive upwards.
@@ -565,6 +576,20 @@ the overlays; it takes no pointer, so a drag on it turns the eye.
   go with the share. In between, both lights are faint beside the light of
   the twilight's sky. Before, the light turned from the sun to the moon at
   once at -3 degrees, and with it the shadows on the sea.
+- The sun's height that this hand-over follows is `farElev(e, alt)`:
+  up to 40 km the height at the eye, as tuned; from 100 km on its height
+  over the eye's own horizon, `e + horizonDip(alt)` (in between by
+  `orbitShare`, see [Conventions](#conventions)). From orbit the Earth in
+  view goes through its dusk across the view, from under the eye at the
+  eye's height of the sun to the limb towards it at that one, and the limb
+  is what the sun lights last: from 400 km the clouds there are in
+  daylight with the sun 20 degrees down at the eye. Before, the light
+  turned to the moon with the sun 4.5 degrees down at the eye. The
+  exposure's twilight (`DUSK`) still counts the sun's height at the eye:
+  counted from the eye's horizon, it darkened a view straight down at
+  sunset from 400 km by a stop, and opened a view of the limb towards the
+  set sun (12 degrees down at the eye) by 2.7 stops, its band burnt white,
+  both further from photographs from the station.
 - The cirrus has two lights of its own, with no hand-over (`ciLightsFor`,
   `uCiLights`; see [Cirrus](#cirrus)): the sun, while its rays can reach any
   cirrus in view past the planet (the sun higher than `2 CI_DIP` plus the
@@ -1752,9 +1777,21 @@ seen from far above.)
   base is as light as the heap is narrow: no term of its own.
 
 **The march** (`clouds`) runs from where the ray enters the shell (`ta`) to
-where it leaves it (`tb`, at most 600 km). A ray that goes on to the sea
-leaves it at the cloud base; from under the base, such a ray has no
-clouds.
+where it leaves it (`tb`). A ray that goes on to the sea leaves it at the
+cloud base; from under the base, such a ray has no clouds. Up to 40 km
+the march ends 600 km from the eye at the latest (the middle clouds' 400
+km), as tuned: the farthest rays reach further (a ray just over the
+horizon leaves the tops 626 km off at 11 km, 967 at 40), but there the
+clouds are lost in the haze along the horizon (without the limit, stills
+at 11 and 20 km differ by at most 3 and 4 levels, at 40 km by 19 and, with
+the middle clouds, 59). From 40 to 100 km the limit goes over to the
+farthest a ray can meet the layer's top, past the limb (`marchReach`; 2540
+km from 400 km): before, from 400 km the low clouds filled only a disc of
+436 km under the eye, where the horizon is 2290 km off, and the middle
+clouds one of some 60 km. The far clouds take no more steps than the near
+ones did: the steps grow with the distance to fit the march's budget over
+the whole plan (below), and the noise is read at a level of detail that
+grows with them.
 
 - The steps grow with the distance: `ds = max(DS_NEAR, t * min(DS_REL *
   (1 + t / L), rel))`, with `DS_NEAR` = 8 m and `DS_REL` = 0.0045 (the
@@ -1855,14 +1892,71 @@ depth towards the light past its first two steps with the long shadows,
 the depth straight up (`above`), how much of the sky the place sees, the
 sky's lean towards the sun's side, the depth towards the light over its
 first two steps, and over its own steps past those without the map of the
-clouds' shadow, `tauN`, and over those of them within 175 m, `tauNn`), taken an optical depth of 1 into the cloud. (Until #77, where the ray entered it: for a cloud with a soft edge that is its faint fringe, the light there was that of a wisp or of a crease behind one, and stage 1 drew thin dark lines along the lobes of near tops.) A ray that leaves a cloud before the depth its light was to be taken at takes it at the middle, by weight, of what it met there: at the place it left, a ray that grazed a lobe took the light of the lobe's far side. Stage 1 draws the picture and, at a cloud's
-light, takes those from those of the four nearest texels whose ray entered
-the cloud at the same distance (within 4 % plus 30 m: a bilateral
-upsampling, after Kopf et al. 2007), by their weights, however small. It
-does so for any cloud along the ray whose distance matches, not only the
+clouds' shadow, `tauN`, and over those of them within 175 m, `tauNn`), taken an optical depth of 1 into the cloud. (Until #77, where the ray entered it: for a cloud with a soft edge that is its faint fringe, the light there was that of a wisp or of a crease behind one, and stage 1 drew thin dark lines along the lobes of near tops.) A ray that leaves a cloud before the depth its light was to be taken at takes it at the middle, by weight, of what it met there: at the place it left, a ray that grazed a lobe took the light of the lobe's far side. Stage 0 keeps its last four maps, the layers of one texture
+(`uLightMap`). Each frame it draws one of them, and its ray of a block of
+2 by 2 pixels goes through one of the four, all four in turn
+(`uMapShift`: layers 0 to 3, (0, 0), (1, 0), (1, 1), (0, 1)), at a jitter
+of the layer's own (`uMapJitter`, Halton (2, 3) of the layer's own count,
+so that over its frames each layer's rays cover their pixels evenly).
+For each layer the page keeps the camera it was drawn with, where the eye
+was, and the frame's size (`uMapCam`, `uMapWay`, `uMapView`); a jump of
+the view or a change of the light makes the older layers unread. Stage 1
+draws the picture and, at a cloud's light, finds where each layer saw
+the place at which its ray enters the cloud (the eye's way since taken
+in, as in the shader `mean`), as a frame pixel less this frame's jitter:
+a texel stands for the pixel its ray went through, wherever in it the
+ray fell. It takes the texels within a pixel of there, by a tent a pixel
+wide either way (over the four layers those add up to 1 everywhere),
+whose ray entered the cloud at the same distance from its own eye
+(within 4 % plus 30 m: a bilateral upsampling, after Kopf et al. 2007).
+At rest that is the one texel whose ray went through the pixel: the four
+layers are a map of the frame's full size, at a quarter of its cost a
+frame. In flight it is that map read bilinearly where the clouds have
+gone. The values kept are of places on the cloud (the depths towards the
+light and up, the sky the place sees); only the distance is the eye's,
+and it is checked against the place's distance from that layer's eye.
+The tent gives `tauF`, the crisp shadows of the small billows, which
+carry the light's detail, and the depths up and towards the clouds'
+shadow (`above`, `tauN`, `tauNn`). The depth towards the light past the
+billows (`tauCM`) and the sky the place sees (`sky`, `skyLean`) are the
+plain mean of the four layers' nearest texels that met the cloud (a box
+of 2 by 2 pixels, `Box` in the shader; where less than `MAP_HELD` of it
+met, on the tent's scale, the tent's values make up the rest): they
+change little from pixel to pixel, and from one texel alone, a sample a
+pixel every fourth frame, they left a grain of single pixels in the
+shade of a tower. Where a pixel is 15 to 30 m wide at the cloud
+(`0.8 pix tE`) and wider, `tauF` too goes over to the box by degrees:
+there the billows are under a pixel, and their shadows read a pixel
+apiece were a fixed sand over the overcast seen from 40 km (no fewer
+specks after 128 frames) and a grain on the heaps seen from cruise. In
+motion and at the start, all the values come by degrees from the layer
+drawn last, read bilinearly round the pixel where the pixel's ray
+crossed that layer's grid, as on main (`uMapSoft`: it rises by 0.5 a
+frame while the view moves, to 1, and falls by 0.125 a frame at rest;
+after a jump of the view or a change of the light, while fewer than four
+layers may be read, at least 1, 2/3 and 1/3 as the first three are
+drawn): the mean then
+holds a few frames only, and a sample a pixel from every fourth of them
+left the flight 1.4 times as noisy as main's. In flight the picture is
+then as soft as main's, a little crisper (at 2 to 3.5 pixels 0.18 of the
+full-size map's still, main 0.16); at rest it keeps the four layers'
+detail.
+Where less than `MAP_HELD` (0.5) of that weight met the cloud (after the
+view jumped, at outlines the eye's way has uncovered), the layer drawn
+last makes up the rest, read round the pixel by bilinear weights. (Until
+#80 there was one map, its rays went through the corner between the
+four, and stage 1 read it with weights fixed to its pixels: on a deck
+seen at a grazing angle its light lay in a pattern two rows high that
+stayed on the screen while the clouds moved, the clouds' outlines
+stepped in blocks of 2 pixels, and the light of the small billows, three
+quarters of its energy at 2 to 3.5 pixels, was lost. The map drawn at the
+frame's full size cost 1.3 to 1.5 times the frame on Direct3D 11.) The
+cost of keeping four: three more layers, 12 bytes more a frame pixel (44
+MB at 2676 by 1378). Stage 1
+reads the layers so for any cloud along the ray whose distance matches, not only the
 first: a ray that grazes the fringe of a billow and goes on to the one
 behind it worked out the second in full, 4 ms of the frame among the
-tops. Where none did (along outlines), it takes the one of the twelve
+tops. Where none of the last layer's four texels round the pixel did (along outlines), it takes the one of the twelve
 texels round those four that matches best (by distance, and by nearness
 to the pixel); else it works them out itself, with one direction to the
 sky and one column overhead: a few such pixels made whole groups of their
@@ -4079,10 +4173,25 @@ all dimmed and reddened by the air:
   grey at night. At its own brightness the night exposure takes it near
   white, and a crescent shows as a whole pale disc with a brighter rim.
 - **Airglow** (`uNight`), brighter towards the horizon (van Rhijn's factor),
-  and **the Milky Way** (`milkyWay`): a noise pattern on the real galactic
-  plane, brighter towards its centre, relative to the airglow. The air
-  takes only half of the airglow's light away: it scatters much of what
-  it takes back towards the eye, and the sky from cruise brightens
+  up to 40 km. From 40 to 100 km (`ORBIT_KM`) it goes over to the light of
+  its layer itself (`airglowDepth`): a shell of the air some 85 to 100 km
+  up (`AIRGLOW`, the mean of a wide and a narrow shell, a layer brightest
+  in its middle), its depth along the ray over its depth straight up. Seen
+  from below it is van Rhijn's factor of a thin layer (6 at the horizon,
+  where the old factor's 3.2 takes in the air's loss). From above the
+  layer no ray to space meets it but along the limb: there it lies
+  edge-on, some 90 times as bright as straight up, a thin line under a
+  black sky; and it lies over the planet too (1 to 2 times). The part of
+  the layer before a ray's lowest point lies in front of the air and
+  keeps all its light; the rest takes the air's loss as below. Before, the
+  airglow was added to every ray to space at every height: from orbit the
+  sky over the limb glowed grey and there was no line. Its colour is the
+  page's airglow colour at every height (`uWL` to the power -3);
+  photographs from orbit show the line green (the oxygen's 557.7 nm).
+- **The Milky Way** (`milkyWay`): a noise pattern on the real galactic
+  plane, brighter towards its centre, relative to the airglow.
+- The air takes only half of the airglow's light away: it scatters much
+  of what it takes back towards the eye, and the sky from cruise brightens
   towards the horizon (by about 1.5 times at 5 degrees up) instead of
   staying flat.
 - **The glows as the eye sees them** (`glowSeen`). The Milky Way and the
@@ -5374,8 +5483,8 @@ textures for it, each with a second texture beside it (`aux`):
 
 - `light`: the first stage of the clouds' light (`lightMap`), drawn by
   the low clouds' pass (`CLOUD_PASS`) with `uStage` 0 at half the width
-  and height into one texture of RGBA32UI on unit 18 (seven half floats),
-  before the frame (see Low clouds);
+  and height into one of the four layers of a texture of RGBA32UI on
+  unit 18 (seven half floats), before the frame (see Low clouds);
 - `passes` (`passTarget`): the cirrus's pass and the low clouds' (`fs`
   with `CIRRUS_PASS` and `CLOUD_PASS`), the two layers of a texture of
   RGBA32UI on unit 16 and of their depths (32-bit floats) on unit 17, of

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <!-- The Pages workflow replaces "dev" with the commit (and the pull request) it publishes: shown by ?debug=1. -->
-<meta name="build" content="a0ce133 PR #193">
+<meta name="build" content="038f6da PR #193">
 <title>Sky — レイリー散乱の空</title>
 <style>
   :root {
@@ -1989,7 +1989,35 @@ uniform float uSteps;
 // picture and takes them from there (see clouds); stage 2 is the sky's
 // light on the clouds (SKY_LIGHT).
 uniform float uStage;
-uniform highp usampler2D uLightMap;
+// The first stage's last four maps, the layers of uLightMap: layer l's rays
+// went through one of the four frame pixels of each 2 by 2, uMapShift[l] (0
+// or 1 across and up), so that together the four sample every pixel.
+// uMapNew: the layer drawn last (by this frame's first stage), and its
+// shift (uMapNewShift). For each layer, the camera it was drawn
+// with (uMapCam), how far the eye has moved since, km (uMapWay.xyz; w: 1
+// where it may be read, 0 where it is from before the view or the light
+// changed), and the frame's size and tan(vertical fov / 2) then (uMapView).
+// (The rays always went through the corner between the four, and stage 1
+// read them with weights fixed to its pixels: their light lay on the
+// picture in a pattern two rows high that stayed on the screen while the
+// clouds moved under it. With one map whose grid moved from frame to
+// frame, the pattern was gone, but the mean of its reads over the frames
+// was as soft as before.)
+uniform highp usampler2DArray uLightMap;
+uniform int uMapNew;
+uniform mat3 uMapCam[4];
+uniform vec4 uMapWay[4];
+uniform vec3 uMapView[4];
+uniform vec2 uMapShift[4];
+// (The shift of the layer drawn last as a uniform of its own: worked out in
+// the shader from uMapNew, the frame of the overcast view took 10 % more
+// on Direct3D 11.)
+uniform vec2 uMapNewShift;
+// Where in their pixels the rays of the layer drawn cross them (-0.5 to 0.5).
+uniform vec2 uMapJitter;
+// The share of the soft read in motion (see clouds): it rises by 0.5 a
+// frame while the view moves, to 1, and falls by 0.125 a frame at rest.
+uniform float uMapSoft;
 // The bits of v as a half float, rounded towards zero, as the GPU rounds
 // into a target of half floats (the first stage's two targets of round 20;
 // packHalf2x16 rounds to the nearest, and the picture came out some levels
@@ -2005,10 +2033,10 @@ uint halfBits(float v) {
 uint halfPair(vec2 v) {
   return halfBits(v.x) | (halfBits(v.y) << 16);
 }
-// The first stage's values at a texel: tIn, tauCM, above, sky (a), and
-// skyLean, tauF, tauN, tauNn (b).
-void lightMapAt(ivec2 ij, out vec4 a, out vec4 b) {
-  uvec4 u = texelFetch(uLightMap, ij, 0);
+// The first stage's values at a texel of layer l: tIn, tauCM, above, sky
+// (a), and skyLean, tauF, tauN, tauNn (b).
+void lightMapAt(ivec2 ij, int l, out vec4 a, out vec4 b) {
+  uvec4 u = texelFetch(uLightMap, ivec3(ij, l), 0);
   a = vec4(unpackHalf2x16(u.x), unpackHalf2x16(u.y));
   b = vec4(unpackHalf2x16(u.z), unpackHalf2x16(u.w));
 }
@@ -2618,6 +2646,25 @@ float airIn(vec3 o, vec3 d, float tmax) {
   return a.y < 0.0 ? tmax : min(max(a.x, 0.0), tmax);
 }
 
+// The airglow's layer: the night's own light (uNight straight up) comes
+// from a shell of the air near 85 to 100 km up, the oxygen's green line
+// and the hydroxyl's bands. Its light along a view ray, from the eye up to
+// tmax, is its depth along the ray over its depth straight up: here as the
+// mean of a wide shell (AIRGLOW.x to .w km) and a narrow one (.y to .z), a
+// layer brightest in its middle. Seen from below, straight up, 1; towards
+// the horizon some 6 (a thin layer seen aslant, van Rhijn's factor). Seen
+// from above, 1 to 2 over the planet, and edge-on along the limb some 90:
+// a thin line, under a black sky (above the layer no ray to space meets it).
+const vec4 AIRGLOW = vec4(85.0, 89.0, 96.0, 100.0);
+float airglowDepth(vec3 o, vec3 d, float tmax) {
+  vec4 inside;
+  for (int k = 0; k < 4; k++) {
+    vec2 s = eyeSphere(o, d, AIRGLOW[k]);
+    inside[k] = max(min(s.y, tmax) - max(s.x, 0.0), 0.0);
+  }
+  return 0.5 * (inside.w - inside.x) / (AIRGLOW.w - AIRGLOW.x) + 0.5 * (inside.z - inside.y) / (AIRGLOW.z - AIRGLOW.y);
+}
+
 // An integer hash: Wellons' lowbias32, as in the noise shader.
 uint ihash(uint x) {
   x ^= x >> 16u;
@@ -2690,6 +2737,7 @@ const float PENUMBRA = 0.06;        // how far light strays sideways in a cloud,
 const float STRAY_TAU = 8.0, STRAY_MAX = 12.0; // and how that grows with the depth the light has come through (see clouds)
 const float SPREAD = 0.15;          // how far light spreads sideways on its way down through a deck, km
 const float BELOW = 0.5;            // the gain of the sunlight that came down through a deck, seen from under it
+const float MAP_HELD = 0.5;         // the weight of the first stage's four maps under which the last one read round a pixel makes it up (see clouds)
 
 // Places in the clouds are given from the eye (p less eye()). At the
 // Earth's radius a float steps by half a metre, and the finest noise
@@ -4097,6 +4145,31 @@ float hg(float mu, float g) {
   return (1.0 - g * g) / (4.0 * PI * pow(1.0 + g * g - 2.0 * g * mu, 1.5));
 }
 
+// How far the eye's height has gone over from the rules tuned up to
+// ORBIT_KM.x km to the geometry of a view from orbit, by ORBIT_KM.y (see
+// ORBIT_KM in the JS): 0 below, 1 above.
+float orbitShare() {
+  return smoothstep(ORBIT_KM.x, ORBIT_KM.y, uAlt);
+}
+
+// How far from the eye a march through a layer of cloud whose top is at
+// height top (km) goes: near km, as tuned up to ORBIT_KM.x; from orbit, as
+// far as a ray can meet that top, past the limb (2540 km from 400 km). Up
+// to 40 km, the farthest rays reach farther than near (a ray just over the
+// horizon leaves the low clouds' tops 626 km off at 11 km, 967 at 40), but
+// what lies beyond near there is lost in the haze along the horizon. From
+// 400 km near (600 for the low clouds) ended them in a disc of 436 km under
+// the eye, where the horizon is 2290 km off. The far clouds need no more
+// steps: the march's steps grow with the distance to fit its budget over
+// the whole plan, and the noise's level of detail grows with them.
+// (The low clouds' march takes the literal 600 below ORBIT_KM.x, not this:
+// the same value, but compiled so, their march came out up to 3 levels
+// apart in places at 0.3 and 6.4 km, from main's.)
+float marchReach(float near, float top) {
+  float graze = sqrt(uAlt * (2.0 * RG + uAlt)) + sqrt(top * (2.0 * RG + top));
+  return mix(near, max(near, graze), orbitShare());
+}
+
 // The clouds along the ray from ta to tb: what gets through them (Tc), the
 // light they send to the eye per unit of sunlight (sOne: scattered once;
 // sMany: many times) and of skylight (sAmb), and the distance it comes from
@@ -4118,7 +4191,7 @@ void clouds(vec3 o, vec3 d, float ta, float tb, float jitter,
   vec2 sea = raySphere(o, d, RG);
   if (sea.x > 0.0 && sea.x < 1e8) {
     vec3 pg = o + d * sea.x;
-    plan = min(sea.x + raySphere(pg, reflect(d, normalize(pg)), RG + CT).y, 600.0);
+    plan = min(sea.x + raySphere(pg, reflect(d, normalize(pg)), RG + CT).y, uAlt > ORBIT_KM.x ? marchReach(600.0, CT) : 600.0);
   }
   // Up to knee the steps are DS_MIN; beyond it, rel * t. On a long path,
   // rel used to grow for the whole ray, and clouds 2 to 5 km off were
@@ -4153,10 +4226,10 @@ void clouds(vec3 o, vec3 d, float ta, float tb, float jitter,
   // of them miss is under 2 pixels wide.
   if (uStage > 0.5) {
     // (The light map drawn: its texture may be larger, see `full` in the JS.)
-    ivec2 c = ivec2(gl_FragCoord.xy * 0.5), last = ivec2(ceil(uRes / (2.0 * Q_PASS))) - 1;
+    ivec2 c = ivec2(floor((gl_FragCoord.xy + 0.5 - uMapNewShift) * 0.5)), last = ivec2(ceil(uRes / (2.0 * Q_PASS))) - 1;
     float near = 1e9, hit = -1.0, missed = 1e9;
     for (int k = 0; k < 9; k++) {
-      float a = unpackHalf2x16(texelFetch(uLightMap, clamp(c + ivec2(k % 3, k / 3) - 1, ivec2(0), last), 0).x).x;
+      float a = unpackHalf2x16(texelFetch(uLightMap, ivec3(clamp(c + ivec2(k % 3, k / 3) - 1, ivec2(0), last), uMapNew), 0).x).x;
       if (a >= 0.0) near = min(near, a);
       else if (a > -1.5) missed = 0.0;
       hit = max(hit, a);
@@ -4411,49 +4484,182 @@ void clouds(vec3 o, vec3 d, float ta, float tb, float jitter,
       // once; the mean over the frames still covers both.)
       bool mapped = false, behind = uStage == 1.0 || Q_LITE == 1;
       if (uStage > 0.5) {
-        vec2 hp = gl_FragCoord.xy * 0.5 - 0.5, fr = fract(hp);
-        ivec2 i0 = ivec2(floor(hp)), top = ivec2(ceil(uRes / (2.0 * Q_PASS))) - 1;
-        vec4 A = vec4(0.0), B = vec4(0.0);
-        float ws = 0.0, tol = 0.04 * tIn + 0.03;
-        for (int k = 0; k < 4; k++) {
-          ivec2 o = ivec2(k & 1, k >> 1), ij = clamp(i0 + o, ivec2(0), top);
+        // The four maps (see uLightMap): where each saw the place at which
+        // this ray enters the cloud (the eye's way since taken in, as in the
+        // shader "mean"). A texel stands for the frame pixel its ray went
+        // through, wherever in it the ray fell: this pixel takes the texels
+        // within a pixel of where its own middle lay in that map's frame,
+        // by a tent a pixel wide either way (over the four maps those add
+        // up to 1 everywhere), where they met the cloud at the same distance
+        // from their eye. At rest that is the one texel whose ray went
+        // through this pixel, and the four maps are one of the frame's full
+        // size; in flight it is that map read bilinearly where the clouds
+        // have gone. Where less than MAP_HELD of it met this cloud (after
+        // the view changed, at outlines that the eye's way has uncovered),
+        // the last map read round this pixel makes up the rest. (One map
+        // read so each frame, its grid moved from frame to frame: the mean
+        // over the frames was as soft as a map of a quarter of the pixels,
+        // and the light of the small billows was lost; the map at the
+        // frame's full size cost 1.3 to 1.5 times the frame on Direct3D 11.)
+        // The values in the maps are of places on the cloud, not of the
+        // eye: the depths towards the light and up, and the sky the place
+        // sees. Only the distance (a.x) is the eye's: it is checked against
+        // the place's distance from that map's eye.
+        // Some of the values are taken from all four texels alike, wherever
+        // they met this cloud at the same distance (Box: tauCM, sky,
+        // skyLean, tauF; wBox their weight): a box of 2 by 2 pixels, whose
+        // four samples are each new every fourth frame. In one texel alone
+        // they were a sample a pixel every fourth frame, a quarter of what
+        // the map at full size draws: the shade of a tower from 3 km had a
+        // grain of single pixels (0.75 against 0.55 of noise between two
+        // stills, 2 to 3.5 pixels, in the shade 0.87 against 0.79), and
+        // these change little from one pixel to the next. Only tauF's crisp
+        // shadows of the small billows hold the light of the detail (taken
+        // so, the deck from 6.4 km had 0.39 of the full-size map's fine
+        // energy, against 1.0): see below.
+        vec3 xIn = d * tIn;
+        vec4 A = vec4(0.0), B = vec4(0.0), Box = vec4(0.0);
+        float ws = 0.0, wBox = 0.0, valid = 0.0, tol = 0.04 * tIn + 0.03;
+        for (int l = 0; l < 4; l++) {
+          vec4 way = uMapWay[l];
+          vec3 view = uMapView[l], q = xIn + vec3(way.x, way.y - dot(2.0 * xIn.xz + way.xz, way.xz) / (2.0 * (RG + uAlt + xIn.y)), way.z);
+          float far = length(q);
+          q = q * uMapCam[l];
+          vec2 s = uMapShift[l], at = 0.5 * (q.xy / (max(q.z, 1e-6) * view.z) * view.y + view.xy) / Q_PASS - uJitter;
+          // (Held to a few pixels beyond the layer's frame, so that the
+          // integer below stays in range where the place is far out of it or
+          // behind its eye: those are not read, ij == inside fails.)
+          at = clamp(at, vec2(-4.0), view.xy + 4.0);
+          ivec2 ij = ivec2(floor((at - s + 0.5) * 0.5));
+          vec2 tent = max(1.0 - abs(at - 2.0 * vec2(ij) - s - 0.5), 0.0);
+          // (Each layer read, also where it may not be, at a weight of 0:
+          // read only where it may be, the frame of the overcast view took
+          // 1.5 ms more on Direct3D 11, the reads waiting one after the
+          // other.)
+          ivec2 inside = clamp(ij, ivec2(0), ivec2(ceil(view.xy / (2.0 * Q_PASS))) - 1);
           vec4 a, b;
-          lightMapAt(ij, a, b);
-          float wk = (o.x == 1 ? fr.x : 1.0 - fr.x) * (o.y == 1 ? fr.y : 1.0 - fr.y)
-                   * max(1.0 - abs(a.x - tIn) / tol, 0.0) * (a.x >= 0.0 ? 1.0 : 0.0);
+          lightMapAt(inside, l, a, b);
+          float met = way.w > 0.5 && q.z > 0.0 && ij == inside && a.x >= 0.0 ? max(1.0 - abs(a.x - far) / tol, 0.0) : 0.0;
+          float wk = tent.x * tent.y * met;
           A += wk * a;
           B += wk * b;
           ws += wk;
+          Box += met * vec4(a.y, a.w, b.xy);
+          wBox += met;
+          valid += way.w;
         }
-        if (ws <= 0.02) {
-          // None of those met this cloud (along an outline, where this ray
-          // passes the near cloud and meets one behind it): the one of the
-          // twelve texels round them that matches best. (Worked out in full,
-          // these few pixels made whole groups of the GPU wait.)
-          float best = 0.02;
-          ivec2 bij = ivec2(-1);
-          for (int k = 0; k < 16; k++) {
-            ivec2 o = ivec2(k & 3, k >> 2) - 1, ij = clamp(i0 + o, ivec2(0), top);
-            float a = unpackHalf2x16(texelFetch(uLightMap, ij, 0).x).x;
-            vec2 dd = vec2(o) - fr;
-            float wk = max(1.0 - abs(a - tIn) / tol, 0.0) * (a >= 0.0 ? 1.0 : 0.0) / (1.0 + dot(dd, dd));
-            if (wk > best) { best = wk; bij = ij; }
+        // The last map round this pixel, by bilinear weights, where its
+        // texels met this cloud at the same distance: the rest below
+        // MAP_HELD, and a soft read in motion and at the start (see below).
+        // (Read only where it is wanted: read for every pixel, the frame of
+        // the overcast view in flight took 14 % more on Direct3D 11. With
+        // the four layers left unread where the read is wholly soft, the
+        // loop over them a branch of its own, 10 % more.)
+        // (After the view jumped or the light changed: 1, 2/3, 1/3 and 0
+        // as the first, second, third and fourth layers are drawn. It was
+        // 1, 1, 2/3 and 0: a snap as the picture sharpened, some four frames
+        // after a slider was let go. A longer fade, 1 until the fourth
+        // layer and then 1/8 a frame, cost the still of the deck from 6.4
+        // km a fifth of its fine light (0.72 of the full-size map's at 2
+        // to 3.5 pixels, against 0.89): the soft frames count in its mean.)
+        float soft = max(uMapSoft, clamp((4.0 - valid) / 3.0, 0.0, 1.0));
+        // (Where this pixel's ray crossed it, in the last map's texels: its
+        // rays went through 2 i + uMapNewShift + 0.5 + uMapJitter (see the
+        // first stage's viewRay), this one through gl_FragCoord + uJitter.
+        // Without the two jitters the weights were off by up to half a texel,
+        // at random from frame to frame.)
+        vec2 hp = (gl_FragCoord.xy + uJitter - uMapJitter - 0.5 - uMapNewShift) * 0.5, fr = fract(hp);
+        ivec2 i0 = ivec2(floor(hp)), top = ivec2(ceil(uRes / (2.0 * Q_PASS))) - 1;
+        vec4 An = vec4(0.0), Bn = vec4(0.0);
+        float wn = 0.0;
+        if (ws < MAP_HELD || soft > 0.0) {
+          for (int k = 0; k < 4; k++) {
+            ivec2 o = ivec2(k & 1, k >> 1), ij = clamp(i0 + o, ivec2(0), top);
+            vec4 a, b;
+            lightMapAt(ij, uMapNew, a, b);
+            float wk = (o.x == 1 ? fr.x : 1.0 - fr.x) * (o.y == 1 ? fr.y : 1.0 - fr.y)
+                     * max(1.0 - abs(a.x - tIn) / tol, 0.0) * (a.x >= 0.0 ? 1.0 : 0.0);
+            An += wk * a;
+            Bn += wk * b;
+            wn += wk;
           }
-          if (bij.x >= 0) {
-            ws = 1.0;
-            lightMapAt(bij, A, B);
+        }
+        if (ws < MAP_HELD) {
+          vec4 Ah = An, Bh = Bn;
+          float wh = wn;
+          if (wh <= 0.02) {
+            // None of those met this cloud (along an outline, where this ray
+            // passes the near cloud and meets one behind it): the one of the
+            // twelve texels round them that matches best. (Worked out in full,
+            // these few pixels made whole groups of the GPU wait.)
+            float best = 0.02;
+            ivec2 bij = ivec2(-1);
+            for (int k = 0; k < 16; k++) {
+              ivec2 o = ivec2(k & 3, k >> 2) - 1, ij = clamp(i0 + o, ivec2(0), top);
+              float a = unpackHalf2x16(texelFetch(uLightMap, ivec3(ij, uMapNew), 0).x).x;
+              vec2 dd = vec2(o) - fr;
+              float wk = max(1.0 - abs(a - tIn) / tol, 0.0) * (a >= 0.0 ? 1.0 : 0.0) / (1.0 + dot(dd, dd));
+              if (wk > best) { best = wk; bij = ij; }
+            }
+            if (bij.x >= 0) {
+              wh = 1.0;
+              lightMapAt(bij, uMapNew, Ah, Bh);
+            }
+          }
+          if (wh > 0.02) {
+            A += (MAP_HELD - ws) / wh * Ah;
+            B += (MAP_HELD - ws) / wh * Bh;
+            ws = MAP_HELD;
           }
         }
         if (ws > 0.02) {
           mapped = true;
           A /= ws;
+          B /= ws;
+          // tauF: the texels of this pixel by the tent, where the small
+          // billows are many pixels wide; from the box, by degrees, where a
+          // pixel is 15 to 30 m wide at the cloud (0.8 pix tE) and more:
+          // there the billows are under a pixel, and their shadows, a pixel
+          // apiece, were a sand of single pixels over the overcast seen from
+          // 40 km (32 dark specks in 10 000 pixels, as many as the map at
+          // full size gave, against 4 on main; no fewer after 128 frames:
+          // detail finer than a pixel, not too few frames), and a grain on
+          // the heaps seen from cruise. The box takes their mean over 2 by 2
+          // pixels: 6 specks. (From 30 m on, the heaps' grain stayed, and
+          // the flight from cruise differed from the still there by 0.82
+          // levels, against 0.71 on main: over the limit of 0.81.)
+          // (The box's weight on the tent's scale, a quarter a texel: below
+          // MAP_HELD the values read above make up the rest, as the last map
+          // does for the tent. Taken from the box wherever any of it met,
+          // however little, one texel that barely matched decided them, and
+          // they switched where none did.)
+          float wb = 0.25 * wBox;
+          Box = (0.25 * Box + max(MAP_HELD - wb, 0.0) * vec4(A.y, A.w, B.x, B.y)) / max(wb, MAP_HELD);
+          A.yw = Box.xy;
+          B.x = Box.z;
+          B.y = mix(B.y, Box.w, smoothstep(0.015, 0.03, 0.8 * pix * tE));
+          // In motion (uMapSoft) and while fewer than four layers may be
+          // read (after the view jumped), all come by degrees from the last
+          // map round this pixel, read bilinearly. The frames then
+          // held are few, and a sample a pixel from every fourth of them
+          // left the flight over the deck at 1.4 times main's noise (0.37 of
+          // the full-size map's still at 2 to 3.5 pixels, against 0.26); so
+          // read it is at main's (0.26), its detail 0.18 of that still's
+          // (main 0.16, the tent's 0.37; 0.22 with the read's weights
+          // fixed to the pixel, as if each texel's ray went through the
+          // middle of its pixel, but the first frames after the view was
+          // set were 1.18 times as noisy as main's).
+          if (wn > 0.02) {
+            A = mix(A, An / wn, soft);
+            B = mix(B, Bn / wn, soft);
+          }
           tauCM = A.y;
           above = A.z;
           sky = A.w;
-          skyLean = B.x / ws;
-          if (0.8 * pix * tE > 0.01 * (1.0 - even)) tauF = B.y / ws;
-          tauN = B.z / ws;
-          tauNn = B.w / ws;
+          skyLean = B.x;
+          if (0.8 * pix * tE > 0.01 * (1.0 - even)) tauF = B.y;
+          tauN = B.z;
+          tauNn = B.w;
         }
       }
       if (!mapped) {
@@ -7077,12 +7283,12 @@ void main() {
   vec3 o, d;
   float tmax;
   bool ground;
-  viewRay((uStage == 0.0 ? 2.0 : 1.0) * Q_PASS, Q_PASS, uJitter, o, d, tmax, ground);
+  viewRay((uStage == 0.0 ? 2.0 : 1.0) * Q_PASS, Q_PASS, uStage == 0.0 ? uMapJitter + uMapNewShift - 0.5 : uJitter, o, d, tmax, ground);
   float Tc = 1.0, tBar = -1.0, sOne = 0.0, sMany = 0.0, sAmb = 0.0, sLean = 0.0;
   vec4 mapA = vec4(-1.0), mapB = vec4(0.0);
   vec2 top = raySphere(o, d, RG + CT), base = raySphere(o, d, RG + CB);
   float ta = max(uAlt > CT ? top.x : uAlt < CB ? base.y : 0.0, 0.0);
-  float tb = min(ground ? (uAlt < CB ? -1.0 : base.x) : top.y, 600.0);
+  float tb = min(ground ? (uAlt < CB ? -1.0 : base.x) : top.y, uAlt > ORBIT_KM.x ? marchReach(600.0, CT) : 600.0);
   if (uCloud > 0.0 && tb > ta) {
     // (Q_GOLD: the march's jitters over the frames, here and for the
     // light's point (tauStar), step by the golden ratio and the plastic
@@ -7385,8 +7591,8 @@ void main() {
   vec2 top = eyeSphere(o, d, hi), base = eyeSphere(o, d, lo);
   bool down = base.x > 0.0 && base.x < 1e8;
   float ta = uAlt > hi ? (top.x > 0.0 && top.x < 1e8 ? top.x : 1e9) : uAlt < lo ? (ground ? 1e9 : base.y) : 0.0;
-  float tb = min(uAlt >= lo && down ? base.x : top.y, 400.0);
-  if (uMid.x > 0.0 && tb > ta) midClouds(o, d, ta, tb, min(min(top.y, 2.0 * tb), 400.0), ign(gl_FragCoord.xy + 5.588238 * uPass), Tm, sSun, sAmb, tMid, tWide);
+  float reach = marchReach(400.0, hi), tb = min(uAlt >= lo && down ? base.x : top.y, reach);
+  if (uMid.x > 0.0 && tb > ta) midClouds(o, d, ta, tb, min(min(top.y, 2.0 * tb), reach), ign(gl_FragCoord.xy + 5.588238 * uPass), Tm, sSun, sAmb, tMid, tWide);
   // The sun's disc through the layer. The picture's sun is SUN_DIM times
   // dimmer than the real one (SUN_L against ISUN over the disc's solid
   // angle), white on the screen all the same; so through cloud it stays
@@ -7991,7 +8197,16 @@ void main() {
     // it. The exposure and the tone curve then decide what shows. A star by
     // day is lost under the bright sky, not switched off, and the stars and
     // the Milky Way come out by themselves as the twilight fades.
-    float vanRhijn = 1.0 / sqrt(1.0 - 0.90 * (1.0 - d.y * d.y));   // a thin layer seen aslant
+    // The airglow's layer seen aslant: up to ORBIT_KM.x as tuned from below
+    // (the van Rhijn factor of a layer whose 3.2 at the horizon takes in the
+    // air's loss there), then its depth along the ray (airglowDepth): from
+    // above the layer it lies along the limb, and the sky over it is black.
+    // There the part of the layer before the ray's lowest point (glowNear)
+    // lies in front of the air and of the clouds, and keeps all its light:
+    // taken out with the rest, the rays that graze the limb low, through air
+    // of great depth, lost it, a dark line between the line and the planet.
+    float orbit = orbitShare(), glowNear = orbit * airglowDepth(o, d, max(-dot(o, d), 0.0));
+    float vanRhijn = mix(1.0 / sqrt(1.0 - 0.90 * (1.0 - d.y * d.y)), airglowDepth(o, d, 1e9), orbit) - glowNear;
     float free = 1.0 - moonMask;                     // the moon hides what lies behind it
     // Airglow and the Milky Way, relative to the airglow. The zodiacal light
     // (zodiacal), of the sun's colour: its floor and the gegenschein, and its
@@ -8027,7 +8242,7 @@ void main() {
     vec4 wide[3], own[3];
     for (int k = 0; k < 3; k++) {
       vec4 blue = pow(uWL[k], vec4(-3.0));
-      wide[k] = vg * free * tg[k] * (uNight * vanRhijn * blue + S10 * z.y);
+      wide[k] = vg * free * tg[k] * (uNight * vanRhijn * blue + S10 * z.y) + uNight * glowNear * blue;
       own[k] = vg * free * seen.x * tz[k] * (uNight * mw * blue + S10 * z.z * z.w);
     }
     // Under a moon what the eye sees of the stars is set by the light round
@@ -8093,6 +8308,12 @@ void main() {
       L[k] += tk[k] * (sun + moon * moonMask + stars * st[k]) + wide[k] + ext * own[k];
     }
     starL = stars * dot(tk[1] * st[1], vec4(1.0));
+  }
+  // From above the airglow's layer, it lies in front of the planet too
+  // (none from below it: a ray down never meets it there).
+  if (ground && uAlt > AIRGLOW.x) {
+    float glow = uNight * airglowDepth(o, d, tmax);
+    for (int k = 0; k < 3; k++) L[k] += glow * pow(uWL[k], vec4(-3.0));
   }
   // Glare: light of the sun strayed inside the eye or the lens. Its shape is
   // the eye's, the CIE general disability glare function (CIE 146:2002;
@@ -9321,6 +9542,13 @@ const SkySound = (() => {
   const RAD = Math.PI / 180;
   const OBLIQUITY = 23.44 * RAD;     // tilt of the earth's axis
   const LIGHT_SWAP = [-3, -4.5, -6]; // sun's elevation: the clouds' light from the sun to the moon (see celestial)
+  // From ORBIT_KM[0] up to ORBIT_KM[1] km of the eye's height, the page goes
+  // over from the rules it was tuned with at cruise and in the stratosphere
+  // to the geometry of a view from orbit (orbitShare; ORBIT_KM in fs): how
+  // far the clouds' march reaches, the airglow's layer, and the sun's height
+  // at which the clouds' light turns to the moon (farElev).
+  // Up to ORBIT_KM[0] nothing of it changes the picture.
+  const ORBIT_KM = [40, 100];
   const MOON_AIR = [-14, -11];       // stops of the moonlit air below the sunlit: the moon's light in the air fades in (moonAirFor)
   const FOV = 62 * RAD;
   const AIR_LOOK = 1.4;    // from the air: as deep as photographs taken there
@@ -10394,6 +10622,24 @@ const SkySound = (() => {
   // How far the horizon of an eye at height alt (km) lies under the level,
   // in degrees: 0 on the ground, 3.4 at 11 km, 10.1 at 100, 19.8 at 400.
   const horizonDip = alt => Math.acos(RG / (RG + Math.max(alt, 0))) / RAD;
+  // How far the eye's height alt has gone over to the geometry of a view
+  // from orbit (see ORBIT_KM): 0 up to ORBIT_KM[0], 1 from ORBIT_KM[1].
+  const orbitShare = alt => {
+    const f = Math.min(1, Math.max(0, (alt - ORBIT_KM[0]) / (ORBIT_KM[1] - ORBIT_KM[0])));
+    return f * f * (3 - 2 * f);
+  };
+  // A light's height e (degrees) as the clouds' hand-over from the sun to
+  // the moon counts it (LIGHT_SWAP): up to ORBIT_KM[0] the height at the
+  // eye, as tuned; from orbit, over the horizon of the farthest place in
+  // view, the limb towards the light, horizonDip(alt) higher (19.8 degrees
+  // from 400 km). From there the Earth below goes through its dusk across
+  // the view, from under the eye at the eye's own height of the light to the
+  // limb at that one, and the limb is what the light still lights last.
+  // (The exposure's twilight, DUSK, still counts at the eye: counted so, it
+  // darkened a view straight down at sunset by a stop and opened a view of
+  // the limb towards the set sun by 2.7, its band burnt white, both further
+  // from photographs from the station.)
+  const farElev = (e, alt) => e + orbitShare(alt) * horizonDip(alt);
   function celestial() {
     const lat = state.lat * RAD;
     let lon, H, siderealTime, sunRA, sunDec;
@@ -10458,9 +10704,13 @@ const SkySound = (() => {
     // sun lights only the farthest clouds towards it, and the moon's light
     // is weak beside the sky's (a full moon's 0.25 lux against some 10 to
     // 30 lux at -4.5 degrees).
-    const swap = state.elev > LIGHT_SWAP[1];
-    const share = swap ? (state.elev - LIGHT_SWAP[1]) / (LIGHT_SWAP[0] - LIGHT_SWAP[1])
-                       : (LIGHT_SWAP[1] - state.elev) / (LIGHT_SWAP[1] - LIGHT_SWAP[2]);
+    // (By the sun's height over the farthest place in view, farElev: from
+    // orbit the clouds towards the sun are in its light long after it has
+    // set under the eye, and the light turned to the moon with the sun 4.5
+    // degrees down at the eye took the sun off the clouds along the limb.)
+    const far = farElev(state.elev, state.alt), swap = far > LIGHT_SWAP[1];
+    const share = swap ? (far - LIGHT_SWAP[1]) / (LIGHT_SWAP[0] - LIGHT_SWAP[1])
+                       : (LIGHT_SWAP[1] - far) / (LIGHT_SWAP[1] - LIGHT_SWAP[2]);
     const f = Math.min(1, Math.max(0, share));
     state.light = swap ? state.sun : state.moon;
     state.lightShare = f * f * (3 - 2 * f);
@@ -11646,7 +11896,7 @@ const SkySound = (() => {
       // (A last newline: the last line, an #endif, is a directive.)
       let fsrc = document.getElementById(id).textContent.trim() + '\n';
       if (id === 'fs') fsrc = midLines(fsrc, mid);
-      if (id === 'fs') defs = Object.entries({ ...Q.fs, ...(Q.pass > 1 ? { Q_PASS: Q.pass.toFixed(1) } : {}), ...(Q.ciPass > Q.pass ? { Q_CI_PASS: Q.ciPass.toFixed(1) } : {}), ...(Q.ciPass > 1 ? { Q_CI_JITTER: 1 } : {}), ...(Q.frame < 1 ? { Q_FRAME: Q.frame.toFixed(2) } : {}), ...(Q.airLut && fine ? { Q_AIR_LUT: 1, Q_LUT_AZ: Q.airLut[0], Q_LUT_EL: Q.airLut[1], Q_LUT_S: Q.airLut[2], Q_LUT_MRT: LUT_MRT } : {}), ...(mid && rollSize !== ROLLS ? { Q_ROLL_KM: (rollSize * ROLL_TEXEL).toFixed(1) } : {}) }).map(([k, v]) => `#define ${k} ${v}\n`).join('') + (defs || '');
+      if (id === 'fs') defs = Object.entries({ ...Q.fs, ORBIT_KM: `vec2(${ORBIT_KM.map(k => k.toFixed(1))})`, ...(Q.pass > 1 ? { Q_PASS: Q.pass.toFixed(1) } : {}), ...(Q.ciPass > Q.pass ? { Q_CI_PASS: Q.ciPass.toFixed(1) } : {}), ...(Q.ciPass > 1 ? { Q_CI_JITTER: 1 } : {}), ...(Q.frame < 1 ? { Q_FRAME: Q.frame.toFixed(2) } : {}), ...(Q.airLut && fine ? { Q_AIR_LUT: 1, Q_LUT_AZ: Q.airLut[0], Q_LUT_EL: Q.airLut[1], Q_LUT_S: Q.airLut[2], Q_LUT_MRT: LUT_MRT } : {}), ...(mid && rollSize !== ROLLS ? { Q_ROLL_KM: (rollSize * ROLL_TEXEL).toFixed(1) } : {}) }).map(([k, v]) => `#define ${k} ${v}\n`).join('') + (defs || '');
       if (defs) fsrc = fsrc.replace('#version 300 es', '#version 300 es\n' + defs);
       return fsrc;
     };
@@ -13106,28 +13356,55 @@ const SkySound = (() => {
       complete(depth ? 'the frame (and its depth, DEPTH_COMPONENT32F)' : 'a picture');
       return p;
     };
-    // The first stage of the clouds' light, for a frame of w by h pixels: a
-    // texture half as wide and high, of four 32-bit integers a texel, each
-    // two half floats (see uLightMap in fs), on unit 18.
+    // The first stage of the clouds' light, for a frame of w by h pixels:
+    // its last four maps (see uLightMap in fs), the layers of a texture half
+    // as wide and high, of four 32-bit integers a texel, each two half
+    // floats, on unit 18; and for each layer, how it was drawn (`drawn`,
+    // null where it may not be read) and the layer drawn last (`newest`).
     const lightMap = (old, w, h) => {
       const hw = Math.ceil(w / (2 * Q.pass)), hh = Math.ceil(h / (2 * Q.pass));
       if (old && old.w === hw && old.h === hh) return old;
       if (old) {
-        gl.deleteFramebuffer(old.target);
+        old.targets.forEach(t => gl.deleteFramebuffer(t));
         gl.deleteTexture(old.texture);
       }
-      const m = { w: hw, h: hh, target: gl.createFramebuffer(), texture: gl.createTexture() };
+      const m = { w: hw, h: hh, targets: [], texture: gl.createTexture(), drawn: [null, null, null, null], newest: 0 };
       gl.activeTexture(gl.TEXTURE18);
-      gl.bindTexture(gl.TEXTURE_2D, m.texture);
-      gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA32UI, hw, hh);
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
-      gl.bindTexture(gl.TEXTURE_2D, null);
+      gl.bindTexture(gl.TEXTURE_2D_ARRAY, m.texture);
+      gl.texStorage3D(gl.TEXTURE_2D_ARRAY, 1, gl.RGBA32UI, hw, hh, 4);
+      gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+      gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+      gl.bindTexture(gl.TEXTURE_2D_ARRAY, null);
       gl.activeTexture(gl.TEXTURE0);
-      gl.bindFramebuffer(gl.FRAMEBUFFER, m.target);
-      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, m.texture, 0);
+      for (let l = 0; l < 4; l++) {
+        m.targets.push(gl.createFramebuffer());
+        gl.bindFramebuffer(gl.FRAMEBUFFER, m.targets[l]);
+        gl.framebufferTextureLayer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, m.texture, 0, l);
+      }
       complete('the first stage of the clouds\' light (RGBA32UI)');
       return m;
+    };
+    // The uniforms of the four maps (see uMapCam in fs), for the view v.
+    const lightMapUniforms = (m, v) => {
+      const cams = new Float32Array(36), ways = new Float32Array(16), views = new Float32Array(12);
+      // (The pixel of each 2 by 2 whose ray each layer draws: all four in turn: see `layer` in drawFrame.)
+      const shift = l => [(l ^ l >> 1) & 1, l >> 1 & 1];
+      m.drawn.forEach((d, l) => {
+        // (A layer not drawn since the view or the light changed (its w 0):
+        // a camera and a frame that the shader can work with all the same.
+        // With zeros there it divided 0 by 0, and only Direct3D's
+        // max(NaN, 0) is sure to give 0.)
+        if (!d) {
+          cams.set([1, 0, 0, 0, 1, 0, 0, 0, 1], 9 * l);
+          views.set([1, 1, 1], 3 * l);
+          return;
+        }
+        cams.set(d.cam, 9 * l);
+        ways.set([wrapped(state.drift[0] - d.drift[0]), v.alt - d.alt, wrapped(state.drift[1] - d.drift[1]), 1], 4 * l);
+        views.set([d.w, d.h, d.tan], 3 * l);
+      });
+      return [['uniform1i', 'uMapNew', m.newest], ['uniform2fv', 'uMapNewShift', shift(m.newest)], ['uniformMatrix3fv', 'uMapCam', false, cams],
+        ['uniform4fv', 'uMapWay', ways], ['uniform3fv', 'uMapView', views], ['uniform2fv', 'uMapShift', [0, 1, 2, 3].flatMap(shift)]];
     };
     let light = null;
     // The new frame, and two pictures that take turns: the one so far is
@@ -13157,7 +13434,7 @@ const SkySound = (() => {
     const CLIMB_STEP = 0.05;
     let altSeen = 0, climbedPast = 0;
     // Frames drawn since anything moved or changed, and since the light changed.
-    let calm = 0, relit = RELIGHT + 1, lastStir = -1e9, still = 0;
+    let calm = 0, relit = RELIGHT + 1, lastStir = -1e9, still = 0, mapSoft = 0;
     // The exposure moves towards the meter's target (adapting) in the page's
     // time (then, ms), and the white balance (tinting); restart: the next
     // frame begins the picture again.
@@ -13263,6 +13540,8 @@ const SkySound = (() => {
       // A sharper picture than the past one, at rest: the past counts as one frame.
       const grown = !reset && !moved && cur.w > past.w;
       still = reset || moved ? 0 : still + 1;
+      // (The first stage's soft read in motion: see uMapSoft in fs.)
+      mapSoft = reset ? 0 : moved ? Math.min(1, mapSoft + 0.5) : Math.max(0, mapSoft - 0.125);
       if (reset) {
         calm = 0;
         relit = RELIGHT + 1;
@@ -13288,7 +13567,16 @@ const SkySound = (() => {
       // where its samples lie.
       const k = drawn++ % 1024 + 1;
       const jitter = [halton(k, 2) - 0.5, halton(k, 3) - 0.5];
+      // The layer that the first stage of the clouds' light draws (see
+      // uLightMap in fs): its rays go through one pixel of each 2 by 2, all
+      // four in turn, one a frame. They cross their pixels at a jitter of
+      // the layer's own, by its own count (k >> 2), so that over its frames
+      // they cover them evenly: halton(k, 2)'s first two digits are k's two
+      // lowest bits, and with the frame's jitter each layer's rays fell in
+      // one quarter of their pixels across.
+      const layer = k % 4, own = (k >> 2) + 1;
       const each = [['uniform2f', 'uJitter', ...jitter], ['uniform1f', 'uPass', pass],
+        ['uniform2f', 'uMapJitter', halton(own, 2) - 0.5, halton(own, 3) - 0.5], ['uniform1f', 'uMapSoft', mapSoft],
         ...(Q.ciPass > 1 ? [['uniform2f', 'uPassJitter', halton(k, 5) - 0.5, halton(k, 7) - 0.5]] : []),
         // (The middle clouds' record, once they are built, an amount of 0 too: the scene of a page that began with
         // them reads it. uSteps: the scene's own program has it set below.)
@@ -13425,15 +13713,22 @@ const SkySound = (() => {
       for (let r = 0; r < benchRepeat; r++) {
         if (v.cloud > 0 && !benchSkip.light && !(benchSkip.lightOdd && drawn % 2)) {
           light = lightMap(light, full[0], full[1]);
-          gl.bindFramebuffer(gl.FRAMEBUFFER, light.target);
-          bind(18, null);
+          // (The maps drawn before the view jumped or the light changed are
+          // not read.)
+          if (reset || lit) light.drawn.fill(null);
+          light.newest = layer;
+          light.drawn[layer] = { cam, drift: [state.drift[0], state.drift[1]], alt: v.alt, w, h, tan: Math.tan(v.fov / 2) };
+          gl.bindFramebuffer(gl.FRAMEBUFFER, light.targets[layer]);
+          gl.activeTexture(gl.TEXTURE18);
+          gl.bindTexture(gl.TEXTURE_2D_ARRAY, null);
           gl.activeTexture(gl.TEXTURE0);
-          draw(v, cam, w, h, frame, 0, Math.ceil(w / (2 * Q.pass)), Math.ceil(h / (2 * Q.pass)));
-          bind(18, light.texture);
+          draw(v, cam, w, h, [...frame, ...lightMapUniforms(light, v)], 0, Math.ceil(w / (2 * Q.pass)), Math.ceil(h / (2 * Q.pass)));
+          gl.activeTexture(gl.TEXTURE18);
+          gl.bindTexture(gl.TEXTURE_2D_ARRAY, light.texture);
           gl.activeTexture(gl.TEXTURE0);
         }
         gl.bindFramebuffer(gl.FRAMEBUFFER, shot.target);
-        draw(v, cam, w, h, frame, 1);
+        draw(v, cam, w, h, light ? [...frame, ...lightMapUniforms(light, v)] : frame, 1);
       }
 
       lap('frame');
