@@ -153,7 +153,8 @@ const PROGRAMS = `<!doctype html><meta charset="utf-8"><canvas width="4" height=
     gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
     return Math.round(performance.now() - t);
   };
-  const SAMPLERS = [gl.SAMPLER_2D, gl.SAMPLER_3D, gl.SAMPLER_2D_ARRAY, gl.SAMPLER_CUBE, gl.INT_SAMPLER_2D, gl.UNSIGNED_INT_SAMPLER_2D, gl.INT_SAMPLER_3D, gl.UNSIGNED_INT_SAMPLER_3D];
+  const SAMPLERS = [gl.SAMPLER_2D, gl.SAMPLER_3D, gl.SAMPLER_2D_ARRAY, gl.SAMPLER_CUBE, gl.INT_SAMPLER_2D, gl.UNSIGNED_INT_SAMPLER_2D, gl.INT_SAMPLER_3D, gl.UNSIGNED_INT_SAMPLER_3D,
+    gl.INT_SAMPLER_2D_ARRAY, gl.UNSIGNED_INT_SAMPLER_2D_ARRAY];
   const FORMATS = { vec4: gl.RGBA8, uvec4: gl.RGBA32UI, ivec4: gl.RGBA32I };
   for (const { name, source, outputs } of programs) {
     const t0 = performance.now(), prog = gl.createProgram();
