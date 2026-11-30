@@ -1559,10 +1559,10 @@ the joins between its kinds drew flat-topped blocks, walls and rims.)
   patches of the noise read at 32 km (`m.r`): here large cells, there
   small. The dip is `(1 - dome)^1.5` (broad crowns, narrow creases);
   from afar, where the domes are a few pixels wide (the read's level
-  from -1 to 0.5), the top sinks by its mean instead (`CF_DOME_MEAN`,
+  from -1.75 to -0.25), the top sinks by its mean instead (`CF_DOME_MEAN`,
   from a Monte Carlo of the balls): their creases were fields of equal
-  dark specks from 40 km. Only in a sheet (`1 - form`), not in the record's
-  smooth. (As the balls themselves, half-spheres on a floor, the largest
+  dark specks from 40 km and from cruise height. Only in a sheet
+  (`1 - form`), not in the record's smooth. (As the balls themselves, half-spheres on a floor, the largest
   read as a flat pancake a km wide from 3 km, and the floor between
   them as broad soft hollows. A power over 1.5 on a narrower dome made
   mesas: flat tops with cliffs. A second read drawn out along the wind,
