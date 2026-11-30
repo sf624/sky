@@ -2885,19 +2885,19 @@ vec2 headsKm2(vec4 h, vec4 km, inout float gate) {
 // hash is all a place needs (no seam at the edges). x: the place on the map, leaned; c, r: the site's middle and radius.
 const vec2 FS_CELL = vec2(5.12, 2.56);
 const float FS_GAP = 0.35;          // the clear air a site's lobes keep from its cell's edges and from the large site, km
-const vec2 FS_LARGE = vec2(1.4, 4.0), FS_SMALL = vec2(0.3, 1.2); // the diameters of the large and the small sites, km
+const vec2 FS_LARGE = vec2(1.2, 3.2), FS_SMALL = vec2(0.3, 1.2); // the diameters of the large and the small sites, km
 const float FS_TALL = 0.8;          // a site's dome is no higher than this of its radius
-const vec2 FS_LOBE = vec2(1.2, 1.2); // the dome the discs stand within, of the site's radius and height
+const float FS_LOBE = 1.2;          // the dome the discs stand within, of the site's radius and height
 vec3 fewSite(vec2 cell, float C, uint salt, float p, vec2 dr) {
   float n = WEATHER_KM / C;
   vec2 cw = cell - n * floor(cell / n);
   uint h = ihash(uint(cw.x) + 1024u * uint(cw.y) + salt);
   vec4 r = vec4(h & 255u, (h >> 8u) & 255u, (h >> 16u) & 255u, h >> 24u) / 255.0;
-  vec2 j = 0.5 * (r.xy - 0.5), c = (cell + 0.5 + j) * C;
+  vec2 j = 0.7 * (r.xy - 0.5), c = (cell + 0.5 + j) * C;
   // (The diameter drawn from D^-1.7 between dr.x and dr.y; present as p passes the hash, growing from nothing.)
   float a = pow(dr.x, -0.7), b = pow(dr.y, -0.7);
   float rad = 0.5 * pow(a - r.z * (a - b), -1.0 / 0.7) * smoothstep(r.w, r.w + 0.25, p);
-  rad = min(rad, ((0.5 - max(abs(j.x), abs(j.y))) * C - FS_GAP) / FS_LOBE.x);
+  rad = min(rad, ((0.5 - max(abs(j.x), abs(j.y))) * C - FS_GAP) / FS_LOBE);
   return vec3(c, rad);
 }
 // When a place goes over from the sites to main's heaps, as the slider passes 0.3 to 0.5 (t, 0 to 1): at a time of
@@ -2917,12 +2917,13 @@ float fewSwap(vec2 x, float t) {
 }
 // A site's dome, as a disc's (see cloudShape): half an ellipsoid of radius r and height hs, how far inside it the place
 // is (km, to first order) and its height there. d: the distance from the site's middle; ob: the height over the base.
-vec2 fewDome(float d, float r, float hs, float ob) {
+// And (z) the same of the dome FS_LOBE times as large, which holds the discs: (k - E) E over the same length, k the
+// factor.
+vec3 fewDome(float d, float r, float hs, float ob) {
   // (No site, or one too small to matter: as far as its middle. Smaller, the ellipsoid's measure overflowed.)
-  if (r <= 0.01) return vec2(-sqrt(d * d + ob * ob), 0.0);
-  float U = d / r, W = max(ob, 0.0) / hs, E = sqrt(U * U + W * W);
-  float km = E < 1e-3 ? hs : (1.0 - E) * E / max(sqrt(U * U / (r * r) + W * W / (hs * hs)), 1e-4);
-  return vec2(km, hs * sqrt(max(1.0 - U * U, 0.0)));
+  if (r <= 0.01) return vec3(-sqrt(d * d + ob * ob), 0.0, -sqrt(d * d + ob * ob));
+  float U = d / r, W = max(ob, 0.0) / hs, E = sqrt(U * U + W * W), G = E / max(sqrt(U * U / (r * r) + W * W / (hs * hs)), 1e-4);
+  return E < 1e-3 ? vec3(hs, hs, FS_LOBE * hs) : vec3((1.0 - E) * G, hs * sqrt(max(1.0 - U * U, 0.0)), (FS_LOBE - E) * G);
 }
 float cloudShape(vec3 p, float lod, bool fine, out float y, out vec4 q, out float body, out float lump, out float base) {
 #ifdef TOPS_MAP
@@ -3164,11 +3165,12 @@ float cloudShape(vec3 p, float lod, bool fine, out float y, out vec4 q, out floa
     vec3 sb = vec3(0.0, 0.0, -1.0), ss = sb;
     float hb = 1.0, hs = 1.0, db = 9.0, ds = 9.0;
     if (few > 0.0) {
-      float pr = (0.55 + 1.3 * uCloud) * mix(1.4, max(1.0 - 2.2 * uCloud, 0.0), a.lane), sz = 1.0 + 1.2 * uCloud;
+      float pr = min((0.55 + 1.3 * uCloud) * mix(1.5 + 0.5 * a.core, 0.35 * max(1.0 - 2.2 * uCloud, 0.0), a.lane) * clamp(1.0 + 2.5 * a.gather, 0.3, 1.7), 0.85);
+      float sz = 1.0 + 1.2 * uCloud;
       vec2 cs = floor(xs / FS_CELL.y);
       sb = fewSite(floor(0.5 * cs), FS_CELL.x, 0x5bd1e995u, pr - 0.1, sz * FS_LARGE);
       ss = fewSite(cs, FS_CELL.y, 0x27d4eb2fu, pr, sz * FS_SMALL);
-      ss.z = min(ss.z, (length(ss.xy - sb.xy) - FS_GAP) / FS_LOBE.x - max(sb.z, 0.0));
+      ss.z = min(ss.z, (length(ss.xy - sb.xy) - FS_GAP) / FS_LOBE - max(sb.z, 0.0));
       float g = 1.0 - smoothstep(0.4, 1.0, swap);
       sb.z *= g;
       ss.z *= g;
@@ -3195,7 +3197,7 @@ float cloudShape(vec3 p, float lod, bool fine, out float y, out vec4 q, out floa
     // (With few heaps: the discs only within their reach of the sites, and the sites' domes.)
     // (Over the change to main's heaps, from 0.3 on, as high as the higher of the two.)
     if (few > 0.0) {
-      if (few >= 1.0 && min(db - FS_LOBE.x * max(sb.z, 0.0), ds - FS_LOBE.x * max(ss.z, 0.0)) > 3.0 * towerFoot + CF_OUT + 0.1) tall = 0.0;
+      if (few >= 1.0 && min(db - FS_LOBE * max(sb.z, 0.0), ds - FS_LOBE * max(ss.z, 0.0)) > 3.0 * towerFoot + CF_OUT + 0.1) tall = 0.0;
       if (sb.z > 0.0) tall = max(tall, hb * sqrt(max(1.0 - pow(max(db - CF_OUT, 0.0) / sb.z, 2.0), 0.0)));
       if (ss.z > 0.0) tall = max(tall, hs * sqrt(max(1.0 - pow(max(ds - CF_OUT, 0.0) / ss.z, 2.0), 0.0)));
     }
@@ -3206,12 +3208,11 @@ float cloudShape(vec3 p, float lod, bool fine, out float y, out vec4 q, out floa
     vec2 near = km.x >= km.y && km.x >= km.z ? vec2(km.x, top.x) : km.y >= km.z ? vec2(km.y, top.y) : vec2(km.z, top.z);
     // (The sites' domes, where there are few heaps.)
     if (few > 0.0) {
-      vec2 kb = fewDome(db, sb.z, hb, overBase), ks = fewDome(ds, ss.z, hs, overBase);
+      vec3 kb = fewDome(db, sb.z, hb, overBase), ks = fewDome(ds, ss.z, hs, overBase);
       // (Round a tower's foot the discs stand free, out to 3 km.)
-      float lobe = max(fewDome(db, FS_LOBE.x * sb.z, FS_LOBE.y * hb, overBase).x, fewDome(ds, FS_LOBE.x * ss.z, FS_LOBE.y * hs, overBase).x) + 3.0 * towerFoot;
-      vec2 nf = vec2(min(near.x, lobe), near.y);
-      if (kb.x > nf.x) nf = kb;
-      if (ks.x > nf.x) nf = ks;
+      vec2 nf = vec2(min(near.x, max(kb.z, ks.z) + 3.0 * towerFoot), near.y);
+      if (kb.x > nf.x) nf = kb.xy;
+      if (ks.x > nf.x) nf = ks.xy;
       // (Over the change, main's heaps rise out of the place's field, by as much as any can be high, and then the
       // sites shrink (above): the cover rises. Mixed, both thinned into grey ghosts first; with the sites sunk as fast
       // as main's rose, the cover fell by 0.02 between 0.3 and 0.45; sunk, a site's heap was a thin lens.)

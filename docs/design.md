@@ -1654,17 +1654,23 @@ seen from far above.)
   - *Sites* (`fewSite`): one large site at most in each cell of
     `FS_CELL` = 5.12 km, and one small one in each of the four cells of
     2.56 km inside it. The cell's hash gives the site's middle (anywhere in
-    the middle half of the cell), its size and when it is present. The
+    the middle 70 % of the cell), its size and when it is present. The
     diameters follow a power law, many small and few large: the number of
     clouds of diameter D goes as D^-1.7 up to a break (Neggers, Jonker and
     Siebesma 2003, from simulations, close to what is measured). Large
-    sites are 1.4 to 4 km across, small ones 0.3 to 1.2 km, both times `1 +
-    1.2 uCloud`. A site keeps `FS_GAP` = 0.35 km from its cell's edges, and
-    a small one as much from the large one of its cell: so one cell's hash
-    is all a place needs, and no edge cuts a heap. A site is present as the
-    slider passes its hash, growing from nothing: more of them as the
-    slider rises, and fewer in the lanes between the clusters (from 0.1 on
-    fewer and fewer there; at 0.45 none).
+    sites are 1.2 to 3.2 km across, small ones 0.3 to 1.2 km, both times `1
+    + 1.2 uCloud`. A site keeps `FS_GAP` = 0.35 km from its cell's edges,
+    and a small one as much from the large one of its cell: so one cell's
+    hash is all a place needs, and no edge cuts a heap (a site near its
+    cell's edge is a small one).
+  - *Where*: a site is present as the slider passes its hash (`pr`),
+    growing from nothing: more of them as the slider rises, most in the
+    clusters (`lane`, `core`, above) and where the map's amount at 1 km is
+    high (`gather`), few in the lanes (a third of the clusters' share at
+    0.05, none at 0.45). At most 0.85 of the cells hold one: with every cell
+    full, the sites stood in a lattice. (Spread alike over the sea, they
+    were an even sprinkle from 40 km, the flaw of
+    `heaps-clustered-40km-few`.)
   - *A dome on each site* (`fewDome`), as on a disc: half an ellipsoid of
     the site's radius, as high as `0.15 + 0.45 r` (r in km) of the layer's
     depth, at most 0.9 of it and `FS_TALL` = 0.8 of the radius. (Higher,
