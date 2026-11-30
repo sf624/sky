@@ -2015,7 +2015,8 @@ uniform vec2 uMapShift[4];
 uniform vec2 uMapNewShift;
 // Where in their pixels the rays of the layer drawn cross them (-0.5 to 0.5).
 uniform vec2 uMapJitter;
-// 1 in motion, falling to 0 over the first 8 frames at rest (see clouds).
+// The share of the soft read in motion (see clouds): it rises by 0.5 a
+// frame while the view moves, to 1, and falls by 0.125 a frame at rest.
 uniform float uMapSoft;
 // The bits of v as a half float, rounded towards zero, as the GPU rounds
 // into a target of half floats (the first stage's two targets of round 20;
@@ -4588,8 +4589,11 @@ void clouds(vec3 o, vec3 d, float ta, float tb, float jitter,
           // held are few, and a sample a pixel from every fourth of them
           // left the flight over the deck at 1.4 times main's noise (0.37 of
           // the full-size map's still at 2 to 3.5 pixels, against 0.26); so
-          // read it is at main's (0.26), its detail 0.23 of that still's
-          // (main 0.17, the tent's 0.37).
+          // read it is at main's (0.26), its detail 0.18 of that still's
+          // (main 0.16, the tent's 0.37; 0.22 with the read's weights
+          // fixed to the pixel, as if each texel's ray went through the
+          // middle of its pixel, but the first frames after the view was
+          // set were 1.18 times as noisy as main's).
           if (wn > 0.02) {
             A = mix(A, An / wn, soft);
             B = mix(B, Bn / wn, soft);
