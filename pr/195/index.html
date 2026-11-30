@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <!-- The Pages workflow replaces "dev" with the commit (and the pull request) it publishes: shown by ?debug=1. -->
-<meta name="build" content="d1950af PR #195">
+<meta name="build" content="390e31f PR #195">
 <title>Sky — レイリー散乱の空</title>
 <style>
   :root {
@@ -3218,7 +3218,7 @@ float cloudShape(vec3 p, float lod, bool fine, out float y, out vec4 q, out floa
       // (A cell's sites are in a group or not by the group's field at the middle of its large cell: whole.)
       vec2 cs = floor(xs / FS_CELL.y), cb = floor(0.5 * cs), co = floor((xs - 0.5 * FS_CELL.x) / FS_CELL.x);
       // (Under 0.05 the groups empty as main's clouds go: with the cirrus alone, no heap over the eye.)
-      vec2 gr = smoothstep(vec2(tg), vec2(tg + FS_RIM), vec2(fewGroup((cb + 0.5) * FS_CELL.x), fewGroup((co + 1.0) * FS_CELL.x))) * smoothstep(0.02, 0.05, uCloud);
+      vec2 gr = smoothstep(vec2(tg), vec2(tg + FS_RIM), vec2(fewGroup((cb + 0.5) * FS_CELL.x), fewGroup((co + 1.0) * FS_CELL.x))) * smoothstep(0.03, 0.05, uCloud);
       sb = fewSite(cb, FS_CELL.x, vec2(0.0), 0x5bd1e995u, FS_IN - 0.1, gr.x, FS_LARGE, vec2(0.0));
       so = fewSite(co, FS_CELL.x, vec2(0.5 * FS_CELL.x), 0x9e3779b1u, FS_IN - 0.1, gr.y, FS_MID, vec2(0.0));
       ss = fewSite(cs, FS_CELL.y, vec2(0.0), 0x27d4eb2fu, FS_IN, gr.x, FS_SMALL, FS_LEAN * (2.0 * (cs - 2.0 * floor(0.5 * cs)) - 1.0));

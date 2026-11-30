@@ -1708,7 +1708,7 @@ seen from far above.)
     shrink to nothing; the field is the `max` of the two. At 0.5 and over,
     the sites are not read. Over the change the groups' mark falls by up
     to 0.04 more, as their sites shrink. Under 0.05 the groups empty as
-    main's clouds go (none by 0.02): with the cirrus alone, no heap stands
+    main's clouds go (none by 0.03): with the cirrus alone, no heap stands
     over the eye. The cover from 30 km straight down, over 49 places that
     tile the map (the left 55 % of each still, away from the glitter),
     follows main's within 0.003 and rises all the way: 0.027, 0.030, 0.034,
