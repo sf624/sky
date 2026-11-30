@@ -79,9 +79,11 @@ today: there is no stratus (`low.smooth`) in it, and no `low.*` field.
 - **Lengths** are in km, in the shaders and in the JS.
 - **Axes**: x west, y up, z south. The centre of the planet is the origin.
   The eye is at `(0, RG + uAlt, 0)`, with `RG` = 6360 km (the ground) and
-  `RT` = 6460 km (the top of the air). `uAlt` runs from 0.3 to 40 km (see
-  [The altitude](#from-the-address-bar-to-the-first-frame)): the eye is
-  always inside the air, and every ray starts at the eye.
+  `RT` = 6460 km (the top of the air). `uAlt` runs from 0.3 to 400 km (see
+  [The altitude](#from-the-address-bar-to-the-first-frame)): above 100 km
+  the eye is outside the air, and the air along a view ray starts where the
+  ray enters it (`tAir`, see [The air](#the-air)); everything else starts
+  at the eye.
 - **Directions**: `yaw` 0 looks south, 90 degrees west, -90 degrees east;
   a larger `yaw` turns the view to the right (clockwise seen from above),
   and a drag to the right lowers it. `pitch` is positive upwards.
@@ -249,8 +251,8 @@ which asks for one `requestAnimationFrame(frame)`.
 - if something changed: starts to rebuild `msData` and `upData` when the
   haze has changed (`buildHaze`). While the haze slider moves it waits,
   and starts `HAZE_WAIT` = 250 ms after the last move (on the first frame
-  at once). The job takes 0.1 to 0.4 s of script (0.26 s for its first
-  gathering and 0.10 s for its second on Direct3D 11): `slices` runs it in
+  at once). The job takes some 1.05 to 1.25 s of script in node (see
+  [Multiple scattering](#the-air)): `slices` runs it in
   slices of about 8 ms, one a task, between the frames, which draw the old
   table meanwhile. Built in one go, in one frame, it held the picture for
   0.32 to 0.47 s on Direct3D 11. Its last slice writes both tables; then
@@ -302,24 +304,29 @@ clock (taken as local solar time), the moon's age as moving the date does,
 the rate to real time, and plays. On the UTC clock it sets the date, the
 time and the year in UTC, and the moon is the moon of now.
 
-**The altitude.** `state.alt` runs from `ALT_MIN` = 0.3 to `ALT_MAX` = 40
-km. Its slider (`#alt`) has a row of its own under the time's, as long
-as the panel, and is not in km: up to `ALT_LINEAR` = 13 km it is even in
-km, 635 steps of `ALT_STEP` = 20 m, then even in log(h) over
-`ALT_LOG_STEPS` = 400 steps, 37 m a step at 13 km and 112 m at 40 km.
+**The altitude.** `state.alt` runs from `ALT_MIN` = 0.3 to `ALT_MAX` = 400
+km, the height of the International Space Station. Its slider (`#alt`) has
+a row of its own under the time's, as long as the panel, and is not in km:
+up to `ALT_LINEAR` = 13 km it is even in km, 635 steps of `ALT_STEP` = 20
+m, then even in log(h) over `ALT_LOG_STEPS` = 600 steps, 0.57 % of the
+height a step: 74 m at 13 km, 230 m at 40 km, 2.3 km at 400 km.
 `altPlace` and `altAt` turn a height into the slider's place and back;
 every height in steps of 0.1 km up to 13 km has a place of its own. The
-heights of `ALT_TICKS` (1, 5, 11, 20 and 40 km) are written under the
-track (`.ticks`). On the desktop's panel (a track of 778 px) a pixel is
-27 m up to 13 km, 75 m at 20 km and 150 m at 40 km; on a phone 411 px
-wide (329 px), 63, 177 and 354 m. Before, the slider shared a row with
-three others and was even from 0.3 to 13 km in steps of 0.1 km: 77 m a
-pixel on the desktop, 86 m on the phone, 100 m a step. The value beside it
+heights of `ALT_TICKS` (1, 5, 11, 20, 40, 100 and 400 km) are written
+under the track (`.ticks`). On the desktop's panel (a track of 778 px) a
+pixel is 32 m up to 13 km, 180 m at 20 km, 360 m at 40 km and 3.6 km at
+400 km; on a phone 411 px wide (329 px), 75 m, 430 m, 860 m and 8.6 km.
+While the range ended at 40 km (400 log steps), a pixel was 27 m up to 13
+km on the desktop and 63 m on the phone. Before that, the slider shared a
+row with three others and was even from 0.3 to 13 km in steps of 0.1 km:
+77 m a pixel on the desktop, 86 m on the phone, 100 m a step. The value beside it
 (`#altOut`) is a text field: it shows the height as the other values do
-(in m below 20 km, to 10 m; in km above, to 0.1 km) and reads a number
-typed into it (`altTyped`): in km below 300, in metres from 300 on (the
-heights in km end below 300, those in metres start there), or as `m` or
-`km` after it says. The state keeps the height itself, not the slider's
+(in m below 20 km, to 10 m; in km above, to 0.1 km, and from 100 km in
+whole km) and reads a number typed into it (`altTyped`): in km below 300,
+in metres from 300 on, or as `m` or `km` after it says. (The rule is older
+than the range above 40 km, and is kept, so that a number typed means what
+it meant: "400" is 400 m. Heights from 300 to 400 km are typed with their
+unit, "400 km", as the field shows them.) The state keeps the height itself, not the slider's
 place: `?alt=11` draws at 11 km exactly, as before; a height set by the
 slider is rounded to 10 m.
 
@@ -366,7 +373,7 @@ before the renderer). A simple model, not a simulator:
   `v cos(climb)`; the altitude changes at `v sin(climb)`, through
   `climbTo` (the sound) and `setAltitude` (the state, the slider, the field,
   the limits `ALT_MIN` and `ALT_MAX`; the one path of every altitude),
-  within 0.3 to 40 km. At the top or the bottom of the range the
+  within 0.3 to 400 km. At the top or the bottom of the range the
   climb eases back to 0 at `PITCH_RATE`.
 - **The controls** give rates from -1 to 1: the keys (by `code`, so WASD
   sits in the same place on every layout; not while the focus is in a
@@ -536,10 +543,19 @@ the overlays; it takes no pointer, so a drag on it turns the eye.
   (`MOON_AIR`), a twentieth of a step of the screen or less. By day that
   saves a second light in every march (4.8 ms of 22 at 2560 x 1440); with
   a full moon it comes in fully with the sun 5 degrees down.
-- A light below the horizon still lights the air above until it is some
-  18 degrees down. `state.sunOn` (`uSunI`) fades from 1 to 0 as the sun goes
-  from 18 to 21 degrees down (a smoothstep, `lit`), so that no step shows
-  when it stops mattering; the moon's light fades the same way.
+- A light below the horizon still lights the air in view until it is some
+  18 degrees under the eye's horizon. `state.sunOn` (`uSunI`) fades from 1
+  to 0 as the sun goes from 18 to 21 degrees under that horizon (a
+  smoothstep, `lit`, of the sun's height plus the dip of the horizon,
+  `horizonDip(alt)`), so that no step shows when it stops mattering; the
+  moon's light fades the same way. On the ground the dip is 0 (the rule
+  is the sun's height alone); it is 3.4 degrees at 11 km and 19.8 at
+  400 km. Everything in view, the ground and the air up to its top beyond
+  the limb, lies up to that dip further round the planet towards the
+  light, where the light stands as much higher: the ground's rule holds
+  for the farthest air in view from every height. From 400 km with the
+  sun 21 degrees down at the eye, the limb towards it is in daylight. The
+  fade only saves work (the shader skips a light whose `uSunI` is 0).
 - One light for the clouds and the sea (`uLight`, `uLightI`): the sun,
   then the moon. It never steps: the sun's share (`state.lightShare`,
   `uLightShare`) fades from 1 to 0 as the sun goes from 3 to 4.5 degrees
@@ -686,6 +702,27 @@ the moon, `addLight`:
   species scatters it by its own phase function: the air by the light's
   shape, the aerosol by its table of views (both below).
 
+**From above the air.** Above 100 km the eye is outside the air. Each
+view ray enters it at `tAir` (`airIn`: the near crossing of the top's
+sphere, from the heights, as `eyeSphere` finds it without rounding), and
+the march runs from there to its end: `NV` samples from `tAir`, not from
+the eye. From an eye inside the air `tAir` is 0, so the same formula holds
+below and above the top, with no switch on the height: as the eye comes
+down to 100 km the entry comes to the eye, and below it every number is
+the one it was before. A ray that misses the air (from above, the sky over
+the limb) has none to march, and space is black behind it. The same holds
+for the depths: the sun's light at the eye (its disc and glare) is dimmed
+by the depth from where its ray enters the air (`depthToTop` from there),
+none for a ray that misses it, and so are `sunDepth` and `litBy` in the
+JS. (`depthToTop` itself is read only inside the air: the samples of the
+march and the clouds.) The
+air's table counts its slices from `tAir` too (see below). Before, the
+range ended at 40 km and a ray always started inside the air; above 100
+km, marched from the eye, the samples spent between the eye and the air
+were lost (from 400 km 300 to 1160 km of empty space), and the table's
+slices, counted from the eye, mostly fell there, and ended before the
+ground at the horizon (2290 km away from 400 km).
+
 The clouds and the cirrus enter the march as two layers (see
 [Low clouds](#low-clouds) and [Cirrus](#cirrus)). At each layer the march
 ends a sample exactly there (`tLayer`), adds the layer's light (`C` or
@@ -756,53 +793,96 @@ clouds, or without a light, nothing is sampled.
   `buildMultiScatter`).
   Change both.
 
-**Multiple scattering** (`buildMultiScatter`, after Hillaire, 2020): for
-each altitude (`NH` = 12 rows, squared spacing) and cosine of the sun's
-zenith angle (`NMU` = 40 columns from `MS_MU_MIN` = -0.35), the mean light
-that reaches a point, to be times the scattering coefficient there:
+**Multiple scattering** (`buildMultiScatter`): for each altitude (`NH` =
+16 rows, squared spacing) and cosine of the sun's zenith angle (`NMU` = 40
+columns from `MS_MU_MIN` = -0.35), the mean light that reaches a point, to
+be times the scattering coefficient there. It is made order by order:
 
 - The light scattered once is gathered over the sphere, with the phase
-  functions of the air and the aerosol (each layer's) for the sun's light scattered
-  towards the point, and with sunlight bounced off the ground (`ALBEDO` =
-  0.07). In twilight that light comes from the lit air towards the sun,
-  scattered forwards; gathered as if isotropic, the table held 0.65 to
-  0.75 of the reference's (below) in the planet's shadow, now 0.85 to 0.95:
-  16 bands of height, narrower near the horizon (edges at `x |x|` for
-  even `x`), each counted by its share of the sphere, times 8 directions
-  over half the sphere, mirrored (4 until issue #40: what the aerosol
-  scatters towards the sun's side, below, came out 0.65 to 0.85 of the
-  reference's); 14 steps each. In twilight that light
-  comes from the lit air low on the horizon: 8 even bands, the nearest
-  3.6 degrees off it, missed most of it, and the sky of nautical twilight
-  came out 3 to 5 times too dark.
-- The higher orders follow as a geometric series (Hillaire).
-- Then, while the sun stands lower than 17 degrees (blended in down to
-  9), one more gathering of that field itself, an order computed rather
-  than guessed. The series keeps the colour of the light scattered twice;
-  in deep twilight that is the red glow on the horizon, and the air came
-  out orange where the sky above is blue. One more order is enough: a
-  second changes the table by less than 1 %. This gathering takes every
-  other azimuth (its light is spread wider), and since issue #40:
-  - the light scattered once is scattered on towards the point by each
-    species' phase function, not evenly: the aerosol's share from its
-    table of views and the air's from the shape (both below, here of the
-    light scattered once: `readShape`); the rest (the series' part) evenly
-    as before. In twilight the light scattered once runs level, from the
-    glow into the shadow, and the aerosol sends it on the same way: spread
-    evenly, the table's light of the second order and beyond was 0.57 to
-    0.70 of the reference's at sea level with the sun 4 degrees down;
-  - and the sky's light off the ground (the light from above there, `ALBEDO`
-    of it), where a direction meets the ground: the first gathering has
-    the sun's alone.
+  functions of the air and the aerosol (each layer's) for the sun's light
+  scattered towards the point, and with sunlight bounced off the ground
+  (`ALBEDO` = 0.07). 16 bands of height, narrower near the horizon (edges
+  at `x |x|` for even `x`), each counted by its share of the sphere, times
+  8 directions over half the sphere, mirrored; 14 steps each. In twilight
+  that light comes from the lit air low on the horizon: 8 even bands, the
+  nearest 3.6 degrees off it, missed most of it, and the sky of nautical
+  twilight came out 3 to 5 times too dark. The phase functions are the
+  means over each direction's cell (`cellPhases`: 48 x 48 points where
+  the cell's middle is within 59 degrees of the sun, 4 x 4 elsewhere), not their values at its
+  middle: the aerosol's sharp lobe, a few degrees wide, fell between the
+  directions or on one, and the light scattered once near the sea came out
+  0.93 to 0.96 of the reference's by day.
+- That light is gathered again, the second order, and that again, the
+  third. Each order is scattered on towards the point by each species'
+  phase function, from its own spread: the aerosol's share from the
+  order's own table of views and the air's from its shape (both below);
+  and the ground gives back each order's light from above (the light from
+  above there, `ALBEDO` of it). These two gatherings take every other
+  azimuth (their light is spread wider).
+- The orders after the third follow as a geometric series. Its ratio is,
+  at each height and wavelength, the third order's over the second's under
+  a high sun (the sun's cosine 0.5 to 1, `ratio`). Far along the orders the
+  ratio depends less on the source: in the reference the fourth order
+  over the third near the sea is 0.41 to 0.43 in the blue with the sun
+  from 30 degrees up to the horizon and 0.42 to 0.44 at 2 down, as the
+  third over the second is under a high sun, while the third over the
+  second near the sea with the sun on the horizon is 0.46 to 0.48. (At 4
+  and 6 down the reference gives 0.38 to 0.58, with more noise; the
+  table's mean light there is 0.99 to 1.07 of the reference's.) With the
+  ratio of the point itself, the
+  tail came out 1.2 to 1.6 times too bright there; it is capped at
+  `MS_RATIO_MAX` = 0.9.
+- Deeper in twilight the later orders grow relative to the earlier ones:
+  in the page's own gathering, run on to a fifth order, the fourth over
+  the third near the sea rises in the blue from 0.39 by day to 0.43, 0.45,
+  0.46 and 0.47 with the sun 6, 8, 10 and 12 degrees down (0.32 to 0.35 in
+  the green), against the series' 0.38 (0.27). The table's mean light
+  there is then 0.98, 0.97, 0.95 and 0.94 of five gathered orders in the
+  blue (0.99 to 0.97 in the green; at 11 km 0.997 or more). The views do
+  not show it: against the reference along away, side and up rays from
+  0.3 and 11 km, the page's air is 0.92 to 1.16 of it in the blue at 8
+  down (the reference's noise 0.03 to 0.08) and 0.85 to 1.28 at 10 down
+  (0.07 to 0.17), and five gathered orders would raise it by up to 8 %
+  more. At 12 down the reference's noise (0.12 to 0.4 in the blue) is too
+  large to tell.
 
-  With both, the table's mean light at sea level in twilight is 0.97,
-  0.94 and 0.89 of the reference's (red, green, blue; 0.85, 0.85 and 0.82
-  before). What is left is the series for the third order and beyond: it
-  takes the light around a point as even, and near the ground and in
-  twilight it is not (the reference's third order is 0.4 to 0.55 of its
-  second in the blue there, the series' 0.28). By day, where this
-  gathering is not made, the table at sea level stays at 0.92, 0.90 and
-  0.85.
+Until issue #40 (November 2026) the table followed Hillaire (2020): the
+light scattered twice was gathered as if the light around each point were
+even, and the higher orders followed as a series of the light that the
+air would scatter back of an even light at that point. Near the ground
+that light is far from even: half of it, from below, is dark, while the
+orders above it are fed by air lit from all sides. The reference's third
+order is 0.4 to 0.55 of its second in the blue at sea level, the series'
+0.28. The table's mean light near the sea came out 0.85 to 0.92 of the
+reference's by day and 0.74 to 0.83 at haze 4 (one more gathering, made
+while the sun stood lower than 17 degrees, brought twilight to 0.94 to
+1.0). With 12 rows the table had one row in the haze of the lowest
+kilometres (0.83 km) and its light, read between the ground's row and
+that one, came out 1.04 to 1.09 times the reference's at 0.05 to 0.3 km
+with the sun near the horizon (1.06 to 1.13 at haze 4); with 16 rows the
+first is at 0.44 km.
+
+Now the table's mean light is within 0.97 to 1.05 of the reference's
+from 0.05 to 11 km with the sun from 30 degrees up to 6 down (the
+reference's noise 0.01 to 0.05), and 0.95 to 1.07 at haze 4 (from
+`tools/ref/table.mjs`).
+
+The paths from a height (their points, densities and depths, and for
+the later orders the light's loss along them) do not depend on the sun:
+they are made once a height for the 40 columns. The cell means of the
+phase functions read the aerosol's two between 16 384 steps of the
+angle. In node on a loaded machine the first table takes 1.35 to 1.5 s
+(1.05 to 1.25 s before the orders; 2.5 to 2.7 s with the paths made
+again for each column), a later one, when the haze changes, 1.05 to
+1.25 s (0.8 to 0.95 s). At start it is built while the programs
+compile: the first picture comes no later (`perf`, three runs in turns
+with main: 7.43 to 7.63 s against 7.46 to 9.39 s; it is ready at
+4.6 s, against 4.0 s). On a CPU four times slower (`perf --cpu 4`) the
+table holds the first picture back on main too, and the orders add
+2.3 s (12.65 s against 10.3 s; 6.2 s with the paths made for each
+column). Taking every other band in the later gatherings would save
+some 0.2 s more a table, and change it by up to 3 % in twilight from 3
+and 11 km (within the reference's noise there); it is not done.
 
 A second table holds the sky's light on the low clouds (`cloudSky`): as
 bright as the mean light, but in the colour of the light from above on a
@@ -860,14 +940,11 @@ from the vertical (0, 3.6, 14.5 and 34 degrees either side of level, and
 straight up and down). One texel a view, the shape's four wavelengths;
 `addLight` reads the four views about its own (`msHaze`) and takes the
 mean light times that share for the aerosol. No factor is fitted.
-Where the second gathering is not made (a sun higher than 17 degrees),
-only the light scattered once keeps its own spread; the series' part is
-taken as even, as the shape has it. (With the spread of the light
-scattered once for all of it, hazy air near the ground by day came out
-0.7 to 0.8 of the reference's away from the sun, at haze 4 from 0.3 km;
-so it is 0.84 to 0.91, where the mean light plus the lean had 0.99 to
-1.17 away from the sun and 0.87 to 0.89 towards it. The level is the
-table's by day: its series is low in thick haze.) Over all views the
+Each order of the table has its own table of views (the gatherings
+above), and the sum of the orders' views, the series' among them, is
+the table's. (Until issue #40 only the light scattered once and, under
+a sun lower than 17 degrees, the second gathering kept their own spread,
+and the series' part was taken as even.) Over all views the
 share comes to 1 (0.95 to 1.04): the aerosol adds no light.
 Against the reference (`tools/ref/haze.mjs`), the table's share is
 within 0.9 to 1.1 of it from 0.05 to 11 km with the sun from 30 degrees
@@ -899,8 +976,8 @@ falls e-fold with each degree of the sun's (57 per unit of its cosine),
 and the columns stand 2 degrees apart. Read straight between two of them,
 it came out 1.1 to 1.4 times too bright with the sun 1 to 5 degrees down
 and up to 1.8 times further down, most half way between columns (against
-a table eight times as fine); the second gathering, which reads the first
-the same way, carried that into the columns themselves. So the light of
+a table eight times as fine); the later gatherings, which read the
+earlier the same way, carried that into the columns themselves. So the light of
 the air in twilight rose and fell against the light scattered once with
 every 2 degrees of the sun's: this was the "1.6 to 1.8 times the
 reference" of side views in deep twilight. Now the table holds its light
@@ -908,7 +985,7 @@ over `msFall`, a fixed curve that falls as twilight does (57 per unit of
 the cosine well under the horizon, level well above it, going over within
 0.04 on either side), and every reader takes what it reads between two
 columns times the curve at the sun's own height: the shader (`msTable`),
-the second gathering (`readPrev`) and the exposure's `airLevel`. Read so,
+the later gatherings (`readPrev`) and the exposure's `airLevel`. Read so,
 the table is within 5 % of the fine one from 12 degrees up to 10 down
 (13 % at most to 12 down; a unit test holds it: `tools/test/air.test.mjs`),
 and by day it is as it was (the curve is level there). The light from
@@ -1117,6 +1194,47 @@ blue; before, then now; the reference's noise 0.01):
   and to the side, the air alone: 0.88 to 1.04 before, 0.93 to 1.11 now
   (the reference's noise there 0.03 to 0.06).
 
+**Against the reference, the table by orders** (November 2026, issue
+#40). The page's light of the air (a float64 copy of `addLight` with the
+page's tables, a fine march; the air alone, without the ground's light)
+over the reference's, red, green and blue, before and now (the
+reference's noise 0.01 to 0.04):
+
+- From 0.3 km, away from the sun, 1 and 3 degrees up: the sun 2 degrees
+  down 0.99, 0.97 to 0.98, 0.91 to 0.93 before; 1.02, 1.01 to 1.02, 0.99
+  to 1.01 now. At 4 down 0.98, 0.95 to 0.97, 0.90; now 1.03 to 1.04, 1.02
+  to 1.03, 0.99. At 6 down 0.96 to 1.04, 0.95 to 0.96, 0.88 to 0.90; now
+  1.05 to 1.11, 1.05 to 1.06, 1.03 to 1.04. This was the low blue of
+  twilight.
+- From 4 km towards the sun under the horizon, 4 degrees down: 0.90 to
+  0.96 before, 0.97 to 1.01 now.
+- By day near the sea at haze 4 (0.3 km, the sun 30 degrees up, 1 to 8
+  degrees up): away from the sun 0.82 to 0.93 before, 0.92 to 0.97 now;
+  to the side 0.79 to 0.91, now 0.96 to 1.02.
+- The sky 10 to 89 degrees up, and from 4 to 40 km above the horizon:
+  0.98 to 1.02, as before.
+- What is worse: the red to the side in twilight near the ground, 1 and
+  3 degrees up from 0.3 km, 1.02 to 1.06 before and 1.07 to 1.14 now (the
+  sun 4 to 6 degrees down); and under the horizon from 4 and 11 km at 4
+  to 6 down, 1.05 to 1.17 (1.01 to 1.12 before). What the aerosol
+  scatters towards a level view to the side is 1.10 of the reference's
+  in the red there (the light of the side's horizon, which the
+  gathering's bands, 0.9 degrees wide near the level, see coarsely), and
+  the light scattered once at 11 km with the sun 4 to 6 degrees down is
+  1.06 to 1.10 of the reference's in the red (before and now). The table
+  no longer hides them.
+
+The twilit Earth seen from above is blue in the reference too: from 11
+km, 60 degrees down, over a flat sea, linear blue over green 2.25, 2.97
+and 2.78 with the sun 2, 4 and 6 degrees down; from 40 km 2.1 to 3.2; and
+from 40 km at 3 down still 2.0 to 2.2 over a grey ground of albedo 0.6,
+as bright as cloud. The page over that sea is 0.74 to 0.85 of it in the
+red, 0.79 to 0.92 in the green and 0.91 to 0.98 in the blue (its sea has
+the water's own blue, the reference's a grey albedo of 0.02). So the
+navy of the twilit Earth is the air's light, not an error of the air:
+photographs from orbit (blue over green 1.2 to 1.5) are of land and
+cloud, under a camera's balance.
+
 **The air as a table** (`low`, `high` and `max`: the level's `airLut`,
 `Q_AIR_LUT` in `fs`; `mid` marches). A phone spent most of the scene's
 time on the march above (`?stats=bench3` on an Adreno 660: 107 ms of a
@@ -1132,7 +1250,10 @@ that its first step is some 0.4 km; and without the clouds' shadows) for
 `LUT_AZ` x `LUT_EL`
 directions round the eye and `LUT_S` distances along each (the level's
 `airLut`: 64 x 48 and 16 at `low`, 128 x 128 and 64 at `high` and `max`), from `LUT_T0` (0.05 km) to `LUT_T1` (1200 km),
-evenly in their log; a ray that ends sooner (at the sea) keeps its end's
+evenly in their log, counted from where the ray enters the air (from an
+eye above 100 km; from inside it, the eye: see
+[From above the air](#the-air); `lutZ` takes `tAir` off the distance it
+is given); a ray that ends sooner (at the sea) keeps its end's
 values beyond. The directions are the azimuth from the stronger light's (the sun's,
 or the moon's at night: `uLutLight`; from the sun's, the moonlit sky
 stepped at the table's seam behind it), squeezed towards it (a square
@@ -1385,7 +1506,12 @@ the joins between its kinds drew flat-topped blocks, walls and rims.)
 - **The base shape**, from `uNoise` (128^3; R Perlin-Worley, G, B, A Worley
   cells of 2 km, 1 km and 500 m in a tile of `BASE_KM` = 8 km), read at a
   depth that drifts from place to place (`far`) so that no two tiles look
-  alike, and at a place that leans with the wind's shear (`CF_LEAN`, 0.25
+  alike (`far`: the weather map's level 5.5, from a map of its own,
+  `uFar`, drawn once from the levels 5 and 6 and finer than what it holds;
+  read from level 5.5 itself, through the GPU's filter, which keeps 8 bits
+  of the place within a texel, it stepped every 31 m along straight lines
+  of x and z, and the noise jumped by up to 25 m there, cutting clouds
+  along straight seams), and at a place that leans with the wind's shear (`CF_LEAN`, 0.25
   km per km of height). For heaps: the Perlin-Worley remapped by its
   Worley cells, mixed `CF_BIG` = 0.25 with the same read 4 times larger
   (which gathers heaps), stretched from `CF_LO` to `CF_HI`, plus `CF_SMALL`
@@ -5945,6 +6071,7 @@ later if the page starts without cirrus: when cirrus is first shown):
 | `uHeads` | 22 | 128^3, RGBA8, mipmapped, repeating (9.6 MB with its mipmaps) | `noise` shader, each slice with the noise's | The heads of heaps (see [Low clouds](#low-clouds)): R, G, B, A: round heads on jittered lattices of 4, 8, 16 and 32 cells per tile (each point kept 0.15 of a cell off the cell's sides; a ball of a radius of 0.4 to 0.64 of a cell, a little flatter than wide; the eight cells round the nearest corner hold every ball that reaches a place). The height of the ball's surface, 0.5 at its rim; where two meet the higher wins |
 | `uTower` | 30 | 384 x 64 x 64, R8, three levels, clamped (2 MB) | `noise` shader, a slice of each model with the noise's first 64 slices | The towers' models (see [Low clouds](#low-clouds)), six side by side along x, a slice a height: how far inside the model's surface a place is. |
 | `uWeather` | 3 | 1024^2 over 256 km, RGBA8, mipmapped, repeating | `noise` shader | The layer of low cloud (see `cloudLayer`). R: its amount; G: its depth; B: gusts on the sea (and the level of the bases); A: where the air rises (towers) |
+| `uFar` | 12 | `FAR_MAP` = 128^2 over 256 km, RGBA32F (RGBA16F where the GPU cannot draw or filter full floats, RGBA8 where it draws no half floats), linear, repeating (256 kB) | `far` shader, one draw after the weather map's mipmaps | `far` (see `cloudLayer`): the weather map's levels 5 and 6 in equal parts, texel (i, j) at the place (i, j) / `FAR_MAP`, where both levels have their kinks, so that the filter between texels gives the field the levels give. Its texels are 2 km: the filter steps every 7.8 m (1 / 256 of a texel) and moves the noise by 4 m at most, where a read of the weather map's level 5.5 moved it by up to 25 m every 31 m. A finer map falls out of the GPU's cache and costs frame time (1024^2: 1.04 to 1.08x on Direct3D 11). Half floats come out of the filter rounded to 1 / 2048, which moves the noise by up to 10 m |
 | `uWaves` | 4 | 512^2, RGBA8, mipmapped, anisotropic where available | `waves` shader | R, G: wave slopes; B: slope squared; A: streaks |
 | `uAirLut` | 29 | `LUT_AZ` x `LUT_EL` x (13 `LUT_N` + 2), RGBA16F, linear: 128 x 128 x 912 (`high`, `max`; 119.5 MB), 64 x 48 x 288 (`low`; 7.1 MB); none at `mid` | `fs` with `AIR_LUT`, straight into its layers, two draws a slice (four where the GPU draws into fewer than seven targets) | The air's light and depth along view rays (see [The air](#the-air)), made again when the light, the air, the height or the clouds change |
 | `uIce` | 10 | the level's `ice`: 4096 x 4096 (`low` 1024, `mid` 2048; 1024 x 1024 without a GPU), RGBA8, mipmapped, repeating, anisotropic where available | `ice` shader, in pieces | The ice of the cirrus, four kinds (see [Cirrus](#cirrus)) |
