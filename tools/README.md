@@ -346,16 +346,17 @@ and GL shows nothing (see the GLSL rules). `d3dperf` watches for it, on
 the owner's machine; GitHub's runners have no such GPU.
 
 ```sh
-node tools/sky.mjs d3dperf                  # this tree against origin/main, some 10 minutes
+node tools/sky.mjs d3dperf                  # this tree against origin/main, some 12 minutes
 node tools/sky.mjs d3dperf --views tower --rounds 7
 ```
 
-It times eight views, flying at 50 km/h (the page draws nothing at rest;
+It times ten views, flying at 50 km/h (the page draws nothing at rest;
 at that speed a view moves some 20 m while it is timed), with `res=1`, at
 `quality=max`, in a window of `--size` (default 1920x1080, drawn at
 1898 x 982): `default` (11 km), `overcast` (11 km over a deck),
 `heaps-3km`, `tower` (a tower close ahead at 3 km), `cirrus` (12.5 km,
-level inside the cirrus), `night` (a full moon over clouds), `altocumulus`
+level inside the cirrus), `night` (a full moon over clouds), `few-3km` and
+`few-0.3km` (few heaps, cloud 0.2, from 3 km and from below), `altocumulus`
 (the middle clouds' cells from 11 km) and `altocumulus-0.3km` (the same
 from below, looking up 30 degrees). Two more are timed only when named
 with `--views`: `orbit-100` and `orbit-400`, 20 degrees down from 100 and
