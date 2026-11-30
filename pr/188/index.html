@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <!-- The Pages workflow replaces "dev" with the commit (and the pull request) it publishes: shown by ?debug=1. -->
-<meta name="build" content="c9ea72e PR #188">
+<meta name="build" content="2c8f6e3 PR #188">
 <title>Sky — レイリー散乱の空</title>
 <style>
   :root {
@@ -2015,7 +2015,8 @@ uniform vec2 uMapShift[4];
 uniform vec2 uMapNewShift;
 // Where in their pixels the rays of the layer drawn cross them (-0.5 to 0.5).
 uniform vec2 uMapJitter;
-// 1 in motion, falling to 0 over the first 8 frames at rest (see clouds).
+// The share of the soft read in motion (see clouds): it rises by 0.5 a
+// frame while the view moves, to 1, and falls by 0.125 a frame at rest.
 uniform float uMapSoft;
 // The bits of v as a half float, rounded towards zero, as the GPU rounds
 // into a target of half floats (the first stage's two targets of round 20;
@@ -4426,6 +4427,10 @@ void clouds(vec3 o, vec3 d, float ta, float tb, float jitter,
           float far = length(q);
           q = q * uMapCam[l];
           vec2 s = uMapShift[l], at = 0.5 * (q.xy / (max(q.z, 1e-6) * view.z) * view.y + view.xy) / Q_PASS - uJitter;
+          // (Held to a few pixels beyond the layer's frame, so that the
+          // integer below stays in range where the place is far out of it or
+          // behind its eye: those are not read, ij == inside fails.)
+          at = clamp(at, vec2(-4.0), view.xy + 4.0);
           ivec2 ij = ivec2(floor((at - s + 0.5) * 0.5));
           vec2 tent = max(1.0 - abs(at - 2.0 * vec2(ij) - s - 0.5), 0.0);
           // (Each layer read, also where it may not be, at a weight of 0:
@@ -4451,8 +4456,20 @@ void clouds(vec3 o, vec3 d, float ta, float tb, float jitter,
         // the overcast view in flight took 14 % more on Direct3D 11. With
         // the four layers left unread where the read is wholly soft, the
         // loop over them a branch of its own, 10 % more.)
-        float soft = max(uMapSoft, clamp((4.0 - valid) / 1.5, 0.0, 1.0));
-        vec2 hp = (gl_FragCoord.xy - 0.5 - uMapNewShift) * 0.5, fr = fract(hp);
+        // (After the view jumped or the light changed: 1, 2/3, 1/3 and 0
+        // as the first, second, third and fourth layers are drawn. It was
+        // 1, 1, 2/3 and 0: a snap as the picture sharpened, some four frames
+        // after a slider was let go. A longer fade, 1 until the fourth
+        // layer and then 1/8 a frame, cost the still of the deck from 6.4
+        // km a fifth of its fine light (0.72 of the full-size map's at 2
+        // to 3.5 pixels, against 0.89): the soft frames count in its mean.)
+        float soft = max(uMapSoft, clamp((4.0 - valid) / 3.0, 0.0, 1.0));
+        // (Where this pixel's ray crossed it, in the last map's texels: its
+        // rays went through 2 i + uMapNewShift + 0.5 + uMapJitter (see the
+        // first stage's viewRay), this one through gl_FragCoord + uJitter.
+        // Without the two jitters the weights were off by up to half a texel,
+        // at random from frame to frame.)
+        vec2 hp = (gl_FragCoord.xy + uJitter - uMapJitter - 0.5 - uMapNewShift) * 0.5, fr = fract(hp);
         ivec2 i0 = ivec2(floor(hp)), top = ivec2(ceil(uRes / (2.0 * Q_PASS))) - 1;
         vec4 An = vec4(0.0), Bn = vec4(0.0);
         float wn = 0.0;
@@ -4512,20 +4529,27 @@ void clouds(vec3 o, vec3 d, float ta, float tb, float jitter,
           // pixels: 6 specks. (From 30 m on, the heaps' grain stayed, and
           // the flight from cruise differed from the still there by 0.82
           // levels, against 0.71 on main: over the limit of 0.81.)
-          if (wBox > 0.0) {
-            Box /= wBox;
-            A.yw = Box.xy;
-            B.x = Box.z;
-            B.y = mix(B.y, Box.w, smoothstep(0.015, 0.03, 0.8 * pix * tE));
-          }
+          // (The box's weight on the tent's scale, a quarter a texel: below
+          // MAP_HELD the values read above make up the rest, as the last map
+          // does for the tent. Taken from the box wherever any of it met,
+          // however little, one texel that barely matched decided them, and
+          // they switched where none did.)
+          float wb = 0.25 * wBox;
+          Box = (0.25 * Box + max(MAP_HELD - wb, 0.0) * vec4(A.y, A.w, B.x, B.y)) / max(wb, MAP_HELD);
+          A.yw = Box.xy;
+          B.x = Box.z;
+          B.y = mix(B.y, Box.w, smoothstep(0.015, 0.03, 0.8 * pix * tE));
           // In motion (uMapSoft) and while fewer than four layers may be
           // read (after the view jumped), all come by degrees from the last
           // map round this pixel, read bilinearly. The frames then
           // held are few, and a sample a pixel from every fourth of them
           // left the flight over the deck at 1.4 times main's noise (0.37 of
           // the full-size map's still at 2 to 3.5 pixels, against 0.26); so
-          // read it is at main's (0.26), its detail 0.23 of that still's
-          // (main 0.17, the tent's 0.37).
+          // read it is at main's (0.26), its detail 0.18 of that still's
+          // (main 0.16, the tent's 0.37; 0.22 with the read's weights
+          // fixed to the pixel, as if each texel's ray went through the
+          // middle of its pixel, but the first frames after the view was
+          // set were 1.18 times as noisy as main's).
           if (wn > 0.02) {
             A = mix(A, An / wn, soft);
             B = mix(B, Bn / wn, soft);
@@ -13223,7 +13247,15 @@ const SkySound = (() => {
       // (The pixel of each 2 by 2 whose ray each layer draws: all four in turn: see `layer` in drawFrame.)
       const shift = l => [(l ^ l >> 1) & 1, l >> 1 & 1];
       m.drawn.forEach((d, l) => {
-        if (!d) return;
+        // (A layer not drawn since the view or the light changed (its w 0):
+        // a camera and a frame that the shader can work with all the same.
+        // With zeros there it divided 0 by 0, and only Direct3D's
+        // max(NaN, 0) is sure to give 0.)
+        if (!d) {
+          cams.set([1, 0, 0, 0, 1, 0, 0, 0, 1], 9 * l);
+          views.set([1, 1, 1], 3 * l);
+          return;
+        }
         cams.set(d.cam, 9 * l);
         ways.set([wrapped(state.drift[0] - d.drift[0]), v.alt - d.alt, wrapped(state.drift[1] - d.drift[1]), 1], 4 * l);
         views.set([d.w, d.h, d.tan], 3 * l);

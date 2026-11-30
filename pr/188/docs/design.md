@@ -1837,26 +1837,31 @@ frame. In flight it is that map read bilinearly where the clouds have
 gone. The values kept are of places on the cloud (the depths towards the
 light and up, the sky the place sees); only the distance is the eye's,
 and it is checked against the place's distance from that layer's eye.
-That tent read holds only for `tauF`, the crisp shadows of the small
-billows, which carry the light's detail; the depth towards the light
-past those (`tauCM`) and the sky the place sees (`sky`, `skyLean`) are
-the plain mean of the four layers' nearest texels that met the cloud (a
-box of 2 by 2 pixels, `Box` in the shader): they change little from
-pixel to pixel, and from one texel alone, a sample a pixel every fourth
-frame, they left a grain of single pixels in the shade of a tower. Where
-a pixel is 15 to 30 m wide at the cloud (`0.8 pix tE`) and wider, `tauF`
-too goes over to the box by degrees: there the billows are under a
-pixel, and their shadows read a pixel apiece were a fixed sand over the
-overcast seen from 40 km (no fewer specks after 128 frames) and a grain
-on the heaps seen from cruise. In motion (`uMapSoft`: 1 while the view
-moves, falling to 0 over the first 8 frames at rest) and while fewer
-than four layers may be read (after a jump: the first two frames wholly,
-the third by a third), all the values come by degrees from the layer
-drawn last, read bilinearly round the pixel, as on main: the mean then
+The tent gives `tauF`, the crisp shadows of the small billows, which
+carry the light's detail, and the depths up and towards the clouds'
+shadow (`above`, `tauN`, `tauNn`). The depth towards the light past the
+billows (`tauCM`) and the sky the place sees (`sky`, `skyLean`) are the
+plain mean of the four layers' nearest texels that met the cloud (a box
+of 2 by 2 pixels, `Box` in the shader; where less than `MAP_HELD` of it
+met, on the tent's scale, the tent's values make up the rest): they
+change little from pixel to pixel, and from one texel alone, a sample a
+pixel every fourth frame, they left a grain of single pixels in the
+shade of a tower. Where a pixel is 15 to 30 m wide at the cloud
+(`0.8 pix tE`) and wider, `tauF` too goes over to the box by degrees:
+there the billows are under a pixel, and their shadows read a pixel
+apiece were a fixed sand over the overcast seen from 40 km (no fewer
+specks after 128 frames) and a grain on the heaps seen from cruise. In
+motion and at the start, all the values come by degrees from the layer
+drawn last, read bilinearly round the pixel where the pixel's ray
+crossed that layer's grid, as on main (`uMapSoft`: it rises by 0.5 a
+frame while the view moves, to 1, and falls by 0.125 a frame at rest;
+after a jump of the view or a change of the light, while fewer than four
+layers may be read, at least 1, 2/3 and 1/3 as the first three are
+drawn): the mean then
 holds a few frames only, and a sample a pixel from every fourth of them
 left the flight 1.4 times as noisy as main's. In flight the picture is
-then as soft as main's, a little crisper (at 2 to 3.5 pixels 0.23 of the
-full-size map's still, main 0.17); at rest it keeps the four layers'
+then as soft as main's, a little crisper (at 2 to 3.5 pixels 0.18 of the
+full-size map's still, main 0.16); at rest it keeps the four layers'
 detail.
 Where less than `MAP_HELD` (0.5) of that weight met the cloud (after the
 view jumped, at outlines the eye's way has uncovered), the layer drawn
