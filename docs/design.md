@@ -2353,6 +2353,13 @@ What reads the light's map:
   was cut out along it, hard, and with a low sun into blocks (one texel is
   drawn out along the light on the sea). Points spaced evenly over a disc
   left round blots; spaced evenly out from the middle, they weigh it more.
+  From orbit (`orbitShare`) the radius is at least the map's texel where
+  the sea is read: a texel is some 14 km wide 500 km from the eye, where
+  the clouds are 1 to 3 km, and read over less, the glitter there was a
+  field of blocks drawn out along the light. The glint is now one patch,
+  the far clouds' shadows only a soft dimming in it (photographs show the
+  clouds and their sharp shadows standing in it). Below 40 km the same
+  stills differ by one level in 5 to 51 pixels of 921 600 (the compiler).
   And `seaThrough` reads it for the light that the clouds let down onto
   the water diffusely (see [The sea](#the-sea));
 - the glare: the clouds towards the sun dim it (`cloudShadow(o)`);
