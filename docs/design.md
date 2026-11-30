@@ -3160,7 +3160,13 @@ half; 0 none; 1 all.
   shades it (`ciMid`).
 - **Its depth straight up** (`MID_MAP`, `midColumns`): layer 4 of the
   light's map (`uShadow`), on a level plane through the eye, warped as the
-  others: as it is, smoothed over some 300 m and over a kilometre. Drawn
+  others: as it is, smoothed over some 300 m and over a kilometre. Each
+  sample lies on the sphere of its own height, as `midColumns` looks a
+  place up by its place across (from 40 km up, `ORBIT_KM`; below, on a
+  parabola, as the views there were tuned: the sphere moved them by up to
+  5 levels in a few pixels). On the parabola the map was marched too high
+  far off, 2.3 km at 1500 km from under the eye, and from orbit it read no
+  column at all from some 1000 km on. Drawn
   for a frame whose layer has changed, and again once the aircraft has
   flown `SHADOW_STALE` (when no other layer is drawn in that frame).
 - **What lies under it.** The low clouds: the sun's light by the layer's
