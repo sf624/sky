@@ -1881,10 +1881,20 @@ the plain mean of the four layers' nearest texels that met the cloud (a
 box of 2 by 2 pixels, `Box` in the shader): they change little from
 pixel to pixel, and from one texel alone, a sample a pixel every fourth
 frame, they left a grain of single pixels in the shade of a tower. Where
-a pixel is 30 to 60 m wide at the cloud (`0.8 pix tE`) and wider, `tauF`
+a pixel is 15 to 30 m wide at the cloud (`0.8 pix tE`) and wider, `tauF`
 too goes over to the box by degrees: there the billows are under a
 pixel, and their shadows read a pixel apiece were a fixed sand over the
-overcast seen from 40 km (no fewer specks after 128 frames).
+overcast seen from 40 km (no fewer specks after 128 frames) and a grain
+on the heaps seen from cruise. In motion (`uMapSoft`: 1 while the view
+moves, falling to 0 over the first 8 frames at rest) and while fewer
+than four layers may be read (after a jump: the first two frames wholly,
+the third by a third), all the values come by degrees from the layer
+drawn last, read bilinearly round the pixel, as on main: the mean then
+holds a few frames only, and a sample a pixel from every fourth of them
+left the flight 1.4 times as noisy as main's. In flight the picture is
+then as soft as main's, a little crisper (at 2 to 3.5 pixels 0.23 of the
+full-size map's still, main 0.17); at rest it keeps the four layers'
+detail.
 Where less than `MAP_HELD` (0.5) of that weight met the cloud (after the
 view jumped, at outlines the eye's way has uncovered), the layer drawn
 last makes up the rest, read round the pixel by bilinear weights. (Until
