@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <!-- The Pages workflow replaces "dev" with the commit (and the pull request) it publishes: shown by ?debug=1. -->
-<meta name="build" content="afe2599 PR #188">
+<meta name="build" content="2d03d57 PR #188">
 <title>Sky — レイリー散乱の空</title>
 <style>
   :root {
@@ -4390,19 +4390,26 @@ void clouds(vec3 o, vec3 d, float ta, float tb, float jitter,
         // The last map round this pixel, by bilinear weights, where its
         // texels met this cloud at the same distance: the rest below
         // MAP_HELD, and a soft read in motion and at the start (see below).
+        // (Read only where it is wanted: read for every pixel, the frame of
+        // the overcast view in flight took 14 % more on Direct3D 11. With
+        // the four layers left unread where the read is wholly soft, the
+        // loop over them a branch of its own, 10 % more.)
+        float soft = max(uMapSoft, clamp((4.0 - valid) / 1.5, 0.0, 1.0));
         vec2 hp = (gl_FragCoord.xy - 0.5 - uMapNewShift) * 0.5, fr = fract(hp);
         ivec2 i0 = ivec2(floor(hp)), top = ivec2(ceil(uRes / (2.0 * Q_PASS))) - 1;
         vec4 An = vec4(0.0), Bn = vec4(0.0);
         float wn = 0.0;
-        for (int k = 0; k < 4; k++) {
-          ivec2 o = ivec2(k & 1, k >> 1), ij = clamp(i0 + o, ivec2(0), top);
-          vec4 a, b;
-          lightMapAt(ij, uMapNew, a, b);
-          float wk = (o.x == 1 ? fr.x : 1.0 - fr.x) * (o.y == 1 ? fr.y : 1.0 - fr.y)
-                   * max(1.0 - abs(a.x - tIn) / tol, 0.0) * (a.x >= 0.0 ? 1.0 : 0.0);
-          An += wk * a;
-          Bn += wk * b;
-          wn += wk;
+        if (ws < MAP_HELD || soft > 0.0) {
+          for (int k = 0; k < 4; k++) {
+            ivec2 o = ivec2(k & 1, k >> 1), ij = clamp(i0 + o, ivec2(0), top);
+            vec4 a, b;
+            lightMapAt(ij, uMapNew, a, b);
+            float wk = (o.x == 1 ? fr.x : 1.0 - fr.x) * (o.y == 1 ? fr.y : 1.0 - fr.y)
+                     * max(1.0 - abs(a.x - tIn) / tol, 0.0) * (a.x >= 0.0 ? 1.0 : 0.0);
+            An += wk * a;
+            Bn += wk * b;
+            wn += wk;
+          }
         }
         if (ws < MAP_HELD) {
           vec4 Ah = An, Bh = Bn;
@@ -4462,7 +4469,6 @@ void clouds(vec3 o, vec3 d, float ta, float tb, float jitter,
           // the full-size map's still at 2 to 3.5 pixels, against 0.26); so
           // read it is at main's (0.26), its detail 0.23 of that still's
           // (main 0.17, the tent's 0.37).
-          float soft = max(uMapSoft, clamp((4.0 - valid) / 1.5, 0.0, 1.0));
           if (wn > 0.02) {
             A = mix(A, An / wn, soft);
             B = mix(B, Bn / wn, soft);
