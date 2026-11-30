@@ -4447,9 +4447,21 @@ void clouds(vec3 o, vec3 d, float ta, float tb, float jitter,
         // eye: the depths towards the light and up, and the sky the place
         // sees. Only the distance (a.x) is the eye's: it is checked against
         // the place's distance from that map's eye.
+        // Some of the values are taken from all four texels alike, wherever
+        // they met this cloud at the same distance (Box: tauCM, sky,
+        // skyLean, tauF; wBox their weight): a box of 2 by 2 pixels, whose
+        // four samples are each new every fourth frame. In one texel alone
+        // they were a sample a pixel every fourth frame, a quarter of what
+        // the map at full size draws: the shade of a tower from 3 km had a
+        // grain of single pixels (0.75 against 0.55 of noise between two
+        // stills, 2 to 3.5 pixels, in the shade 0.87 against 0.79), and
+        // these change little from one pixel to the next. Only tauF's crisp
+        // shadows of the small billows hold the light of the detail (taken
+        // so, the deck from 6.4 km had 0.39 of the full-size map's fine
+        // energy, against 1.0): see below.
         vec3 xIn = d * tIn;
-        vec4 A = vec4(0.0), B = vec4(0.0);
-        float ws = 0.0, tol = 0.04 * tIn + 0.03;
+        vec4 A = vec4(0.0), B = vec4(0.0), Box = vec4(0.0);
+        float ws = 0.0, wBox = 0.0, tol = 0.04 * tIn + 0.03;
         for (int l = 0; l < 4; l++) {
           vec4 way = uMapWay[l];
           vec3 view = uMapView[l], q = xIn + vec3(way.x, way.y - dot(2.0 * xIn.xz + way.xz, way.xz) / (2.0 * (RG + uAlt + xIn.y)), way.z);
@@ -4465,11 +4477,13 @@ void clouds(vec3 o, vec3 d, float ta, float tb, float jitter,
           ivec2 inside = clamp(ij, ivec2(0), ivec2(ceil(view.xy / (2.0 * Q_PASS))) - 1);
           vec4 a, b;
           lightMapAt(inside, l, a, b);
-          float wk = way.w > 0.5 && q.z > 0.0 && ij == inside ? tent.x * tent.y : 0.0;
-          wk *= max(1.0 - abs(a.x - far) / tol, 0.0) * (a.x >= 0.0 ? 1.0 : 0.0);
+          float met = way.w > 0.5 && q.z > 0.0 && ij == inside && a.x >= 0.0 ? max(1.0 - abs(a.x - far) / tol, 0.0) : 0.0;
+          float wk = tent.x * tent.y * met;
           A += wk * a;
           B += wk * b;
           ws += wk;
+          Box += met * vec4(a.y, a.w, b.xy);
+          wBox += met;
         }
         if (ws < MAP_HELD) {
           // The last map round this pixel, by bilinear weights, where its
@@ -4516,13 +4530,29 @@ void clouds(vec3 o, vec3 d, float ta, float tb, float jitter,
         if (ws > 0.02) {
           mapped = true;
           A /= ws;
+          B /= ws;
+          // tauF: the texels of this pixel by the tent, where the small
+          // billows are many pixels wide; from the box, by degrees, where a
+          // pixel is 30 to 60 m wide at the cloud (0.8 pix tE) and more:
+          // there the billows are under a pixel, and their shadows, a pixel
+          // apiece, were a sand of single pixels over the overcast seen from
+          // 40 km (32 dark specks in 10 000 pixels, as many as the map at
+          // full size gave, against 4 on main; no fewer after 128 frames:
+          // detail finer than a pixel, not too few frames). The box takes
+          // their mean over 2 by 2 pixels: 6 specks.
+          if (wBox > 0.0) {
+            Box /= wBox;
+            A.yw = Box.xy;
+            B.x = Box.z;
+            B.y = mix(B.y, Box.w, smoothstep(0.03, 0.06, 0.8 * pix * tE));
+          }
           tauCM = A.y;
           above = A.z;
           sky = A.w;
-          skyLean = B.x / ws;
-          if (0.8 * pix * tE > 0.01 * (1.0 - even)) tauF = B.y / ws;
-          tauN = B.z / ws;
-          tauNn = B.w / ws;
+          skyLean = B.x;
+          if (0.8 * pix * tE > 0.01 * (1.0 - even)) tauF = B.y;
+          tauN = B.z;
+          tauNn = B.w;
         }
       }
       if (!mapped) {

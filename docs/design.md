@@ -1874,6 +1874,17 @@ frame. In flight it is that map read bilinearly where the clouds have
 gone. The values kept are of places on the cloud (the depths towards the
 light and up, the sky the place sees); only the distance is the eye's,
 and it is checked against the place's distance from that layer's eye.
+That tent read holds only for `tauF`, the crisp shadows of the small
+billows, which carry the light's detail; the depth towards the light
+past those (`tauCM`) and the sky the place sees (`sky`, `skyLean`) are
+the plain mean of the four layers' nearest texels that met the cloud (a
+box of 2 by 2 pixels, `Box` in the shader): they change little from
+pixel to pixel, and from one texel alone, a sample a pixel every fourth
+frame, they left a grain of single pixels in the shade of a tower. Where
+a pixel is 30 to 60 m wide at the cloud (`0.8 pix tE`) and wider, `tauF`
+too goes over to the box by degrees: there the billows are under a
+pixel, and their shadows read a pixel apiece were a fixed sand over the
+overcast seen from 40 km (no fewer specks after 128 frames).
 Where less than `MAP_HELD` (0.5) of that weight met the cloud (after the
 view jumped, at outlines the eye's way has uncovered), the layer drawn
 last makes up the rest, read round the pixel by bilinear weights. (Until
