@@ -92,9 +92,9 @@ today: there is no stratus (`low.smooth`) in it, and no `low.*` field.
   [Low clouds](#low-clouds)), the airglow's layer (`airglowDepth`,
   [Sun, moon, stars](#sun-moon-stars)) and the sun's height at which the
   clouds' light turns to the moon (`farElev`, [Sun, moon and sky in the
-  JS](#sun-moon-and-sky-in-the-js)). Up to 40 km nothing of it changes the
-  picture: every still at 11, 20 and 40 km is the one before, pixel for
-  pixel.
+  JS](#sun-moon-and-sky-in-the-js)). Up to 40 km none of it changes the
+  picture: measured on stills at 11, 20 and 40 km and on the views of
+  `check`, which were the ones before pixel for pixel.
 - **Directions**: `yaw` 0 looks south, 90 degrees west, -90 degrees east;
   a larger `yaw` turns the view to the right (clockwise seen from above),
   and a drag to the right lowers it. `pitch` is positive upwards.
@@ -4218,8 +4218,9 @@ all dimmed and reddened by the air:
   from below it is van Rhijn's factor of a thin layer (6 at the horizon,
   where the old factor's 3.2 takes in the air's loss). From above the
   layer no ray to space meets it but along the limb: there it lies
-  edge-on, some 90 times as bright as straight up, a thin line under a
-  black sky; and it lies over the planet too (1 to 2 times). The part of
+  edge-on, at most 68 times as bright as straight up, a thin line under a
+  black sky; and it lies over the planet too (1 time at the nadir, up to
+  5.9 times just inside the limb). The part of
   the layer before a ray's lowest point lies in front of the air and
   keeps all its light; the rest takes the air's loss as below. That near
   part (`glowNear`) is added after the rest, whatever lies behind it:
@@ -4229,7 +4230,10 @@ all dimmed and reddened by the air:
   airglow was added to every ray to space at every height: from orbit the
   sky over the limb glowed grey and there was no line. Its colour is the
   page's airglow colour at every height (`uWL` to the power -3);
-  photographs from orbit show the line green (the oxygen's 557.7 nm).
+  photographs from orbit show the line green (the oxygen's 557.7 nm). (Drawn
+  in the colour of its lines from orbit, the green line and a red layer
+  above it, it came out grey and dimmer: the night is drawn as the
+  dark-adapted eye sees it, and the rods see no colour.)
 - **The Milky Way** (`milkyWay`): a noise pattern on the real galactic
   plane, brighter towards its centre, relative to the airglow.
 - The air takes only half of the airglow's light away: it scatters much

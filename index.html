@@ -2660,7 +2660,7 @@ float orbitShare() {
 // mean of a wide shell (AIRGLOW.x to .w km) and a narrow one (.y to .z), a
 // layer brightest in its middle. Seen from below, straight up, 1; towards
 // the horizon some 6 (a thin layer seen aslant, van Rhijn's factor). Seen
-// from above, 1 to 2 over the planet, and edge-on along the limb some 90:
+// from above, 1 at the nadir and up to 5.9 just inside the limb, and edge-on along the limb at most 68:
 // a thin line, under a black sky (above the layer no ray to space meets it).
 const vec4 AIRGLOW = vec4(85.0, 89.0, 96.0, 100.0);
 float airglowDepth(vec3 o, vec3 d, float tmax) {
