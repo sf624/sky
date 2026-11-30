@@ -2811,7 +2811,7 @@ const vec3 TW_FOOT = vec3(1.4, 3.1, 0.14);
 // stratocumulus; 1: heaps, cumulus; tower: how much of a heap is a tower). From the weather map (R: amount, G: depth, B: the gusts' map,
 // which also moves the bases, A: where the air rises, towers) and the Clouds
 // slider. (One record per layer: a stack of layers is this, once each.)
-struct Layer { float level, depth, amount, form, tower, fair, gather, lane, core; vec4 far; };
+struct Layer { float level, depth, amount, form, tower, fair, gather, lane, core, meso; vec4 far; };
 Layer cloudLayer(vec2 x, float lod) {
   Layer a;
   vec4 wide = textureLod(uWeather, x / WEATHER_KM, 6.5);
@@ -2846,6 +2846,7 @@ Layer cloudLayer(vec2 x, float lod) {
   vec2 xm = x / WEATHER_KM + vec2(-0.3125, 0.469);
   float meso = textureLod(uWeather, xm, 3.5).r - 0.6 * (textureLod(uWeather, xm, 6.5).r - 0.5), mark = mix(CF_MESO.x, CF_MESO.y, min(2.0 * uCloud, 1.0));
   a.lane = 1.0 - smoothstep(mark - CF_MESO.z, mark + CF_MESO.z, meso);
+  a.meso = meso;
   a.core = smoothstep(mark + CF_MESO.z, mark + 4.0 * CF_MESO.z, meso);
   // Towers: how far the layer lets them grow where the air rises (see cloudShape), with the slider and among heaps.
   // (Among heaps only, a form over 0.6: in a sheet that forms, the heaps gathered round a tower's foot, sunk into
@@ -2876,6 +2877,37 @@ float headsKm(vec4 h, vec4 km, inout float gate) {
 vec2 headsKm2(vec4 h, vec4 km, inout float gate) {
   vec4 e = headsEach(h, km, gate);
   return vec2(e.r + e.g, e.b + e.a);
+}
+// Few heaps (cloud up to about 0.5): sites where they stand, apart, of unlike sizes. One site at most in each cell of
+// FS_CELL.x km (large heaps) and in each of the four cells of FS_CELL.y km inside it (small ones), at a place, of a size
+// and present from a slider (p) by the cell's hash. Sizes from a power law, many small and few large (the number of
+// clouds of diameter D goes as D^-1.7 up to a break, Neggers, Jonker and Siebesma 2003). A site keeps a gap from the
+// cell's edges and a small one from the large one of its cell: so the gaps between heaps are clear, and one cell's
+// hash is all a place needs (no seam at the edges). x: the place on the map, leaned; c, r: the site's middle and radius.
+const vec2 FS_CELL = vec2(5.12, 2.56);
+const float FS_GAP = 0.3;           // the clear air a site keeps from its cell's edges and from the large site, km
+const vec2 FS_LARGE = vec2(1.2, 3.6), FS_SMALL = vec2(0.3, 1.2); // the diameters of the large and the small sites, km
+const float FS_RAISE = 0.5;         // how much the discs' thresholds rise outside the sites
+const float FS_ENV = 0.6;           // where inside a site (of its radius) the discs begin to fade
+vec3 fewSite(vec2 cell, float C, uint salt, float p, vec2 dr) {
+  float n = WEATHER_KM / C;
+  vec2 cw = cell - n * floor(cell / n);
+  uint h = ihash(uint(cw.x) + 1024u * uint(cw.y) + salt);
+  vec4 r = vec4(h & 255u, (h >> 8u) & 255u, (h >> 16u) & 255u, h >> 24u) / 255.0;
+  vec2 j = 0.5 * (r.xy - 0.5), c = (cell + 0.5 + j) * C;
+  // (The diameter drawn from D^-1.7 between dr.x and dr.y; present as p passes the hash, growing from nothing.)
+  float a = pow(dr.x, -0.7), b = pow(dr.y, -0.7);
+  float rad = 0.5 * pow(a - r.z * (a - b), -1.0 / 0.7) * smoothstep(r.w, r.w + 0.25, p);
+  rad = min(rad, (0.5 - max(abs(j.x), abs(j.y))) * C - FS_GAP);
+  return vec3(c, rad);
+}
+// A site's dome, as a disc's (see cloudShape): half an ellipsoid of radius r and height hs, how far inside it the place
+// is (km, to first order) and its height there. d: the distance from the site's middle; ob: the height over the base.
+vec2 fewDome(float d, float r, float hs, float ob) {
+  if (r <= 0.0) return vec2(-9.0, 0.0);
+  float U = d / r, W = max(ob, 0.0) / hs, E = sqrt(U * U + W * W);
+  float km = E < 1e-3 ? hs : (1.0 - E) * E / max(sqrt(U * U / (r * r) + W * W / (hs * hs)), 1e-4);
+  return vec2(km, hs * sqrt(max(1.0 - U * U, 0.0)));
 }
 float cloudShape(vec3 p, float lod, bool fine, out float y, out vec4 q, out float body, out float lump, out float base) {
 #ifdef TOPS_MAP
@@ -3108,6 +3140,28 @@ float cloudShape(vec3 p, float lod, bool fine, out float y, out vec4 q, out floa
     // (Never smoother than that by much: read from afar or for the depth maps, the discs would melt away.)
     vec4 c = textureLod(uNoise, vec3(q.x, off.y + 0.11, q.z), clamp(lod, 1.5, 2.5));
     vec3 thr = max(CF_DISC - CF_DISC_AM * a.fair - CF_GATHER * a.gather - vec3(CF_CORE * a.core, 0.0, 0.0) - TW_FOOT.z * towerFoot * vec3(1.0, 1.0, 0.0), CF_DISC_MIN) + CF_LANE * a.lane * (1.0 - towerFoot);
+    // Few heaps (the slider up to about 0.5, weight few): the large and the small site of this place's cells (fewSite),
+    // more and larger as the slider rises and where the weather map's clusters are (meso); outside them the discs'
+    // thresholds rise, so the gaps between sites are clear.
+    float few = 1.0 - smoothstep(0.25, 0.5, uCloud);
+    vec3 sb = vec3(0.0, 0.0, -1.0), ss = sb;
+    float hb = 0.0, hs = 0.0, db = 9.0, ds = 9.0, fenv = 0.0;
+    if (few > 0.0) {
+      float pr = (0.3 + 1.2 * uCloud) * mix(0.3, 1.6, smoothstep(0.42, 0.6, a.meso)), sz = 0.8 + uCloud;
+      vec2 cs = floor(xs / FS_CELL.y);
+      sb = fewSite(floor(0.5 * cs), FS_CELL.x, 0x5bd1e995u, pr - 0.1, sz * FS_LARGE);
+      ss = fewSite(cs, FS_CELL.y, 0x27d4eb2fu, pr, sz * FS_SMALL);
+      ss.z = min(ss.z, length(ss.xy - sb.xy) - max(sb.z, 0.0) - FS_GAP);
+      float g = smoothstep(0.0, 0.6, few);
+      sb.z *= g;
+      ss.z *= g;
+      db = length(xs - sb.xy);
+      ds = length(xs - ss.xy);
+      hb = hmax * clamp(0.2 + 0.55 * sb.z, 0.3, 1.0);
+      hs = hmax * clamp(0.2 + 0.55 * ss.z, 0.3, 1.0);
+      fenv = max(1.0 - smoothstep(FS_ENV * sb.z, sb.z, db), 1.0 - smoothstep(FS_ENV * ss.z, ss.z, ds)) * step(0.0, max(sb.z, ss.z));
+      thr += few * FS_RAISE * (1.0 - fenv) * (1.0 - towerFoot);
+    }
     const vec3 SLOPE = vec3(0.3125, 0.625, 1.25);
     // A dome over each disc, half an ellipsoid: as wide as the disc, and as high as the layer lets a whole cell's be
     // (the smaller cells' lower, CF_SIZES): so a small disc is a low dome and a large one a high one, and discs that
@@ -3123,11 +3177,20 @@ float cloudShape(vec3 p, float lod, bool fine, out float y, out vec4 q, out floa
     // (The map of the tops: as high as the domes within the heads' reach of the place, and the heads on them.)
     vec3 Uo = max(U - CF_OUT / rmax, 0.0), to = hm * sqrt(max(1.0 - Uo * Uo, 0.0));
     float tall = max(to.x, max(to.y, to.z));
+    // (And the sites' domes.)
+    if (sb.z > 0.0) tall = max(tall, hb * sqrt(max(1.0 - pow(max(db - CF_OUT, 0.0) / sb.z, 2.0), 0.0)));
+    if (ss.z > 0.0) tall = max(tall, hs * sqrt(max(1.0 - pow(max(ds - CF_OUT, 0.0) / ss.z, 2.0), 0.0)));
     return max(topsOld, tall > 0.0 ? a.level + tall + CF_OUT - sink + 0.03 + 0.06 * a.depth - h : -9.0);
 #endif
     // (The nearest dome and its height here, picked without indexing: Direct3D compiles an index into a vector as a
     // loop.)
     vec2 near = km.x >= km.y && km.x >= km.z ? vec2(km.x, top.x) : km.y >= km.z ? vec2(km.y, top.y) : vec2(km.z, top.z);
+    // (The sites' domes, where there are few heaps.)
+    if (few > 0.0) {
+      vec2 kb = fewDome(db, sb.z, hb, overBase), ks = fewDome(ds, ss.z, hs, overBase);
+      if (kb.x > near.x) near = kb;
+      if (ks.x > near.x) near = ks;
+    }
     // (A tower is a heap of its own shape: its heads are the heaps', at their full size.)
     // (Its heads go over into the heaps' where a heap's dome stands out of it, within 150 m either way: switched at
     // the line where the two meet, the heads' sizes jumped there, and the dome ended in a flat face.)
