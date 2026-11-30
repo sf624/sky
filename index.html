@@ -9769,7 +9769,14 @@ const SkySound = (() => {
   // IN_MOTION times WAY_HELD: past that, things at depths that differ within
   // a pixel (a cloud's front and back) part by more than the reuse of the
   // past follows, and at 30 000 km/h the low clouds were drawn out in streaks.
-  const SETTLE = 32, IN_MOTION = 10, RELIGHT = 6, WAY_HELD = 3000 / 3600 * 0.1;
+  // Those depths part by the way flown over their distance squared: so the
+  // way held grows as the square of the distance to the nearest clouds,
+  // from WAY_NEAR km over the highest tops (13 km) on (wayHeld). (Held as at
+  // cruise, from 400 km at 28 000 km/h each frame was some one frame of
+  // noise: the clouds flickered by a mean of 7.7 levels from frame to frame
+  // 100 ms apart.)
+  const SETTLE = 32, IN_MOTION = 10, RELIGHT = 6, WAY_HELD = 3000 / 3600 * 0.1, WAY_NEAR = 27;
+  const wayHeld = alt => WAY_HELD * Math.max(1, (alt - 13) / WAY_NEAR) ** 2;
   const MIN_SCALE = 0.35;  // the smallest picture a slow GPU may draw, relative to the canvas
   // Frames slower than this many ms shrink the picture by sqrt(SCALE_AIM / ms).
   const SCALE_AIM = 30;
@@ -13606,7 +13613,7 @@ const SkySound = (() => {
       // How many frames the past may count for (the shader keeps count, up to
       // 64). While the exposure moves, as while the view does: the picture
       // then follows it within a few frames.
-      const trust = reset ? 0 : relit <= RELIGHT ? 1 : moved || adapting || tinting ? motionTrust * Math.min(1, WAY_HELD / Math.hypot(...way)) : 63;
+      const trust = reset ? 0 : relit <= RELIGHT ? 1 : moved || adapting || tinting ? motionTrust * Math.min(1, wayHeld(v.alt) / Math.hypot(...way)) : 63;
       const steps = fine ? 2048 : 255;                 // every half float up to 1 is a multiple of 1/2048
       const pass = drawn % 64;
 
