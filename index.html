@@ -12464,7 +12464,7 @@ const SkySound = (() => {
       land.bitmap = null;
       land.state = 'ready';
       land.ms = performance.now() - t0;
-      mark('land on the GPU');
+      mark(`land on the GPU (${land.ms.toFixed(0)} ms of the main thread)`);
       if (wake) wake();
     };
     if (LAND_ON) {
