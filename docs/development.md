@@ -758,6 +758,16 @@ The shaders must run on any WebGL2. The code keeps these rules:
   texture read, 1.13 times main's frame time; the same code with its
   read inside a branch never taken, 0.99 times. On OpenGL it is the
   other way round (+1 % and +5 %), so measure with `d3dperf`.
+- **Code that only the view from orbit needs stays out of the programs
+  that draw below 40 km.** It goes inside `#ifdef CELLS`: the page draws
+  with the programs compiled with it only over `ORBIT_KM[0]`, and links
+  them only once the eye is over `CELLS_KM` (`cellsWanted`). Measured on
+  the cells that turn the weather map (December 2026, RTX 3090): on
+  Direct3D 11 their code made the default views 1.06 to 1.14 times
+  slower also where it never ran, inside an `if` never taken too (a
+  branch is not always enough: the cells' code is large, and holds
+  loops and reads of their own); kept in the variant, 0.93 to 1.03
+  times the page without the cells.
 - **Facts kept twice are changed together.**
   - The density profile: `densities()` in `fs`, and in the JS
     (`boundaryLayer`, `mieUp`, `mieDensity`) for the depth table
