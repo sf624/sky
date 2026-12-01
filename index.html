@@ -3333,7 +3333,7 @@ float cloudShape(vec3 p, float lod, bool fine, out float y, out vec4 q, out floa
     if (few > UNSEEN(0.0)) {
       // (The groups' mark, fitted so that the map's cover follows main's as the sites grow with the slider; a little higher
       // over the change to main's heaps, where main's heaps add their own.)
-      float tg = FS_MARK.x + uCloud * (FS_MARK.y + uCloud * FS_MARK.z) + 0.01 * (1.0 - few);
+      float tg = FS_MARK.x + uCloud * (FS_MARK.y + uCloud * FS_MARK.z) + (0.01 + 0.028 * few) * (1.0 - few);
       // (A cell's sites are in a group or not by the group's field at the middle of its large cell: whole.)
       vec2 cs = floor(xs / FS_CELL.y), cb = floor(0.5 * cs), co = floor((xs - 0.5 * FS_CELL.x) / FS_CELL.x);
       // (Under 0.05 the groups empty as main's clouds go: with the cirrus alone, no heap over the eye.)
