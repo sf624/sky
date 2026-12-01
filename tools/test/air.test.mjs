@@ -45,7 +45,7 @@ test('what the aerosol scatters of the mean light by the view: an even light\'s 
 
 test('the table of multiple scattering, read between its columns, is that of a table eight times as fine', () => {
   // Read straight between columns 2 degrees apart, the light of twilight (e-fold a degree) came out up to 1.4
-  // times too bright with the sun 1 to 5 degrees down and 1.74 times at 7.5 (main at 393b81c; issue #40): now 1.13 at most.
+  // times too bright with the sun 1 to 5 degrees down and 1.74 times at 7.5 (main at #155; issue #40): now 1.13 at most.
   const page = table(40), fine = table(313);
   let worst = 1, at = 0;
   for (let e = -12; e <= 12; e += 0.25) {
