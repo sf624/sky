@@ -715,15 +715,18 @@ skipped). The light scattered once rises steeply from the shadow's edge;
 20 samples over the whole ray left layers of colour above the band of
 glow that came and went with the angle (a purple one at 7 degrees with the
 sun 14 degrees down). A ray that misses the shadow is marched as before,
-so the day's picture is unchanged. From orbit the first run is denser
-where the air is densest, where the ray comes nearest the ground: at its
-end on a ray to the sea, about its lowest point along the limb, a share of
-the samples on each side as long as it is (`airRun`, going over from 40 to
-100 km; the air's table marches its runs alike). Denser at its start from
+so the day's picture is unchanged. From orbit each run (before, in and
+beyond the shadow) is denser where its air is densest, where it comes
+nearest the ground: at its end on a ray to the sea, about its lowest point
+along the limb, a share of its samples on each side as long as it is
+(`airRun`, going over from 40 to 100 km; the air's table marches its runs
+alike). With the first run alone, a ray that crossed the shadow and
+reached the sunlit sea read the aerosol as before, and the veil had a step
+where the shadow's span began. Denser at its start from
 the top of the air, the last of 20 steps of a ray straight down was 10 km
 long and read the air 5 km up: the aerosol, within 2 km of the sea, gave
-less than half its light (0.016 of green from 100 km straight down, 0.038
-from 11 km, the reference's 0.034), and the Earth by day was too blue
+less than half its light (0.016 of green straight down from 100 or 400 km
+alike, the eye above the air; 0.038 from 11 km; the reference's 0.034), and the Earth by day was too blue
 under too thin a veil. Each sample adds, for the sun and for
 the moon, `addLight`:
 
@@ -1836,8 +1839,17 @@ grows with them.
   long and crossed a deck of some hundreds of metres in one or two,
   landing in it or not by the jitter, so the deck was a grey, see-through,
   grainy sheet (the same with 300 frames; with steps four times shorter, a
-  smooth white sheet). It acts only where the clouds are more than some
-  90 km below the eye (`DS_UP / DS_REL`), continuous in the distance. It
+  smooth white sheet). It goes over with the eye's height from 40 to
+  100 km (`orbitShare`), so that up to 40 km the steps are as before on
+  every level of quality (`DS_REL` grows with `Q_MARCH`: on `low` a cap
+  alone bit from some 27 km of distance on, and the steps over a deck
+  39 km down were 35 % shorter). From orbit at `max` it bites where the
+  clouds are more than some 90 km below the eye (`DS_UP / DS_REL`),
+  continuous in the distance. On the levels with longer steps the cap
+  grows as the square root of `Q_MARCH` (0.8 km on `low`, 0.69 on `mid`):
+  a deck from 400 km is still a smooth sheet there, where 1.6 km on `low`
+  (as `Q_MARCH` itself) was grainy and see-through again; with 0.4 km the
+  frame on `low` took 1.14 ms on GL against 0.81. It
   caps the step's share of the distance (`rel`) at `upStep` over the
   distance where the ray enters the shell, once a ray: through the shell
   the distance grows by a few km of some hundreds. (As a cap on each step
@@ -3191,9 +3203,9 @@ half; 0 none; 1 all.
   light's map (`uShadow`), on a level plane through the eye, warped as the
   others: as it is, smoothed over some 300 m and over a kilometre. Each
   sample lies on the sphere of its own height, as `midColumns` looks a
-  place up by its place across (from 40 km up, `ORBIT_KM`; below, on a
-  parabola, as the views there were tuned: the sphere moved them by up to
-  5 levels in a few pixels). On the parabola the map was marched too high
+  place up by its place across (from orbit; up to 40 km on a parabola, as
+  the views there were tuned: the sphere moved them by up to 5 levels in a
+  few pixels; from 40 to 100 km it goes over, `orbitShare`, with no jump). On the parabola the map was marched too high
   far off, 2.3 km at 1500 km from under the eye, and from orbit it read no
   column at all from some 1000 km on. Drawn
   for a frame whose layer has changed, and again once the aircraft has

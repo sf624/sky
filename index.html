@@ -4164,11 +4164,12 @@ float hg(float mu, float g) {
 
 // Where the f-th share of a run of the air's march from t0 to t1 ends, as a share of the run: f^2, denser at its
 // start, as tuned for an eye in the air, where the air is densest near the eye. From orbit the eye is above the
-// air, and the densest air of the run is where it comes nearest the ground, at its end (a ray to the sea) or about
-// its lowest point (along the limb): there the runs are denser, a share of the samples on each side as long as it
-// is. (With f^2 from the top of the air, the last of 20 steps of a ray straight down to the sea was 10 km long and
+// air, and the densest air of a run is where it comes nearest the ground, at its end (a ray to the sea) or about
+// its lowest point (along the limb): there each run (before, in and beyond the planet's shadow) is denser, a share
+// of its samples on each side as long as it is. (With the first run alone, a ray that crossed the shadow and
+// reached the sunlit sea read the aerosol as before: a step in the veil where the shadow's span began.) (With f^2 from the top of the air, the last of 20 steps of a ray straight down to the sea was 10 km long and
 // read the air 5 km up: the aerosol, within 2 km of the sea, gave half its light, and the Earth by day was too
-// blue under too thin a veil: 0.016 of green against the reference's 0.034, from 400 km straight down.)
+// blue under too thin a veil: 0.016 of green against the reference's 0.034, straight down from 100 or 400 km alike: the eye above the air.)
 float airRun(float f, vec3 o, vec3 d, float t0, float t1) {
   float orbit = orbitShare();
   float c = clamp((-dot(o, d) - t0) / max(t1 - t0, 1e-6), 0.0, 1.0);
@@ -4237,13 +4238,19 @@ void clouds(vec3 o, vec3 d, float ta, float tb, float jitter,
   // Seen from far above, the steps are no longer than some DS_UP km of height (upStep): a deck is some hundreds of
   // metres deep, and steps of a share of the distance (2.5 km from 400 km, 45 degrees down) crossed it in one or
   // two, landing in it or not by the jitter: it came out a grey, see-through, grainy sheet, where photographs show
-  // smooth white decks. Only where the clouds are more than some 90 km below the eye (DS_UP / DS_REL), so the same
-  // as before up to 90 km; continuous in the distance. (As a cap on the share of the distance, upStep over the
+  // smooth white decks. It goes over with the eye's height from 40 to 100 km (orbitShare): up to 40 km the steps
+  // are as before on every level of quality (DS_REL grows with Q_MARCH, and on low a cap alone bit from some 27 km
+  // of distance on). From orbit, at max, it bites where the clouds are more than some 90 km below the eye
+  // (DS_UP / DS_REL); continuous in the distance. (As a cap on the share of the distance, upStep over the
   // distance where the ray enters the clouds: through a shell of 5 km the distance grows by a few km of hundreds.
   // As a cap on each step, the frame over the overcast view took 1.15x as long on Direct3D 11.)
-  const float DS_UP = 0.4;
+  // On the levels of quality whose steps are longer (Q_MARCH), the cap grows as its square root: on low (0.8 km)
+  // a deck from 400 km is still a smooth sheet and the frame there takes 0.81 ms on GL against 1.14 with 0.4 km;
+  // as Q_MARCH itself (1.6 km) the deck was grainy and see-through again.
+  const float DS_UP = 0.4 * sqrt(Q_MARCH);
   float upStep = DS_UP / max(abs(dot(d, normalize(d * max(ta, 0.0) + eye()))), 0.05);
-  rel = min(rel, upStep / max(ta, knee));
+  // (The cap over orbitShare: none below 40 km, the cap itself from 100 km, exactly as without the going over.)
+  rel = min(rel, upStep / (max(ta, knee) * max(orbitShare(), 1e-6)));
   float ds = max(DS_NEAR, ta * min(DS_REL * (1.0 + ta / L), rel)), dsAir = max(DS_MIN, ds);
   // The march shakes the noise of the tile too, near the eye (see
   // cloudShape): read through the GPU's filter its surfaces are facets 62 m
@@ -7213,9 +7220,11 @@ void main() {
     } else if (j < nv + ns) {
       float f = (float(j - nv) + 1.0) / float(ns);
       t1 = sa + (sb - sa) * f * f;
+      if (uAlt > ORBIT_KM.x) t1 = sa + (sb - sa) * airRun(f, o, d, sa, sb);
     } else {
       float f = (float(j - nv - ns) + 1.0) / float(nf);
       t1 = sb + (tmax - sb) * f * f;
+      if (uAlt > ORBIT_KM.x) t1 = sb + (tmax - sb) * airRun(f, o, d, sb, tmax);
     }
     j++;
     float dt = t1 - prev;
@@ -7358,8 +7367,9 @@ void main() {
   // (v along the axes of midColumns: -z and -x; the plane lies level at the eye, each sample on the sphere of its
   // own height, as midColumns looks a place up by its place across. On a parabola of RG, the map was marched too
   // high far off: 0.45 km at 1000 km from under the eye, 2.3 km at 1500, and from some 1000 to 1200 km on it read
-  // no column at all. Below ORBIT_KM.x the parabola still, as the views there were tuned: the sphere moved them by
-  // up to 5 levels in a few pixels, the march's own noise, and the places there are within some 1000 km.)
+  // no column at all. Up to ORBIT_KM.x the parabola still, as the views there were tuned: the sphere moved them by
+  // up to 5 levels in a few pixels, the march's own noise, and the places there are within some 1000 km. From
+  // there to ORBIT_KM.y it goes over to the sphere (orbitShare), with no jump at 40 km.)
   float vv = dot(v, v);
   float lod = max(log2(0.5 * max(texel.x, texel.y) / TEXEL_KM), 0.0);
   vec3 tau = vec3(0.0);
@@ -7367,7 +7377,8 @@ void main() {
   for (int i = 0; i < LONG_N(3 * N); i++) {
     float hh = uMid.z + uMid.w * (float(i / 3) + 0.5) / float(N);
     float r = RG + hh;
-    vec3 q = vec3(-v.y, uAlt > ORBIT_KM.x ? hh - uAlt - vv / (r + sqrt(max(r * r - vv, 0.0))) : -vv / (2.0 * RG) + (hh - uAlt), -v.x);
+    float par = -vv / (2.0 * RG) + (hh - uAlt);
+    vec3 q = vec3(-v.y, uAlt > ORBIT_KM.x ? mix(par, hh - uAlt - vv / (r + sqrt(max(r * r - vv, 0.0))), orbitShare()) : par, -v.x);
     float den = midExtinction(midDensity(q, max(lod, i % 3 == 0 ? 0.0 : i % 3 == 1 ? 1.8 : 4.0), false, false)) * uMid.w / float(N);
     tau += den * vec3(equal(ivec3(i % 3), ivec3(0, 1, 2)));
   }
@@ -8104,9 +8115,11 @@ void main() {
     } else if (j < NV + NSHADE) {
       float f = (float(j - NV) + 1.0) / float(NSHADE);
       t1 = sa + (sb - sa) * f * f;
+      if (uAlt > ORBIT_KM.x) t1 = sa + (sb - sa) * airRun(f, o, d, sa, sb);
     } else {
       float f = (float(j - NV - NSHADE) + 1.0) / float(NFAR);
       t1 = sb + (tmax - sb) * f * f;
+      if (uAlt > ORBIT_KM.x) t1 = sb + (tmax - sb) * airRun(f, o, d, sb, tmax);
     }
     bool atLayer = tLayer < t1;
     if (atLayer) t1 = tLayer; else j++;
