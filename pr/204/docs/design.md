@@ -2371,7 +2371,7 @@ each cloud, not on its surface; no normal of the field enters it.
   directions of `skyAt` took 5.7 s of Microsoft's compiler.) The sky's
   light through a deck seen from under it is in this unit too, as the sky's
   light marched in the heaps beside it: the two agree within a quarter at
-  every depth and height of the sun. (Until #197 it kept the unit it was
+  every depth and height of the sun. (Until #204 it kept the unit it was
   set in, `2 cloudSky`, some twice as bright: where a deck's base met the
   heaps', the two lights drew pale ovals and arcs, most with the sun low.)
 - *Seen from below*, the lower part of a cloud (`basal`, faded out where
