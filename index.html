@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <!-- The Pages workflow replaces "dev" with the commit (and the pull request) it publishes: shown by ?debug=1. -->
-<meta name="build" content="455d660 main">
+<meta name="build" content="c1dae66 main">
 <title>Sky — レイリー散乱の空</title>
 <style>
   :root {
@@ -4787,8 +4787,12 @@ void clouds(vec3 o, vec3 d, float ta, float tb, float jitter,
       // took the deck's light, bright and bluish beside the heaps' bases,
       // and from 0.3 km under heaps and sheet it hung under them as flat
       // pale patches with clean outlines, like holes cut out of paper:
-      // issue #197.)
-      float basal = smoothstep(0.0, 0.1, max(fb, fbIn)) * (1.0 - smoothstep(0.5, 0.9, formAt));
+      // issue #197.) (Out by a form of 0.7: faded out by 0.9, at cloud 0.65,
+      // whose form is 0.7 to 0.8 there, such pieces kept a third to a half
+      // of the deck's light, and at the same depth over them that light is
+      // 2 to 8 times the heaps' from the sun and 1 to 4 times from the sky:
+      // the patches stayed, pale on the heaps' dark bases.)
+      float basal = smoothstep(0.0, 0.1, max(fb, fbIn)) * (1.0 - smoothstep(0.5, 0.7, formAt));
       // The slow parts of the light change little across the picture: the
       // depth towards the light
       // past its first two steps (tauCM, with the long shadows), the depth

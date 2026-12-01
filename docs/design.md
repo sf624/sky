@@ -1915,12 +1915,16 @@ seen from far above.)
   base was a bright patch with the column map's texels in it.) A heap's
   base is as light as the heap is narrow: no term of its own. The deck's
   light also fades out as the layer's form (`formAt`, read where the light
-  is worked out) goes from 0.5 to 0.9, by the form and not by the heaps'
+  is worked out) goes from 0.5 to 0.7, by the form and not by the heaps'
   share there: where the form is that of heaps, a piece of sheet whose
   base was whole took it, and from 0.3 km such pieces hung under the
   heaps as flat pale patches with clean outlines, like holes cut out of
-  paper (#197). Where `basal` fades so, so does the depth of a flat sheet
-  towards the light (`slabbed`, below): those bases are lit as the heaps'.
+  paper (#197). At the same depth over a base, the deck's light is 2 to 8
+  times the heaps' from the sun and 1 to 4 times from the sky, so a third
+  of it is enough to show: faded out by 0.9, the patches stayed at cloud
+  0.65, whose form is 0.7 to 0.8. Where `basal` fades so, so does the
+  depth of a flat sheet towards the light (`slabbed`, below): those bases
+  are lit as the heaps'.
 
 **The march** (`clouds`) runs from where the ray enters the shell (`ta`) to
 where it leaves it (`tb`). A ray that goes on to the sea leaves it at the
