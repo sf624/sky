@@ -147,6 +147,15 @@ test('detailScale: larger blobs, larger scale', () => {
   assert.ok(M.detailScale(natural) > 1.5 * M.detailScale(fine));
 });
 
+test('crumbs: heaps with a swarm of specks about them score high, separate heaps alone low', () => {
+  // Blue sea; white discs of radius 20 px in a row, and with a speck of 2 x 2 px every 12 px between them.
+  const sea = [40, 80, 160], disc = (x, y) => [60, 192, 324].some((c) => (x - c) ** 2 + (y - 128) ** 2 < 400);
+  const heaps = pic(W, H, (x, y) => (disc(x, y) ? 230 : sea));
+  const swarm = pic(W, H, (x, y) => (disc(x, y) || (x % 12 < 2 && y % 12 < 2) ? 230 : sea));
+  assert.ok(M.crumbs(heaps) < 0.01);
+  assert.ok(M.crumbs(swarm) > 0.3);
+});
+
 test('judge: PASS, FAIL, KNOWN, and PASS? for a known flaw that passes', () => {
   const img = pic(16, 16, () => 100);
   const e = (min, expected) => ({ name: 'x', measures: [{ measure: 'lumaPct', min }], expected });

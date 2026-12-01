@@ -409,6 +409,14 @@ export function blobSize(img, opt = {}) {
   return s ? a.reduce((x, v) => x + v * v, 0) / s / (R.w * R.h) : 0;
 }
 
+// crumbs: the share of the cloud mask's pixels in parts smaller than opt.small (default 0.0005) of the region: crumbs
+// about larger heaps, or a field of tiny heaps. Separate heaps of a few hundred m and more: low.
+export function crumbs(img, opt = {}) {
+  const R = region(img, opt.region), a = blobs(cloudMask(R, opt), R.w, R.h), k = (opt.small ?? 0.0005) * R.w * R.h;
+  const s = a.reduce((x, v) => x + v, 0);
+  return s ? a.filter((v) => v < k).reduce((x, v) => x + v, 0) / s : 0;
+}
+
 // The luma's local contrast: luma minus its box mean over (2k+1)^2 px, divided by the region's median luma.
 function highPass(R, k) {
   const { w, h, l } = R, I = new Float64Array((w + 1) * (h + 1));
@@ -943,4 +951,4 @@ export function straightRun(img, { region: box, pct = 80, tol = 8, gap = 3, step
   return best;
 }
 
-export const MEASURES = { tileRepeat, straightRun, fray, foamCover, foamLight, foamRepeat, foamBig, foamWays, foamLong, lumaPct, brightColour, meanColour, cover, coverRise, coverFall, exposureStep, balanceStep, lumaRise, flatPlate, clumping, regularity, spectrumPeak, detailScale, specksCv, speckDensity, grain, verticalWalls, edgeRatio, relief, blobSize, lineDip, columnJump, patchStops, stars, starShape, texture, fringe, rollEven, rollLong };
+export const MEASURES = { tileRepeat, straightRun, fray, foamCover, foamLight, foamRepeat, foamBig, foamWays, foamLong, lumaPct, brightColour, meanColour, cover, coverRise, coverFall, exposureStep, balanceStep, lumaRise, flatPlate, clumping, regularity, spectrumPeak, detailScale, specksCv, speckDensity, grain, verticalWalls, edgeRatio, relief, blobSize, crumbs, lineDip, columnJump, patchStops, stars, starShape, texture, fringe, rollEven, rollLong };

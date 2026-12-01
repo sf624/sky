@@ -2894,6 +2894,9 @@ const float CF_SEAM = 0.3;
 const float CF_RAG = 0.08;          // how far the seams between heads reach up into a heap's base, km
 const float CF_HEAD0 = 0.36;         // the heads' height that moves nothing (about their mean)
 const float CF_GATE = 0.6;          // how much a head carves in the seams of the size above it
+// Few clouds: the heads of 2 km to 250 m are gone under CF_FEW.x of the slider (the layer's amount) and whole from
+// CF_FEW.y on. (On the low domes of few heaps they cut each heap into a crowd of crumbs, seen from above.)
+const vec2 CF_FEW = vec2(0.4, 0.5);
 
 const float CF_OUT = 0.28;           // how far heads may stand out of a dome at most, km
 const float CF_EDGE = 0.25;         // a heap's density per km inside its surface is 1 over this (times CF_SHARP)
@@ -3447,7 +3450,10 @@ float cloudShape(vec3 p, float lod, bool fine, out float y, out vec4 q, out floa
     // (Its heads go over into the heaps' where a heap's dome stands out of it, within 150 m either way: switched at
     // the line where the two meet, the heads' sizes jumped there, and the dome ended in a flat face.)
     float tw = smoothstep(-0.15, 0.15, towerKm - near.x + sink);
-    vec4 hd = CF_HEAD * mix(vec4(1.0), TW_HEAD, tw);
+    // (With few clouds the heaps' large heads fade out, a tower's stay: from above a few heaps are whole bodies, their
+    // finer heads and carving left. Not read where they are gone.)
+    float large = mix(smoothstep(CF_FEW.x, CF_FEW.y, a.cloud), 1.0, tw);
+    vec4 hd = large * CF_HEAD * mix(vec4(1.0), TW_HEAD, tw);
     near = vec2(max(near.x, towerKm + sink), mix(near.y, TW_SEAM, tw));
     heapOut = mix(CF_OUT, TW_OUT, tw);
     heapKm = near.x - sink;
@@ -3459,10 +3465,15 @@ float cloudShape(vec3 p, float lod, bool fine, out float y, out vec4 q, out floa
     // their floor: clamped all together, that floor was the dome itself, smooth, wherever two large seams met.)
     // (Not from so far that a texel of the read is a head and more: they are smoothed away there, and fade out before.)
     if (heapKm > -CF_OUT && heapKm < heapIn + CF_OUT && lod < 3.5) {
-      vec2 hk = (1.0 - smoothstep(2.5, 3.5, lod)) * headsKm2(textureLod(uHeads, q.xyz + shake * (shaken / 128.0), max(lod, 0.0)), hd * vec4(vec2(smoothstep(0.0, 0.4, heapUp)), vec2(smoothstep(0.0, 0.2, heapUp))), heapGate);
       // (On a low dome the heads are smaller too, by heapSmall: at their full size they cut it to crumbs.)
       heapSmall = mix(clamp(near.y / 0.4, 0.25, 1.0), TW_SMALL, tw);
-      heapHeads = max(hk.x, -heapIn) + heapSmall * hk.y;
+      if (large > 0.0) {
+        vec2 hk = (1.0 - smoothstep(2.5, 3.5, lod)) * headsKm2(textureLod(uHeads, q.xyz + shake * (shaken / 128.0), max(lod, 0.0)), hd * vec4(vec2(smoothstep(0.0, 0.4, heapUp)), vec2(smoothstep(0.0, 0.2, heapUp))), heapGate);
+        heapHeads = max(hk.x, -heapIn) + heapSmall * hk.y;
+      }
+      // (Where the large heads are gone, the finer ones carve as in their seams, CF_GATE: ungated, as outside the
+      // large heads' reach, they cut the few heaps' edges into grit.)
+      heapGate = mix(CF_GATE, heapGate, large);
     }
     sheetF = f;
     // (Outside the heads' reach the march may stride farther: the field falls faster there.)
