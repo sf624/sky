@@ -1834,8 +1834,9 @@ seen from far above.)
   beside it). (As cones, the Worley cells of the noise, heads were soft
   lobes. Clamped all together, the seams' floor was the dome itself, smooth
   wherever two large seams met.) With few clouds the heaps' heads of 2 km
-  to 250 m fade out (`CF_FEW`: gone under a layer's amount of 0.4, whole
-  from 0.5; a tower's stay): on the low domes of few heaps they cut each
+  to 250 m fade out: they come with the form's turn to a sheet (weighted
+  by `1 - form`: gone up to a slider of 0.5 at a mean region, whole at
+  0.85; a tower's stay). On the low domes of few heaps they cut each
   heap into a crowd of crumbs from above (crumbs from 11 km 0.14 to 0.16
   of the cover, against some 0.08 with them gone). Where they are gone they
   are not read, and the smaller heads carve as in their seams (`CF_GATE`):

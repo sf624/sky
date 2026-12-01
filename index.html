@@ -2894,9 +2894,6 @@ const float CF_SEAM = 0.3;
 const float CF_RAG = 0.08;          // how far the seams between heads reach up into a heap's base, km
 const float CF_HEAD0 = 0.36;         // the heads' height that moves nothing (about their mean)
 const float CF_GATE = 0.6;          // how much a head carves in the seams of the size above it
-// Few clouds: the heads of 2 km to 250 m are gone under CF_FEW.x of the slider (the layer's amount) and whole from
-// CF_FEW.y on. (On the low domes of few heaps they cut each heap into a crowd of crumbs, seen from above.)
-const vec2 CF_FEW = vec2(0.4, 0.5);
 
 const float CF_OUT = 0.28;           // how far heads may stand out of a dome at most, km
 const float CF_EDGE = 0.25;         // a heap's density per km inside its surface is 1 over this (times CF_SHARP)
@@ -3450,9 +3447,11 @@ float cloudShape(vec3 p, float lod, bool fine, out float y, out vec4 q, out floa
     // (Its heads go over into the heaps' where a heap's dome stands out of it, within 150 m either way: switched at
     // the line where the two meet, the heads' sizes jumped there, and the dome ended in a flat face.)
     float tw = smoothstep(-0.15, 0.15, towerKm - near.x + sink);
-    // (With few clouds the heaps' large heads fade out, a tower's stay: from above a few heaps are whole bodies, their
-    // finer heads and carving left. Not read where they are gone.)
-    float large = mix(smoothstep(CF_FEW.x, CF_FEW.y, a.cloud), 1.0, tw);
+    // (The heaps' heads of 2 km to 250 m come with the form's turn to a sheet, 1 - form: gone up to a slider of 0.5 at
+    // a mean region, whole at 0.85; a tower's stay. On the low domes of few heaps they cut each heap into a crowd of
+    // crumbs, seen from above; without them a few heaps are whole bodies, their finer heads and carving left. Faded
+    // over 0.4 to 0.5 of the slider instead, the cover from 3 km fell as the slider rose. Not read where they are gone.)
+    float large = mix(1.0 - a.form, 1.0, tw);
     vec4 hd = large * CF_HEAD * mix(vec4(1.0), TW_HEAD, tw);
     near = vec2(max(near.x, towerKm + sink), mix(near.y, TW_SEAM, tw));
     heapOut = mix(CF_OUT, TW_OUT, tw);
