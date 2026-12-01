@@ -1710,9 +1710,9 @@ seen from far above.)
     R at the middles of the first lattice's cells, G at the corners; read
     by `texelFetch`, no sampler of its own; far's own read stays on level
     0). The groups are where the field is over a mark `FS_MARK`, about
-    0.557 at 0.05 and 0.545 at 0.5, less 0.04 more over the change to
-    main's heaps; so the groups hold some 0.4 of the sea, and the slider
-    sets how much cloud they hold (below). The hashes' salts put the place
+    0.571 at 0.05 and 0.562 at 0.5, a little higher over the change to
+    main's heaps (most at 0.4); so the groups hold some 0.35 of the sea,
+    and the slider sets how much cloud they hold (below). The hashes' salts put the place
     where the page opens deep inside a group (the field 0.82 there).
   - *Bodies, small sites and corner sites* (`fewSite`, `fewAdd`): in each
     large cell of `FS_CELL` = 5.12 km a body, in each of its four cells of
@@ -1764,8 +1764,9 @@ seen from far above.)
     the sites are not read. Under 0.05 the groups empty as main's clouds go
     (none by 0.03). The cover from 30 km straight down, over 49 places that
     tile the map (the left 55 % of each still, away from the glitter):
-    COVER49 at 0.05 to 0.5 (main: 0.027, 0.031, 0.034, 0.038, 0.042, 0.047,
-    0.052, 0.056, 0.061, 0.065).
+    0.028, 0.031, 0.034, 0.038, 0.043, 0.047, 0.052, 0.058, 0.058 and 0.065
+    at 0.05 to 0.5, within 0.003 of main's (0.027, 0.031, 0.034, 0.038,
+    0.042, 0.047, 0.052, 0.056, 0.061, 0.065) and nowhere falling.
   - *Cost*: a place reads the sites of its body's disc (the body and one
     small site) or of its corner's, sometimes both near their edges, and
     none in the gaps; there the distance to the nearest disc bounds the
@@ -1774,7 +1775,13 @@ seen from far above.)
     dome. Small sites are left out of reads from mip 3.5 on (the sea's
     mirror, the first stage far off). The sites stay three calls, not a
     loop: kept a loop (`LONG_N`), the clouds' passes took 10 to 30 % longer
-    on this machine's GL. COST. The tests on `few` take `UNSEEN` (see the
+    on this machine's GL. On GL (`EXT_disjoint_timer_query`, 1920 x 1080,
+    cloud 0.2) the clouds' passes take 1.17 times main's from 3 km and 0.83
+    times from 0.3 km (less cloud in that view). Direct3D 11 compiles
+    `fs (CLOUD_PASS)` some 1.5 to 1.7 times as long as main's (6.4 to some
+    10 s with `d3d fxc`): any code of the sites, a few hundred
+    instructions, costs that, not one part of it (the hash, the power, the
+    dome, the fetch). The tests on `few` take `UNSEEN` (see the
     GLSL rules in [development.md](development.md)).
   - *The map of the tops* takes the sites' domes, and the discs only within
     reach of a site (up to 0.3; from there on, all of them).
