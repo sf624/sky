@@ -4193,9 +4193,9 @@
      "max": 0.25
     }
    ],
-   "bad": "797e5b1",
-   "fixed": "a09107a",
-   "note": "A deck (cloud 0.9) straight down from 400 km: a tile is some 384 px. The largest correlation of the picture with itself one tile on: 0.61 at 5472698, 0.40 with the weather at large (bigCloud, 797e5b1; the grid could still be found in the decks), 0.08 with the map turned and shifted from cell to cell (mapCells), 0.07 with the cell under the start turned too, by the programs with CELLS. Weather that does not repeat gives some 0.2."
+   "bad": "69af871",
+   "fixed": "5c99fc3",
+   "note": "A deck (cloud 0.9) straight down from 400 km: a tile is some 384 px. The largest correlation of the picture with itself one tile on: 0.61 at 5472698, 0.40 with the weather at large (bigCloud, 69af871; the grid could still be found in the decks), 0.08 with the map turned and shifted from cell to cell (mapCells), 0.07 with the cell under the start turned too, by the programs with CELLS. Weather that does not repeat gives some 0.2."
   },
   {
    "name": "orbit-weather-no-grid-half-400km",
@@ -4214,9 +4214,9 @@
      "max": 0.3
     }
    ],
-   "bad": "797e5b1",
-   "fixed": "a09107a",
-   "note": "Half cover (cloud 0.5) straight down from 400 km. The largest correlation of the picture with itself one tile on: 0.40 at 797e5b1, 0.20 with the map turned and shifted from cell to cell (mapCells), 0.21 with the cell under the start turned too. Five loads of the view at 5b175df: 0.221 each (spread 0); the limit at 0.3, half way to the bad commit's 0.40."
+   "bad": "69af871",
+   "fixed": "5c99fc3",
+   "note": "Half cover (cloud 0.5) straight down from 400 km. The largest correlation of the picture with itself one tile on: 0.40 at 69af871, 0.20 with the map turned and shifted from cell to cell (mapCells), 0.21 with the cell under the start turned too. Five loads of the view at cc2be8f: 0.221 each (spread 0); the limit at 0.3, half way to the bad commit's 0.40."
   },
   {
    "name": "orbit-weather-at-large-400km",
@@ -4246,7 +4246,7 @@
     }
    ],
    "bad": "5472698",
-   "fixed": "a09107a",
+   "fixed": "5c99fc3",
    "note": "A deck (cloud 0.9) 45 degrees down, 3000 km from the start (the weather at large is whole within 1250 km of it, at every height): on the left a deck, on the right a clear region. Their cloud covers: 0.78 and 0.01 with the weather at large by place and the map turned by cell; at 5472698 the cover is the same everywhere (0.69 and 0.67 at the start). (At the start, as before step 5, the right was a clear region only from orbit.) (The left region's cover passes at the bad commit too, 0.69: the right one tells.)"
   },
   {
@@ -4266,9 +4266,9 @@
      "max": 65
     }
    ],
-   "bad": "9b8e4c7",
-   "fixed": "5b175df",
-   "note": "A deck straight down from 70 km over a border of the cells (157 km from the start, half way through the hand-over to the turned map). The longest straight run of strong edges: 90 px at 9b8e4c7, 44 px with the blend kept; at 100 and 200 km 54 and 53 against 39 and 40; natural decks from orbit 30 to 55."
+   "bad": "50fc1e1",
+   "fixed": "cc2be8f",
+   "note": "A deck straight down from 70 km over a border of the cells (157 km from the start, half way through the hand-over to the turned map). The longest straight run of strong edges: 90 px at 50fc1e1, 44 px with the blend kept; at 100 and 200 km 54 and 53 against 39 and 40; natural decks from orbit 30 to 55."
   },
   {
    "name": "cirrus-cleared-glow-11km",
@@ -4288,9 +4288,9 @@
      "max": 110
     }
    ],
-   "bad": "9b8e4c7",
-   "fixed": "5b175df",
-   "note": "The sky just beside the sun (24 degrees up), 3000 km from the start, cirrus 1, where the weather at large leaves none: 158.8 at 9b8e4c7, 93.2 fixed, as with cirrus 0 (93.2)."
+   "bad": "50fc1e1",
+   "fixed": "cc2be8f",
+   "note": "The sky just beside the sun (24 degrees up), 3000 km from the start, cirrus 1, where the weather at large leaves none: 158.8 at 50fc1e1, 93.2 fixed, as with cirrus 0 (93.2)."
   },
   {
    "name": "orbit-clear-sea-cloud-0.4-400km",
@@ -4319,9 +4319,9 @@
      "max": 1.015
     }
    ],
-   "bad": "9b8e4c7",
-   "fixed": "5b175df",
-   "note": "The clear sea at cloud 0.9 over the same at 0.4, at a fixed exposure: 0.963 at 9b8e4c7 (the sea got some 0.35 of its sky's light; the air's veil over it is the most of what is seen), 1.001 fixed."
+   "bad": "50fc1e1",
+   "fixed": "cc2be8f",
+   "note": "The clear sea at cloud 0.9 over the same at 0.4, at a fixed exposure: 0.963 at 50fc1e1 (the sea got some 0.35 of its sky's light; the air's veil over it is the most of what is seen), 1.001 fixed."
   },
   {
    "name": "twilight-low-sky-away-0.3km",
@@ -4463,7 +4463,7 @@
     }
    ],
    "bad": "5472698",
-   "fixed": "78f7fda",
+   "fixed": "bf765cd",
    "note": "A deck (cloud 0.9) 45 degrees down from 400 km, the middle of the picture. Its median luma: 154 at 5472698 (steps of a share of the distance, 2.5 km there, crossing the deck in one or two), 195 with steps of at most 0.4 km of height (upStep)."
   },
   {
@@ -4485,7 +4485,7 @@
     }
    ],
    "bad": "5472698",
-   "fixed": "444c739",
+   "fixed": "e4e73c9",
    "note": "The limb at night from 400 km over a deck (cloud 0.9), the top of its curve. The dip of a thin dark line under the airglow's: 0.357 at 5472698, 0.005 with glowNear added after the rays' branches."
   },
   {
@@ -4507,7 +4507,7 @@
     }
    ],
    "bad": "5472698",
-   "fixed": "39da220",
+   "fixed": "4d17ab0",
    "note": "The glint 30 degrees down with the sun 30 degrees up. The darkest 2 % of its middle: 123 at 5472698 (the blocks), 160 once the sea reads the shadow over a texel from orbit; 160.1 in each of five fresh loads and in another Chrome run (spread 0), so the limit keeps 8 levels of room."
   },
   {
@@ -4540,7 +4540,7 @@
     }
    ],
    "bad": "5472698",
-   "fixed": "cef356b",
+   "fixed": "95d33df",
    "note": "The clear sea straight down from 400 km, the sun 32 degrees up, away from it. Red and blue over green of the middle, in linear light: 0.21 and 3.47 at 5472698, 0.27 and 3.07 with the march denser near the ground (airRun). In the page's linear light (no camera) the air now matches the reference (tools/ref) within 4 %; photographs from the station show the sea at 0.55 to 0.75 and 1.16 to 1.61: the rest is the camera's colour."
   }
  ]
