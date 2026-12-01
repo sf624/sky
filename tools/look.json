@@ -4438,12 +4438,13 @@
   },
   {
    "name": "few-zenith-clear-0.3km",
-   "q": "date=172&time=15.75&cirrus=0&alt=0.3&pitch=35&cloud=0.2",
+   "q": "date=172&time=15.75&cirrus=0&alt=0.3&pitch=35&cloud=0.2&at=0,0",
    "reported": "2026-12-01",
    "wrong": "at few clouds (0.2) a viewer at the start, 0.3 km over the sea looking up, stood under one big fused grey base that covered half the sky (round 3 of #189); photographs of fair-weather cumulus from the ground show separate heaps with blue between",
    "measures": [
     {
      "measure": "cover",
+     "label": "grey base overhead",
      "region": [
       0.25,
       0,
@@ -4451,19 +4452,104 @@
       0.5
      ],
      "cloudLuma": 60,
+     "cloudLumaMax": 130,
      "cloudSat": 0.3,
-     "max": 0.18
+     "max": 0.09
     }
    ],
    "reference": {
-    "a1406c6": {
-     "cover": 0.1211
+    "4ce2d81": {
+     "grey base overhead": 0.0
     },
     "390e31f": {
-     "cover": 0.2539
+     "grey base overhead": 0.144
     }
    },
-   "note": "The upper sky away from the sun, with the grey of a base in the mask (saturation up to 0.3). Limit between main (0.121) and 390e31f (0.254); round 4 of #189 0.004 (the start's zenith clear)."
+   "note": "The upper sky away from the sun: the share of it that is the grey of a shaded base (luma 60 to 130, saturation up to 0.3), not sunlit heaps. Four places deep inside groups of few heaps (the start and three others; round 5 of #189: the guard is no ceiling overhead anywhere in a group, not a start kept clear). Limit between round 3's fused base at the start, 390e31f (0.144), and the most of main and round 5 at these places (0.044 and 0.059)."
+  },
+  {
+   "name": "few-zenith-clear-0.3km-at-102-92",
+   "q": "date=172&time=15.75&cirrus=0&alt=0.3&pitch=35&cloud=0.2&at=102,92",
+   "reported": "2026-12-01",
+   "wrong": "at few clouds (0.2) a viewer at the start, 0.3 km over the sea looking up, stood under one big fused grey base that covered half the sky (round 3 of #189); photographs of fair-weather cumulus from the ground show separate heaps with blue between",
+   "measures": [
+    {
+     "measure": "cover",
+     "label": "grey base overhead",
+     "region": [
+      0.25,
+      0,
+      1,
+      0.5
+     ],
+     "cloudLuma": 60,
+     "cloudLumaMax": 130,
+     "cloudSat": 0.3,
+     "max": 0.09
+    }
+   ],
+   "reference": {
+    "4ce2d81": {
+     "grey base overhead": 0.013
+    }
+   },
+   "note": "The upper sky away from the sun: the share of it that is the grey of a shaded base (luma 60 to 130, saturation up to 0.3), not sunlit heaps. Four places deep inside groups of few heaps (the start and three others; round 5 of #189: the guard is no ceiling overhead anywhere in a group, not a start kept clear). Limit between round 3's fused base at the start, 390e31f (0.144), and the most of main and round 5 at these places (0.044 and 0.059)."
+  },
+  {
+   "name": "few-zenith-clear-0.3km-at-159-128",
+   "q": "date=172&time=15.75&cirrus=0&alt=0.3&pitch=35&cloud=0.2&at=159,128",
+   "reported": "2026-12-01",
+   "wrong": "at few clouds (0.2) a viewer at the start, 0.3 km over the sea looking up, stood under one big fused grey base that covered half the sky (round 3 of #189); photographs of fair-weather cumulus from the ground show separate heaps with blue between",
+   "measures": [
+    {
+     "measure": "cover",
+     "label": "grey base overhead",
+     "region": [
+      0.25,
+      0,
+      1,
+      0.5
+     ],
+     "cloudLuma": 60,
+     "cloudLumaMax": 130,
+     "cloudSat": 0.3,
+     "max": 0.09
+    }
+   ],
+   "reference": {
+    "4ce2d81": {
+     "grey base overhead": 0.035
+    }
+   },
+   "note": "The upper sky away from the sun: the share of it that is the grey of a shaded base (luma 60 to 130, saturation up to 0.3), not sunlit heaps. Four places deep inside groups of few heaps (the start and three others; round 5 of #189: the guard is no ceiling overhead anywhere in a group, not a start kept clear). Limit between round 3's fused base at the start, 390e31f (0.144), and the most of main and round 5 at these places (0.044 and 0.059)."
+  },
+  {
+   "name": "few-zenith-clear-0.3km-at-128-35",
+   "q": "date=172&time=15.75&cirrus=0&alt=0.3&pitch=35&cloud=0.2&at=128,35",
+   "reported": "2026-12-01",
+   "wrong": "at few clouds (0.2) a viewer at the start, 0.3 km over the sea looking up, stood under one big fused grey base that covered half the sky (round 3 of #189); photographs of fair-weather cumulus from the ground show separate heaps with blue between",
+   "measures": [
+    {
+     "measure": "cover",
+     "label": "grey base overhead",
+     "region": [
+      0.25,
+      0,
+      1,
+      0.5
+     ],
+     "cloudLuma": 60,
+     "cloudLumaMax": 130,
+     "cloudSat": 0.3,
+     "max": 0.09
+    }
+   ],
+   "reference": {
+    "4ce2d81": {
+     "grey base overhead": 0.005
+    }
+   },
+   "note": "The upper sky away from the sun: the share of it that is the grey of a shaded base (luma 60 to 130, saturation up to 0.3), not sunlit heaps. Four places deep inside groups of few heaps (the start and three others; round 5 of #189: the guard is no ceiling overhead anywhere in a group, not a start kept clear). Limit between round 3's fused base at the start, 390e31f (0.144), and the most of main and round 5 at these places (0.044 and 0.059)."
   }
  ]
 }

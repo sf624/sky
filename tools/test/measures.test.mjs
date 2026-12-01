@@ -141,6 +141,13 @@ test('detailScale: larger blobs, larger scale', () => {
   assert.ok(M.detailScale(natural) > 1.5 * M.detailScale(fine));
 });
 
+test('cover with cloudLumaMax: a grey base counts, sunlit white and blue sky do not', () => {
+  const sky = pic(100, 100, (x, y) => (x < 30 ? 120 : x < 60 ? 235 : [60, 110, 200]));
+  const opt = { cloudLuma: 60, cloudSat: 0.3 };
+  assert.ok(Math.abs(M.cover(sky, opt) - 0.6) < 1e-9);
+  assert.ok(Math.abs(M.cover(sky, { ...opt, cloudLumaMax: 130 }) - 0.3) < 1e-9);
+});
+
 test('crumbs: heaps with a swarm of specks about them score high, separate heaps alone low', () => {
   // Blue sea; white discs of radius 20 px in a row, and with a speck of 2 x 2 px every 12 px between them.
   const sea = [40, 80, 160], disc = (x, y) => [60, 192, 324].some((c) => (x - c) ** 2 + (y - 128) ** 2 < 400);

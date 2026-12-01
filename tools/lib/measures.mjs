@@ -23,13 +23,14 @@ const at = (s, p) => s[Math.min(s.length - 1, Math.max(0, Math.round(p / 100 * (
 const mean = (a) => a.reduce((s, v) => s + v, 0) / (a.length || 1);
 const median = (a) => (a.length ? at(sorted(a), 50) : 0);
 
-// The cloud mask of a region: pixels at least `cloudLuma` in luma whose saturation ((max - min) / max of r, g,
-// b) is at most `cloudSat`. A rough mask: grey haze near the horizon passes it, and so does a white glitter.
-export function cloudMask(R, { cloudLuma: min = 120, cloudSat: sat = 0.22 } = {}) {
+// The cloud mask of a region: pixels at least `cloudLuma` in luma (and at most `cloudLumaMax`, if given: the grey
+// of shaded bases alone) whose saturation ((max - min) / max of r, g, b) is at most `cloudSat`. A rough mask: grey
+// haze near the horizon passes it, and so does a white glitter.
+export function cloudMask(R, { cloudLuma: min = 120, cloudLumaMax: max = 255, cloudSat: sat = 0.22 } = {}) {
   const m = new Uint8Array(R.l.length);
   for (let i = 0; i < m.length; i++) {
     const hi = Math.max(R.r[i], R.g[i], R.b[i]), lo = Math.min(R.r[i], R.g[i], R.b[i]);
-    m[i] = R.l[i] >= min && hi > 0 && (hi - lo) / hi <= sat ? 1 : 0;
+    m[i] = R.l[i] >= min && R.l[i] <= max && hi > 0 && (hi - lo) / hi <= sat ? 1 : 0;
   }
   return m;
 }
