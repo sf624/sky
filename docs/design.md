@@ -1572,7 +1572,43 @@ the joins between its kinds drew flat-topped blocks, walls and rims.)
   stands higher over the largest of its cells of 4 km to 1 km, by up to
   0.7 `CF_RELIEF` = 0.35 of its height (some 100 m; the profile is read at
   `t / (1 + rise)`): relief without holes, which a low sun shows and a
-  high one hardly.
+  high one hardly. Over that, domes of unlike size packed edge to edge:
+  the top sinks between them by up to `CF_DOMES.x` = 0.35 of its height,
+  as a shift of the profile (`(t + dip) / (1 + rise)`, so that the lumps
+  on it keep their size). The domes are the balls of `uHeads` of 2 km,
+  1 km and 500 m (one read), each taken as a paraboloid `1 - d^2 / 2`
+  of its radius `d`, wider than the ball, to the read's floor at
+  `d^2 = 2`: every place lies under some dome, and neighbours meet in
+  V-shaped creases. The highest of the three wins, by weights
+  (`CF_DOME_W`, `CF_DOME_B`) that swap the 2 km and the 1 km domes over
+  patches of the noise read at 32 km (`m.r`): here large cells, there
+  small. The dip is `(1 - dome)^1.5` (broad crowns, narrow creases);
+  from afar, where the domes are a few pixels wide (the read's level
+  from -1.75 to -0.25), the top sinks by its mean instead (`CF_DOME_MEAN`,
+  from a Monte Carlo of the balls): their creases were fields of equal
+  dark specks from 40 km and from cruise height. Only in a sheet
+  (`1 - form`), not in the record's smooth. (As the balls themselves, half-spheres on a floor, the largest
+  read as a flat pancake a km wide from 3 km, and the floor between
+  them as broad soft hollows. A power over 1.5 on a narrower dome made
+  mesas: flat tops with cliffs. A second read drawn out along the wind,
+  for rows, drew streaks towards the horizon from cruise height.)
+  The dip only lowers the field, so it is worked out only where the
+  sheet may hold cloud without it (elsewhere the place is outside either
+  way): where its field is over 0, or under it by no more than the knobs
+  that the fine noise raises where the form is high (`0.2 * CF_KNOB *
+  form`, the margin of `cloudField`'s own gate). It is read only where it
+  does not fade to its mean. The early way
+  out (`tTop`) is lower by the least dip, its mean from afar, where no
+  heap stands. In clear air between the top without the dip and the
+  sunk top the march takes longer steps (see the march). Counted per
+  pixel in the overcast view of `d3dperf` (1920 x 1080, the second
+  stage), the dip read at every place under the bound took a read of
+  `uHeads` at 14.3 of the 19.5 reads of the field, mostly in clear air
+  over the top, and the sunk top 1.7 more reads with the whole shape
+  worked out; the low clouds' two stages took 45 % longer on GL and the
+  frame a third longer on Direct3D 11. Now 7.1 reads of `uHeads`, and
+  a few more whole shapes than before the domes (13.2 against 12.6);
+  the two stages take about a fifth longer than without the domes on GL.
 - **The fine noise** (`cloudField`): `uNoise` again, 7 times finer
   (`DETAIL`: Worley cells of 285, 143 and 71 m), read at the pixel's own
   mip level (from far, cells of a few pixels thin the cloud evenly and do
@@ -1790,9 +1826,22 @@ grows with them.
   `CT`. So a cloud in front of the horizon looks the same above and below
   it.
 - In clear air the field tells roughly how far the next surface is: steps
-  of `0.35 * |f|`, between `FINE * ds` and `COARSE * dsAir`. A long stride
+  of `0.6 * |f|`, between `FINE * ds` and `COARSE * dsAir`. A long stride
   that lands inside a cloud steps back, and the next three steps in clear
-  air are at most `ds`, so edges come out crisp. Inside, steps of
+  air are at most `ds`, so edges come out crisp. Under a sheet's top as it
+  stands without its domes but over the top sunk between them
+  (`sheetGap`, how far over it, from the profile solved for the field's
+  0), a ray going down steps 0.5 to 0.8 of the way down to the sunk top
+  (less a share new for each pixel and frame, as over the tops): the
+  field there is the sheet's density, near 0, and the march crept through
+  that band at `FINE * ds`. Only for rays going down by more than 0.05
+  to 0.1 (faded in; a grazing ray goes far sideways in such a stride and
+  may cut a crown there), and not where heaps or towers stand in the
+  sheet (`heapMix`): the stride does not see them, and it cut the heads
+  off a heap standing into a gap. (Steps no finer than `1.5 ds` there
+  besides went into the deck without stepping back where `ds` is long:
+  from 40 km, a field of dark specks.)
+  Inside, steps of
   `0.5 * f`, at most `ds` while more than 60 % gets through, growing to
   `dsAir` where little does; in a faint fringe as long as takes a seventh
   of the light, up to `dsAir`.
@@ -6125,7 +6174,7 @@ later if the page starts without cirrus: when cirrus is first shown):
 | `uMS` | 0 | 512 x 344, RGBA32F, or RGBA16F without float filtering | JS: `buildMultiScatter` (y 0 to 215: 40 wide, and the aerosol's views from x 40 to 279, y 0 to 107), `buildDepths` (y 216 to 343) | The air's tables in one texture (Direct3D 11 gives a program 16): multiple scattering, the sky's light on the clouds and the cirrus, its lean and shape, what the aerosol scatters of it by the view; then the depth to the top of the air (`depthToTop`) |
 | `uStars` | 1 | 1024 x 128, RGBA32F, nearest | JS, `buildStars` | Star catalogue |
 | `uNoise` | 2 | 128^3, RGBA8, mipmapped, repeating | `noise` shader | R: Perlin-Worley; G, B, A: Worley at 4, 8 and 16 cells per tile (G and B rounded at their points), each with half and a quarter of that size on it. The cirrus's fibres read G, B and A in a plane (see [Cirrus](#cirrus)) |
-| `uHeads` | 22 | 128^3, RGBA8, mipmapped, repeating (9.6 MB with its mipmaps) | `noise` shader, each slice with the noise's | The heads of heaps (see [Low clouds](#low-clouds)): R, G, B, A: round heads on jittered lattices of 4, 8, 16 and 32 cells per tile (each point kept 0.15 of a cell off the cell's sides; a ball of a radius of 0.4 to 0.64 of a cell, a little flatter than wide; the eight cells round the nearest corner hold every ball that reaches a place). The height of the ball's surface, 0.5 at its rim; where two meet the higher wins |
+| `uHeads` | 22 | 128^3, RGBA8, mipmapped, repeating (9.6 MB with its mipmaps) | `noise` shader, each slice with the noise's | The heads of heaps, and (R, G, B) the domes of a sheet's top (see [Low clouds](#low-clouds)): R, G, B, A: round heads on jittered lattices of 4, 8, 16 and 32 cells per tile (each point kept 0.15 of a cell off the cell's sides; a ball of a radius of 0.4 to 0.64 of a cell, a little flatter than wide; the eight cells round the nearest corner hold every ball that reaches a place). The height of the ball's surface, 0.5 at its rim; where two meet the higher wins |
 | `uTower` | 30 | 384 x 64 x 64, R8, three levels, clamped (2 MB) | `noise` shader, a slice of each model with the noise's first 64 slices | The towers' models (see [Low clouds](#low-clouds)), six side by side along x, a slice a height: how far inside the model's surface a place is. |
 | `uWeather` | 3 | 1024^2 over 256 km, RGBA8, mipmapped, repeating | `noise` shader | The layer of low cloud (see `cloudLayer`). R: its amount; G: its depth; B: gusts on the sea (and the level of the bases); A: where the air rises (towers) |
 | `uFar` | 12 | `FAR_MAP` = 128^2 over 256 km, RGBA32F (RGBA16F where the GPU cannot draw or filter full floats, RGBA8 where it draws no half floats), linear, repeating (256 kB) | `far` shader, one draw after the weather map's mipmaps | `far` (see `cloudLayer`): the weather map's levels 5 and 6 in equal parts, texel (i, j) at the place (i, j) / `FAR_MAP`, where both levels have their kinks, so that the filter between texels gives the field the levels give. Its texels are 2 km: the filter steps every 7.8 m (1 / 256 of a texel) and moves the noise by 4 m at most, where a read of the weather map's level 5.5 moved it by up to 25 m every 31 m. A finer map falls out of the GPU's cache and costs frame time (1024^2: 1.04 to 1.08x on Direct3D 11). Half floats come out of the filter rounded to 1 / 2048, which moves the noise by up to 10 m |
