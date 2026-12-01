@@ -746,6 +746,14 @@ The shaders must run on any WebGL2. The code keeps these rules:
   cirrus, rings and a disc of rays saw the whole sheet down to the sea.
   `eyeSphere` takes `c` from the heights and the near
   crossing from the far one. `highCloud` uses it.
+- **Code that only the view from orbit needs stays out of the programs
+  that draw below 40 km.** It goes inside `#ifdef CELLS`: the page draws
+  with the programs compiled with it only over `ORBIT_KM[0]`, and links
+  them only once the eye is over `CELLS_KM` (`cellsWanted`). Measured on
+  the cells that turn the weather map (December 2026, RTX 3090): on
+  Direct3D 11 their code, also where it never ran, made the default
+  views 1.06 to 1.14 times slower; kept in the variant, 0.93 to 1.02
+  times the page without the cells.
 - **Facts kept twice are changed together.**
   - The density profile: `densities()` in `fs`, and in the JS
     (`boundaryLayer`, `mieUp`, `mieDensity`) for the depth table
