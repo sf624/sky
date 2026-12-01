@@ -5010,8 +5010,12 @@ void clouds(vec3 o, vec3 d, float ta, float tb, float jitter,
         // got nearly as much of it as one turned to it, and a deck at dusk
         // had no relief.)
         // (Not where the light that came down through a deck takes over,
-        // seen from under it or from inside a cloud: there neither is used.)
-        under0 = fog || basal * smoothstep(2.0, 6.0, above) > 0.999;
+        // seen from under it or from inside a cloud: there neither is used.
+        // Only in the second stage: the first stage's maps give the sky to
+        // pixels nearby whose own share of that light is less, where a base
+        // goes over into a cloud's inside. Left at 0 there, it drew a thin
+        // dark line along such an edge under a deck: issue #197.)
+        under0 = fog || uStage > 0.5 && basal * smoothstep(2.0, 6.0, above) > 0.999;
         sunSide = uSun - dot(uSun, upL) * upL;
         sunSide /= max(length(sunSide), 1e-4);
         u1 = ign(gl_FragCoord.xy + 5.588238 * uPass + 61.0);
