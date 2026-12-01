@@ -4361,7 +4361,7 @@
    ],
    "bad": "5472698",
    "fixed": "05642f4",
-   "note": "The glint 30 degrees down with the sun 30 degrees up. The darkest 2 % of its middle: 123 at 5472698 (the blocks), 160 once the sea reads the shadow over a texel from orbit."
+   "note": "The glint 30 degrees down with the sun 30 degrees up. The darkest 2 % of its middle: 123 at 5472698 (the blocks), 160 once the sea reads the shadow over a texel from orbit; 160.1 in each of five fresh loads and in another Chrome run (spread 0), so the limit keeps 8 levels of room."
   },
   {
    "name": "orbit-aerosol-veil-400km",

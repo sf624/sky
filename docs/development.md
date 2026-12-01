@@ -796,6 +796,9 @@ The shaders must run on any WebGL2. The code keeps these rules:
     deck, along (1, 1) for the lower: in the `ice` shader (the bands of
     `ciMap`, and `ICE_KM`, half a unit of the upper frame) and in `fs`
     (`ciTile`).
+  - The highest tops, the cirrus's: `CI_HI` (12.8 km) in `fs`; 13 km in
+    the JS's `wayHeld`, from where the past held grows with the distance
+    to the nearest clouds.
 - **One flat loop over a neighbourhood.** On Mesa's D3D12 driver (WSL),
   two nested loops over the cells around a point (`for i in -2..0`, `for j
   in -1..1`) came out wrong: the cirrus's streaks were cut along the
