@@ -4624,6 +4624,64 @@
    "note": "The largest flat part over the heap's base that is 10 levels paler than the cloud round it, in the cloud mask, as in base-cut-outs-0.3km: 0.0165 bad, 0.0005 fixed. The region leaves out the sunlit heads left of the base, smooth and pale enough to count.",
    "bad": "#199",
    "fixed": "#200"
+  },
+  {
+   "name": "few-heaps-whole-11km-0.2",
+   "q": "date=172&time=15.75&cirrus=0&alt=11&pitch=-45&cloud=0.2&at=0,0",
+   "reported": "2026-11-30",
+   "wrong": "few heaps from 11 km cut into crowds of crumbs (#189): the heaps' large heads cut their low domes through, where photographs from aircraft show whole bodies with clean gaps",
+   "measures": [
+    {
+     "measure": "crumbs",
+     "region": [
+      0.3,
+      0.15,
+      0.7,
+      0.6
+     ],
+     "max": 0.105
+    }
+   ],
+   "reference": {
+    "#200": {
+     "crumbs": 0.163
+    },
+    "#PR": {
+     "crumbs": 0.084
+    }
+   },
+   "note": "The share of the cloud mask in parts under 0.0005 of the region, 45 degrees down from 11 km at cloud 0.2: 0.163 on main at #200, 0.084 with the heaps' large heads faded under few clouds. Limit between the two.",
+   "bad": "#200",
+   "fixed": "#PR"
+  },
+  {
+   "name": "few-heaps-whole-11km-0.5",
+   "q": "date=172&time=15.75&cirrus=0&alt=11&pitch=-45&cloud=0.5&at=0,0",
+   "reported": "2026-11-30",
+   "wrong": "few heaps from 11 km cut into crowds of crumbs (#189): the heaps' large heads cut their low domes through, where photographs from aircraft show whole bodies with clean gaps",
+   "measures": [
+    {
+     "measure": "crumbs",
+     "region": [
+      0.3,
+      0.15,
+      0.7,
+      0.6
+     ],
+     "max": 0.105
+    }
+   ],
+   "reference": {
+    "#200": {
+     "crumbs": 0.126
+    },
+    "#PR": {
+     "crumbs": 0.064
+    }
+   },
+   "note": "The share of the cloud mask in parts under 0.0005 of the region, 45 degrees down from 11 km at cloud 0.5: 0.126 on main at #200, 0.064 with the heaps' large heads faded under few clouds. Limit between the two.",
+   "bad": "#200",
+   "fixed": "#PR"
   }
  ]
 }
