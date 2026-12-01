@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <!-- The Pages workflow replaces "dev" with the commit (and the pull request) it publishes: shown by ?debug=1. -->
-<meta name="build" content="e140ffd main">
+<meta name="build" content="4ce2d81 main">
 <title>Sky — レイリー散乱の空</title>
 <style>
   :root {
@@ -2646,6 +2646,13 @@ float airIn(vec3 o, vec3 d, float tmax) {
   return a.y < 0.0 ? tmax : min(max(a.x, 0.0), tmax);
 }
 
+// How far the eye's height has gone over from the rules tuned up to
+// ORBIT_KM.x km to the geometry of a view from orbit, by ORBIT_KM.y (see
+// ORBIT_KM in the JS): 0 below, 1 above.
+float orbitShare() {
+  return smoothstep(ORBIT_KM.x, ORBIT_KM.y, uAlt);
+}
+
 // The airglow's layer: the night's own light (uNight straight up) comes
 // from a shell of the air near 85 to 100 km up, the oxygen's green line
 // and the hydroxyl's bands. Its light along a view ray, from the eye up to
@@ -2653,7 +2660,7 @@ float airIn(vec3 o, vec3 d, float tmax) {
 // mean of a wide shell (AIRGLOW.x to .w km) and a narrow one (.y to .z), a
 // layer brightest in its middle. Seen from below, straight up, 1; towards
 // the horizon some 6 (a thin layer seen aslant, van Rhijn's factor). Seen
-// from above, 1 to 2 over the planet, and edge-on along the limb some 90:
+// from above, 1 at the nadir and up to 5.9 just inside the limb, and edge-on along the limb at most 68:
 // a thin line, under a black sky (above the layer no ray to space meets it).
 const vec4 AIRGLOW = vec4(85.0, 89.0, 96.0, 100.0);
 float airglowDepth(vec3 o, vec3 d, float tmax) {
@@ -4025,6 +4032,13 @@ const int SHADOW_TAPS = Q_SHADOW_TAPS;
 float seaShadow(vec3 p, float jitter) {
   if (uCloud <= 0.0) return 0.0;
   float r = min(SHADOW_PEN * SHADOW_OCC / max(uLight.y, 0.05), 0.75);
+  // (From orbit, no less than the map's texel there: a texel of the far map
+  // is some 14 km wide 500 km off, where the clouds are 1 to 3 km; read at a
+  // point, the glitter was cut into blocks drawn out along the light.)
+  vec3 x = p - vec3(0.0, RG + uAlt, 0.0);
+  vec2 v = abs(vec2(dot(x, shX), dot(x, shY)));
+  float texel = 2.0 * (SHADOW_K + max(v.x, v.y)) * (SHADOW_K + max(v.x, v.y)) / (SHADOW_K * float(textureSize(uShadow, 0).x));
+  r = mix(r, max(r, texel), orbitShare());
   float lit = 0.0;
   for (int i = 0; i < LONG_N(SHADOW_TAPS); i++) {
     float a = 6.2832 * jitter + 2.39996 * float(i);   // the golden angle
@@ -4148,11 +4162,19 @@ float hg(float mu, float g) {
   return (1.0 - g * g) / (4.0 * PI * pow(1.0 + g * g - 2.0 * g * mu, 1.5));
 }
 
-// How far the eye's height has gone over from the rules tuned up to
-// ORBIT_KM.x km to the geometry of a view from orbit, by ORBIT_KM.y (see
-// ORBIT_KM in the JS): 0 below, 1 above.
-float orbitShare() {
-  return smoothstep(ORBIT_KM.x, ORBIT_KM.y, uAlt);
+// Where the f-th share of a run of the air's march from t0 to t1 ends, as a share of the run: f^2, denser at its
+// start, as tuned for an eye in the air, where the air is densest near the eye. From orbit the eye is above the
+// air, and the densest air of a run is where it comes nearest the ground, at its end (a ray to the sea) or about
+// its lowest point (along the limb): there each run (before, in and beyond the planet's shadow) is denser, a share
+// of its samples on each side as long as it is. (With the first run alone, a ray that crossed the shadow and
+// reached the sunlit sea read the aerosol as before: a step in the veil where the shadow's span began.) (With f^2 from the top of the air, the last of 20 steps of a ray straight down to the sea was 10 km long and
+// read the air 5 km up: the aerosol, within 2 km of the sea, gave half its light, and the Earth by day was too
+// blue under too thin a veil: 0.016 of green against the reference's 0.034, straight down from 100 or 400 km alike: the eye above the air.)
+float airRun(float f, vec3 o, vec3 d, float t0, float t1) {
+  float orbit = orbitShare();
+  float c = clamp((-dot(o, d) - t0) / max(t1 - t0, 1e-6), 0.0, 1.0);
+  float g = f < c ? c * (1.0 - (1.0 - f / c) * (1.0 - f / c)) : c + (1.0 - c) * ((f - c) / max(1.0 - c, 1e-6)) * ((f - c) / max(1.0 - c, 1e-6));
+  return mix(f * f, g, orbit);
 }
 
 // How far from the eye a march through a layer of cloud whose top is at
@@ -4213,6 +4235,22 @@ void clouds(vec3 o, vec3 d, float ta, float tb, float jitter,
   float s0 = max(ta, knee), E = exp(DS_REL * BUDGET);
   float L = plan > E * s0 ? s0 * plan * (E - 1.0) / (plan - E * s0) : 1e9;
   float rel = DS_REL * max(1.0, log(max(plan, knee) / max(ta, knee)) / DS_REL / BUDGET);
+  // Seen from far above, the steps are no longer than some DS_UP km of height (upStep): a deck is some hundreds of
+  // metres deep, and steps of a share of the distance (2.5 km from 400 km, 45 degrees down) crossed it in one or
+  // two, landing in it or not by the jitter: it came out a grey, see-through, grainy sheet, where photographs show
+  // smooth white decks. It goes over with the eye's height from 40 to 100 km (orbitShare): up to 40 km the steps
+  // are as before on every level of quality (DS_REL grows with Q_MARCH, and on low a cap alone bit from some 27 km
+  // of distance on). From orbit, at max, it bites where the clouds are more than some 90 km below the eye
+  // (DS_UP / DS_REL); continuous in the distance. (As a cap on the share of the distance, upStep over the
+  // distance where the ray enters the clouds: through a shell of 5 km the distance grows by a few km of hundreds.
+  // As a cap on each step, the frame over the overcast view took 1.15x as long on Direct3D 11.)
+  // On the levels of quality whose steps are longer (Q_MARCH), the cap grows as its square root: on low (0.8 km)
+  // a deck from 400 km is still a smooth sheet and the frame there takes 0.81 ms on GL against 1.14 with 0.4 km;
+  // as Q_MARCH itself (1.6 km) the deck was grainy and see-through again.
+  const float DS_UP = 0.4 * sqrt(Q_MARCH);
+  float upStep = DS_UP / max(abs(dot(d, normalize(d * max(ta, 0.0) + eye()))), 0.05);
+  // (The cap over orbitShare: none below 40 km, the cap itself from 100 km, exactly as without the going over.)
+  rel = min(rel, upStep / (max(ta, knee) * max(orbitShare(), 1e-6)));
   float ds = max(DS_NEAR, ta * min(DS_REL * (1.0 + ta / L), rel)), dsAir = max(DS_MIN, ds);
   // The march shakes the noise of the tile too, near the eye (see
   // cloudShape): read through the GPU's filter its surfaces are facets 62 m
@@ -7178,12 +7216,15 @@ void main() {
     if (j < nv) {
       float f = (float(j) + 1.0) / float(nv);
       t1 = t0 + (sa - t0) * f * f;
+      if (uAlt > ORBIT_KM.x) t1 = t0 + (sa - t0) * airRun(f, o, d, t0, sa);
     } else if (j < nv + ns) {
       float f = (float(j - nv) + 1.0) / float(ns);
       t1 = sa + (sb - sa) * f * f;
+      if (uAlt > ORBIT_KM.x) t1 = sa + (sb - sa) * airRun(f, o, d, sa, sb);
     } else {
       float f = (float(j - nv - ns) + 1.0) / float(nf);
       t1 = sb + (tmax - sb) * f * f;
+      if (uAlt > ORBIT_KM.x) t1 = sb + (tmax - sb) * airRun(f, o, d, sb, tmax);
     }
     j++;
     float dt = t1 - prev;
@@ -7323,14 +7364,22 @@ void main() {
 void main() {
   vec2 w = gl_FragCoord.xy / uRes * 2.0 - 1.0, v = SHADOW_K * w / (1.0 - abs(w));
   vec2 texel = (SHADOW_K + abs(v)) * (SHADOW_K + abs(v)) / SHADOW_K * 2.0 / uRes;
-  // (v along the axes of midColumns: -z and -x; the plane lies level at the eye, the layer on its sphere.)
-  vec3 q = vec3(-v.y, -dot(v, v) / (2.0 * RG), -v.x);
+  // (v along the axes of midColumns: -z and -x; the plane lies level at the eye, each sample on the sphere of its
+  // own height, as midColumns looks a place up by its place across. On a parabola of RG, the map was marched too
+  // high far off: 0.45 km at 1000 km from under the eye, 2.3 km at 1500, and from some 1000 to 1200 km on it read
+  // no column at all. Up to ORBIT_KM.x the parabola still, as the views there were tuned: the sphere moved them by
+  // up to 5 levels in a few pixels, the march's own noise, and the places there are within some 1000 km. From
+  // there to ORBIT_KM.y it goes over to the sphere (orbitShare), with no jump at 40 km.)
+  float vv = dot(v, v);
   float lod = max(log2(0.5 * max(texel.x, texel.y) / TEXEL_KM), 0.0);
   vec3 tau = vec3(0.0);
   const int N = 8;
   for (int i = 0; i < LONG_N(3 * N); i++) {
     float hh = uMid.z + uMid.w * (float(i / 3) + 0.5) / float(N);
-    float den = midExtinction(midDensity(q + vec3(0.0, hh - uAlt, 0.0), max(lod, i % 3 == 0 ? 0.0 : i % 3 == 1 ? 1.8 : 4.0), false, false)) * uMid.w / float(N);
+    float r = RG + hh;
+    float par = -vv / (2.0 * RG) + (hh - uAlt);
+    vec3 q = vec3(-v.y, uAlt > ORBIT_KM.x ? mix(par, hh - uAlt - vv / (r + sqrt(max(r * r - vv, 0.0))), orbitShare()) : par, -v.x);
+    float den = midExtinction(midDensity(q, max(lod, i % 3 == 0 ? 0.0 : i % 3 == 1 ? 1.8 : 4.0), false, false)) * uMid.w / float(N);
     tau += den * vec3(equal(ivec3(i % 3), ivec3(0, 1, 2)));
   }
   outColor = vec4(tau / (tau + SHADOW_ENC), 0.0);
@@ -8062,12 +8111,15 @@ void main() {
     if (j < NV) {
       float f = (float(j) + 1.0) / float(NV);
       t1 = tAir + (sa - tAir) * f * f;
+      if (uAlt > ORBIT_KM.x) t1 = tAir + (sa - tAir) * airRun(f, o, d, tAir, sa);
     } else if (j < NV + NSHADE) {
       float f = (float(j - NV) + 1.0) / float(NSHADE);
       t1 = sa + (sb - sa) * f * f;
+      if (uAlt > ORBIT_KM.x) t1 = sa + (sb - sa) * airRun(f, o, d, sa, sb);
     } else {
       float f = (float(j - NV - NSHADE) + 1.0) / float(NFAR);
       t1 = sb + (tmax - sb) * f * f;
+      if (uAlt > ORBIT_KM.x) t1 = sb + (tmax - sb) * airRun(f, o, d, sb, tmax);
     }
     bool atLayer = tLayer < t1;
     if (atLayer) t1 = tLayer; else j++;
@@ -8160,6 +8212,18 @@ void main() {
 #endif
 
   float starL = 0.0;                                 // the stars' light in L[1] (below)
+  // The airglow's layer seen aslant: up to ORBIT_KM.x as tuned from below
+  // (the van Rhijn factor of a layer whose 3.2 at the horizon takes in the
+  // air's loss there), then its depth along the ray (airglowDepth): from
+  // above the layer it lies along the limb, and the sky over it is black.
+  // There the part of the layer before the ray's lowest point (glowNear)
+  // lies in front of the air and of the clouds, and keeps all its light:
+  // taken out with the rest, the rays that graze the limb low, through air
+  // of great depth, lost it, a dark line between the line and the planet.
+  // (Added after the rest, whatever lies behind: added with the light from
+  // space, it was lost where a deck along the limb hid that, a darker line
+  // under the airglow's and a step at each cloud's edge.)
+  float orbit = orbitShare(), glowNear = ground || orbit <= 0.0 ? 0.0 : orbit * airglowDepth(o, d, max(-dot(o, d), 0.0));
   if (vis <= 0.0) {
     // Behind a thick cloud.
   } else if (ground) {
@@ -8203,15 +8267,7 @@ void main() {
     // it. The exposure and the tone curve then decide what shows. A star by
     // day is lost under the bright sky, not switched off, and the stars and
     // the Milky Way come out by themselves as the twilight fades.
-    // The airglow's layer seen aslant: up to ORBIT_KM.x as tuned from below
-    // (the van Rhijn factor of a layer whose 3.2 at the horizon takes in the
-    // air's loss there), then its depth along the ray (airglowDepth): from
-    // above the layer it lies along the limb, and the sky over it is black.
-    // There the part of the layer before the ray's lowest point (glowNear)
-    // lies in front of the air and of the clouds, and keeps all its light:
-    // taken out with the rest, the rays that graze the limb low, through air
-    // of great depth, lost it, a dark line between the line and the planet.
-    float orbit = orbitShare(), glowNear = orbit * airglowDepth(o, d, max(-dot(o, d), 0.0));
+    // (The airglow's layer: see glowNear above.)
     float vanRhijn = mix(1.0 / sqrt(1.0 - 0.90 * (1.0 - d.y * d.y)), airglowDepth(o, d, 1e9), orbit) - glowNear;
     float free = 1.0 - moonMask;                     // the moon hides what lies behind it
     // Airglow and the Milky Way, relative to the airglow. The zodiacal light
@@ -8248,7 +8304,7 @@ void main() {
     vec4 wide[3], own[3];
     for (int k = 0; k < 3; k++) {
       vec4 blue = pow(uWL[k], vec4(-3.0));
-      wide[k] = vg * free * tg[k] * (uNight * vanRhijn * blue + S10 * z.y) + uNight * glowNear * blue;
+      wide[k] = vg * free * tg[k] * (uNight * vanRhijn * blue + S10 * z.y);
       own[k] = vg * free * seen.x * tz[k] * (uNight * mw * blue + S10 * z.z * z.w);
     }
     // Under a moon what the eye sees of the stars is set by the light round
@@ -8264,7 +8320,7 @@ void main() {
     float mLim = 99.0, shift = 0.0, ext = 1.0;
     if (uStarMoon > 0.0) {
       vec4 bg[3];
-      for (int k = 0; k < 3; k++) bg[k] = L[k] + wide[k] + own[k];
+      for (int k = 0; k < 3; k++) bg[k] = L[k] + wide[k] + own[k] + uNight * glowNear * pow(uWL[k], vec4(-3.0));
       float bgY = ISUN * (0.2126 * (dot(uWR[0], bg[0]) + dot(uWR[1], bg[1]) + dot(uWR[2], bg[2]))
                         + 0.7152 * (dot(uWG[0], bg[0]) + dot(uWG[1], bg[1]) + dot(uWG[2], bg[2]))
                         + 0.0722 * (dot(uWB[0], bg[0]) + dot(uWB[1], bg[1]) + dot(uWB[2], bg[2])));
@@ -8320,6 +8376,9 @@ void main() {
   if (ground && uAlt > AIRGLOW.x) {
     float glow = uNight * airglowDepth(o, d, tmax);
     for (int k = 0; k < 3; k++) L[k] += glow * pow(uWL[k], vec4(-3.0));
+  }
+  if (glowNear > 0.0) {
+    for (int k = 0; k < 3; k++) L[k] += uNight * glowNear * pow(uWL[k], vec4(-3.0));
   }
   // Glare: light of the sun strayed inside the eye or the lens. Its shape is
   // the eye's, the CIE general disability glare function (CIE 146:2002;
@@ -9726,7 +9785,14 @@ const SkySound = (() => {
   // IN_MOTION times WAY_HELD: past that, things at depths that differ within
   // a pixel (a cloud's front and back) part by more than the reuse of the
   // past follows, and at 30 000 km/h the low clouds were drawn out in streaks.
-  const SETTLE = 32, IN_MOTION = 10, RELIGHT = 6, WAY_HELD = 3000 / 3600 * 0.1;
+  // Those depths part by the way flown over their distance squared: so the
+  // way held grows as the square of the distance to the nearest clouds,
+  // from WAY_NEAR km over the highest tops (13 km) on (wayHeld). (Held as at
+  // cruise, from 400 km at 28 000 km/h each frame was some one frame of
+  // noise: the clouds flickered by a mean of 7.7 levels from frame to frame
+  // 100 ms apart.)
+  const SETTLE = 32, IN_MOTION = 10, RELIGHT = 6, WAY_HELD = 3000 / 3600 * 0.1, WAY_NEAR = 27;
+  const wayHeld = alt => WAY_HELD * Math.max(1, (alt - 13) / WAY_NEAR) ** 2;
   const MIN_SCALE = 0.35;  // the smallest picture a slow GPU may draw, relative to the canvas
   // Frames slower than this many ms shrink the picture by sqrt(SCALE_AIM / ms).
   const SCALE_AIM = 30;
@@ -13563,7 +13629,7 @@ const SkySound = (() => {
       // How many frames the past may count for (the shader keeps count, up to
       // 64). While the exposure moves, as while the view does: the picture
       // then follows it within a few frames.
-      const trust = reset ? 0 : relit <= RELIGHT ? 1 : moved || adapting || tinting ? motionTrust * Math.min(1, WAY_HELD / Math.hypot(...way)) : 63;
+      const trust = reset ? 0 : relit <= RELIGHT ? 1 : moved || adapting || tinting ? motionTrust * Math.min(1, wayHeld(v.alt) / Math.hypot(...way)) : 63;
       const steps = fine ? 2048 : 255;                 // every half float up to 1 is a multiple of 1/2048
       const pass = drawn % 64;
 
