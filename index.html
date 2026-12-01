@@ -3140,40 +3140,31 @@ float cloudShape(vec3 p, float lod, bool fine, out float y, out vec4 q, out floa
   if (y <= 0.0 || y >= 1.0) return -9.0;
 #ifdef TOPS_MAP
   Layer a = cloudLayer(x, lod, uCloud);
-  vec2 xt = x;
 #else
   // (Not read at all where no place in view is thinned, uBigOn.x 0: read there too, the frame took up to a fifth
   // longer on Direct3D 11 among heaps at 3 km.)
   float cloud = uCloud;
   if (uBigOn.x > 0.0) cloud *= bigCloud(p.xz);
-  vec2 xt = x;
 #ifdef CELLS
   // The record, read at the cell's place in the map, and across a border blended with the neighbours' (mapCells);
-  // mixed with the unturned map's by uBigOn.y (a read of each only while it is between 0 and 1). The towers stand at
-  // the cell's own place (xt: cut along the border's middle, and at the middle of the mix, as no blend of two models
-  // is one). (The cell's own record by itself, and the neighbours' only across a border: all in one loop, the frame
-  // at 11 km took a fifth longer.)
-  Layer a;
+  // mixed with the unturned map's by uBigOn.y: the first read at x where the share is under 1, else in the cell
+  // itself, then the others weighed (both only while the share is between 0 and 1). The towers' cells stay those of
+  // the place itself: the record says how far they grow. (The cell's own record by itself, and the neighbours' only
+  // across a border: all in one loop, the frame at 11 km took a fifth longer.)
   float turned = uBigOn.y;
+  vec2 sa = vec2(0.0), sc = vec2(0.0), sn, sw;
+  if (turned > 0.0) mapCells(p.xz, sa, sc, sn, sw);
+  Layer a = cloudLayer(turned < 1.0 ? x : cellPlace(sa, sc), lod, cloud);
   if (turned > 0.0) {
-    vec2 sa, sc, sn, sw;
-    mapCells(p.xz, sa, sc, sn, sw);
-    vec2 xc = cellPlace(sa, sc);
-    a = cloudLayer(xc, lod, cloud);
-    if (sw.x + sw.y > 0.0) {
-      layerAdd(a, (1.0 - sw.x) * (1.0 - sw.y), a, 0.0);
-      for (int k = 1; k < 4; k++) {
+    float w0 = (1.0 - sw.x) * (1.0 - sw.y);
+    if (turned < 1.0 || w0 < 1.0) {
+      layerAdd(a, turned < 1.0 ? 1.0 - turned : w0, a, 0.0);
+      for (int k = turned < 1.0 ? 0 : 1; k < 4; k++) {
         float wk;
         vec2 ck = cellAt(k, sc, sn, sw, wk);
-        if (wk > 0.0) layerAdd(a, 1.0, cloudLayer(cellPlace(sa, ck), lod, cloud), wk);
+        if (wk > 0.0) layerAdd(a, 1.0, cloudLayer(cellPlace(sa, ck), lod, cloud), turned * wk);
       }
     }
-    if (turned >= 0.5) xt = xc;
-  }
-  if (turned < 1.0) {
-    Layer b = cloudLayer(x, lod, cloud);
-    if (turned > 0.0) layerAdd(a, turned, b, 1.0 - turned);
-    else a = b;
   }
 #else
   Layer a = cloudLayer(x, lod, cloud);
@@ -3224,7 +3215,7 @@ float cloudShape(vec3 p, float lod, bool fine, out float y, out vec4 q, out floa
   // the air rises more and as the layer lets it (drop).
   float towerKm = -9.0, towerTop = -9.0, towerFoot = 0.0;
   if (a.tower > 0.0 && heapMix > 0.0) {
-    vec2 cell = floor(xt / TW_CELL), cw = cell - (WEATHER_KM / TW_CELL) * floor(cell * (TW_CELL / WEATHER_KM));
+    vec2 cell = floor(x / TW_CELL), cw = cell - (WEATHER_KM / TW_CELL) * floor(cell * (TW_CELL / WEATHER_KM));
     uint h1 = ihash(uint(cw.x) + 64u * uint(cw.y) + 0x3c6ef372u);
     // (The tower stands anywhere in the middle half of its cell, and every third cell along x and along z holds
     // none whatever the air does, so that no three stand in a row: in cells of 8 km, within 0.8 km of the middle,
@@ -3239,12 +3230,12 @@ float cloudShape(vec3 p, float lod, bool fine, out float y, out vec4 q, out floa
       if (grow > 0.0) {
         float ht = mix(2.1, 3.7, r1.z), side = ht / TW_TOP;
         towerTop = ht * grow;
-        towerFoot = grow * (1.0 - smoothstep(TW_FOOT.x, TW_FOOT.y, length(xt - c)));
-        vec2 dx = xt - CF_LEAN * overBase - c;
+        towerFoot = grow * (1.0 - smoothstep(TW_FOOT.x, TW_FOOT.y, length(x - c)));
+        vec2 dx = x - CF_LEAN * overBase - c;
         float outside = max(length(dx) - 0.5 * side, overBase - towerTop - CF_OUT);
 #ifdef TOPS_MAP
         // (The map of the tops: the tower's top, as far out as its box and its lean reach.)
-        towerKm = length(xt - c) < 0.4 * side + length(CF_LEAN) * towerTop + CF_OUT + 0.15 ? a.level + towerTop + CF_OUT + 0.05 - h : -9.0;
+        towerKm = length(x - c) < 0.4 * side + length(CF_LEAN) * towerTop + CF_OUT + 0.15 ? a.level + towerTop + CF_OUT + 0.05 - h : -9.0;
 #else
         if (outside < 0.0) {
           float ang = 6.2832 * r1.w, up = (overBase + ht - towerTop) / side;
