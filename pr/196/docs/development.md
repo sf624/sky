@@ -746,6 +746,18 @@ The shaders must run on any WebGL2. The code keeps these rules:
   cirrus, rings and a disc of rays saw the whole sheet down to the sea.
   `eyeSphere` takes `c` from the heights and the near
   crossing from the far one. `highCloud` uses it.
+- **New work in the clouds' field goes inside a branch.** Code added to
+  the field that the march reads at every step (`cloudLayer` and what it
+  calls) sits in an `if` that is skipped wherever it cannot change the
+  result (`if (d > 0.0 && w > 0.0) { … }`), never as arithmetic that
+  always runs and is multiplied by a weight of 0. On Direct3D 11 the
+  always-run form costs frame time in every view, also where the weight
+  is 0, and the program starts more slowly; a branch not taken costs
+  nothing there. Measured on the deck's domes in December 2026 (overcast
+  view, RTX 3090): the dome's arithmetic always run and times 0, with no
+  texture read, 1.13 times main's frame time; the same code with its
+  read inside a branch never taken, 0.99 times. On OpenGL it is the
+  other way round (+1 % and +5 %), so measure with `d3dperf`.
 - **Facts kept twice are changed together.**
   - The density profile: `densities()` in `fs`, and in the JS
     (`boundaryLayer`, `mieUp`, `mieDensity`) for the depth table
