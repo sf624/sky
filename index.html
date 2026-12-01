@@ -2853,6 +2853,17 @@ const float TW_OUT = 0.13, TW_SMALL = 0.4;
 // TW_FOOT.z, less and less out to TW_FOOT.y km (inside the tower's cell), and no lane is clear there. (Not the
 // 500 m discs': lower, they were shreds beside the foot.)
 const vec3 TW_FOOT = vec3(1.4, 3.1, 0.14);
+// Few clouds: whole bodies (cloudShape). Weight few: 1 under FB_FADE.x on the slider, 0 from FB_FADE.y (main's field).
+// The 1 km discs' threshold rises by FB_LEAN.x per km that the place is out of the 2 km discs, beyond FB_LEAN.y km; the
+// 500 m discs' by FB_KNOB.x per km out of both larger sizes, beyond FB_KNOB.y. FB_MIN: the discs' least thresholds;
+// FB_MARK: how much lower the clusters' mark is.
+const vec2 FB_FADE = vec2(0.4, 0.5), FB_LEAN = vec2(0.15, 0.3), FB_KNOB = vec2(1.0, 0.15);
+const vec3 FB_MIN = vec3(0.52, 0.52, 0.52);
+const float FB_MARK = 0.0;
+// The 2 km and the 1 km discs' fields hold the finer cells too (worleyFbm): where those peak, their thresholds rise by
+// as much (FB_PURE: the share of that taken off, FB_MEAN: the finer fields' mean), so that a disc's rim is round.
+const vec2 FB_PURE = vec2(1.0, 1.0);
+const float FB_MEAN = 0.47;
 // A layer of cloud at x (km on the weather map): the level of its bases
 // (km), its depth (km), its amount (0 to 1: how much of the base shape is
 // kept; over CF_CLOSE the cover closes) and its form (0: a sheet of cells,
@@ -2892,7 +2903,7 @@ Layer cloudLayer(vec2 x, float lod) {
   // (Read elsewhere on the map, as far: the clusters lie apart from the sheets' systems, and the place where the
   // page opens has heaps about it.)
   vec2 xm = x / WEATHER_KM + vec2(-0.3125, 0.469);
-  float meso = textureLod(uWeather, xm, 3.5).r - 0.6 * (textureLod(uWeather, xm, 6.5).r - 0.5), mark = mix(CF_MESO.x, CF_MESO.y, min(2.0 * uCloud, 1.0));
+  float meso = textureLod(uWeather, xm, 3.5).r - 0.6 * (textureLod(uWeather, xm, 6.5).r - 0.5), mark = mix(CF_MESO.x, CF_MESO.y, min(2.0 * uCloud, 1.0)) - FB_MARK * (1.0 - smoothstep(FB_FADE.x, FB_FADE.y, uCloud));
   a.lane = 1.0 - smoothstep(mark - CF_MESO.z, mark + CF_MESO.z, meso);
   a.core = smoothstep(mark + CF_MESO.z, mark + 4.0 * CF_MESO.z, meso);
   // Towers: how far the layer lets them grow where the air rises (see cloudShape), with the slider and among heaps.
@@ -3194,6 +3205,15 @@ float cloudShape(vec3 p, float lod, bool fine, out float y, out vec4 q, out floa
     vec4 c = textureLod(uNoise, vec3(q.x, off.y + 0.11, q.z), clamp(lod, 1.5, 2.5));
     vec3 thr = max(CF_DISC - CF_DISC_AM * a.fair - CF_GATHER * a.gather - vec3(CF_CORE * a.core, 0.0, 0.0) - TW_FOOT.z * towerFoot * vec3(1.0, 1.0, 0.0), CF_DISC_MIN) + CF_LANE * a.lane * (1.0 - towerFoot);
     const vec3 SLOPE = vec3(0.3125, 0.625, 1.25);
+    // Few clouds: whole bodies, apart. The 1 km discs lean on the 2 km ones, some standing free, and the 500 m ones
+    // stand only on or beside a larger body: knobs of it, never free crumbs. (Beyond FB_FADE.y: main's field.)
+    float few = 1.0 - smoothstep(FB_FADE.x, FB_FADE.y, uCloud);
+    if (few > 0.0) {
+      thr = max(thr, mix(vec3(CF_DISC_MIN), FB_MIN, few));
+      thr.xy += few * FB_PURE * vec2(0.4 * (c.b - FB_MEAN) + 0.04 * (c.a - FB_MEAN), 0.4 * (c.a - FB_MEAN));
+      thr.y += few * FB_LEAN.x * max((thr.x - c.g) / SLOPE.x - FB_LEAN.y, 0.0);
+      thr.z += few * FB_KNOB.x * max(min((thr.x - c.g) / SLOPE.x, (thr.y - c.b) / SLOPE.y) - FB_KNOB.y, 0.0);
+    }
     // A dome over each disc, half an ellipsoid: as wide as the disc, and as high as the layer lets a whole cell's be
     // (the smaller cells' lower, CF_SIZES): so a small disc is a low dome and a large one a high one, and discs that
     // overlap keep their own domes, with a cleft between. In km, to first order; the nearest of the three sizes counts.
