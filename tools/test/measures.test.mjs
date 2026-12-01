@@ -135,6 +135,12 @@ test('lineDip: a dark line across the width, not the edge of one blob', () => {
   assert.ok(M.lineDip(edge) < 0.04, `edge ${M.lineDip(edge)}`);
   assert.ok(M.lineDip(step) < 0.04, `step ${M.lineDip(step)}`);
 });
+test('lineDip: tilt follows a sloping line', () => {
+  const n = noise(9);
+  const slope = pic(W, H, (x, y) => 150 + 40 * (n(x, y) - 0.5) - (y === 100 + Math.round(0.2 * x) ? 30 : 0));
+  assert.ok(M.lineDip(slope) < 0.04, `level ${M.lineDip(slope)}`);
+  assert.ok(M.lineDip(slope, { tilt: 0.2 }) > 0.12, `tilted ${M.lineDip(slope, { tilt: 0.2 })}`);
+});
 
 test('detailScale: larger blobs, larger scale', () => {
   const fine = pic(W, H, ((m) => (x, y) => 128 + 100 * (m(x * 3, y * 3) - 0.5))(noise(2)));
@@ -207,6 +213,18 @@ test('flatPlate: a large smooth bright part, not knobbly cloud', () => {
   const plate = pic(120, 80, (x, y) => (x > 20 && x < 100 && y > 20 && y < 60 ? 200 : 160 + 80 * grain(x, y)));
   assert.ok(M.flatPlate(knobbly) < 0.05);
   assert.ok(M.flatPlate(plate) > 0.2);
+});
+test('flatPlate: over, a pale patch on a dim base by its contrast; cloud, not clear sky', () => {
+  const grain = (x, y) => { let n = (x * 374761393 + y * 668265263) | 0; n = Math.imul(n ^ (n >>> 13), 1274126177); return ((n ^ (n >>> 16)) >>> 0) / 4294967296; };
+  const patch = (x, y) => x > 40 && x < 80 && y > 25 && y < 55;
+  // (A dim base, 60 to 100, with a smooth patch of 120: under the luma of 150, yet 30 levels over the base round it.)
+  const dim = pic(120, 80, (x, y) => (patch(x, y) ? 120 : 60 + 40 * grain(x, y)));
+  assert.ok(M.flatPlate(dim) < 0.01);
+  assert.ok(M.flatPlate(dim, { over: 10 }) > 0.05);
+  // (Smooth blue sky beside knobbly cloud: smooth and bright, but not cloud.)
+  const sky = pic(120, 80, (x, y) => (x < 60 ? [150, 190, 250] : 160 + 80 * grain(x, y)));
+  assert.ok(M.flatPlate(sky) > 0.2);
+  assert.ok(M.flatPlate(sky, { cloud: true }) < 0.05);
 });
 
 test('sheet: rows of scaled pictures with labels', () => {
