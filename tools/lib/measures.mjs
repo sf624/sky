@@ -114,25 +114,35 @@ export function lumaRise(imgs, opt = {}) {
 // flatPlate: the largest connected part (4 neighbours) of the bright pixels (luma at least opt.luma, 150) whose
 // local relief is very low (the mean of |dx| + |dy| of the luma over a box of opt.k px, 7, under opt.grad, 3
 // levels), as a share of the region. Cloud tops are knobbly; a flat pale plate (a closed floor without the relief
-// of a sheet over it) is one large smooth part.
+// of a sheet over it) is one large smooth part. Optional, for a pale patch on a darker cloud (a cut-out): opt.over,
+// levels the pixel must lie above the mean luma over a box of opt.wide px (default 121) round it, in place of
+// opt.luma, so that the patch counts by its contrast with the cloud round it, not by how bright it is; and
+// opt.cloud, only pixels in the cloud mask (opt.cloudLuma, opt.cloudSat as in cloudMask), so that smooth clear sky
+// does not count.
 export function flatPlate(img, opt = {}) {
   const R = region(img, opt.region), { w, h, l } = R, lum = opt.luma ?? 150, gmax = opt.grad ?? 3, k = opt.k ?? 7;
-  const g = new Float64Array((w + 1) * (h + 1));
-  // (An integral image of the relief, for the box mean.)
+  const g = new Float64Array((w + 1) * (h + 1)), L = new Float64Array((w + 1) * (h + 1));
+  // (Integral images of the relief and of the luma, for the box means.)
   for (let y = 0; y < h; y++) {
-    let row = 0;
+    let row = 0, rowL = 0;
     for (let x = 0; x < w; x++) {
       const i = y * w + x;
       row += (x + 1 < w ? Math.abs(l[i + 1] - l[i]) : 0) + (y + 1 < h ? Math.abs(l[i + w] - l[i]) : 0);
+      rowL += l[i];
       g[(y + 1) * (w + 1) + x + 1] = g[y * (w + 1) + x + 1] + row;
+      L[(y + 1) * (w + 1) + x + 1] = L[y * (w + 1) + x + 1] + rowL;
     }
   }
-  const m = new Uint8Array(w * h), r = k >> 1;
+  const box = (I, x, y, r) => {
+    const x0 = Math.max(0, x - r), x1 = Math.min(w, x + r + 1), y0 = Math.max(0, y - r), y1 = Math.min(h, y + r + 1);
+    return (I[y1 * (w + 1) + x1] - I[y0 * (w + 1) + x1] - I[y1 * (w + 1) + x0] + I[y0 * (w + 1) + x0]) / ((x1 - x0) * (y1 - y0));
+  };
+  const m = new Uint8Array(w * h), r = k >> 1, rw = (opt.wide ?? 121) >> 1, cm = opt.cloud ? cloudMask(R, opt) : null;
   for (let y = 0; y < h; y++) {
     for (let x = 0; x < w; x++) {
-      const x0 = Math.max(0, x - r), x1 = Math.min(w, x + r + 1), y0 = Math.max(0, y - r), y1 = Math.min(h, y + r + 1);
-      const s = g[y1 * (w + 1) + x1] - g[y0 * (w + 1) + x1] - g[y1 * (w + 1) + x0] + g[y0 * (w + 1) + x0];
-      m[y * w + x] = l[y * w + x] >= lum && s / ((x1 - x0) * (y1 - y0)) < gmax ? 1 : 0;
+      const i = y * w + x;
+      const lit = opt.over === undefined ? l[i] >= lum : l[i] >= box(L, x, y, rw) + opt.over;
+      m[i] = lit && (!cm || cm[i]) && box(g, x, y, r) < gmax ? 1 : 0;
     }
   }
   let best = 0;
@@ -532,12 +542,18 @@ export function relief(img, opt = {}) {
 // sides (the lower of the medians of rows y - k .. y - 2 and y + 2 .. y + k, opt.k default 4), as a share of
 // it; the measure is the largest over rows of the median over strips. A line of one or two rows across the
 // width dips in every strip at the same row; the edge of a cloud is dark on one side only, and one cloud's
-// dark seam is in one strip only.
-export function lineDip(img, { region: box, cols = 8, k = 4 } = {}) {
+// dark seam is in one strip only. opt.tilt (rows down per pixel across, default 0): for a line that slopes, each
+// column is read that many rows lower per pixel from the region's left (rows past the region's top or bottom read
+// as its nearest row), so that a long sloping run still dips at one row in every strip.
+export function lineDip(img, { region: box, cols = 8, k = 4, tilt = 0 } = {}) {
   const R = region(img, box), sw = Math.floor(R.w / cols);
   const rows = Array.from({ length: cols }, (_, c) => {
     const a = new Float32Array(R.h);
-    for (let y = 0; y < R.h; y++) { let s = 0; for (let x = c * sw; x < (c + 1) * sw; x++) s += R.l[y * R.w + x]; a[y] = s / sw; }
+    for (let y = 0; y < R.h; y++) {
+      let s = 0;
+      for (let x = c * sw; x < (c + 1) * sw; x++) s += R.l[Math.min(Math.max(y + Math.round(tilt * x), 0), R.h - 1) * R.w + x];
+      a[y] = s / sw;
+    }
     return a;
   });
   let best = 0;
