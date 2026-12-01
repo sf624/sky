@@ -841,7 +841,7 @@ export function foamLong(img, { region: box, k = 1.6, min = 12 } = {}) {
 // tileRepeat: a picture that shows the same tile again one tile on: the largest correlation of the luma (over the
 // region) with itself moved by r px, r from opt.r[0] to opt.r[1] (every 6 px), over all directions (every 3
 // degrees). Straight down from 400 km, the weather map of 256 km is some 384 px of a still 720 px high: 0.61 with
-// cloud 0.9 at a929a6b (the map repeating in a grid); weather that does not repeat, about 0.2.
+// cloud 0.9 at 5472698 (the map repeating in a grid); weather that does not repeat, about 0.2.
 export function tileRepeat(img, { region: box, r = [330, 440] } = {}) {
   const R = region(img, box), { w, h, l } = R;
   let best = -1;
@@ -863,4 +863,68 @@ export function tileRepeat(img, { region: box, r = [330, 440] } = {}) {
   return best;
 }
 
-export const MEASURES = { tileRepeat, fray, foamCover, foamLight, foamRepeat, foamBig, foamWays, foamLong, lumaPct, brightColour, meanColour, cover, coverRise, coverFall, exposureStep, balanceStep, lumaRise, flatPlate, clumping, regularity, spectrumPeak, detailScale, specksCv, speckDensity, grain, verticalWalls, edgeRatio, relief, blobSize, lineDip, columnJump, patchStops, stars, starShape, texture, fringe, rollEven, rollLong };
+// straightRun: a cut along a straight line, at any angle: the longest run, in px, of strong edges (the luma's
+// gradient over its `pct`-th percentile, after a blur of about 1 px) that lie on one straight line (within a px)
+// and run along it (their gradient within `tol` degrees of the line's normal), with gaps of at most `gap` px;
+// the longest over the lines, every `step` degrees. The edges of natural cloud bend within some 50 px; a field cut
+// along a line (two cells' records meeting without their blend) keeps a straight edge further.
+export function straightRun(img, { region: box, pct = 80, tol = 8, gap = 3, step = 2 } = {}) {
+  const R = region(img, box), { w, h } = R;
+  // A blur of [1 4 6 4 1] / 16 each way.
+  const blur = (src) => {
+    const k = [1, 4, 6, 4, 1], a = new Float32Array(w * h), b = new Float32Array(w * h);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      let s = 0;
+      for (let j = -2; j <= 2; j++) s += k[j + 2] * src[y * w + Math.min(w - 1, Math.max(0, x + j))];
+      a[y * w + x] = s / 16;
+    }
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      let s = 0;
+      for (let j = -2; j <= 2; j++) s += k[j + 2] * a[Math.min(h - 1, Math.max(0, y + j)) * w + x];
+      b[y * w + x] = s / 16;
+    }
+    return b;
+  };
+  const l = blur(R.l), gx = new Float32Array(w * h), gy = new Float32Array(w * h), g = new Float32Array(w * h);
+  for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) {
+    const p = (dx, dy) => l[(y + dy) * w + x + dx];
+    const i = y * w + x;
+    gx[i] = p(1, -1) + 2 * p(1, 0) + p(1, 1) - p(-1, -1) - 2 * p(-1, 0) - p(-1, 1);
+    gy[i] = p(-1, 1) + 2 * p(0, 1) + p(1, 1) - p(-1, -1) - 2 * p(0, -1) - p(1, -1);
+    g[i] = Math.hypot(gx[i], gy[i]);
+  }
+  const cut = at(sorted(g), pct);
+  const xs = [], ys = [], an = [];
+  for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) {
+    const i = y * w + x;
+    if (g[i] > cut) { xs.push(x); ys.push(y); an.push(((Math.atan2(gy[i], gx[i]) % Math.PI) + Math.PI) % Math.PI); }
+  }
+  let best = 0;
+  const half = tol * Math.PI / 180;
+  for (let deg = 0; deg < 180; deg += step) {
+    const t = deg * Math.PI / 180, c = Math.cos(t), s = Math.sin(t);
+    // Along the line (u) for each row across it (v): the edges of this way.
+    const rows = new Map();
+    for (let i = 0; i < xs.length; i++) {
+      const d = Math.abs(((an[i] - t + 1.5 * Math.PI) % Math.PI) - Math.PI / 2);
+      if (d >= half) continue;
+      const v = Math.round(xs[i] * c + ys[i] * s), u = Math.round(-xs[i] * s + ys[i] * c);
+      if (!rows.has(v)) rows.set(v, []);
+      rows.get(v).push(u);
+    }
+    // (A row and the next together: a bend of a px.)
+    for (const [v, a] of rows) {
+      const us = Int32Array.from(a.concat(rows.get(v + 1) || [])).sort();
+      let first = us[0];
+      for (let k = 1; k <= us.length; k++) {
+        if (k === us.length || us[k] - us[k - 1] > gap + 1) {
+          best = Math.max(best, us[k - 1] - first + 1);
+          if (k < us.length) first = us[k];
+        }
+      }
+    }
+  }
+  return best;
+}
+
+export const MEASURES = { tileRepeat, straightRun, fray, foamCover, foamLight, foamRepeat, foamBig, foamWays, foamLong, lumaPct, brightColour, meanColour, cover, coverRise, coverFall, exposureStep, balanceStep, lumaRise, flatPlate, clumping, regularity, spectrumPeak, detailScale, specksCv, speckDensity, grain, verticalWalls, edgeRatio, relief, blobSize, lineDip, columnJump, patchStops, stars, starShape, texture, fringe, rollEven, rollLong };

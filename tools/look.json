@@ -4211,12 +4211,12 @@
       0.96,
       0.96
      ],
-     "max": 0.25
+     "max": 0.3
     }
    ],
    "bad": "797e5b1",
    "fixed": "a09107a",
-   "note": "Half cover (cloud 0.5) straight down from 400 km. The largest correlation of the picture with itself one tile on: 0.40 at 797e5b1, 0.20 with the map turned and shifted from cell to cell (mapCells), 0.21 with the cell under the start turned too."
+   "note": "Half cover (cloud 0.5) straight down from 400 km. The largest correlation of the picture with itself one tile on: 0.40 at 797e5b1, 0.20 with the map turned and shifted from cell to cell (mapCells), 0.21 with the cell under the start turned too. Five loads of the view at 5b175df: 0.221 each (spread 0); the limit at 0.3, half way to the bad commit's 0.40."
   },
   {
    "name": "orbit-weather-at-large-400km",
@@ -4247,7 +4247,81 @@
    ],
    "bad": "5472698",
    "fixed": "a09107a",
-   "note": "A deck (cloud 0.9) 45 degrees down, 3000 km from the start (the weather at large is whole within 1250 km of it, at every height): on the left a deck, on the right a clear region. Their cloud covers: 0.78 and 0.01 with the weather at large by place and the map turned by cell; at 5472698 the cover is the same everywhere (0.69 and 0.67 at the start). (At the start, as before step 5, the right was a clear region only from orbit.)"
+   "note": "A deck (cloud 0.9) 45 degrees down, 3000 km from the start (the weather at large is whole within 1250 km of it, at every height): on the left a deck, on the right a clear region. Their cloud covers: 0.78 and 0.01 with the weather at large by place and the map turned by cell; at 5472698 the cover is the same everywhere (0.69 and 0.67 at the start). (At the start, as before step 5, the right was a clear region only from orbit.) (The left region's cover passes at the bad commit too, 0.69: the right one tells.)"
+  },
+  {
+   "name": "orbit-cells-seam-70km",
+   "q": "alt=70&cloud=0.9&pitch=-90&time=12.5&yaw=60&at=157,0",
+   "reported": "2026-12-01",
+   "wrong": "new heights (#39), review of #194: along the borders of the cells that turn the weather map from orbit, the deck was cut along straight lines (holes cut straight, a cloud's shadow from the other cell): the cache of mapCells kept a place inside the borders' blend",
+   "measures": [
+    {
+     "measure": "straightRun",
+     "region": [
+      0,
+      0,
+      1,
+      1
+     ],
+     "max": 65
+    }
+   ],
+   "bad": "9b8e4c7",
+   "fixed": "5b175df",
+   "note": "A deck straight down from 70 km over a border of the cells (157 km from the start, half way through the hand-over to the turned map). The longest straight run of strong edges: 90 px at 9b8e4c7, 44 px with the blend kept; at 100 and 200 km 54 and 53 against 39 and 40; natural decks from orbit 30 to 55."
+  },
+  {
+   "name": "cirrus-cleared-glow-11km",
+   "q": "alt=11&cirrus=1&at=3000,1000&date=80&time=16.5&yaw=72&pitch=8",
+   "reported": "2026-12-01",
+   "wrong": "new heights (#39), review of #194: where the weather at large had cleared the cirrus, a glow round the sun still stood in a clear sky: only the cirrus's depth was thinned, not the reads that draw its glow",
+   "measures": [
+    {
+     "measure": "lumaPct",
+     "region": [
+      0.548,
+      0.32,
+      0.025,
+      0.05
+     ],
+     "p": 50,
+     "max": 110
+    }
+   ],
+   "bad": "9b8e4c7",
+   "fixed": "5b175df",
+   "note": "The sky just beside the sun (24 degrees up), 3000 km from the start, cirrus 1, where the weather at large leaves none: 158.8 at 9b8e4c7, 93.2 fixed, as with cirrus 0 (93.2)."
+  },
+  {
+   "name": "orbit-clear-sea-cloud-0.4-400km",
+   "q": "alt=400&cloud=0.4&pitch=-45&time=12.5&yaw=60&at=3000,1000&expo=-0.35",
+   "reported": "2026-12-01",
+   "wrong": "the view of orbit-clear-sea-cloud-0.9-400km at cloud 0.4, where no deck dims the sky's light: what its clear sea is measured against",
+   "measures": []
+  },
+  {
+   "name": "orbit-clear-sea-cloud-0.9-400km",
+   "q": "alt=400&cloud=0.9&pitch=-45&time=12.5&yaw=60&at=3000,1000&expo=-0.35",
+   "reported": "2026-12-01",
+   "wrong": "new heights (#39), review of #194: a sea that the weather at large had cleared of cloud was lit as under the slider's deck (the sky's light under the clouds by the slider alone): darker at cloud 0.9 than the same clear sea at 0.4",
+   "measures": [
+    {
+     "measure": "lumaPct",
+     "region": [
+      0.6,
+      0.45,
+      0.35,
+      0.3
+     ],
+     "p": 50,
+     "against": "orbit-clear-sea-cloud-0.4-400km",
+     "min": 0.985,
+     "max": 1.015
+    }
+   ],
+   "bad": "9b8e4c7",
+   "fixed": "5b175df",
+   "note": "The clear sea at cloud 0.9 over the same at 0.4, at a fixed exposure: 0.963 at 9b8e4c7 (the sea got some 0.35 of its sky's light; the air's veil over it is the most of what is seen), 1.001 fixed."
   },
   {
    "name": "twilight-low-sky-away-0.3km",

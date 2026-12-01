@@ -331,3 +331,13 @@ test('foamRepeat: foam that stands again one tile on scores high at that shift, 
   assert.ok(Math.abs(M.foamRepeat(scattered, { shift: 80 })) < 0.2, `scattered ${M.foamRepeat(scattered, { shift: 80 })}`);
   assert.equal(M.foamRepeat(sea([]), { shift: 80 }), 0);
 });
+
+test('straightRun: two fields of noise cut along a straight line make a long run; one field, short runs', () => {
+  const W2 = 640, H2 = 360, a = noise(3), b = noise(7);
+  const deck = (n) => (x, y) => (n(x, y) > 0.5 ? 230 : 70);
+  const one = pic(W2, H2, deck(a));
+  const cut = pic(W2, H2, (x, y) => (x * 0.6 - y * 0.8 > 100 ? deck(a) : deck(b))(x, y));
+  const r1 = M.straightRun(one), r2 = M.straightRun(cut);
+  assert.ok(r1 < 120, `one field ${r1}`);
+  assert.ok(r2 > 1.5 * r1, `cut ${r2} against ${r1}`);
+});
