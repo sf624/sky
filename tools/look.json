@@ -4600,6 +4600,30 @@
    "note": "The largest flat part over the upper third that is 10 levels paler than the cloud round it (a box of 121 px), in the cloud mask (bluish patches count: saturation up to 0.35): 0.0138 bad, 0.0012 fixed. By its contrast, not its luma, so that a dimmer base with the same patches still fails; in the mask, so that smooth clear sky does not.",
    "bad": "#198",
    "fixed": "#199"
+  },
+  {
+   "name": "base-cut-outs-0.65-0.3km",
+   "q": "alt=0.3&cloud=0.65&date=172&time=15&pitch=30&yaw=90&speed=0",
+   "reported": "2026-12-02",
+   "wrong": "flat pale patches with clean outlines in the dark base of a large heap over the eye, where the form is 0.7 to 0.8: pieces of sheet under the heaps kept a third to a half of the deck's light, which at the same depth is 2 to 8 times the heaps' from the sun",
+   "measures": [
+    {
+     "measure": "flatPlate",
+     "region": [
+      0.5,
+      0.0,
+      0.35,
+      0.5
+     ],
+     "over": 10,
+     "cloud": true,
+     "cloudSat": 0.35,
+     "max": 0.004
+    }
+   ],
+   "note": "The largest flat part over the heap's base that is 10 levels paler than the cloud round it, in the cloud mask, as in base-cut-outs-0.3km: 0.0165 bad, 0.0005 fixed. The region leaves out the sunlit heads left of the base, smooth and pale enough to count.",
+   "bad": "#199",
+   "fixed": "#200"
   }
  ]
 }
