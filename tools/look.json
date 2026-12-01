@@ -4542,6 +4542,49 @@
    "bad": "5472698",
    "fixed": "#196",
    "note": "The clear sea straight down from 400 km, the sun 32 degrees up, away from it. Red and blue over green of the middle, in linear light: 0.21 and 3.47 at 5472698, 0.27 and 3.07 with the march denser near the ground (airRun). In the page's linear light (no camera) the air now matches the reference (tools/ref) within 4 %; photographs from the station show the sea at 0.55 to 0.75 and 1.16 to 1.61: the rest is the camera's colour."
+  },
+  {
+   "name": "deck-base-line-0.3km",
+   "q": "alt=0.3&cloud=0.7&date=172&time=18.4&yaw=292&pitch=4&speed=0",
+   "reported": "2026-12-01",
+   "wrong": "a thin dark jagged line across the deck's base, like a crack drawn with a pen, where the base goes over into the cloud's inside (the veil's edge, on the amount's contour): the first stage kept a sky of 0 in its maps where the deck's light from below takes over, and pixels at the edge read it",
+   "measures": [
+    {
+     "measure": "lineDip",
+     "region": [
+      0.16,
+      0.22,
+      0.06,
+      0.07
+     ],
+     "cols": 4,
+     "max": 0.025
+    }
+   ],
+   "note": "Where the line runs nearly level, left of the middle: lineDip 0.053 bad, 0.008 fixed. The line stood in every main since 22 November 2026, when the light came to see the cloud drawn.",
+   "bad": "#198",
+   "fixed": "#199"
+  },
+  {
+   "name": "base-cut-outs-0.3km",
+   "q": "alt=0.3&cloud=0.6&time=16&pitch=6&yaw=146.6&speed=0",
+   "reported": "2026-12-01",
+   "wrong": "flat pale patches with clean curved outlines under heaps and sheet, like holes cut out of paper: pieces of sheet whose base is whole took the deck's light from below among the heaps' darker bases",
+   "measures": [
+    {
+     "measure": "flatPlate",
+     "region": [
+      0.2,
+      0.0,
+      0.8,
+      0.35
+     ],
+     "max": 0.004
+    }
+   ],
+   "note": "The largest flat pale part over the upper third: 0.0095 bad, 0.0012 fixed.",
+   "bad": "#198",
+   "fixed": "#199"
   }
  ]
 }
