@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <!-- The Pages workflow replaces "dev" with the commit (and the pull request) it publishes: shown by ?debug=1. -->
-<meta name="build" content="4ce2d81 main">
+<meta name="build" content="c7a1173 main">
 <title>Sky — レイリー散乱の空</title>
 <style>
   :root {
@@ -1735,9 +1735,58 @@ vec4 weatherAt(vec2 uv, int l) {
              mix(texelFetch(uWeather, ivec2(a.x, b.y), l), texelFetch(uWeather, b, l), f.x), f.y);
 }
 
+// The weather at large, in A (see bigCloud in fs): over a torus of BIG_KM, the share of the slider's low
+// cloud that stands at a place, 0 to 1. Gradient noise of whole cells to the torus, as an integer hash of the cell
+// (Wellons' lowbias32, hash-prospector, public domain) gives the gradient's angle.
+uint ihash(uint x) {
+  x ^= x >> 16u;
+  x *= 0x7feb352du;
+  x ^= x >> 15u;
+  x *= 0x846ca68bu;
+  x ^= x >> 16u;
+  return x;
+}
+float bigNoise(vec2 uv, float n, uint seed) {
+  vec2 x = uv * n, i = floor(x), f = x - i, s = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
+  vec4 v;
+  for (int k = 0; k < 4; k++) {
+    vec2 o = vec2(k & 1, k >> 1), m = mod(i + o, n);
+    float a = float(ihash(uint(m.x) + 1024u * uint(m.y) + seed * 0x9e3779b9u)) * (6.2831853 / 4294967296.0);
+    v[k] = dot(vec2(cos(a), sin(a)), f - o);
+  }
+  return 1.4 * mix(mix(v.x, v.y, s.x), mix(v.z, v.w, s.x), s.y);
+}
+float bigFbm(vec2 uv, float n, int octaves, uint seed, float gain) {
+  float sum = 0.0, w = 1.0, all = 0.0;
+  for (int k = 0; k < octaves; k++) {
+    sum += w * bigNoise(uv, n * exp2(float(k)), seed + uint(k));
+    all += w;
+    w *= gain;
+  }
+  return sum / all;
+}
+// Regions of a few thousand km, cloudy or clear (blob), what lies between them over some hundreds of km (mid), and
+// fronts: long bands along the lines where a third noise crosses nought. All of it read at a place moved by a slow
+// noise (bent bands) and turned about two lows (spirals of a thousand km). And a fifth of it less over 250 to 500 km
+// (fine), also where the rest is whole: so that no two tiles of the weather map side by side are alike. Over the
+// torus a third of it is whole and a tenth under 0.1; its mean is some 0.7.
+float weatherLarge(vec2 uv) {
+  vec2 q = uv + 0.12 * vec2(bigFbm(uv, 2.0, 3, 11u, 0.5), bigFbm(uv, 2.0, 3, 18u, 0.5));
+  const vec4 LOWS[2] = vec4[2](vec4(0.3, 0.6, 0.10, 2.5), vec4(0.75, 0.2, 0.08, -2.0));
+  for (int k = 0; k < 2; k++) {
+    vec2 d = fract(q - LOWS[k].xy + 0.5) - 0.5;
+    float a = LOWS[k].w * exp(-dot(d, d) / (LOWS[k].z * LOWS[k].z));
+    q = LOWS[k].xy + mat2(cos(a), sin(a), -sin(a), cos(a)) * d;
+  }
+  float blob = bigFbm(q, 3.0, 2, 37u, 0.5), mid = bigFbm(q, 8.0, 3, 51u, 0.55);
+  float front = 1.0 - min(abs(bigNoise(q, 3.0, 71u)) / 0.3, 1.0);
+  float fine = smoothstep(0.0, 1.0, 0.5 + 1.5 * bigFbm(uv, 16.0, 2, 91u, 0.5));
+  return min(smoothstep(0.0, 1.0, 2.2 * blob + 1.3 * mid + 0.7 * front * front + 0.7) * (0.8 + 0.4 * fine), 1.0);
+}
+
 void main() {
   vec2 uv = floor(gl_FragCoord.xy) / uSize;
-  outColor = 0.5 * (weatherAt(uv, 5) + weatherAt(uv, 6));
+  outColor = vec4((0.5 * (weatherAt(uv, 5) + weatherAt(uv, 6))).rgb, weatherLarge(uv));
 }
 </script>
 
@@ -1907,6 +1956,11 @@ uniform float uPass;
 // How far the aircraft has flown, km: clouds and sea are read at p.xz + uDrift.
 // It wraps at the width of the weather map, which every pattern must divide.
 uniform vec2 uDrift;
+// The same way flown on the weather at large (see bigCloud), km: it wraps at BIG_KM. uBigOn (bigOn in the JS): x, 1
+// where a place in view may be thinned by it, else 0; y, in the programs with CELLS, the share of the weather map
+// read turned and shifted by cell (see mapCells), 0 to 1.
+uniform vec2 uPlace;
+uniform vec2 uBigOn;
 uniform float uCirrus;  // amount of high, thin cloud: 0 (none) to 1
 // The low layer's record (state.low in the JS; see cloudLayer). x: km added to the level of the bases; y: a factor
 // on the depth; z: the form's bias, added to the amount that turns heaps into a sheet (-1: heaps at every amount,
@@ -2689,6 +2743,13 @@ const float CB = 0.6;               // cloud base, km
 const float CT = 5.0;               // the highest tops, km
 const float WEATHER_KM = 256.0;     // size of the weather map
 const float FAR_MAP = 128.0;       // texels a side of far's map (uFar), over WEATHER_KM (FAR_MAP in the JS)
+const float BIG_KM = 8192.0;       // the weather at large repeats after this many km (BIG_KM in the JS; see bigCloud)
+// The weather at large is whole within BIG_NEAR.x km of the place 0,0, and its own from BIG_NEAR.y (see bigCloud).
+const vec2 BIG_NEAR = vec2(1250.0, 2000.0);
+// The same pattern read again BIG_FINE.x times smaller (tiles of 1170 km, 4.57 weather maps: no two weather maps side
+// by side meet the same of it), which takes up to BIG_FINE.y of the cloud. (Kept whole where it is over a half, the
+// decks stayed whole over a third of the planet, and showed the weather map's grid there.)
+const vec2 BIG_FINE = vec2(7.0, 0.25);
 const float BASE_KM = 8.0;          // size of one tile of the noise
 const float TEXEL_KM = BASE_KM / 128.0;
 const float DETAIL = 7.0;           // tiles of the fine noise per tile (whole numbers: see uDrift)
@@ -2857,11 +2918,150 @@ const vec3 TW_FOOT = vec3(1.4, 3.1, 0.14);
 // (km), its depth (km), its amount (0 to 1: how much of the base shape is
 // kept; over CF_CLOSE the cover closes) and its form (0: a sheet of cells,
 // stratocumulus; 1: heaps, cumulus; tower: how much of a heap is a tower). From the weather map (R: amount, G: depth, B: the gusts' map,
-// which also moves the bases, A: where the air rises, towers) and the Clouds
-// slider. (One record per layer: a stack of layers is this, once each.)
-struct Layer { float level, depth, amount, form, tower, fair, gather, lane, core; vec4 far; };
-Layer cloudLayer(vec2 x, float lod) {
+// which also moves the bases, A: where the air rises, towers) and the cloud
+// here (cloud: the Clouds slider times the weather at large, bigCloud). (One
+// record per layer: a stack of layers is this, once each.)
+// The place on the weather at large of the place xe (km from the eye, across), from -BIG_KM / 2 to BIG_KM / 2.
+vec2 bigPlace(vec2 xe) {
+  vec2 a = xe + uPlace;
+  return a - BIG_KM * floor(a / BIG_KM + 0.5);
+}
+// The weather at large over the place xe: the share of the Clouds slider that stands there, from A of far's map (the
+// shader far draws it: regions cloudy and clear, bands and spirals of hundreds to thousands of km, BIG_KM to the
+// torus). A rule of the place alone, the same at every height of the eye: whole within BIG_NEAR.x of the place 0,0,
+// where the page opens and the tools look (the weathers' places are within 256 km of it, and the clouds' marches reach
+// 600 to 970 km below 40 km), and its own from BIG_NEAR.y. In between the field is raised by a share that falls with
+// the distance: the slider's weather ends where the field's own cloud and that share make it whole, along the
+// field's own shapes, not on a circle. (So flying at 11 km the weather changes from some 1250 km from the start on,
+// and from orbit the start's weather is a region of cloud among the others.)
+float bigField(vec2 a) {
+  float l = textureLod(uFar, a / BIG_KM + 0.5 / FAR_MAP, 0.0).a, m = textureLod(uFar, a * (BIG_FINE.x / BIG_KM) + 0.37, 0.0).a;
+  return l * (1.0 - BIG_FINE.y * (1.0 - m));
+}
+float bigCloud(vec2 xe) {
+  vec2 a = bigPlace(xe);
+  float r = length(a);
+  if (r <= BIG_NEAR.x) return 1.0;
+  return min(bigField(a) + 1.0 - smoothstep(BIG_NEAR.x, BIG_NEAR.y, r), 1.0);
+}
+// The low clouds' amount at xe: the slider's times the weather at large there (bigCloud), the slider's alone where no
+// place in view is thinned (uBigOn.x 0). Every term that goes by how much low cloud there is reads it here: the
+// clouds' record, their mean shade on the air (shadeMean), what they leave of the sky's light under them (underAt)
+// and what they send back up (groundAt). (By the slider's alone, a clear region far from the start was lit as under
+// the slider's deck: at cloud 0.9 the sea there got some 0.35 of its sky's light.)
+float cloudAt(vec2 xe) {
+  return uBigOn.x > 0.0 ? uCloud * bigCloud(xe) : uCloud;
+}
+// What the low clouds at xe leave of the sky's light in the air under them: UNDER under a full deck.
+float underAt(vec2 xe) {
+  return mix(1.0, UNDER, smoothstep(0.4, 1.0, cloudAt(xe)));
+}
+// The share of the light on them that the sea and the low clouds at xe send back up.
+float groundAt(vec2 xe) {
+  return 0.12 + 0.3 * cloudAt(xe);
+}
+// The share of the middle and the thin clouds' amount that stands at xe, by the same field and the same rule of
+// place (whole within BIG_NEAR.x of the place 0,0): where the field read lead km off is over edge.x, up to
+// edge.y (BIG_CI for the thin clouds, BIG_MID for the middle ones: lead in xy, edge in zw). (Cirrus lies in shields and bands ahead of the cloud of a front, and where the low clouds are thin
+// and few, so is the sky above them, mostly: clear regions are clear.)
+float bigShare(vec2 xe, vec2 lead, vec2 edge) {
+  vec2 a = bigPlace(xe);
+  float r = length(a);
+  if (r <= BIG_NEAR.x) return 1.0;
+  return min(smoothstep(edge.x, edge.y, bigField(a + lead)) + 1.0 - smoothstep(BIG_NEAR.x, BIG_NEAR.y, r), 1.0);
+}
+const vec4 BIG_CI = vec4(260.0, -170.0, 0.5, 0.85), BIG_MID = vec4(-90.0, 120.0, 0.4, 0.75);
+// The mean share of the light that the low clouds let through to the air at p (h km high), which the table of the
+// air's light takes (it has no place for their shadows) and the scene's pieces of shade undo where the clouds' map
+// has its own (see Q_LUT_SHADE): under the tops, down to 0.15 under a full deck. By the cloud at the place
+// (bigCloud). (By the slider's alone, where the weather at large had cleared the place, the pieces gave back up to
+// 6.7 times their light, a piece at a time: rings in the clear sea round the glint from orbit.)
+float shadeMean(vec3 p, float h) {
+  float c = h < CT ? cloudAt(p.xz) : uCloud;
+  return mix(1.0, mix(1.0, 0.15, smoothstep(0.4, 1.0, c) * (1.0 - smoothstep(CB, CT, h))), uLightShare);
+}
+struct Layer { float level, depth, amount, form, tower, fair, gather, lane, core, cloud; vec4 far; };
+#ifdef CELLS
+// The weather map's place, turned and shifted from one cell to the next, so that the map (WEATHER_KM) shows no grid
+// from orbit, and its systems (some 85 km, three to the map) no lattice: cells of SHIFT.x km over the weather at
+// large (26 to its torus), each reading the map turned by an angle of its own about the cell's middle and shifted
+// (cellPlace), by its place alone (also the cell of the place 0,0). Only the clouds' record is read there
+// (cloudLayer: where cloud stands, how much, how deep, of what form); the noise of the tiles is read at the place
+// itself, so that the clouds' own shapes do not turn. Across a border the records of the two cells are blended over
+// SHIFT.y km on each side (a cell holds a half at its border), and the borders bend by up to SHIFT.z km (bend), so
+// that they lie along no straight line. mapCells: the cell (c, by index), its neighbours' sides (n, 1 or -1 on each
+// axis) and their weights (w, 0 to 0.5 on each axis): the cell takes (1 - w.x)(1 - w.y), the neighbour along x
+// w.x (1 - w.y), and so on.
+// Only in the programs compiled with CELLS, which the page draws with above ORBIT_KM.x (cellsFor in the JS): there
+// uBigOn.y, the share of the turned map, goes from 0 at ORBIT_KM.x to 1 at ORBIT_KM.y (orbitShare), and the record
+// is the unturned map's and the turned one's mixed by it (turnedLayer). Below, where the map's repetition is not
+// seen, the programs have none of this code: on Direct3D 11 the code alone, never run, made every frame there up to
+// a seventh longer.
+const vec3 SHIFT = vec3(BIG_KM / 26.0, 12.0, 24.0);
+vec2 bend(vec2 a) {
+  vec2 k = a * (6.2831853 / BIG_KM);
+  return vec2(sin(7.0 * k.y + 3.0 * k.x + 1.3 * sin(11.0 * k.x)), sin(9.0 * k.x - 4.0 * k.y + 1.1 * sin(13.0 * k.y)));
+}
+// The place read in the weather map in the cell c for the place a on the weather at large (bigPlace): a turned about
+// the cell's middle and shifted, both by the cell's hash. (From a, not from the place on the map: that jumps by the
+// map's width where the way flown wraps, and a turn of the jump is no whole number of maps.)
+vec2 cellPlace(vec2 a, vec2 c) {
+  vec2 m = mod(c, 26.0);
+  uint h = ihash(uint(m.x) + 32u * uint(m.y) + 0x2545f491u);
+  // (The turn as a unit vector from the hash: no cosine and sine at each read.)
+  vec2 e = normalize(vec2(h & 255u, (h >> 8u) & 255u) - 127.5), o = vec2((h >> 16u) & 255u, h >> 24u);
+  vec2 d = a - c * SHIFT.x;
+  return o + vec2(e.x * d.x - e.y * d.y, e.y * d.x + e.x * d.y);
+}
+// (The last place found inside a cell, clear of its borders' blend: within cellsR km of it the place is in the same
+// cell and clear too, so the next reads of the march and of the maps take it as it is. The bend moves a cell's
+// borders by at most 0.38 km for a km of the place, so cellsR is the room to the blend over 1.5. Inside the blend
+// cellsR is negative and nothing is kept: tested by its square alone, a place in the blend was taken for clear, and
+// the reads after it within |cellsR| km took one cell's record unblended, a hard seam along the borders.)
+vec2 cellsA = vec2(1e9), cellsC;
+float cellsR = -1.0;
+void mapCells(vec2 xe, out vec2 a, out vec2 c, out vec2 n, out vec2 w) {
+  a = bigPlace(xe);
+  n = vec2(1.0);
+  w = vec2(0.0);
+  vec2 to = a - cellsA;
+  if (cellsR > 0.0 && dot(to, to) < cellsR * cellsR) {
+    c = cellsC;
+    return;
+  }
+  vec2 u = (a + SHIFT.z * bend(a)) / SHIFT.x, f;
+  c = floor(u + 0.5);
+  f = u - c;
+  n = vec2(f.x < 0.0 ? -1.0 : 1.0, f.y < 0.0 ? -1.0 : 1.0);
+  w = 0.5 - 0.5 * smoothstep(0.0, SHIFT.y / SHIFT.x, 0.5 - abs(f));
+  cellsA = a;
+  cellsC = c;
+  cellsR = ((0.5 - max(abs(f.x), abs(f.y))) * SHIFT.x - SHIFT.y) / 1.5;
+}
+// Of the four cells of mapCells, the k-th's place on the cell grid and its weight.
+vec2 cellAt(int k, vec2 c, vec2 n, vec2 w, out float wk) {
+  vec2 s = vec2(k & 1, k >> 1);
+  wk = mix(1.0 - w.x, w.x, s.x) * mix(1.0 - w.y, w.y, s.y);
+  return c + s * n;
+}
+// s times sw plus w times b, field by field (the records of the cells across a border, see mapCells; and of the
+// map unturned and turned, see turnedLayer).
+void layerAdd(inout Layer s, float sw, Layer b, float w) {
+  s.level = sw * s.level + w * b.level;
+  s.depth = sw * s.depth + w * b.depth;
+  s.amount = sw * s.amount + w * b.amount;
+  s.form = sw * s.form + w * b.form;
+  s.tower = sw * s.tower + w * b.tower;
+  s.fair = sw * s.fair + w * b.fair;
+  s.gather = sw * s.gather + w * b.gather;
+  s.lane = sw * s.lane + w * b.lane;
+  s.core = sw * s.core + w * b.core;
+  s.far = sw * s.far + w * b.far;
+}
+#endif
+Layer cloudLayer(vec2 x, float lod, float cloud) {
   Layer a;
+  a.cloud = cloud;
   vec4 wide = textureLod(uWeather, x / WEATHER_KM, 6.5);
   float region = wide.r;
   // (The map's texels are 250 m; a layer is read over 1 km at least.)
@@ -2874,16 +3074,16 @@ Layer cloudLayer(vec2 x, float lod) {
   a.level = CB + 0.15 + 0.15 * smoothstep(0.25, 0.75, a.far.b) + uLow.x;
   // (The record's form is a bias inside the smoothstep, not a form set in a branch: set so, Direct3D's compiler no
   // longer knew that the form lies from 0 to 1, and the frame over a deck took 5 % longer with the same picture.)
-  a.form = 1.0 - smoothstep(0.5, 0.85, uCloud + 0.4 * (region - 0.5) + uLow.z);
+  a.form = 1.0 - smoothstep(0.5, 0.85, cloud + 0.4 * (region - 0.5) + uLow.z);
   // Few clouds stand in fields (the map's clumps and streets), with clear
   // sea between: the map decides where, steeply; with more, it only thins
   // and thickens the cover. Heaps keep clear air between them inside a
   // field.
   // (At the top of the slider the cover is whole everywhere.)
-  a.amount = 0.44 + 0.44 * uCloud - 0.03 * smoothstep(0.5, 0.7, uCloud) + 0.09 * smoothstep(0.6, 0.8, uCloud) - 0.04 * smoothstep(0.8, 1.0, uCloud) + mix(2.2, 0.6, smoothstep(0.1, 0.8, uCloud)) * (1.0 - 0.85 * smoothstep(0.88, 1.0, uCloud)) * (w.r - 0.5);
-  a.amount = clamp(a.amount, 0.0, mix(1.0, 0.72, a.form)) * smoothstep(0.0, 0.05, uCloud);
+  a.amount = 0.44 + 0.44 * cloud - 0.03 * smoothstep(0.5, 0.7, cloud) + 0.09 * smoothstep(0.6, 0.8, cloud) - 0.04 * smoothstep(0.8, 1.0, cloud) + mix(2.2, 0.6, smoothstep(0.1, 0.8, cloud)) * (1.0 - 0.85 * smoothstep(0.88, 1.0, cloud)) * (w.r - 0.5);
+  a.amount = clamp(a.amount, 0.0, mix(1.0, 0.72, a.form)) * smoothstep(0.0, 0.05, cloud);
   // (Heaps: the slider says how many there are, and the map where they gather, at every amount alike.)
-  a.fair = (0.63 + 0.44 * uCloud) * smoothstep(0.0, 0.05, uCloud);
+  a.fair = (0.63 + 0.44 * cloud) * smoothstep(0.0, 0.05, cloud);
   a.gather = w.r - 0.5;
   // Heaps stand in clusters, streets and the walls of open cells, with clear lanes between: where the map's amount
   // over some 10 km and more is under a mark, which falls as the slider rises, there are none (lane); deep in a
@@ -2892,7 +3092,7 @@ Layer cloudLayer(vec2 x, float lod) {
   // (Read elsewhere on the map, as far: the clusters lie apart from the sheets' systems, and the place where the
   // page opens has heaps about it.)
   vec2 xm = x / WEATHER_KM + vec2(-0.3125, 0.469);
-  float meso = textureLod(uWeather, xm, 3.5).r - 0.6 * (textureLod(uWeather, xm, 6.5).r - 0.5), mark = mix(CF_MESO.x, CF_MESO.y, min(2.0 * uCloud, 1.0));
+  float meso = textureLod(uWeather, xm, 3.5).r - 0.6 * (textureLod(uWeather, xm, 6.5).r - 0.5), mark = mix(CF_MESO.x, CF_MESO.y, min(2.0 * cloud, 1.0));
   a.lane = 1.0 - smoothstep(mark - CF_MESO.z, mark + CF_MESO.z, meso);
   a.core = smoothstep(mark + CF_MESO.z, mark + 4.0 * CF_MESO.z, meso);
   // Towers: how far the layer lets them grow where the air rises (see cloudShape), with the slider and among heaps.
@@ -2900,7 +3100,7 @@ Layer cloudLayer(vec2 x, float lod) {
   // the layer, were a flat pale plate in a gap of the deck.)
   // None where next to no air rises for some 20 km around (A of the map's mip 6.5): a third of the map, where the
   // field then skips the towers' cells altogether.
-  a.tower = smoothstep(0.15, 0.4, uCloud) * smoothstep(0.6, 0.95, a.form) * smoothstep(0.01, 0.025, wide.a) * uLowTowers;
+  a.tower = smoothstep(0.15, 0.4, cloud) * smoothstep(0.6, 0.95, a.form) * smoothstep(0.01, 0.025, wide.a) * uLowTowers;
   // (The record's smooth: an even sheet is as deep as the sheets of its region, mip 6.5, with a little of the place's
   // own: under a depth that changed every few km, its base was mottled like a stratocumulus's.)
   a.depth = mix(mix((0.5 + 0.5 * w.g) * (0.55 + 0.9 * w.r), (0.5 + 0.5 * wide.g) * (0.55 + 0.9 * wide.r), 0.85 * uLow.w), 0.6 + 1.2 * w.g * w.g, a.form) * uLow.y;
@@ -2955,7 +3155,37 @@ float cloudShape(vec3 p, float lod, bool fine, out float y, out vec4 q, out floa
   heapSmall = 1.0;
   y = (h - CB) / (CT - CB);
   if (y <= 0.0 || y >= 1.0) return -9.0;
-  Layer a = cloudLayer(x, lod);
+#ifdef TOPS_MAP
+  Layer a = cloudLayer(x, lod, uCloud);
+#else
+  // (Not read at all where no place in view is thinned, uBigOn.x 0: read there too, the frame took up to a fifth
+  // longer on Direct3D 11 among heaps at 3 km.)
+  float cloud = cloudAt(p.xz);
+#ifdef CELLS
+  // The record, read at the cell's place in the map, and across a border blended with the neighbours' (mapCells);
+  // mixed with the unturned map's by uBigOn.y: the first read at x where the share is under 1, else in the cell
+  // itself, then the others weighed (both only while the share is between 0 and 1). The towers' cells stay those of
+  // the place itself: the record says how far they grow. (The cell's own record by itself, and the neighbours' only
+  // across a border: all in one loop, the frame at 11 km took a fifth longer.)
+  float turned = uBigOn.y;
+  vec2 sa = vec2(0.0), sc = vec2(0.0), sn, sw;
+  if (turned > 0.0) mapCells(p.xz, sa, sc, sn, sw);
+  Layer a = cloudLayer(turned < 1.0 ? x : cellPlace(sa, sc), lod, cloud);
+  if (turned > 0.0) {
+    float w0 = (1.0 - sw.x) * (1.0 - sw.y);
+    if (turned < 1.0 || w0 < 1.0) {
+      layerAdd(a, turned < 1.0 ? 1.0 - turned : w0, a, 0.0);
+      for (int k = turned < 1.0 ? 0 : 1; k < 4; k++) {
+        float wk;
+        vec2 ck = cellAt(k, sc, sn, sw, wk);
+        if (wk > 0.0) layerAdd(a, 1.0, cloudLayer(cellPlace(sa, ck), lod, cloud), turned * wk);
+      }
+    }
+  }
+#else
+  Layer a = cloudLayer(x, lod, cloud);
+#endif
+#endif
   overBase = h - a.level;
   formAt = a.form;
   y = overBase / (CT - CB);
@@ -2983,7 +3213,7 @@ float cloudShape(vec3 p, float lod, bool fine, out float y, out vec4 q, out floa
   // the heaps had sunk before it came. Without turn, at 0.5 and at 0.8, both are as they were: the form there also
   // follows the region, and from 40 km some places at 0.5 have a form of 0.8.) (heapMix: 1 where there are heaps at
   // all; all: nothing but heaps.)
-  float turn = smoothstep(0.5, 0.575, uCloud) * (1.0 - smoothstep(0.75, 0.8, uCloud));
+  float turn = smoothstep(0.5, 0.575, a.cloud) * (1.0 - smoothstep(0.75, 0.8, a.cloud));
   float hmax = CF_DOME * a.depth;
   float sink = (hmax + CF_OUT) * min((1.0 - a.form) * (1.0 - a.form) * (1.0 - turn * smoothstep(0.15, 0.92, a.form)), 1.0);
   float tHeap = (hmax + CF_OUT - sink) / a.depth;
@@ -3625,7 +3855,7 @@ const float MID_SHADOW = 0.4;
 // of the layer's depth, x its place on the map, xw that in the weather map,
 // wm, wf and wq the weather map there (see midDensity, which has the other
 // arguments too).
-float midCells(vec3 p, float h, float t, vec2 x, vec2 xw, vec4 wm, vec4 wf, vec4 wq, float lod, bool fine, bool fibres) {
+float midCells(vec3 p, float h, float t, vec2 x, vec2 xw, float ws, vec4 wm, vec4 wf, vec4 wq, float lod, bool fine, bool fibres) {
   // (The noise's widest swell, the veil's share at this place and height, and the level where a cell is widest.)
   float swell = 0.5, veil = 0.0, t0 = 0.25, dB = 0.0;
   vec2 warp = vec2(0.5);
@@ -3647,7 +3877,7 @@ float midCells(vec3 p, float h, float t, vec2 x, vec2 xw, vec4 wm, vec4 wf, vec4
   // from region to region the cells of a field stand closer or wider
   // apart (pack), in streets or not (street), and large or small (below).
   float wa = wm.r, wr = wf.r, street = smoothstep(MID_STREET.x, MID_STREET.y, wq.r);
-  if (street > 0.0) wa = mix(wa, textureLod(uWeather, xw, MID_STREET.z).r, street);
+  if (street > 0.0) wa = mix(wa, ws >= 0.0 ? ws : textureLod(uWeather, xw, MID_STREET.z).r, street);
   // (shut, full: the top of the slider, see MID_SHUT.)
   float full = smoothstep(MID_SHUT.x, 1.0, uMid.x), shut = 1.0 - (1.0 - MID_SHUT.y) * full;
   float pack = clamp(0.5 + MID_PACK.x * (wf.g - 0.5), 0.0, 1.0);
@@ -3880,13 +4110,49 @@ float midDensity(vec3 p, float lod, bool fine, bool eye) {
   float h = heightAt(p), t = (h - uMid.z) / uMid.w;
   if (t <= 0.0 || t >= 1.0) return 0.0;
   vec2 x = p.xz + uDrift, xw = x.yx / WEATHER_KM + vec2(0.21, 0.63);
-  // (wm: the map over 4 km; wf: over some 20 km; wq: elsewhere on it over some 10 km, for the cells' regions.)
-  vec4 wm = textureLod(uWeather, xw, 4.0), wf = textureLod(uWeather, xw, 6.5);
+  // (wm: the map over 4 km; wf: over some 20 km; wq: elsewhere on it over some 10 km, for the cells' regions; ws:
+  // the streets' read, or -1 for midCells to read it.)
+  vec4 wm, wf, wq;
+  float ws = -1.0, turned = 0.0;
+#ifdef CELLS
+  // From orbit, the map read turned and shifted by cell, as the low clouds' (see mapCells), and mixed with the
+  // unturned map's by uBigOn.y.
+  turned = uBigOn.y;
+  if (turned > 0.0) {
+    wm = vec4(0.0);
+    wf = vec4(0.0);
+    wq = vec4(0.0);
+    ws = 0.0;
+    vec2 sa, sc, sn, sw;
+    mapCells(p.xz, sa, sc, sn, sw);
+    for (int k = 0; k < 5; k++) {
+      float wk = 1.0 - turned;
+      vec2 xk = xw;
+      if (k < 4) {
+        vec2 ck = cellAt(k, sc, sn, sw, wk);
+        wk *= turned;
+        xk = cellPlace(sa, ck).yx / WEATHER_KM + vec2(0.21, 0.63);
+      }
+      if (wk > 0.0) {
+        wm += wk * textureLod(uWeather, xk, 4.0);
+        wf += wk * textureLod(uWeather, xk, 6.5);
+        wq += wk * textureLod(uWeather, xk + vec2(0.43, 0.29), 5.5);
+        ws += wk * textureLod(uWeather, xk, MID_STREET.z).r;
+      }
+    }
+  }
+#endif
+  if (turned == 0.0) {
+    wm = textureLod(uWeather, xw, 4.0);
+    wf = textureLod(uWeather, xw, 6.5);
+  }
   float wr = wf.r, form = uMid.y, cells = 0.0, sheet = 0.0;
-  if (form > UNSEEN(0.0)) cells = min(midCells(p, h, t, x, xw, wm, wf, textureLod(uWeather, xw + vec2(0.43, 0.29), 5.5), lod, fine, eye), MID_FULL);
+  if (form > UNSEEN(0.0)) cells = min(midCells(p, h, t, x, xw, ws, wm, wf, turned > 0.0 ? wq : textureLod(uWeather, xw + vec2(0.43, 0.29), 5.5), lod, fine, eye), MID_FULL);
   if (form < UNSEEN(1.0)) sheet = midSheet(h, t, x, wm.r, wr, lod, eye);
   midLump = mix(midMottle, midLump, form);
-  return (MID_SIGMA.x * (1.0 - form) * sheet + MID_SIGMA.y * form * cells) / mix(MID_SIGMA.x, MID_SIGMA.y, form);
+  float den = (MID_SIGMA.x * (1.0 - form) * sheet + MID_SIGMA.y * form * cells) / mix(MID_SIGMA.x, MID_SIGMA.y, form);
+  // (As much as the weather at large leaves at the place, see bigShare.)
+  return uBigOn.x > 0.0 && den > 0.0 ? den * bigShare(p.xz, BIG_MID.xy, BIG_MID.zw) : den;
 }
 float midExtinction(float den) {
   return mix(MID_SIGMA.x, MID_SIGMA.y, uMid.y) * min(den / MID_FULL, MID_THICK_MAX);
@@ -3973,9 +4239,9 @@ const float MID_AIR = 0.3;
 // it: far off, under the layer, the air gave back less than it took of what
 // lay behind it, and the horizon under an altostratus was a dark blue band,
 // over it the layer's own light, reddened by the long way, brown-pink.
-float midDeck(float h, float m) {
+float midDeck(float h, float m, vec2 xe) {
   if (uMid.x <= 0.0 || m <= 0.0) return 0.0;
-  float col = 0.5 * midExtinction(MID_FULL) * uMid.w, ground = 0.12 + 0.3 * uCloud;
+  float col = 0.5 * midExtinction(MID_FULL) * uMid.w, ground = groundAt(xe);
   float down = (1.0 - MID_AIR) * m * max(midThrough(col, m) - exp(-col / m), 0.0);
   return uLightShare * down * (1.0 + ground) / (2.0 * PI) * smoothstep(0.4, 1.0, uMid.x) * (1.0 - smoothstep(uMid.z - 1.0, uMid.z, h));
 }
@@ -3993,7 +4259,7 @@ float midMirror(vec3 ps, vec3 uk, float ck, float c, out vec3 base) {
   base = vec3(0.0, 0.0, 1.0);
   if (uMid.x <= 0.0) return 1.0;
   float col = midColumns(ps + uk * ((uMid.z + 0.5 * uMid.w) / ck)).z, m = max(c, 0.35), thru = 1.0 / (1.0 + COLUMN * col);
-  base = vec3(m / PI * max(midThrough(col, m) - exp(-col / m), 0.0), thru + (0.12 + 0.3 * uCloud) * (1.0 - thru), thru);
+  base = vec3(m / PI * max(midThrough(col, m) - exp(-col / m), 0.0), thru + groundAt(ps.xz) * (1.0 - thru), thru);
   return exp(-col / ck);
 }
 
@@ -4451,6 +4717,16 @@ void clouds(vec3 o, vec3 d, float ta, float tb, float jitter,
           float dy = dot(d, up);
           ivec2 n = textureSize(uTops, 0);
           vec4 top = CB + (CT - CB) * texelFetch(uTops, ivec2(fract((p.xz + uDrift) / WEATHER_KM) * vec2(n)) % n, 0);
+#ifdef CELLS
+          // (Not where the map is read turned: the tiles' noise is not, so that the tops of the heaps are not those
+          // of the map (see mapCells); this stride is only for clouds within some 100 km, where the map is read at
+          // its own level.)
+          if (uBigOn.y > 0.0) top = vec4(CT);
+#endif
+          // (Nor where the weather at large leaves less cloud than the slider's: the map holds the tops of the slider's
+          // cloud, and with less a deck goes over to heaps, whose towers stand higher than its sheet did: the stride
+          // could cut a tower's head.)
+          if (cloudAt(p.xz) < uCloud) top = vec4(CT);
           vec4 room = min((heightAt(p) - top) / max(-dy, 1e-4), vec4(0.25, 0.5, 1.0, 2.0) / sqrt(max(1.0 - dy * dy, 1e-6)));
           next = max(next, max(max(room.x, room.y), max(room.z, room.w)) - jitter * COARSE * dsAir);
         }
@@ -6256,7 +6532,7 @@ vec4 ciIceWide(vec2 tc, vec2 g1, vec2 g2) {
   return 0.125 * s;
 }
 
-float ciDensity(vec2 x, int k, vec2 f1, vec2 f2, bool fibres, bool lite, vec4 fieldsIn, vec2 fibIn) {
+float ciDensityAll(vec2 x, int k, vec2 f1, vec2 f2, bool fibres, bool lite, vec4 fieldsIn, vec2 fibIn) {
   ciBody = 0.0;
   ciVeil = 0.0;
   ciWide = 0.0;
@@ -6428,6 +6704,22 @@ float ciDensity(vec2 x, int k, vec2 f1, vec2 f2, bool fibres, bool lite, vec4 fi
   ciPlain = d / F + sheet0;
   ciWide = gain * yw * yw / (yw + knee) + sheetM;
   return d + sheet;
+}
+// The same, as much of it as the weather at large leaves at the place (bigShare: none read where no place in view
+// may be thinned, uBigOn.x 0). The depth and the reads beside it (ciBody, ciVeil, ciPlain, ciWide) by the same
+// share: thinned in the depth alone, a sky the weather at large had cleared of cirrus still drew its glow round the
+// sun, its shading and the halo's veil at full strength.
+float ciDensity(vec2 x, int k, vec2 f1, vec2 f2, bool fibres, bool lite, vec4 fieldsIn, vec2 fibIn) {
+  float d = ciDensityAll(x, k, f1, f2, fibres, lite, fieldsIn, fibIn);
+  if (uBigOn.x > 0.0 && d + ciBody + ciVeil + ciWide > 0.0) {
+    float s = bigShare(x - uDrift, BIG_CI.xy, BIG_CI.zw);
+    d *= s;
+    ciBody *= s;
+    ciVeil *= s;
+    ciPlain *= s;
+    ciWide *= s;
+  }
+  return d;
 }
 
 // The height (km) of the ice of deck k by its age: the heads near the top
@@ -6994,7 +7286,7 @@ void cirrusLight(vec3 o, vec3 d, float extM, float tHigh, uvec3 bits, out vec4 H
     // Light from below: the low clouds, lit by the same light, add to the
     // sea that the mean sky already holds. Forward scattering sends more of
     // it to an eye below the sheet.
-    float below = 0.35 * clamp(1.4 * uCloud - 0.1, 0.0, 1.0) * max(mus, 0.0) / PI;
+    float below = 0.35 * clamp(1.4 * cloudAt(pc.xz) - 0.1, 0.0, 1.0) * max(mus, 0.0) / PI;
     for (int k = 0; k < 3; k++) {
       vec4 x = th - dev[k];
       vec4 halo = mix(exp(-x * x / 1.2e-3), exp(-max(x, 0.0) / 0.05), step(0.0, x));
@@ -7181,7 +7473,6 @@ void main() {
   float t0 = min(max(top.x, 0.0), tmax);
   if (uLutSlice < LUT_S - 0.5) tmax = min(tmax, t0 + LUT_T0 * pow(LUT_T1 / LUT_T0, uLutSlice / (LUT_S - 1.0)));
   float betaM = BETA_M * uHaze, extM = betaM * MIE_EXT;
-  float under = mix(1.0, UNDER, smoothstep(0.4, 1.0, uCloud));
   vec3 phaseSun = phases(dot(d, sunD), true), phaseMoon = phases(dot(d, moonD), true);
   bool sharp = uLutPart > (Q_LUT_MRT > 4 ? 0.5 : 1.5);
   vec3 od = vec3(0.0);
@@ -7235,27 +7526,27 @@ void main() {
     vec4 dens = densities(h) * vec4(dt, dt, dt, 1.0);
     od += 0.5 * dens.xyz;
     float scM = betaM * dens.y;
-    // The clouds' shadows, by their mean: below the tops, a deck lets
-    // through little of the light (the table has no place for them; without
-    // this, the air under a deck shone orange at its far edge at dusk).
-    float direct = mix(1.0, mix(1.0, 0.15, smoothstep(0.4, 1.0, uCloud) * (1.0 - smoothstep(CB, CT, h))), uLightShare);
+    // The clouds' shadows, by their mean (shadeMean): below the tops, a deck
+    // lets through little of the light (the table has no place for them;
+    // without this, the air under a deck shone orange at its far edge at dusk).
+    float direct = shadeMean(p, h);
     if (sharp) {
       if (uSunI > 0.0) addSharp(p, od, dens, scM, extM, sunD, uSunI * gain * (sunLight ? direct : 1.0), S);
       if (uMoonI > 0.0) addSharp(p, od, dens, scM, extM, moonD, uMoonI * gain * (sunLight ? 1.0 : direct), M);
     } else {
       for (int k = 0; k < 3; k++) Tv[k] = exp(-(uBR[k] * od.x + extM * uMA[k] * od.y + uBO[k] * od.z));
 //[ middle clouds
-      float low = 1.0 - smoothstep(0.6, 2.0, h), sky = mix(1.0, under, low) * midUnder(h);
+      float low = 1.0 - smoothstep(0.6, 2.0, h), sky = (low > 0.0 ? mix(1.0, underAt(p.xz), low) : 1.0) * midUnder(h);
       // (What the layer scatters down, from the light its shadows are of: see midDeck.)
-      airDeck = sunLight ? midDeck(h, dot(p, sunD) / r) : 0.0;
+      airDeck = sunLight ? midDeck(h, dot(p, sunD) / r, p.xz) : 0.0;
 //| without
-      float low = 1.0 - smoothstep(0.6, 2.0, h), sky = mix(1.0, under, low);
+      float low = 1.0 - smoothstep(0.6, 2.0, h), sky = low > 0.0 ? mix(1.0, underAt(p.xz), low) : 1.0;
 //]
       onceOn = sunLight;
       if (uSunI > 0.0) addLight(p, r, h, od, dens, scM, extM, sunD, uSunI * gain, sunLight ? direct : 1.0, sky, phaseSun, d, Tv, L);
       onceOn = !sunLight;
 //[ middle clouds
-      airDeck = sunLight ? 0.0 : midDeck(h, dot(p, moonD) / r);
+      airDeck = sunLight ? 0.0 : midDeck(h, dot(p, moonD) / r, p.xz);
 //]
       if (uMoonI > 0.0) addLight(p, r, h, od, dens, scM, extM, moonD, uMoonI * gain, sunLight ? 1.0 : direct, sky, phaseMoon, d, Tv, L);
 //[ middle clouds
@@ -7593,7 +7884,7 @@ void midClouds(vec3 o, vec3 d, float ta, float tb, float plan, float jitter, out
       // the low clouds and the air below send up.
       float above = col * (1.0 - tf), under = col * tf, thru = 1.0 / (1.0 + K * col);
       float down = (1.0 + K * under) * thru, upG = (1.0 + K * above) * thru;
-      float ground = 0.12 + 0.3 * uCloud;
+      float ground = groundAt(p.xz);
       // (In the unit the low clouds' sky light was set in against photographs, SKYV.x: with the slab's alone, a fifth
       // to a half of theirs, the middle clouds at dusk, lit by the sky alone, were darker than the low cumulus under
       // them and than the sea between them, though higher up and nearer the light.)
@@ -7797,7 +8088,6 @@ void main() {
   vec3 phaseMoon = phases(dot(d, uMoon));
 
   // What the clouds leave of the light of the sky in the low air.
-  float under = mix(1.0, UNDER, smoothstep(0.4, 1.0, uCloud));
   // The clouds shade the air below their tops (see cloudShadow). Light
   // scattered once by the air there is sampled more finely than the march
   // below: SHAFTS samples of the shadow over that part of the ray, ca to
@@ -8050,7 +8340,7 @@ void main() {
 //| without
           float lit = mix(1.0, exp(-cloudShadow(o + d * ts)) * mix(1.0, ciShade, 1.0 - smoothstep(0.6, 2.0, h)), uLightShare);
 //]
-          float mean = mix(1.0, mix(1.0, 0.15, smoothstep(0.4, 1.0, uCloud) * (1.0 - smoothstep(CB, CT, h))), uLightShare);
+          float mean = shadeMean(o + d * ts, h);
           f = float(m + 1) / float(Q_LUT_SHADE);
           zf = m + 1 == Q_LUT_SHADE && b >= tEnd && !atLayer ? vec2(LUT_END, 1.0) : lutZ(a + (b - a) * f * f);
           airSlice(uv, zf.x, zf.y, true, sh, Sd, odx);
@@ -8163,18 +8453,18 @@ void main() {
     // the deck: else the air under it, a hundred km of it towards the
     // horizon, glowed as a thin pale blue band.
 //[ middle clouds
-    float low = 1.0 - smoothstep(0.6, 2.0, h), sky = mix(1.0, under, low) * midUnder(h);
+    float low = 1.0 - smoothstep(0.6, 2.0, h), sky = (low > 0.0 ? mix(1.0, underAt(p.xz), low) : 1.0) * midUnder(h);
 //| without
-    float low = 1.0 - smoothstep(0.6, 2.0, h), sky = mix(1.0, under, low);
+    float low = 1.0 - smoothstep(0.6, 2.0, h), sky = low > 0.0 ? mix(1.0, underAt(p.xz), low) : 1.0;
 //]
     direct *= mix(1.0, ciShade, low);
     direct = mix(1.0, direct, uLightShare);          // the clouds' shadows come and go with their light
 //[ middle clouds
-    airDeck = sunLight ? midDeck(h, dot(p, uSun) / r) : 0.0;
+    airDeck = sunLight ? midDeck(h, dot(p, uSun) / r, p.xz) : 0.0;
 //]
     if (uSunI > 0.0) addLight(p, r, h, od, dens, scM, extM, uSun, uSunI * visX, sunLight ? direct : 1.0, sky, phaseSun, d, Tv, L);
 //[ middle clouds
-    airDeck = sunLight ? 0.0 : midDeck(h, dot(p, uMoon) / r);
+    airDeck = sunLight ? 0.0 : midDeck(h, dot(p, uMoon) / r, p.xz);
 //]
     if (uMoonI > 0.0) addLight(p, r, h, od, dens, scM, extM, uMoon, uMoonI * visX, sunLight ? 1.0 : direct, sky, phaseMoon, d, Tv, L);
 //[ middle clouds
@@ -8241,7 +8531,7 @@ void main() {
     // let down diffusely) and the sky's, dimmed under the clouds as in the
     // air below them (under); both through the sheets above, the middle
     // clouds and the thin cloud, as slabs where the ray meets the sea.
-    vec2 down = vec2(uLightI > 0.0 ? exp(-low) + seaThrough(pg, seaJit) : 1.0, under) / (1.0 + 0.1 * over);
+    vec2 down = vec2(uLightI > 0.0 ? exp(-low) + seaThrough(pg, seaJit) : 1.0, underAt(pg.xz)) / (1.0 + 0.1 * over);
     addSea(pg, d, tmax, od, betaM, extM, visX, low + over, down, L, G);
   } else {
     // Beyond the atmosphere: the sun, the moon, airglow, the Milky Way,
@@ -9614,6 +9904,17 @@ const SkySound = (() => {
   // at which the clouds' light turns to the moon (farElev).
   // Up to ORBIT_KM[0] nothing of it changes the picture.
   const ORBIT_KM = [40, 100];
+  // The weather at large (bigCloud in fs): it repeats after BIG_KM km (the
+  // way flown on it, state.place, wraps there; BIG_KM in fs). It leaves the
+  // slider's cloud whole within BIG_NEAR km of the place 0,0 (BIG_NEAR in
+  // fs). The low clouds' march reaches BIG_REACH km at most below
+  // ORBIT_KM[0], and as far as a ray can meet their tops from orbit
+  // (marchReach in fs): bigOn says whether a place in view may be thinned.
+  // From orbit the weather map is read turned and shifted by cell (mapCells
+  // in fs), by programs of their own (cells, see cellsWanted), which are
+  // compiled once the eye is over CELLS_KM, and whose share comes in over
+  // CELLS_EASE ms once they are done.
+  const BIG_KM = 8192, BIG_NEAR = 1250, BIG_REACH = 700, CELLS_KM = 30, CELLS_EASE = 1000;
   const MOON_AIR = [-14, -11];       // stops of the moonlit air below the sunlit: the moon's light in the air fades in (moonAirFor)
   const FOV = 62 * RAD;
   const AIR_LOOK = 1.4;    // from the air: as deep as photographs taken there
@@ -10531,7 +10832,7 @@ const SkySound = (() => {
     // The aircraft's climb (the nose up) and bank (the right wing down), radians (see fly);
     // climbed: the height the flight itself has climbed (km, a running sum), which
     // tells the picture a climb from a jump of the altitude.
-    speed: 900, heading: 0, climb: 0, bank: 0, drift: [0, 0], climbed: 0, cirrus: 0.4,
+    speed: 900, heading: 0, climb: 0, bank: 0, drift: [0, 0], place: [0, 0], climbed: 0, cirrus: 0.4,
     // The low layer's record, beside its amount (cloud): what cloudLayer in fs makes a layer of (uLow, uLowTowers).
     // base: km added to the level of the bases; depth: a factor on the depth; form: a bias on the amount that turns
     // heaps into a sheet (-1: heaps at every amount, 1: a sheet); smooth: how even a sheet is; towers: the share of
@@ -10699,6 +11000,17 @@ const SkySound = (() => {
   const orbitShare = alt => {
     const f = Math.min(1, Math.max(0, (alt - ORBIT_KM[0]) / (ORBIT_KM[1] - ORBIT_KM[0])));
     return f * f * (3 - 2 * f);
+  };
+  // The place on the weather at large wrapped to -BIG_KM / 2 to BIG_KM / 2,
+  // and whether the weather at large thins a place in view (1) or leaves
+  // every one whole (0).
+  const bigWrap = x => x - BIG_KM * Math.floor(x / BIG_KM + 0.5);
+  const bigOn = alt => {
+    const r = Math.hypot(bigWrap(state.place[0]), bigWrap(state.place[1]));
+    // (The low clouds' march reaches BIG_REACH km; from orbit as far as a ray meets their tops, less far than it
+    // meets a top of 13 km: the middle and thin clouds follow the weather at large too.)
+    const eye = Math.sqrt(alt * (2 * RG + alt));
+    return r + Math.max(BIG_REACH, eye + Math.sqrt(13 * (2 * RG + 13))) > BIG_NEAR ? 1 : 0;
   };
   // A light's height e (degrees) as the clouds' hand-over from the sun to
   // the moon counts it (LIGHT_SWAP): up to ORBIT_KM[0] the height at the
@@ -11974,7 +12286,7 @@ const SkySound = (() => {
     };
     const link = (id, defs, mid = false) => {
       const prog = gl.createProgram(), shaders = [];
-      names.set(prog, id + (defs ? ' (' + defs.replace('#define ', '') + ')' : '') + (mid ? ' with middle clouds' : ''));
+      names.set(prog, id + (defs ? ' (' + defs.replace(/#define /g, '').replace(/\n/g, ', ') + ')' : '') + (mid ? ' with middle clouds' : ''));
       for (const [type, src] of [[gl.VERTEX_SHADER, VS], [gl.FRAGMENT_SHADER, fragment(id, defs, mid)]]) {
         shaders.push(compile(type, src));
         gl.attachShader(prog, shaders[shaders.length - 1]);
@@ -12044,6 +12356,40 @@ const SkySound = (() => {
       mid = midLink();
       roll = rollLink();
     }
+    // The programs that read the weather map turned and shifted by cell
+    // from orbit (CELLS in fs, see mapCells there): fs again as the scene,
+    // the low clouds' pass and the light's maps, and as the middle clouds'
+    // scene, pass and map while the page has those (mid). Below ORBIT_KM[0]
+    // the page draws with the others, which have none of their code: on
+    // Direct3D 11 that code alone, never run, made every frame up to a
+    // seventh longer. They are linked once the eye is over CELLS_KM (see
+    // cellsWanted), never before: a page that stays below compiles and draws
+    // what it did without them, call for call. On a page that starts over
+    // CELLS_KM they are linked with the others, and the start waits for them;
+    // if one of them fails, the page starts without them (cells.failed).
+    // (ready: compiled and set up; since: when, ms, for their share's ease; of: the program of each of the others;
+    // S, U: the uniforms of the light's map and of the middle clouds' map, as S and mid.U; failed: one did not
+    // compile, and the page stays without them.)
+    let cells = null;
+    // (Their programs, those of the middle clouds with them.)
+    const cellsMidList = () => [cells.mid.scene, cells.mid.pass, cells.mid.map];
+    const cellsList = () => [cells.scene, cells.cloud, cells.shadow, ...(cells.mid ? cellsMidList() : [])];
+    // (The middle clouds draw, and their programs with CELLS are not yet set up.)
+    const cellsMidWait = () => !!(cells.mid && !cells.mid.ready && mid && mid.ready);
+    // (One of them that did not compile leaves the page without them; a lost context is thrown on.)
+    const cellsFailed = err => {
+      if (gl.isContextLost()) throw err;
+      cells.failed = true;
+      console.error(err);
+    };
+    const cellsMidLink = () => ({ scene: midFirst ? cells.scene : link('fs', '#define CELLS', true), pass: link('fs', '#define MID_PASS\n#define CELLS', true),
+      map: link('fs', '#define MID_MAP\n#define CELLS', true), ready: false });
+    const cellsLink = () => {
+      cells = { scene: link('fs', '#define CELLS', midFirst), cloud: link('fs', '#define CLOUD_PASS\n#define CELLS'), shadow: link('fs', '#define SHADOW_MAP\n#define CELLS'),
+        mid: null, ready: false, since: 0, ease: 0, of: new Map(), S: {}, U: {}, failed: false };
+      if (mid) cells.mid = cellsMidLink();
+    };
+    if (state.alt > CELLS_KM) cellsLink();
     // The two passes of the enlargement, where the level has it (see the
     // shader "enlarge" and shownSize).
     const enlarge = Q.enlarge && !NO_ENLARGE ? [link('enlarge'), link('enlarge', '#define SHARPEN')] : null;
@@ -12272,8 +12618,16 @@ const SkySound = (() => {
       }
       if (left.length) await nextFrame();
     }
+    const startCells = cells ? cellsList() : [];
     for (const p of programs) {
-      check(p);
+      if (!startCells.includes(p[0])) check(p);
+      else if (!cells.failed) {
+        try {
+          check(p);
+        } catch (err) {
+          cellsFailed(err);
+        }
+      }
       if (!parallel) {
         mark(`program ${names.get(p[0])} compiled`);
         await nextFrame();
@@ -12748,6 +13102,7 @@ const SkySound = (() => {
     // (stage 1), the passes first, the cirrus's and the low clouds' (see
     // passTarget), then the frame into shot (see render).
     const draw = (v, cam, w, h, each, stage, vw = w, vh = h) => {
+      const turned = cellsShare(v.alt);
       if (tableHaze !== builtHaze) {
         gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, NMU, MS_GROUPS * NH, gl.RGBA, gl.FLOAT, msData);
         gl.texSubImage2D(gl.TEXTURE_2D, 0, NMU, 0, HZ_NA * NMU, HZ_NE * NH, gl.RGBA, gl.FLOAT, hazeData);
@@ -12780,6 +13135,8 @@ const SkySound = (() => {
         ['uniform1f', 'uLowTowers', state.low.towers],
         ['uniform1f', 'uWind', state.wind],
         ['uniform2fv', 'uDrift', state.drift],
+        ['uniform2fv', 'uPlace', state.place],
+        ['uniform2f', 'uBigOn', bigOn(v.alt), turned],
         ['uniform1f', 'uCirrus', state.cirrus],
         ['uniform3fv', 'uLight', state.light],
         ['uniform1f', 'uLightI', state.lightI],
@@ -12806,15 +13163,15 @@ const SkySound = (() => {
         if (ciPass > 1) gl.viewport(0, 0, Math.ceil(w / ciPass), Math.ceil(h / ciPass));
         if (state.cirrus > 0 && ciProg) pass(ciUse || ciProg, 0);
         if (ciPass !== Q.pass) gl.viewport(0, 0, Math.ceil(w / Q.pass), Math.ceil(h / Q.pass));
-        if (v.cloud > 0) pass(cloudUse, 1);
-        if (midOn) pass(mid.pass, 2);
+        if (v.cloud > 0) pass(variant(cloudUse, turned), 1);
+        if (midOn) pass(variant(mid.pass, turned), 2);
         if (ciPass > 1) gl.viewport(0, 0, vw, vh);
         gl.bindFramebuffer(gl.FRAMEBUFFER, shot.target);
       }
       // The first stage of the clouds' light is the clouds' pass's, the
       // sky's light on the clouds skyProg's (into the bound framebuffer).
       // (The scene with the middle clouds only while there are any.)
-      const p = stage === 0 ? cloudUse : stage === 2 ? skyProg : stage === 3 ? (midOn ? mid.air : airProg) : sceneUse !== prog ? sceneUse : midOn ? mid.scene : prog;
+      const p = variant(stage === 0 ? cloudUse : stage === 2 ? skyProg : stage === 3 ? (midOn ? mid.air : airProg) : sceneUse !== prog ? sceneUse : midOn ? mid.scene : prog, turned);
       gl.useProgram(p);
       set(p, view);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
@@ -13149,13 +13506,17 @@ const SkySound = (() => {
     // where the GPU can draw to them, else 8 bits.
     const SHADOW = Q.shadow, COLUMN = Q.column, SHADOW_STALE = Q.stale || 0.5;
     const S = {};
-    gl.useProgram(shadowProg);
-    for (const n of ['uRes', 'uAlt', 'uDir', 'uColumnMap', 'uLayer', 'uDrift', 'uCloud', 'uLow', 'uLowTowers']) S[n] = gl.getUniformLocation(shadowProg, n);
-    gl.uniform1i(gl.getUniformLocation(shadowProg, 'uNoise'), 2);
-    gl.uniform1i(gl.getUniformLocation(shadowProg, 'uHeads'), 22);
-    gl.uniform1i(gl.getUniformLocation(shadowProg, 'uTower'), 30);
-    gl.uniform1i(gl.getUniformLocation(shadowProg, 'uWeather'), 3);
-    gl.uniform1i(gl.getUniformLocation(shadowProg, 'uFar'), 12);
+    // (Of the map's program p, into L: its uniforms, and its textures' units. Also for its program with CELLS.)
+    const shadowUniforms = (p, L) => {
+      gl.useProgram(p);
+      for (const n of ['uRes', 'uAlt', 'uDir', 'uColumnMap', 'uLayer', 'uDrift', 'uPlace', 'uBigOn', 'uCloud', 'uLow', 'uLowTowers']) L[n] = gl.getUniformLocation(p, n);
+      gl.uniform1i(gl.getUniformLocation(p, 'uNoise'), 2);
+      gl.uniform1i(gl.getUniformLocation(p, 'uHeads'), 22);
+      gl.uniform1i(gl.getUniformLocation(p, 'uTower'), 30);
+      gl.uniform1i(gl.getUniformLocation(p, 'uWeather'), 3);
+      gl.uniform1i(gl.getUniformLocation(p, 'uFar'), 12);
+    };
+    shadowUniforms(shadowProg, S);
     // (layered: a map's texture, of n layers, on its unit.)
     const layered = (m, n) => {
       gl.bindFramebuffer(gl.FRAMEBUFFER, m.target);
@@ -13329,19 +13690,93 @@ const SkySound = (() => {
         gl.activeTexture(gl.TEXTURE0);
       }
       for (const p of [mid.scene, mid.pass, mid.air]) if (p && p !== prog && p !== airProg) fixedFor(p);
-      gl.useProgram(mid.map);
-      for (const n of ['uRes', 'uAlt', 'uDrift', 'uMid', 'uMidRolls']) mid.U[n] = gl.getUniformLocation(mid.map, n);
-      for (const [n, unit] of [['uNoise', 2], ['uHeads', 22], ['uWeather', 3], ['uFar', 12], ['uRolls', 25]]) gl.uniform1i(gl.getUniformLocation(mid.map, n), unit);
-      // (The pass reads the rolls too; the scene and the air's table do not.)
-      gl.useProgram(mid.pass);
-      gl.uniform1i(gl.getUniformLocation(mid.pass, 'uRolls'), 25);
-      gl.useProgram(prog);
+      midUniforms(mid.map, mid.pass, mid.U);
       gl.deleteTexture(shadowMap.texture);
       layered(shadowMap, 5);
       shadowMap.for = '';
+      if (cells && cells.ready) cellsSetup();
       mid.ready = true;
     };
+    // (Of their map's program and their pass's: the map's uniforms into U, and the textures' units. Also for their
+    // programs with CELLS.)
+    const midUniforms = (map, pass, U) => {
+      gl.useProgram(map);
+      for (const n of ['uRes', 'uAlt', 'uDrift', 'uPlace', 'uBigOn', 'uMid', 'uMidRolls']) U[n] = gl.getUniformLocation(map, n);
+      for (const [n, unit] of [['uNoise', 2], ['uHeads', 22], ['uWeather', 3], ['uFar', 12], ['uRolls', 25]]) gl.uniform1i(gl.getUniformLocation(map, n), unit);
+      // (The pass reads the rolls too; the scene and the air's table do not.)
+      gl.useProgram(pass);
+      gl.uniform1i(gl.getUniformLocation(pass, 'uRolls'), 25);
+      gl.useProgram(prog);
+    };
+    // Whether all of the programs in `list` are compiled (asked without waiting), and the compiler's message, thrown,
+    // if one of them failed.
+    const through = list => !parallel || list.every(p => gl.getProgramParameter(p, parallel.COMPLETION_STATUS_KHR));
+    const checked = list => {
+      for (const entry of programs) if (list.includes(entry[0])) check(entry);
+    };
+    // The programs with CELLS, once compiled (see cells): set up as the others, the middle clouds' once those are.
+    const cellsSetup = () => {
+      if (!cells.ready) {
+        fixedFor(cells.scene);
+        fixedFor(cells.cloud);
+        shadowUniforms(cells.shadow, cells.S);
+        gl.useProgram(prog);
+        cells.of.set(prog, cells.scene).set(cloudProg, cells.cloud).set(shadowProg, cells.shadow);
+        cells.ready = true;
+      }
+      if (cells.mid && !cells.mid.ready && mid && through(cellsMidList())) {
+        try {
+          checked(cellsMidList());
+        } catch (err) {
+          cellsFailed(err);
+          return;
+        }
+        if (cells.mid.scene !== cells.scene) fixedFor(cells.mid.scene);
+        fixedFor(cells.mid.pass);
+        midUniforms(cells.mid.map, cells.mid.pass, cells.U);
+        cells.of.set(mid.scene, cells.mid.scene).set(mid.pass, cells.mid.pass).set(mid.map, cells.mid.map);
+        cells.mid.ready = true;
+      }
+    };
+    // (On a page that starts over CELLS_KM: ready from the first picture, with no ease.)
+    if (cells && !cells.failed) {
+      cellsSetup();
+      cells.since = -Infinity;
+      cells.ease = 1;
+    }
     if (mid) midSetup();
+    // The share of the weather map read turned by cell at the height alt (uBigOn.y in fs, see mapCells there):
+    // orbitShare, once the programs with CELLS are done, from 0 over CELLS_EASE ms after (ease, set a frame at a
+    // time); 0 while they are not, or failed.
+    // (Held at 0 too while the middle clouds draw and their programs with CELLS are still compiling, and while
+    // ?stats=bench3 draws its variants of the scene and the low clouds' pass, which have none with CELLS.)
+    const cellsShare = alt => (cells && cells.ready && !cells.failed && !cellsMidWait() && sceneUse === prog && cloudUse === cloudProg ? orbitShare(alt) * cells.ease * cells.ease * (3 - 2 * cells.ease) : 0);
+    // The program with CELLS in place of p where the share t is over 0 (p itself where there is none).
+    const variant = (p, t) => (t > 0 && cells.of.get(p)) || p;
+    // The eye over CELLS_KM: the programs with CELLS are linked, and asked a frame at a time whether they are done
+    // (as the middle clouds', see midWanted), and the frames go on with the others meanwhile. If one fails, the page
+    // stays without them. Returns true while they are waited for.
+    // (Also those of the middle clouds, linked once their slider is raised, where the middle clouds draw before
+    // these are done: see midWanted. Their share comes in again once they are.)
+    const cellsWanted = now => {
+      if (cells && (cells.failed || (cells.ready && !cellsMidWait()))) return false;
+      try {
+        if (!cells) {
+          cellsLink();
+          gl.flush();
+        }
+        const list = cellsList();
+        if (!through(list)) return true;
+        checked(list);
+        cellsSetup();
+        if (cells.failed) return false;
+        cells.since = now;
+        mark('programs with cells built');
+      } catch (err) {
+        cellsFailed(err);
+      }
+      return false;
+    };
     // The slider raised from 0 on a page that began without middle clouds:
     // their programs are compiled now, and the frames go on without the
     // layer until all of them are done (asked a frame at a time, as while the
@@ -13351,10 +13786,6 @@ const SkySound = (() => {
     // Returns true while they are waited for.
     const midWanted = () => {
       if (midFailed || (mid && mid.ready)) return false;
-      const through = list => !parallel || list.every(p => gl.getProgramParameter(p, parallel.COMPLETION_STATUS_KHR));
-      const checked = list => {
-        for (const entry of programs) if (list.includes(entry[0])) check(entry);
-      };
       try {
         // The map of the rolls first, from the frame the slider is raised in: its small programs (on Direct3D 11
         // from the store, see `ahead`), then a batch of its draws a frame (see rollParts), while the worker and
@@ -13378,11 +13809,21 @@ const SkySound = (() => {
           // minute at most.)
           if (ahead && !ahead.done && (!ahead.at || performance.now() - ahead.at < 60000)) return true;
           mid = midLink();
+          // (With theirs with CELLS, where the page has those: see cells.)
+          if (cells && !cells.failed) cells.mid = cellsMidLink();
           gl.flush();
         }
         const progs = [mid.scene, mid.pass, mid.map, mid.air].filter(Boolean);
-        if (growing || !through(progs)) return true;
+        // (Waits for theirs with CELLS only where the share of those is drawn: under ORBIT_KM[0] the layer comes in
+        // with the plain programs, and those with CELLS are set up once done, see cellsWanted.)
+        const withCells = cells && cells.mid && !cells.failed && cells.ready && orbitShare(state.alt) > 0 ? cellsMidList() : [];
+        if (growing || !through(progs) || !through(withCells)) return true;
         checked(progs);
+        try {
+          checked(withCells);
+        } catch (err) {
+          cellsFailed(err);
+        }
         midSetup();
         mark('middle clouds built');
       } catch (err) {
@@ -13585,10 +14026,14 @@ const SkySound = (() => {
       if (reset || !flying || Math.abs(way[1] - (state.climbed - climbedPast)) > CLIMB_STEP) altSeen = v.alt;
       // (The middle clouds: none until they are built, see midWanted.)
       const midWait = state.mid > 0 && midWanted(), midOn = !!mid && mid.ready && state.mid > 0;
-      const look = [state.time, state.day, state.moonAge, state.lat, state.lon, state.clock, state.haze, builtHaze, state.wind, state.cirrus, altSeen, v.cloud, lowKey(), midOn ? midKey() : ''].join();
+      // (The programs with CELLS: from CELLS_KM up, see cellsWanted; their share's ease goes on a frame at a time.)
+      const cellsWait = v.alt > CELLS_KM && cellsWanted(now);
+      if (cells && cells.ready) cells.ease = Math.min(1, (now - cells.since) / CELLS_EASE);
+      const turned = cellsShare(v.alt), easing = turned > 0 && cells.ease < 1;
+      const look = [state.time, state.day, state.moonAge, state.lat, state.lon, state.clock, state.haze, builtHaze, state.wind, state.cirrus, altSeen, v.cloud, lowKey(), midOn ? midKey() : '', turned].join();
       const moved = flying || (!reset && cam.some((c, i) => c !== camPast[i]));
       const lit = !reset && look !== lookPast;
-      if (!reset && !moved && !lit && !adapting && !tinting && calm >= settleFrames + RELIGHT) return midWait;   // settled (the frames go on, undrawn, while the middle clouds' programs compile)
+      if (!reset && !moved && !lit && !adapting && !tinting && calm >= settleFrames + RELIGHT) return midWait || cellsWait || easing;   // settled (the frames go on, undrawn, while the middle clouds' programs compile)
       if (moved || lit) lastStir = now;
       const small = now - lastStir < 150 ? scale : 1;
       // The picture (pw by ph), and the frame (w by h): smaller by the
@@ -13652,13 +14097,18 @@ const SkySound = (() => {
         ...(Q.ciPass > 1 ? [['uniform2f', 'uPassJitter', halton(k, 5) - 0.5, halton(k, 7) - 0.5]] : []),
         // (The middle clouds' record, once they are built, an amount of 0 too: the scene of a page that began with
         // them reads it. uSteps: the scene's own program has it set below.)
-        ...(mid && mid.ready ? [['uniform4fv', 'uMid', midUniform()], ['uniform1f', 'uMidRolls', state.midLayer.rolls], ['uniform1f', 'uSteps', steps]] : [])];
+        ...(mid && mid.ready ? [['uniform4fv', 'uMid', midUniform()], ['uniform1f', 'uMidRolls', state.midLayer.rolls], ['uniform1f', 'uSteps', steps]] : []),
+        // (The scene with CELLS has no uSteps of its own set either.)
+        ...(turned > 0 ? [['uniform1f', 'uSteps', steps]] : [])];
       gl.uniform1f(uSteps, steps);
       // The map of the tops, for this frame's clouds.
       const topsKey = [v.cloud, lowKey()].join();
       if (v.cloud > 0 && topsKey !== topsFor) drawTops(v.cloud, topsKey);
       // The table of the air's light, for this frame's light, air and height.
-      const lutKey = lut ? [...state.sun, state.sunOn, ...state.moon, state.moonI * moonAirFor(), state.haze, builtHaze, v.alt, v.cloud, ...state.light, state.lightShare, midOn ? midKey() : ''].join() : '';
+      // (And where the weather at large thins a place in view, the place to 20 km: the table's mean shade of the
+      // clouds follows it, see shadeMean in fs.)
+      const lutKey = lut ? [...state.sun, state.sunOn, ...state.moon, state.moonI * moonAirFor(), state.haze, builtHaze, v.alt, v.cloud, ...state.light, state.lightShare, midOn ? midKey() : '',
+        ...(bigOn(v.alt) ? state.place.map(c => Math.round(c / 20)) : [])].join() : '';
       if (lut && lutKey !== lut.for) {
         // (Not read while drawn into.)
         gl.activeTexture(gl.TEXTURE29);
@@ -13700,23 +14150,26 @@ const SkySound = (() => {
       // The depth maps, for this frame's light and clouds, and a place near
       // enough: all of a map whose light or clouds have changed, else the
       // first layer that is stale (flown too far), one a frame.
-      const shade = v.cloud > 0 && state.lightI > 0 ? [v.alt, v.cloud, lowKey(), ...state.light].join() : '';
-      const maps = [[shadowMap, shade, state.light], [columnMap, v.cloud > 0 ? [v.cloud, lowKey()].join() : '', [0, 1, 0]]];
+      const shade = v.cloud > 0 && state.lightI > 0 ? [v.alt, v.cloud, lowKey(), ...state.light, turned].join() : '';
+      const maps = [[shadowMap, shade, state.light], [columnMap, v.cloud > 0 ? [v.cloud, lowKey(), turned].join() : '', [0, 1, 0]]];
       const shiftOf = at => [wrapped(state.drift[0] - at[0]), wrapped(state.drift[1] - at[1])];
       const drawLayer = (m, dir, layer) => {
         gl.bindFramebuffer(gl.FRAMEBUFFER, m.target);
         gl.framebufferTextureLayer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, m.texture, 0, layer);
         gl.viewport(0, 0, m.size, m.size);
-        gl.useProgram(shadowProg);
-        gl.uniform2f(S.uRes, m.size, m.size);
-        gl.uniform1f(S.uAlt, v.alt);
-        gl.uniform3fv(S.uDir, dir);
-        gl.uniform1f(S.uColumnMap, m.column ? 1 : 0);
-        gl.uniform1f(S.uLayer, layer);
-        gl.uniform2fv(S.uDrift, state.drift);
-        gl.uniform1f(S.uCloud, v.cloud);
-        gl.uniform4fv(S.uLow, lowUniform());
-        gl.uniform1f(S.uLowTowers, state.low.towers);
+        const sp = variant(shadowProg, turned), L = sp === shadowProg ? S : cells.S;
+        gl.useProgram(sp);
+        gl.uniform2f(L.uRes, m.size, m.size);
+        gl.uniform1f(L.uAlt, v.alt);
+        gl.uniform3fv(L.uDir, dir);
+        gl.uniform1f(L.uColumnMap, m.column ? 1 : 0);
+        gl.uniform1f(L.uLayer, layer);
+        gl.uniform2fv(L.uDrift, state.drift);
+        gl.uniform2fv(L.uPlace, state.place);
+        gl.uniform2f(L.uBigOn, bigOn(v.alt), turned);
+        gl.uniform1f(L.uCloud, v.cloud);
+        gl.uniform4fv(L.uLow, lowUniform());
+        gl.uniform1f(L.uLowTowers, state.low.towers);
         gl.drawArrays(gl.TRIANGLES, 0, 3);
         gl.useProgram(prog);
         gl.bindFramebuffer(gl.FRAMEBUFFER, shot.target);
@@ -13729,18 +14182,21 @@ const SkySound = (() => {
         gl.bindFramebuffer(gl.FRAMEBUFFER, shadowMap.target);
         gl.framebufferTextureLayer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, shadowMap.texture, 0, 4);
         gl.viewport(0, 0, shadowMap.size, shadowMap.size);
-        gl.useProgram(mid.map);
-        gl.uniform2f(mid.U.uRes, shadowMap.size, shadowMap.size);
-        gl.uniform1f(mid.U.uAlt, v.alt);
-        gl.uniform2fv(mid.U.uDrift, state.drift);
-        gl.uniform4fv(mid.U.uMid, midUniform());
-        gl.uniform1f(mid.U.uMidRolls, state.midLayer.rolls);
+        const mp = variant(mid.map, turned), L = mp === mid.map ? mid.U : cells.U;
+        gl.useProgram(mp);
+        gl.uniform2f(L.uRes, shadowMap.size, shadowMap.size);
+        gl.uniform1f(L.uAlt, v.alt);
+        gl.uniform2fv(L.uDrift, state.drift);
+        gl.uniform2fv(L.uPlace, state.place);
+        gl.uniform2f(L.uBigOn, bigOn(v.alt), turned);
+        gl.uniform4fv(L.uMid, midUniform());
+        gl.uniform1f(L.uMidRolls, state.midLayer.rolls);
         gl.drawArrays(gl.TRIANGLES, 0, 3);
         gl.useProgram(prog);
         gl.bindFramebuffer(gl.FRAMEBUFFER, shot.target);
         mid.at = [state.drift[0], state.drift[1]];
       };
-      const midFor = midOn ? [midKey(), altSeen].join() : '';
+      const midFor = midOn ? [midKey(), altSeen, turned].join() : '';
       if (midOn && midFor !== mid.for) {
         drawMid();
         mid.for = midFor;
@@ -13839,7 +14295,7 @@ const SkySound = (() => {
       // meter is read at once: the only frame that waits for the GPU.
       if (logE === null) {
         const from = [pw, ph, w, h, cam, v.fov, v.alt, v.cloud, v.look, state.sun, state.sunOn, state.moon, state.moonI,
-          state.sky, state.haze, state.wind, state.drift, state.cirrus, state.light, state.lightI, state.lightShare, builtHaze, fine, midOn ? midKey() : ''].join();
+          state.sky, state.haze, state.wind, state.drift, state.place, state.cirrus, state.light, state.lightI, state.lightShare, builtHaze, fine, midOn ? midKey() : ''].join();
         if (!probe) meterPicture(cur, from === primed ? null : 'now');
         if (probe) {
           primed = from;
@@ -14406,6 +14862,7 @@ const SkySound = (() => {
     setWeather(w, values, mid, random);
     for (const id of WEATHER_SLIDERS) read(id);
     state.drift = [wrap(at[0]), wrap(at[1])];
+    state.place = [bigWrap(at[0]), bigWrap(at[1])];
     weatherAddress(random ? 'random' : w.id, random ? seed : undefined);
     showWeather();
     showLabels();
@@ -14752,6 +15209,8 @@ const SkySound = (() => {
     const ahead = climb ? step * Math.cos(climb) : step;
     state.drift[0] = wrap(state.drift[0] + ahead * Math.sin(h));
     state.drift[1] = wrap(state.drift[1] + ahead * Math.cos(h));
+    state.place[0] = bigWrap(state.place[0] + ahead * Math.sin(h));
+    state.place[1] = bigWrap(state.place[1] + ahead * Math.cos(h));
     if (climb && step) {
       const was = state.alt;
       climbTo(state.alt + step * Math.sin(climb));
@@ -15154,7 +15613,7 @@ const SkySound = (() => {
   window.__hud = () => hudOn && hudLines;
   // For the tools: the flight as it is now (degrees, km), and the camera.
   window.__flight = () => ({ heading: state.heading / RAD, yaw: state.yaw / RAD, pitch: state.pitch / RAD,
-    bank: state.bank / RAD, climb: state.climb / RAD, alt: state.alt, at: [...state.drift], sun: [...state.sun],
+    bank: state.bank / RAD, climb: state.climb / RAD, alt: state.alt, at: [...state.drift], place: [...state.place], sun: [...state.sun],
     cam: [...cameraOf(view())] });
 
   // Drag to look around, up to straight up and straight down (from orbit,
@@ -15324,7 +15783,11 @@ const SkySound = (() => {
   if (params.has('at')) {
     const [x, z] = params.get('at').split(',');
     state.drift = [wrap(+x || 0), wrap(+z || 0)];
-  } else if (weatherAt) state.drift = [wrap(weatherAt[0]), wrap(weatherAt[1])];
+    state.place = [bigWrap(+x || 0), bigWrap(+z || 0)];
+  } else if (weatherAt) {
+    state.drift = [wrap(weatherAt[0]), wrap(weatherAt[1])];
+    state.place = [bigWrap(weatherAt[0]), bigWrap(weatherAt[1])];
+  }
   showWeather();
 
   // ---------- Loading ----------
@@ -15916,7 +16379,7 @@ const SkySound = (() => {
     const q = {
       date: rounded(state.day, 0), time: rounded(state.time, 3), clock: state.clock,
       lat: rounded(state.lat, 2), lon: rounded(state.lon, 2), alt: rounded(state.alt, 4),
-      at: rounded(wrap(state.drift[0]), 3) + ',' + rounded(wrap(state.drift[1]), 3),
+      at: rounded(state.place[0], 3) + ',' + rounded(state.place[1], 3),
       yaw: deg(state.yaw), pitch: rounded(state.pitch / RAD, 2),
       heading: deg(state.heading), bank: rounded(state.bank / RAD, 2), climb: rounded(state.climb / RAD, 2),
       speed: rounded(state.speed, 1), cloud: rounded(state.cloud, 3), mid: rounded(state.mid, 3), cirrus: rounded(state.cirrus, 3),
