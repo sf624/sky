@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <!-- The Pages workflow replaces "dev" with the commit (and the pull request) it publishes: shown by ?debug=1. -->
-<meta name="build" content="1663335 PR #203">
+<meta name="build" content="9c2e184 PR #203">
 <title>Sky — レイリー散乱の空</title>
 <style>
   :root {
@@ -12371,34 +12371,55 @@ const SkySound = (() => {
     // it averages along the strip instead of blurring across it.
     const aniso = gl.getExtension('EXT_texture_filter_anisotropic');
     const anisotropy = aniso && Math.min(8, gl.getParameter(aniso.MAX_TEXTURE_MAX_ANISOTROPY_EXT));
-    // ?land=1: the land's image is fetched and decoded now, off the main
-    // thread, and put on unit 31 once the first picture is shown (landPut);
-    // until then, or if it fails, the sea is drawn everywhere.
-    // (state: loading, ready or failed; ms: the upload's time on the main thread.)
-    const land = { state: LAND_ON ? 'loading' : 'off', bitmap: null, shown: false, ms: null, bytes: 0 };
-    window.__land = () => ({ state: land.state, ms: land.ms, bytes: land.bytes });
-    const landPut = () => {
-      if (!land.bitmap || !land.shown || lost) return;
-      const t0 = performance.now(), { width, height } = land.bitmap;
+    // ?land=1: once the first picture is shown, the land's image is fetched
+    // and decoded (off the main thread), and put on unit 31 a strip at a
+    // time, one task each (landPut); until it is all there, or if it fails,
+    // the sea is drawn everywhere. (Fetched and decoded while the programs
+    // compiled, it held the first picture back by some 1.5 s on Direct3D
+    // 11; put on in one go, it took 57 to 88 ms of the main thread.)
+    // (state: off, waiting, loading, ready or failed; ms: the upload's
+    // time on the main thread, all strips; strip: the longest strip's.)
+    const LAND_STRIPS = 8;
+    const land = { state: LAND_ON ? 'waiting' : 'off', ms: 0, strip: 0, bytes: 0 };
+    window.__land = () => ({ state: land.state, ms: land.ms, strip: land.strip, bytes: land.bytes });
+    const landPut = (bitmap, row = 0) => {
+      if (lost) return;
+      const t0 = performance.now(), { width, height } = bitmap, rows = Math.ceil(height / LAND_STRIPS);
       gl.activeTexture(gl.TEXTURE31);
-      gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
-      gl.texStorage2D(gl.TEXTURE_2D, Math.floor(Math.log2(Math.max(width, height))) + 1, gl.SRGB8_ALPHA8, width, height);
-      gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gl.RGBA, gl.UNSIGNED_BYTE, land.bitmap);
-      gl.generateMipmap(gl.TEXTURE_2D);
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT);
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-      if (anisotropy) gl.texParameterf(gl.TEXTURE_2D, aniso.TEXTURE_MAX_ANISOTROPY_EXT, anisotropy);
+      if (row === 0) {
+        land.texture = gl.createTexture();
+        gl.bindTexture(gl.TEXTURE_2D, land.texture);
+        gl.texStorage2D(gl.TEXTURE_2D, Math.floor(Math.log2(Math.max(width, height))) + 1, gl.SRGB8_ALPHA8, width, height);
+      }
+      gl.bindTexture(gl.TEXTURE_2D, land.texture);
+      const n = Math.min(rows, height - row);
+      gl.pixelStorei(gl.UNPACK_SKIP_ROWS, row);
+      gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, row, width, n, gl.RGBA, gl.UNSIGNED_BYTE, bitmap);
+      gl.pixelStorei(gl.UNPACK_SKIP_ROWS, 0);
+      const done = row + n >= height;
+      if (done) {
+        gl.generateMipmap(gl.TEXTURE_2D);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+        if (anisotropy) gl.texParameterf(gl.TEXTURE_2D, aniso.TEXTURE_MAX_ANISOTROPY_EXT, anisotropy);
+      }
       gl.activeTexture(gl.TEXTURE0);
-      land.bitmap.close();
-      land.bitmap = null;
+      const ms = performance.now() - t0;
+      land.ms += ms;
+      land.strip = Math.max(land.strip, ms);
+      if (!done) {
+        setTimeout(() => landPut(bitmap, row + n), 0);
+        return;
+      }
+      bitmap.close();
       land.state = 'ready';
-      land.ms = performance.now() - t0;
-      mark(`land on the GPU (${land.ms.toFixed(0)} ms of the main thread)`);
+      mark(`land on the GPU (${land.ms.toFixed(0)} ms of the main thread, the longest strip ${land.strip.toFixed(0)} ms)`);
       if (wake) wake();
     };
-    if (LAND_ON) {
+    const landFetch = () => {
+      land.state = 'loading';
       fetch(LAND_FILE).then(r => {
         if (!r.ok) throw new Error(`${LAND_FILE}: HTTP ${r.status}`);
         return r.blob();
@@ -12406,14 +12427,13 @@ const SkySound = (() => {
         land.bytes = b.size;
         return createImageBitmap(b, { premultiplyAlpha: 'none', colorSpaceConversion: 'none' });
       }).then(bitmap => {
-        land.bitmap = bitmap;
         mark('land decoded');
-        landPut();
-      }, err => {
+        landPut(bitmap);
+      }).catch(err => {
         land.state = 'failed';
         console.error('Sky: no land:', err);
       });
-    }
+    };
     // A renderer without a GPU (SwiftShader, llvmpipe, Microsoft's Basic
     // Render Driver) would build the cirrus's ice for minutes: it builds it
     // a quarter as wide (40 m a texel), and the fibres drawn in the
@@ -14563,10 +14583,7 @@ const SkySound = (() => {
         mark('first picture shown');
         shown();
         shown = null;
-        if (LAND_ON) {
-          land.shown = true;
-          landPut();
-        }
+        if (LAND_ON) landFetch();
         if (ahead && ahead.scene) setTimeout(ahead.scene, 0);
       }
 

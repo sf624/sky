@@ -2994,14 +2994,16 @@ nothing more.
   land within 2 texels of it (where the JPEG mixed in the sea's dark blue),
   the colour is that of the land further in, so that the filter mixes land
   with land along a coast.
-- **Loading.** `makeSky` fetches it and decodes it (`createImageBitmap`, off
-  the main thread) while the programs compile, and puts it on unit 31 once
-  the first picture is shown (`landPut`: `SRGB8_ALPHA8` with all its
-  mipmaps, trilinear and anisotropic): the first picture does not wait for
-  it. Until then (`uLandOn` 0), and if it fails, the sea is drawn
-  everywhere. `window.__land()` says where it is (`loading`, `ready`,
-  `failed`). The state is part of the frame's look: a still is drawn again
-  when it arrives.
+- **Loading.** Once the first picture is shown, `makeSky` fetches it,
+  decodes it (`createImageBitmap`, off the main thread) and puts it on unit
+  31 (`landPut`: `SRGB8_ALPHA8` with all its mipmaps, trilinear and
+  anisotropic) in `LAND_STRIPS` = 8 strips, one task each. Fetched and
+  decoded while the programs compiled, it held the first picture back by
+  some 1.5 s on Direct3D 11; put on in one go, it took 57 to 88 ms of the
+  main thread. Until it is all there (`uLandOn` 0), and if it fails, the
+  sea is drawn everywhere. `window.__land()` says where it is (`waiting`,
+  `loading`, `ready`, `failed`) and what the upload cost. The state is part
+  of the frame's look: a still is drawn again when it arrives.
 - **The place.** The eye's place on the Earth is `lat` and `lon` at the
   start, moved by the way flown since (`state.landWay`, unwrapped, on a
   flat map of degrees: `landFrame`). `uLandFrame` holds the page's axes
