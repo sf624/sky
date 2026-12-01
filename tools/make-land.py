@@ -16,10 +16,12 @@ What it does:
   LAKE_MAX. The mask is then blurred by a Gaussian of BLUR texels, so that
   the line where it crosses a half is a smooth curve through the texels,
   not their stairs.
-- Under the water the colour is the nearest land's (pushed out by a
-  pyramid: each level the mean of the land below it, filled from the level
-  above where it has none), so that the filter and the mipmaps along a
-  coast mix land with land, not with the map's dark sea.
+- Under the water, and on the land within CORE texels of it (the JPEG
+  mixed the sea's dark blue into those), the colour is that of the land
+  further in (pushed out by a pyramid: each level the mean of the land
+  below it, filled from the level above where it has none), so that the
+  filter and the mipmaps along a coast mix land with land, not with the
+  map's dark sea.
 - WebP, lossy at QUALITY for the colour, the alpha lossless.
 
 Needs Pillow and NumPy.
@@ -33,6 +35,7 @@ SEA = np.array([2, 5, 20])
 WATER_D = 18      # levels: the JPEG's halo round the flat sea reaches some 18 (the counts fall to a valley there)
 LAKE_MAX = 12     # levels: lakes are painted near black, land is not that dark
 BLUR = 0.7        # texels, the Gaussian's sigma
+CORE = 2          # texels
 QUALITY = 95
 
 
@@ -65,7 +68,10 @@ def main(src, out):
     water = (np.abs(im - SEA).max(-1) <= WATER_D) | (im.max(-1) < LAKE_MAX)
     land = (~water).astype(np.float64)
     alpha = np.clip(gauss(land, BLUR), 0, 1)
-    rgb = push_pull(im.astype(np.float64), land)
+    core = land.copy()
+    for _ in range(CORE):
+        core = np.minimum.reduce([core, np.roll(core, 1, 0), np.roll(core, -1, 0), np.roll(core, 1, 1), np.roll(core, -1, 1)])
+    rgb = push_pull(im.astype(np.float64), core)
     rgba = np.dstack([np.clip(np.round(rgb), 0, 255), np.round(alpha * 255)]).astype(np.uint8)
     Image.fromarray(rgba).save(out, 'WEBP', quality=QUALITY, alpha_quality=100, method=6, exact=True)
     print(f'{out}: land {land.mean():.3f} of the texels')

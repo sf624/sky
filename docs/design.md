@@ -3033,12 +3033,14 @@ nothing more.
 
 - **The image.** `land.webp` beside `index.html`: NASA's Blue Marble: Next
   Generation, the base map of August 2004 (no relief, no bathymetry),
-  5400 x 2700, equirectangular (7.4 km a texel), 1.9 MB (see
+  5400 x 2700, equirectangular (7.4 km a texel), 1.7 MB (see
   `THIRD_PARTY_NOTICES.md`; `tools/make-land.py` builds it). RGB: the
   colour; A: the share of land, derived from the image (its sea is one flat
   colour, its lakes near black) and blurred by 0.7 texels, so that the line
-  where it crosses a half is a smooth curve; under the water the colour is
-  the nearest land's, so that the filter mixes land with land along a coast.
+  where it crosses a half is a smooth curve; under the water, and on the
+  land within 2 texels of it (where the JPEG mixed in the sea's dark blue),
+  the colour is that of the land further in, so that the filter mixes land
+  with land along a coast.
 - **Loading.** `makeSky` fetches it and decodes it (`createImageBitmap`, off
   the main thread) while the programs compile, and puts it on unit 31 once
   the first picture is shown (`landPut`: `SRGB8_ALPHA8` with all its
@@ -3058,11 +3060,15 @@ nothing more.
   land.
 - **Drawing** (`landAt`, `addLand`, called where the scene meets the sea).
   The map is read with `textureGrad` along the pixel's footprint on the
-  ground (as the sea's, turned into the map's east and north). The coast
+  ground (as the sea's, turned into the map's east and north); where the
+  footprint is smaller than a texel, the mask through a cubic B-spline
+  (four bilinear reads, after Sigg and Hadwiger, 2005), whose half is a
+  smooth curve: read bilinearly it bent at every texel's edge, and from 11
+  km a coast was a chain of straight pieces 7 km long. The coast
   is as sharp as the footprint where the texels are larger than it, and the
   mask's own mean where the footprint is as large as a texel
   (`smoothstep` round a half, as wide as the footprint over the texel,
-  0.03 to 0.5). The colour is decoded from sRGB, its luminance mapped to
+  0.002 to 0.5). The colour is decoded from sRGB, its luminance mapped to
   `0.5 Y^0.6` with its hue kept (the map's colours are a picture's: a
   forest 0.018 and the Sahara 0.42 of luminance, where they reflect some
   0.045 and 0.3; a guess for the probe), and turned into a spectrum by three

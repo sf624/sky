@@ -6126,7 +6126,8 @@ uniform float uLandOn;               // 1 once the image is on the GPU
 // The three reflectance spectra whose sum, weighed by a linear sRGB colour,
 // has that colour in the sun (from the JS: landBasis).
 uniform vec4 uLandRGB[9];
-const float LAND_TEXEL = 2.0 * PI * RG / 5400.0;   // km, a texel along the equator
+const vec2 LAND_SIZE = vec2(5400.0, 2700.0);       // the map's texels
+const float LAND_TEXEL = 2.0 * PI * RG / LAND_SIZE.x;   // km, a texel along the equator
 // The map's colours are a picture's, not reflectances: its darks are too
 // dark and its lights too light (a forest 0.018 of luminance, the Sahara
 // 0.42, where they reflect some 0.045 and 0.3). The luminance is mapped as
@@ -6154,9 +6155,23 @@ float landAt(vec3 pg, vec3 d, float t, out vec4 A[3]) {
   vec2 per = vec2(1.0 / (2.0 * PI * RG * cl), -1.0 / (PI * RG));
   vec2 ga = per * vec2(dot(ea, east), dot(ea, north)), gc = per * vec2(dot(ec, east), dot(ec, north));
   vec4 m = textureGrad(uLand, uv, ga, gc);
+  // Where the footprint is smaller than a texel, the mask is read through a
+  // cubic B-spline (four bilinear reads, after Sigg and Hadwiger, 2005):
+  // read bilinearly, the line where it crosses a half bends at every
+  // texel's edge, and from 11 km a coast was a chain of straight pieces
+  // 7 km long.
+  if (along < LAND_TEXEL) {
+    vec2 tx = uv * LAND_SIZE - 0.5, i = floor(tx), f = tx - i;
+    vec2 w0 = (1.0 - f) * (1.0 - f) * (1.0 - f) / 6.0, w3 = f * f * f / 6.0;
+    vec2 w1 = (4.0 - 6.0 * f * f + 3.0 * f * f * f) / 6.0, w2 = 1.0 - w0 - w1 - w3;
+    vec2 g0 = w0 + w1, x0 = (i - 0.5 + w1 / g0) / LAND_SIZE, x1 = (i + 1.5 + w3 / (1.0 - g0)) / LAND_SIZE;
+    float a = g0.y * (g0.x * textureLod(uLand, vec2(x0.x, x0.y), 0.0).a + (1.0 - g0.x) * textureLod(uLand, vec2(x1.x, x0.y), 0.0).a)
+            + (1.0 - g0.y) * (g0.x * textureLod(uLand, vec2(x0.x, x1.y), 0.0).a + (1.0 - g0.x) * textureLod(uLand, vec2(x1.x, x1.y), 0.0).a);
+    m.a = mix(a, m.a, smoothstep(0.25, 1.0, along / LAND_TEXEL));
+  }
   // A coast as sharp as the footprint where the texels are larger than it,
   // the mask's own mean where it is as large as they are.
-  float w = clamp(along / LAND_TEXEL, 0.03, 0.5);
+  float w = clamp(along / LAND_TEXEL, 0.002, 0.5);
   float share = smoothstep(0.5 - w, 0.5 + w, m.a);
   if (share <= 0.0) return 0.0;
   float y = dot(m.rgb, vec3(0.2126, 0.7152, 0.0722));
