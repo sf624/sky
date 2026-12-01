@@ -4782,7 +4782,13 @@ void clouds(vec3 o, vec3 d, float ta, float tb, float jitter,
       // declared in the pass, as the cloud's entry and its point fall in
       // one: declared with the march's state, it was held through the whole
       // march, and the overcast deck took 1.4 ms more on Direct3D 11.)
-      float basal = smoothstep(0.0, 0.1, max(fb, fbIn));
+      // (Not among heaps, by the form where the light is worked out, which
+      // changes over kilometres: there a piece of sheet whose base is whole
+      // took the deck's light, bright and bluish beside the heaps' bases,
+      // and from 0.3 km under heaps and sheet it hung under them as flat
+      // pale patches with clean outlines, like holes cut out of paper:
+      // issue #197.)
+      float basal = smoothstep(0.0, 0.1, max(fb, fbIn)) * (1.0 - smoothstep(0.5, 0.9, formAt));
       // The slow parts of the light change little across the picture: the
       // depth towards the light
       // past its first two steps (tauCM, with the long shadows), the depth
