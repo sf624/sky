@@ -75,6 +75,7 @@ These are read directly.
 | `timing` | none | Present (`?timing`): the loading prints its parts to the console as each ends, and every 5 s the programs it still waits for (see [design.md](design.md#from-the-address-bar-to-the-first-frame)) |
 | `clock` | `solar` | `utc`: `time`, `date` and `year` are a moment in UTC, `lon` places the observer, and the moon is the real moon of that moment (see [design.md](design.md#sun-moon-and-sky-in-the-js)). Anything else: local solar time |
 | `year` | this year | The year of the date, a whole number from 1900 to 2100 (anything else is this year). On the UTC clock it makes the moment, and the debug overlay's address gives it there (and on the solar clock when the address gave one) |
+| `land` | none | `1`: a probe of land (see [design.md](design.md#land-a-probe)): the coasts and the ground's colour from one global image beside the page (`land.webp`), fetched at start and drawn from the first picture after it is on the GPU. The start is at `lat` and `lon` (`lon` places the land on either clock). Without it the page compiles, draws and loads what it did before |
 | `now` | none | `1` does what the now button does: today's date, the present time and the moon's age for the date, playing in real time (on the UTC clock, the date and the time in UTC). It wins over `time`, `date` and `moon`; a `rate` given with it wins over real time |
 
 With `date` and no `moon`, the moon's age follows the given date.
@@ -996,7 +997,8 @@ Every change goes through a pull request. The workflow
   closes. Pull requests from forks get no preview.
 
 The whole tree is published except `.git`, `.github` and `tools/`, so
-`README.md` and `docs/` are on the site too.
+`README.md`, `docs/` and the files beside `index.html` (`land.webp`, read
+with `?land=1`) are on the site too.
 
 ## Licences
 

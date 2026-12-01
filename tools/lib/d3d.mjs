@@ -275,11 +275,19 @@ export const windowsChrome = () => (fs.existsSync(CHROME) ? CHROME : null);
 export const CHROME_PATH = CHROME;
 
 // The local server of a d3d run: the pages and harness files (files: path -> text), the reports each run posts
-// (reports: id -> list), and the next view of a chain (next: id -> URL).
+// (reports: id -> list), the next view of a chain (next: id -> URL), and the directory each page came from (dirs:
+// key -> directory), whose other files beside index.html (land.webp) are served under the page's path.
 export async function d3dServer() {
-  const reports = new Map(), files = new Map(), next = new Map();
+  const reports = new Map(), files = new Map(), next = new Map(), dirs = new Map();
   const server = await startServer({
     handle(req, res, url) {
+      const beside = /^\/d3d\/page\/(\w+)\/([\w-]+\.(webp|png|jpg|json|bin))$/.exec(url.pathname);
+      const dir = beside && dirs.get(beside[1]), file = dir && path.join(dir, beside[2]);
+      if (file && fs.existsSync(file)) {
+        res.writeHead(200, { 'content-type': { webp: 'image/webp', png: 'image/png', jpg: 'image/jpeg', json: 'application/json' }[beside[3]] || 'application/octet-stream', 'cache-control': 'no-store' });
+        fs.createReadStream(file).pipe(res);
+        return true;
+      }
       const m = /^\/d3d\/(report\/(\w+)|page\/(\w+)\/index\.html|programs\/(\w+)\.(json|html)|next\/(\w+))$/.exec(url.pathname);
       if (!m) return false;
       if (m[6]) {
@@ -306,11 +314,14 @@ export async function d3dServer() {
     },
   });
   const port = new URL(server.url('.')).port;
-  return { reports, files, next, port, close: () => server.close() };
+  return { reports, files, next, dirs, port, close: () => server.close() };
 }
 
-// The page with the script above, served at /d3d/page/<key>/index.html.
-export const servePage = (srv, key, html) => srv.files.set(`/d3d/page/${key}/index.html`, html.replace('<head>', '<head>\n' + INJECT));
+// The page with the script above, served at /d3d/page/<key>/index.html, and the files beside it in dir.
+export const servePage = (srv, key, html, dir) => {
+  if (dir) srv.dirs.set(key, dir);
+  srv.files.set(`/d3d/page/${key}/index.html`, html.replace('<head>', '<head>\n' + INJECT));
+};
 // The URL of a page served under key, as run id, with ?timing&res=1 and the query (its quality max unless named),
 // timing `frames` frames.
 export const pageUrl = (srv, key, id, q, frames) =>
@@ -320,7 +331,7 @@ export const pageUrl = (srv, key, id, q, frames) =>
 // and fragment shaders as makeSky makes them.
 async function sourcesOf(srv, page, key, { q, limit, size }) {
   const id = `src${key}`;
-  servePage(srv, id, fs.readFileSync(path.join(page.dir, 'index.html'), 'utf8'));
+  servePage(srv, id, fs.readFileSync(path.join(page.dir, 'index.html'), 'utf8'), page.dir);
   srv.reports.set(id, []);
   await runChrome(pageUrl(srv, id, id, q, 0) + '&d3dSources', () => srv.reports.get(id).some((g) => g.ev === 'done'), id, { limit, size });
   const got = srv.reports.get(id).find((g) => g.ev === 'sources');
@@ -467,7 +478,7 @@ export async function d3d(pages, { mode = 'page', q = '', runs = 1, limit = 300,
           files.set(`/d3d/programs/${id}.json`, JSON.stringify(lists[p]));
           url = `http://localhost:${port}/d3d/programs/${id}.html?d3d=${id}`;
         } else {
-          servePage(srv, id, html);
+          servePage(srv, id, html, page.dir);
           // (A picture is taken at the page's own drawing size: no res=1.)
           url = shot ? `http://localhost:${port}/d3d/page/${id}/index.html?timing&${withQuality(q)}&d3d=${id}&d3dShot=${shot}`
             : pageUrl(srv, id, id, q, frames) + (mode === 'switch' ? `&d3dSwitch=${encodeURIComponent(weather)}&d3dAt=${at}` : '');

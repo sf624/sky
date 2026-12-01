@@ -1,6 +1,6 @@
 # Third-party notices
 
-The page includes the following code and data by others (BSD-3-Clause, CC0-1.0, MIT, the Unlicense, and a CIE data set that asks for a citation). Their license texts, and the attributions and citations they ask for, are reproduced below. The rest of the project is under the MIT license in [LICENSE](LICENSE).
+The page includes the following code and data by others (BSD-3-Clause, CC0-1.0, MIT, the Unlicense, a CIE data set that asks for a citation, and NASA's Blue Marble, which asks for a credit). Their license texts, and the attributions and citations they ask for, are reproduced below. The rest of the project is under the MIT license in [LICENSE](LICENSE).
 
 ## Code
 
@@ -20,6 +20,7 @@ The page includes the following code and data by others (BSD-3-Clause, CC0-1.0, 
 | [CIE 1931 colour-matching functions, 2 degree observer](https://doi.org/10.25039/CIE.DS.xvudnb9b) | CIE 2019 data set | citation asked | the table `CMF` in `index.html`, 12 wavelengths |
 | The moon's periodic terms of the ELP-2000/82 lunar theory (Chapront-Touzé and Chapront, Astronomy and Astrophysics 124, 1983), as abridged in Jean Meeus, *Astronomical Algorithms* (2nd ed., Willmann-Bell, 1998), chapter 47, tables 47.A and 47.B and the additive terms | 2nd edition, 1998 | numerical constants of a published theory; citation given | the tables `MOON_LR` (the first 32 of the 60 rows of 47.A) and `MOON_B` (the first 29 of the 60 rows of 47.B), with the mean arguments and the additive terms, in `moonPlace` in `index.html`; typed in from the book, and checked against JPL Horizons (`tools/test/moon.test.mjs`) |
 | [Wikidata](https://www.wikidata.org/) | retrieved 2026-11-15 | CC0-1.0 | the star catalogue embedded in `index.html` (the block with the id `stars`), built by `tools/make-stars.py` |
+| [Blue Marble: Next Generation](https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/base-map/), by Reto Stöckli, NASA Earth Observatory: the base map of August 2004, 5400 x 2700 (`world.200408.3x5400x2700.jpg`) | 2004, retrieved 2026-12-02 | NASA media, not subject to copyright in the United States; credit asked | `land.webp` beside `index.html` (read only with `?land=1`): the colour re-encoded as WebP at quality 95 (44.6 dB over land against the JPEG), and a land mask derived from the image, built by `tools/make-land.py` |
 
 ## License texts
 
@@ -201,3 +202,27 @@ License; additional terms may apply.
 https://www.wikidata.org/wiki/Wikidata:Copyright
 https://creativecommons.org/publicdomain/zero/1.0/
 ```
+
+### Blue Marble: Next Generation
+
+NASA's images are not subject to copyright in the United States; the
+collection asks for a credit. From NASA's guidelines for its images and
+media (https://www.nasa.gov/nasa-brand-center/images-and-media/, read
+2026-12-02): NASA content "generally are not subject to copyright in the
+United States", and "NASA should be acknowledged as the source of the
+material". The use here is factual and implies no endorsement by NASA; no
+NASA insignia or logo is used. From the collection's page
+(https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/):
+
+```text
+Anyone using or republishing Blue Marble: Next Generation please credit
+"NASA Earth Observatory."
+Blue Marble: Next Generation was produced by Reto Stöckli, NASA Earth
+Observatory
+```
+
+Credit: NASA Earth Observatory (Reto Stöckli). Processing (`tools/make-land.py`):
+the land mask is derived from the image (its sea is one flat colour, its
+lakes near black), blurred by a Gaussian of 0.7 texels; under the water the
+colour is the nearest land's; the whole is re-encoded as one WebP (lossy
+colour at quality 95, lossless alpha).
