@@ -19,6 +19,11 @@ export const VIEWS = [
   // (The middle clouds, whose programs no other view has: from above, and from below, where they fill the picture.)
   { name: 'altocumulus', q: 'date=172&time=15&cloud=0.1&mid=0.7&midform=1' },
   { name: 'altocumulus-0.3km', q: 'date=172&time=15&alt=0.3&pitch=30&cloud=0&mid=0.7&midform=1' },
+  // (Under the low clouds at 0.3 km, where their base fills the upper half of the picture: a closed deck, a nearly
+  // closed one, and heaps among sheets.)
+  { name: 'under-deck-0.3km', q: 'date=172&time=15&alt=0.3&cloud=1' },
+  { name: 'under-0.9-0.3km', q: 'date=172&time=15&alt=0.3&cloud=0.9' },
+  { name: 'under-0.65-0.3km', q: 'date=172&time=15&alt=0.3&cloud=0.65' },
   // (Timed only when named with --views (extra): the eye above the top of the air, 20 degrees down, at 100 and
   // 400 km. A base whose range ends lower draws them at its top.)
   { name: 'orbit-100', q: 'date=172&time=15&alt=100&pitch=-20', extra: true },
