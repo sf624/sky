@@ -4435,6 +4435,35 @@
      "blobSize": 0.0195
     }
    }
+  },
+  {
+   "name": "few-zenith-clear-0.3km",
+   "q": "date=172&time=15.75&cirrus=0&alt=0.3&pitch=35&cloud=0.2",
+   "reported": "2026-12-01",
+   "wrong": "at few clouds (0.2) a viewer at the start, 0.3 km over the sea looking up, stood under one big fused grey base that covered half the sky (round 3 of #189); photographs of fair-weather cumulus from the ground show separate heaps with blue between",
+   "measures": [
+    {
+     "measure": "cover",
+     "region": [
+      0.25,
+      0,
+      1,
+      0.5
+     ],
+     "cloudLuma": 60,
+     "cloudSat": 0.3,
+     "max": 0.18
+    }
+   ],
+   "reference": {
+    "a1406c6": {
+     "cover": 0.1211
+    },
+    "390e31f": {
+     "cover": 0.2539
+    }
+   },
+   "note": "The upper sky away from the sun, with the grey of a base in the mask (saturation up to 0.3). Limit between main (0.121) and 390e31f (0.254); round 4 of #189 0.004 (the start's zenith clear)."
   }
  ]
 }
