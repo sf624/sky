@@ -1913,7 +1913,14 @@ seen from far above.)
   from below (`basal`) goes by the sheet's base only: it is a slab's, and a
   heap is as wide as deep and loses light by its sides. (Lit so, a heap's
   base was a bright patch with the column map's texels in it.) A heap's
-  base is as light as the heap is narrow: no term of its own.
+  base is as light as the heap is narrow: no term of its own. The deck's
+  light also fades out as the layer's form (`formAt`, read where the light
+  is worked out) goes from 0.5 to 0.9, by the form and not by the heaps'
+  share there: where the form is that of heaps, a piece of sheet whose
+  base was whole took it, and from 0.3 km such pieces hung under the
+  heaps as flat pale patches with clean outlines, like holes cut out of
+  paper (#197). Where `basal` fades so, so does the depth of a flat sheet
+  towards the light (`slabbed`, below): those bases are lit as the heaps'.
 
 **The march** (`clouds`) runs from where the ray enters the shell (`ta`) to
 where it leaves it (`tb`). A ray that goes on to the sea leaves it at the
@@ -2241,7 +2248,8 @@ each cloud, not on its surface; no normal of the field enters it.
   deep the point lies under the surface: its view depth over that of
   `DARK_KM` = 70 m of dense cloud, eased (from the field smoothed over 70 m,
   `P` came out in blotches: 0 or 1 over whole billows). Under a deck, on
-  its lower part (where its base bounds it, `basal`), with more than 8 to 14
+  its lower part (where its base bounds it, `basal`, which fades out where
+  the layer's form is that of heaps: see the heaps' light), with more than 8 to 14
   of depth overhead and the light above, the depth towards the light is that
   of a flat sheet (`above / sunUp`), as before.
 - *Scattered once*: `p0 e^-(tauF + tauCM)`, with `p0` two Henyey-Greenstein
@@ -2311,6 +2319,15 @@ each cloud, not on its surface; no normal of the field enters it.
   times the mean at +2 degrees, as a Monte Carlo study found; 3 pi / 4
   makes a wall towards the sun's side get what it got by its normal). Not
   through a deck, and not by day.
+  The second stage leaves the sky's directions out where the light that
+  came down through a deck takes over (`below` over 0.999, `under0`), and
+  so do both stages in fog. Out of fog the first stage works them out
+  there too: its maps give the sky to pixels nearby whose own share of
+  that light is less, where a base goes over into a cloud's inside. Left
+  at 0 there, such an edge under a deck was a thin dark jagged line
+  (#197). It costs the first stage some 0.2 ms under a closed deck at
+  1920 x 1080 (GL; 3 % of the frame on Direct3D 11, `under-deck-0.3km` of
+  `d3dperf`).
 - *The constants* come from a Monte Carlo (forward photons with a
   next-event estimate to an orthographic camera; extinction 90 per km,
   Henyey-Greenstein g = 0.85 at every order, no absorption) of spheres 50 m
@@ -2350,7 +2367,8 @@ each cloud, not on its surface; no normal of the field enters it.
   directions of `skyAt` took 5.7 s of Microsoft's compiler.) The light through a deck seen from
   under it keeps its unit of `2 cloudSky` (it was set against
   photographs).
-- *Seen from below*, the lower part of a cloud (`basal`) under more than
+- *Seen from below*, the lower part of a cloud (`basal`, faded out where
+  the layer's form is that of heaps) under more than
   2 to 6 of depth (`below`) shows the light that came down through the
   cloud, of the sun and of the sky, spread out (`throughDeck`, which the
   sea's mirror uses too): a slab lets through `tDown = 1 / (1 + COLUMN
