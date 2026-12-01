@@ -4646,13 +4646,13 @@
     "#200": {
      "crumbs": 0.163
     },
-    "#PR": {
+    "#202": {
      "crumbs": 0.084
     }
    },
    "note": "The share of the cloud mask in parts under 0.0005 of the region, 45 degrees down from 11 km at cloud 0.2: 0.163 on main at #200, 0.084 with the heaps' large heads faded under few clouds. Limit between the two.",
    "bad": "#200",
-   "fixed": "#PR"
+   "fixed": "#202"
   },
   {
    "name": "few-heaps-whole-11km-0.5",
@@ -4675,13 +4675,13 @@
     "#200": {
      "crumbs": 0.126
     },
-    "#PR": {
+    "#202": {
      "crumbs": 0.064
     }
    },
    "note": "The share of the cloud mask in parts under 0.0005 of the region, 45 degrees down from 11 km at cloud 0.5: 0.126 on main at #200, 0.064 with the heaps' large heads faded under few clouds. Limit between the two.",
    "bad": "#200",
-   "fixed": "#PR"
+   "fixed": "#202"
   }
  ]
 }
