@@ -31,7 +31,7 @@ Output goes to a folder of its own for each run, under `tools/out/` (ignored by 
 | `check [NAME...] [--base DIR\|REV] [--size WxH] [--ignore CLASSES]` | Runs `look` on the GPU (unless names are given without `look`; on SwiftShader it is skipped, with a line saying so), then the checks below, or those named. One line each, `PASS`, `FAIL` or `SKIP`, then a last line `PASS` or `FAIL` for the whole set. Exit status 0 only if none fails. |
 | `drive SCRIPT.json` | A scripted capture, for anything else. See below. |
 | `d3d [page\|programs\|switch\|fxc] [--base DIR\|REV] [--runs N] [--q QUERY] [--size WxH] [--frames N] [--limit S] [--shot S --out PREFIX] [--weather W] [--at S] [--warm]` | On WSL only: the start on Windows Chrome's Direct3D 11 (with `--warm`, also a reload and a second visit), the wait for a weather chosen after it, or each program's compile alone (see [Direct3D 11 on Windows](#direct3d-11-on-windows)). Not one of the checks. |
-| `d3dperf [--base DIR\|REV] [--rounds N] [--views a,b] [--frames N] [--size WxH] [--speed KMH] [--fail RATIO] [--limit S]` | On WSL only: the frame time on Direct3D 11 of eleven views, the page against the base (default `origin/main`) in turns, a verdict for each and one line for the pull request (see [Frame time on Direct3D 11](#frame-time-on-direct3d-11-d3dperf)). Not one of the checks. |
+| `d3dperf [--base DIR\|REV] [--rounds N] [--views a,b] [--frames N] [--size WxH] [--speed KMH] [--fail RATIO] [--limit S]` | On WSL only: the frame time on Direct3D 11 of thirteen views, the page against the base (default `origin/main`) in turns, a verdict for each and one line for the pull request (see [Frame time on Direct3D 11](#frame-time-on-direct3d-11-d3dperf)). Not one of the checks. |
 | `perf [--q QUERY] [--size WxH] [--dpr R] [--mobile] [--cpu N] [--no-gpu] [--seconds S]` | Real time, without the fake clock: the time from navigation to the first draw of each canvas and to its first picture (the first draw to the canvas itself), the tasks of the main thread over 50 ms until then (the longest, and the time blocked: the sum of their time over 50 ms), the quality level and the canvas's size, the frame rate, the GPU time per kind of draw (median and p90), and the mean GPU time of all draws per frame shown. `--dpr` sets the device pixel ratio (a phone's, 2.6 for example), `--mobile` the mobile viewport and touch (a coarse pointer), `--cpu N` the main thread N times slower (DevTools' CPU throttling, as a phone's). With `stats` in the query it prints the page's overlay at the end. `--no-gpu` leaves out its own GPU timing of each draw (a query round each), for pages that time themselves (`stats=bench3`). It waits for the end of the page's loading (`data-sky`) and a first picture before it measures the frames. With `timing` in the query (`--q 'quality=low&timing'`), it also prints the page's console lines of its loading (`console: Sky: …`), the parts of the start. Use it on the GPU, before and after a change; other runs that share the GPU make it vary by 10 to 20 %. |
 
 The default size is 1280x720 on the GPU and 480x270 on SwiftShader; a view may set its own (`dpr2-fhd`).
@@ -354,7 +354,7 @@ node tools/sky.mjs d3dperf                  # this tree against origin/main, som
 node tools/sky.mjs d3dperf --views tower --rounds 7
 ```
 
-It times eleven views, flying at 50 km/h (the page draws nothing at rest;
+It times thirteen views, flying at 50 km/h (the page draws nothing at rest;
 at that speed a view moves some 20 m while it is timed), with `res=1`, at
 `quality=max`, in a window of `--size` (default 1920x1080, drawn at
 1898 x 982): `default` (11 km), `overcast` (11 km over a deck),
@@ -364,7 +364,9 @@ level inside the cirrus), `night` (a full moon over clouds), `altocumulus`
 from below, looking up 30 degrees), and three under the low clouds at
 0.3 km, whose base fills the upper half of the picture: `under-deck-0.3km`
 (`cloud=1`, a closed deck), `under-0.9-0.3km` (nearly closed) and
-`under-0.65-0.3km` (heaps among sheets). Two more are timed only when named
+`under-0.65-0.3km` (heaps among sheets), and two among few heaps
+(`cloud=0.2`, where their large heads are not read): `few-3km` and
+`few-0.3km`. Two more are timed only when named
 with `--views`: `orbit-100` and `orbit-400`, 20 degrees down from 100 and
 400 km (against a base whose range ends lower, give a base with the same
 range). Each round

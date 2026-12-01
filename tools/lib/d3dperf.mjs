@@ -24,6 +24,9 @@ export const VIEWS = [
   { name: 'under-deck-0.3km', q: 'date=172&time=15&alt=0.3&cloud=1' },
   { name: 'under-0.9-0.3km', q: 'date=172&time=15&alt=0.3&cloud=0.9' },
   { name: 'under-0.65-0.3km', q: 'date=172&time=15&alt=0.3&cloud=0.65' },
+  // (Few heaps, from 3 km and from 0.3 km: where the heaps' large heads are not read, CF_FEW.)
+  { name: 'few-3km', q: 'date=172&time=15&alt=3&cloud=0.2' },
+  { name: 'few-0.3km', q: 'date=172&time=15&alt=0.3&cloud=0.2' },
   // (Timed only when named with --views (extra): the eye above the top of the air, 20 degrees down, at 100 and
   // 400 km. A base whose range ends lower draws them at its top.)
   { name: 'orbit-100', q: 'date=172&time=15&alt=100&pitch=-20', extra: true },
