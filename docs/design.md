@@ -1597,7 +1597,7 @@ the joins between its kinds drew flat-topped blocks, walls and rims.)
     the clouds' mean shade on the air (`shadeMean`), what they leave of the
     sky's light in the air and on the water under them (`underAt`, see
     [The clouds' shadow](#the-clouds-shadow)), the light they send up to
-    the cirrus and to the middle clouds (`groundAt`). Within 1250 km of the
+    the cirrus (`cloudAt` itself) and to the middle clouds (`groundAt`). Within 1250 km of the
     start it is the slider's, exactly. (By the slider's alone, a clear
     region at `cloud` 0.9 was lit as under the slider's deck: the sea got
     some 0.35 of its sky's light.) The map of the tops holds the slider's
