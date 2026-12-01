@@ -5335,11 +5335,15 @@ void clouds(vec3 o, vec3 d, float ta, float tb, float jitter,
       // less cloud surrounds the point, as the sun's light scattered many
       // times.
       float skyDark = mix(SKYV.z, 1.0, P);
-      // (The light through a deck, seen from under it or inside, keeps the
-      // unit it was set in against photographs, 2 cloudSky: main scales all
-      // of this by the white surface's light, unit.)
-      float unitHere = below > 0.0 ? uSkyEnc * textureLod(uSkyLight, vec2(clamp((heightAt(ps) - CB) / (CT - CB), 0.0, 1.0) * 15.0 / 16.0 + 0.5 / 16.0, 0.5), 0.0).y : 1.0;
-      amb = mix(SKYV.x * sky * skyDark, cells * deck.y / unitHere, below);
+      // The sky's light through a deck, seen from under it or inside, is in
+      // the unit of the rest, the white surface's light under the sky as
+      // drawn (main scales all of this by it, unit): there it agrees with
+      // the sky's light marched in the heaps beside it within a quarter, at
+      // every depth and height of the sun. (It kept the unit it was set in,
+      // 2 cloudSky, some twice as bright: where a deck's base met the
+      // heaps', the two lights drew pale ovals and arcs, most with the sun
+      // low.)
+      amb = mix(SKYV.x * sky * skyDark, cells * deck.y, below);
       // With the sun low, the sky's light comes more from the sun's side
       // (the glow) than from the other: what sees the sky on that side gets
       // more of it, warm, and what sees it on the other side less, the blue
