@@ -62,6 +62,7 @@ Every page the tools load gets `quality=max` in its query, unless the query name
 | `drag` | a mouse drag across the hero after 2 frames |
 | `south-night`, `midnight-sun-69.6` | other places: the Southern Cross high at 33.9 S on the UTC clock, on a moonless night (`year=2031`: on the UTC clock the moon is the real one); the midnight sun at 69.6 N |
 | `weather-random` | a weather drawn by the die from a seed (`weather=random&seed=1`: altocumulus over cumulus), at 4 km |
+| `altostratus-0.3km` | under a sheet of middle clouds at 0.3 km (`weather=altostratus`): the air under 2 km, dimmed by the sheet above |
 | `ui-en`, `ui-ja` | the text and the controls in English and in Japanese. `ui-ja` is skipped, with a line saying so, on a machine without a Japanese font |
 
 ## The checks
