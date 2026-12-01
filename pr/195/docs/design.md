@@ -1647,88 +1647,87 @@ seen from far above.)
   is a low dome and a large one a high one, and discs that overlap keep
   their domes, with a cleft between; the nearest of the three sizes counts.
 - **Few heaps** (the slider up to 0.5): the heaps stand in groups some 10
-  to 40 km across, with clear sea between, and inside a group close
-  together, at sites of unlike size; some touch and fuse into wider, lumpier
-  heaps. (Until #189 the discs alone made them: with few clouds they stood
-  only in the clusters, where the discs of three sizes overlapped into
-  sprawling masses fringed with small discs, and the lanes between were
-  empty. Spread evenly over the sea instead, as sites, they were an even
-  sprinkle of round heaps from 40 km.)
-  - *Groups* (`fewGroup`): a smooth field fixed on the map, value noise of
-    32 km cells (0.65) and of 12.8 km cells (0.35), from hashes (no texture
-    read), 0 to 1. Its highest parts are the groups: where it is over a
-    mark `FS_MARK`, which falls as the slider rises (0.653 at 0.05, 0.568
-    at 0.5), so that the share of the sea in groups grows (about 0.13 at
-    0.05 and 0.28 at 0.5) and the cover follows main's (below). The
-    hashes' salts put the place where the page opens deep inside a group
-    (the field 0.82 there; the group reaches 12 to 16 km along the views
-    that open there, yaw 45 and 157.5 degrees): from there heaps stand
-    round the eye at every slider under 0.5.
-  - *Sites* (`fewSite`): one site at most in each cell of `FS_CELL` = 5.12
-    km on two lattices, the second moved by half a cell, and one in each of
-    the four cells of 2.56 km inside the first's cells. The cell's hash
-    gives the site's middle, its size and when it is present. The
-    diameters follow a power law, many small and few large: the number of
-    clouds of diameter D goes as D^-1.7 up to a break (Neggers, Jonker and
-    Siebesma 2003, from simulations, close to what is measured). The
-    sites of the first lattice are 1.6 to 3.2 km across, of the second 1.2
-    to 2.6 km, the small ones 0.5 to 1.5 km. A site keeps `FS_GAP` = 0.3
-    km from its own cell's edges (so one cell's hash is all a place needs,
-    and no edge cuts a heap) and is free to overlap the sites of the other
-    lattices: those fuse. (Large sites alone, in one lattice, had no room
-    to move off their cells' middles and stood in a lattice; the sites of
-    two lattices together hold none.)
-  - *In a group or not*, by the group's field at the middle of the large
-    cell (of the first or the second lattice) that holds the site, through
-    a ramp of `FS_RIM` = 0.06 over the mark: all of a cell's sites are in
-    or out, whole, and none is cut by the group's edge. Near the rim the
-    sites are fewer and smaller (down to 0.6 of their size). Inside, every
-    cell holds a site (`FS_IN`), growing from nothing as the slider passes
-    the cell's hash at the rim. The cover inside a group, from 30 km
-    straight down, is about 0.21 (0.208 at 0.05, 0.225 at 0.35). (With
-    sites of 2 to 3.8 km it was 0.31, as in the photographs of fields of
-    fair-weather cumulus, but then a fused heap of 4 km filled the view
-    from 4 km of `cumulus-few-4km-down`.)
+  to 40 km across, with clear sea between; inside a group, bodies of 1 to 4
+  km with smaller heaps beside them and blue between, more and larger as
+  the slider rises. (Until #189 the discs alone made them: with few clouds
+  they stood only in the clusters, where the discs of three sizes
+  overlapped into sprawling masses fringed with small discs. Spread evenly
+  as sites, they were an even sprinkle of round heaps from 40 km; packed
+  in groups, sites of two lattices fused into masses of 5 km and more, and
+  from 0.3 km the start stood under one grey base.)
+  - *Groups*: a smooth field fixed on the map, value noise of 32 km cells
+    (0.65) and of 12.8 km cells (0.35), 0 to 1 (`fewGroup`, in the shader
+    `far`). It is needed only at the middles of the large cells (below), so
+    it is baked once, with far's map, into that map's level 1 (64 by 64:
+    R at the middles of the first lattice's cells, G at the corners; read
+    by `texelFetch`, no sampler of its own; far's own read stays on level
+    0). The groups are where the field is over a mark `FS_MARK`, about
+    0.557 at 0.05 and 0.545 at 0.5, less 0.04 more over the change to
+    main's heaps; so the groups hold some 0.4 of the sea, and the slider
+    sets how much cloud they hold (below). The hashes' salts put the place
+    where the page opens deep inside a group (the field 0.82 there).
+  - *Bodies, small sites and corner sites* (`fewSite`, `fewAdd`): in each
+    large cell of `FS_CELL` = 5.12 km a body, in each of its four cells of
+    2.56 km a small site, and at each corner of the large cells a corner
+    site; each from its cell's hash: its middle, its size and when it is
+    present. The diameters follow a power law, many small and few large:
+    the number of clouds of diameter D goes as D^-1.7 up to a break
+    (Neggers, Jonker and Siebesma 2003, from simulations, close to what is
+    measured). Bodies 2 to 4.4 km, corner sites 1 to 2.4 km, small sites
+    0.6 to 1.6 km, all times `FS_GROW` (0.95 + 0.8 c, c the slider), and
+    present as `FS_P0 + FS_P1 c` passes the hash: about half of each at
+    0.05, nearly all by 0.3. A body and its cell's small sites keep within
+    `FS_BODY` = 2.3 km of the cell's middle, a corner site within
+    `FS_CORNER` (0.6 km, the room the bodies leave) of its corner, each by
+    its whole reach (`FS_REACH`: its lobe, drawn out, and the noise on its
+    outline). The two discs do not meet: what fuses is a body and the small
+    sites that lean towards it, and no mass is wider than some 4.5 km, with
+    blue between. The salts of the sites leave the zenith of the place
+    where the page opens clear (1.2 km round the eye at 0.1 to 0.2), with
+    some fifteen heaps within 5 km. Near a group's rim (a ramp of
+    `FS_RIM` = 0.06 over the mark, read at the middle of the cell: all of a
+    cell's sites are in or out, whole) the sites are fewer and smaller. The
+    cover inside a group, from 30 km straight down, rises with the slider:
+    0.097 at 0.05, 0.132 at 0.2, 0.155 at 0.3, 0.195 at 0.4.
+  - *Their outlines*: a body and a corner site are drawn out along a way of
+    their own by up to `FS_LONG` = 0.35 (keeping their area); the noise of
+    the discs' read moves an outline in and out by `FS_WARP` = 0.3 of the
+    radius, and the coarse Perlin-Worley of that read by `FS_COARSE` = 0.3,
+    near the rim only (deeper in, the coarse noise cut moats round a middle
+    heap); some sites are flatter and some taller than others (0.6 to 1.4
+    times `FS_TALL` = 0.7 of the radius), by a figure of their place.
   - *A dome on each site* (`fewDome`), as on a disc: half an ellipsoid of
-    the site's radius, no higher than the layer lets a heap be (`hmax`) nor
-    than `FS_TALL` = 0.7 of the radius: wider than tall.
-  - *The discs* stand only within a dome 1.2 times as large as the site's
-    (`FS_LOBE`; the fields' `min`): lobes and clefts on the site's heap,
-    nothing in the gaps; their thresholds are `FS_FILL` = 0.2 lower there.
-    The noise of the discs' read moves a site's outline in and out by
-    `FS_WARP` = 0.3 of its radius. The lanes leave the discs there: the
-    sites say where heaps stand. (With the discs' thresholds raised outside
-    the sites, a tall disc was cut by the steep rise into a column with
-    flat walls.) Round a tower's foot they stand free, out to 3 km.
+    the site's radius, no higher than the layer lets a heap be (`hmax`). On
+    a site's dome the heads and the fine noise go by the height over the
+    base within the site's own height (`heapUp`), not the layer's.
+  - *The discs* stand only within a dome 1.2 times as large as a body's or
+    corner site's (`FS_LOBE`; the fields' `min`): lobes and clefts on the
+    heap, nothing in the gaps; their thresholds are `FS_FILL` = 0.2 lower
+    there (not in a small site's lobe: the discs there stood as smooth bald
+    shards by its side). The lanes leave the discs there: the sites say
+    where heaps stand. Round a tower's foot they stand free, out to 3 km.
   - *To main's heaps*: from 0.3 to 0.5 each place goes over at a time of
-    its own (`swap`, from the Perlin-Worley noise of the discs' own read,
-    which changes over a km or two and is not tied to the groups): first
-    main's heaps rise out of the place's field (their field less what is
-    left of `hmax + CF_OUT`, the most any can be high), then the sites
-    shrink to nothing; the field is the `max` of the two. At 0.5 and over,
-    the sites are not read. Over the change the groups' mark falls by up
-    to 0.04 more, as their sites shrink. Under 0.05 the groups empty as
-    main's clouds go (none by 0.03): with the cirrus alone, no heap stands
-    over the eye. The cover from 30 km straight down, over 49 places that
-    tile the map (the left 55 % of each still, away from the glitter),
-    follows main's within 0.003 and rises all the way: 0.027, 0.030, 0.034,
-    0.038, 0.042, 0.047, 0.055, 0.059, 0.060 and 0.065 at 0.05 to 0.5
-    (main: 0.027, 0.031, 0.034, 0.038, 0.042, 0.047, 0.052, 0.056, 0.061,
-    0.065). (Four places, as measured before, lay in main's clusters: main
-    0.046 to 0.113 there.)
-    (Changed all at once, by shrinking the sites while the discs came free,
-    by mixing the two fields or by sinking the sites as main's rose, the
-    cover fell by 0.01 to 0.04 over the change: the sites' low domes went
-    before main's heaps came. Mixed or sunk, the sites' heaps also thinned
-    into flat lenses first.) A site under 10 m counts as none: the
-    ellipsoid's measure overflowed on a shrinking one, and masses of cloud
-    stood in the lanes.
-  - *Cost*: under 0.5, at each read of the heaps' field, three hashes for
-    the sites, two reads of the group's field (eight hashes each), three
-    domes and their lobes. The tests on `few` take `UNSEEN` (see the GLSL
-    rules in [development.md](development.md)): without it, Direct3D's
-    compiler knew `few`'s bounds and folded the branch, and the frame over
-    a deck took 1.15 times main's on Direct3D 11.
+    its own (`swap`, from the Perlin-Worley noise of the discs' own read):
+    first main's heaps rise out of the place's field (their field less what
+    is left of `hmax + CF_OUT`), then the sites shrink to nothing; the field
+    is the `max` of the two. Over the change the lobes let the discs out by
+    up to `FS_LOOSE` = 1 km, and `FS_FILL` fades (a lobe filled by a large
+    disc of 0.4 ended in the lobe's smooth round outline). At 0.5 and over,
+    the sites are not read. Under 0.05 the groups empty as main's clouds go
+    (none by 0.03). The cover from 30 km straight down, over 49 places that
+    tile the map (the left 55 % of each still, away from the glitter):
+    COVER49 at 0.05 to 0.5 (main: 0.027, 0.031, 0.034, 0.038, 0.042, 0.047,
+    0.052, 0.056, 0.061, 0.065).
+  - *Cost*: a place reads the sites of its body's disc (the body and one
+    small site) or of its corner's, sometimes both near their edges, and
+    none in the gaps; there the distance to the nearest disc bounds the
+    field (with nothing, the march strode from outside a disc into its heap
+    and cut it along the disc's circle). Each site: one hash, one power, its
+    dome. Small sites are left out of reads from mip 3.5 on (the sea's
+    mirror, the first stage far off). The sites stay three calls, not a
+    loop: kept a loop (`LONG_N`), the clouds' passes took 10 to 30 % longer
+    on this machine's GL. COST. The tests on `few` take `UNSEEN` (see the
+    GLSL rules in [development.md](development.md)).
   - *The map of the tops* takes the sites' domes, and the discs only within
     reach of a site (up to 0.3; from there on, all of them).
 - **Heads** (`uHeads`, see [Textures made at start](#textures-made-at-start)):
@@ -6214,7 +6213,7 @@ later if the page starts without cirrus: when cirrus is first shown):
 | `uHeads` | 22 | 128^3, RGBA8, mipmapped, repeating (9.6 MB with its mipmaps) | `noise` shader, each slice with the noise's | The heads of heaps (see [Low clouds](#low-clouds)): R, G, B, A: round heads on jittered lattices of 4, 8, 16 and 32 cells per tile (each point kept 0.15 of a cell off the cell's sides; a ball of a radius of 0.4 to 0.64 of a cell, a little flatter than wide; the eight cells round the nearest corner hold every ball that reaches a place). The height of the ball's surface, 0.5 at its rim; where two meet the higher wins |
 | `uTower` | 30 | 384 x 64 x 64, R8, three levels, clamped (2 MB) | `noise` shader, a slice of each model with the noise's first 64 slices | The towers' models (see [Low clouds](#low-clouds)), six side by side along x, a slice a height: how far inside the model's surface a place is. |
 | `uWeather` | 3 | 1024^2 over 256 km, RGBA8, mipmapped, repeating | `noise` shader | The layer of low cloud (see `cloudLayer`). R: its amount; G: its depth; B: gusts on the sea (and the level of the bases); A: where the air rises (towers) |
-| `uFar` | 12 | `FAR_MAP` = 128^2 over 256 km, RGBA32F (RGBA16F where the GPU cannot draw or filter full floats, RGBA8 where it draws no half floats), linear, repeating (256 kB) | `far` shader, one draw after the weather map's mipmaps | `far` (see `cloudLayer`): the weather map's levels 5 and 6 in equal parts, texel (i, j) at the place (i, j) / `FAR_MAP`, where both levels have their kinks, so that the filter between texels gives the field the levels give. Its texels are 2 km: the filter steps every 7.8 m (1 / 256 of a texel) and moves the noise by 4 m at most, where a read of the weather map's level 5.5 moved it by up to 25 m every 31 m. A finer map falls out of the GPU's cache and costs frame time (1024^2: 1.04 to 1.08x on Direct3D 11). Half floats come out of the filter rounded to 1 / 2048, which moves the noise by up to 10 m |
+| `uFar` | 12 | `FAR_MAP` = 128^2 over 256 km, RGBA32F (RGBA16F where the GPU cannot draw or filter full floats, RGBA8 where it draws no half floats), linear, repeating, with a level 1 of 64^2 (min filter linear mipmap nearest, so that Direct3D 11 shows level 1; the reads of level 0 at level 0 are as before) (320 kB) | `far` shader, two draws after the weather map's mipmaps | level 1: the groups' field of few heaps (see the low clouds) at the middles of the large cells (R) and at their corners (G), read by `texelFetch`. Level 0: `far` (see `cloudLayer`): the weather map's levels 5 and 6 in equal parts, texel (i, j) at the place (i, j) / `FAR_MAP`, where both levels have their kinks, so that the filter between texels gives the field the levels give. Its texels are 2 km: the filter steps every 7.8 m (1 / 256 of a texel) and moves the noise by 4 m at most, where a read of the weather map's level 5.5 moved it by up to 25 m every 31 m. A finer map falls out of the GPU's cache and costs frame time (1024^2: 1.04 to 1.08x on Direct3D 11). Half floats come out of the filter rounded to 1 / 2048, which moves the noise by up to 10 m |
 | `uWaves` | 4 | 512^2, RGBA8, mipmapped, anisotropic where available | `waves` shader | R, G: wave slopes; B: slope squared; A: streaks |
 | `uAirLut` | 29 | `LUT_AZ` x `LUT_EL` x (13 `LUT_N` + 2), RGBA16F, linear: 128 x 128 x 912 (`high`, `max`; 119.5 MB), 64 x 48 x 288 (`low`; 7.1 MB); none at `mid` | `fs` with `AIR_LUT`, straight into its layers, two draws a slice (four where the GPU draws into fewer than seven targets) | The air's light and depth along view rays (see [The air](#the-air)), made again when the light, the air, the height or the clouds change |
 | `uIce` | 10 | the level's `ice`: 4096 x 4096 (`low` 1024, `mid` 2048; 1024 x 1024 without a GPU), RGBA8, mipmapped, repeating, anisotropic where available | `ice` shader, in pieces | The ice of the cirrus, four kinds (see [Cirrus](#cirrus)) |

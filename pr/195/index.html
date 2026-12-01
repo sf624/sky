@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <!-- The Pages workflow replaces "dev" with the commit (and the pull request) it publishes: shown by ?debug=1. -->
-<meta name="build" content="207921e PR #195">
+<meta name="build" content="9168cf7 PR #195">
 <title>Sky — レイリー散乱の空</title>
 <style>
   :root {
@@ -1722,12 +1722,15 @@ precision highp sampler2D;
 // over tens of km, its levels 5 and 6 in equal parts (what a read at level 5.5 gives), at the place of texel
 // (i, j) i / uSize and j / uSize. Those places hold the kinks of both levels (at the middles of their texels), so
 // that between them the field is bilinear, and the GPU's filter between this map's texels gives it again.
+// With uLevel 1, the map's level 1 instead: the groups of few heaps (fewGroup) at the middles of the large cells of
+// FS_CELL km (R, texel (i, j) for cell (i, j)) and at their corners (G, the corner (i + 1, j + 1)), which fs fetches.
 uniform sampler2D uWeather;
 uniform float uSize;
 uniform float uLevel;
 out vec4 outColor;
-const float WEATHER_KM = 256.0;
-const float FS_CELL = 5.12;
+const float WEATHER_KM = 256.0;     // as in fs
+const float FS_CELL = 5.12;         // FS_CELL.x in fs
+// An integer hash: Wellons' lowbias32, as in fs.
 uint ihash(uint x) {
   x ^= x >> 16u;
   x *= 0x7feb352du;
@@ -2937,22 +2940,22 @@ vec2 headsKm2(vec4 h, vec4 km, inout float gate) {
   vec4 e = headsEach(h, km, gate);
   return vec2(e.r + e.g, e.b + e.a);
 }
-// Few heaps (cloud up to about 0.5): sites where they stand, of unlike sizes, in groups. One site at most in each cell of
-// FS_CELL.x km (large heaps) and in each of the four cells of FS_CELL.y km inside it (small ones), at a place and of a size
-// by the cell's hash. Sizes from a power law, many small and few large (the number of clouds of diameter D goes as D^-1.7
-// up to a break, Neggers, Jonker and Siebesma 2003). A site keeps a gap from its cell's edges, so one cell's hash is all a
-// place needs (no seam at the edges); the small ones may overlap the large one of their cell, and fuse with it into a
-// wider, lumpier heap. Two lattices of large cells, the second moved by half a cell: their sites overlap freely, and
-// together they hold no lattice. A site stands only inside a group (fewGroup), whole: by the group's field at the
-// middle of its large cell. There it is present by the cell's hash as p passes it; near a group's rim fewer and
-// smaller. c, r: the site's middle and radius.
+// Few heaps (cloud up to about 0.5): sites where they stand, of unlike sizes, in groups. In each large cell of FS_CELL.x
+// km a body, in each of its four cells of FS_CELL.y km a small site, at each corner of the large cells a corner site; each
+// at a place, of a size and present by its cell's hash. Sizes from a power law, many small and few large (the number of
+// clouds of diameter D goes as D^-1.7 up to a break, Neggers, Jonker and Siebesma 2003). A body and its cell's small sites
+// keep within FS_BODY of the cell's middle, a corner site within FS_CORNER of its corner, by their whole reach: the two
+// discs do not meet, so what fuses is a body and the small sites that lean towards it, no mass wider than some 4.5 km,
+// with blue between; and one cell's hash is all a site needs. A site stands only inside a group (fewGroup, baked in level
+// 1 of far's map), whole: by the group's field at the middle of its large cell or at its corner; near a group's rim fewer
+// and smaller. As the slider rises, more and larger. c, r: the site's middle and radius.
 const vec2 FS_CELL = vec2(5.12, 2.56);
 const float FS_N = WEATHER_KM / FS_CELL.x;
 const float FS_GAP = 0.3;          // the clear air a site's lobes keep from its cell's edges, km
-const vec2 FS_LARGE = vec2(2.0, 4.4), FS_MID = vec2(1.0, 2.4), FS_SMALL = vec2(0.6, 1.6); // the diameters of the sites of the two large lattices and of the small one, km
+const vec2 FS_LARGE = vec2(2.0, 4.4), FS_MID = vec2(1.0, 2.4), FS_SMALL = vec2(0.6, 1.6); // the diameters of the bodies, the corner sites and the small sites, km
 const vec2 FS_GROW = vec2(0.95, 0.8);  // the sites' sizes against the slider (c): x + y c
 const float FS_BODY = 2.3;         // how far from its large cell's middle a body's lobes reach at most, km
-const vec3 FS_P0 = vec3(0.9, 0.45, 0.9), FS_P1 = vec3(0.8, 1.2, 0.8); // how many large, corner and small sites stand in a group: x0 + x1 c
+const vec3 FS_P0 = vec3(0.9, 0.45, 0.9), FS_P1 = vec3(0.8, 1.2, 0.8); // how many bodies, corner sites and small sites stand in a group: x0 + x1 c
 const float FS_TALL = 0.7;          // a site's dome is no higher than this of its radius
 const float FS_LOBE = 1.2;          // the dome the discs stand within, of the site's radius and height
 const float FS_LEAN = 0.6;          // how far a small site leans towards the middle of its large cell
@@ -2962,9 +2965,10 @@ const float FS_COARSE = 0.3;        // and the coarse noise (Perlin-Worley of th
 const float FS_REACH = FS_LOBE * sqrt(1.0 + FS_LONG) + 0.5 * (FS_WARP + FS_COARSE); // how far a site reaches at most, of its radius
 const float FS_CORNER = 0.7071 * FS_CELL.x - FS_BODY - FS_GAP; // how far from its corner a corner site reaches at most, km
 const float FS_FILL = 0.2;          // how much lower the discs' thresholds are within a site's lobe
-const float FS_RIM = 0.06;
+const float FS_RIM = 0.06;          // the ramp of the groups' field over its mark in which sites grow to their full size and number
+const float FS_SMALL_LOD = 3.5;     // the level of the reads from which the small sites are left out
 const float FS_LOOSE = 1.0;         // how far the lobes let the discs out over the change to main's heaps, km
-const vec3 FS_MARK = vec3(0.6645, -0.231, 0.076); // the groups' mark on their field, against the slider (c): x + c (y + c z)          // the group's field over its mark in which sites grow to their full size and number
+const vec3 FS_MARK = vec3(0.574, -0.063, 0.0789); // the groups' mark on their field, against the slider (c): x + c (y + c z)
 vec3 fewSite(vec2 cell, float C, vec2 o, uint salt, float p, float g, vec2 dr, vec2 lean, vec2 m, float ro) {
   float n = WEATHER_KM / C;
   vec2 cw = cell - n * floor(cell / n);
@@ -2973,7 +2977,7 @@ vec3 fewSite(vec2 cell, float C, vec2 o, uint salt, float p, float g, vec2 dr, v
   // (The diameter drawn from D^-1.7 between dr.x and dr.y; dr is a constant: its powers are the compiler's. The site
   // moves off its cell's middle as far as its lobe leaves room: a large heap stands near the middle, a small one
   // anywhere. g: how far inside a group its large cell is (1: fully); smaller and rarer near the rim, present as p g
-  // passes the hash, growing from nothing.)
+  // passes the hash, growing from nothing. m, ro: the middle and radius of the disc its whole reach keeps within.)
   float d = pow(mix(pow(dr.x, -0.7), pow(dr.y, -0.7), r.z), -1.0 / 0.7) * (FS_GROW.x + FS_GROW.y * uCloud);
   vec2 j = (2.0 * r.xy - 1.0 + lean) / (1.0 + abs(lean)) * max(0.5 * C - FS_GAP - 0.5 * FS_LOBE * d, 0.0);
   vec2 c = (cell + 0.5) * C + o + j;
@@ -3255,8 +3259,8 @@ float cloudShape(vec3 p, float lod, bool fine, out float y, out vec4 q, out floa
     // sets how much of a cell is disc: the weather map gathers the heaps and clears lanes between them.
     // (Never smoother than that by much: read from afar or for the depth maps, the discs would melt away.)
     vec4 c = textureLod(uNoise, vec3(q.x, off.y + 0.11, q.z), clamp(lod, 1.5, 2.5));
-    // Few heaps (the slider up to about 0.5): the sites of this place's cells (fewSite): the large ones of two lattices
-    // and the small one, in the groups (fewGroup), which take more of the sea as the slider rises. A dome stands on
+    // Few heaps (the slider up to about 0.5): the sites of this place's cells (fewSite, fewAdd): its large cell's body and
+    // small site, its corner's site, in the groups (fewGroup). A dome stands on
     // each, and the discs below only within a dome a little larger (FS_LOBE): so the gaps between sites are clear. (The
     // sites say where heaps stand: the lanes leave the discs on them.) From 0.3 to 0.5 (few from 1 to 0) the field goes
     // over into main's heaps, each place at a time of its own (swap): the sites' heaps shrink there as main's grow.
@@ -3271,9 +3275,9 @@ float cloudShape(vec3 p, float lod, bool fine, out float y, out vec4 q, out floa
     float fkH = 1.0, fsBound = -9.0;
     float fsLe = 9.0, fsSt = 0.0;
     if (few > UNSEEN(0.0)) {
-      // (The groups' mark: the share of the sea in groups rises with the slider, so that the cover follows main's; faster
-      // over the change to main's heaps, as the sites shrink.)
-      float tg = FS_MARK.x + uCloud * (FS_MARK.y + uCloud * FS_MARK.z) - 0.04 * (1.0 - few);
+      // (The groups' mark, fitted so that the map's cover follows main's as the sites grow with the slider; a little higher
+      // over the change to main's heaps, where main's heaps add their own.)
+      float tg = FS_MARK.x + uCloud * (FS_MARK.y + uCloud * FS_MARK.z) + 0.01 * (1.0 - few);
       // (A cell's sites are in a group or not by the group's field at the middle of its large cell: whole.)
       vec2 cs = floor(xs / FS_CELL.y), cb = floor(0.5 * cs), co = floor((xs - 0.5 * FS_CELL.x) / FS_CELL.x);
       // (Under 0.05 the groups empty as main's clouds go: with the cirrus alone, no heap over the eye.)
@@ -3291,7 +3295,8 @@ float cloudShape(vec3 p, float lod, bool fine, out float y, out vec4 q, out floa
         float gi = smoothstep(tg, tg + FS_RIM, texelFetch(uFar, ivec2(cb - FS_N * floor(cb / FS_N)), 1).r) * fade;
         if (gi > 0.0) {
           fewAdd(cb, FS_CELL.x, vec2(0.0), 0x0b21fbacu, pin.x, gi, FS_LARGE, vec2(0.0), mb, FS_BODY, g, c.b, c.r, false, xs, hmax, fk, fkH, lobMin, fsLe, fsSt);
-          fewAdd(cs, FS_CELL.y, vec2(0.0), 0xb410d93cu, pin.z, gi, FS_SMALL, -FS_LEAN * (2.0 * (cs - 2.0 * floor(0.5 * cs)) - 1.0), mb, FS_BODY, g, c.a, c.r, true, xs, hmax, fk, fkH, lobMin, fsLe, fsSt);
+          // (Not read from so far that a small site is a texel or two: the sea's mirror and the first stage read there.)
+          if (lod < FS_SMALL_LOD) fewAdd(cs, FS_CELL.y, vec2(0.0), 0xb410d93cu, pin.z, gi * (1.0 - smoothstep(FS_SMALL_LOD - 0.5, FS_SMALL_LOD, lod)), FS_SMALL, -FS_LEAN * (2.0 * (cs - 2.0 * floor(0.5 * cs)) - 1.0), mb, FS_BODY, g, c.a, c.r, true, xs, hmax, fk, fkH, lobMin, fsLe, fsSt);
         }
       }
       if (dC < 2.0 * CF_OUT + 0.05) {
