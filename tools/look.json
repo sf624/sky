@@ -31,8 +31,8 @@
      "max": 15
     }
    ],
-   "bad": "9041c58",
-   "fixed": "b5e1760"
+   "bad": "#88",
+   "fixed": "#104"
   },
   {
    "name": "overcast-lattice-40km",
@@ -61,8 +61,8 @@
      "max": 15
     }
    ],
-   "bad": "9041c58",
-   "fixed": "b5e1760"
+   "bad": "#88",
+   "fixed": "#104"
   },
   {
    "name": "many-clouds-3km",
@@ -81,8 +81,8 @@
      "max": 22
     }
    ],
-   "bad": "9041c58",
-   "fixed": "b5e1760",
+   "bad": "#88",
+   "fixed": "#104",
    "note": "Only the popcorn floor is measured (its dark specks). No measure separated the walls or the colour: they stay on the contact sheet."
   },
   {
@@ -104,8 +104,8 @@
      "max": 0.009
     }
    ],
-   "bad": "b5e1760",
-   "fixed": "8582b03"
+   "bad": "#104",
+   "fixed": "#111"
   },
   {
    "name": "deck-white-11km",
@@ -136,8 +136,8 @@
      "max": 0.09
     }
    ],
-   "bad": "eead3c9",
-   "fixed": "354c671"
+   "bad": "#105",
+   "fixed": "#106"
   },
   {
    "name": "deck-white-down-11km",
@@ -168,8 +168,8 @@
      "max": 0.09
     }
    ],
-   "bad": "eead3c9",
-   "fixed": "354c671"
+   "bad": "#105",
+   "fixed": "#106"
   },
   {
    "name": "deck-cells-11km-sun20",
@@ -188,15 +188,15 @@
      "min": 0.022
     }
    ],
-   "bad": "408ae3e",
+   "bad": "#187",
    "reference": {
-    "408ae3e": {
+    "#187": {
      "texture": 0.019
     },
-    "a1406c6": {
+    "#188": {
      "texture": 0.0194
     },
-    "the domes on a1406c6 (#193)": {
+    "the domes at #188 (#193)": {
      "texture": 0.0259
     },
     "domes as half-spheres (#167 round 4)": {
@@ -223,17 +223,17 @@
     }
    ],
    "reference": {
-    "408ae3e": {
+    "#187": {
      "flatPlate": 0.515
     },
-    "a1406c6": {
+    "#188": {
      "flatPlate": 0.177
     },
     "domes as half-spheres (#167 round 4)": {
      "flatPlate": 0.42
     }
    },
-   "note": "The domes as paraboloids give 0.244 on 408ae3e and 0.079 on a1406c6 (#193). The measure also counts main's smooth sheet before the domes as flat (0.515 on 408ae3e, 0.177 on a1406c6): the entry guards the domes' crowns, not main."
+   "note": "The domes as paraboloids give 0.244 at #187 and 0.079 at #188 (#193). The measure also counts main's smooth sheet before the domes as flat (0.515 at #187, 0.177 at #188): the entry guards the domes' crowns, not main."
   },
   {
    "name": "night-full-moon-8.9km",
@@ -274,9 +274,9 @@
      "min": 24
     }
    ],
-   "bad": "f605245",
-   "fixed": "b66d82f",
-   "note": "Limits from the eye under a full moon: the scene's median (some 0.013 cd/m2) comes out at about 16 to 23 with Ward's contrast scale factor (1994; a display adapted to 50 cd/m2), and Kirk and O'Brien (2011) map low light into a quarter to a half of the display's range; the moonlit tops stay in sight (p95 of the lower part at least 24). f605245: p50 31.2, p95 53.8; the fix: 18.6, 32.9."
+   "bad": "#115",
+   "fixed": "#116",
+   "note": "Limits from the eye under a full moon: the scene's median (some 0.013 cd/m2) comes out at about 16 to 23 with Ward's contrast scale factor (1994; a display adapted to 50 cd/m2), and Kirk and O'Brien (2011) map low light into a quarter to a half of the display's range; the moonlit tops stay in sight (p95 of the lower part at least 24). #115: p50 31.2, p95 53.8; the fix: 18.6, 32.9."
   },
   {
    "name": "night-half-moon-8.9km",
@@ -301,9 +301,9 @@
      "min": 14
     }
    ],
-   "bad": "f605245",
-   "fixed": "b66d82f",
-   "note": "The owner's view at 21:00 (at 23.87 a half moon has set). f605245: p50 18.7, p95 26.8; the fix: 14.9, 21.0. The lower bound keeps the moonlit clouds in sight."
+   "bad": "#115",
+   "fixed": "#116",
+   "note": "The owner's view at 21:00 (at 23.87 a half moon has set). #115: p50 18.7, p95 26.8; the fix: 14.9, 21.0. The lower bound keeps the moonlit clouds in sight."
   },
   {
    "name": "night-full-moon-up-11km",
@@ -342,9 +342,9 @@
      "max": 2.5
     }
    ],
-   "bad": "c61d584",
-   "fixed": "1d2fada",
-   "note": "Stars 12 levels over their surroundings, per 10 000 px (the frame is about 11 % of the sky). f605245: p50 18.8, stars 4.49 (a moonless night's); e42d5dd: 14.9, 2.87; c61d584 (the moon's limit alone): 6.1, 0.50; the fix (the stars by the light round them): 6.9, 1.29."
+   "bad": "#116",
+   "fixed": "#116",
+   "note": "Stars 12 levels over their surroundings, per 10 000 px (the frame is about 11 % of the sky). #115: p50 18.8, stars 4.49 (a moonless night's); #116: 14.9, 2.87; #116 (the moon's limit alone): 6.1, 0.50; the fix (the stars by the light round them): 6.9, 1.29."
   },
   {
    "name": "night-new-moon-up-11km",
@@ -379,7 +379,7 @@
      "min": 3.5
     }
    ],
-   "note": "A guard, not a flaw: f605245 and the fix both give p50 7.8, stars 9.13 (840) and 4.30 at 40 levels (396)."
+   "note": "A guard, not a flaw: #115 and the fix both give p50 7.8, stars 9.13 (840) and 4.30 at 40 levels (396)."
   },
   {
    "name": "night-moon-level-40km",
@@ -413,15 +413,15 @@
      "max": 1.6
     }
    ],
-   "bad": "e42d5dd",
-   "fixed": "3f6a2ca",
-   "note": "The Earth's band just below the horizon (looking up, at the foot of the frame) over the same band in the level view. f605245: 2.86 (the meter opened 1.8 stops for the black sky); e42d5dd: 4.26 (and the night's key went out with it); the fix: 1.00."
+   "bad": "#116",
+   "fixed": "#116",
+   "note": "The Earth's band just below the horizon (looking up, at the foot of the frame) over the same band in the level view. #115: 2.86 (the meter opened 1.8 stops for the black sky); #116: 4.26 (and the night's key went out with it); the fix: 1.00."
   },
   {
    "name": "night-moon-stars-0.3km",
    "q": "date=327&time=24&clock=solar&lat=35&lon=135&alt=0.3&at=6.208,5.287&yaw=-46.78&pitch=30&heading=49.58&cloud=0&cirrus=0.4&haze=1&wind=6&moon=13&quality=high",
    "reported": "2026-11-24",
-   "wrong": "under a full moon, looking up: the stars of a dark sky gone (the moon's limit, c61d584) or a moonless night's under a moonlit sky (main)",
+   "wrong": "under a full moon, looking up: the stars of a dark sky gone (the moon's limit, #116) or a moonless night's under a moonlit sky (main)",
    "measures": [
     {
      "measure": "stars",
@@ -444,15 +444,15 @@
      "max": 2.0
     }
    ],
-   "bad": "c61d584",
-   "fixed": "1d2fada",
-   "note": "Stars 12 levels over their surroundings per 10 000 px, in the sky above some 33 degrees of the frame. main 3dd244b: 1.21 (to magnitude 3.75 in the sweep at 480x270), c61d584: 0.65 (3.0); the fix: 1.28 (4.25). The target, an estimate within half a magnitude: about 4.5. main is within it here: the moonlit sky near the sea held its exposure down already."
+   "bad": "#116",
+   "fixed": "#116",
+   "note": "Stars 12 levels over their surroundings per 10 000 px, in the sky above some 33 degrees of the frame. main at #113: 1.21 (to magnitude 3.75 in the sweep at 480x270), #116: 0.65 (3.0); the fix: 1.28 (4.25). The target, an estimate within half a magnitude: about 4.5. main is within it here: the moonlit sky near the sea held its exposure down already."
   },
   {
    "name": "night-moon-stars-11km",
    "q": "date=327&time=24&clock=solar&lat=35&lon=135&alt=11&at=6.208,5.287&yaw=-46.78&pitch=30&heading=49.58&cloud=0.5&cirrus=0.4&haze=1&wind=6&moon=13&quality=high",
    "reported": "2026-11-24",
-   "wrong": "under a full moon, looking up: the stars of a dark sky gone (the moon's limit, c61d584) or a moonless night's under a moonlit sky (main)",
+   "wrong": "under a full moon, looking up: the stars of a dark sky gone (the moon's limit, #116) or a moonless night's under a moonlit sky (main)",
    "measures": [
     {
      "measure": "stars",
@@ -475,15 +475,15 @@
      "max": 3.0
     }
    ],
-   "bad": "c61d584",
-   "fixed": "1d2fada",
-   "note": "Stars 12 levels over their surroundings per 10 000 px, in the sky above some 33 degrees of the frame. main 3dd244b: 4.70 (to 5.25), c61d584: 1.37 (4.25); the fix: 1.91 (4.5). Target about 5."
+   "bad": "#116",
+   "fixed": "#116",
+   "note": "Stars 12 levels over their surroundings per 10 000 px, in the sky above some 33 degrees of the frame. main at #113: 4.70 (to 5.25), #116: 1.37 (4.25); the fix: 1.91 (4.5). Target about 5."
   },
   {
    "name": "night-moon-stars-40km",
    "q": "date=327&time=24&clock=solar&lat=35&lon=135&alt=40&at=6.208,5.287&yaw=-46.78&pitch=30&heading=49.58&cloud=0.5&cirrus=0.4&haze=1&wind=6&moon=13&quality=high",
    "reported": "2026-11-24",
-   "wrong": "under a full moon, looking up: the stars of a dark sky gone (the moon's limit, c61d584) or a moonless night's under a moonlit sky (main)",
+   "wrong": "under a full moon, looking up: the stars of a dark sky gone (the moon's limit, #116) or a moonless night's under a moonlit sky (main)",
    "measures": [
     {
      "measure": "stars",
@@ -506,9 +506,9 @@
      "max": 6.5
     }
    ],
-   "bad": "c61d584",
-   "fixed": "1d2fada",
-   "note": "Stars 12 levels over their surroundings per 10 000 px, in the sky above some 33 degrees of the frame. main 3dd244b: 13.6 (to 6.75, as on a moonless night), c61d584: 1.98 (4.75); the fix: 3.91 (5.5). Target about 5.5; the Milky Way faint."
+   "bad": "#116",
+   "fixed": "#116",
+   "note": "Stars 12 levels over their surroundings per 10 000 px, in the sky above some 33 degrees of the frame. main at #113: 13.6 (to 6.75, as on a moonless night), #116: 1.98 (4.75); the fix: 3.91 (5.5). Target about 5.5; the Milky Way faint."
   },
   {
    "name": "night-zodiacal-base-11km",
@@ -548,8 +548,8 @@
      "min": 4
     }
    ],
-   "bad": "b4f4430",
-   "note": "The cone's brightest part over the horizon (median luma), and that over the dark sky at the same height to the left. main b4f4430: 97.3 and 14.2; the fix: 55.4 and 8.1. In light the cone there is some 10 times the sky; the lower limits keep it the brightest glow of a moonless night."
+   "bad": "#168",
+   "note": "The cone's brightest part over the horizon (median luma), and that over the dark sky at the same height to the left. main at #168: 97.3 and 14.2; the fix: 55.4 and 8.1. In light the cone there is some 10 times the sky; the lower limits keep it the brightest glow of a moonless night."
   },
   {
    "name": "night-milky-way-sgr-11km",
@@ -581,7 +581,7 @@
      "max": 10
     }
    ],
-   "note": "A guard, not a flaw. The plane from galactic longitude 0 to 16 (median luma), and the sky 25 degrees off it. main b4f4430: 24.9 and 7.9; with the lift by brightness: 24.8 and 7.9."
+   "note": "A guard, not a flaw. The plane from galactic longitude 0 to 16 (median luma), and the sky 25 degrees off it. main at #168: 24.9 and 7.9; with the lift by brightness: 24.8 and 7.9."
   },
   {
    "name": "night-zodiacal-cone-11km",
@@ -639,8 +639,8 @@
      "min": 38
     }
    ],
-   "bad": "b4f4430",
-   "note": "The cone 30 degrees from the sun over the Milky Way's plane in Sagittarius (night-milky-way-sgr-11km), over the sky beside it, and the cone 50 degrees from the sun (a guard: the far cone keeps its lift). main b4f4430: 4.52, 13.8 and 46.6; the fix: 2.92, 8.2 and 43.8."
+   "bad": "#168",
+   "note": "The cone 30 degrees from the sun over the Milky Way's plane in Sagittarius (night-milky-way-sgr-11km), over the sky beside it, and the cone 50 degrees from the sun (a guard: the far cone keeps its lift). main at #168: 4.52, 13.8 and 46.6; the fix: 2.92, 8.2 and 43.8."
   },
   {
    "name": "night-milky-way-anticentre-11km",
@@ -678,7 +678,7 @@
      "min": 1.8
     }
    ],
-   "note": "A guard, not a flaw. The plane at the anticentre (median luma), and that over the sky 25 degrees off it. main b4f4430: 13.9 and 2.41; with the lift by brightness: the same."
+   "note": "A guard, not a flaw. The plane at the anticentre (median luma), and that over the sky 25 degrees off it. main at #168: 13.9 and 2.41; with the lift by brightness: the same."
   },
   {
    "name": "dusk-zodiacal-no-second-dusk-0.3km",
@@ -717,8 +717,8 @@
      "max": 0.7
     }
    ],
-   "bad": "b4f4430",
-   "note": "The sun from 12 to 22 degrees down (date 80, latitude 35, one degree a still). The largest rise of the cone's luma (the frame's centre) from a still to a later one, and the largest step of the exposure. main b4f4430: 30.6 and 0.58 stops; the fix: 2.6 and 0.58. From 11 km the cone still comes up as the exposure opens after the twilight (from 18 to 74): the eye adapting, like the stars."
+   "bad": "#168",
+   "note": "The sun from 12 to 22 degrees down (date 80, latitude 35, one degree a still). The largest rise of the cone's luma (the frame's centre) from a still to a later one, and the largest step of the exposure. main at #168: 30.6 and 0.58 stops; the fix: 2.6 and 0.58. From 11 km the cone still comes up as the exposure opens after the twilight (from 18 to 74): the eye adapting, like the stars."
   },
   {
    "name": "sky-40km-day",
@@ -737,8 +737,8 @@
      "max": 30
     }
    ],
-   "bad": "c3fe1fa",
-   "fixed": "1acb653"
+   "bad": "#100",
+   "fixed": "#100"
   },
   {
    "name": "sky-40km-dusk",
@@ -757,14 +757,14 @@
      "max": 30
     }
    ],
-   "bad": "c3fe1fa",
-   "fixed": "1acb653"
+   "bad": "#100",
+   "fixed": "#100"
   },
   {
    "name": "cumulus-few-0.3km-sun",
    "q": "date=326&time=15&cloud=0.25&alt=0.3&yaw=45&pitch=5",
    "reported": "2026-11-23",
-   "wrong": "cumulus less cloud-like than before #104 (c551f8a): smoother, larger heaps",
+   "wrong": "cumulus less cloud-like than before #104 (#107): smoother, larger heaps",
    "measures": [
     {
      "measure": "relief",
@@ -778,20 +778,20 @@
     }
    ],
    "reference": {
-    "c551f8a": {
+    "#107": {
      "relief": 0.0342
     },
-    "8582b03": {
+    "#111": {
      "relief": 0.0164
     }
    },
-   "note": "Open. Limits from c551f8a, the page before #104: relief at least 0.9 times its value (0.0308), blobs at most 1.25 times."
+   "note": "Open. Limits from #107, the page before #104: relief at least 0.9 times its value (0.0308), blobs at most 1.25 times."
   },
   {
    "name": "cumulus-half-0.3km-sun",
    "q": "date=326&time=15&cloud=0.5&alt=0.3&yaw=45&pitch=5",
    "reported": "2026-11-23",
-   "wrong": "cumulus less cloud-like than before #104 (c551f8a): smoother, larger heaps",
+   "wrong": "cumulus less cloud-like than before #104 (#107): smoother, larger heaps",
    "measures": [
     {
      "measure": "relief",
@@ -805,20 +805,20 @@
     }
    ],
    "reference": {
-    "c551f8a": {
+    "#107": {
      "relief": 0.0366
     },
-    "8582b03": {
+    "#111": {
      "relief": 0.0301
     }
    },
-   "note": "Open. Limits from c551f8a, the page before #104: relief at least 0.9 times its value, blobs at most 1.25 times."
+   "note": "Open. Limits from #107, the page before #104: relief at least 0.9 times its value, blobs at most 1.25 times."
   },
   {
    "name": "cumulus-few-4km-down",
    "q": "date=326&time=13&cloud=0.25&alt=4&yaw=0&pitch=-60",
    "reported": "2026-11-23",
-   "wrong": "cumulus less cloud-like than before #104 (c551f8a): smoother, larger heaps",
+   "wrong": "cumulus less cloud-like than before #104 (#107): smoother, larger heaps",
    "measures": [
     {
      "measure": "relief",
@@ -844,22 +844,22 @@
     }
    ],
    "reference": {
-    "c551f8a": {
+    "#107": {
      "relief": 0.0351,
      "blobSize": 0.0503
     },
-    "8582b03": {
+    "#111": {
      "relief": 0.025,
      "blobSize": 0.1633
     }
    },
-   "note": "Open. Limits from c551f8a, the page before #104: relief at least 0.9 times its value, blobs at most 1.25 times."
+   "note": "Open. Limits from #107, the page before #104: relief at least 0.9 times its value, blobs at most 1.25 times."
   },
   {
    "name": "cumulus-half-4km-down",
    "q": "date=326&time=13&cloud=0.5&alt=4&yaw=0&pitch=-60",
    "reported": "2026-11-23",
-   "wrong": "cumulus less cloud-like than before #104 (c551f8a): smoother, larger heaps",
+   "wrong": "cumulus less cloud-like than before #104 (#107): smoother, larger heaps",
    "measures": [
     {
      "measure": "relief",
@@ -885,16 +885,16 @@
     }
    ],
    "reference": {
-    "c551f8a": {
+    "#107": {
      "relief": 0.037,
      "blobSize": 0.1232
     },
-    "8582b03": {
+    "#111": {
      "relief": 0.0278,
      "blobSize": 0.1907
     }
    },
-   "note": "Open. Limits from c551f8a, the page before #104: relief at least 0.9 times its value, blobs at most 1.25 times."
+   "note": "Open. Limits from #107, the page before #104: relief at least 0.9 times its value, blobs at most 1.25 times."
   },
   {
    "name": "dusk-eye-line-1.5km",
@@ -914,9 +914,9 @@
      "max": 0.03
     }
    ],
-   "note": "Also absent on 9041c58 (0.009); present on b5e1760 (0.085). Reported at yaw=100; the view was turned to yaw=120 when the towers became models (#117): main's old tower, which filled the left of the reported view, is gone, and the heaps behind it measure 0.034 there by their own level shadow edges at dusk, with or without cirrus. At yaw=120: 0.091 on 8582b03, 0.005 on efd2b2f, 0.007 on 4725dbf, 0.012 with the towers.",
-   "bad": "8582b03",
-   "fixed": "efd2b2f"
+   "note": "Also absent at #88 (0.009); present at #104 (0.085). Reported at yaw=100; the view was turned to yaw=120 when the towers became models (#117): main's old tower, which filled the left of the reported view, is gone, and the heaps behind it measure 0.034 there by their own level shadow edges at dusk, with or without cirrus. At yaw=120: 0.091 at #111, 0.005 at #114, 0.007 at #116, 0.012 with the towers.",
+   "bad": "#111",
+   "fixed": "#114"
   },
   {
    "name": "eye-band-cirrus-shadow-1.66km",
@@ -937,14 +937,14 @@
     }
    ],
    "note": "The far heaps at the left, where the slabs stood: lineDip 0.038 bad, 0.003 fixed (0.003 with the shadow's place not moved at all, and with no cirrus). The band across the central heap is an edge, dark over light, not a dip, and lineDip does not separate it there (0.014 both); its row contrast (rows 291 to 296 against their neighbours) fell from 7.8 to 2.5 levels, the noise of the view without cirrus.",
-   "bad": "7121d70",
-   "fixed": "9611f9e"
+   "bad": "#125",
+   "fixed": "#127"
   },
   {
    "name": "heaps-clustered-40km-half",
    "q": "date=172&time=15.5&alt=40&cloud=0.5&yaw=0&pitch=-35&cirrus=0",
    "reported": "2026-11-23",
-   "wrong": "heaps from 40 km an even sprinkle of small clouds over the whole sea; before #104 (c551f8a) clusters, lanes and empty areas",
+   "wrong": "heaps from 40 km an even sprinkle of small clouds over the whole sea; before #104 (#107) clusters, lanes and empty areas",
    "measures": [
     {
      "measure": "clumping",
@@ -957,22 +957,22 @@
      "min": 0.729
     }
    ],
-   "note": "Limit: 0.9 times the value of c551f8a, the page before #104. Fails on main f605245 (the even field that #104 brought).",
+   "note": "Limit: 0.9 times the value of #107, the page before #104. Fails on main at #115 (the even field that #104 brought).",
    "reference": {
-    "c551f8a": {
+    "#107": {
      "clumping": 0.81
     },
-    "f605245": {
+    "#115": {
      "clumping": 0.425
     }
    },
-   "bad": "f605245"
+   "bad": "#115"
   },
   {
    "name": "heaps-clustered-40km-few",
    "q": "date=172&time=15.5&alt=40&cloud=0.25&yaw=0&pitch=-35&cirrus=0",
    "reported": "2026-11-23",
-   "wrong": "heaps from 40 km an even sprinkle of small clouds over the whole sea; before #104 (c551f8a) clusters, lanes and empty areas",
+   "wrong": "heaps from 40 km an even sprinkle of small clouds over the whole sea; before #104 (#107) clusters, lanes and empty areas",
    "measures": [
     {
      "measure": "clumping",
@@ -985,22 +985,22 @@
      "min": 0.8
     }
    ],
-   "note": "Limit: 0.9 times the value of c551f8a, the page before #104. Fails on main f605245 (the even field that #104 brought).",
+   "note": "Limit: 0.9 times the value of #107, the page before #104. Fails on main at #115 (the even field that #104 brought).",
    "reference": {
-    "c551f8a": {
+    "#107": {
      "clumping": 0.889
     },
-    "f605245": {
+    "#115": {
      "clumping": 0.662
     }
    },
-   "bad": "f605245"
+   "bad": "#115"
   },
   {
    "name": "cumulus-not-heavy-0.3km-sun",
    "q": "date=172&time=15.5&cirrus=0.3&alt=0.3&cloud=0.5&yaw=90&pitch=10",
    "reported": "2026-11-23",
-   "wrong": "from 0.3 km the frame dominated by huge heavy dark-grey masses (merged heaps in a cluster's core); before #104 (c551f8a) separate white cumulus with modest grey bases",
+   "wrong": "from 0.3 km the frame dominated by huge heavy dark-grey masses (merged heaps in a cluster's core); before #104 (#107) separate white cumulus with modest grey bases",
    "measures": [
     {
      "measure": "lumaPct",
@@ -1014,22 +1014,22 @@
      "min": 121
     }
    ],
-   "bad": "60c08b4",
+   "bad": "#113",
    "reference": {
-    "c551f8a": {
+    "#107": {
      "lumaPct p25": 135
     },
-    "60c08b4": {
+    "#113": {
      "lumaPct p25": 96
     }
    },
-   "note": "The darkest quarter of the sky's part of the frame: heavy dark masses pull it down. Limit: 0.9 times the value of c551f8a."
+   "note": "The darkest quarter of the sky's part of the frame: heavy dark masses pull it down. Limit: 0.9 times the value of #107."
   },
   {
    "name": "cumulus-not-heavy-0.3km-away",
    "q": "date=172&time=15.5&cirrus=0.3&alt=0.3&cloud=0.5&yaw=-90&pitch=10",
    "reported": "2026-11-23",
-   "wrong": "from 0.3 km the frame dominated by huge heavy dark-grey masses (merged heaps in a cluster's core); before #104 (c551f8a) separate white cumulus with modest grey bases",
+   "wrong": "from 0.3 km the frame dominated by huge heavy dark-grey masses (merged heaps in a cluster's core); before #104 (#107) separate white cumulus with modest grey bases",
    "measures": [
     {
      "measure": "lumaPct",
@@ -1043,16 +1043,16 @@
      "min": 129
     }
    ],
-   "bad": "60c08b4",
+   "bad": "#113",
    "reference": {
-    "c551f8a": {
+    "#107": {
      "lumaPct p25": 144
     },
-    "60c08b4": {
+    "#113": {
      "lumaPct p25": 122
     }
    },
-   "note": "The darkest quarter of the sky's part of the frame: heavy dark masses pull it down. Limit: 0.9 times the value of c551f8a."
+   "note": "The darkest quarter of the sky's part of the frame: heavy dark masses pull it down. Limit: 0.9 times the value of #107."
   },
   {
    "name": "slider-heaps-to-sheet-11km-down",
@@ -1081,13 +1081,13 @@
      "max": 0.01
     }
    ],
-   "bad": "f28451b",
+   "bad": "#113",
    "reference": {
-    "f28451b": {
+    "#113": {
      "coverRise": 0.279,
      "coverFall": 0.014
     },
-    "main f605245": {
+    "main at #115": {
      "coverRise": 0.11,
      "coverFall": 0
     }
@@ -1111,9 +1111,9 @@
      "max": 0.008
     }
    ],
-   "bad": "f28451b",
+   "bad": "#113",
    "reference": {
-    "f28451b": {
+    "#113": {
      "flatPlate": 0.0203
     }
    },
@@ -1138,12 +1138,12 @@
      "max": 0.025
     }
    ],
-   "bad": "e6f6ffd",
+   "bad": "#113",
    "reference": {
-    "e6f6ffd": {
+    "#113": {
      "flatPlate": 0.0578
     },
-    "main f605245": {
+    "main at #115": {
      "flatPlate": 0.0576
     },
     "without the veil": {
@@ -1158,8 +1158,8 @@
    "reported": "2026-11-24",
    "wrong": "a razor-straight dark line across a tower at the eye's level at dusk, with a pale cap above it",
    "measures": [],
-   "bad": "6abc8ab",
-   "fixed": "ed8c5c4",
+   "bad": "#117",
+   "fixed": "#117",
    "note": "No measure separates the two (lineDip: 0.026 bad, 0.042 fixed at 3 km; 0.036 and 0.034 at 2.3 km: the line was six rows thick, and a tower's own clefts dip as much). Kept for the contact sheet."
   },
   {
@@ -1168,8 +1168,8 @@
    "reported": "2026-11-24",
    "wrong": "a razor-straight dark line across a tower at the eye's level at dusk, with a pale cap above it",
    "measures": [],
-   "bad": "6abc8ab",
-   "fixed": "ed8c5c4",
+   "bad": "#117",
+   "fixed": "#117",
    "note": "No measure separates the two (lineDip: 0.026 bad, 0.042 fixed at 3 km; 0.036 and 0.034 at 2.3 km: the line was six rows thick, and a tower's own clefts dip as much). Kept for the contact sheet."
   },
   {
@@ -1178,8 +1178,8 @@
    "reported": "2026-11-24",
    "wrong": "an even sheet (low.smooth=1) under a low sun: flat and smooth within a few km of the eye, textured beyond, the two meeting in an arc",
    "measures": [],
-   "bad": "685878f",
-   "fixed": "09320cc",
+   "bad": "#121",
+   "fixed": "#123",
    "note": "No measure separates the two: the fine relief falls towards the eye in both (the spread of the luma less its blur over 4 px, rows at 0.65 and 0.92 of the height: 2.0 and 1.0 bad, 2.1 and 0.9 fixed); the flaw was the line where it fell at once. Kept for the contact sheet."
   },
   {
@@ -1188,8 +1188,8 @@
    "reported": "2026-11-24",
    "wrong": "a thin sheet (low.depth=0.5) from 11 km: a darker, bluer patch round the eye, with a ring for its edge and blocks in it",
    "measures": [],
-   "bad": "685878f",
-   "fixed": "09320cc",
+   "bad": "#121",
+   "fixed": "#123",
    "note": "No measure separates the two (relief 0.008 bad, 0.007 fixed). The ring's edge and the blocks went (the spread of the green in the patch, rows at 0.35 to 0.9 of the height: 2.8 to 4.1 bad, 1.5 to 2.9 fixed); a smooth fall from far to near stays (the red at 0.8 over that at 0.05 of the height: 0.84 bad, 0.87 fixed; 0.91 over a deck of the default record). Kept for the contact sheet."
   },
   {
@@ -1427,9 +1427,9 @@
      "min": 0.8
     }
    ],
-   "bad": "4dfadd8",
-   "fixed": "2aaab3a",
-   "note": "The heap's upper right part, over the cut: cover 0.51 bad (the same at 4725dbf and 9de3e45), 0.99 fixed, as with the stride over the tops turned off."
+   "bad": "#122",
+   "fixed": "#125",
+   "note": "The heap's upper right part, over the cut: cover 0.51 bad (the same at #116 and #117), 0.99 fixed, as with the stride over the tops turned off."
   },
   {
    "name": "mid-lattice-40km",
@@ -1448,8 +1448,8 @@
      "max": 32
     }
    ],
-   "bad": "4dfadd8",
-   "fixed": "91fd886"
+   "bad": "#122",
+   "fixed": "#126"
   },
   {
    "name": "stars-through-mid-cloud-moon-4km-flown",
@@ -1600,9 +1600,9 @@
      "max": 100
     }
    ],
-   "bad": "5aa9d12",
+   "bad": "#129",
    "fixed": null,
-   "note": "At rest. The sharpest peak of the luma's spectrum over periods of 2 to 5 px (IGN's harmonics). main 5aa9d12: 1092 (every draw of a pixel over the frames was a function of IGN's one linear phase across the picture, and so was what the mean missed); the fix (a phase of its own for each pixel in ign): 16.8. Natural cloud 15 to 40."
+   "note": "At rest. The sharpest peak of the luma's spectrum over periods of 2 to 5 px (IGN's harmonics). main at #129: 1092 (every draw of a pixel over the frames was a function of IGN's one linear phase across the picture, and so was what the mean missed); the fix (a phase of its own for each pixel in ign): 16.8. Natural cloud 15 to 40."
   },
   {
    "name": "base-lattice-0.3km-civil-flown",
@@ -1624,9 +1624,9 @@
      "max": 100
     }
    ],
-   "bad": "5aa9d12",
+   "bad": "#129",
    "fixed": null,
-   "note": "Flown: 46 frames of 50 ms at 900 km/h. Spectrum peak over periods of 2 to 5 px. main 5aa9d12: 6013; the fix: 21.3."
+   "note": "Flown: 46 frames of 50 ms at 900 km/h. Spectrum peak over periods of 2 to 5 px. main at #129: 6013; the fix: 21.3."
   },
   {
    "name": "base-lattice-cumulus-0.3km-flown",
@@ -1648,9 +1648,9 @@
      "max": 100
     }
    ],
-   "bad": "5aa9d12",
+   "bad": "#129",
    "fixed": null,
-   "note": "Flown: 46 frames of 50 ms at 900 km/h; the region holds the heaps. Spectrum peak over periods of 2 to 5 px. main 5aa9d12: 263; the fix: 18.3."
+   "note": "Flown: 46 frames of 50 ms at 900 km/h; the region holds the heaps. Spectrum peak over periods of 2 to 5 px. main at #129: 263; the fix: 18.3."
   },
   {
    "name": "sheet-grey-from-below-4km",
@@ -1671,7 +1671,7 @@
      "max": 200
     }
    ],
-   "bad": "03b0a75",
+   "bad": "#132",
    "note": "The exposure lifted by the sunlit tops limit (SUNLIT_TOPS) is for cloud seen from above; from below it lifts TOPS_BELOW of the way. Guarded the other way by deck-white-11km and deck-white-down-11km."
   },
   {
@@ -1703,8 +1703,8 @@
      "max": 0.95
     }
    ],
-   "bad": "6a93479",
-   "note": "0.003 on main 6a93479 and a7fbb75 (one smooth veil), 0.047 once the sheet's own light keeps the depth at the pixel by night."
+   "bad": "#130",
+   "note": "0.003 on main at #130 and #134 (one smooth veil), 0.047 once the sheet's own light keeps the depth at the pixel by night."
   },
   {
    "name": "cirrus-streaks-moon-0.3km",
@@ -1723,8 +1723,8 @@
      "min": 0.04
     }
    ],
-   "bad": "6a93479",
-   "note": "0.011 on main 6a93479 and a7fbb75 (the moon's aureole and faint streaks), 0.084 once the sheet's own light keeps the depth at the pixel by night."
+   "bad": "#130",
+   "note": "0.011 on main at #130 and #134 (the moon's aureole and faint streaks), 0.084 once the sheet's own light keeps the depth at the pixel by night."
   },
   {
    "name": "base-grain-0.3km-civil-flown",
@@ -1743,9 +1743,9 @@
      "max": 1.0
     }
    ],
-   "bad": "ca77500",
+   "bad": "#136",
    "fixed": null,
-   "note": "Flown: 46 frames of 50 ms at 900 km/h. main ca77500: grain 2.59 (the light's point, drawn some tens of metres into the deck in one frame in twenty-five, took the light of the cloud's inside there, far darker: those frames stayed as dark dots in the mean over about ten); the fix (the lower part goes by the field at the entry too, fbIn): 0.54. At rest: 1.15 and 0.49."
+   "note": "Flown: 46 frames of 50 ms at 900 km/h. main at #136: grain 2.59 (the light's point, drawn some tens of metres into the deck in one frame in twenty-five, took the light of the cloud's inside there, far darker: those frames stayed as dark dots in the mean over about ten); the fix (the lower part goes by the field at the entry too, fbIn): 0.54. At rest: 1.15 and 0.49."
   },
   {
    "name": "base-grain-0.3km-noon-flown",
@@ -1764,9 +1764,9 @@
      "max": 0.6
     }
    ],
-   "bad": "ca77500",
+   "bad": "#136",
    "fixed": null,
-   "note": "Flown: 46 frames of 50 ms at 900 km/h. main ca77500: grain 1.34; the fix: 0.32."
+   "note": "Flown: 46 frames of 50 ms at 900 km/h. main at #136: grain 1.34; the fix: 0.32."
   },
   {
    "name": "stripes-low-clouds-altostratus-0.3km",
@@ -1788,9 +1788,9 @@
      "max": 100
     }
    ],
-   "bad": "ca77500",
+   "bad": "#136",
    "fixed": null,
-   "note": "At rest. main ca77500: 188 (the sky's direction drawn as ign of the pixel and of its swapped coordinates, whose phases differ by a quarter of a turn a pixel along x - y); the fix (ign2, a phase of its own): 14.0. With the first stage's light map left out (it hides most of it): 553 and 20."
+   "note": "At rest. main at #136: 188 (the sky's direction drawn as ign of the pixel and of its swapped coordinates, whose phases differ by a quarter of a turn a pixel along x - y); the fix (ign2, a phase of its own): 14.0. With the first stage's light map left out (it hides most of it): 553 and 20."
   },
   {
    "name": "sheet-grey-low-sun-4km",
@@ -1825,9 +1825,9 @@
      "max": 1.13
     }
    ],
-   "bad": "517494b",
+   "bad": "#138",
    "fixed": null,
-   "note": "Over the sheet's frame, every pixel (p 0): saturation 0.242 and blue/green 1.214 on main 517494b; 0.079 and 1.080 with the sheet lit through itself as a slab (the sky's light once, the sun's by its height, no shade of an even sheet on itself). Without the sky's light on the sheet the picture was warm (blue/green 0.88 in linear light), with it alone deep blue (2.6): the sky's share carried the cast."
+   "note": "Over the sheet's frame, every pixel (p 0): saturation 0.242 and blue/green 1.214 on main at #138; 0.079 and 1.080 with the sheet lit through itself as a slab (the sky's light once, the sun's by its height, no shade of an even sheet on itself). Without the sky's light on the sheet the picture was warm (blue/green 0.88 in linear light), with it alone deep blue (2.6): the sky's share carried the cast."
   },
   {
    "name": "sheet-grey-sun-8deg-4km",
@@ -1875,9 +1875,9 @@
      "min": 0.9
     }
    ],
-   "bad": "517494b",
+   "bad": "#138",
    "fixed": null,
-   "note": "Saturation 0.349 and blue/green 1.302 on main 517494b; 0.079 and 1.082 fixed. The lower limit keeps the sheet from turning warm instead: with the sun's light never under a cosine of 0.35 it was 0.98 here, and tan with the sun at 4 degrees. Blue/green's upper limit 1.13 -> 1.15 on 2026-11-30 (the owner's decision): with the multiple scattering by orders (#182) the sky's light on the sheet is a little bluer, 1.135 (main 661690d 1.125); the guarded flaw was 1.302."
+   "note": "Saturation 0.349 and blue/green 1.302 on main at #138; 0.079 and 1.082 fixed. The lower limit keeps the sheet from turning warm instead: with the sun's light never under a cosine of 0.35 it was 0.98 here, and tan with the sun at 4 degrees. Blue/green's upper limit 1.13 -> 1.15 on 2026-11-30 (the owner's decision): with the multiple scattering by orders (#182) the sky's light on the sheet is a little bluer, 1.135 (main at #180 1.125); the guarded flaw was 1.302."
   },
   {
    "name": "sheet-grey-low-sun-0.3km",
@@ -1899,9 +1899,9 @@
      "max": 0.13
     }
    ],
-   "bad": "517494b",
+   "bad": "#138",
    "fixed": null,
-   "note": "Saturation 0.212 on main 517494b; 0.060 fixed."
+   "note": "Saturation 0.212 on main at #138; 0.060 fixed."
   },
   {
    "name": "sheet-patches-from-below-4km",
@@ -1922,9 +1922,9 @@
      "min": 0.36
     }
    ],
-   "bad": "517494b",
+   "bad": "#138",
    "fixed": null,
-   "note": "patchStops less the best plane, over the frame: 0.260 on main 517494b; 0.500 with the sheet's body thick and thin from place to place (MID_THICK). Photographs of altostratus and overcast from the ground: 0.35 to 1.2."
+   "note": "patchStops less the best plane, over the frame: 0.260 on main at #138; 0.500 with the sheet's body thick and thin from place to place (MID_THICK). Photographs of altostratus and overcast from the ground: 0.35 to 1.2."
   },
   {
    "name": "sheet-patches-from-below-0.3km",
@@ -1958,9 +1958,9 @@
      "max": 0.11
     }
    ],
-   "bad": "517494b",
+   "bad": "#138",
    "fixed": null,
-   "note": "patchStops less the best plane: 0.399 on main 517494b; 0.728 fixed. The saturation (0.021 on main, 0.047 fixed) keeps the sheet grey at noon."
+   "note": "patchStops less the best plane: 0.399 on main at #138; 0.728 fixed. The saturation (0.021 on main, 0.047 fixed) keeps the sheet grey at noon."
   },
   {
    "name": "sheet-whole-from-above-11km",
@@ -1994,7 +1994,7 @@
    ],
    "bad": null,
    "fixed": null,
-   "note": "The sheet under the horizon: patchStops less the best plane 0.130 on main 517494b, 0.447 with thick and thin places about twice main's depth (0.6 to 1.0, and the 5th percentile of the luma under 150, about main's own depth, where the thin places let the sea through); p5 of the luma 207 on main, 184 now."
+   "note": "The sheet under the horizon: patchStops less the best plane 0.130 on main at #138, 0.447 with thick and thin places about twice main's depth (0.6 to 1.0, and the 5th percentile of the luma under 150, about main's own depth, where the thin places let the sea through); p5 of the luma 207 on main, 184 now."
   },
   {
    "name": "tower-stripes-ac-sun0-4km",
@@ -2013,8 +2013,8 @@
      "max": 0.35
     }
    ],
-   "bad": "c3c0298",
-   "note": "0.64 on main c3c0298, 0.14 once the shadow is the mean of the columns along the light's slanting way through the layer (midSlant)."
+   "bad": "#137",
+   "note": "0.64 on main at #137, 0.14 once the shadow is the mean of the columns along the light's slanting way through the layer (midSlant)."
   },
   {
    "name": "tower-line-ac-sun5-4km",
@@ -2033,8 +2033,8 @@
      "max": 15
     }
    ],
-   "bad": "c3c0298",
-   "note": "24.5 on main c3c0298, 9.1 with the mean along the slanting way. A soft grey band stays there: something dense and straight in the altocumulus field towards the sun (the field at this place shows a straight edge seen straight down from 11 km; not followed further)."
+   "bad": "#137",
+   "note": "24.5 on main at #137, 9.1 with the mean along the slanting way. A soft grey band stays there: something dense and straight in the altocumulus field towards the sun (the field at this place shows a straight edge seen straight down from 11 km; not followed further)."
   },
   {
    "name": "fragment-cut-sun0-0.3km",
@@ -2062,8 +2062,8 @@
      "min": 0.97
     }
    ],
-   "bad": "c3c0298",
-   "note": "The heap's red under the edge over that above it: 0.92 on main c3c0298, 1.02 once the depth towards the light is taken between the map's next two heights by where the place lies between them."
+   "bad": "#137",
+   "note": "The heap's red under the edge over that above it: 0.92 on main at #137, 1.02 once the depth towards the light is taken between the map's next two heights by where the place lies between them."
   },
   {
    "name": "sunset-never-brighter-down-40km",
@@ -2098,8 +2098,8 @@
      "max": 6
     }
    ],
-   "bad": "718df06",
-   "note": "The sun from 10 degrees up to 12 down (date 80, latitude 35: 10, 8, 6, 4, 2, 0, -1, -2, -3, -4, -5, -5.5, -6, -7, -8, -10, -12 degrees; the times). The largest rise of the mean luma from a still to a later one. main 718df06: 31.0 (the day's eye held the Earth near black while the sun shone on the eye, luma 14 at 5 degrees down, and let go as it set there, 45 at 8 down). With the world's light (WORLD) and the twilight's key above the cruise heights (HIGH_DIM): 1.6, in deep twilight (30.8 at 7 degrees down, 32.4 at 8): the meter's own."
+   "bad": "#133",
+   "note": "The sun from 10 degrees up to 12 down (date 80, latitude 35: 10, 8, 6, 4, 2, 0, -1, -2, -3, -4, -5, -5.5, -6, -7, -8, -10, -12 degrees; the times). The largest rise of the mean luma from a still to a later one. main at #133: 31.0 (the day's eye held the Earth near black while the sun shone on the eye, luma 14 at 5 degrees down, and let go as it set there, 45 at 8 down). With the world's light (WORLD) and the twilight's key above the cruise heights (HIGH_DIM): 1.6, in deep twilight (30.8 at 7 degrees down, 32.4 at 8): the meter's own."
   },
   {
    "name": "sunset-never-brighter-away-40km",
@@ -2134,8 +2134,8 @@
      "max": 8
     }
    ],
-   "bad": "718df06",
-   "note": "The sun from 10 degrees up to 12 down (date 80, latitude 35: 10, 8, 6, 4, 2, 0, -1, -2, -3, -4, -5, -5.5, -6, -7, -8, -10, -12 degrees; the times). The largest rise of the mean luma from a still to a later one. main 718df06: 17.9. With the world's light and the twilight's key: 2.1, between 5 and 5.5 degrees down (the meter's own, as the Earth in the view darkens sooner than the sky over it)."
+   "bad": "#133",
+   "note": "The sun from 10 degrees up to 12 down (date 80, latitude 35: 10, 8, 6, 4, 2, 0, -1, -2, -3, -4, -5, -5.5, -6, -7, -8, -10, -12 degrees; the times). The largest rise of the mean luma from a still to a later one. main at #133: 17.9. With the world's light and the twilight's key: 2.1, between 5 and 5.5 degrees down (the meter's own, as the Earth in the view darkens sooner than the sky over it)."
   },
   {
    "name": "sunset-never-brighter-down-11km",
@@ -2171,7 +2171,7 @@
     }
    ],
    "bad": null,
-   "note": "The sun from 10 degrees up to 12 down (date 80, latitude 35: 10, 8, 6, 4, 2, 0, -1, -2, -3, -4, -5, -5.5, -6, -7, -8, -10, -12 degrees; the times). The largest rise of the mean luma from a still to a later one. A guard: 0.0 on main 718df06 and with the world's light."
+   "note": "The sun from 10 degrees up to 12 down (date 80, latitude 35: 10, 8, 6, 4, 2, 0, -1, -2, -3, -4, -5, -5.5, -6, -7, -8, -10, -12 degrees; the times). The largest rise of the mean luma from a still to a later one. A guard: 0.0 on main at #133 and with the world's light."
   },
   {
    "name": "turn-up-gradual-40km-dusk",
@@ -2203,8 +2203,8 @@
      "max": 0.75
     }
    ],
-   "bad": "7fade82",
-   "note": "Looking away from the sun, the view from 40 degrees down to 40 up in steps of 5 and 10 degrees. The exposure is window.__exposure (the adaptation, before the keys). 7fade82 (the world's light coming in between WORLD_SHARE 0.1 and 0.35): 1.6 between 20 and 25 degrees. With WORLD_SHARE[1] = 1: 0.58, between the level view and one lowered 5 degrees (5.10, 4.52; then 3.96, 3.44, 3.00, 2.67, 2.52 at 5 to 25 degrees up)."
+   "bad": "#139",
+   "note": "Looking away from the sun, the view from 40 degrees down to 40 up in steps of 5 and 10 degrees. The exposure is window.__exposure (the adaptation, before the keys). #139 (the world's light coming in between WORLD_SHARE 0.1 and 0.35): 1.6 between 20 and 25 degrees. With WORLD_SHARE[1] = 1: 0.58, between the level view and one lowered 5 degrees (5.10, 4.52; then 3.96, 3.44, 3.00, 2.67, 2.52 at 5 to 25 degrees up)."
   },
   {
    "name": "mid-top-of-slider-40km",
@@ -2223,8 +2223,8 @@
      "min": 0.6
     }
    ],
-   "bad": "03b0a75",
-   "note": "The white mask straight down from 40 km: 0.539 on main 03b0a75, 0.644 with MID_SHUT (the map counts a quarter at 1, the cells stand closer and higher). The seams between the cells are not in the mask."
+   "bad": "#132",
+   "note": "The white mask straight down from 40 km: 0.539 on main at #132, 0.644 with MID_SHUT (the map counts a quarter at 1, the cells stand closer and higher). The seams between the cells are not in the mask."
   },
   {
    "name": "mid-packed-deck-11km",
@@ -2243,8 +2243,8 @@
      "min": 0.93
     }
    ],
-   "bad": "ca77500",
-   "note": "The white mask of the field's body at mid=0.8: 0.870 on main ca77500, 0.810 in the first state of #135 (the sea between the puffs), 0.985 with MID_FLOOR (the seams are thin low cloud, shaded). The measure does not see the rolls or the shade itself."
+   "bad": "#136",
+   "note": "The white mask of the field's body at mid=0.8: 0.870 on main at #136, 0.810 in the first state of #135 (the sea between the puffs), 0.985 with MID_FLOOR (the seams are thin low cloud, shaded). The measure does not see the rolls or the shade itself."
   },
   {
    "name": "cirrus-shadow-glow-clear-0.3km",
@@ -2272,8 +2272,8 @@
      "max": 1.03
     }
    ],
-   "bad": "ca77500",
-   "note": "The sky some 10 to 20 degrees over the glow, cirrus against the same view without it: 1.088 on e18ddb1 (85 % of the pixels lighter), 0.986 once the cirrus in the Earth's shadow takes the sky's light through its faces and the glow only through the gaps between its strands (ciSky, ciGlow)."
+   "bad": "#136",
+   "note": "The sky some 10 to 20 degrees over the glow, cirrus against the same view without it: 1.088 at #141 (85 % of the pixels lighter), 0.986 once the cirrus in the Earth's shadow takes the sky's light through its faces and the glow only through the gaps between its strands (ciSky, ciGlow)."
   },
   {
    "name": "cirrus-lit-sun-4deg-0.3km",
@@ -2294,8 +2294,8 @@
      "min": 1.3
     }
    ],
-   "bad": "e18ddb1",
-   "note": "r/g of the brightest tenth: 1.00 on e18ddb1; 1.60 once the cirrus is lit by the sun wherever its refracted rays reach it, dimmed by their spread. The limit was 1.4 until 2026-11-28: main at d8feccb stood at 1.401, on it. With the sky of civil twilight held (issue #56) this view is exposed 0.18 stops more, its brightest tenth stands nearer white, and the same pink reads 1.378; so 1.3, still far from the grey of the flaw (1.00)."
+   "bad": "#141",
+   "note": "r/g of the brightest tenth: 1.00 at #141; 1.60 once the cirrus is lit by the sun wherever its refracted rays reach it, dimmed by their spread. The limit was 1.4 until 2026-11-28: main at #161 stood at 1.401, on it. With the sky of civil twilight held (issue #56) this view is exposed 0.18 stops more, its brightest tenth stands nearer white, and the same pink reads 1.378; so 1.3, still far from the grey of the flaw (1.00)."
   },
   {
    "name": "sea-swell-lattice-4km",
@@ -2324,8 +2324,8 @@
      "max": 1.1
     }
    ],
-   "bad": "e18ddb1",
-   "fixed": "99c815d",
+   "bad": "#141",
+   "fixed": "#143",
    "note": "The glitter's lower half at 4 km, the sun high: spectrumPeak 1182 and regularity 1.22 with eight swells of two trains; 89 and 0.95 with 28 spread over their directions and lengths, in groups, and the patches of rougher and smoother water."
   },
   {
@@ -2345,8 +2345,8 @@
      "min": 0.028
     }
    ],
-   "bad": "e18ddb1",
-   "fixed": "99c815d",
+   "bad": "#141",
+   "fixed": "#143",
    "note": "The glitter's lower part with the sun 15 degrees up: texture 0.022 even, 0.036 mottled."
   },
   {
@@ -2366,8 +2366,8 @@
      "min": 1.4
     }
    ],
-   "bad": "e18ddb1",
-   "fixed": "99c815d",
+   "bad": "#141",
+   "fixed": "#143",
    "note": "Foam beside the white per white pixel: 1.13 with blobs alone, 1.70 with trails torn into streaks behind them."
   },
   {
@@ -2389,8 +2389,8 @@
      "max": 2.4
     }
    ],
-   "bad": "b6f2dea",
-   "note": "The blue over the green of the whole frame in linear light (the page's power 2.2): 2.82 on main b6f2dea (2.97 at cda9faa, before the stratosphere's dim key); 1.84 with the twilight balance held as far as the Earth gives the metered light. ISS photographs of twilit cloud and ground: 1.2 to 2.0 (ISS027-E-012224, ISS002-E-7377, ISS059-E-11742, ISS063-E-53859; their white balance unknown). 96 % of the Earth's light here is the air's."
+   "bad": "#143",
+   "note": "The blue over the green of the whole frame in linear light (the page's power 2.2): 2.82 on main at #143 (2.97 at #142, before the stratosphere's dim key); 1.84 with the twilight balance held as far as the Earth gives the metered light. ISS photographs of twilit cloud and ground: 1.2 to 2.0 (ISS027-E-012224, ISS002-E-7377, ISS059-E-11742, ISS063-E-53859; their white balance unknown). 96 % of the Earth's light here is the air's."
   },
   {
    "name": "twilit-earth-hue-20km",
@@ -2411,8 +2411,8 @@
      "max": 2.2
     }
    ],
-   "bad": "b6f2dea",
-   "note": "As twilit-earth-hue-40km: 2.41 on main b6f2dea, 1.58 fixed."
+   "bad": "#143",
+   "note": "As twilit-earth-hue-40km: 2.41 on main at #143, 1.58 fixed."
   },
   {
    "name": "day-sky-blue-up-11km",
@@ -2432,7 +2432,7 @@
      "min": 4.0
     }
    ],
-   "note": "4.42 on main b6f2dea and with the fix: by day the balance is a camera's for daylight at every height."
+   "note": "4.42 on main at #143 and with the fix: by day the balance is a camera's for daylight at every height."
   },
   {
    "name": "dusk-sky-blue-away-11km",
@@ -2452,7 +2452,7 @@
      "min": 1.5
     }
    ],
-   "note": "The sky's upper 30 %: 2.70 on main b6f2dea; 2.34 with the fix, where the Earth gives about a third of the metered light. Round 10 found this sky grey with the twilight balance in full at this height. Since the balance also reads the picture's colour (#40, #168): 1.5 (2.0 before; main 2.01, now 1.80). Three photographs from aircraft with the Earth's shadow thick under a pink band (the sun about 2.5 to 4 degrees down) have that sky at 0.92 to 1.61: the old limit asked for more blue than cameras show. 1.5 still catches a grey sky."
+   "note": "The sky's upper 30 %: 2.70 on main at #143; 2.34 with the fix, where the Earth gives about a third of the metered light. Round 10 found this sky grey with the twilight balance in full at this height. Since the balance also reads the picture's colour (#40, #168): 1.5 (2.0 before; main 2.01, now 1.80). Three photographs from aircraft with the Earth's shadow thick under a pink band (the sun about 2.5 to 4 degrees down) have that sky at 0.92 to 1.61: the old limit asked for more blue than cameras show. 1.5 still catches a grey sky."
   },
   {
    "name": "mid-rolls-even-40km",
@@ -2492,8 +2492,8 @@
      "min": 3.0
     }
    ],
-   "bad": "7b0a747",
-   "note": "Straight down over a region of rolls. The mean of the upper quarter of the windows. #135 at 7b0a747 (the noise drawn out one way): rollEven 0.18, rollLong 2.35; the map of rolls grown by the Swift-Hohenberg equation: 0.41 and 3.57. Photographs of rolls from orbit, scaled to rolls as many pixels apart: 0.44 and 3.4 (ISS023-E-10682), 0.21 and 2.7 (ISS-36, whose rolls differ more in width). The upper limit: a wave as even as a grating is near 1."
+   "bad": "#135",
+   "note": "Straight down over a region of rolls. The mean of the upper quarter of the windows. #135 at #135 (the noise drawn out one way): rollEven 0.18, rollLong 2.35; the map of rolls grown by the Swift-Hohenberg equation: 0.41 and 3.57. Photographs of rolls from orbit, scaled to rolls as many pixels apart: 0.44 and 3.4 (ISS023-E-10682), 0.21 and 2.7 (ISS-36, whose rolls differ more in width). The upper limit: a wave as even as a grating is near 1."
   },
   {
    "name": "mid-rolls-streets-40km",
@@ -2522,8 +2522,8 @@
      "min": 2.8
     }
    ],
-   "bad": "7b0a747",
-   "note": "The weather as the page draws it (rolls in about half the map's regions, in groups among the cells; streets with clear air between them where the cells stand wide apart). #135 at 7b0a747 (cells alone): rollEven 0.10, rollLong 1.91; with the rolls: 0.29 and 3.34."
+   "bad": "#135",
+   "note": "The weather as the page draws it (rolls in about half the map's regions, in groups among the cells; streets with clear air between them where the cells stand wide apart). #135 at #135 (cells alone): rollEven 0.10, rollLong 1.91; with the rolls: 0.29 and 3.34."
   },
   {
    "name": "mid-rolls-lattice-40km",
@@ -2542,8 +2542,8 @@
      "max": 32
     }
    ],
-   "bad": "7b0a747",
-   "note": "The limit of mid-lattice-40km. #135 at 7b0a747 with ?midrolls=1: 35.0; the map of rolls: 29.4 (27.7 in mid-lattice-40km's own view, rolls in half the regions; 26.7 there at 7b0a747). Far off, where the map no longer tells the rolls apart, the cells take over: with rolls to the horizon the groups were bands 32 px apart there, a peak of 39 to 55."
+   "bad": "#135",
+   "note": "The limit of mid-lattice-40km. #135 at #135 with ?midrolls=1: 35.0; the map of rolls: 29.4 (27.7 in mid-lattice-40km's own view, rolls in half the regions; 26.7 there at #135). Far off, where the map no longer tells the rolls apart, the cells take over: with rolls to the horizon the groups were bands 32 px apart there, a peak of 39 to 55."
   },
   {
    "name": "cirrus-fibres-under-deck-11.5km",
@@ -2566,8 +2566,8 @@
      "min": 0.015
     }
    ],
-   "bad": "a2ba547",
-   "note": "The detail of 3 to 17 px over the sky: 0.003 on main a2ba547 (satin), 0.026 with the fibres (ciFibre; 0.041 in their first round, as thin bright threads), read with the pixel's footprint at the sheets of the march."
+   "bad": "#153",
+   "note": "The detail of 3 to 17 px over the sky: 0.003 on main at #153 (satin), 0.026 with the fibres (ciFibre; 0.041 in their first round, as thin bright threads), read with the pixel's footprint at the sheets of the march."
   },
   {
    "name": "cirrus-fibres-ground-0.3km",
@@ -2584,8 +2584,8 @@
      "min": 0.017
     }
    ],
-   "bad": "a2ba547",
-   "note": "0.011 on main a2ba547, 0.030 with the fibres."
+   "bad": "#153",
+   "note": "0.011 on main at #153, 0.030 with the fibres."
   },
   {
    "name": "cirrus-edge-frays-11km",
@@ -2604,8 +2604,8 @@
      "min": 1.4
     }
    ],
-   "bad": "a2ba547",
-   "note": "The outline's length over that of the smoothed picture's: 1.20 on main a2ba547 (a clean envelope), 1.79 with the fibres, which shape thin ice most."
+   "bad": "#153",
+   "note": "The outline's length over that of the smoothed picture's: 1.20 on main at #153 (a clean envelope), 1.79 with the fibres, which shape thin ice most."
   },
   {
    "name": "sheet-sunset-up-0.3km",
@@ -2726,9 +2726,9 @@
      "min": 1.85
     }
    ],
-   "bad": "393b81c",
-   "fixed": "269629c",
-   "note": "The table of multiple scattering read straight between its columns (2 degrees of the sun apart) held 1.3 to 1.4 times too much light here, and its light was taken as even where it comes level from the glow. The reference (tools/ref): the air under the horizon 1.03 to 1.3 times too bright (green) and up to 1.8 times in the red on 393b81c, 0.9 to 1.16 with the fix. As shown: sky over ground 1.73 on 393b81c, 1.92 fixed. It holds a ratio within one still, so that the exposure and most of the balance cancel."
+   "bad": "#155",
+   "fixed": "#157",
+   "note": "The table of multiple scattering read straight between its columns (2 degrees of the sun apart) held 1.3 to 1.4 times too much light here, and its light was taken as even where it comes level from the glow. The reference (tools/ref): the air under the horizon 1.03 to 1.3 times too bright (green) and up to 1.8 times in the red at #155, 0.9 to 1.16 with the fix. As shown: sky over ground 1.73 at #155, 1.92 fixed. It holds a ratio within one still, so that the exposure and most of the balance cancel."
   },
   {
    "name": "dusk-earth-shadow-side-11km",
@@ -2756,9 +2756,9 @@
      "min": 1.49
     }
    ],
-   "bad": "393b81c",
-   "fixed": "269629c",
-   "note": "Clear air, so that only the air and the sea are measured. Sky over ground 1.39 on 393b81c, 1.61 fixed; against the reference the air under the horizon 1.4 to 1.5 before, 0.97 to 1.08 now."
+   "bad": "#155",
+   "fixed": "#157",
+   "note": "Clear air, so that only the air and the sea are measured. Sky over ground 1.39 at #155, 1.61 fixed; against the reference the air under the horizon 1.4 to 1.5 before, 0.97 to 1.08 now."
   },
   {
    "name": "sunset-never-brighter-away-11km",
@@ -2789,9 +2789,9 @@
      "max": 0.6
     }
    ],
-   "bad": "393b81c",
-   "fixed": "269629c",
-   "note": "The sun from 3.5 to 6.5 degrees down in steps of a quarter degree. The table of multiple scattering held up to 1.4 times too much light half way between its columns (2 degrees of the sun apart), so the air's light fell unevenly: the frame's mean rose by 1.3 levels at 4.25 degrees and 1.4 at 6.25 on 393b81c; it falls at every step with the fix."
+   "bad": "#155",
+   "fixed": "#157",
+   "note": "The sun from 3.5 to 6.5 degrees down in steps of a quarter degree. The table of multiple scattering held up to 1.4 times too much light half way between its columns (2 degrees of the sun apart), so the air's light fell unevenly: the frame's mean rose by 1.3 levels at 4.25 degrees and 1.4 at 6.25 at #155; it falls at every step with the fix."
   },
   {
    "name": "sea-shadow-11km-down25",
@@ -2799,9 +2799,9 @@
    "reported": "2026-11-27",
    "wrong": "from 11 km nothing ties the heaps to the sea: no shadow shows on the water outside the sun's glitter (#156)",
    "measures": [],
-   "bad": "393b81c",
+   "bad": "#155",
    "fixed": null,
-   "note": "No measure of a still separates the two: the shadow is a few percent of the sea's light, less than the glitter's mottle and the gradients across the frame (patchStops less the best plane 0.455 and 0.454; a block's dip under the blocks around it 0.116 and 0.123). Measured with the shadow's own picture from a patched copy of the page (the sea where the light let through is under 0.1, against the lit sea within 25 px, linear luminance as shown): 0.932 on main 393b81c, 0.916 with the light that the clouds let down diffusely (seaThrough); photographs from aircraft and from orbit outside the glitter under a high sun: 0.85 to 0.94, and none seen from 11 km over small heaps. Kept for the contact sheet."
+   "note": "No measure of a still separates the two: the shadow is a few percent of the sea's light, less than the glitter's mottle and the gradients across the frame (patchStops less the best plane 0.455 and 0.454; a block's dip under the blocks around it 0.116 and 0.123). Measured with the shadow's own picture from a patched copy of the page (the sea where the light let through is under 0.1, against the lit sea within 25 px, linear luminance as shown): 0.932 on main at #155, 0.916 with the light that the clouds let down diffusely (seaThrough); photographs from aircraft and from orbit outside the glitter under a high sun: 0.85 to 0.94, and none seen from 11 km over small heaps. Kept for the contact sheet."
   },
   {
    "name": "dusk-ground-sky-cool-0.3km",
@@ -2834,9 +2834,9 @@
      "min": 1.25
     }
    ],
-   "bad": "5d3f581",
+   "bad": "#157",
    "fixed": null,
-   "note": "The sky 15 to 25 degrees up, across the middle of the frame, in linear light (the page's power 2.2). r/g 1.095, b/g 1.042 on main 5d3f581; 0.791 and 1.333 with the balance of #159; 0.842 and 1.390 since the open sky counts across the line by the haze's share only (#40)."
+   "note": "The sky 15 to 25 degrees up, across the middle of the frame, in linear light (the page's power 2.2). r/g 1.095, b/g 1.042 on main at #157; 0.791 and 1.333 with the balance of #159; 0.842 and 1.390 since the open sky counts across the line by the haze's share only (#40)."
   },
   {
    "name": "shadow-air-red-away-0.3km",
@@ -2864,9 +2864,9 @@
      "max": 1.05
     }
    ],
-   "bad": "a85f2b6",
+   "bad": "#169",
    "fixed": null,
-   "note": "Clear air, the default haze. The r/g of the band 0.5 to 4 degrees up over that of the sky 20 to 30 degrees up, in one still, so that the exposure and the balance cancel: 1.13 on main a85f2b6, 0.99 with the aerosol's table of views (the reference's own ratio is about 0.96). Against tools/ref the red of those rays was 1.18 to 1.41 before and 0.88 to 1.00 after."
+   "note": "Clear air, the default haze. The r/g of the band 0.5 to 4 degrees up over that of the sky 20 to 30 degrees up, in one still, so that the exposure and the balance cancel: 1.13 on main at #169, 0.99 with the aerosol's table of views (the reference's own ratio is about 0.96). Against tools/ref the red of those rays was 1.18 to 1.41 before and 0.88 to 1.00 after."
   },
   {
    "name": "shadow-air-red-away-11km",
@@ -2894,9 +2894,9 @@
      "max": 0.76
     }
    ],
-   "bad": "a85f2b6",
+   "bad": "#169",
    "fixed": null,
-   "note": "Clear air, the default haze. The r/g of the Earth 6 to 10 degrees under the eye's level (the sea through the haze) over that of the sky 10 to 20 degrees up, in one still: 0.81 on main a85f2b6, 0.71 with the aerosol's table of views. Against tools/ref (the air alone) the red there was 1.16 to 1.18 before and 0.89 to 0.97 after."
+   "note": "Clear air, the default haze. The r/g of the Earth 6 to 10 degrees under the eye's level (the sea through the haze) over that of the sky 10 to 20 degrees up, in one still: 0.81 on main at #169, 0.71 with the aerosol's table of views. Against tools/ref (the air alone) the red there was 1.16 to 1.18 before and 0.89 to 0.97 after."
   },
   {
    "name": "belt-kept-away-11km",
@@ -2925,7 +2925,7 @@
      "max": 2.85
     }
    ],
-   "note": "2.52 on main a85f2b6 and 2.51 with the aerosol's table of views. The page's light there is 0.97 to 0.99 of the reference's in every band, before and after."
+   "note": "2.52 on main at #169 and 2.51 with the aerosol's table of views. The page's light there is 0.97 to 0.99 of the reference's in every band, before and after."
   },
   {
    "name": "low-sun-side-sky-blue-0.3km",
@@ -2946,9 +2946,9 @@
      "max": 0.75
     }
    ],
-   "bad": "5d3f581",
+   "bad": "#157",
    "fixed": null,
-   "note": "The sky 15 to 25 degrees up, linear (the page's power 2.2). Photographs (cumulus at sunset, the clear sky beside them): 0.34 to 0.46. 0.895 on main 5d3f581; 0.623 with the balance of #159; 0.696 since the open sky counts across the line by the haze's share only (#40)."
+   "note": "The sky 15 to 25 degrees up, linear (the page's power 2.2). Photographs (cumulus at sunset, the clear sky beside them): 0.34 to 0.46. 0.895 on main at #157; 0.623 with the balance of #159; 0.696 since the open sky counts across the line by the haze's share only (#40)."
   },
   {
    "name": "twilit-earth-hue-30km-2deg",
@@ -2969,9 +2969,9 @@
      "max": 1.3
     }
    ],
-   "bad": "5d3f581",
+   "bad": "#157",
    "fixed": null,
-   "note": "1.538 on main 5d3f581; 1.106 now. The whole frame, linear (the page's power 2.2)."
+   "note": "1.538 on main at #157; 1.106 now. The whole frame, linear (the page's power 2.2)."
   },
   {
    "name": "twilit-earth-hue-30km-6deg",
@@ -2992,9 +2992,9 @@
      "max": 2.85
     }
    ],
-   "bad": "5d3f581",
+   "bad": "#157",
    "fixed": null,
-   "note": "2.898 on main 5d3f581 (3.059 on 393b81c); 2.540 now. The whole frame, linear."
+   "note": "2.898 on main at #157 (3.059 at #155); 2.540 now. The whole frame, linear."
   },
   {
    "name": "twilit-earth-hue-30km-9deg",
@@ -3015,9 +3015,9 @@
      "max": 2.6
     }
    ],
-   "bad": "5d3f581",
+   "bad": "#157",
    "fixed": null,
-   "note": "3.305 on main 5d3f581 (3.885 on 393b81c); 2.082 now. The whole frame, linear."
+   "note": "3.305 on main at #157 (3.885 at #155); 2.082 now. The whole frame, linear."
   },
   {
    "name": "low-deck-grey-low-sun-0.3km",
@@ -3038,9 +3038,9 @@
      "max": 1.4
     }
    ],
-   "bad": "7b0ad70",
+   "bad": "#159",
    "fixed": null,
-   "note": "The whole frame looking up, linear (the page's power 2.2). Photographs: stratocumulus deck at sunset 1.28, altostratus near sunset 1.03 to 1.10, stratus by day 1.01. 1.644 on 7b0ad70 (round 1 of #159), 1.487 on main 3ebb691 (bluer than the photographs too); 1.195 now."
+   "note": "The whole frame looking up, linear (the page's power 2.2). Photographs: stratocumulus deck at sunset 1.28, altostratus near sunset 1.03 to 1.10, stratus by day 1.01. 1.644 at #159 (round 1 of #159), 1.487 on main at #160 (bluer than the photographs too); 1.195 now."
   },
   {
    "name": "haze-not-white-few-clouds-11km",
@@ -3098,8 +3098,8 @@
     }
    ],
    "bad": "8096248",
-   "fixed": "8793f4a",
-   "reference": "8096248: 202, 123, 77.5, 229; 8793f4a: 190, 113, 69.9, 222. 49 photographs (issue #56), the median and the range of each one's median: lit cloud 176 (129 to 220) and its 95th percentile 214 (176 to 245), the sea 105 (80 to 128), the sky high in the frame 58 (44 to 193), the sky over the horizon 161 (135 to 181)"
+   "fixed": "#161",
+   "reference": "8096248: 202, 123, 77.5, 229; #161: 190, 113, 69.9, 222. 49 photographs (issue #56), the median and the range of each one's median: lit cloud 176 (129 to 220) and its 95th percentile 214 (176 to 245), the sea 105 (80 to 128), the sky high in the frame 58 (44 to 193), the sky over the horizon 161 (135 to 181)"
   },
   {
    "name": "sea-not-pale-down-11km",
@@ -3121,8 +3121,8 @@
     }
    ],
    "bad": "8096248",
-   "fixed": "8793f4a",
-   "reference": "8096248: 109, 236; 8793f4a: 96.4, 228. 49 photographs (issue #56), the median and the range of each one's median: lit cloud 176 (129 to 220) and its 95th percentile 214 (176 to 245), the sea 105 (80 to 128), the sky high in the frame 58 (44 to 193), the sky over the horizon 161 (135 to 181)"
+   "fixed": "#161",
+   "reference": "8096248: 109, 236; #161: 96.4, 228. 49 photographs (issue #56), the median and the range of each one's median: lit cloud 176 (129 to 220) and its 95th percentile 214 (176 to 245), the sea 105 (80 to 128), the sky high in the frame 58 (44 to 193), the sky over the horizon 161 (135 to 181)"
   },
   {
    "name": "sea-not-pale-side-40km",
@@ -3156,8 +3156,8 @@
     }
    ],
    "bad": "8096248",
-   "fixed": "8793f4a",
-   "reference": "8096248: 134, 230; 8793f4a: 121, 221. Photographs from orbit and balloons (three): the sea 102 (62 and 142), lit cloud 180 (162 to 231)"
+   "fixed": "#161",
+   "reference": "8096248: 134, 230; #161: 121, 221. Photographs from orbit and balloons (three): the sea 102 (62 and 142), lit cloud 180 (162 to 231)"
   },
   {
    "name": "sea-glitter-blur-11km",
@@ -3178,7 +3178,7 @@
    ],
    "bad": "8096248",
    "fixed": null,
-   "note": "The middle of the glitter from 11 km, the sun 45 degrees up, 6 m/s: grain 0.578 on main 8096248 and 0.687 on d8feccb (the mean of the waves alone), 4.421 with the few waves of each footprint drawn as its tilt for the glitter (footprintTilt). The same measure on crops of the glitter in photographs: 2.4 and 6.5 from orbit, 6.1 from an aircraft, 14.8 through a long lens."
+   "note": "The middle of the glitter from 11 km, the sun 45 degrees up, 6 m/s: grain 0.578 on main 8096248 and 0.687 at #161 (the mean of the waves alone), 4.421 with the few waves of each footprint drawn as its tilt for the glitter (footprintTilt). The same measure on crops of the glitter in photographs: 2.4 and 6.5 from orbit, 6.1 from an aircraft, 14.8 through a long lens."
   },
   {
    "name": "sea-whitecaps-comets-0.3km",
@@ -3208,9 +3208,9 @@
      "max": 50
     }
    ],
-   "bad": "ea13a3e",
+   "bad": "#163",
    "fixed": null,
-   "note": "Looking 30 degrees down, away from the sun, 12 m/s. The white pieces' long axis over their short one (median): 4.18 as comets on main ea13a3e, 2.47 as pieces of the crests they lie on (photographs 1.8 to 2.0). foamLight keeps the cover: the foam's light over the water's, 34.9 % on main and 32.0 % now."
+   "note": "Looking 30 degrees down, away from the sun, 12 m/s. The white pieces' long axis over their short one (median): 4.18 as comets on main at #163, 2.47 as pieces of the crests they lie on (photographs 1.8 to 2.0). foamLight keeps the cover: the foam's light over the water's, 34.9 % on main and 32.0 % now."
   },
   {
    "name": "sea-whitecaps-comets-15ms-0.3km",
@@ -3229,9 +3229,9 @@
      "max": 4.0
     }
    ],
-   "bad": "ea13a3e",
+   "bad": "#163",
    "fixed": null,
-   "note": "15 m/s, 20 degrees down: 5.15 on main ea13a3e, 3.13 now (seen so aslant, every piece is drawn out along the horizon)."
+   "note": "15 m/s, 20 degrees down: 5.15 on main at #163, 3.13 now (seen so aslant, every piece is drawn out along the horizon)."
   },
   {
    "name": "sea-whitecaps-size-0.3km-down",
@@ -3250,9 +3250,9 @@
      "max": 400
     }
    ],
-   "bad": "ea13a3e",
+   "bad": "#163",
    "fixed": null,
-   "note": "Straight down a pixel is 0.5 m (the upper part of the picture: the lower holds the glitter's edge). Half of the foam lay in pieces larger than 1026 px (18 m across) on main ea13a3e; 126 px (6 m) now. A photograph from an aircraft, its scale estimated within a factor of 2: 3 m."
+   "note": "Straight down a pixel is 0.5 m (the upper part of the picture: the lower holds the glitter's edge). Half of the foam lay in pieces larger than 1026 px (18 m across) on main at #163; 126 px (6 m) now. A photograph from an aircraft, its scale estimated within a factor of 2: 3 m."
   },
   {
    "name": "sea-whitecaps-one-way-0.3km-down",
@@ -3281,9 +3281,9 @@
      "max": 0.55
     }
    ],
-   "bad": "ea13a3e",
+   "bad": "#163",
    "fixed": null,
-   "note": "Straight down at 15 m/s: 1228 px and long axes that agree by 0.69 on main ea13a3e; 468 px and 0.37 now (photographs, seen aslant: 0.1 to 0.55)."
+   "note": "Straight down at 15 m/s: 1228 px and long axes that agree by 0.69 on main at #163; 468 px and 0.37 now (photographs, seen aslant: 0.1 to 0.55)."
   },
   {
    "name": "sea-whitecaps-dots-4km",
@@ -3302,9 +3302,9 @@
      "max": 2.0
     }
    ],
-   "bad": "ea13a3e",
+   "bad": "#163",
    "fixed": null,
-   "note": "From 4 km at 12 m/s: 2.90 % of the pixels over 2.2 times the water on main ea13a3e (Monahan and O'Muircheartaigh: 1.86 %), 0.34 % now, as fainter specks; the mean light of the sea there is the same within 3 %."
+   "note": "From 4 km at 12 m/s: 2.90 % of the pixels over 2.2 times the water on main at #163 (Monahan and O'Muircheartaigh: 1.86 %), 0.34 % now, as fainter specks; the mean light of the sea there is the same within 3 %."
   },
   {
    "name": "sea-whitecaps-repeat-0.3km-down",
@@ -3324,9 +3324,9 @@
      "max": 0.14
     }
    ],
-   "bad": "ab0066a",
+   "bad": "#169",
    "fixed": null,
-   "note": "Straight down, a pixel 0.5 m: the tile is 461 px along the rows. The foam's correlation with itself one tile on: 0.28 with the breakers' slope from the map alone (ab0066a, the first state of the pull request), 0.05 with a noise of another tile in it; -0.03 on main ea13a3e, whose breakers were drawn by lot."
+   "note": "Straight down, a pixel 0.5 m: the tile is 461 px along the rows. The foam's correlation with itself one tile on: 0.28 with the breakers' slope from the map alone (#169, the first state of the pull request), 0.05 with a noise of another tile in it; -0.03 on main at #163, whose breakers were drawn by lot."
   },
   {
    "name": "sea-whitecaps-repeat-8ms-0.3km-down",
@@ -3346,9 +3346,9 @@
      "max": 0.14
     }
    ],
-   "bad": "ab0066a",
+   "bad": "#169",
    "fixed": null,
-   "note": "The tile is 204 px: 0.22 at ab0066a, 0.06 now."
+   "note": "The tile is 204 px: 0.22 at #169, 0.06 now."
   },
   {
    "name": "dusk-ground-sky-lilac-away-0.3km",
@@ -3381,9 +3381,9 @@
      "min": 1.25
     }
    ],
-   "bad": "ea13a3e",
+   "bad": "#163",
    "fixed": null,
-   "note": "Linear light (the page's power 2.2). 0.783 and 1.132 on main ea13a3e; 0.928 and 1.347 with the open sky's rule; 0.942 and 1.368 with the picture read. Sixteen photographs from the ground with the sun 1.2 to 4.5 degrees down: the sky's upper quarter 1.00 (0.78 to 1.28), the band 1.23. The air's own light there (the page's and the Monte Carlo reference's): 0.98 and 1.30."
+   "note": "Linear light (the page's power 2.2). 0.783 and 1.132 on main at #163; 0.928 and 1.347 with the open sky's rule; 0.942 and 1.368 with the picture read. Sixteen photographs from the ground with the sun 1.2 to 4.5 degrees down: the sky's upper quarter 1.00 (0.78 to 1.28), the band 1.23. The air's own light there (the page's and the Monte Carlo reference's): 0.98 and 1.30."
   },
   {
    "name": "dusk-ground-clouds-lilac-away-0.3km",
@@ -3404,9 +3404,9 @@
      "min": 0.72
     }
    ],
-   "bad": "ea13a3e",
+   "bad": "#163",
    "fixed": null,
-   "note": "Linear light (the page's power 2.2). 0.672 on main ea13a3e; 0.762 with the open sky's rule; 0.815 with the picture read. Photographs with the sun 3.9 and 4.5 degrees down: 1.00 and 0.99."
+   "note": "Linear light (the page's power 2.2). 0.672 on main at #163; 0.762 with the open sky's rule; 0.815 with the picture read. Photographs with the sun 3.9 and 4.5 degrees down: 1.00 and 0.99."
   },
   {
    "name": "dusk-cruise-sky-not-violet-away-11km-3deg",
@@ -3427,9 +3427,9 @@
      "min": 0.73
     }
    ],
-   "bad": "ea13a3e",
+   "bad": "#163",
    "fixed": null,
-   "note": "Linear light (the page's power 2.2). 0.596 on main ea13a3e; 0.870 now. Three photographs: the sky 0.58 to 1.09 (b/g 0.92 to 1.61), the band 1.03 to 1.38 (0.86 to 1.08)."
+   "note": "Linear light (the page's power 2.2). 0.596 on main at #163; 0.870 now. Three photographs: the sky 0.58 to 1.09 (b/g 0.92 to 1.61), the band 1.03 to 1.38 (0.86 to 1.08)."
   },
   {
    "name": "dusk-cruise-sky-not-violet-away-11km-4deg",
@@ -3462,9 +3462,9 @@
      "max": 1.85
     }
    ],
-   "bad": "ea13a3e",
+   "bad": "#163",
    "fixed": null,
-   "note": "Linear light (the page's power 2.2). 0.622 and 2.001 on main ea13a3e; 0.947 and 1.700 now."
+   "note": "Linear light (the page's power 2.2). 0.622 and 2.001 on main at #163; 0.947 and 1.700 now."
   },
   {
    "name": "turn-balance-gradual-0.3km-dusk",
@@ -3505,7 +3505,7 @@
    ],
    "bad": null,
    "fixed": null,
-   "note": "Thirteen stills 15 degrees apart. 0.027 and 0.019 on main ea13a3e (the lights' estimate alone); 0.056 and 0.042 with the picture read."
+   "note": "Thirteen stills 15 degrees apart. 0.027 and 0.019 on main at #163 (the lights' estimate alone); 0.056 and 0.042 with the picture read."
   },
   {
    "name": "dusk-cruise-sky-kept-11km-4deg",
@@ -3528,7 +3528,7 @@
     }
    ],
    "bad": null,
-   "reference": "d8feccb: 118.4; with the hold 118.4 (the same picture): from 11 km the sun lights the eye until it is 3.4 degrees down, and the sky is under civil twilight's range (DUSK_HOLD) before the eye's adaptation lets go."
+   "reference": "#161: 118.4; with the hold 118.4 (the same picture): from 11 km the sun lights the eye until it is 3.4 degrees down, and the sky is under civil twilight's range (DUSK_HOLD) before the eye's adaptation lets go."
   },
   {
    "name": "dusk-towards-not-lifted-0.3km-2deg",
@@ -3550,7 +3550,7 @@
     }
    ],
    "bad": null,
-   "reference": "d8feccb: 89.2; d21cf4e: 93.2; with the hold 89.2."
+   "reference": "#161: 89.2; #165: 93.2; with the hold 89.2."
   },
   {
    "name": "dusk-falls-into-night-away-0.3km-9deg",
@@ -3572,7 +3572,7 @@
     }
    ],
    "bad": null,
-   "reference": "d8feccb: 56.8; with the hold: 57. The hold ends where the sky's level falls under DUSK_HOLD[0] (the sun some 8 degrees down)."
+   "reference": "#161: 56.8; with the hold: 57. The hold ends where the sky's level falls under DUSK_HOLD[0] (the sun some 8 degrees down)."
   },
   {
    "name": "dusk-sky-held-away-0.3km-5deg",
@@ -3594,9 +3594,9 @@
      "max": 135
     }
    ],
-   "bad": "d8feccb",
-   "fixed": "527fe2a",
-   "reference": "d8feccb: 95; d21cf4e (a lift, not a hold): 139; held (SKY_LIGHT, DUSK_HOLD): 115. Photographs of dusk from the ground, away from the sun (issue #56; eight, the sun 1.2 to 4.5 degrees down): the sky high in the frame 194 (100 to 210, seven between 184 and 210), with no fall as the sun goes down."
+   "bad": "#161",
+   "fixed": "#165",
+   "reference": "#161: 95; #165 (a lift, not a hold): 139; held (SKY_LIGHT, DUSK_HOLD): 115. Photographs of dusk from the ground, away from the sun (issue #56; eight, the sun 1.2 to 4.5 degrees down): the sky high in the frame 194 (100 to 210, seven between 184 and 210), with no fall as the sun goes down."
   },
   {
    "name": "sunset-never-brighter-away-0.3km",
@@ -3627,9 +3627,9 @@
      "from": 2
     }
    ],
-   "bad": "d21cf4e",
-   "fixed": "527fe2a",
-   "note": "The sun at 5, 2, 0, -1, -2, -3, -4, -5, -6, -7, -9 and -12 degrees (date 80, latitude 35: the times), a fresh page each. The largest rise of the mean luma from a still to a later one: 28.5 on d21cf4e (103, 102, 106, 114, 124, 131, 123, 98, 66, 52, 38, 15); 1.0 on d8feccb and with the hold (103, 102, 103, 103, 101, 97, then 85, 66, 53, 49 before and 92, 81, 61, 51 held, 38, 15). From 2026-11-30 the rise counts from the still at sunset (the sun at 0 degrees, the third) on: the guarded bug was the picture growing lighter after sunset (28.5 levels); a rise while the sun is still up (5 to 0 degrees) is not it. With the multiple scattering by orders (#182) the frame grew 4.0 levels from 5 to 0 degrees (102.0 to 106.0; main 661690d 2.9, 101.3 to 104.2); from sunset on 0 on both."
+   "bad": "#165",
+   "fixed": "#165",
+   "note": "The sun at 5, 2, 0, -1, -2, -3, -4, -5, -6, -7, -9 and -12 degrees (date 80, latitude 35: the times), a fresh page each. The largest rise of the mean luma from a still to a later one: 28.5 at #165 (103, 102, 106, 114, 124, 131, 123, 98, 66, 52, 38, 15); 1.0 at #161 and with the hold (103, 102, 103, 103, 101, 97, then 85, 66, 53, 49 before and 92, 81, 61, 51 held, 38, 15). From 2026-11-30 the rise counts from the still at sunset (the sun at 0 degrees, the third) on: the guarded bug was the picture growing lighter after sunset (28.5 levels); a rise while the sun is still up (5 to 0 degrees) is not it. With the multiple scattering by orders (#182) the frame grew 4.0 levels from 5 to 0 degrees (102.0 to 106.0; main at #180 2.9, 101.3 to 104.2); from sunset on 0 on both."
   },
   {
    "name": "sea-light-airs-flat-0.3km",
@@ -3665,9 +3665,9 @@
      "max": 0.03
     }
    ],
-   "bad": "a85f2b6",
+   "bad": "#169",
    "fixed": null,
-   "note": "45 degrees down, away from a sun 45 degrees up, 2 m/s: texture (detail of 3 to 17 px) 0.0029 on main a85f2b6, 0.0092 with the old sea (the lengths of the waves follow a wind that never falls under some 4 m/s) and the wave map read at 0.62 of the footprint."
+   "note": "45 degrees down, away from a sun 45 degrees up, 2 m/s: texture (detail of 3 to 17 px) 0.0029 on main at #169, 0.0092 with the old sea (the lengths of the waves follow a wind that never falls under some 4 m/s) and the wave map read at 0.62 of the footprint."
   },
   {
    "name": "sea-light-airs-flat-0.3km-20deg",
@@ -3687,9 +3687,9 @@
      "max": 7
     }
    ],
-   "bad": "a85f2b6",
+   "bad": "#169",
    "fixed": null,
-   "note": "grain 0.94 on main a85f2b6, 2.45 now."
+   "note": "grain 0.94 on main at #169, 2.45 now."
   },
   {
    "name": "sea-relief-6ms-0.3km-20deg",
@@ -3722,9 +3722,9 @@
      "max": 0.021
     }
    ],
-   "bad": "a85f2b6",
+   "bad": "#169",
    "fixed": null,
-   "note": "20 degrees down, away from a sun 45 degrees up, 6 m/s: grain 4.29 on main a85f2b6, 5.56 now (the contrast per octave at sigma 0.5 to 1, 1 to 2 and 2 to 4 px: 4.2, 3.0, 1.8 % before, 5.5, 3.3, 1.9 now; a photograph some 20 degrees down under a low sun, at the same scale: 13.1, 8.1, 4.1). The guard: detail of 9 to 49 px in the far sea 0.0171 on main, 0.0174 now, and 0.0223 with a lift of the mirrored direction taken from the slopes' variance at the place (round 2, not taken), which showed the patches of rougher and smoother water as soft light blotches."
+   "note": "20 degrees down, away from a sun 45 degrees up, 6 m/s: grain 4.29 on main at #169, 5.56 now (the contrast per octave at sigma 0.5 to 1, 1 to 2 and 2 to 4 px: 4.2, 3.0, 1.8 % before, 5.5, 3.3, 1.9 now; a photograph some 20 degrees down under a low sun, at the same scale: 13.1, 8.1, 4.1). The guard: detail of 9 to 49 px in the far sea 0.0171 on main, 0.0174 now, and 0.0223 with a lift of the mirrored direction taken from the slopes' variance at the place (round 2, not taken), which showed the patches of rougher and smoother water as soft light blotches."
   },
   {
    "name": "sea-relief-6ms-0.3km-45deg",
@@ -3747,9 +3747,9 @@
      "max": 0.03
     }
    ],
-   "bad": "a85f2b6",
+   "bad": "#169",
    "fixed": null,
-   "note": "texture (detail of 9 to 49 px, cleared of specks over 9 px) 0.0086 on main a85f2b6, 0.0102 now (the water alone 1.6, 1.3, 1.2 %): a narrow margin, as the change is small there. A photograph's 3 to 5 % is not reached: the mirrored sky is a seventh of the light there, behind the air (46 %) and the water's own light."
+   "note": "texture (detail of 9 to 49 px, cleared of specks over 9 px) 0.0086 on main at #169, 0.0102 now (the water alone 1.6, 1.3, 1.2 %): a narrow margin, as the change is small there. A photograph's 3 to 5 % is not reached: the mirrored sky is a seventh of the light there, behind the air (46 %) and the water's own light."
   },
   {
    "name": "sea-smooth-aside-11km",
@@ -3793,7 +3793,7 @@
    ],
    "bad": null,
    "fixed": null,
-   "note": "Outside the glitter, 15 degrees down from 11 km, 6 m/s: grain 0.38 and texture 0.0023 on main b4f4430 and now (the air in front is nine tenths of the light there), the median luma 118.8 on main and 119.6 now."
+   "note": "Outside the glitter, 15 degrees down from 11 km, 6 m/s: grain 0.38 and texture 0.0023 on main at #168 and now (the air in front is nine tenths of the light there), the median luma 118.8 on main and 119.6 now."
   },
   {
    "name": "sun-through-haze-glitter-0.3km-5deg",
@@ -3828,9 +3828,9 @@
      "max": 236
     }
    ],
-   "bad": "05b6277",
+   "bad": "#172",
    "fixed": null,
-   "note": "Haze 4, towards the sun (its yaw 86.5 at that time). 209 and 242 on main 05b6277; 154 and 228 with the table summed along the ray's pieces. The page's linear light over the reference's on the rays 1 to 3 degrees up towards the sun: 2.7 to 4.0 before, 0.89 to 0.92 after."
+   "note": "Haze 4, towards the sun (its yaw 86.5 at that time). 209 and 242 on main at #172; 154 and 228 with the table summed along the ray's pieces. The page's linear light over the reference's on the rays 1 to 3 degrees up towards the sun: 2.7 to 4.0 before, 0.89 to 0.92 after."
   },
   {
    "name": "low-sky-against-high-0.3km-5deg",
@@ -3859,9 +3859,9 @@
      "max": 1.205
     }
    ],
-   "bad": "05b6277",
+   "bad": "#172",
    "fixed": null,
-   "note": "A ratio within one still, so the exposure does not count. 1.233 on main 05b6277; 1.178 after (the low rays 0.93 to 0.97 of the reference, the sky higher up 0.98 to 1.00)."
+   "note": "A ratio within one still, so the exposure does not count. 1.233 on main at #172; 1.178 after (the low rays 0.93 to 0.97 of the reference, the sky higher up 0.98 to 1.00)."
   },
   {
    "name": "sunlit-clouds-low-sun-0.3km-5deg",
@@ -3897,9 +3897,9 @@
      "max": 0.9
     }
    ],
-   "bad": "05b6277",
+   "bad": "#172",
    "fixed": null,
-   "note": "At a fixed exposure (0.85, about the meter's there), so that the level is the light's. 184 and 0.791 on main 05b6277; 175 and 0.832 after: the white balance reads a less yellow picture."
+   "note": "At a fixed exposure (0.85, about the meter's there), so that the level is the light's. 184 and 0.791 on main at #172; 175 and 0.832 after: the white balance reads a less yellow picture."
   },
   {
    "name": "orbit-limb-through-100km",
@@ -3939,7 +3939,7 @@
     }
    ],
    "bad": "none seen",
-   "note": "The default day from 95 to 105 km, a km a still, looking 8 degrees down (the horizon near the middle). The largest step of the exposure between neighbouring stills, and the largest rise of the limb's band (above the horizon at the middle) from a still to a later one: the band thins as the eye rises. 0.022 and 0 at 4bc7f01 (the same on main with the range raised: there the eye was marched from as well, and the picture held)."
+   "note": "The default day from 95 to 105 km, a km a still, looking 8 degrees down (the horizon near the middle). The largest step of the exposure between neighbouring stills, and the largest rise of the limb's band (above the horizon at the middle) from a still to a later one: the band thins as the eye rises. 0.022 and 0 at #186 (the same on main with the range raised: there the eye was marched from as well, and the picture held)."
   },
   {
    "name": "orbit-no-kink-100km",
@@ -3959,7 +3959,7 @@
     }
    ],
    "bad": "none seen",
-   "note": "A band round the horizon at the middle: the largest step between neighbouring columns. 1.24 at 4bc7f01 and on main with the range raised: no kink seen on either."
+   "note": "A band round the horizon at the middle: the largest step between neighbouring columns. 1.24 at #186 and on main with the range raised: no kink seen on either."
   },
   {
    "name": "orbit-earth-not-white-100km",
@@ -3991,7 +3991,7 @@
     }
    ],
    "bad": "none seen",
-   "note": "The lower part of the view, the Earth by day: its median and its 95th percentile. 100 and 196 at 4bc7f01 (and on main with the range raised to 400 km in a copy)."
+   "note": "The lower part of the view, the Earth by day: its median and its 95th percentile. 100 and 196 at #186 (and on main with the range raised to 400 km in a copy)."
   },
   {
    "name": "orbit-earth-not-white-400km",
@@ -4023,7 +4023,7 @@
     }
    ],
    "bad": "none seen",
-   "note": "As at 100 km. 111 and 213 at 4bc7f01 (108 and 215 on main with the range raised)."
+   "note": "As at 100 km. 111 and 213 at #186 (108 and 215 on main with the range raised)."
   },
   {
    "name": "orbit-black-sky-400km",
@@ -4044,7 +4044,7 @@
     }
    ],
    "bad": "none seen",
-   "note": "The top third of a view 5 degrees down (the horizon 20 degrees below the eye's level). 1 at 4bc7f01."
+   "note": "The top third of a view 5 degrees down (the horizon 20 degrees below the eye's level). 1 at #186."
   },
   {
    "name": "orbit-limb-air-no-streaks-400km",
@@ -4064,9 +4064,9 @@
      "min": 125
     }
    ],
-   "bad": "b74febb",
-   "fixed": "09870bf",
-   "note": "Dusk (the sun 5 degrees up), 30 degrees down: the Earth just under the limb, across the middle of the view. Its 10th percentile: 104 on main at b74febb with only the range raised to 400 km (the streaks), 142 at 09870bf, where each ray's march and table start where it enters the air (tAir)."
+   "bad": "#185",
+   "fixed": "#186",
+   "note": "Dusk (the sun 5 degrees up), 30 degrees down: the Earth just under the limb, across the middle of the view. Its 10th percentile: 104 on main at #185 with only the range raised to 400 km (the streaks), 142 at #186, where each ray's march and table start where it enters the air (tAir)."
   },
   {
    "name": "orbit-sunward-limb-lit-400km",
@@ -4097,9 +4097,9 @@
      "max": 60
     }
    ],
-   "bad": "09870bf",
+   "bad": "#186",
    "fixed": null,
-   "note": "Looking at the limb towards the sun, 18 degrees down, on the equator at the equinox. The band of the limb at the left (its median) and the sky over the limb's middle (its median). 8 and 152 at 09870bf; 87 and 6 once the light's height is counted from the eye's horizon (horizonDip)."
+   "note": "Looking at the limb towards the sun, 18 degrees down, on the equator at the equinox. The band of the limb at the left (its median) and the sky over the limb's middle (its median). 8 and 152 at #186; 87 and 6 once the light's height is counted from the eye's horizon (horizonDip)."
   },
   {
    "name": "orbit-airglow-line-400km",
@@ -4130,9 +4130,9 @@
      "min": 60
     }
    ],
-   "bad": "707f9a2",
-   "fixed": "6671cbc",
-   "note": "A moonless night 21 degrees down (the limb near the middle). The median of the sky over the limb's middle, and the 99th percentile of a band round the limb's middle (the line): 9.9 and 9.9 on main at 707f9a2 (a grey glow, no line), 1 and 148 with the airglow drawn as its layer (airglowDepth)."
+   "bad": "#182",
+   "fixed": "#190",
+   "note": "A moonless night 21 degrees down (the limb near the middle). The median of the sky over the limb's middle, and the 99th percentile of a band round the limb's middle (the line): 9.9 and 9.9 on main at #182 (a grey glow, no line), 1 and 148 with the airglow drawn as its layer (airglowDepth)."
   },
   {
    "name": "orbit-middle-clouds-to-limb-400km",
@@ -4151,9 +4151,9 @@
      "min": 0.15
     }
    ],
-   "bad": "707f9a2",
-   "fixed": "6671cbc",
-   "note": "Altocumulus over cumulus 45 degrees down, the same region. Its cloud cover: 0.002 on main at 707f9a2, 0.353 once the march reaches the limb (marchReach)."
+   "bad": "#182",
+   "fixed": "#190",
+   "note": "Altocumulus over cumulus 45 degrees down, the same region. Its cloud cover: 0.002 on main at #182, 0.353 once the march reaches the limb (marchReach)."
   },
   {
    "name": "orbit-clouds-to-limb-400km",
@@ -4172,9 +4172,9 @@
      "min": 0.4
     }
    ],
-   "bad": "707f9a2",
-   "fixed": "6671cbc",
-   "note": "A deck (cloud 0.9) 45 degrees down: the Earth between the disc's old edge and the limb, across the middle of the view. Its cloud cover (cloud mask: 120 levels or more, saturation 0.22 or less): 0.038 on main at 707f9a2 (the plain sea beyond the disc), 0.767 once the march reaches the limb (marchReach)."
+   "bad": "#182",
+   "fixed": "#190",
+   "note": "A deck (cloud 0.9) 45 degrees down: the Earth between the disc's old edge and the limb, across the middle of the view. Its cloud cover (cloud mask: 120 levels or more, saturation 0.22 or less): 0.038 on main at #182 (the plain sea beyond the disc), 0.767 once the march reaches the limb (marchReach)."
   },
   {
    "name": "orbit-weather-no-grid-400km",
@@ -4193,9 +4193,9 @@
      "max": 0.25
     }
    ],
-   "bad": "69af871",
-   "fixed": "5c99fc3",
-   "note": "A deck (cloud 0.9) straight down from 400 km: a tile is some 384 px. The largest correlation of the picture with itself one tile on: 0.61 at 5472698, 0.40 with the weather at large (bigCloud, 69af871; the grid could still be found in the decks), 0.08 with the map turned and shifted from cell to cell (mapCells), 0.07 with the cell under the start turned too, by the programs with CELLS. Weather that does not repeat gives some 0.2."
+   "bad": "#194",
+   "fixed": "#194",
+   "note": "A deck (cloud 0.9) straight down from 400 km: a tile is some 384 px. The largest correlation of the picture with itself one tile on: 0.61 at 5472698, 0.40 with the weather at large (bigCloud, #194; the grid could still be found in the decks), 0.08 with the map turned and shifted from cell to cell (mapCells), 0.07 with the cell under the start turned too, by the programs with CELLS. Weather that does not repeat gives some 0.2."
   },
   {
    "name": "orbit-weather-no-grid-half-400km",
@@ -4214,9 +4214,9 @@
      "max": 0.3
     }
    ],
-   "bad": "69af871",
-   "fixed": "5c99fc3",
-   "note": "Half cover (cloud 0.5) straight down from 400 km. The largest correlation of the picture with itself one tile on: 0.40 at 69af871, 0.20 with the map turned and shifted from cell to cell (mapCells), 0.21 with the cell under the start turned too. Five loads of the view at cc2be8f: 0.221 each (spread 0); the limit at 0.3, half way to the bad commit's 0.40."
+   "bad": "#194",
+   "fixed": "#194",
+   "note": "Half cover (cloud 0.5) straight down from 400 km. The largest correlation of the picture with itself one tile on: 0.40 at #194, 0.20 with the map turned and shifted from cell to cell (mapCells), 0.21 with the cell under the start turned too. Five loads of the view at #194: 0.221 each (spread 0); the limit at 0.3, half way to the bad commit's 0.40."
   },
   {
    "name": "orbit-weather-at-large-400km",
@@ -4246,7 +4246,7 @@
     }
    ],
    "bad": "5472698",
-   "fixed": "5c99fc3",
+   "fixed": "#194",
    "note": "A deck (cloud 0.9) 45 degrees down, 3000 km from the start (the weather at large is whole within 1250 km of it, at every height): on the left a deck, on the right a clear region. Their cloud covers: 0.78 and 0.01 with the weather at large by place and the map turned by cell; at 5472698 the cover is the same everywhere (0.69 and 0.67 at the start). (At the start, as before step 5, the right was a clear region only from orbit.) (The left region's cover passes at the bad commit too, 0.69: the right one tells.)"
   },
   {
@@ -4266,9 +4266,9 @@
      "max": 65
     }
    ],
-   "bad": "50fc1e1",
-   "fixed": "cc2be8f",
-   "note": "A deck straight down from 70 km over a border of the cells (157 km from the start, half way through the hand-over to the turned map). The longest straight run of strong edges: 90 px at 50fc1e1, 44 px with the blend kept; at 100 and 200 km 54 and 53 against 39 and 40; natural decks from orbit 30 to 55."
+   "bad": "#194",
+   "fixed": "#194",
+   "note": "A deck straight down from 70 km over a border of the cells (157 km from the start, half way through the hand-over to the turned map). The longest straight run of strong edges: 90 px at #194, 44 px with the blend kept; at 100 and 200 km 54 and 53 against 39 and 40; natural decks from orbit 30 to 55."
   },
   {
    "name": "cirrus-cleared-glow-11km",
@@ -4288,9 +4288,9 @@
      "max": 110
     }
    ],
-   "bad": "50fc1e1",
-   "fixed": "cc2be8f",
-   "note": "The sky just beside the sun (24 degrees up), 3000 km from the start, cirrus 1, where the weather at large leaves none: 158.8 at 50fc1e1, 93.2 fixed, as with cirrus 0 (93.2)."
+   "bad": "#194",
+   "fixed": "#194",
+   "note": "The sky just beside the sun (24 degrees up), 3000 km from the start, cirrus 1, where the weather at large leaves none: 158.8 at #194, 93.2 fixed, as with cirrus 0 (93.2)."
   },
   {
    "name": "orbit-clear-sea-cloud-0.4-400km",
@@ -4319,9 +4319,9 @@
      "max": 1.015
     }
    ],
-   "bad": "50fc1e1",
-   "fixed": "cc2be8f",
-   "note": "The clear sea at cloud 0.9 over the same at 0.4, at a fixed exposure: 0.963 at 50fc1e1 (the sea got some 0.35 of its sky's light; the air's veil over it is the most of what is seen), 1.001 fixed."
+   "bad": "#194",
+   "fixed": "#194",
+   "note": "The clear sea at cloud 0.9 over the same at 0.4, at a fixed exposure: 0.963 at #194 (the sea got some 0.35 of its sky's light; the air's veil over it is the most of what is seen), 1.001 fixed."
   },
   {
    "name": "twilight-low-sky-away-0.3km",
@@ -4368,9 +4368,9 @@
      "min": 0.676
     }
    ],
-   "bad": "661690d",
+   "bad": "#180",
    "fixed": null,
-   "note": "The band 1 to 3 degrees over the horizon over the sky 21 to 29 degrees up, in the same still. 661690d: luma 0.985, b/g 0.663; the table of multiple scattering by orders: 1.034 and 0.688 (the reference's light there over main's GPU: blue 0.86 to 0.88 low, 0.94 to 1.03 above; now 1.00 to 1.02 and 1.03 to 1.07)."
+   "note": "The band 1 to 3 degrees over the horizon over the sky 21 to 29 degrees up, in the same still. #180: luma 0.985, b/g 0.663; the table of multiple scattering by orders: 1.034 and 0.688 (the reference's light there over main's GPU: blue 0.86 to 0.88 low, 0.94 to 1.03 above; now 1.00 to 1.02 and 1.03 to 1.07)."
   },
   {
    "name": "haze4-low-sky-side-0.3km",
@@ -4398,9 +4398,9 @@
      "min": 1.15
     }
    ],
-   "bad": "661690d",
+   "bad": "#180",
    "fixed": null,
-   "note": "The band 1 to 3 degrees over the horizon over the sky 21 to 29 degrees up, in the same still. 661690d: 1.112; the table of multiple scattering by orders: 1.191 (the page's light 1 to 8 degrees up to the side over the reference's, in a float64 copy of addLight: 0.79 to 0.91 on main, 0.96 to 1.02 now). Its colour against the sky above barely moves (linear b/g over the sky's 0.709 and 0.706): the entry holds the level only."
+   "note": "The band 1 to 3 degrees over the horizon over the sky 21 to 29 degrees up, in the same still. #180: 1.112; the table of multiple scattering by orders: 1.191 (the page's light 1 to 8 degrees up to the side over the reference's, in a float64 copy of addLight: 0.79 to 0.91 on main, 0.96 to 1.02 now). Its colour against the sky above barely moves (linear b/g over the sky's 0.709 and 0.706): the entry holds the level only."
   },
   {
    "name": "deck-fine-light-6.4km",
@@ -4419,9 +4419,9 @@
      "min": 1.5
     }
    ],
-   "bad": "408ae3e",
-   "fixed": "2c8f6e3",
-   "note": "#80. The deck's finest light, pixel to pixel: grain 1.24 on main 408ae3e (half-size light map), 1.79 with the four light maps read pixel by pixel (2c8f6e3); 2.48 on fd75a1d, before the smoother values came from the box (grain). Limit about halfway between main and the fix."
+   "bad": "#187",
+   "fixed": "#188",
+   "note": "#80. The deck's finest light, pixel to pixel: grain 1.24 on main at #187 (half-size light map), 1.79 with the four light maps read pixel by pixel (#188); 2.48 at #188, before the smoother values came from the box (grain). Limit about halfway between main and the fix."
   },
   {
    "name": "tower-shade-no-grain-3km",
@@ -4440,9 +4440,9 @@
      "max": 2.2
     }
    ],
-   "bad": "fd75a1d",
-   "fixed": "2c8f6e3",
-   "note": "#80 (found in review, not by the owner). The region is all shade. grain 2.36 on fd75a1d, 2.05 on 2c8f6e3 (the box of the four layers' nearest texels), 2.01 on main 408ae3e. Limit about halfway between the fix and the grain."
+   "bad": "#188",
+   "fixed": "#188",
+   "note": "#80 (found in review, not by the owner). The region is all shade. grain 2.36 at #188, 2.05 at #188 (the box of the four layers' nearest texels), 2.01 on main at #187. Limit about halfway between the fix and the grain."
   },
   {
    "name": "orbit-deck-white-400km",
@@ -4463,7 +4463,7 @@
     }
    ],
    "bad": "5472698",
-   "fixed": "bf765cd",
+   "fixed": "#196",
    "note": "A deck (cloud 0.9) 45 degrees down from 400 km, the middle of the picture. Its median luma: 154 at 5472698 (steps of a share of the distance, 2.5 km there, crossing the deck in one or two), 195 with steps of at most 0.4 km of height (upStep)."
   },
   {
@@ -4485,7 +4485,7 @@
     }
    ],
    "bad": "5472698",
-   "fixed": "e4e73c9",
+   "fixed": "#196",
    "note": "The limb at night from 400 km over a deck (cloud 0.9), the top of its curve. The dip of a thin dark line under the airglow's: 0.357 at 5472698, 0.005 with glowNear added after the rays' branches."
   },
   {
@@ -4507,7 +4507,7 @@
     }
    ],
    "bad": "5472698",
-   "fixed": "4d17ab0",
+   "fixed": "#196",
    "note": "The glint 30 degrees down with the sun 30 degrees up. The darkest 2 % of its middle: 123 at 5472698 (the blocks), 160 once the sea reads the shadow over a texel from orbit; 160.1 in each of five fresh loads and in another Chrome run (spread 0), so the limit keeps 8 levels of room."
   },
   {
@@ -4540,7 +4540,7 @@
     }
    ],
    "bad": "5472698",
-   "fixed": "95d33df",
+   "fixed": "#196",
    "note": "The clear sea straight down from 400 km, the sun 32 degrees up, away from it. Red and blue over green of the middle, in linear light: 0.21 and 3.47 at 5472698, 0.27 and 3.07 with the march denser near the ground (airRun). In the page's linear light (no camera) the air now matches the reference (tools/ref) within 4 %; photographs from the station show the sea at 0.55 to 0.75 and 1.16 to 1.61: the rest is the camera's colour."
   }
  ]

@@ -55,7 +55,7 @@ export function brightColour(img, { region: box, p = 95, of = 'sat' } = {}) {
 // The colour of the whole region in the page's linear light: each level undone with the power 2.2 that the page
 // encodes with (not the sRGB curve, whose straight foot near black makes a dim colour far less saturated), the
 // mean of each channel over the region, then their ratio by opt.of: b/g (bg, default) or r/g (rg). The twilit
-// Earth seen from 40 km: 2.97 on main at cda9faa (navy), where photographs from orbit give 1.2 to 2.
+// Earth seen from 40 km: 2.97 on main at #142 (navy), where photographs from orbit give 1.2 to 2.
 export function meanColour(img, { region: box, of = 'bg' } = {}) {
   const R = region(img, box), lin = (v) => (v / 255) ** 2.2;
   let r = 0, g = 0, b = 0;
@@ -693,7 +693,7 @@ export function patchStops(img, { region: box, nx = 24, ny = 14, top = 250, flat
 // fringe: foam beside the white of the whitecaps, not white itself: the pixels within k px (default 10) of a
 // white one (luma at least `white`, default 235) that are brighter than their surroundings (their luma over its
 // mean over 33 x 33 px by more than t, default 25) without being white, per white pixel. Whitecaps drawn as flat
-// white blobs on dark water have few (0.45 at 15 m/s from 0.3 km on main at e18ddb1); with trails of foam
+// white blobs on dark water have few (0.45 at 15 m/s from 0.3 km on main at #141); with trails of foam
 // torn into streaks behind them, more (0.65).
 export function fringe(img, { region: box, k = 10, t = 25, white = 235 } = {}) {
   const R = region(img, box), { w, h, l } = R, m = boxMean(l, w, h, 16);
@@ -797,7 +797,7 @@ export function foamLight(img, { region: box, k = 1.6 } = {}) {
 // foamRepeat: foam that stands again one tile on: the correlation of the foam (the pixels over opt.k times the
 // water, default 4) with itself moved opt.shift px along the rows. A sea whose breakers are drawn from a map that
 // repeats, seen straight down with the rows along the map: 0.27 at a shift of one tile (the first state of the
-// breakers on the crests, ab0066a); foam that does not repeat: within some 0.05 of 0.
+// breakers on the crests, #169); foam that does not repeat: within some 0.05 of 0.
 export function foamRepeat(img, { region: box, k = 4, shift } = {}) {
   const { w, h, ratio } = foamRatio(img, box);
   if (!(shift > 0 && shift < w)) return 0;

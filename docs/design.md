@@ -2728,7 +2728,7 @@ their shade from it (see [Middle clouds](#middle-clouds)).
   3.3, 2.3 steeply down; 13.1, 8.1, 4.1 some 20 degrees down under a low
   sun).
   - The page by its parts (copies that draw one part alone; main at
-    a85f2b6, 0.3 km, 45 degrees down, 6 m/s, away from the sun): of the
+    #169, 0.3 km, 45 degrees down, 6 m/s, away from the sun): of the
     luminance at the eye, the air in front is 46 %, the water's own
     light 41 %, the mirrored sky 14 % (20 degrees down: 46, 18, 36 %;
     from 1 km: 75, 16, 9 %; from 4 km: 89, 6, 5 %). The mirror alone had
@@ -2875,7 +2875,7 @@ their shade from it (see [Middle clouds](#middle-clouds)).
     everywhere, pointing one way, 11 to 20 m across where photographs
     have pieces of about 3 m and specks; from 1 to 4 km equal dots.
   - Measured (2026-11-29; `look`'s foam measures, views away from the
-    sun, main at ea13a3e in brackets). Straight down from 0.3 km at
+    sun, main at #163 in brackets). Straight down from 0.3 km at
     12 m/s, 0.5 m to a pixel: half of the foam lies in pieces larger than
     126 px, 6 m across (1026 px, 18 m; a photograph from an aircraft,
     its scale estimated within a factor of 2: 3 m); the pieces are 1.7
