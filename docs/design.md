@@ -2368,9 +2368,12 @@ each cloud, not on its surface; no normal of the field enters it.
   matt surface facing up (64 directions by the cosine, `skyAt`), over `2
   uSunI cloudSky`. `fs` draws it (with `SKY_LIGHT`, `skyLightTexel`) before a
   frame whose sun or haze has changed. (In the scene's program, its 64
-  directions of `skyAt` took 5.7 s of Microsoft's compiler.) The light through a deck seen from
-  under it keeps its unit of `2 cloudSky` (it was set against
-  photographs).
+  directions of `skyAt` took 5.7 s of Microsoft's compiler.) The sky's
+  light through a deck seen from under it is in this unit too, as the sky's
+  light marched in the heaps beside it: the two agree within a quarter at
+  every depth and height of the sun. (Until #197 it kept the unit it was
+  set in, `2 cloudSky`, some twice as bright: where a deck's base met the
+  heaps', the two lights drew pale ovals and arcs, most with the sun low.)
 - *Seen from below*, the lower part of a cloud (`basal`, faded out where
   the layer's form is that of heaps) under more than
   2 to 6 of depth (`below`) shows the light that came down through the

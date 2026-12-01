@@ -4624,6 +4624,30 @@
    "note": "The largest flat part over the heap's base that is 10 levels paler than the cloud round it, in the cloud mask, as in base-cut-outs-0.3km: 0.0165 bad, 0.0005 fixed. The region leaves out the sunlit heads left of the base, smooth and pale enough to count.",
    "bad": "#199",
    "fixed": "#200"
+  },
+  {
+   "name": "base-pale-plates-low-sun-0.3km",
+   "q": "alt=0.3&cloud=0.7&date=172&time=18.4&yaw=292&pitch=4&speed=0",
+   "reported": "2026-12-02",
+   "wrong": "with the sun low, broad pale bluish plates with clean curved outlines in the dark base of the layer over the eye, like paper laid on it: where the deck's light from below takes over, its sky part kept the unit it was set in, some twice the sky's light marched in the heaps beside it",
+   "measures": [
+    {
+     "measure": "flatPlate",
+     "region": [
+      0.0,
+      0.0,
+      0.6,
+      0.45
+     ],
+     "over": 10,
+     "cloud": true,
+     "cloudSat": 0.35,
+     "max": 0.01
+    }
+   ],
+   "note": "The largest flat part in the upper left of the base that is 10 levels paler than the cloud round it, in the cloud mask, as in base-cut-outs-0.3km: 0.0385 bad, 0.0020 fixed. The same view as deck-base-line-0.3km.",
+   "bad": "#200",
+   "fixed": "#PR"
   }
  ]
 }
