@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <!-- The Pages workflow replaces "dev" with the commit (and the pull request) it publishes: shown by ?debug=1. -->
-<meta name="build" content="390e31f PR #195">
+<meta name="build" content="71dc296 PR #195">
 <title>Sky — レイリー散乱の空</title>
 <style>
   :root {
@@ -1724,7 +1724,33 @@ precision highp sampler2D;
 // that between them the field is bilinear, and the GPU's filter between this map's texels gives it again.
 uniform sampler2D uWeather;
 uniform float uSize;
+uniform float uLevel;
 out vec4 outColor;
+const float WEATHER_KM = 256.0;
+const float FS_CELL = 5.12;
+uint ihash(uint x) {
+  x ^= x >> 16u;
+  x *= 0x7feb352du;
+  x ^= x >> 15u;
+  x *= 0x846ca68bu;
+  x ^= x >> 16u;
+  return x;
+}
+// Groups of few heaps: a smooth field fixed on the map, value noise of 32 km and of 12.8 km cells (0 to 1), whose highest
+// parts are the groups (over a mark, which falls as the slider rises: see cloudShape). Its phase puts the place where the
+// page opens inside a group.
+float fewNoise(vec2 x, float C, uint salt) {
+  float n = WEATHER_KM / C;
+  vec2 u = x / C, i = floor(u), f = u - i, a = i - n * floor(i / n), b = a + 1.0 - n * floor((a + 1.0) / n);
+  uvec4 h = uvec4(ihash(uint(a.x) + 1024u * uint(a.y) + salt), ihash(uint(b.x) + 1024u * uint(a.y) + salt),
+                  ihash(uint(a.x) + 1024u * uint(b.y) + salt), ihash(uint(b.x) + 1024u * uint(b.y) + salt));
+  vec4 v = vec4(h & 65535u) / 65535.0;
+  f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(v.x, v.y, f.x), mix(v.z, v.w, f.x), f.y);
+}
+float fewGroup(vec2 x) {
+  return 0.65 * fewNoise(x, 32.0, 0x167ea067u) + 0.35 * fewNoise(x, 12.8, 0x615d1bb3u);
+}
 
 // The weather map at uv on its level l, between its four texels by weights in full precision.
 vec4 weatherAt(vec2 uv, int l) {
@@ -1736,6 +1762,11 @@ vec4 weatherAt(vec2 uv, int l) {
 }
 
 void main() {
+  if (uLevel > 0.5) {
+    vec2 i = floor(gl_FragCoord.xy);
+    outColor = vec4(fewGroup((i + 0.5) * FS_CELL), fewGroup((i + 1.0) * FS_CELL), 0.0, 0.0);
+    return;
+  }
   vec2 uv = floor(gl_FragCoord.xy) / uSize;
   outColor = 0.5 * (weatherAt(uv, 5) + weatherAt(uv, 6));
 }
@@ -2916,32 +2947,23 @@ vec2 headsKm2(vec4 h, vec4 km, inout float gate) {
 // middle of its large cell. There it is present by the cell's hash as p passes it; near a group's rim fewer and
 // smaller. c, r: the site's middle and radius.
 const vec2 FS_CELL = vec2(5.12, 2.56);
+const float FS_N = WEATHER_KM / FS_CELL.x;
 const float FS_GAP = 0.3;          // the clear air a site's lobes keep from its cell's edges, km
-const vec2 FS_LARGE = vec2(1.6, 3.2), FS_MID = vec2(1.2, 2.6), FS_SMALL = vec2(0.5, 1.5); // the diameters of the sites of the two large lattices and of the small one, km
+const vec2 FS_LARGE = vec2(1.8, 4.0), FS_MID = vec2(1.0, 2.4), FS_SMALL = vec2(0.6, 1.6); // the diameters of the sites of the two large lattices and of the small one, km
+const vec2 FS_GROW = vec2(0.9, 0.8);  // the sites' sizes against the slider (c): x + y c
+const float FS_BODY = 2.2;         // how far from its large cell's middle a body's lobes reach at most, km
+const vec3 FS_P0 = vec3(0.85, 0.35, 0.85), FS_P1 = vec3(0.8, 1.4, 0.8); // how many large, corner and small sites stand in a group: x0 + x1 c
 const float FS_TALL = 0.7;          // a site's dome is no higher than this of its radius
 const float FS_LOBE = 1.2;          // the dome the discs stand within, of the site's radius and height
-const float FS_LEAN = 0.35;         // how far a small site leans away from the middle of its large cell
+const float FS_LEAN = 0.6;          // how far a small site leans towards the middle of its large cell
 const float FS_WARP = 0.3;          // how far the noise moves a site's outline in and out, of its radius
+const float FS_LONG = 0.6;          // how much longer than wide a body may be
+const float FS_COARSE = 0.5;        // and the coarse noise (Perlin-Worley of the discs' read)
 const float FS_FILL = 0.2;          // how much lower the discs' thresholds are within a site's lobe
 const float FS_RIM = 0.06;
 const float FS_IN = 1.25;           // how many cells hold a site inside a group (1.25: all)
 const vec3 FS_MARK = vec3(0.6645, -0.231, 0.076); // the groups' mark on their field, against the slider (c): x + c (y + c z)          // the group's field over its mark in which sites grow to their full size and number
-// Groups of few heaps: a smooth field fixed on the map, value noise of 32 km and of 12.8 km cells (0 to 1), whose highest
-// parts are the groups (over a mark, which falls as the slider rises: see cloudShape). Its phase puts the place where the
-// page opens inside a group.
-float fewNoise(vec2 x, float C, uint salt) {
-  float n = WEATHER_KM / C;
-  vec2 u = x / C, i = floor(u), f = u - i, a = i - n * floor(i / n), b = a + 1.0 - n * floor((a + 1.0) / n);
-  uvec4 h = uvec4(ihash(uint(a.x) + 1024u * uint(a.y) + salt), ihash(uint(b.x) + 1024u * uint(a.y) + salt),
-                  ihash(uint(a.x) + 1024u * uint(b.y) + salt), ihash(uint(b.x) + 1024u * uint(b.y) + salt));
-  vec4 v = vec4(h & 65535u) / 65535.0;
-  f = f * f * (3.0 - 2.0 * f);
-  return mix(mix(v.x, v.y, f.x), mix(v.z, v.w, f.x), f.y);
-}
-float fewGroup(vec2 x) {
-  return 0.65 * fewNoise(x, 32.0, 0x167ea067u) + 0.35 * fewNoise(x, 12.8, 0x615d1bb3u);
-}
-vec3 fewSite(vec2 cell, float C, vec2 o, uint salt, float p, float g, vec2 dr, vec2 lean) {
+vec3 fewSite(vec2 cell, float C, vec2 o, uint salt, float p, float g, vec2 dr, vec2 lean, vec2 m, float ro) {
   float n = WEATHER_KM / C;
   vec2 cw = cell - n * floor(cell / n);
   uint h = ihash(uint(cw.x) + 1024u * uint(cw.y) + salt);
@@ -2950,11 +2972,11 @@ vec3 fewSite(vec2 cell, float C, vec2 o, uint salt, float p, float g, vec2 dr, v
   // moves off its cell's middle as far as its lobe leaves room: a large heap stands near the middle, a small one
   // anywhere. g: how far inside a group its large cell is (1: fully); smaller and rarer near the rim, present as p g
   // passes the hash, growing from nothing.)
-  float d = pow(mix(pow(dr.x, -0.7), pow(dr.y, -0.7), r.z), -1.0 / 0.7);
+  float d = pow(mix(pow(dr.x, -0.7), pow(dr.y, -0.7), r.z), -1.0 / 0.7) * (FS_GROW.x + FS_GROW.y * uCloud);
   vec2 j = (2.0 * r.xy - 1.0 + lean) / (1.0 + abs(lean)) * max(0.5 * C - FS_GAP - 0.5 * FS_LOBE * d, 0.0);
   vec2 c = (cell + 0.5) * C + o + j;
   float rad = 0.5 * d * (0.6 + 0.4 * g) * smoothstep(r.w, r.w + 0.25, p * g);
-  rad = min(rad, (0.5 * C - max(abs(j.x), abs(j.y)) - FS_GAP) / FS_LOBE);
+  rad = min(rad, min(0.5 * C - max(abs(j.x), abs(j.y)) - FS_GAP, (ro - length(c - m)) * FS_LOBE / (FS_LOBE + 0.2)) / FS_LOBE);
   return vec3(c, rad);
 }
 // A site's dome, as a disc's (see cloudShape): half an ellipsoid of radius r and height hs, how far inside it the place
@@ -3209,32 +3231,61 @@ float cloudShape(vec3 p, float lod, bool fine, out float y, out vec4 q, out floa
     float few = 1.0 - smoothstep(0.3, 0.5, uCloud), at = smoothstep(0.25, 0.75, c.r);
     float swap = smoothstep(at - 0.15, at + 0.15, 1.3 * (1.0 - few) - 0.15);
     vec3 thr = max(CF_DISC - CF_DISC_AM * a.fair - CF_GATHER * a.gather - vec3(CF_CORE * a.core, 0.0, 0.0) - TW_FOOT.z * towerFoot * vec3(1.0, 1.0, 0.0), CF_DISC_MIN) + CF_LANE * a.lane * (1.0 - towerFoot) * swap;
-    vec3 sb = vec3(0.0, 0.0, -1.0), so = sb, ss = sb;
-    float hb = 1.0, hO = 1.0, hs = 1.0, db = 9.0, dO = 9.0, ds = 9.0;
+    vec3 fk = vec3(-9.0, 0.0, -9.0);
+    float fsLe = 9.0, fsSt = 0.0;
     if (few > UNSEEN(0.0)) {
+      vec3 sb = vec3(1e4, 1e4, -1.0), so = sb, ss = sb;
+      float hb = 1.0, hO = 1.0, hs = 1.0, db = 9.0, dO = 9.0, ds = 9.0;
       // (The groups' mark: the share of the sea in groups rises with the slider, so that the cover follows main's; faster
       // over the change to main's heaps, as the sites shrink.)
       float tg = FS_MARK.x + uCloud * (FS_MARK.y + uCloud * FS_MARK.z) - 0.04 * (1.0 - few);
       // (A cell's sites are in a group or not by the group's field at the middle of its large cell: whole.)
       vec2 cs = floor(xs / FS_CELL.y), cb = floor(0.5 * cs), co = floor((xs - 0.5 * FS_CELL.x) / FS_CELL.x);
       // (Under 0.05 the groups empty as main's clouds go: with the cirrus alone, no heap over the eye.)
-      vec2 gr = smoothstep(vec2(tg), vec2(tg + FS_RIM), vec2(fewGroup((cb + 0.5) * FS_CELL.x), fewGroup((co + 1.0) * FS_CELL.x))) * smoothstep(0.03, 0.05, uCloud);
-      sb = fewSite(cb, FS_CELL.x, vec2(0.0), 0x5bd1e995u, FS_IN - 0.1, gr.x, FS_LARGE, vec2(0.0));
-      so = fewSite(co, FS_CELL.x, vec2(0.5 * FS_CELL.x), 0x9e3779b1u, FS_IN - 0.1, gr.y, FS_MID, vec2(0.0));
-      ss = fewSite(cs, FS_CELL.y, vec2(0.0), 0x27d4eb2fu, FS_IN, gr.x, FS_SMALL, FS_LEAN * (2.0 * (cs - 2.0 * floor(0.5 * cs)) - 1.0));
+      vec3 pin = FS_P0 + FS_P1 * uCloud;
+      vec2 gr = smoothstep(vec2(tg), vec2(tg + FS_RIM), vec2(texelFetch(uFar, ivec2(cb - FS_N * floor(cb / FS_N)), 1).r, texelFetch(uFar, ivec2(co - FS_N * floor(co / FS_N)), 1).g)) * smoothstep(0.03, 0.05, uCloud);
+      if (gr.x > 0.0) {
+        vec2 mb = (cb + 0.5) * FS_CELL.x;
+        sb = fewSite(cb, FS_CELL.x, vec2(0.0), 0x0b21fbacu, pin.x, gr.x, FS_LARGE, vec2(0.0), mb, FS_BODY);
+        ss = fewSite(cs, FS_CELL.y, vec2(0.0), 0xb410d93cu, pin.z, gr.x, FS_SMALL, -FS_LEAN * (2.0 * (cs - 2.0 * floor(0.5 * cs)) - 1.0), mb, FS_BODY);
+      }
+      if (gr.y > 0.0) so = fewSite(co, FS_CELL.x, vec2(0.5 * FS_CELL.x), 0x4efbc8d6u, pin.y, gr.y, FS_MID, vec2(0.0), (co + 1.0) * FS_CELL.x, 0.7071 * FS_CELL.x - FS_BODY - FS_GAP);
+      if (max(gr.x, gr.y) > 0.0) {
       float g = 1.0 - smoothstep(0.4, 1.0, swap);
       sb.z *= g;
       so.z *= g;
       ss.z *= g;
-      db = length(xs - sb.xy) + FS_WARP * sb.z * (c.b - 0.5);
-      dO = length(xs - so.xy) + FS_WARP * so.z * (c.g - 0.5);
-      ds = length(xs - ss.xy) + FS_WARP * ss.z * (c.a - 0.5);
-      hb = min(hmax, FS_TALL * sb.z);
-      hO = min(hmax, FS_TALL * so.z);
-      hs = min(hmax, FS_TALL * ss.z);
+      // (A body and a corner site drawn out along a way of their own, by up to FS_LONG in area-keeping measure: not
+      // round. Way and length by a figure of their place.)
+      vec4 fe = fract(vec4(7.31, 3.17, 5.71, 2.39) * vec4(sb.xy, so.xy));
+      vec2 eb = normalize(fe.xy - 0.5 + 1e-4), eo = normalize(fe.zw - 0.5 + 1e-4), ab = vec2(1.0) + FS_LONG * fract(17.0 * fe.xz);
+      vec2 vb = xs - sb.xy, vo = xs - so.xy;
+      db = length(vec2(dot(vb, eb) / ab.x, (vb.y * eb.x - vb.x * eb.y)) * sqrt(ab.x)) + sb.z * (FS_WARP * (c.b - 0.5) + FS_COARSE * (c.r - 0.5));
+      dO = length(vec2(dot(vo, eo) / ab.y, (vo.y * eo.x - vo.x * eo.y)) * sqrt(ab.y)) + so.z * (FS_WARP * (c.g - 0.5) + FS_COARSE * (c.r - 0.5));
+      ds = length(xs - ss.xy) + ss.z * (FS_WARP * (c.a - 0.5) + FS_COARSE * (c.r - 0.5));
+      // (Some sites flatter, some taller, by a figure of their place.)
+      vec3 tl = FS_TALL * (0.6 + 0.8 * fract(13.7 * vec3(sb.x + 1.7 * sb.y, so.x + 1.7 * so.y, ss.x + 1.7 * ss.y)));
+      hb = min(hmax, tl.x * sb.z);
+      hO = min(hmax, tl.y * so.z);
+      hs = min(hmax, tl.z * ss.z);
       // (Within a site's lobe the discs are more: lobes and turrets of main's on its heap.)
       vec3 lob = vec3(db, dO, ds) / max(FS_LOBE * vec3(sb.z, so.z, ss.z), 1e-3);
       thr -= FS_FILL * (1.0 - smoothstep(0.5, 1.0, min(lob.x, min(lob.y, lob.z))));
+      }
+#ifdef TOPS_MAP
+      // (As far as the noise may move a site's outline: read here at another level, it differs.)
+      vec3 rz = max(vec3(sb.z, so.z, ss.z), 0.0), dd = vec3(db, dO, ds) - 0.5 * (FS_WARP + FS_COARSE) * rz, le = dd - FS_LOBE * rz;
+      fsLe = min(le.x, min(le.y, le.z));
+      vec3 u = max(dd - CF_OUT, 0.0) / max(rz, 1e-3), st = vec3(hb, hO, hs) * sqrt(max(1.0 - u * u, 0.0)) * step(1e-3, rz);
+      fsSt = max(st.x, max(st.y, st.z));
+#else
+      // (The sites' domes, the nearest first: picked without indexing.)
+      vec3 kb = fewDome(db, sb.z, hb, overBase), ko = fewDome(dO, so.z, hO, overBase), ks = fewDome(ds, ss.z, hs, overBase);
+      fk = kb;
+      if (ko.x > fk.x) fk.xy = ko.xy;
+      if (ks.x > fk.x) fk.xy = ks.xy;
+      fk.z = max(kb.z, max(ko.z, ks.z));
+#endif
     }
     const vec3 SLOPE = vec3(0.3125, 0.625, 1.25);
     // A dome over each disc, half an ellipsoid: as wide as the disc, and as high as the layer lets a whole cell's be
@@ -3254,11 +3305,8 @@ float cloudShape(vec3 p, float lod, bool fine, out float y, out vec4 q, out floa
     // (With few heaps: the discs only within their reach of the sites, and the sites' domes.)
     // (Over the change to main's heaps, from 0.3 on, as high as the higher of the two.)
     if (few > UNSEEN(0.0)) {
-      // (As far as the noise may move a site's outline: read here at another level, it differs.)
-      vec3 rz = max(vec3(sb.z, so.z, ss.z), 0.0), dd = vec3(db, dO, ds) - 0.5 * FS_WARP * rz, le = dd - FS_LOBE * rz;
-      if (few >= UNSEEN(1.0) && min(le.x, min(le.y, le.z)) > 3.0 * towerFoot + CF_OUT + 0.1) tall = 0.0;
-      vec3 u = max(dd - CF_OUT, 0.0) / max(rz, 1e-3), st = vec3(hb, hO, hs) * sqrt(max(1.0 - u * u, 0.0)) * step(1e-3, rz);
-      tall = max(tall, max(st.x, max(st.y, st.z)));
+      if (few >= UNSEEN(1.0) && fsLe > 3.0 * towerFoot + CF_OUT + 0.1) tall = 0.0;
+      tall = max(tall, fsSt);
     }
     return max(topsOld, tall > 0.0 ? a.level + tall + CF_OUT - sink + 0.03 + 0.06 * a.depth - h : -9.0);
 #endif
@@ -3267,12 +3315,9 @@ float cloudShape(vec3 p, float lod, bool fine, out float y, out vec4 q, out floa
     vec2 near = km.x >= km.y && km.x >= km.z ? vec2(km.x, top.x) : km.y >= km.z ? vec2(km.y, top.y) : vec2(km.z, top.z);
     // (The sites' domes, where there are few heaps.)
     if (few > UNSEEN(0.0)) {
-      vec3 kb = fewDome(db, sb.z, hb, overBase), ko = fewDome(dO, so.z, hO, overBase), ks = fewDome(ds, ss.z, hs, overBase);
       // (Round a tower's foot the discs stand free, out to 3 km.)
-      vec2 nf = vec2(min(near.x, max(kb.z, max(ko.z, ks.z)) + 3.0 * towerFoot), near.y);
-      if (kb.x > nf.x) nf = kb.xy;
-      if (ko.x > nf.x) nf = ko.xy;
-      if (ks.x > nf.x) nf = ks.xy;
+      vec2 nf = vec2(min(near.x, fk.z + 3.0 * towerFoot), near.y);
+      if (fk.x > nf.x) nf = fk.xy;
       // (Over the change, main's heaps rise out of the place's field, by as much as any can be high, and then the
       // sites shrink (above): the cover rises. Mixed, both thinned into grey ghosts first; with the sites sunk as fast
       // as main's rose, the cover fell by 0.02 between 0.3 and 0.45; sunk, a site's heap was a thin lens.)
@@ -12489,8 +12534,9 @@ const SkySound = (() => {
         for (const format of [...(floats ? [gl.RGBA32F] : []), ...(fine ? [gl.RGBA16F] : []), gl.RGBA8]) {
           const far = gl.createTexture();
           gl.bindTexture(gl.TEXTURE_2D, far);
-          gl.texStorage2D(gl.TEXTURE_2D, 1, format, FAR_MAP, FAR_MAP);
-          for (const k of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, k, gl.LINEAR);
+          gl.texStorage2D(gl.TEXTURE_2D, 2, format, FAR_MAP, FAR_MAP);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_NEAREST);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
           gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, far, 0);
           if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE) break;
           gl.deleteTexture(far);
@@ -12499,6 +12545,10 @@ const SkySound = (() => {
         gl.uniform1i(gl.getUniformLocation(draw, 'uWeather'), 3);
         gl.uniform1f(gl.getUniformLocation(draw, 'uSize'), FAR_MAP);
         gl.viewport(0, 0, FAR_MAP, FAR_MAP);
+        gl.drawArrays(gl.TRIANGLES, 0, 3);
+        gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, gl.getParameter(gl.TEXTURE_BINDING_2D), 1);
+        gl.uniform1f(gl.getUniformLocation(draw, 'uLevel'), 1);
+        gl.viewport(0, 0, FAR_MAP / 2, FAR_MAP / 2);
         gl.drawArrays(gl.TRIANGLES, 0, 3);
         gl.bindFramebuffer(gl.FRAMEBUFFER, null);
         gl.deleteFramebuffer(target);
