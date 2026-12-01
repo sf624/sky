@@ -1621,8 +1621,12 @@ the joins between its kinds drew flat-topped blocks, walls and rims.)
     (`KHR_parallel_shader_compile`) while the frames go on with the others
     and the share held at 0; once done, the share comes in over
     `CELLS_EASE` = 1 s. A page that stays under 30 km compiles and draws
-    what it did without them, call for call. At share 0 the two variants
-    draw the same picture.
+    what it did without them, call for call. On Direct3D 11 the three
+    take 11, 9 and 0.5 s of the compiler (`d3d programs`, December 2026),
+    on its threads. At share 0 the two variants draw the same picture, but
+    for the low clouds' pass, which differs by 1 to 3 levels in a few
+    pixels (the compiler orders the record's read otherwise); the page
+    draws with the others there.
   - Straight down from 400 km, the correlation of the picture with itself
     one map on (`tileRepeat`) falls from 0.40 to some 0.1 over a deck and
     0.2 at half cover; weather that does not repeat gives about 0.2.
