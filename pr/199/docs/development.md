@@ -57,7 +57,7 @@ These are read directly.
 | `climb` | 0 | The aircraft's climb, degrees, nose up positive, clamped to ±15. In flight the altitude changes; at speed 0 it only tilts the view |
 | `stick` | none | `1`: shows the steering stick, which otherwise shows only on a touch screen (`pointer: coarse`) |
 | `hud` | stored choice, else off | `1`: shows the HUD, `0`: hides it (see [design.md](design.md#the-hud)). Not stored; the panel's switch and `H` store their choice |
-| `at` | `0,0` | Starting place, `x,z` in km on the weather map (wrapped to 0 to 256) |
+| `at` | `0,0` | Starting place, `x,z` in km: on the weather map wrapped to 0 to 256, on the weather at large (see [design.md](design.md#low-clouds), `bigCloud`) to -4096 to 4096. Below 40 km the weather at large leaves the cloud whole within 1250 km of 0,0 |
 | `weather` | none | A weather of the panel's list, by its id: `clear`, `fair`, `mixed`, `overcast`, `cirrus`, `altocumulus`, `ac-cumulus`, `altostratus` (see `WEATHERS` and [design.md](design.md#weathers)). It sets `cloud`, `mid`, `cirrus`, `haze`, `wind`, the middle layer's record and the place; those parameters, given with it, win. `random` draws one from `seed`. Another value counts as none |
 | `seed` | drawn at random | With `weather=random`: a whole number that gives the weather, its values and its place. Without it, the page draws a seed and adds it to the address |
 | `pixels` | stored choice, else `wqhd` | The hero's drawing limit: `fhd`, `wqhd` or `4k`. Not stored |
@@ -190,8 +190,13 @@ pull request that fixes it:
 - a measure of the flaw, on a region of the picture, with a limit;
 - the proof: the measure fails on a commit with the flaw (`look --page
   <commit> --only <name>`) and passes on the fix, with a margin. Write
-  both commits in the entry (`bad`, `fixed`) and the numbers in the pull
-  request.
+  both pull requests in the entry (`bad`, `fixed`, each as `#N`) and the
+  numbers in the pull request. To render one, take the last commit of its
+  pull request on main (`gh pr view N --json mergeCommit -q
+  .mergeCommit.oid`).
+- Name pull requests (`#N`) in the entry's notes, never commit SHAs: every
+  pull request is merged by rebase, which rewrites the SHAs, so a note
+  that names one soon names a commit that is not on main.
 
 Where no measure separates the two, keep the view without measures: it
 stays on the contact sheet. A flaw that is reported but not yet fixed
@@ -202,7 +207,7 @@ changes only on purpose, in a commit that says why.
 **Reading a failure.** The line names the entry and each measure's value
 and limit; a `!` marks the measures out of their limits. The stills are
 in the folder printed at the end (`tools/out/look/…`, or `--out`).
-Compare the still with one of the commit named in the entry's `fixed`.
+Compare the still with one rendered at the pull request named in the entry's `fixed`.
 `look --from DIR` measures the stills of a folder again without
 rendering them.
 
@@ -318,7 +323,7 @@ these rules, and new work at start should too:
 - On Windows (ANGLE on Direct3D 11) a program is compiled at link for one
   target, and again at its first draw into two or more, on the GPU
   process's main thread: the whole browser waits, and a long compile
-  there loses the context (7d1a635's scene: 124 s at link and 121 s
+  there loses the context (#34's scene: 124 s at link and 121 s
   more at its first frame, measured; on the owner's browser,
   `CONTEXT_LOST_WEBGL` right then). So the large programs draw into one target: the
   scene writes its distance as the depth, the cirrus's pass its numbers
@@ -469,7 +474,7 @@ The numbers to tune, all in `index.html`:
 Those numbers are older than the detail of the low clouds near the eye
 (#33, November 2026), which trades time for the picture. Flying, `res=1`,
 the scene in ms at 2560 x 1440 (both stages; main in brackets, one stage),
-median of two runs, 18 November 2026, round 13 of #33 on main 005ecb2:
+median of two runs, 18 November 2026, round 13 of #33 on main at #46:
 
 | View | 2560 x 1440 |
 |---|---|
@@ -481,7 +486,7 @@ median of two runs, 18 November 2026, round 13 of #33 on main 005ecb2:
 | 5 km, looking down 20 degrees (`alt=5&cloud=0.8&date=321&pitch=-20`) | 19.1 (14.2) |
 
 Round 12 (the 3D body of heaps) took 33.3, 60.2, 35.1, 56.3, 39.3 and 43.4
-ms in the same views on its own main (06d2cad), and a third more rebased
+ms in the same views on its own main (#42), and a third more rebased
 on this one.
 Round 13 kept its picture and took half the time, where it went:
 
@@ -506,7 +511,7 @@ Round 13 kept its picture and took half the time, where it went:
 - The moved weather map (`WARP`) cost a read that the next two waited for
   on every step; it is made once per amount of cloud (`uWarped`).
 
-Round 20 of #33 (19 November 2026, on main f2b0707) measured where the
+Round 20 of #33 (19 November 2026, on main at #48) measured where the
 time of the clouds goes, with debug builds that leave one term of their
 light out or make it a constant (2560 x 1440, `res=1`, flying, mean of two
 runs; the first stage at half size, then the second):
@@ -545,10 +550,10 @@ drawn a frame, four every 0.5 km of each map; a change of the light (the
 time-lapse) draws the light's four layers in one frame, some 4 to 5 ms
 (round 19: 1 to 3 ms), and a change of the cloud amount both maps.
 
-Round 21 (19 November 2026, on main a257ec2, whose cirrus is a pass of
+Round 21 (19 November 2026, on main at #34, whose cirrus is a pass of
 its own) moved the low clouds into a pass of their own (`CLOUD_PASS`) to
 start on Direct3D 11; the frame costs the same as round 20 rebased there
-(2560 x 1440, `res=1`, flying, one run each, ms; main a257ec2 in
+(2560 x 1440, `res=1`, flying, one run each, ms; main at #34 in
 brackets): cruise 21.0 (16.0), `alt=2` 37.0 (14.0), tops from 4.6 km
 20.0 (11.7), among clouds at 1.8 km 34.6 (13.5), under a deck 33.3
 (16.6), 5 km looking down 23.3 (12.4), 4 km 23.5 (13.4); round 20 on its
@@ -572,8 +577,8 @@ work, the first picture came only some 0.15 s sooner) but the driver
 finishing the larger program: its three calls of `iceSystems` and two
 of `iceStrands` were each a copy, and every loop was unrolled. Round 17
 calls each once and keeps the ice's loops as loops (`ICE_N`); measured
-on 2026-11-18, two runs each, alternated, all on main f2b0707 except
-round 15 (on 0d4e736), at 1920 x 1080: the first picture with
+on 2026-11-18, two runs each, alternated, all on main at #48 except
+round 15 (at #44), at 1920 x 1080: the first picture with
 `cirrus=0.5` came 5.41 to 5.73 s after navigation, against round 16's
 6.78 to 6.85 s, round 15's 5.79 to 6.08 s and main's 3.91 to 3.93 s
 (the machine was some 0.4 s slower that hour than in the morning); the
@@ -608,7 +613,7 @@ two runs each: the same stills and GL trace, the frame 15.1 to 15.4 ms at
 the default view at 2560 x 1440, 20.3 to 20.4 ms under the shell and 16.7
 to 16.8 ms at the cruise view, and the first picture 5.6 to 5.7 s at 1920
 x 1080 (Mesa did not unroll those loops). The cirrus's own pass
-(`CIRRUS_PASS`), measured on 2026-11-19 against 7d1a635 at 2560 x 1440,
+(`CIRRUS_PASS`), measured on 2026-11-19 against #34 at 2560 x 1440,
 two runs each, the pass and the scene together: the frame 15.1 to 15.2 ms
 at the default view (15.2 to 15.3), 18.5 to 18.7 ms under the shell
 (20.3 to 20.4) and 16.5 ms at the cruise view (16.7), and the first
@@ -637,7 +642,7 @@ without a GPU builds the textures a quarter as wide (see
 
 The cirrus's fibres (`ciFibre`, issue #9), measured on the same GPU at
 2560 x 1440 (`perf`, `res=1`, flying, the median of the cirrus's pass, two
-runs each in turns with main a2ba547, 2026-11-27):
+runs each in turns with main at #153, 2026-11-27):
 
 | View | Pass before | Pass after |
 |---|---|---|
@@ -675,7 +680,7 @@ to 0.35 of the canvas per side (see
 
 **By quality level** (see [design.md](design.md#quality-levels)). Measured
 on the RTX 3090 on 2026-11-19 with `perf` (`res=1`, flying, the default
-view, on main 52edce9; the mean GPU time of all draws per frame shown,
+view, on main at #62; the mean GPU time of all draws per frame shown,
 two runs each). At 2560 x 1440 each level draws its own canvas; "all
 pixels" draws every level at 2560 x 1440 (its `pixels` and `dpr` lifted
 for the measure), the cost per pixel that `cost` in `QUALITY` holds.
@@ -758,6 +763,16 @@ The shaders must run on any WebGL2. The code keeps these rules:
   texture read, 1.13 times main's frame time; the same code with its
   read inside a branch never taken, 0.99 times. On OpenGL it is the
   other way round (+1 % and +5 %), so measure with `d3dperf`.
+- **Code that only the view from orbit needs stays out of the programs
+  that draw below 40 km.** It goes inside `#ifdef CELLS`: the page draws
+  with the programs compiled with it only over `ORBIT_KM[0]`, and links
+  them only once the eye is over `CELLS_KM` (`cellsWanted`). Measured on
+  the cells that turn the weather map (December 2026, RTX 3090): on
+  Direct3D 11 their code made the default views 1.06 to 1.14 times
+  slower also where it never ran, inside an `if` never taken too (a
+  branch is not always enough: the cells' code is large, and holds
+  loops and reads of their own); kept in the variant, 0.93 to 1.03
+  times the page without the cells.
 - **Facts kept twice are changed together.**
   - The density profile: `densities()` in `fs`, and in the JS
     (`boundaryLayer`, `mieUp`, `mieDensity`) for the depth table
@@ -770,10 +785,11 @@ The shaders must run on any WebGL2. The code keeps these rules:
     `sunDepth` in the JS read it the same way.
   - Constants in both the JS and `fs`: `RG`, `RT`, `HR`, `HM`, `BETA_M`,
     `MIE_EXT`, `MIE_PHASE`, `MIE_G_UP`, `NMU`, `NH`, `MS_MU_MIN`, `GRID`, `SLOTS`,
-    `LN_FLUX_MAX`, `WEATHER_KM`, and `ISUN` (20, also in the JS's
-    earthshine). `RG` is also in the `mean` shader.
+    `LN_FLUX_MAX`, `WEATHER_KM`, `BIG_KM`, `BIG_NEAR` (1250 km, `x` of
+    the vector in `fs`) and `ISUN` (20, also in the JS's earthshine). `RG`
+    is also in the `mean` shader.
   - The integer hash `ihash` (lowbias32): in the `noise`, `rolls`, `ice`,
-    `waves` and `fs` shaders.
+    `waves`, `far` and `fs` shaders.
   - The map of the rolls: eight texels to a roll (`IH2`, `IH6` in the
     `rolls` shader; `ROLL_TEXEL` in the JS, from which `fs` gets
     `Q_ROLL_KM`, 128 at `max`); its channels (`ROLL_MAP` in the `rolls`
@@ -865,7 +881,7 @@ The shaders must run on any WebGL2. The code keeps these rules:
   a.form = uLow.z`) took the frame over a deck to 1.05 times main's on
   Direct3D 11 (11.70 against 11.19 ms, `overcast` of `d3dperf`), alone of
   six such edits; as a bias inside the form's `smoothstep` it costs
-  nothing measurable (1.007). Taken out again in a copy of 9de3e45, the `UNSEEN` of
+  nothing measurable (1.007). Taken out again in a copy of #117, the `UNSEEN` of
   `all` cost 1.30 times main's frame among the heaps at 3 km, 1.18 inside
   the cirrus at 12.5 km and 1.08 in the default view (1898 x 982,
   2026-11-24).
@@ -888,7 +904,7 @@ The shaders must run on any WebGL2. The code keeps these rules:
   a function is a copy. Its time grows far faster than the program.
   Measured on the owner's machine (RTX 3090, 2026-11-19; `D3DCompile` of
   ANGLE's HLSL, timed alone): main's scene 7.8 s; the scene with the
-  cirrus of round 19 162 s, of 7d1a635 165 s; that scene without the
+  cirrus of round 19 162 s, of #34 165 s; that scene without the
   cirrus 11.8 s, the cirrus alone (its pass, as below) 27.3 s. So the
   cirrus is a program of its own (`CIRRUS_PASS`), compiled beside the
   scene's at once: with the changes below, 11.0 and 8.4 s. A new call of a large function (`ciDensity`, `ciFibre`,
@@ -896,7 +912,7 @@ The shaders must run on any WebGL2. The code keeps these rules:
   loop that already makes it (as the scene reads the clouds' and the
   sea's shadows and the glare's depth in one loop: 13.7 s with three
   calls, 8.4 s with one), or in the other program. Measured on the scene
-  of 7d1a635 (165 s): its flat reads as a loop the compiler cannot unroll
+  of #34 (165 s): its flat reads as a loop the compiler cannot unroll
   133 s (one copy of their body, not two); the last place and warp kept
   from call to call in globals (`ciPlace`, `ciWarp`), removed, 105 s;
   both 57 s. Global state that many copies read and write costs much:
@@ -908,7 +924,7 @@ The shaders must run on any WebGL2. The code keeps these rules:
   gather unrolled 180 s; every small loop of the cirrus's pass unrolled
   26 s against 21). In the whole scene, the bounds the compiler cannot
   know (`LONG_N`, `CI_N`) and vectors in place of arrays written at a
-  loop's index (round 19 to 7d1a635) changed nothing measurable (162
+  loop's index (round 19 to #34) changed nothing measurable (162
   against 165 s). In the cirrus's pass alone, the march and the veil's
   octaves with constant bounds (as in round 19) took 15.3 s against 10.1:
   the cirrus's loops keep `CI_N`. `LONG_N` changed nothing (the scene 8.1

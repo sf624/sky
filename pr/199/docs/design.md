@@ -1397,7 +1397,12 @@ its end, and the sea seen from above came out darker (down from 40 km, 10
 levels of 255). The table holds
 the clouds' shadows only by their mean (the direct light below the tops
 times 1 to 0.15 as the amount of cloud goes from 0.4 to 1: without it, the
-air under a deck shone orange at its far edge at dusk). So the part of each
+air under a deck shone orange at its far edge at dusk), `shadeMean`: the
+amount at the place, the slider times the weather at large (`bigCloud`;
+the table is drawn again when the place has moved 20 km where that field
+acts). (With the slider's amount alone, where the weather at large had
+cleared the sea the pieces below gave back up to 6.7 times their light, a
+piece at a time: rings round the glint from orbit.) So the part of each
 segment below the tops is cut into `Q_LUT_SHADE` pieces (16; 4 at `low`),
 shorter near the eye, and each takes the shadow at a place in it, new each
 frame (`shaftJitter`, as the march's shafts), over that mean: the piece's
@@ -1538,6 +1543,125 @@ the joins between its kinds drew flat-topped blocks, walls and rims.)
   height, 2.1 to 3.7 km, is not a field yet). The record is part of the
   keys of what is built from the layer: the map of the tops, both depth
   maps, and the frame's look (a still is drawn again).
+- **The weather at large** (`bigCloud`): the weather map repeats every
+  256 km, and from orbit it showed as a grid of like tiles, an even
+  speckle to the limb. So the slider's cloud is scaled by a field over
+  thousands of km: every rule of the layer above that reads the slider
+  (amount, form, towers, the clusters' mark, `turn`) reads the cloud here,
+  the slider times the field (`cloudLayer`'s `cloud`). Where the field is
+  1 the slider means what it says; at a half, a deck of 0.9 is a field of
+  heaps of 0.45; at 0 the sea is clear. The slider is the most cloud
+  anywhere.
+  - The field is A of far's map (unused before; the shader `far` draws it
+    once, no new sampler): gradient noise of whole cells to a torus of
+    `BIG_KM` = 8192 km, regions of 1000 to 3000 km cloudy or clear, what
+    lies between over some hundreds of km, fronts along the lines where a
+    third noise crosses nought, all read at a place moved by a slow noise
+    and turned about two lows (spirals of some 1000 km); and a quarter of
+    it more or less over 250 to 500 km. It is read twice: at its own size,
+    and `BIG_FINE.x` = 7 times smaller (tiles of 1170 km, 4.57 weather
+    maps), which takes up to `BIG_FINE.y` = 0.25 of the cloud. No two
+    weather maps side by side meet the same of it, so the same tile shows
+    other holes, or heaps instead of a deck. (Read at its own size alone,
+    the decks still showed the grid: a correlation of the picture with
+    itself one tile on of 0.47 from 400 km 45 degrees down, against 0.51
+    before.)
+  - It is read at the place on the field (`uPlace`, `state.place`: the way
+    flown, as `uDrift` but wrapped at `BIG_KM`). `?at=x,z` sets it
+    unwrapped.
+  - **A rule of the place alone, the same at every height.** The field is
+    exactly 1 within `BIG_NEAR.x` = 1250 km of the place 0,0 (where the
+    page opens; the weathers' places and every view of the tools are
+    within 256 km of it, and the clouds' marches reach 600 to 970 km below
+    40 km), and its own from `BIG_NEAR.y` = 2000 km. In between it is
+    raised by a share that falls from 1 to 0 with the distance, so the
+    start's weather ends where the field's own cloud and that share make it
+    whole: along the field's own shapes, not on a circle. From orbit over
+    the start it is a region of cloud among the others. A flight at 11 km
+    meets the weather at large some 1250 km from the start (80 minutes at
+    900 km/h). (Before, it was whole near the start only below 40 km, and
+    applied everywhere above 100 km: climbing over one place changed the
+    clouds below.)
+  - **The middle and thin clouds** follow the field too (`bigShare`, by
+    the same rule of the place): their amount stands where the field read
+    some 300 km off (`BIG_CI.xy`, `BIG_MID.xy`) is over a mark (`BIG_CI.zw`
+    0.5 to 0.85, `BIG_MID.zw` 0.4 to 0.75). Clear regions are clear; cirrus lies in
+    shields and bands ahead of the cloud. Read only where a place in view
+    may be thinned (`uBigOn.x`, `bigOn` in the JS). The cirrus's depth and
+    every read beside it (its body, veil and plain depth, and the wide
+    read that draws the glow round the sun) are thinned by the same share,
+    in `ciDensity`: thinned in the depth alone, a sky cleared of cirrus
+    still drew its glow round the sun at full strength.
+  - **Every term that goes by the amount of low cloud reads it at its
+    place** (`cloudAt` in `fs`: the slider times `bigCloud`): the record,
+    the clouds' mean shade on the air (`shadeMean`), what they leave of the
+    sky's light in the air and on the water under them (`underAt`, see
+    [The clouds' shadow](#the-clouds-shadow)), the light they send up to
+    the cirrus (`cloudAt` itself) and to the middle clouds (`groundAt`). Within 1250 km of the
+    start it is the slider's, exactly. (By the slider's alone, a clear
+    region at `cloud` 0.9 was lit as under the slider's deck: the sea got
+    some 0.35 of its sky's light.) The map of the tops holds the slider's
+    cloud; where the place has less, the march does not stride by it (a
+    deck thinned to heaps has towers above its sheet).
+- **The weather map turned from cell to cell** (`mapCells`, `cellPlace`):
+  from orbit the 256 km map showed as a grid, and its systems (some 85 km,
+  three to the map, on the lattice of their noise) as a lattice of blotches
+  across the whole planet. So the place on the field is cut into cells of
+  `SHIFT.x` = `BIG_KM` / 26 = 315 km, and each cell reads the low and the
+  middle clouds' record (`cloudLayer`, the middle clouds' `wm`, `wf`, `wq`
+  and streets) in the map turned by an angle of its own about its middle
+  and shifted, both from the cell's hash. The tiles' noise is read at the
+  place itself, so the clouds' own shapes do not turn, nor the wind's
+  lean. Across a border the records of the two cells (four at a corner)
+  are blended over `SHIFT.y` = 12 km on each side, and the borders bend by
+  up to `SHIFT.z` = 24 km (`bend`, sines of whole numbers of turns over
+  the torus), so that no straight line shows. Every cell is turned, the
+  one under the start too: a rule of the place alone. The last place found
+  clear of the borders' blend is kept with the room to them (`cellsR`),
+  and the march's next reads within it take its cell as it is; a place in
+  the blend keeps none. (Kept there too, by a negative room squared, the
+  reads after a place in the blend took one cell's record unblended:
+  straight cuts through the holes of a deck along the borders, and a
+  cloud's shadow from the other cell, plain from 50 to 200 km.)
+  - **Only from orbit, by programs of their own.** The map repeats in
+    sight only from orbit, and on Direct3D 11 the cells' code cost every
+    view under 40 km 1.06 to 1.14 times the frame time even where it never
+    ran (1.12 to 1.34 run, in every form tried). So the programs that read
+    the low and middle clouds' field (the scene, the low clouds' pass, the
+    light's maps, and the middle clouds' scene, pass and map) come in two
+    variants: without the cells' code (`#ifdef CELLS` in `fs`), which draw
+    below `ORBIT_KM[0]`, and with it (`cells` in the JS), which draw above.
+    Over 40 km the share of the turned map (`uBigOn.y`) is `orbitShare`, 0
+    at 40 km and 1 at 100 km, and the record read is the unturned map's
+    and the turned one's mixed by it (`layerAdd`; both only while the share
+    is between 0 and 1, the turned one alone over 100 km). So the clouds
+    change their arrangement as the eye climbs from 40 to 100 km.
+  - The variants with the cells are linked only once the eye is over
+    `CELLS_KM` = 30 km (`cellsWanted`; on a page that opens over it, with
+    the others, and the start waits for them; one that fails leaves the
+    page without them, the share at 0), compiled in the background
+    (`KHR_parallel_shader_compile`) while the frames go on with the others
+    and the share held at 0; once done, the share comes in over
+    `CELLS_EASE` = 1 s. The middle clouds' variants with the cells, linked
+    when their slider is raised, hold back the middle clouds only where
+    the share is drawn (over 40 km); under it the layer comes with the
+    others, and those are set up once done (the share held at 0 while the
+    layer draws without them). `?stats=bench3`'s variants of the scene and
+    the low clouds' pass have none with the cells: the share is 0 while
+    they draw. A page that stays under 30 km compiles and draws
+    what it did without them, call for call. On Direct3D 11 the three
+    take 11, 9 and 0.5 s of the compiler (`d3d programs`, December 2026),
+    on its threads. At share 0 the two variants draw the same picture, but
+    for the low clouds' pass, which differs by 1 to 3 levels in a few
+    pixels (the compiler orders the record's read otherwise); the page
+    draws with the others there.
+  - Straight down from 400 km, the correlation of the picture with itself
+    one map on (`tileRepeat`) falls from 0.40 to some 0.1 over a deck and
+    0.2 at half cover; weather that does not repeat gives about 0.2.
+  - The map of the tops (see Over the tops) is not read where the map is
+    read turned: the noise is not turned, so the heaps' tops are not those
+    of the map. Its stride is for clouds within some 100 km, where the map
+    is read at its own level.
 - **The profile**: `1 - t^k`, `t` the height over the level as a share of
   the depth: flat under, round over, `k` = 2.
 - **The base shape**, from `uNoise` (128^3; R Perlin-Worley, G, B, A Worley
@@ -1789,7 +1913,11 @@ seen from far above.)
   from below (`basal`) goes by the sheet's base only: it is a slab's, and a
   heap is as wide as deep and loses light by its sides. (Lit so, a heap's
   base was a bright patch with the column map's texels in it.) A heap's
-  base is as light as the heap is narrow: no term of its own.
+  base is as light as the heap is narrow: no term of its own. Among heaps
+  the deck's light also fades out as the form goes from 0.5 to 0.9, read
+  where the light is worked out: there a piece of sheet whose base was
+  whole took it, and from 0.3 km such pieces hung under the heaps as flat
+  pale patches with clean outlines, like holes cut out of paper (#197).
 
 **The march** (`clouds`) runs from where the ray enters the shell (`ta`) to
 where it leaves it (`tb`). A ray that goes on to the sea leaves it at the
@@ -1905,6 +2033,8 @@ grows with them.
   100 km), and not again over a stride that met cloud. Above the heaps
   (from 4.6 and 5 km) it saved a third of the march; the picture is the
   same within the noise of the mean (outlines change where steps land).
+  Not from orbit where the map is read turned (`mapCells`): there the march
+  strides by the field alone.
   (A second map, of how far the nearest tops over four heights stood,
   saved nothing: a heap's bound stands up to 800 m out of it, where its
   bumps may be, so no gap was clear. Radii up to 16 km for far rays did
@@ -2185,6 +2315,12 @@ each cloud, not on its surface; no normal of the field enters it.
   times the mean at +2 degrees, as a Monte Carlo study found; 3 pi / 4
   makes a wall towards the sun's side get what it got by its normal). Not
   through a deck, and not by day.
+  The second stage leaves the sky's directions out where the light that
+  came down through a deck takes over (`below` over 0.999, `under0`). The
+  first stage works them out there too: its maps give the sky to pixels
+  nearby whose own share of that light is less, where a base goes over
+  into a cloud's inside. Left at 0 there, such an edge under a deck was a
+  thin dark jagged line (#197).
 - *The constants* come from a Monte Carlo (forward photons with a
   next-event estimate to an orthographic camera; extinction 90 per km,
   Henyey-Greenstein g = 0.85 at every order, no absorption) of spheres 50 m
@@ -2396,9 +2532,10 @@ What reads the light's map:
   surface lies between them, so a point needs its own steps out to about
   a height's spacing along the light.
 
-The light of the sky in the air below 2 km is dimmed by the cloud amount,
-to `UNDER` = 30 % under a full deck: else the air under a deck, a hundred
-km of it towards the horizon, glowed as a pale-blue band.
+The light of the sky in the air below 2 km is dimmed by the cloud amount
+at the place (`underAt`, by `cloudAt`), to `UNDER` = 30 % under a full
+deck: else the air under a deck, a hundred km of it towards the horizon,
+glowed as a pale-blue band.
 
 With middle clouds, the light's map has a fifth layer, their depth
 straight up, and the air, the sea, the low clouds and the glare read
@@ -2601,7 +2738,7 @@ their shade from it (see [Middle clouds](#middle-clouds)).
   3.3, 2.3 steeply down; 13.1, 8.1, 4.1 some 20 degrees down under a low
   sun).
   - The page by its parts (copies that draw one part alone; main at
-    a85f2b6, 0.3 km, 45 degrees down, 6 m/s, away from the sun): of the
+    #169, 0.3 km, 45 degrees down, 6 m/s, away from the sun): of the
     luminance at the eye, the air in front is 46 %, the water's own
     light 41 %, the mirrored sky 14 % (20 degrees down: 46, 18, 36 %;
     from 1 km: 75, 16, 9 %; from 4 km: 89, 6, 5 %). The mirror alone had
@@ -2748,7 +2885,7 @@ their shade from it (see [Middle clouds](#middle-clouds)).
     everywhere, pointing one way, 11 to 20 m across where photographs
     have pieces of about 3 m and specks; from 1 to 4 km equal dots.
   - Measured (2026-11-29; `look`'s foam measures, views away from the
-    sun, main at ea13a3e in brackets). Straight down from 0.3 km at
+    sun, main at #163 in brackets). Straight down from 0.3 km at
     12 m/s, 0.5 m to a pixel: half of the foam lies in pieces larger than
     126 px, 6 m across (1026 px, 18 m; a photograph from an aircraft,
     its scale estimated within a factor of 2: 3 m); the pieces are 1.7
@@ -2791,7 +2928,7 @@ the light's own (x) and the sky's (y):
   textures already, all Direct3D 11 gives it.)
 - **The sky's under the low clouds**: `under`, the share that the air
   below the clouds keeps of the sky's light (1 to `UNDER` = 0.3 as the
-  amount of cloud goes from 0.4 to 1; see [The clouds'
+  amount of cloud at the place, `underAt`, goes from 0.4 to 1; see [The clouds'
   shadow](#the-clouds-shadow)): the same under a heap as beside it,
   whatever the light's height.
 - Before, the water under any cloud kept `1 / (1 + 0.1 tau)` of both, a
@@ -6232,7 +6369,7 @@ later if the page starts without cirrus: when cirrus is first shown):
 | `uHeads` | 22 | 128^3, RGBA8, mipmapped, repeating (9.6 MB with its mipmaps) | `noise` shader, each slice with the noise's | The heads of heaps, and (R, G, B) the domes of a sheet's top (see [Low clouds](#low-clouds)): R, G, B, A: round heads on jittered lattices of 4, 8, 16 and 32 cells per tile (each point kept 0.15 of a cell off the cell's sides; a ball of a radius of 0.4 to 0.64 of a cell, a little flatter than wide; the eight cells round the nearest corner hold every ball that reaches a place). The height of the ball's surface, 0.5 at its rim; where two meet the higher wins |
 | `uTower` | 30 | 384 x 64 x 64, R8, three levels, clamped (2 MB) | `noise` shader, a slice of each model with the noise's first 64 slices | The towers' models (see [Low clouds](#low-clouds)), six side by side along x, a slice a height: how far inside the model's surface a place is. |
 | `uWeather` | 3 | 1024^2 over 256 km, RGBA8, mipmapped, repeating | `noise` shader | The layer of low cloud (see `cloudLayer`). R: its amount; G: its depth; B: gusts on the sea (and the level of the bases); A: where the air rises (towers) |
-| `uFar` | 12 | `FAR_MAP` = 128^2 over 256 km, RGBA32F (RGBA16F where the GPU cannot draw or filter full floats, RGBA8 where it draws no half floats), linear, repeating (256 kB) | `far` shader, one draw after the weather map's mipmaps | `far` (see `cloudLayer`): the weather map's levels 5 and 6 in equal parts, texel (i, j) at the place (i, j) / `FAR_MAP`, where both levels have their kinks, so that the filter between texels gives the field the levels give. Its texels are 2 km: the filter steps every 7.8 m (1 / 256 of a texel) and moves the noise by 4 m at most, where a read of the weather map's level 5.5 moved it by up to 25 m every 31 m. A finer map falls out of the GPU's cache and costs frame time (1024^2: 1.04 to 1.08x on Direct3D 11). Half floats come out of the filter rounded to 1 / 2048, which moves the noise by up to 10 m |
+| `uFar` | 12 | `FAR_MAP` = 128^2 over 256 km, RGBA32F (RGBA16F where the GPU cannot draw or filter full floats, RGBA8 where it draws no half floats), linear, repeating (256 kB) | `far` shader, one draw after the weather map's mipmaps | `far` (see `cloudLayer`): the weather map's levels 5 and 6 in equal parts, texel (i, j) at the place (i, j) / `FAR_MAP`, where both levels have their kinks, so that the filter between texels gives the field the levels give. Its texels are 2 km: the filter steps every 7.8 m (1 / 256 of a texel) and moves the noise by 4 m at most, where a read of the weather map's level 5.5 moved it by up to 25 m every 31 m. A finer map falls out of the GPU's cache and costs frame time (1024^2: 1.04 to 1.08x on Direct3D 11). Half floats come out of the filter rounded to 1 / 2048, which moves the noise by up to 10 m. A: the weather at large (see `bigCloud`), over `BIG_KM` |
 | `uWaves` | 4 | 512^2, RGBA8, mipmapped, anisotropic where available | `waves` shader | R, G: wave slopes; B: slope squared; A: streaks |
 | `uAirLut` | 29 | `LUT_AZ` x `LUT_EL` x (13 `LUT_N` + 2), RGBA16F, linear: 128 x 128 x 912 (`high`, `max`; 119.5 MB), 64 x 48 x 288 (`low`; 7.1 MB); none at `mid` | `fs` with `AIR_LUT`, straight into its layers, two draws a slice (four where the GPU draws into fewer than seven targets) | The air's light and depth along view rays (see [The air](#the-air)), made again when the light, the air, the height or the clouds change |
 | `uIce` | 10 | the level's `ice`: 4096 x 4096 (`low` 1024, `mid` 2048; 1024 x 1024 without a GPU), RGBA8, mipmapped, repeating, anisotropic where available | `ice` shader, in pieces | The ice of the cirrus, four kinds (see [Cirrus](#cirrus)) |
