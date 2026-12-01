@@ -1587,7 +1587,22 @@ the joins between its kinds drew flat-topped blocks, walls and rims.)
     some 300 km off (`BIG_CI.xy`, `BIG_MID.xy`) is over a mark (`BIG_CI.zw`
     0.5 to 0.85, `BIG_MID.zw` 0.4 to 0.75). Clear regions are clear; cirrus lies in
     shields and bands ahead of the cloud. Read only where a place in view
-    may be thinned (`uBigOn.x`, `bigOn` in the JS).
+    may be thinned (`uBigOn.x`, `bigOn` in the JS). The cirrus's depth and
+    every read beside it (its body, veil and plain depth, and the wide
+    read that draws the glow round the sun) are thinned by the same share,
+    in `ciDensity`: thinned in the depth alone, a sky cleared of cirrus
+    still drew its glow round the sun at full strength.
+  - **Every term that goes by the amount of low cloud reads it at its
+    place** (`cloudAt` in `fs`: the slider times `bigCloud`): the record,
+    the clouds' mean shade on the air (`shadeMean`), what they leave of the
+    sky's light in the air and on the water under them (`underAt`, see
+    [The clouds' shadow](#the-clouds-shadow)), the light they send up to
+    the cirrus and to the middle clouds (`groundAt`). Within 1250 km of the
+    start it is the slider's, exactly. (By the slider's alone, a clear
+    region at `cloud` 0.9 was lit as under the slider's deck: the sea got
+    some 0.35 of its sky's light.) The map of the tops holds the slider's
+    cloud; where the place has less, the march does not stride by it (a
+    deck thinned to heaps has towers above its sheet).
 - **The weather map turned from cell to cell** (`mapCells`, `cellPlace`):
   from orbit the 256 km map showed as a grid, and its systems (some 85 km,
   three to the map, on the lattice of their noise) as a lattice of blotches
@@ -1601,7 +1616,13 @@ the joins between its kinds drew flat-topped blocks, walls and rims.)
   are blended over `SHIFT.y` = 12 km on each side, and the borders bend by
   up to `SHIFT.z` = 24 km (`bend`, sines of whole numbers of turns over
   the torus), so that no straight line shows. Every cell is turned, the
-  one under the start too: a rule of the place alone.
+  one under the start too: a rule of the place alone. The last place found
+  clear of the borders' blend is kept with the room to them (`cellsR`),
+  and the march's next reads within it take its cell as it is; a place in
+  the blend keeps none. (Kept there too, by a negative room squared, the
+  reads after a place in the blend took one cell's record unblended:
+  straight cuts through the holes of a deck along the borders, and a
+  cloud's shadow from the other cell, plain from 50 to 200 km.)
   - **Only from orbit, by programs of their own.** The map repeats in
     sight only from orbit, and on Direct3D 11 the cells' code cost every
     view under 40 km 1.06 to 1.14 times the frame time even where it never
@@ -1617,10 +1638,17 @@ the joins between its kinds drew flat-topped blocks, walls and rims.)
     change their arrangement as the eye climbs from 40 to 100 km.
   - The variants with the cells are linked only once the eye is over
     `CELLS_KM` = 30 km (`cellsWanted`; on a page that opens over it, with
-    the others, and the start waits for them), compiled in the background
+    the others, and the start waits for them; one that fails leaves the
+    page without them, the share at 0), compiled in the background
     (`KHR_parallel_shader_compile`) while the frames go on with the others
     and the share held at 0; once done, the share comes in over
-    `CELLS_EASE` = 1 s. A page that stays under 30 km compiles and draws
+    `CELLS_EASE` = 1 s. The middle clouds' variants with the cells, linked
+    when their slider is raised, hold back the middle clouds only where
+    the share is drawn (over 40 km); under it the layer comes with the
+    others, and those are set up once done (the share held at 0 while the
+    layer draws without them). `?stats=bench3`'s variants of the scene and
+    the low clouds' pass have none with the cells: the share is 0 while
+    they draw. A page that stays under 30 km compiles and draws
     what it did without them, call for call. On Direct3D 11 the three
     take 11, 9 and 0.5 s of the compiler (`d3d programs`, December 2026),
     on its threads. At share 0 the two variants draw the same picture, but
@@ -2494,9 +2522,10 @@ What reads the light's map:
   surface lies between them, so a point needs its own steps out to about
   a height's spacing along the light.
 
-The light of the sky in the air below 2 km is dimmed by the cloud amount,
-to `UNDER` = 30 % under a full deck: else the air under a deck, a hundred
-km of it towards the horizon, glowed as a pale-blue band.
+The light of the sky in the air below 2 km is dimmed by the cloud amount
+at the place (`underAt`, by `cloudAt`), to `UNDER` = 30 % under a full
+deck: else the air under a deck, a hundred km of it towards the horizon,
+glowed as a pale-blue band.
 
 With middle clouds, the light's map has a fifth layer, their depth
 straight up, and the air, the sea, the low clouds and the glare read
@@ -2889,7 +2918,7 @@ the light's own (x) and the sky's (y):
   textures already, all Direct3D 11 gives it.)
 - **The sky's under the low clouds**: `under`, the share that the air
   below the clouds keeps of the sky's light (1 to `UNDER` = 0.3 as the
-  amount of cloud goes from 0.4 to 1; see [The clouds'
+  amount of cloud at the place, `underAt`, goes from 0.4 to 1; see [The clouds'
   shadow](#the-clouds-shadow)): the same under a heap as beside it,
   whatever the light's height.
 - Before, the water under any cloud kept `1 / (1 + 0.1 tau)` of both, a
