@@ -4647,7 +4647,7 @@
    ],
    "note": "The largest flat part in the upper left of the base that is 10 levels paler than the cloud round it, in the cloud mask, as in base-cut-outs-0.3km: 0.0385 bad, 0.0020 fixed. The same view as deck-base-line-0.3km.",
    "bad": "#200",
-   "fixed": "#PR"
+   "fixed": "#204"
   }
  ]
 }
