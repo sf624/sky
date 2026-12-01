@@ -92,9 +92,9 @@ today: there is no stratus (`low.smooth`) in it, and no `low.*` field.
   [Low clouds](#low-clouds)), the airglow's layer (`airglowDepth`,
   [Sun, moon, stars](#sun-moon-stars)) and the sun's height at which the
   clouds' light turns to the moon (`farElev`, [Sun, moon and sky in the
-  JS](#sun-moon-and-sky-in-the-js)). Up to 40 km nothing of it changes the
-  picture: every still at 11, 20 and 40 km is the one before, pixel for
-  pixel.
+  JS](#sun-moon-and-sky-in-the-js)). Up to 40 km none of it changes the
+  picture: measured on stills at 11, 20 and 40 km and on the views of
+  `check`, which were the ones before pixel for pixel.
 - **Directions**: `yaw` 0 looks south, 90 degrees west, -90 degrees east;
   a larger `yaw` turns the view to the right (clockwise seen from above),
   and a drag to the right lowers it. `pitch` is positive upwards.
@@ -709,13 +709,25 @@ the span was cut by the chord's middle alone, so that every ray above a
 curve through the sun was marched as if it crossed the shadow, with 8
 samples instead of 20: a step of about 1 % across the sky. Then the
 march has three runs, each
-denser at its start: `NV` samples from the eye to the shadow, `NSHADE` = 8
+denser at its start (from 40 km up see below): `NV` samples from the eye to the shadow, `NSHADE` = 8
 in it, and `NFAR` = 16 in the lit air beyond (a run of no length is
 skipped). The light scattered once rises steeply from the shadow's edge;
 20 samples over the whole ray left layers of colour above the band of
 glow that came and went with the angle (a purple one at 7 degrees with the
 sun 14 degrees down). A ray that misses the shadow is marched as before,
-so the day's picture is unchanged. Each sample adds, for the sun and for
+so the day's picture is unchanged. From orbit each run (before, in and
+beyond the shadow) is denser where its air is densest, where it comes
+nearest the ground: at its end on a ray to the sea, about its lowest point
+along the limb, a share of its samples on each side as long as it is
+(`airRun`, going over from 40 to 100 km; the air's table marches its runs
+alike). With the first run alone, a ray that crossed the shadow and
+reached the sunlit sea read the aerosol as before, and the veil had a step
+where the shadow's span began. Denser at its start from
+the top of the air, the last of 20 steps of a ray straight down was 10 km
+long and read the air 5 km up: the aerosol, within 2 km of the sea, gave
+less than half its light (0.016 of green straight down from 100 or 400 km
+alike, the eye above the air; 0.038 from 11 km; the reference's 0.034), and the Earth by day was too blue
+under too thin a veil. Each sample adds, for the sun and for
 the moon, `addLight`:
 
 - light scattered once, if the planet does not hide the source: the
@@ -1572,7 +1584,43 @@ the joins between its kinds drew flat-topped blocks, walls and rims.)
   stands higher over the largest of its cells of 4 km to 1 km, by up to
   0.7 `CF_RELIEF` = 0.35 of its height (some 100 m; the profile is read at
   `t / (1 + rise)`): relief without holes, which a low sun shows and a
-  high one hardly.
+  high one hardly. Over that, domes of unlike size packed edge to edge:
+  the top sinks between them by up to `CF_DOMES.x` = 0.35 of its height,
+  as a shift of the profile (`(t + dip) / (1 + rise)`, so that the lumps
+  on it keep their size). The domes are the balls of `uHeads` of 2 km,
+  1 km and 500 m (one read), each taken as a paraboloid `1 - d^2 / 2`
+  of its radius `d`, wider than the ball, to the read's floor at
+  `d^2 = 2`: every place lies under some dome, and neighbours meet in
+  V-shaped creases. The highest of the three wins, by weights
+  (`CF_DOME_W`, `CF_DOME_B`) that swap the 2 km and the 1 km domes over
+  patches of the noise read at 32 km (`m.r`): here large cells, there
+  small. The dip is `(1 - dome)^1.5` (broad crowns, narrow creases);
+  from afar, where the domes are a few pixels wide (the read's level
+  from -1.75 to -0.25), the top sinks by its mean instead (`CF_DOME_MEAN`,
+  from a Monte Carlo of the balls): their creases were fields of equal
+  dark specks from 40 km and from cruise height. Only in a sheet
+  (`1 - form`), not in the record's smooth. (As the balls themselves, half-spheres on a floor, the largest
+  read as a flat pancake a km wide from 3 km, and the floor between
+  them as broad soft hollows. A power over 1.5 on a narrower dome made
+  mesas: flat tops with cliffs. A second read drawn out along the wind,
+  for rows, drew streaks towards the horizon from cruise height.)
+  The dip only lowers the field, so it is worked out only where the
+  sheet may hold cloud without it (elsewhere the place is outside either
+  way): where its field is over 0, or under it by no more than the knobs
+  that the fine noise raises where the form is high (`0.2 * CF_KNOB *
+  form`, the margin of `cloudField`'s own gate). It is read only where it
+  does not fade to its mean. The early way
+  out (`tTop`) is lower by the least dip, its mean from afar, where no
+  heap stands. In clear air between the top without the dip and the
+  sunk top the march takes longer steps (see the march). Counted per
+  pixel in the overcast view of `d3dperf` (1920 x 1080, the second
+  stage), the dip read at every place under the bound took a read of
+  `uHeads` at 14.3 of the 19.5 reads of the field, mostly in clear air
+  over the top, and the sunk top 1.7 more reads with the whole shape
+  worked out; the low clouds' two stages took 45 % longer on GL and the
+  frame a third longer on Direct3D 11. Now 7.1 reads of `uHeads`, and
+  a few more whole shapes than before the domes (13.2 against 12.6);
+  the two stages take about a fifth longer than without the domes on GL.
 - **The fine noise** (`cloudField`): `uNoise` again, 7 times finer
   (`DETAIL`: Worley cells of 285, 143 and 71 m), read at the pixel's own
   mip level (from far, cells of a few pixels thin the cloud evenly and do
@@ -1662,9 +1710,9 @@ seen from far above.)
     R at the middles of the first lattice's cells, G at the corners; read
     by `texelFetch`, no sampler of its own; far's own read stays on level
     0). The groups are where the field is over a mark `FS_MARK`, about
-    0.557 at 0.05 and 0.545 at 0.5, less 0.04 more over the change to
-    main's heaps; so the groups hold some 0.4 of the sea, and the slider
-    sets how much cloud they hold (below). The hashes' salts put the place
+    0.571 at 0.05 and 0.562 at 0.5, a little higher over the change to
+    main's heaps (most at 0.4); so the groups hold some 0.35 of the sea,
+    and the slider sets how much cloud they hold (below). The hashes' salts put the place
     where the page opens deep inside a group (the field 0.82 there).
   - *Bodies, small sites and corner sites* (`fewSite`, `fewAdd`): in each
     large cell of `FS_CELL` = 5.12 km a body, in each of its four cells of
@@ -1716,8 +1764,9 @@ seen from far above.)
     the sites are not read. Under 0.05 the groups empty as main's clouds go
     (none by 0.03). The cover from 30 km straight down, over 49 places that
     tile the map (the left 55 % of each still, away from the glitter):
-    COVER49 at 0.05 to 0.5 (main: 0.027, 0.031, 0.034, 0.038, 0.042, 0.047,
-    0.052, 0.056, 0.061, 0.065).
+    0.028, 0.031, 0.034, 0.038, 0.043, 0.047, 0.052, 0.058, 0.058 and 0.065
+    at 0.05 to 0.5, within 0.003 of main's (0.027, 0.031, 0.034, 0.038,
+    0.042, 0.047, 0.052, 0.056, 0.061, 0.065) and nowhere falling.
   - *Cost*: a place reads the sites of its body's disc (the body and one
     small site) or of its corner's, sometimes both near their edges, and
     none in the gaps; there the distance to the nearest disc bounds the
@@ -1726,7 +1775,13 @@ seen from far above.)
     dome. Small sites are left out of reads from mip 3.5 on (the sea's
     mirror, the first stage far off). The sites stay three calls, not a
     loop: kept a loop (`LONG_N`), the clouds' passes took 10 to 30 % longer
-    on this machine's GL. COST. The tests on `few` take `UNSEEN` (see the
+    on this machine's GL. On GL (`EXT_disjoint_timer_query`, 1920 x 1080,
+    cloud 0.2) the clouds' passes take 1.17 times main's from 3 km and 0.83
+    times from 0.3 km (less cloud in that view). Direct3D 11 compiles
+    `fs (CLOUD_PASS)` some 1.5 to 1.7 times as long as main's (6.4 to some
+    10 s with `d3d fxc`): any code of the sites, a few hundred
+    instructions, costs that, not one part of it (the hash, the power, the
+    dome, the fetch). The tests on `few` take `UNSEEN` (see the
     GLSL rules in [development.md](development.md)).
   - *The map of the tops* takes the sites' domes, and the discs only within
     reach of a site (up to 0.3; from there on, all of them).
@@ -1870,14 +1925,49 @@ grows with them.
   the near part no longer took from the budget). With 160, rays that pass under a deck towards the horizon ran
   out of steps before they met it, and the sky behind showed as a thin
   pale-blue line.
+- Seen from far above, the steps are no longer than `DS_UP` = 0.4 km of
+  height (`upStep`, from the ray's slope where it enters the shell): from
+  400 km, 45 degrees down, steps of a share of the distance were 2.5 km
+  long and crossed a deck of some hundreds of metres in one or two,
+  landing in it or not by the jitter, so the deck was a grey, see-through,
+  grainy sheet (the same with 300 frames; with steps four times shorter, a
+  smooth white sheet). It goes over with the eye's height from 40 to
+  100 km (`orbitShare`), so that up to 40 km the steps are as before on
+  every level of quality (`DS_REL` grows with `Q_MARCH`: on `low` a cap
+  alone bit from some 27 km of distance on, and the steps over a deck
+  39 km down were 35 % shorter). From orbit at `max` it bites where the
+  clouds are more than some 90 km below the eye (`DS_UP / DS_REL`),
+  continuous in the distance. On the levels with longer steps the cap
+  grows as the square root of `Q_MARCH` (0.8 km on `low`, 0.69 on `mid`):
+  a deck from 400 km is still a smooth sheet there, where 1.6 km on `low`
+  (as `Q_MARCH` itself) was grainy and see-through again; with 0.4 km the
+  frame on `low` took 1.14 ms on GL against 0.81. It
+  caps the step's share of the distance (`rel`) at `upStep` over the
+  distance where the ray enters the shell, once a ray: through the shell
+  the distance grows by a few km of some hundreds. (As a cap on each step
+  the picture was the same, but the frame over a deck at 0.5 km took 1.15x
+  as long on Direct3D 11.)
 - The plan must not jump where the end of the ray does: a ray that meets
   the sea is planned as if the sea were a mirror and the ray went on up to
   `CT`. So a cloud in front of the horizon looks the same above and below
   it.
 - In clear air the field tells roughly how far the next surface is: steps
-  of `0.35 * |f|`, between `FINE * ds` and `COARSE * dsAir`. A long stride
+  of `0.6 * |f|`, between `FINE * ds` and `COARSE * dsAir`. A long stride
   that lands inside a cloud steps back, and the next three steps in clear
-  air are at most `ds`, so edges come out crisp. Inside, steps of
+  air are at most `ds`, so edges come out crisp. Under a sheet's top as it
+  stands without its domes but over the top sunk between them
+  (`sheetGap`, how far over it, from the profile solved for the field's
+  0), a ray going down steps 0.5 to 0.8 of the way down to the sunk top
+  (less a share new for each pixel and frame, as over the tops): the
+  field there is the sheet's density, near 0, and the march crept through
+  that band at `FINE * ds`. Only for rays going down by more than 0.05
+  to 0.1 (faded in; a grazing ray goes far sideways in such a stride and
+  may cut a crown there), and not where heaps or towers stand in the
+  sheet (`heapMix`): the stride does not see them, and it cut the heads
+  off a heap standing into a gap. (Steps no finer than `1.5 ds` there
+  besides went into the deck without stepping back where `ds` is long:
+  from 40 km, a field of dark specks.)
+  Inside, steps of
   `0.5 * f`, at most `ds` while more than 60 % gets through, growing to
   `dsAir` where little does; in a faint fringe as long as takes a seventh
   of the light, up to `dsAir`.
@@ -2380,6 +2470,13 @@ What reads the light's map:
   was cut out along it, hard, and with a low sun into blocks (one texel is
   drawn out along the light on the sea). Points spaced evenly over a disc
   left round blots; spaced evenly out from the middle, they weigh it more.
+  From orbit (`orbitShare`) the radius is at least the map's texel where
+  the sea is read: a texel is some 14 km wide 500 km from the eye, where
+  the clouds are 1 to 3 km, and read over less, the glitter there was a
+  field of blocks drawn out along the light. The glint is now one patch,
+  the far clouds' shadows only a soft dimming in it (photographs show the
+  clouds and their sharp shadows standing in it). Below 40 km the same
+  stills differ by one level in 5 to 51 pixels of 921 600 (the compiler).
   And `seaThrough` reads it for the light that the clouds let down onto
   the water diffusely (see [The sea](#the-sea));
 - the glare: the clouds towards the sun dim it (`cloudShadow(o)`);
@@ -3196,7 +3293,13 @@ half; 0 none; 1 all.
   shades it (`ciMid`).
 - **Its depth straight up** (`MID_MAP`, `midColumns`): layer 4 of the
   light's map (`uShadow`), on a level plane through the eye, warped as the
-  others: as it is, smoothed over some 300 m and over a kilometre. Drawn
+  others: as it is, smoothed over some 300 m and over a kilometre. Each
+  sample lies on the sphere of its own height, as `midColumns` looks a
+  place up by its place across (from orbit; up to 40 km on a parabola, as
+  the views there were tuned: the sphere moved them by up to 5 levels in a
+  few pixels; from 40 to 100 km it goes over, `orbitShare`, with no jump). On the parabola the map was marched too high
+  far off, 2.3 km at 1500 km from under the eye, and from orbit it read no
+  column at all from some 1000 km on. Drawn
   for a frame whose layer has changed, and again once the aircraft has
   flown `SHADOW_STALE` (when no other layer is drawn in that frame).
 - **What lies under it.** The low clouds: the sun's light by the layer's
@@ -4224,14 +4327,22 @@ all dimmed and reddened by the air:
   from below it is van Rhijn's factor of a thin layer (6 at the horizon,
   where the old factor's 3.2 takes in the air's loss). From above the
   layer no ray to space meets it but along the limb: there it lies
-  edge-on, some 90 times as bright as straight up, a thin line under a
-  black sky; and it lies over the planet too (1 to 2 times). The part of
+  edge-on, at most 68 times as bright as straight up, a thin line under a
+  black sky; and it lies over the planet too (1 time at the nadir, up to
+  5.9 times just inside the limb). The part of
   the layer before a ray's lowest point lies in front of the air and
-  keeps all its light; the rest takes the air's loss as below. Before, the
+  keeps all its light; the rest takes the air's loss as below. That near
+  part (`glowNear`) is added after the rest, whatever lies behind it:
+  added with the light from space, it was lost where a deck along the limb
+  hid that, a darker line under the airglow's and a step at each cloud's
+  edge. It is worked out only from 40 km up and off the ground. Before, the
   airglow was added to every ray to space at every height: from orbit the
   sky over the limb glowed grey and there was no line. Its colour is the
   page's airglow colour at every height (`uWL` to the power -3);
-  photographs from orbit show the line green (the oxygen's 557.7 nm).
+  photographs from orbit show the line green (the oxygen's 557.7 nm). (Drawn
+  in the colour of its lines from orbit, the green line and a red layer
+  above it, it came out grey and dimmer: the night is drawn as the
+  dark-adapted eye sees it, and the rods see no colour.)
 - **The Milky Way** (`milkyWay`): a noise pattern on the real galactic
   plane, brighter towards its centre, relative to the airglow.
 - The air takes only half of the airglow's light away: it scatters much
@@ -5719,7 +5830,7 @@ count, capped by `uTrust`, which the JS sets per frame:
 | First frame, canvas resized, or a jump of more than 1 km | 0 | 1 |
 | The light changed (`look`: time, date, moon, haze, wind, cirrus, altitude, cloud, the middle clouds), for `RELIGHT` + 1 = 7 frames. A climb in flight is motion, not a change: the past is moved along (`uWay.y`); a jump of the altitude in flight (the slider, the field) of more than `CLIMB_STEP` = 50 m beside the flight's own climb (`state.climbed`, which `fly` adds to) is a change; a smaller one (a slider step of 20 m below 13 km, under 50 m up to some 18 km) is moved along as a climb. (Before, any change of more than 50 m a frame was one: a climb of 15 degrees passes that from 6955 km/h on in frames of 0.1 s, and every frame of it was drawn anew) | 1 | 1/2 |
 | The view moves, the aircraft flies, or the exposure moves | `IN_MOTION - 1` = 9 | 1/10 |
-| A frame of flight goes further than `WAY_HELD` (83 m: 3000 km/h for the longest frame, 0.1 s, so never up to 3000 km/h) | 9 times `WAY_HELD` over the way of the frame (5.4 at 30 000 km/h in frames of 16 ms, 2.7 in frames of 33 ms) | more |
+| A frame of flight goes further than `wayHeld` (`WAY_HELD`, 83 m: 3000 km/h for the longest frame, 0.1 s, so never up to 3000 km/h; times the square of the eye's height over 13 km, the highest tops, over `WAY_NEAR` = 27 km, from 40 km up: the depths within a pixel part by the way over their distance squared, 17 km from 400 km) | 9 times `wayHeld` over the way of the frame (5.4 at 30 000 km/h in frames of 16 ms, 2.7 in frames of 33 ms) | more |
 | At rest | 63 | 1/(n + 1): the plain mean |
 
 The frames are tone-mapped before they join the mean, so a frame drawn
@@ -6210,7 +6321,7 @@ later if the page starts without cirrus: when cirrus is first shown):
 | `uMS` | 0 | 512 x 344, RGBA32F, or RGBA16F without float filtering | JS: `buildMultiScatter` (y 0 to 215: 40 wide, and the aerosol's views from x 40 to 279, y 0 to 107), `buildDepths` (y 216 to 343) | The air's tables in one texture (Direct3D 11 gives a program 16): multiple scattering, the sky's light on the clouds and the cirrus, its lean and shape, what the aerosol scatters of it by the view; then the depth to the top of the air (`depthToTop`) |
 | `uStars` | 1 | 1024 x 128, RGBA32F, nearest | JS, `buildStars` | Star catalogue |
 | `uNoise` | 2 | 128^3, RGBA8, mipmapped, repeating | `noise` shader | R: Perlin-Worley; G, B, A: Worley at 4, 8 and 16 cells per tile (G and B rounded at their points), each with half and a quarter of that size on it. The cirrus's fibres read G, B and A in a plane (see [Cirrus](#cirrus)) |
-| `uHeads` | 22 | 128^3, RGBA8, mipmapped, repeating (9.6 MB with its mipmaps) | `noise` shader, each slice with the noise's | The heads of heaps (see [Low clouds](#low-clouds)): R, G, B, A: round heads on jittered lattices of 4, 8, 16 and 32 cells per tile (each point kept 0.15 of a cell off the cell's sides; a ball of a radius of 0.4 to 0.64 of a cell, a little flatter than wide; the eight cells round the nearest corner hold every ball that reaches a place). The height of the ball's surface, 0.5 at its rim; where two meet the higher wins |
+| `uHeads` | 22 | 128^3, RGBA8, mipmapped, repeating (9.6 MB with its mipmaps) | `noise` shader, each slice with the noise's | The heads of heaps, and (R, G, B) the domes of a sheet's top (see [Low clouds](#low-clouds)): R, G, B, A: round heads on jittered lattices of 4, 8, 16 and 32 cells per tile (each point kept 0.15 of a cell off the cell's sides; a ball of a radius of 0.4 to 0.64 of a cell, a little flatter than wide; the eight cells round the nearest corner hold every ball that reaches a place). The height of the ball's surface, 0.5 at its rim; where two meet the higher wins |
 | `uTower` | 30 | 384 x 64 x 64, R8, three levels, clamped (2 MB) | `noise` shader, a slice of each model with the noise's first 64 slices | The towers' models (see [Low clouds](#low-clouds)), six side by side along x, a slice a height: how far inside the model's surface a place is. |
 | `uWeather` | 3 | 1024^2 over 256 km, RGBA8, mipmapped, repeating | `noise` shader | The layer of low cloud (see `cloudLayer`). R: its amount; G: its depth; B: gusts on the sea (and the level of the bases); A: where the air rises (towers) |
 | `uFar` | 12 | `FAR_MAP` = 128^2 over 256 km, RGBA32F (RGBA16F where the GPU cannot draw or filter full floats, RGBA8 where it draws no half floats), linear, repeating, with a level 1 of 64^2 (min filter linear mipmap nearest, so that Direct3D 11 shows level 1; the reads of level 0 at level 0 are as before) (320 kB) | `far` shader, two draws after the weather map's mipmaps | level 1: the groups' field of few heaps (see the low clouds) at the middles of the large cells (R) and at their corners (G), read by `texelFetch`. Level 0: `far` (see `cloudLayer`): the weather map's levels 5 and 6 in equal parts, texel (i, j) at the place (i, j) / `FAR_MAP`, where both levels have their kinks, so that the filter between texels gives the field the levels give. Its texels are 2 km: the filter steps every 7.8 m (1 / 256 of a texel) and moves the noise by 4 m at most, where a read of the weather map's level 5.5 moved it by up to 25 m every 31 m. A finer map falls out of the GPU's cache and costs frame time (1024^2: 1.04 to 1.08x on Direct3D 11). Half floats come out of the filter rounded to 1 / 2048, which moves the noise by up to 10 m |
