@@ -6128,10 +6128,11 @@ uniform float uLandOn;               // 1 once the image is on the GPU
 uniform vec4 uLandRGB[9];
 const float LAND_TEXEL = 2.0 * PI * RG / 5400.0;   // km, a texel along the equator
 // The map's colours are a picture's, not reflectances: its darks are too
-// dark (a forest some 0.013 of luminance, against 0.05 to 0.08 measured)
-// and its desert about right. The luminance is mapped as LAND_ALBEDO.x
-// times its LAND_ALBEDO.y power, the hue kept (a guess for the probe).
-const vec2 LAND_ALBEDO = vec2(0.7, 0.6);
+// dark and its lights too light (a forest 0.018 of luminance, the Sahara
+// 0.42, where they reflect some 0.045 and 0.3). The luminance is mapped as
+// LAND_ALBEDO.x times its LAND_ALBEDO.y power, which takes those two there,
+// the hue kept (a guess for the probe).
+const vec2 LAND_ALBEDO = vec2(0.5, 0.6);
 
 // The share of land at pg on the sphere, seen along d from t away, and its
 // reflectance (A).

@@ -3023,6 +3023,63 @@ the layer's base there, as the low bases are). So the sea
 under an altostratus is grey, not the blue of a clear sky. Their shadow
 (`midShadow`) joins `over`.
 
+## Land (a probe)
+
+Only with `?land=1` (`LAND_ON` in the JS): every program of `fs` is then
+compiled with `#define LAND`, and the code below exists only there.
+Without it the page compiles the text it did before (the source differs
+only by the lines inside `#ifdef LAND`), binds nothing more and fetches
+nothing more.
+
+- **The image.** `land.webp` beside `index.html`: NASA's Blue Marble: Next
+  Generation, the base map of August 2004 (no relief, no bathymetry),
+  5400 x 2700, equirectangular (7.4 km a texel), 1.9 MB (see
+  `THIRD_PARTY_NOTICES.md`; `tools/make-land.py` builds it). RGB: the
+  colour; A: the share of land, derived from the image (its sea is one flat
+  colour, its lakes near black) and blurred by 0.7 texels, so that the line
+  where it crosses a half is a smooth curve; under the water the colour is
+  the nearest land's, so that the filter mixes land with land along a coast.
+- **Loading.** `makeSky` fetches it and decodes it (`createImageBitmap`, off
+  the main thread) while the programs compile, and puts it on unit 31 once
+  the first picture is shown (`landPut`: `SRGB8_ALPHA8` with all its
+  mipmaps, trilinear and anisotropic): the first picture does not wait for
+  it. Until then (`uLandOn` 0), and if it fails, the sea is drawn
+  everywhere. `window.__land()` says where it is (`loading`, `ready`,
+  `failed`). The state is part of the frame's look: a still is drawn again
+  when it arrives.
+- **The place.** The eye's place on the Earth is `lat` and `lon` at the
+  start, moved by the way flown since (`state.landWay`, unwrapped, on a
+  flat map of degrees: `landFrame`). `uLandFrame` holds the page's axes
+  there (x west, y up, z south) on the Earth's: a point of the sphere `RG`
+  is turned into its latitude and longitude exactly, from orbit too. What
+  is missing for a true place: the sun stays that of the start's `lat` (on
+  the solar clock its longitude does not count), the page's north stays
+  its -z however far the way goes, and the weather knows nothing of the
+  land.
+- **Drawing** (`landAt`, `addLand`, called where the scene meets the sea).
+  The map is read with `textureGrad` along the pixel's footprint on the
+  ground (as the sea's, turned into the map's east and north). The coast
+  is as sharp as the footprint where the texels are larger than it, and the
+  mask's own mean where the footprint is as large as a texel
+  (`smoothstep` round a half, as wide as the footprint over the texel,
+  0.03 to 0.5). The colour is decoded from sRGB, its luminance mapped to
+  `0.5 Y^0.6` with its hue kept (the map's colours are a picture's: a
+  forest 0.018 and the Sahara 0.42 of luminance, where they reflect some
+  0.045 and 0.3; a guess for the probe), and turned into a spectrum by three
+  smooth bands mixed so that each channel has its own colour in the sun
+  (`landBasis`). The ground is matt: the light's own through the air and
+  the clouds (`down.x`, as the sea's body) and the sky's (`down.y` times
+  the light of the sky at the ground, as the sea's body). The sea's light
+  is weighed by what is not land, and not computed where all is land: no
+  waves, glitter, foam or mirror inland. The air in front, the clouds'
+  shadows and the haze are the sea's.
+- **Not reworked.** The air's tables take the ground as `ALBEDO` = 0.07,
+  the sea's: over a desert (some 0.35) the sky's light from below and the
+  light on the clouds' bases are those of a sea. The exposure meter meters
+  the bright ground as it meters anything else.
+- **Samplers.** The scene reads 15 textures; the map is the 16th, Direct3D
+  11's last.
+
 ## Middle clouds
 
 `midDensity`, `midClouds`. A second shell of cloud over the low clouds':
@@ -6435,6 +6492,7 @@ later if the page starts without cirrus: when cirrus is first shown):
 | `uIceWay` | 11 | a quarter of the ice's size, RGBA8, mipmapped, repeating | `ice` shader, from the ice and its age | R, G: the way the ice runs; B, A: the mean age of the ice, with its weight |
 | `uCiMap` | 13 | 256^2 over 256 km, RGBA8, mipmapped, repeating | `ice` shader | The cirrus's map: how much for each deck, and of what kinds |
 | `uRolls` | 25 | the level's `rolls`: 1024^2 over 128 km (`low`, `mid` 512^2 over 64 km; 256^2 without a GPU), RG16F, mipmapped, repeating; one texel of RG8 where the GPU draws into no half floats | `rolls` shader, 483 draws in batches, only on a page with middle clouds (at start, or when they are first shown) | The middle clouds' rolls (see [Middle clouds](#middle-clouds)). R: the pattern, -1 in a trough to 1 on a crest; G: its envelope |
+| `uLand` | 31 | 5400 x 2700, SRGB8_ALPHA8, mipmapped, trilinear and anisotropic where available, repeating in x (78 MB with its mipmaps) | JS, from `land.webp` after the first picture, only with `?land=1` | The ground's colour and the share of land (see [Land](#land-a-probe)) |
 
 Made with the clouds' amount (at the first frame, and again when `cloud`
 changes), by `fs` itself compiled with `TOPS_MAP` (`topsProg`):
