@@ -2410,12 +2410,17 @@ each cloud, not on its surface; no normal of the field enters it.
   depth overhead (2 to 6, as `below`), goes by the layer's form alone
   (`formSheet`: 1 up to a form of 0.5, 0 from 0.7, the range over which
   `basal` fades), which changes over kilometres and with the slider, not
-  by the base's field, which changes over a few hundred metres; and only
-  in the lower part of the column (`above` over the whole column at the
-  place, by the map of the columns, from 0.4 to 0.7), where a base is
-  (else the hollows between the heads of an overcast seen from above took
-  the slab's light from below, and the deck from 11 km turned blue between
-  its heads, a field of dark specks). Where the
+  by the base's field, which changes over a few hundred metres. The slab's
+  level is that of the light leaving its base downwards, so it holds only
+  for a place seen from below (the view's cosine to the up from 0 to
+  0.25, as the slab's own view factor counts it; seen from above or from
+  the side, the lower walls and rims of a sheet took it too: by day pale
+  flat patches along the edges of the gaps, at a low sun darker specks),
+  and only in the lower part of the column (`above` over the whole column
+  at the place, by the map of the columns, from 0.4 to 0.7), where a base
+  is (else the hollows between the heads of an overcast seen from above
+  took the slab's light from below, and the deck from 11 km turned blue
+  between its heads, a field of dark specks). Where the
   layer is a sheet, the light marched at a base is brought to the slab's
   level (times `deck.x` over `dSlab`, the marched light's formula at the
   slab's depth towards the light, `above / sunUp`: it keeps its relief),
@@ -2825,10 +2830,13 @@ their shade from it (see [Middle clouds](#middle-clouds)).
   let nearly all the light through a deck far off, and the sea towards
   the horizon mirrored a white sky). From that depth: what is left of the
   sky behind it, and the base's light there as `clouds` draws it
-  (`throughDeck`, the sun's part times `BELOW`; the sky's part in the
-  clouds' own unit, `2 cloudSky` at the base times the white surface's
-  light there, `uSkyLight`), seen aslant. (Kept in `2 cloudSky` alone
-  after #204 moved the deck to that unit, the sea under an overcast deck
+  (`throughDeck`, the sun's part times `BELOW`; the sky's part as the
+  scene draws it on a deck: `2 cloudSky` at the base times the white
+  surface's light there, `uSkyLight`, by the moon `SKY_UNIT` times `2
+  cloudSky`, and the night sky's own light), seen aslant. (Until #204 the
+  sky's part was `2 multiScatter` at sea level, the air's mean light
+  there, while the deck itself was drawn in `2 cloudSky`. Kept so after
+  #204 moved the deck to the clouds' unit, the sea under an overcast deck
   came out a tenth brighter while the deck grew darker, and at dusk a
   warm grey under a blue-grey deck.) Mirrored
   along one direction, three samples up the layer made a deck's cells
