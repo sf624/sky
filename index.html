@@ -2889,9 +2889,12 @@ const float CF_DISC_MIN = 0.52;
 // all of the field so fine, the sheets' domes speckled a deck from 40 km again: see CF_DOME_MEAN.) "Far above" is
 // the pixel's footprint over the height it looks down (heapHold, see the march): from HEAP_HOLD.x to .y km, the
 // level goes over to the held one. From 11 km at 720 lines the footprint is 8 m at every distance (a ray that
-// goes farther goes down less steeply): the views from aircraft heights read as before.
+// goes farther goes down less steeply): the views from aircraft heights read as before. From HEAP_HOLD.z to .w km
+// (some 70 to 100 km up) it goes back to the pixel's own: the march's steps there are too long for the held
+// detail, which stepped over more of a heap than it added (5 to 7 % less cloud than without it from 100 to 400 km,
+// for 13 % more time).
 const float HEAP_LOD = -2.4;
-const vec2 HEAP_HOLD = vec2(0.009, 0.04);
+const vec4 HEAP_HOLD = vec4(0.009, 0.04, 0.08, 0.12);
 float heapHold = 0.0;
 float heapLod(float lod, bool fine) { return fine ? mix(lod, min(lod, HEAP_LOD), heapHold) : lod; }
 // Between 40 and 100 km the map is read turned at some places and not at others, place by place (TURN_W: the share
@@ -4543,7 +4546,8 @@ void clouds(vec3 o, vec3 d, float ta, float tb, float jitter,
   const float DS_UP = 0.4 * sqrt(Q_MARCH);
   float upCos = max(abs(dot(d, normalize(d * max(ta, 0.0) + eye()))), 0.05), upStep = DS_UP / upCos;
   // (The pixel's footprint over the height it looks down, km: see HEAP_LOD.)
-  heapHold = smoothstep(HEAP_HOLD.x, HEAP_HOLD.y, 0.8 * pix * max(ta, 0.0) * upCos);
+  float heapFoot = 0.8 * pix * max(ta, 0.0) * upCos;
+  heapHold = smoothstep(HEAP_HOLD.x, HEAP_HOLD.y, heapFoot) * (1.0 - smoothstep(HEAP_HOLD.z, HEAP_HOLD.w, heapFoot));
   // (The cap over orbitShare: none below 40 km, the cap itself from 100 km, exactly as without the going over.)
   rel = min(rel, upStep / (max(ta, knee) * max(orbitShare(), 1e-6)));
   float ds = max(DS_NEAR, ta * min(DS_REL * (1.0 + ta / L), rel)), dsAir = max(DS_MIN, ds);
