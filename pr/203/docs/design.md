@@ -1774,6 +1774,37 @@ the joins between its kinds drew flat-topped blocks, walls and rims.)
     through a heap, which glowed evenly from behind). On heaps the small
     cells of the fine noise weigh more (0.4, 0.33, 0.27), and the read 8
     times finer twice as much: grain down to some 10 m near the eye.
+- **Near the eye** the base shape's reads (`uNoise` and the heads of
+  `uHeads`) move by up to half a texel each frame (`shake`), 30 % of that
+  from 300 m on, where a pixel is finer than about 1 m (within some
+  hundreds of metres of the eye): through the GPU's filter the noise bends
+  where its texels meet, every 62 m, and from inside a cloud's fringe the
+  fog showed flat grey polygons with straight edges; the mean over the
+  frames is the read smoothed over a texel. Each pixel's shake starts
+  where a hash of the pixel says, and steps each frame by the fractions of
+  the golden ratio, the silver ratio and root 3, which spread any run of a
+  pixel's frames evenly along each axis and over the cube (Roberts's R3
+  sequence did as well over the cube, but its step of 0.67, near 2/3, left
+  gaps along one axis in 39 frames). Within a frame the shake is noise
+  from pixel to pixel; over the frames of a still each pixel's mean comes
+  out nearer the smoothed read than with draws apart. Until #206 each
+  pixel drew a new shake each frame (a hash): within some 100 m of the eye
+  a cloud then changed from pixel to pixel by as much as from cloud to sea,
+  and the mean of the 39 frames at rest kept a spray of light and dark dots
+  over the thin part of a cloud just under the eye (the `near-veil-*`
+  entries of `tools/look.json`: the fine contrast 3.4 and 4.2 before, 2.2
+  and 2.7 after; the clear sea alone 2.0). One shake for every pixel of a
+  frame settled finer at rest (1.7 and 2.2), but in flight, where the mean
+  holds some ten frames, each frame moved the whole near cloud at once: it
+  brightened and darkened patch by patch, with blocky sprays, and the
+  change from frame to frame over 8 pixels and more was up to 50 times
+  main's (at 50 km/h); per pixel it is main's. Starts with little coarse
+  content (interleaved gradient noise, the R2 dither) settled no finer
+  than the hash (2.3 and 2.9). Read as its mean in one frame instead (a
+  quadratic B-spline, in eight reads), it came out at 1.6 and 2.1, but the
+  frame took 1.13 to 1.3 times main's on Direct3D 11 in views far from any
+  cloud (`overcast`, `default`), whether the reads were written out, in a
+  loop, or behind a bound the compiler cannot know.
 - **The base**: `min` with the field of a flat floor at the level, 8 per
   km: only the lowest 60 m count as a base (`fb`, for the light under a
   deck).
@@ -2388,9 +2419,19 @@ each cloud, not on its surface; no normal of the field enters it.
   above)` of what falls on it (two streams, `COLUMN` = 0.11), the sun's
   light a little more with the sun high (`0.5 + 0.75 mu0`), and what comes
   out of the base is brighter overhead than aslant (`3 (1 + 2 cos) / 7`, the
-  overcast sky of the CIE). The sun's part has a gain of `BELOW` = 0.5, set
+  overcast sky of the CIE). The sun's part has a gain of 0.5, set
   against photographs; the sky's part none, plus the 6 % the sea sends
-  back up. So a base follows the depth over each place: dark under thick
+  back up: `DECK_LIGHT` = (0.5, 1.06), defined in the script, which
+  compiles `fs` with it (`glslFloat`: the shader gets the script's numbers
+  as they are) and takes the same for the white balance's light under a
+  deck (see [Exposure and the tone curve](#exposure-and-the-tone-curve), the white balance).
+  (Until #205 the shader had its own `BELOW` = 0.5 and the balance did not
+  take it.) The base's light and the balance's light under a deck are one
+  source now; the other lights under a deck are not, and are older: the
+  light that the deck lets down onto the sea (`seaThrough`, below) takes
+  the sun's part without `DECK_LIGHT.x`, twice the base's share, and the
+  meter's mean of the low clouds for the air under them (`LOW_BEAM`,
+  `LOW_SKY`, see the meter) is a third model. So a base follows the depth over each place: dark under thick
   cells and rolls, light under thin parts. `above`, the depth straight up:
   the map of the columns (`columnDepth`, see [The clouds'
   shadow](#the-clouds-shadow)), the mean of two columns up to `SPREAD` =
@@ -2836,7 +2877,7 @@ their shade from it (see [Middle clouds](#middle-clouds)).
   let nearly all the light through a deck far off, and the sea towards
   the horizon mirrored a white sky). From that depth: what is left of the
   sky behind it, and the base's light there as `clouds` draws it
-  (`throughDeck`, the sun's part times `BELOW`; the sky's part as the
+  (`throughDeck`, the sun's part times `DECK_LIGHT.x`; the sky's part as the
   scene draws it on a deck: `2 cloudSky` at the base times the white
   surface's light there, `uSkyLight`, by the moon `SKY_UNIT` times `2
   cloudSky`, and the night sky's own light), seen aslant. (Until #204 the
@@ -5576,17 +5617,60 @@ At the end of `main`:
    - **Under a layer.** What the camera sees from under a cloud layer is
      lit by the light through it: the sun's beam by 0.5 + 0.75 times its
      cosine and the sky's light whole, as a slab lets them through
-     (`addLevel`'s `slab`, on the level sea). The estimate goes that far
-     towards it (in log) as the layers cover the eye: the middle sheet by
-     its form, its amount (whole from 0.7) and from its top down to its
-     base; the low deck by its mean cover (`lowCover`,
-     `smoothstep(0.4, 1, cloud)`) and from its tops down to its base
-     (`lowOver`: the base `LOW_LAYER[0]` = 0.75 km over the level and
-     `low.base`, the deck `LOW_LAYER[1]` = 1.2 km deep at `low.depth` 1).
-     It goes over smoothly with the amount (the balance's blue over red,
-     in log, under a sun 2 degrees up: +0.34 clear, +0.33 at 0.4, +0.19 at
-     0.6, -0.15 overcast) and with the eye's height (-0.15 at 0.3 km under
-     the overcast, -0.02 at 1.2, +0.15 from 1.8 km over it).
+     (`addLevel`'s `slab` with `SHEET_LIGHT`, on the level sea). The
+     estimate goes that far towards it (in log) as the layers cover the
+     eye: the middle sheet by its form, its amount (whole from 0.7) and
+     from its top down to its base; the low deck by its mean cover
+     (`lowCover`, `smoothstep(0.4, 1, cloud)`) and from its tops down to
+     its base (`lowOver`: the base `LOW_LAYER[0]` = 0.75 km over the level
+     and `low.base`, the deck `LOW_LAYER[1]` = 1.2 km deep at `low.depth`
+     1).
+   - **Under a low deck.** What the camera sees there is the deck's base,
+     lit by the light that came down through the deck as `clouds` draws
+     it (`throughDeck`): the sun's part by `DECK_LIGHT[0]` = 0.5 times 0.5
+     + 0.75 times its cosine, the sky's by `DECK_LIGHT[1]` = 1.06, both at
+     the deck's base (`lightThrough`); the shader is compiled with the
+     same `DECK_LIGHT`. By the moon, the sky's part is the moon's as
+     `clouds` lights a cloud by it, `SKY_UNIT` (0.35, defined in the
+     script too) of `2 cloudSky` (`addLevel`'s `cloudSky`): the shader has
+     the drawn sky's light on a cloud (`uSkyLight`) for the sun only. (Taken
+     from the sun's tables, as the light above a deck is, the moon's sky
+     light under a deck was a quarter brighter than `clouds` draws it and
+     bluer (blue over red 2.7 against 1.8 with the moon 20 degrees up), and the balance under a closed deck by a full moon went
+     from 1.15 blue over red to 0.96; now 1.15, as above a deck.) The
+     balance for that light alone (`balanceOf`, the
+     rule below, margin and all) is mixed in log with the balance above
+     by the deck's share over the eye: the low layer's cover and
+     `lowOver`, as above, times the share of the layer that is a deck
+     (`lowDeck`, `smoothstep(0.5, 0.9, cloud)` with the record's form
+     added: none among heaps at 0.5 and under with the form 0, the
+     default, and none over the tops, where the balance is as it was; a
+     form over 0 makes the layer a sheet at a smaller amount, in `fs` and
+     here alike). The unit tests hold the balance to a table of the one
+     before (`tools/test/balance-before.json`) wherever the deck has no
+     share. So, as a camera or an adapted eye
+     does, the balance takes most of the blue of the light under a deck
+     out: under a closed deck from 0.3 km with the sun 8.6 degrees up its
+     blue over red is 0.873 (daylight's 1.152), and the base 1.22 to 1.25
+     as shown, 1.27 to 1.31 under a cover of 0.9: grey to faintly
+     blue-grey, not neutral. It goes over with the cover (towards the sun
+     there: 1.47 at 0.5, 1.31 at 0.6, 1.08 at 0.7, 0.97 at 0.8, 0.89 at
+     0.9) and with the eye's height through the deck (0.87 up to 0.8 km,
+     0.90 at 1, 1.06 at 1.5, and 1.196 at 2 km, over the tops, as before).
+     The light the balance takes and the base as drawn agree with the sun
+     low (blue over red 1.257 and 1.259, linear); by day the base is
+     warmer (0.83 against 0.90: there the forward lobe of the light
+     marched in the cloud, `ms`, is added to the deck's light, and the
+     beam at the base is redder by 4 %), and the deck by day is 0.94 to
+     0.97 as shown (0.97 to 0.99 before). Until #205 the balance took the
+     sun's light without the gain and on the level sea, mixed into the
+     estimate with the rest: under the closed deck with the sun 8.6
+     degrees up blue over red 0.93 against the base's 1.26, so the
+     balance moved by some 4 % (its margin about daylight's) and the base
+     stayed 1.78 to 1.89 as shown, steel blue. Mixed into the estimate
+     instead of after the rule, the deck's light left the balance still up
+     to a cover of 0.8 (within the margin) and then moved it by 0.1 in log
+     between 0.80 and 0.85.
    - **The open sky.** Across the black body's line (green against
      magenta, below) the balance follows the light only where the picture
      shows the light's own colour: on the Earth (the rays that meet the
