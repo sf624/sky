@@ -4672,6 +4672,30 @@
    "note": "The largest flat part round the largest oval that is 10 levels paler than the cloud round it, in the cloud mask, as in base-cut-outs-0.3km: 0.130 bad (and with #204's first commits), 0.023 fixed. The arc at yaw=180 lost its crisp outline too, but a soft pale smooth area stays to its left (flatPlate over the upper 60 %: 0.033 bad, 0.020 fixed), so it has no entry.",
    "bad": "#200",
    "fixed": "#204"
+  },
+  {
+   "name": "deck-base-grey-low-sun-0.3km",
+   "q": "alt=0.3&cloud=1&date=172&time=18.4&pitch=10&yaw=115&speed=0",
+   "reported": "2026-12-02",
+   "wrong": "under a closed deck from 0.3 km with the sun 8.6 degrees up, the base came out steel blue (blue over red 1.78 to 1.89 as shown), where a camera or an adapted eye under such a deck balances the light through it to grey or faintly blue-grey: the white balance took the light under the deck without the sun's gain the base is drawn with, and its margin about daylight kept it where it was",
+   "measures": [
+    {
+     "measure": "meanColour",
+     "label": "base b/g",
+     "region": [
+      0.3,
+      0.05,
+      0.4,
+      0.25
+     ],
+     "of": "bg",
+     "min": 1.06,
+     "max": 1.27
+    }
+   ],
+   "bad": "#204",
+   "fixed": "#207",
+   "note": "The base over the eye, its colour in linear light as shown. 1.397 on main at #204, 1.139 fixed (low-deck-grey-low-sun-0.3km went from 1.223 to 1.176). The limits from the owner's choice (#205), not from a photograph: blue over red 1.2 to 1.35 as shown (b/g about 1.12 to 1.24), grey to faintly blue-grey and not neutral; with the balance following the deck's light the whole way (no margin) b/g 1.05. Photographs of decks at a low sun give 0.38 to 4.1 in blue over red and pin no target."
   }
  ]
 }
