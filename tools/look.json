@@ -4428,6 +4428,36 @@
    "note": "At a fixed exposure, the cloud mask (luma 180 or more) over the middle of the view, the ground of the 11 km view (the cloud layer taken at 1.8 km), over the whole 11 km view: 0.63 on main at #204, 0.78 at #209, with the heaps' shape read at a level of detail held from far above (HEAP_LOD). The mask counts bright opaque pixels only; the clouds' mean opacity over the same 40 km square (a probe page) was 26 to 28 % under 11 km's on main and 9 to 11 % under it at #209. The rest of the mask's loss is the air's veil and the pixels a heap only partly covers. The limit lies half way between main's mask and #209's."
   },
   {
+   "name": "orbit-cover-heaps-0.5-40km-low",
+   "q": "alt=40&cloud=0.5&date=227&lat=40.63&lon=14.6&time=12&pitch=-90&yaw=180&cirrus=0&mid=0&expo=-0.7&quality=low",
+   "reported": "2026-12-03 (#208)",
+   "wrong": "heaps (cloud 0.5) straight down from 40 km on the level low had less cloud with the held detail than without it: its steps there (0.6 km) stepped over more of a heap than the held detail added; the hold ended by the pixel's footprint, not by the steps",
+   "measures": [
+    {
+     "measure": "cover",
+     "label": "cloud mask over the ground of the 11 km view, over that view's",
+     "region": [
+      0.38,
+      0.38,
+      0.24,
+      0.24
+     ],
+     "cloudLuma": 180,
+     "against": "orbit-cover-heaps-0.5-11km",
+     "againstRegion": [
+      0,
+      0,
+      1,
+      1
+     ],
+     "min": 0.39
+    }
+   ],
+   "bad": "#209",
+   "fixed": "#209",
+   "note": "At a fixed exposure, as orbit-cover-heaps-0.5-40km, on the level low. 0.424 on main (no hold); 0.349 at #209 while the hold of the heaps' detail ended by the pixel's own footprint (80 to 120 m), which on low comes only at some 50 km; 0.424 again at #209 with the hold ended by the march's finest step (HEAP_HOLD.zw), which on low comes at 20 to 30 km. The limit lies half way."
+  },
+  {
    "name": "orbit-cover-heaps-0.5-70km",
    "q": "alt=70&cloud=0.5&date=227&lat=40.63&lon=14.6&time=12&pitch=-90&yaw=180&cirrus=0&mid=0&expo=-0.7",
    "reported": "2026-12-02 (#208)",

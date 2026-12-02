@@ -2901,8 +2901,8 @@ const float CF_DISC_MIN = 0.52;
 // own footprint instead, as at first, the hold went on to 100 km on max at 1080 lines and to 275 km at 2160, and was
 // over by 50 km on low; on low, held at 40 km, it had 16 % less cloud than without it: its steps of 0.6 km there
 // stepped over more of a heap than the held detail added. On max from orbit it is no loss: there the same ground had
-// 0.142 of cloud held at every size, and 0.106 to 0.171 at the pixel's own level, by the size; held, the frame took
-// some 13 % longer.)
+// 0.142 of cloud held at every size, and 0.106 to 0.171 at the pixel's own level, by the size; held, the low clouds'
+// pass took 12 % longer at 1080 lines.)
 const float HEAP_LOD = -2.4;
 const vec4 HEAP_HOLD = vec4(0.009, 0.04, 0.09, 0.135);
 float heapHold = 0.0;
