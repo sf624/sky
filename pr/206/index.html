@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <!-- The Pages workflow replaces "dev" with the commit (and the pull request) it publishes: shown by ?debug=1. -->
-<meta name="build" content="e8b48ed PR #206">
+<meta name="build" content="02dae0a PR #206">
 <title>Sky — レイリー散乱の空</title>
 <style>
   :root {
@@ -4522,17 +4522,24 @@ void clouds(vec3 o, vec3 d, float ta, float tb, float jitter,
   // cloudShape): read through the GPU's filter its surfaces are facets 62 m
   // across, and from inside a cloud's fringe the fog showed them as flat
   // grey polygons with straight edges. The mean over the frames is smooth.
-  // The same shake for every pixel of a frame, stepped each frame by the
-  // golden ratio's, the silver ratio's and root 3's fractions (uPass runs
-  // through 64 frames), so that any run of the frames of a still spreads
-  // evenly along each axis, and over the cube about as well as Roberts's R3
-  // sequence (whose 0.67, near 2/3, left gaps along one axis in 39 frames).
-  // Drawn for each pixel apart (a hash), the
-  // picture of a near cloud was noise from pixel to pixel, as much as from
-  // cloud to sea, and the mean of the 39 frames at rest kept it as a spray of
-  // light and dark dots over a thin cloud a few tens of metres under the
-  // eye (the near-veil entries of tools/look.json).
-  shake = fract(0.5 + uPass * vec3(0.618034, 0.4142136, 0.7320508)) - 0.5;
+  // Each pixel's shake starts where a hash of the pixel says, and steps
+  // each frame by the golden ratio's, the silver ratio's and root 3's
+  // fractions (uPass runs through 64 frames), so that any run of a pixel's
+  // frames spreads evenly along each axis and over the cube. Within a frame
+  // it is noise from pixel to pixel; over the frames of a still each pixel
+  // meets every part of its texel. A new hash for each pixel and frame
+  // (until #206) left the mean of the 39 frames at rest as a spray of light
+  // and dark dots over a thin cloud a few tens of metres under the eye (the
+  // near-veil entries of tools/look.json: 3.4 and 4.2, now 2.2 and 2.7).
+  // One shake for the whole frame settled finer still (1.7 and 2.2), but in
+  // flight, where the mean holds some ten frames, each frame moved the whole
+  // near cloud at once, and it brightened and darkened patch by patch: the
+  // change from frame to frame over 8 pixels and more was 6 to 50 times
+  // main's. (Starts with little coarse content, IGN or the R2 dither, settled
+  // no finer than the hash: 2.3 and 2.9. Roberts's R3 steps, whose 0.67 is
+  // near 2/3, left gaps along one axis in 39 frames: 2.8.)
+  shake = fract(vec3(hash(gl_FragCoord.xy + 13.1), hash(gl_FragCoord.yx + 15.3), hash(gl_FragCoord.xy + 19.7))
+                + uPass * vec3(0.618034, 0.4142136, 0.7320508)) - 0.5;
   float t = ta + jitter * COARSE * dsAir, wsum = 0.0, tsum = 0.0, beyond = 1e9;
   // The first stage's rays round this pixel (3 by 3 of them, 6 pixels
   // across) met no cloud before the nearest that one of them met: the
