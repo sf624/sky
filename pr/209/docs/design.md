@@ -1633,15 +1633,25 @@ the joins between its kinds drew flat-topped blocks, walls and rims.)
     below `ORBIT_KM[0]`, and with it (`cells` in the JS), which draw above.
     Over 40 km the share of the turned map (`uBigOn.y`) is `orbitShare`, 0
     at 40 km and 1 at 100 km. While it is between 0 and 1, each place
-    reads one record or the other: the turned one where a smooth noise
-    of the place (`uNoise`, tiles of `TURN_KM` = 128 km at its mip 3) lies
-    under the share, and both, mixed (`layerAdd`), only within `TURN_W` =
-    0.06 of the share round it; the turned one alone over 100 km. So the
-    clouds change their arrangement place by place as the eye climbs from
-    40 to 100 km. (The two records mixed everywhere by the share, as
-    until #208, had far less cloud than either: the lanes of one over
-    the heaps of the other. Heaps straight down from 70 km had some 57 %
-    less cloud than the same ground from 11 km.)
+    reads one record or the other, the low and the middle clouds alike
+    (`turnedAt`): the turned one where a smooth noise of the place
+    (`uNoise`, tiles of `TURN_KM` = 128 km at its mip 3, its texels of
+    8 km read with smooth steps between them) lies under the share, and
+    both, mixed (`layerAdd`; the middle clouds' reads weighed), only
+    within `TURN_W` = 0.06 of the share round it; the turned one alone
+    over 100 km. So the clouds change their arrangement place by place as
+    the eye climbs from 40 to 100 km. (The two records mixed everywhere by
+    the share, as until #208, had far less cloud than either: the lanes
+    of one over the heaps of the other. Heaps straight down from 70 km had
+    some 57 % less cloud than the same ground from 11 km; the middle
+    clouds at 0.4 a fifth of what the places' own records give.)
+  - Where a place has both records mixed, a band some 3 km wide round
+    each place that is switching (10 to 18 % of the ground from 60 to
+    76 km), the heaps have a fifth to a quarter less cloud than either
+    record gives: 4 to 6 % of the cover of the whole view at those
+    heights. Read straight from the noise's texels, the band was a line
+    of straight pieces with corners, which swept across the view in a
+    climb; read with smooth steps, it bends.
   - The variants with the cells are linked only once the eye is over
     `CELLS_KM` = 30 km (`cellsWanted`; on a page that opens over it, with
     the others, and the start waits for them; one that fails leaves the
@@ -2053,25 +2063,53 @@ grows with them.
   of the light, up to `dsAir`.
 - The detail of the noise read (`lod`) follows the pixel's footprint at
   that distance, or a fifth of the step if that is larger. From far
-  above, the reads of a heap's shape (its discs, its heads large and
-  small, the sharpness of its edge) keep a level of detail: no coarser
-  than `HEAP_LOD` = -2.4, as finely as from 11 km at 720 lines, and the
-  mean over frames takes a pixel's share of each heap, as a camera does.
-  How far: `heapHold`, by the pixel's footprint over the height the ray
-  looks down (0.8 of its footprint where the ray enters the layer, times
-  the cosine of the ray to the vertical there), from 9 to 40 m; and back
-  to the pixel's own level where the footprint itself is 80 to 120 m
-  (straight down from some 70 to 100 km, or as far along a ray), where
-  the march's steps are too long for the held detail: held there, it
-  stepped over more of a heap than it added (5 to 7 % less cloud from
-  100 to 400 km straight down, 9 to 13 % at 100 km looking 10 to 30
-  degrees down, for 13 % more time). From 11 km at 720 lines that is
-  some 8 m at every distance, so the views from aircraft heights read as
-  before. Read at the pixel's own level, a heap's heads were
-  smoothed to their mean from some 15 km up and its edge was softer:
-  the same ground had 26 to 28 % less cloud from 40 km than from 11 km,
-  9 to 11 % with the hold. The sheets' domes keep the pixel's level:
-  held so fine, they speckled a deck from 40 km.
+  above, the reads of a heap's shape (its heads large and small, the
+  sharpness of its edge) keep a level of detail: no coarser than
+  `HEAP_LOD` = -2.4, as finely as from 11 km at 720 lines, and the mean
+  over frames takes a pixel's share of each heap, as a camera does. Read
+  at the pixel's own level, a heap's heads were smoothed to their mean
+  from some 15 km up and its edge was softer: the same ground had 26 to
+  28 % less cloud from 40 km than from 11 km, 9 to 11 % with the hold.
+  The sheets' domes keep the pixel's level: held so fine, they speckled a
+  deck from 40 km. The large heads' read is never finer than level 0, so
+  the hold changes it only where the pixel's own level is over 0 (from
+  some 50 km straight down at 720 lines); the discs' read is never finer
+  than 1.5, which a held pixel reaches only on pictures of under some 470
+  lines. The light's reads near the surface (steps of 30 and 90 m) take
+  the held level too, finer than their steps.
+  - **Where it begins**: by the pixel's footprint over the height the ray
+    looks down (0.8 of its footprint where the ray enters the layer,
+    times the cosine of the ray to the vertical there), from 9 to 40 m
+    (`HEAP_HOLD.xy`). From 11 km at 720 lines that is some 8 m at every
+    distance, so the views from aircraft heights read as before. It
+    depends on the size of the picture: straight down it comes in from
+    some 12 to 35 km up at 720 lines, 18 to 52 km at 1080, and from 35 km
+    on at 2160 lines, where the pixel's own level is finer. So from 40 km
+    straight down the same ground has 23 % more cloud than main at 720
+    lines, 13 % at 1080 and 1 % at 2160.
+  - **Where it ends**: by the march's finest step in a cloud (`FINE` of
+    the step where the ray enters the layer), from 90 to 135 m
+    (`HEAP_HOLD.zw`), two thirds to nine tenths of the largest fine heads
+    (143 m). That is the same at every size of the picture: straight down
+    from some 62 to 91 km on `max`, 53 to 76 km on `high`, and 20 to 30 km
+    on `mid` and `low`, whose steps are longer; on a ray aslant, nearer
+    (the steps grow with the distance). So from 100 km the picture is as
+    without the hold. Thirty degrees down from 40 km, the near half of the
+    view (pitch -60 to -36) has 19 to 38 % more cloud than without it, the
+    hold ends between pitch -36 and -24 (1 to 2 % less there), and above
+    that the view is as without it. Straight down from 70 km, the hold
+    adds 26 to 42 % within 25 degrees of the nadir and nothing in the
+    corners, 35 degrees out: a disc of more cloud, which the turned map's
+    1.5 to 2.4 times main's cloud everywhere hides.
+  - (Ended by the pixel's own footprint, 80 to 120 m, as at first, the
+    hold went on to 100 km at 1080 lines and to 275 km at 2160, and was
+    over by 50 km on `low`. On `low`, held from 40 km, its steps of
+    0.6 km stepped over more of a heap than the held detail added: 16 %
+    less cloud than without it. On `max` from orbit it was no loss: the
+    same ground straight down from 100 and 200 km had 0.142 of cloud held,
+    at every size, and 0.106 to 0.171 at the pixel's own level, by the
+    size of the picture; held, the low clouds' pass took 12 % longer at
+    1080 lines.)
 - The start is jittered per pixel and per frame
   (`ign(gl_FragCoord.xy + 5.588238 * uPass)`, interleaved gradient noise)
   over a whole stride (`COARSE * dsAir`); the mean over frames removes the
