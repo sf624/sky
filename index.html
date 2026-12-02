@@ -11319,7 +11319,7 @@ const SkySound = (() => {
   // followed, the sheet came out brown (red over green 1.5, blue over
   // green 0.77, as shown, linear), and with 0.55 grey (1.02, 1.11) where
   // main keeps it blue (0.79, 1.91); now 0.96 and 1.25.
-  const BALANCE_ADAPT = [0.6, 1], BALANCE_DAY = 0.1, BALANCE_TINT = 0.7, BALANCE_BLUE = 0.35, BALANCE_DECK = 1;
+  const BALANCE_ADAPT = [0.6, 1], BALANCE_DAY = 0.1, BALANCE_TINT = 0.7, BALANCE_BLUE = 0.35;
   // Across the line the balance follows the light only where the picture
   // shows the light's own colour: on the Earth (the rays that meet the
   // planet: the sea, the clouds below, the air before them), through a
@@ -11636,7 +11636,7 @@ const SkySound = (() => {
   // marches in them (which is the slab's light on the level sea, as the
   // middle sheet's), all of it at 1; the record's form moves it with the
   // amount, as it moves the layer's form in fs.
-  const lowDeck = () => smooth01((state.cloud + state.low.form - 0.5) / 0.5);
+  const lowDeck = () => smooth01((state.cloud + state.low.form - 0.5) / 0.4);
   // The light through a layer on a level surface at height alt (addLevel's
   // slab, with the layer's gains), the sun's and the moon's and the
   // night's, against daylight's, of luminance 1.
@@ -11651,23 +11651,30 @@ const SkySound = (() => {
   function balanceFor(est, day, picture = null) {
     const [, , base, depth] = midUniform();
     const midOver = midSheet() * smooth01((base + depth - state.alt) / depth);
-    const lowOn = lowCover() * lowOver(state.alt), deckOn = lowOn * lowDeck();
+    const lowOn = lowCover() * lowOver(state.alt), deck = lowOn * lowDeck();
     const sheet = 1 - (1 - midOver) * (1 - lowOn);
     const y = lumOf(est);
     let now = est.map(v => Math.max(v, 1e-6 * y) / y);
     if (sheet > 0) {
-      const slab = lightThrough(0, SHEET_LIGHT, day), k = deckOn / (midOver + lowOn);
-      const deck = k > 0 ? lightThrough(LOW_LAYER[0] + state.low.base, DECK_LIGHT, day) : slab;
-      now = now.map((v, c) => v ** (1 - sheet) * (slab[c] ** (1 - k) * deck[c] ** k) ** sheet);
+      const slab = lightThrough(0, SHEET_LIGHT, day);
+      now = now.map((v, c) => v ** (1 - sheet) * slab[c] ** sheet);
     }
+    const bal = balanceOf(now, picture);
+    if (deck <= 0) return bal;
+    const under = balanceOf(lightThrough(LOW_LAYER[0] + state.low.base, DECK_LIGHT, day), picture);
+    const out = bal.map((b, c) => b ** (1 - deck) * under[c] ** deck), yo = lumOf(out);
+    return out.map(v => v / yo);
+  }
+  // The balance for a light now (against daylight's, of luminance 1).
+  function balanceOf(now, picture) {
     const lg = now.map(Math.log), m = (lg[0] + lg[1] + lg[2]) / 3, v = lg.map(x => x - m);
     const on = v.reduce((sum, x, c) => sum + x * BALANCE_LINE[c], 0), mixed = picture ? on + picture.share * (picture.along - on) : on;
-    const margin = BALANCE_DAY * (1 - BALANCE_DECK * deckOn);
-    const off = margin > 0 ? mixed - margin * Math.tanh(mixed / margin) : mixed;
+    const off = mixed - BALANCE_DAY * Math.tanh(mixed / BALANCE_DAY);
     const along = off < 0 ? BALANCE_ADAPT[0] * off : BALANCE_BLUE * Math.tanh(BALANCE_ADAPT[1] * off / BALANCE_BLUE);
     const bal = DAY_BALANCE.map((d, c) => d * Math.exp(-(BALANCE_TINT * (v[c] - on * BALANCE_LINE[c]) + along * BALANCE_LINE[c]))), yb = lumOf(bal);
     return bal.map(v => v / yb);
   }
+
 
   // A camera's saturation (uSaturation): DAY_SATURATION by day, none from
   // the start of twilight's exposure on (DUSK), nor at night: the colours of
