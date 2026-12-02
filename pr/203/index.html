@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <!-- The Pages workflow replaces "dev" with the commit (and the pull request) it publishes: shown by ?debug=1. -->
-<meta name="build" content="68ff79d PR #203">
+<meta name="build" content="9a28457 PR #203">
 <title>Sky — レイリー散乱の空</title>
 <style>
   :root {
@@ -5294,6 +5294,33 @@ void clouds(vec3 o, vec3 d, float ta, float tb, float jitter,
       float crease = 1.0 - CREASE.x * smoothstep(CREASE.z, CREASE.w, tauBn / (tauBn + tauLoc + 1e-3)) * (1.0 - exp(-tauLoc / CREASE.y));
       ms *= crease;
       diffuse *= crease;
+      // The level of the sun's light scattered many times, where the cloud
+      // has depth overhead, goes by the layer's form alone (formSheet: 1 up
+      // to a form of 0.5, 0 from 0.7, the range over which basal fades),
+      // which changes over kilometres and with the slider: where the layer
+      // is a sheet, the slab's level (throughDeck) for the light marched at
+      // a base as for the deck's light; among heaps, the marched level for
+      // both, as before. So the two lights agree on both sides of a base's
+      // outline (within 1.3 times by day). (basal, by the base's field,
+      // changes over a few hundred metres: with the deck's light at the
+      // slab's level and the marched light beside it at its own, two to
+      // three times apart at the same depth, its contours drew pale ovals
+      // and arcs on the bases under a layer of cloud 0.7 by day: issue
+      // #197.)
+      // The slab's level is that of the light leaving its base downwards,
+      // so only for a place seen from below (the view's cosine to the up
+      // from 0 to 0.25, as the slab's own view factor counts it), and only
+      // in the lower part of the column over the sea (above over all of it,
+      // from 0.4 to 0.7), where a base is: both change over hundreds of
+      // metres or more, not as the base's field. (Seen from above or from
+      // the side, the lower walls and rims of a sheet took it too: by day
+      // pale flat patches along the gaps' edges, at a low sun darker
+      // specks. Without the column's part, the hollows between the heads of
+      // an overcast seen from above, under 2 to 6 of depth, took the slab's
+      // light from below: the deck from 11 km turned blue between its
+      // heads, a field of dark specks.)
+      float formSheet = fog ? 1.0 : 1.0 - smoothstep(0.5, 0.7, formAt);
+      float slabLevel = fog ? 0.0 : formSheet * smoothstep(2.0, 6.0, above) * smoothstep(0.0, 0.25, dot(d, upL));
       // Seen from below, a cloud under more of itself shows the light that
       // came down through it, the sun's and the sky's, spread out
       // (throughDeck): a slab of optical depth above lets through 1 / (1 +
@@ -5304,10 +5331,16 @@ void clouds(vec3 o, vec3 d, float ta, float tb, float jitter,
       // it near the top to 1 / (1 + COLUMN above) at the base, as the depth
       // under the place (under) is to the whole. (It was lit as a surface,
       // and the fog was a dark, flat grey.)
-      if (fog) {
+      // (One read of the column at the base serves both. UNSEEN: the
+      // branch changes nothing where slabLevel is 0, and Direct3D's
+      // compiler would run it at every light point.)
+      float colUnder = 0.0;
+      if (fog || slabLevel > UNSEEN(0.0)) {
         vec3 pa = ps + eye();
-        under = max(columnDepth(pa * (RG + CB) / length(pa)) - columnDepth(pa), 0.0);
+        colUnder = max(columnDepth(pa * (RG + CB) / length(pa)) - columnDepth(pa), 0.0);
       }
+      if (fog) under = colUnder;
+      slabLevel *= smoothstep(0.4, 0.7, above / max(colUnder + above, 1e-3));
       float mu0 = clamp(sunUp, 0.0, 1.0), tDown = (1.0 + COLUMN * under) / (1.0 + COLUMN * (above + under));
       vec2 deck = fog ? throughDeck(mu0, tDown, dot(d, upL), COLUMN * under / (1.0 + COLUMN * under))
                       : throughDeck(mu0, tDown, max(dot(d, upL), 0.0), 0.0);
@@ -5322,7 +5355,7 @@ void clouds(vec3 o, vec3 d, float ta, float tb, float jitter,
       // lines. (Beyond a few km they fade: seen so far aslant, they made
       // streaks.)
       float cells = 1.0;
-      if (below > 0.0 && !fog) {
+      if ((below > 0.0 || slabLevel > 0.0) && !fog) {
         vec3 qs = q.xyz + vec3(ps.x - p.x, heightAt(ps) - heightAt(p), ps.z - p.z) / BASE_KM;
         vec4 cn = textureLod(uNoise, vec3(qs.x * 3.5, 0.37, qs.z * 3.5), max(lod + 1.8, 0.0));
         float cell = 0.65 * cn.g * (2.0 - cn.g) + 0.35 * textureLod(uNoise, vec3(qs.x * 10.0, 0.61, qs.z * 10.0), max(lod + 3.3, 0.0)).g;
@@ -5330,16 +5363,28 @@ void clouds(vec3 o, vec3 d, float ta, float tb, float jitter,
         cells = mix(1.0, clamp(exp(-5.5 * (cell - 0.66)), 0.5, 1.6), 1.0 - smoothstep(2.0, 6.0, tE));
         cells += 0.7 * uLow.w * (1.0 - cells);
       }
-      many = ms + mix(diffuse, cells * deck.x, below);
+      // The marched light keeps its relief over the level of a march at the
+      // slab's depth (dSlab: diffuse with the depth towards the light that
+      // of a flat sheet, above / sunUp, as slabbed sets it). (below holds
+      // formSheet already, through basal: the deck's light at the slab's
+      // level goes with about its square between forms of 0.5 and 0.7.)
+      float dSlab = MSD.x / (4.0 * PI) * dark * (MSD.z + kb) / (1.0 + MSD.y * above / max(sunUp, 0.05) + kb) * crease;
+      many = ms + mix(diffuse * mix(1.0, cells * deck.x / dSlab, slabLevel), mix(diffuse, cells * deck.x, formSheet), below);
       // The sky's light, by how much of the sky the place sees; less where
       // less cloud surrounds the point, as the sun's light scattered many
       // times.
       float skyDark = mix(SKYV.z, 1.0, P);
-      // (The light through a deck, seen from under it or inside, keeps the
-      // unit it was set in against photographs, 2 cloudSky: main scales all
-      // of this by the white surface's light, unit.)
-      float unitHere = below > 0.0 ? uSkyEnc * textureLod(uSkyLight, vec2(clamp((heightAt(ps) - CB) / (CT - CB), 0.0, 1.0) * 15.0 / 16.0 + 0.5 / 16.0, 0.5), 0.0).y : 1.0;
-      amb = mix(SKYV.x * sky * skyDark, cells * deck.y / unitHere, below);
+      // The sky's light through a deck, seen from under it or from inside
+      // it (fog: below is 1 there), is in the unit of the rest, the white
+      // surface's light under the sky as drawn (main scales all of this by
+      // it, unit): there it agrees with
+      // the sky's light marched in the heaps beside it within a quarter, at
+      // every depth and height of the sun. (It kept the unit it was set in,
+      // 2 cloudSky, some twice as bright: where a deck's base met the
+      // heaps', the two lights drew pale ovals and arcs, most with the sun
+      // low.) The moon's, the night sky's and the middle clouds' light on a
+      // deck go through this share too (main: sAmb), and changed with it.
+      amb = mix(SKYV.x * sky * skyDark, cells * deck.y, below);
       // With the sun low, the sky's light comes more from the sun's side
       // (the glow) than from the other: what sees the sky on that side gets
       // more of it, warm, and what sees it on the other side less, the blue
@@ -5968,6 +6013,7 @@ void addSea(vec3 pg, vec3 d, float t, vec3 od, float betaM, float extM, float vi
     float wsum = 0.0;
     vec2 e1 = sigma * ua, e2 = vec2(-e1.y, e1.x);
     mir[0] = vec4(0.0); mir[1] = vec4(0.0); mir[2] = vec4(0.0);
+    float wSky = 0.0;
 #if Q_MIRROR == 1
     // One of the four directions, drawn by its weight, new for each pixel
     // and frame: the mean over the frames is the same.
@@ -6020,16 +6066,39 @@ void addSea(vec3 pg, vec3 d, float t, vec3 od, float betaM, float extM, float vi
       float sm = midMirror(ps, uk, ck, c, mb);
       for (int k = 0; k < 3; k++) {
         vec4 sky2 = 2.0 * (uSunI * msS[k] + uMoonI * msM[k]), ta = exp(-(0.5 * uBR[k] * ola.x + extM * uMA[k] * ola.y));
-        vec4 base = mb.z * (deck.x * lit[k] + deck.y * sky2) + deck.y * 0.5 * mb.x * lit[k];
+        vec4 base = mb.z * deck.x * lit[k] + deck.y * 0.5 * mb.x * lit[k];
         mir[k] += wk * mix(base, mix(mix(mb.z * S[k], mb.x * lit[k] + mb.y * sky2, ta), S[k], sm), sk);
       }
+      wSky += wk * (1.0 - sk) * mb.z * deck.y;
 //| without
-      for (int k = 0; k < 3; k++) {
-        vec4 base = deck.x * lit[k] + deck.y * 2.0 * (uSunI * msS[k] + uMoonI * msM[k]);
-        mir[k] += wk * mix(base, S[k], sk);
-      }
+      for (int k = 0; k < 3; k++) mir[k] += wk * mix(deck.x * lit[k], S[k], sk);
+      wSky += wk * (1.0 - sk) * deck.y;
 //]
       wsum += wk;
+    }
+    // The sky's light through the base, as main draws it on a deck: 2
+    // cloudSky at the base, times the white surface's light there
+    // (uSkyLight); by the moon SKY_UNIT of 2 cloudSky, and the night sky's
+    // own light. Each light only when it shines, and only where the
+    // directions saw a base (wSky, their weights through it), once after
+    // them. (It was 2 multiScatter at sea level, the air's mean light
+    // there: kept so after #204 moved the deck's own sky light from 2
+    // cloudSky to this unit, the sea under an overcast deck came out
+    // brighter than the deck it mirrors. Read before the directions and
+    // kept through them, it made the frame up to 6 % slower on Direct3D 11
+    // where the sea showed.)
+    if (wSky > UNSEEN(0.0)) {
+      vec4 dSky[3], cS[3], cM[3];
+      for (int k = 0; k < 3; k++) dSky[k] = SKY_UNIT * 0.5 * uNight * pow(uWL[k], vec4(-3.0));
+      if (uSunI > 0.0) {
+        cloudSky(CB, dot(n, uSun), cS);
+        for (int k = 0; k < 3; k++) dSky[k] += 2.0 * uSunI * uSkyEnc * textureLod(uSkyLight, vec2(0.5 / 16.0, (float(k) + 0.5) / 3.0), 0.0) * cS[k];
+      }
+      if (uMoonI > 0.0) {
+        cloudSky(CB, dot(n, uMoon), cM);
+        for (int k = 0; k < 3; k++) dSky[k] += 2.0 * SKY_UNIT * uMoonI * cM[k];
+      }
+      for (int k = 0; k < 3; k++) mir[k] += wSky * dSky[k];
     }
     for (int k = 0; k < 3; k++) mir[k] /= max(wsum, 1e-6);
     seen = 0.0;

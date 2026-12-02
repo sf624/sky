@@ -2368,9 +2368,18 @@ each cloud, not on its surface; no normal of the field enters it.
   matt surface facing up (64 directions by the cosine, `skyAt`), over `2
   uSunI cloudSky`. `fs` draws it (with `SKY_LIGHT`, `skyLightTexel`) before a
   frame whose sun or haze has changed. (In the scene's program, its 64
-  directions of `skyAt` took 5.7 s of Microsoft's compiler.) The light through a deck seen from
-  under it keeps its unit of `2 cloudSky` (it was set against
-  photographs).
+  directions of `skyAt` took 5.7 s of Microsoft's compiler.) The sky's
+  light through a deck, seen from under it or from inside it (the fog), is
+  in this unit too, as the sky's light marched in the heaps beside it: the
+  two agree within a quarter at every depth and height of the sun. (Until
+  #204 it kept the unit it was set in, `2 cloudSky`, some twice as bright:
+  where a deck's base met the heaps', the two lights drew pale ovals and
+  arcs, most with the sun low.) The moon's and the night sky's light on a
+  deck, and the middle clouds' light on it (`midDown`), go through the
+  same share (`sAmb`), so they changed with it: a closed deck by the full
+  moon is 0.7 times as bright as before, on a moonless night 0.35 times;
+  the fog by day is a tenth darker and neutral grey (it was bluish), at
+  dusk a quarter darker and slate grey (it was sky blue).
 - *Seen from below*, the lower part of a cloud (`basal`, faded out where
   the layer's form is that of heaps) under more than
   2 to 6 of depth (`below`) shows the light that came down through the
@@ -2403,6 +2412,36 @@ each cloud, not on its surface; no normal of the field enters it.
   point at a depth of 3.5, against 97 at 1). Drawn that deep in one frame
   in twenty-five, those frames left the mean over about ten frames in
   flight a grain of dark dots on the bases (2.7 % of the luma).
+  The *level* of the sun's light scattered many times, where the cloud has
+  depth overhead (2 to 6, as `below`), goes by the layer's form alone
+  (`formSheet`: 1 up to a form of 0.5, 0 from 0.7, the range over which
+  `basal` fades), which changes over kilometres and with the slider, not
+  by the base's field, which changes over a few hundred metres. The slab's
+  level is that of the light leaving its base downwards, so it holds only
+  for a place seen from below (the view's cosine to the up from 0 to
+  0.25, as the slab's own view factor counts it; seen from above or from
+  the side, the lower walls and rims of a sheet took it too: by day pale
+  flat patches along the edges of the gaps, at a low sun darker specks),
+  and only in the lower part of the column (`above` over the whole column
+  at the place, by the map of the columns, from 0.4 to 0.7), where a base
+  is (else the hollows between the heads of an overcast seen from above
+  took the slab's light from below, and the deck from 11 km turned blue
+  between its heads, a field of dark specks). Where the
+  layer is a sheet, the light marched at a base is brought to the slab's
+  level (times `deck.x` over `dSlab`, the marched light's formula at the
+  slab's depth towards the light, `above / sunUp`: it keeps its relief),
+  as the deck's light is; among heaps (a form of 0.7 and more: at `cloud`
+  0.65 it is 0.7 to 0.8), the deck's light takes the marched level, and
+  as `basal` is 0 there, they draw as before, bit for bit. Forced to one
+  or the other on the same pixels, the two lights then agree within 0.79
+  to 1.24 times (p10 to p90) under `cloud` 0.65 to 0.9 at 15 h; they were
+  1.5 to 2 times apart at the median and up to 3, and where `basal` met
+  its contours they drew pale ovals and arcs on the bases at `cloud` 0.7
+  by day (#197). (With the sun low the sky's part still differs: the
+  deck's is 0.64 to 1.05 of the marched one.) Under a layer of `cloud` 0.7
+  the sheet between the heaps comes out brighter for it (a quarter of the
+  view, by 1.2 to 1.5 times at the median); from `cloud` 0.8 the bases do
+  not change.
 - *Inside a cloud* (the eye in it), the light is that of two streams in a
   slab, one down and one back up: the stream down goes from about all of
   it near the top to `tDown` at the base, as the depth under the place
@@ -2797,7 +2836,15 @@ their shade from it (see [Middle clouds](#middle-clouds)).
   let nearly all the light through a deck far off, and the sea towards
   the horizon mirrored a white sky). From that depth: what is left of the
   sky behind it, and the base's light there as `clouds` draws it
-  (`throughDeck`, the sun's part times `BELOW`), seen aslant. Mirrored
+  (`throughDeck`, the sun's part times `BELOW`; the sky's part as the
+  scene draws it on a deck: `2 cloudSky` at the base times the white
+  surface's light there, `uSkyLight`, by the moon `SKY_UNIT` times `2
+  cloudSky`, and the night sky's own light), seen aslant. (Until #204 the
+  sky's part was `2 multiScatter` at sea level, the air's mean light
+  there, while the deck itself was drawn in `2 cloudSky`. Kept so after
+  #204 moved the deck to the clouds' unit, the sea under an overcast deck
+  came out a tenth brighter while the deck grew darker, and at dusk a
+  warm grey under a blue-grey deck.) Mirrored
   along one direction, three samples up the layer made a deck's cells
   sharp dark ovals on a pale sheet, like wet sand; under a deck the sea is
   now a dull grey, darker than the sky and lighter towards the horizon, as
