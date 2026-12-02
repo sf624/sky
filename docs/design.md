@@ -1774,6 +1774,22 @@ the joins between its kinds drew flat-topped blocks, walls and rims.)
     through a heap, which glowed evenly from behind). On heaps the small
     cells of the fine noise weigh more (0.4, 0.33, 0.27), and the read 8
     times finer twice as much: grain down to some 10 m near the eye.
+- **Near the eye** the base shape's reads (`uNoise` and the heads of
+  `uHeads`) are smoothed (`smoothRead`): where a pixel is finer than
+  about 1 m (within some hundreds of metres of the eye), the GPU's
+  trilinear read is averaged over a box of a texel along each axis,
+  0.3 of one from 300 m on: a quadratic B-spline at a whole texel, in eight
+  reads in place of one. Through the GPU's filter alone the noise bends
+  where its texels meet, every 62 m, and from inside a cloud's fringe the
+  fog showed flat grey polygons with straight edges. Until #PRNUM the reads
+  moved by up to half a texel at random each frame instead (`shake`),
+  whose mean over the frames is the same box: within some 100 m of the
+  eye a cloud then changed from frame to frame by as much as from cloud to
+  sea, and the mean of the 39 frames at rest kept a spray of light and
+  dark dots over the thin part of a cloud just under the eye (the
+  `near-veil-*` entries of `tools/look.json`: the fine contrast 3.4 and
+  4.2 before, 1.6 and 2.1 after). Averaged in the read, the heads' sharp
+  creases stay sharper than they were in the mean of the moved reads.
 - **The base**: `min` with the field of a flat floor at the level, 8 per
   km: only the lowest 60 m count as a base (`fb`, for the light under a
   deck).

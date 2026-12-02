@@ -2827,9 +2827,9 @@ float heightAt(vec3 p) {
 // facets meet. Per axis, the box spreads the read's tent over three texels,
 // taken in two reads (the nearer two in one): eight in all. (The reads moved
 // by up to half a texel at random each frame instead, which gives the same
-// mean: within some 100 m of the eye a cloud's light then changed by up to
-// half from frame to frame, and the mean of the 39 frames at rest kept that as
-// a spray of light and dark dots over a thin cloud near the eye.)
+// mean: over a thin cloud a few tens of metres under the eye at 1 km, the
+// mean of the 39 frames at rest kept a spray of light and dark dots, the
+// luma's fine contrast 3.4 % against 1.6 % now, 17 % after two frames.)
 vec3 tentUpTo(vec3 y) {
   y = clamp(y, -1.0, 1.0);
   return mix(0.5 * (y + 1.0) * (y + 1.0), 1.0 - 0.5 * (1.0 - y) * (1.0 - y), step(0.0, y));
