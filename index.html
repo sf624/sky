@@ -2893,9 +2893,7 @@ const float CF_DISC_MIN = 0.52;
 const float HEAP_LOD = -2.4;
 const vec2 HEAP_HOLD = vec2(0.009, 0.04);
 float heapHold = 0.0;
-// From far above the march's finest step through a heap is no longer than this much of height, km (FINE * ds was
-// 140 m from 400 km straight down: low domes of a hundred metres were stepped over, a share of them in each frame).
-const float FINE_UP = 0.02;
+float heapLod(float lod, bool fine) { return fine ? mix(lod, min(lod, HEAP_LOD), heapHold) : lod; }
 // Between 40 and 100 km the map is read turned at some places and not at others, place by place (TURN_W: the share
 // of the go-over within which a place has both, mixed): a mean of the two records had less cloud than either (the
 // lanes of one and the heaps of the other: a third less at 70 km).
@@ -3146,7 +3144,7 @@ vec2 headsKm2(vec4 h, vec4 km, inout float gate) {
   return vec2(e.r + e.g, e.b + e.a);
 }
 float cloudShape(vec3 p, float lod, bool fine, out float y, out vec4 q, out float body, out float lump, out float base) {
-  float lodH = fine ? mix(lod, min(lod, HEAP_LOD), heapHold) : lod;
+  float lodH = heapLod(lod, fine);
 #ifdef TOPS_MAP
   float h = topsH;
   vec2 x = topsX;
@@ -3508,7 +3506,7 @@ float cloudField(vec3 p, float lod, bool fine, out float y, out float bump, out 
                  out vec4 q, out float fb) {
   float base;
   float f = cloudShape(p, lod, fine, y, q, body, lump, base);
-  float lodH = fine ? mix(lod, min(lod, HEAP_LOD), heapHold) : lod;
+  float lodH = heapLod(lod, fine);
   float c = min(f, base);
   // (co: the sheet's and the towers' own field, which the noise erodes and carves; a heap's surface is moved by its
   // heads instead. Carved from the field of both, a heap kept a smooth dome 90 m under its surface, which showed
@@ -4544,10 +4542,8 @@ void clouds(vec3 o, vec3 d, float ta, float tb, float jitter,
   // as Q_MARCH itself (1.6 km) the deck was grainy and see-through again.
   const float DS_UP = 0.4 * sqrt(Q_MARCH);
   float upCos = max(abs(dot(d, normalize(d * max(ta, 0.0) + eye()))), 0.05), upStep = DS_UP / upCos;
-  // (The pixel's footprint over the height it looks down, km: see HEAP_LOD. FINE_UP goes in with it: with the cap
-  // alone, clouds 100 km off seen from 3 and 11 km changed by up to 18 levels.)
+  // (The pixel's footprint over the height it looks down, km: see HEAP_LOD.)
   heapHold = smoothstep(HEAP_HOLD.x, HEAP_HOLD.y, 0.8 * pix * max(ta, 0.0) * upCos);
-  float fineCap = FINE_UP / (upCos * max(heapHold, 1e-6));
   // (The cap over orbitShare: none below 40 km, the cap itself from 100 km, exactly as without the going over.)
   rel = min(rel, upStep / (max(ta, knee) * max(orbitShare(), 1e-6)));
   float ds = max(DS_NEAR, ta * min(DS_REL * (1.0 + ta / L), rel)), dsAir = max(DS_MIN, ds);
@@ -4667,7 +4663,7 @@ void clouds(vec3 o, vec3 d, float ta, float tb, float jitter,
         float den = cloudExtinction(f, lod, y, body, edge);
         // In a faint fringe (a shred) a step may be as long as takes a
         // seventh of the light, up to dsAir.
-        next = clamp(2.0 * f, min(FINE * dsIn, fineCap), max(mix(dsAir, dsIn, smoothstep(0.1, 0.6, Tc)), min(dsAir, 0.15 / max(den, 1e-3))));
+        next = clamp(2.0 * f, FINE * dsIn, max(mix(dsAir, dsIn, smoothstep(0.1, 0.6, Tc)), min(dsAir, 0.15 / max(den, 1e-3))));
         a = 1.0 - exp(-den * next);
         float t0 = t;
         if (!lit) {
@@ -4742,7 +4738,7 @@ void clouds(vec3 o, vec3 d, float ta, float tb, float jitter,
         // (Over an even sheet, the record's smooth, the steps far off are no shorter than ds: a ray that skims its
         // level top for tens of km crept along it, ran out of steps, and showed the sea in a dark band under the
         // horizon. Only beyond 12 to 30 km: nearer, such steps left a thin ring on the sheet seen from 11 km.)
-        next = clamp(-0.6 * f, mix(min(FINE * dsIn, fineCap), dsIn, uLow.w * (1.0 - formAt) * smoothstep(12.0, 30.0, t)), COARSE * dsAir);
+        next = clamp(-0.6 * f, mix(FINE, 1.0, uLow.w * (1.0 - formAt) * smoothstep(12.0, 30.0, t)) * dsIn, COARSE * dsAir);
         // Under a sheet's top as it stands without its domes but over the top sunk between them (sheetGap, km over it),
         // a ray going down steps as far as takes it 0.8 of the way down to the sunk top: the field there is the
         // sheet's density, near 0, and the march crept through that band at its finest steps, with the domes read at
