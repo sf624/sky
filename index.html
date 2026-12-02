@@ -2792,8 +2792,8 @@ const vec3 SKYV = vec3(2.205, 0.0382, 0.317);
 // what a white matt surface facing up under the sky as drawn sends out, of
 // 2 cloudSky (uSkyLight: 0.3 to 0.7, more low down and at dusk). The Monte
 // Carlo's unit is that surface. By the moon and at night, 0.35 of it
-// (SKY_UNIT), as by day at 3 km.
-const float SKY_UNIT = 0.35;
+// (SKY_UNIT, as by day at 3 km: defined by the script, whose balance takes
+// it for the moon's light under a deck).
 // The view's optical depth into a cloud within which the light is worked
 // out (see clouds).
 const float LIGHT_TAU = 4.5;
@@ -11467,10 +11467,14 @@ const SkySound = (() => {
   // 0.75 times its cosine, as two streams do, times slab[0], and the sky's
   // light times slab[1] (SHEET_LIGHT, the middle sheet's: midThrough in the
   // shader; DECK_LIGHT, a low deck's: throughDeck). The share they both
-  // lose is the same.
-  const addLevel = (alt, mu, scale, out, slab = null) => {
+  // lose is the same. cloudSky: the sky's light as fs lights a cloud by
+  // the moon, SKY_UNIT of 2 cloudSky (its table, msData, against the
+  // light over pi of a surface facing up, where this is over 4 pi): fs has
+  // the drawn sky's light on a cloud (uSkyLight) for the sun only.
+  const addLevel = (alt, mu, scale, out, slab = null, cloudSky = false) => {
     if (scale <= 0) return;
-    addTable(upData, upAt, alt, mu, scale * (slab ? slab[1] : 1), out);
+    if (cloudSky) addTable(msData, cloudIndex, alt, mu, scale * (slab ? slab[1] : 1) * 2 * SKY_UNIT / 4, out, true);
+    else addTable(upData, upAt, alt, mu, scale * (slab ? slab[1] : 1), out);
     if (mu > 0) addBeam(alt, mu, scale * mu * (slab ? slab[0] * (0.5 + 0.75 * mu) : 1), out);
   };
   const toRgb = (spec, out) => {
@@ -11514,8 +11518,9 @@ const SkySound = (() => {
   // of the sun's part, set against photographs, and of the sky's, the 6 %
   // the sea sends back up. The white balance takes the same for the light
   // under a deck (balanceFor). (The middle sheet's, SHEET_LIGHT, has none:
-  // midThrough.)
-  const DECK_LIGHT = [0.5, 1.06], SHEET_LIGHT = [1, 1];
+  // midThrough.) SKY_UNIT: the sky's light on a cloud by the moon and at
+  // night, of what lights a white surface facing up (see fs).
+  const DECK_LIGHT = [0.5, 1.06], SHEET_LIGHT = [1, 1], SKY_UNIT = 0.35;
   const lowCover = () => smooth01((state.cloud - 0.4) / 0.6);
   const lowAbove = h => 1 - smooth01((h - LOW_SHELL[0]) / (LOW_SHELL[1] - LOW_SHELL[0]));
   // How far the eye at alt is under the low layer: from its tops down to its
@@ -11654,11 +11659,17 @@ const SkySound = (() => {
   const lowDeck = () => smooth01((state.cloud + state.low.form - 0.5) / 0.4);
   // The light through a layer on a level surface at height alt (addLevel's
   // slab, with the layer's gains), the sun's and the moon's and the
-  // night's, against daylight's, of luminance 1.
-  const lightThrough = (alt, gains, day) => {
+  // night's, against daylight's, of luminance 1. moonSky: the moon's sky
+  // light as fs lights its clouds by it (addLevel's cloudSky): under a
+  // deck, whose base fs draws. (By the sky's light of the sun's tables, as
+  // above a deck, it was twice as bright as fs draws it there and bluer,
+  // blue over red 2.1 against 1.4 with the moon 20 degrees up: the
+  // balance under a deck by a full moon came out 0.96 against 1.15 above
+  // it, the night under a deck orange.)
+  const lightThrough = (alt, gains, day, moonSky = false) => {
     litSpec.fill(0);
     addLevel(alt, state.sun[1], state.sunOn, litSpec, gains);
-    addLevel(alt, state.moon[1], state.moonI, litSpec, gains);
+    addLevel(alt, state.moon[1], state.moonI, litSpec, gains, moonSky);
     const c = toRgb(litSpec, [0, 0, 0]).map((v, i) => (v + NIGHT * day.level[i] / 4) / day.level[i]), y = lumOf(c);
     return c.map(v => Math.max(v, 1e-6 * y) / y);
   };
@@ -11676,7 +11687,7 @@ const SkySound = (() => {
     }
     const bal = balanceOf(now, picture);
     if (deck <= 0) return bal;
-    const under = balanceOf(lightThrough(LOW_LAYER[0] + state.low.base, DECK_LIGHT, day), picture);
+    const under = balanceOf(lightThrough(LOW_LAYER[0] + state.low.base, DECK_LIGHT, day, true), picture);
     const out = bal.map((b, c) => b ** (1 - deck) * under[c] ** deck), yo = lumOf(out);
     return out.map(v => v / yo);
   }
@@ -12423,7 +12434,7 @@ const SkySound = (() => {
       // (A last newline: the last line, an #endif, is a directive.)
       let fsrc = document.getElementById(id).textContent.trim() + '\n';
       if (id === 'fs') fsrc = midLines(fsrc, mid);
-      if (id === 'fs') defs = Object.entries({ ...Q.fs, ORBIT_KM: `vec2(${ORBIT_KM.map(k => k.toFixed(1))})`, DECK_LIGHT: `vec2(${DECK_LIGHT.map(glslFloat)})`, ...(Q.pass > 1 ? { Q_PASS: Q.pass.toFixed(1) } : {}), ...(Q.ciPass > Q.pass ? { Q_CI_PASS: Q.ciPass.toFixed(1) } : {}), ...(Q.ciPass > 1 ? { Q_CI_JITTER: 1 } : {}), ...(Q.frame < 1 ? { Q_FRAME: Q.frame.toFixed(2) } : {}), ...(Q.airLut && fine ? { Q_AIR_LUT: 1, Q_LUT_AZ: Q.airLut[0], Q_LUT_EL: Q.airLut[1], Q_LUT_S: Q.airLut[2], Q_LUT_MRT: LUT_MRT } : {}), ...(mid && rollSize !== ROLLS ? { Q_ROLL_KM: (rollSize * ROLL_TEXEL).toFixed(1) } : {}) }).map(([k, v]) => `#define ${k} ${v}\n`).join('') + (defs || '');
+      if (id === 'fs') defs = Object.entries({ ...Q.fs, ORBIT_KM: `vec2(${ORBIT_KM.map(k => k.toFixed(1))})`, DECK_LIGHT: `vec2(${DECK_LIGHT.map(glslFloat)})`, SKY_UNIT: glslFloat(SKY_UNIT), ...(Q.pass > 1 ? { Q_PASS: Q.pass.toFixed(1) } : {}), ...(Q.ciPass > Q.pass ? { Q_CI_PASS: Q.ciPass.toFixed(1) } : {}), ...(Q.ciPass > 1 ? { Q_CI_JITTER: 1 } : {}), ...(Q.frame < 1 ? { Q_FRAME: Q.frame.toFixed(2) } : {}), ...(Q.airLut && fine ? { Q_AIR_LUT: 1, Q_LUT_AZ: Q.airLut[0], Q_LUT_EL: Q.airLut[1], Q_LUT_S: Q.airLut[2], Q_LUT_MRT: LUT_MRT } : {}), ...(mid && rollSize !== ROLLS ? { Q_ROLL_KM: (rollSize * ROLL_TEXEL).toFixed(1) } : {}) }).map(([k, v]) => `#define ${k} ${v}\n`).join('') + (defs || '');
       if (defs) fsrc = fsrc.replace('#version 300 es', '#version 300 es\n' + defs);
       return fsrc;
     };
