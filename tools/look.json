@@ -4648,6 +4648,30 @@
    "note": "The largest flat part in the upper left of the base that is 10 levels paler than the cloud round it, in the cloud mask, as in base-cut-outs-0.3km: 0.0385 bad, 0.0020 fixed. The same view as deck-base-line-0.3km.",
    "bad": "#200",
    "fixed": "#204"
+  },
+  {
+   "name": "base-ovals-day-0.3km",
+   "q": "alt=0.3&cloud=0.7&date=172&time=15&pitch=30&yaw=270&speed=0",
+   "reported": "2026-12-02",
+   "wrong": "by day, pale flat ovals with clean outlines and a crisp arc on the bases of the layer over the eye, where pieces of the base took the deck's light: the deck's light from the sun scattered many times was at the slab's level, two to three times the light marched in the heaps beside it at the same depth",
+   "measures": [
+    {
+     "measure": "flatPlate",
+     "region": [
+      0.5,
+      0.42,
+      0.15,
+      0.1
+     ],
+     "over": 10,
+     "cloud": true,
+     "cloudSat": 0.35,
+     "max": 0.06
+    }
+   ],
+   "note": "The largest flat part round the largest oval that is 10 levels paler than the cloud round it, in the cloud mask, as in base-cut-outs-0.3km: 0.130 bad (and with #204's first commits), 0.023 fixed. The arc at yaw=180 lost its crisp outline too, but a soft pale smooth area stays to its left (flatPlate over the upper 60 %: 0.033 bad, 0.020 fixed), so it has no entry.",
+   "bad": "#200",
+   "fixed": "#204"
   }
  ]
 }
