@@ -2369,11 +2369,17 @@ each cloud, not on its surface; no normal of the field enters it.
   uSunI cloudSky`. `fs` draws it (with `SKY_LIGHT`, `skyLightTexel`) before a
   frame whose sun or haze has changed. (In the scene's program, its 64
   directions of `skyAt` took 5.7 s of Microsoft's compiler.) The sky's
-  light through a deck seen from under it is in this unit too, as the sky's
-  light marched in the heaps beside it: the two agree within a quarter at
-  every depth and height of the sun. (Until #204 it kept the unit it was
-  set in, `2 cloudSky`, some twice as bright: where a deck's base met the
-  heaps', the two lights drew pale ovals and arcs, most with the sun low.)
+  light through a deck, seen from under it or from inside it (the fog), is
+  in this unit too, as the sky's light marched in the heaps beside it: the
+  two agree within a quarter at every depth and height of the sun. (Until
+  #204 it kept the unit it was set in, `2 cloudSky`, some twice as bright:
+  where a deck's base met the heaps', the two lights drew pale ovals and
+  arcs, most with the sun low.) The moon's and the night sky's light on a
+  deck, and the middle clouds' light on it (`midDown`), go through the
+  same share (`sAmb`), so they changed with it: a closed deck by the full
+  moon is 0.7 times as bright as before, on a moonless night 0.35 times;
+  the fog by day is a tenth darker and neutral grey (it was bluish), at
+  dusk a quarter darker and slate grey (it was sky blue).
 - *Seen from below*, the lower part of a cloud (`basal`, faded out where
   the layer's form is that of heaps) under more than
   2 to 6 of depth (`below`) shows the light that came down through the
