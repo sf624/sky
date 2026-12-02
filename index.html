@@ -2881,13 +2881,18 @@ const vec2 CF_LEAN = vec2(0.22, 0.11); // how far a cloud leans with the wind's 
 // map's amount does (it gathers the large heaps most); and the least (clear air stays between heaps).
 const vec3 CF_DISC = vec3(1.02, 1.05, 1.22), CF_DISC_AM = vec3(0.62, 0.62, 0.5), CF_GATHER = vec3(1.0, 0.8, 0.6);
 const float CF_DISC_MIN = 0.52;
-// The view's reads of a heap's shape (its discs, its heads large and small, the sharpness of its edge) are made at
-// this level of detail at most: as finely as from 11 km at 720 lines, however wide the pixel is. The mean over
-// the frames then takes a pixel's share of each heap, as a camera does. (Read at the pixel's own level, a heap's
-// heads were smoothed to their mean from some 15 km up and no longer stood out of its dome, and its edge was softer:
-// the same ground had 25 % less cloud from 40 km than from 11 km. Holding all of the field so fine, the sheets'
-// domes speckled a deck from 40 km again: see CF_DOME_MEAN.)
+// Seen from far above, the view's reads of a heap's shape (its discs, its heads large and small, the sharpness of
+// its edge) are made at this level of detail at most: as finely as from 11 km at 720 lines, however wide the pixel
+// is. The mean over the frames then takes a pixel's share of each heap, as a camera does. (Read at the pixel's own
+// level, a heap's heads were smoothed to their mean from some 15 km up and no longer stood out of its dome, and its
+// edge was softer: the same ground had 25 % less cloud from 40 km than from 11 km, 13 % less from 20 km. Holding
+// all of the field so fine, the sheets' domes speckled a deck from 40 km again: see CF_DOME_MEAN.) "Far above" is
+// the pixel's footprint over the height it looks down (heapHold, see the march): from HEAP_HOLD.x to .y km, the
+// level goes over to the held one. From 11 km at 720 lines the footprint is 8 m at every distance (a ray that
+// goes farther goes down less steeply): the views from aircraft heights read as before.
 const float HEAP_LOD = -2.4;
+const vec2 HEAP_HOLD = vec2(0.009, 0.04);
+float heapHold = 0.0;
 // From far above the march's finest step through a heap is no longer than this much of height, km (FINE * ds was
 // 140 m from 400 km straight down: low domes of a hundred metres were stepped over, a share of them in each frame).
 const float FINE_UP = 0.02;
@@ -3141,7 +3146,7 @@ vec2 headsKm2(vec4 h, vec4 km, inout float gate) {
   return vec2(e.r + e.g, e.b + e.a);
 }
 float cloudShape(vec3 p, float lod, bool fine, out float y, out vec4 q, out float body, out float lump, out float base) {
-  float lodH = fine ? min(lod, HEAP_LOD) : lod;
+  float lodH = fine ? mix(lod, min(lod, HEAP_LOD), heapHold) : lod;
 #ifdef TOPS_MAP
   float h = topsH;
   vec2 x = topsX;
@@ -3503,7 +3508,7 @@ float cloudField(vec3 p, float lod, bool fine, out float y, out float bump, out 
                  out vec4 q, out float fb) {
   float base;
   float f = cloudShape(p, lod, fine, y, q, body, lump, base);
-  float lodH = fine ? min(lod, HEAP_LOD) : lod;
+  float lodH = fine ? mix(lod, min(lod, HEAP_LOD), heapHold) : lod;
   float c = min(f, base);
   // (co: the sheet's and the towers' own field, which the noise erodes and carves; a heap's surface is moved by its
   // heads instead. Carved from the field of both, a heap kept a smooth dome 90 m under its surface, which showed
@@ -4539,6 +4544,8 @@ void clouds(vec3 o, vec3 d, float ta, float tb, float jitter,
   // as Q_MARCH itself (1.6 km) the deck was grainy and see-through again.
   const float DS_UP = 0.4 * sqrt(Q_MARCH);
   float upCos = max(abs(dot(d, normalize(d * max(ta, 0.0) + eye()))), 0.05), upStep = DS_UP / upCos, fineCap = FINE_UP / upCos;
+  // (The pixel's footprint over the height it looks down, km: see HEAP_LOD.)
+  heapHold = smoothstep(HEAP_HOLD.x, HEAP_HOLD.y, 0.8 * pix * max(ta, 0.0) * upCos);
   // (The cap over orbitShare: none below 40 km, the cap itself from 100 km, exactly as without the going over.)
   rel = min(rel, upStep / (max(ta, knee) * max(orbitShare(), 1e-6)));
   float ds = max(DS_NEAR, ta * min(DS_REL * (1.0 + ta / L), rel)), dsAir = max(DS_MIN, ds);
