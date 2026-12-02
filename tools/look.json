@@ -4388,7 +4388,7 @@
    ],
    "bad": "#194",
    "fixed": "#209",
-   "note": "At a fixed exposure, the cloud mask (luma 180 or more) over the middle of the view, the ground of the 40 km view (the cloud layer taken at 1.8 km), over the whole 40 km view: 0.54 on main at #204 (since #194), 0.74 at #209, with the map read turned or unturned place by place (TURN_W). The clouds' mean opacity at 70 km over the same 40 km square (a probe page): 57 to 59 % under 11 km's on main, 2 to 22 % under it at #209. The limit lies half way between main's mask and #209's."
+   "note": "At a fixed exposure, the cloud mask (luma 180 or more) over the middle of the view, the ground of the 40 km view (the cloud layer taken at 1.8 km), over the whole 40 km view: 0.54 on main at #204 (since #194), 0.71 at #209, with the map read turned or unturned place by place (TURN_W). The clouds' mean opacity at 70 km over the same 40 km square (a probe page): 57 to 59 % under 11 km's on main, 6 to 24 % under it at #209. The limit lies half way between main's mask and #209's."
   },
   {
    "name": "orbit-cover-heaps-0.5-11km",
@@ -4485,7 +4485,7 @@
    ],
    "bad": "#194",
    "fixed": "#209",
-   "note": "At a fixed exposure, the cloud mask (luma 180 or more) over the middle of the view, the ground of the 40 km view (the cloud layer taken at 1.8 km), over the whole 40 km view: 0.50 on main at #204 (since #194), 0.68 at #209, with the map read turned or unturned place by place (TURN_W). The clouds' mean opacity at 70 km over the same 40 km square (a probe page): 57 to 59 % under 11 km's on main, 2 to 22 % under it at #209. The limit lies half way between main's mask and #209's."
+   "note": "At a fixed exposure, the cloud mask (luma 180 or more) over the middle of the view, the ground of the 40 km view (the cloud layer taken at 1.8 km), over the whole 40 km view: 0.50 on main at #204 (since #194), 0.66 at #209, with the map read turned or unturned place by place (TURN_W). The clouds' mean opacity at 70 km over the same 40 km square (a probe page): 57 to 59 % under 11 km's on main, 6 to 24 % under it at #209. The limit lies half way between main's mask and #209's."
   },
   {
    "name": "twilight-low-sky-away-0.3km",
