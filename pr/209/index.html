@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <!-- The Pages workflow replaces "dev" with the commit (and the pull request) it publishes: shown by ?debug=1. -->
-<meta name="build" content="f248407 PR #209">
+<meta name="build" content="8f5c912 PR #209">
 <title>Sky — レイリー散乱の空</title>
 <style>
   :root {
@@ -2881,26 +2881,35 @@ const vec2 CF_LEAN = vec2(0.22, 0.11); // how far a cloud leans with the wind's 
 // map's amount does (it gathers the large heaps most); and the least (clear air stays between heaps).
 const vec3 CF_DISC = vec3(1.02, 1.05, 1.22), CF_DISC_AM = vec3(0.62, 0.62, 0.5), CF_GATHER = vec3(1.0, 0.8, 0.6);
 const float CF_DISC_MIN = 0.52;
-// Seen from far above, the view's reads of a heap's shape (its discs, its heads large and small, the sharpness of
-// its edge) are made at this level of detail at most: as finely as from 11 km at 720 lines, however wide the pixel
-// is. The mean over the frames then takes a pixel's share of each heap, as a camera does. (Read at the pixel's own
-// level, a heap's heads were smoothed to their mean from some 15 km up and no longer stood out of its dome, and its
-// edge was softer: the same ground had 25 % less cloud from 40 km than from 11 km, 13 % less from 20 km. Holding
-// all of the field so fine, the sheets' domes speckled a deck from 40 km again: see CF_DOME_MEAN.) "Far above" is
-// the pixel's footprint over the height it looks down (heapHold, see the march): from HEAP_HOLD.x to .y km, the
-// level goes over to the held one. From 11 km at 720 lines the footprint is 8 m at every distance (a ray that
-// goes farther goes down less steeply): the views from aircraft heights read as before. Where the pixel itself is
-// HEAP_HOLD.z to .w km wide (straight down from some 70 to 100 km, or as far along a ray) it goes back to the
-// pixel's own: the march's steps there are too long for the held detail, which stepped over more of a heap than it
-// added (5 to 7 % less cloud than without it from 100 to 400 km straight down, 9 to 13 % at 100 km looking 10 to 30
-// degrees down, for 13 % more time).
+// Seen from far above, the view's reads of a heap's shape (its heads large and small, the sharpness of its edge) are
+// made at this level of detail at most: as finely as from 11 km at 720 lines, however wide the pixel is. The mean over
+// the frames then takes a pixel's share of each heap, as a camera does. (Read at the pixel's own level, a heap's heads
+// were smoothed to their mean from some 15 km up and no longer stood out of its dome, and its edge was softer: the
+// same ground had 25 % less cloud from 40 km than from 11 km, 13 % less from 20 km. Holding all of the field so fine,
+// the sheets' domes speckled a deck from 40 km again: see CF_DOME_MEAN.) The large heads' read is never finer than
+// level 0, so it changes only where the pixel's own level is over 0 (from some 50 km straight down at 720 lines); the
+// discs' never finer than 1.5, which a held pixel reaches only on pictures of under some 470 lines. The light's reads
+// near the surface (steps of 30 and 90 m) take the held level too, finer than their steps: over the frames their mean.
+// How far (heapHold, see the march): by the pixel's footprint over the height it looks down, from HEAP_HOLD.x to .y km
+// the level goes over to the held one. From 11 km at 720 lines that footprint is 8 m at every distance (a ray that goes
+// farther goes down less steeply): the views from aircraft heights read as before. Straight down at 720 lines it is
+// held from some 12 to 35 km up, at 1080 lines from 18 to 52 km, at 2160 from 35 km on (where the pixel's own level is
+// finer). And back to the pixel's own level where the march's finest step in a cloud (FINE of a step, where the ray
+// enters the layer) is HEAP_HOLD.z to .w km, two thirds to nine tenths of the largest fine heads (143 m): straight
+// down from some 62 to 91 km on max at every size of the picture (or as far along a ray), from 53 to 76 km on high,
+// and from some 20 to 30 km on mid and low. So from 100 km the picture is as without the hold. (Ended by the pixel's
+// own footprint instead, as at first, the hold went on to 100 km on max at 1080 lines and to 275 km at 2160, and was
+// over by 50 km on low; on low, held at 40 km, it had 16 % less cloud than without it: its steps of 0.6 km there
+// stepped over more of a heap than the held detail added. On max from orbit it is no loss: there the same ground had
+// 0.142 of cloud held at every size, and 0.106 to 0.171 at the pixel's own level, by the size; held, the frame took
+// some 13 % longer.)
 const float HEAP_LOD = -2.4;
-const vec4 HEAP_HOLD = vec4(0.009, 0.04, 0.08, 0.12);
+const vec4 HEAP_HOLD = vec4(0.009, 0.04, 0.09, 0.135);
 float heapHold = 0.0;
 float heapLod(float lod, bool fine) { return fine ? mix(lod, min(lod, HEAP_LOD), heapHold) : lod; }
-// Between 40 and 100 km the map is read turned at some places and not at others, place by place (TURN_W: the share
-// of the go-over within which a place has both, mixed): a mean of the two records had less cloud than either (the
-// lanes of one and the heaps of the other: a third less at 70 km).
+// Between 40 and 100 km the map is read turned at some places and not at others, place by place, for the low and the
+// middle clouds alike (turnedAt; TURN_W: the share of the go-over within which a place has both, mixed): a mean of the
+// two records had less cloud than either (the lanes of one and the heaps of the other: a third less at 70 km).
 const float TURN_W = 0.06, TURN_KM = 128.0;
 // The clusters: the mark of the map's amount over 10 km and more under which there are no heaps, with few clouds and
 // from half on, and half the width of the clusters' edge; how much the lanes raise the discs' thresholds; and how much
@@ -3080,6 +3089,21 @@ void layerAdd(inout Layer s, float sw, Layer b, float w) {
   s.core = sw * s.core + w * b.core;
   s.far = sw * s.far + w * b.far;
 }
+// The share of the turned record at the place x (on the weather at large, as cloudShape's and midDensity's x): while
+// the share over all (uBigOn.y) is between 0 and 1, 1 where a smooth noise of the place lies under it and 0 where
+// over, both only within TURN_W of it. The low and the middle clouds of a place read the same record.
+// (The noise's texels at that level, 8 km, are read with smooth steps between them, u: read straight, the band was a
+// line of straight pieces with corners, which swept across the view in a climb.)
+float turnedAt(vec2 x) {
+  float turned = uBigOn.y;
+  if (turned > 0.0 && turned < 1.0) {
+    vec2 u = x * (16.0 / TURN_KM) + 0.5, i = floor(u), f = u - i;
+    u = (i + f * f * (3.0 - 2.0 * f) - 0.5) / 16.0;
+    float m = smoothstep(0.25, 0.75, textureLod(uNoise, vec3(u.x, 0.43, u.y), 3.0).g);
+    turned = smoothstep(-TURN_W, TURN_W, turned - mix(TURN_W, 1.0 - TURN_W, m));
+  }
+  return turned;
+}
 #endif
 Layer cloudLayer(vec2 x, float lod, float cloud) {
   Layer a;
@@ -3186,16 +3210,11 @@ float cloudShape(vec3 p, float lod, bool fine, out float y, out vec4 q, out floa
   float cloud = cloudAt(p.xz);
 #ifdef CELLS
   // The record, read at the cell's place in the map, and across a border blended with the neighbours' (mapCells);
-  // mixed with the unturned map's by uBigOn.y: the first read at x where the share is under 1, else in the cell
-  // itself, then the others weighed (both only while the share is between 0 and 1). The towers' cells stay those of
+  // mixed with the unturned map's by the place's share (turnedAt): the first read at x where that share is under 1,
+  // else in the cell itself, then the others weighed (both only while it is between 0 and 1). The towers' cells stay those of
   // the place itself: the record says how far they grow. (The cell's own record by itself, and the neighbours' only
   // across a border: all in one loop, the frame at 11 km took a fifth longer.)
-  float turned = uBigOn.y;
-  if (turned > 0.0 && turned < 1.0) {
-    // (Place by place: where a smooth noise of some 30 km, m, is under the share. See TURN_W.)
-    float m = smoothstep(0.25, 0.75, textureLod(uNoise, vec3(x.x / TURN_KM, 0.43, x.y / TURN_KM), 3.0).g);
-    turned = smoothstep(-TURN_W, TURN_W, turned - mix(TURN_W, 1.0 - TURN_W, m));
-  }
+  float turned = turnedAt(x);
   vec2 sa = vec2(0.0), sc = vec2(0.0), sn, sw;
   if (turned > 0.0) mapCells(p.xz, sa, sc, sn, sw);
   Layer a = cloudLayer(turned < 1.0 ? x : cellPlace(sa, sc), lod, cloud);
@@ -4144,9 +4163,10 @@ float midDensity(vec3 p, float lod, bool fine, bool eye) {
   vec4 wm, wf, wq;
   float ws = -1.0, turned = 0.0;
 #ifdef CELLS
-  // From orbit, the map read turned and shifted by cell, as the low clouds' (see mapCells), and mixed with the
-  // unturned map's by uBigOn.y.
-  turned = uBigOn.y;
+  // From orbit, the map read turned and shifted by cell, as the low clouds' (see mapCells), place by place as theirs
+  // (turnedAt): mixed with the unturned map's everywhere by uBigOn.y, the mean of the two records had far less cloud
+  // than either (a fifth of it at 70 km, the middle clouds at 0.4).
+  turned = turnedAt(x);
   if (turned > 0.0) {
     wm = vec4(0.0);
     wf = vec4(0.0);
@@ -4546,12 +4566,12 @@ void clouds(vec3 o, vec3 d, float ta, float tb, float jitter,
   // as Q_MARCH itself (1.6 km) the deck was grainy and see-through again.
   const float DS_UP = 0.4 * sqrt(Q_MARCH);
   float upCos = max(abs(dot(d, normalize(d * max(ta, 0.0) + eye()))), 0.05), upStep = DS_UP / upCos;
-  // (The pixel's footprint over the height it looks down, km: see HEAP_LOD.)
-  float heapFoot = 0.8 * pix * max(ta, 0.0);
-  heapHold = smoothstep(HEAP_HOLD.x, HEAP_HOLD.y, heapFoot * upCos) * (1.0 - smoothstep(HEAP_HOLD.z, HEAP_HOLD.w, heapFoot));
   // (The cap over orbitShare: none below 40 km, the cap itself from 100 km, exactly as without the going over.)
   rel = min(rel, upStep / (max(ta, knee) * max(orbitShare(), 1e-6)));
   float ds = max(DS_NEAR, ta * min(DS_REL * (1.0 + ta / L), rel)), dsAir = max(DS_MIN, ds);
+  // (By the pixel's footprint over the height it looks down, and by the march's finest step in a cloud, both where the
+  // ray enters the layer, km: see HEAP_LOD.)
+  heapHold = smoothstep(HEAP_HOLD.x, HEAP_HOLD.y, 0.8 * pix * max(ta, 0.0) * upCos) * (1.0 - smoothstep(HEAP_HOLD.z, HEAP_HOLD.w, FINE * ds));
   // The march shakes the noise of the tile too, near the eye (see
   // cloudShape): read through the GPU's filter its surfaces are facets 62 m
   // across, and from inside a cloud's fringe the fog showed them as flat
