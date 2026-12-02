@@ -1632,10 +1632,16 @@ the joins between its kinds drew flat-topped blocks, walls and rims.)
     variants: without the cells' code (`#ifdef CELLS` in `fs`), which draw
     below `ORBIT_KM[0]`, and with it (`cells` in the JS), which draw above.
     Over 40 km the share of the turned map (`uBigOn.y`) is `orbitShare`, 0
-    at 40 km and 1 at 100 km, and the record read is the unturned map's
-    and the turned one's mixed by it (`layerAdd`; both only while the share
-    is between 0 and 1, the turned one alone over 100 km). So the clouds
-    change their arrangement as the eye climbs from 40 to 100 km.
+    at 40 km and 1 at 100 km. While it is between 0 and 1, each place
+    reads one record or the other: the turned one where a smooth noise
+    of the place (`uNoise`, tiles of `TURN_KM` = 128 km at its mip 3) lies
+    under the share, and both, mixed (`layerAdd`), only within `TURN_W` =
+    0.06 of the share round it; the turned one alone over 100 km. So the
+    clouds change their arrangement place by place as the eye climbs from
+    40 to 100 km. (The two records mixed everywhere by the share, as
+    until #208, had far less cloud than either: the lanes of one over
+    the heaps of the other. Heaps straight down from 70 km had some 57 %
+    less cloud than the same ground from 11 km.)
   - The variants with the cells are linked only once the eye is over
     `CELLS_KM` = 30 km (`cellsWanted`; on a page that opens over it, with
     the others, and the start waits for them; one that fails leaves the
@@ -2046,7 +2052,20 @@ grows with them.
   `dsAir` where little does; in a faint fringe as long as takes a seventh
   of the light, up to `dsAir`.
 - The detail of the noise read (`lod`) follows the pixel's footprint at
-  that distance, or a fifth of the step if that is larger.
+  that distance, or a fifth of the step if that is larger. From far
+  above, the reads of a heap's shape (its discs, its heads large and
+  small, the sharpness of its edge) keep a level of detail: no coarser
+  than `HEAP_LOD` = -2.4, as finely as from 11 km at 720 lines, and the
+  mean over frames takes a pixel's share of each heap, as a camera does.
+  How far: `heapHold`, by the pixel's footprint over the height the ray
+  looks down (0.8 of its footprint where the ray enters the layer, times
+  the cosine of the ray to the vertical there), from 9 to 40 m. From 11 km at 720 lines
+  that is some 8 m at every distance, so the views from aircraft heights
+  read as before. Read at the pixel's own level, a heap's heads were
+  smoothed to their mean from some 15 km up and its edge was softer:
+  the same ground had 26 to 28 % less cloud from 40 km than from 11 km,
+  2 to 5 % with the hold. The sheets' domes keep the pixel's level:
+  held so fine, they speckled a deck from 40 km.
 - The start is jittered per pixel and per frame
   (`ign(gl_FragCoord.xy + 5.588238 * uPass)`, interleaved gradient noise)
   over a whole stride (`COARSE * dsAir`); the mean over frames removes the
