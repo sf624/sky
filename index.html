@@ -9438,9 +9438,15 @@ precision highp int;
 precision highp sampler2D;
 
 // The exposure meter: each pixel of this small target is a block of the
-// picture, and holds the mean of its level (log2 of the luminance before
-// exposure, coded from 0 to 1) at 4 x 4 points, in 16 bits over two 8-bit
-// channels. The JS reads the blocks back and sets the exposure.
+// picture, and holds its level: log2 of the mean luminance before exposure
+// over all the block's pixels, coded from 0 to 1, in 16 bits over two 8-bit
+// channels. The mean is of the light, as a camera's sensor sums it, not of
+// the pixels' levels: white specks over a dark sea count by their light.
+// Each pixel counts at most the light that runs into white at the
+// exposure the picture was drawn at (uShown; PICTURE_CLIP on the tone curve's
+// way in, through the look's power), as on a sensor that clips: the sun's
+// disc, the moon and the glitter count as white and no more than white.
+// The JS reads the blocks back and sets the exposure.
 // The other two channels hold the block's colour before the white balance,
 // as a camera's sensor has it (its red and its blue as shares of the sum of
 // the three, 8 bits each): the white balance reads the picture's colour in
@@ -9458,6 +9464,8 @@ uniform vec2 uBlocks;   // the number of blocks across and up
 uniform vec3 uBalance;        // the white balance the picture was drawn with
 uniform float uLook;          // the power of its look
 uniform float uSaturation;    // its saturation
+uniform vec2 uLogRange;       // the levels the picture's alpha codes from 0 to 1
+uniform float uShown;         // the exposure it was drawn at (log2)
 out vec4 outColor;
 
 const vec2 SHOULDER = vec2(0.75, 1.5);   // the tone curve's knee and the power of its shoulder, as in fs
@@ -9475,15 +9483,23 @@ vec3 sensed(vec3 shown) {
 
 void main() {
   vec2 size = vec2(textureSize(uPicture, 0));
-  float sum = 0.0;
   vec3 colour = vec3(0.0);
   for (int k = 0; k < 16; k++) {
     vec2 at = (floor(gl_FragCoord.xy) + (vec2(k & 3, k >> 2) + 0.5) / 4.0) / uBlocks * size;
-    vec4 t = texelFetch(uPicture, ivec2(at), 0);
-    sum += t.a;
-    colour += sensed(t.rgb);
+    colour += sensed(texelFetch(uPicture, ivec2(at), 0).rgb);
   }
-  float c = floor(sum / 16.0 * 65535.0 + 0.5), high = floor(c / 256.0);
+  // The block's pixels: from the first whose middle is in it to the last.
+  ivec2 a = ivec2(floor(floor(gl_FragCoord.xy) / uBlocks * size + 0.5));
+  ivec2 b = max(ivec2(floor((floor(gl_FragCoord.xy) + 1.0) / uBlocks * size + 0.5)), a + 1);
+  float light = 0.0, clip = pow(PICTURE_CLIP, 1.0 / uLook) * exp2(-uShown);
+  for (int y = a.y; y < b.y; y++) {
+    for (int x = a.x; x < b.x; x++) {
+      light += min(exp2(mix(uLogRange.x, uLogRange.y, texelFetch(uPicture, ivec2(x, y), 0).a)), clip);
+    }
+  }
+  light /= float((b.x - a.x) * (b.y - a.y));
+  float level = clamp((log2(max(light, 1e-30)) - uLogRange.x) / (uLogRange.y - uLogRange.x), 0.0, 1.0);
+  float c = floor(level * 65535.0 + 0.5), high = floor(c / 256.0);
   float all = colour.r + colour.g + colour.b;
   vec2 share = all > 0.0 ? colour.rb / all : vec2(1.0 / 3.0);
   outColor = vec4(high / 255.0, (c - 256.0 * high) / 255.0, floor(share * 255.0 + 0.5) / 255.0);
@@ -13375,7 +13391,8 @@ const SkySound = (() => {
     gl.useProgram(meter);
     gl.uniform1i(gl.getUniformLocation(meter, 'uPicture'), 6);
     gl.uniform2fv(gl.getUniformLocation(meter, 'uBlocks'), METER);
-    const meterDrawn = ['uBalance', 'uLook', 'uSaturation'].map(name => gl.getUniformLocation(meter, name));
+    const meterDrawn = ['uBalance', 'uLook', 'uSaturation', 'uShown'].map(name => gl.getUniformLocation(meter, name));
+    gl.uniform2fv(gl.getUniformLocation(meter, 'uLogRange'), LOG_RANGE);
     gl.useProgram(prog);
     const blocks = { target: gl.createFramebuffer(), texture: gl.createTexture() };
     gl.activeTexture(gl.TEXTURE6);
@@ -13517,6 +13534,7 @@ const SkySound = (() => {
       gl.uniform3fv(meterDrawn[0], shownWith.balance);
       gl.uniform1f(meterDrawn[1], shownWith.look);
       gl.uniform1f(meterDrawn[2], shownWith.saturation);
+      gl.uniform1f(meterDrawn[3], shownWith.shown);
       metered = shownWith.shown;
       bind(6, p.colour);
       gl.activeTexture(gl.TEXTURE0);

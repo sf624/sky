@@ -4727,10 +4727,20 @@ was drawn then some four times its own light, and counted in, it darkened
 a spring evening's view of its cone by 0.25 to 0.56 stops.
 
 **The meter.** After `mean`, the shader `meter` draws a target of 64 by 36
-texels (`METER`): each is a block of the picture and holds the mean level
-of 4 by 4 points in it, in 16 bits over two 8-bit channels (the other
-two hold the block's colour before the white balance, for the balance:
-step 2 of the display chain below). The JS reads
+texels (`METER`): each is a block of the picture and holds its level,
+log2 of the mean of the light over all its pixels, in 16 bits over two
+8-bit channels (the other two hold the block's colour before the white
+balance, read at 4 by 4 points, for the balance: step 2 of the display
+chain below). The mean is of the light, as a camera's sensor sums it, and
+each pixel counts at most the light that runs into white at the exposure
+the picture was drawn at (`PICTURE_CLIP`), as on a sensor that clips: the
+sun's disc, the moon and the glitter count as white and no more. Before
+(to #208), a block held the mean of the levels of 4 by 4 points: from
+orbit and from 11 km by day the exposure is 0 to 0.1 stops lower now
+(the sea 1 to 5 levels darker), towards a low sun 0.01 to 0.25 stops
+higher (the sun and its glitter clipped), and the rest within 0.06 stops
+but for a moonless night from 0.3 km (0.34 stops lower: the stars count
+by their light). The JS reads
 it back `METER_LAG` = 3 frames later, when the GPU has long drawn it, so
 that the read does not wait for the GPU's work. Counting frames, not
 polling a fence, keeps the page's frames the same from run to run on a
