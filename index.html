@@ -2821,9 +2821,33 @@ float heightAt(vec3 p) {
   return (uAlt * (2.0 * RG + uAlt) + 2.0 * r * p.y + dot(p, p)) / (length(p + eye()) + RG);
 }
 
-// Near the eye, the reads of the noise of the tile move by this much of a
-// texel, a new amount each frame (-0.5 to 0.5; see cloudShape).
-vec3 shake = vec3(0.0);
+// Near the eye, a read of the noise of the tile (see cloudShape): the mean
+// of the GPU's read over a box of s texels about the place along each axis,
+// a quadratic B-spline for s = 1, whose surfaces bend smoothly where the GPU's
+// facets meet. Per axis, the box spreads the read's tent over three texels,
+// taken in two reads (the nearer two in one): eight in all. (The reads moved
+// by up to half a texel at random each frame instead, which gives the same
+// mean: within some 100 m of the eye a cloud's light then changed by up to
+// half from frame to frame, and the mean of the 39 frames at rest kept that as
+// a spray of light and dark dots over a thin cloud near the eye.)
+vec3 tentUpTo(vec3 y) {
+  y = clamp(y, -1.0, 1.0);
+  return mix(0.5 * (y + 1.0) * (y + 1.0), 1.0 - 0.5 * (1.0 - y) * (1.0 - y), step(0.0, y));
+}
+vec4 smoothRead(sampler3D tex, vec3 q, float s, float lod) {
+  if (s < 0.01 || lod > 0.0) return textureLod(tex, q, max(lod, 0.0));
+  float n = float(textureSize(tex, 0).x), h = 0.5 * s;
+  vec3 x = q * n - 0.5, c = floor(x + 0.5), f = x - c;
+  // The weights of texels c - 1 and c (c + 1 takes the rest).
+  vec3 a = (tentUpTo(f + 1.0 + h) - tentUpTo(f + 1.0 - h)) / s;
+  vec3 b = (tentUpTo(f + h) - tentUpTo(f - h)) / s;
+  vec3 g0 = a + b, g1 = 1.0 - g0;
+  vec3 p0 = (c - 0.5 + b / g0) / n, p1 = (c + 1.5) / n;
+  return g0.z * (g0.y * (g0.x * textureLod(tex, vec3(p0.x, p0.y, p0.z), 0.0) + g1.x * textureLod(tex, vec3(p1.x, p0.y, p0.z), 0.0))
+               + g1.y * (g0.x * textureLod(tex, vec3(p0.x, p1.y, p0.z), 0.0) + g1.x * textureLod(tex, vec3(p1.x, p1.y, p0.z), 0.0)))
+       + g1.z * (g0.y * (g0.x * textureLod(tex, vec3(p0.x, p0.y, p1.z), 0.0) + g1.x * textureLod(tex, vec3(p1.x, p0.y, p1.z), 0.0))
+               + g1.y * (g0.x * textureLod(tex, vec3(p0.x, p1.y, p1.z), 0.0) + g1.x * textureLod(tex, vec3(p1.x, p1.y, p1.z), 0.0)));
+}
 // What cloudShape last found: its layer's form (formAt), how high over the base of its layer the
 // place is (km), and as a share of the layer's depth (0 to 1); and how
 // far the fine noise is read from its own place there (cloudField).
@@ -3294,10 +3318,11 @@ float cloudShape(vec3 p, float lod, bool fine, out float y, out vec4 q, out floa
   vec2 xs = x - CF_LEAN * overBase;
   vec3 off = vec3(far.b, 2.5 * far.r, far.g);
   q.xyz = vec3(xs.x, h, xs.y) / BASE_KM + off;
-  // (Near the eye, where a pixel is finer than 1 m, the read moves by up to
-  // half a texel each frame: the mean over the frames smooths the facets of
-  // the GPU's filter.)
-  float shaken = fine ? clamp(-6.0 - log2(1.6 * uTan / uRes.y * length(p) / TEXEL_KM), 0.0, 1.0) * mix(1.0, 0.3, smoothstep(0.1, 0.3, length(p))) : 0.0;
+  // (Near the eye, where a pixel is finer than 1 m, the read is smoothed over
+  // a texel, 30 % of one from 300 m on (smoothRead): through the GPU's filter
+  // alone its surfaces are facets 62 m across, and from inside a cloud's
+  // fringe the fog showed them as flat grey polygons with straight edges.)
+  float spread = fine ? clamp(-6.0 - log2(1.6 * uTan / uRes.y * length(p) / TEXEL_KM), 0.0, 1.0) * mix(1.0, 0.3, smoothstep(0.1, 0.3, length(p))) : 0.0;
   // The noise of the heaps' old shape and of the sheet: none where all is heaps (their discs are read below), and
   // what is made of it in the same branch. (One large branch: with only the two reads in it, Direct3D's compiler
   // took the branch out or kept it at a whim of the code around it, and with the reads made everywhere the clouds'
@@ -3314,7 +3339,7 @@ float cloudShape(vec3 p, float lod, bool fine, out float y, out vec4 q, out floa
   if (false)
 #endif
   {
-    n = textureLod(uNoise, q.xyz + shake * (shaken / 128.0), max(lod, 0.0));
+    n = smoothRead(uNoise, q.xyz, spread, lod);
     m = textureLod(uNoise, q.xyz * 0.25 + vec3(0.31, 0.17, 0.73), max(lod - 2.0, 0.0));
     // Heaps: Perlin-Worley, swollen by its Worley cells (2 km to 500 m), and
     // the same 4 times larger, which gathers them. A tower is a larger heap:
@@ -3460,7 +3485,7 @@ float cloudShape(vec3 p, float lod, bool fine, out float y, out vec4 q, out floa
     // their floor: clamped all together, that floor was the dome itself, smooth, wherever two large seams met.)
     // (Not from so far that a texel of the read is a head and more: they are smoothed away there, and fade out before.)
     if (heapKm > -CF_OUT && heapKm < heapIn + CF_OUT && lod < 3.5) {
-      vec2 hk = (1.0 - smoothstep(2.5, 3.5, lod)) * headsKm2(textureLod(uHeads, q.xyz + shake * (shaken / 128.0), max(lod, 0.0)), hd * vec4(vec2(smoothstep(0.0, 0.4, heapUp)), vec2(smoothstep(0.0, 0.2, heapUp))), heapGate);
+      vec2 hk = (1.0 - smoothstep(2.5, 3.5, lod)) * headsKm2(smoothRead(uHeads, q.xyz, spread, lod), hd * vec4(vec2(smoothstep(0.0, 0.4, heapUp)), vec2(smoothstep(0.0, 0.2, heapUp))), heapGate);
       // (On a low dome the heads are smaller too, by heapSmall: at their full size they cut it to crumbs.)
       heapSmall = mix(clamp(near.y / 0.4, 0.25, 1.0), TW_SMALL, tw);
       heapHeads = max(hk.x, -heapIn) + heapSmall * hk.y;
@@ -4521,12 +4546,6 @@ void clouds(vec3 o, vec3 d, float ta, float tb, float jitter,
   // (The cap over orbitShare: none below 40 km, the cap itself from 100 km, exactly as without the going over.)
   rel = min(rel, upStep / (max(ta, knee) * max(orbitShare(), 1e-6)));
   float ds = max(DS_NEAR, ta * min(DS_REL * (1.0 + ta / L), rel)), dsAir = max(DS_MIN, ds);
-  // The march shakes the noise of the tile too, near the eye (see
-  // cloudShape): read through the GPU's filter its surfaces are facets 62 m
-  // across, and from inside a cloud's fringe the fog showed them as flat
-  // grey polygons with straight edges. The mean over the frames is smooth.
-  shake = vec3(hash(gl_FragCoord.xy + 1.37 * uPass + 13.1), hash(gl_FragCoord.yx + 2.11 * uPass + 15.3),
-               hash(gl_FragCoord.xy + 3.07 * uPass + 19.7)) - 0.5;
   float t = ta + jitter * COARSE * dsAir, wsum = 0.0, tsum = 0.0, beyond = 1e9;
   // The first stage's rays round this pixel (3 by 3 of them, 6 pixels
   // across) met no cloud before the nearest that one of them met: the
