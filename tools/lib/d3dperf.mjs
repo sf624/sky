@@ -24,8 +24,9 @@ export const VIEWS = [
   { name: 'under-deck-0.3km', q: 'date=172&time=15&alt=0.3&cloud=1' },
   { name: 'under-0.9-0.3km', q: 'date=172&time=15&alt=0.3&cloud=0.9' },
   { name: 'under-0.65-0.3km', q: 'date=172&time=15&alt=0.3&cloud=0.65' },
-  // (Timed only when named with --views (extra): the eye above the top of the air, 20 degrees down, at 100 and
-  // 400 km. A base whose range ends lower draws them at its top.)
+  // (Timed only when named with --views (extra): the eye in the stratosphere, 30 degrees down over heaps at 40 km;
+  // above the top of the air, 20 degrees down, at 100 and 400 km. A base whose range ends lower draws them at its top.)
+  { name: 'heaps-40km', q: 'date=172&time=15&alt=40&pitch=-30&cloud=0.5', extra: true },
   { name: 'orbit-100', q: 'date=172&time=15&alt=100&pitch=-20', extra: true },
   { name: 'orbit-400', q: 'date=172&time=15&alt=400&pitch=-20', extra: true },
   // (And a thin cloud a few tens of metres under the eye at 1 km, where the march shakes its reads of the noise: #8.)
