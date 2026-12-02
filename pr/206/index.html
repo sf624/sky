@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <!-- The Pages workflow replaces "dev" with the commit (and the pull request) it publishes: shown by ?debug=1. -->
-<meta name="build" content="02dae0a PR #206">
+<meta name="build" content="8d84320 PR #206">
 <title>Sky — レイリー散乱の空</title>
 <style>
   :root {
@@ -4534,7 +4534,7 @@ void clouds(vec3 o, vec3 d, float ta, float tb, float jitter,
   // One shake for the whole frame settled finer still (1.7 and 2.2), but in
   // flight, where the mean holds some ten frames, each frame moved the whole
   // near cloud at once, and it brightened and darkened patch by patch: the
-  // change from frame to frame over 8 pixels and more was 6 to 50 times
+  // change from frame to frame over 8 pixels and more was up to 50 times
   // main's. (Starts with little coarse content, IGN or the R2 dither, settled
   // no finer than the hash: 2.3 and 2.9. Roberts's R3 steps, whose 0.67 is
   // near 2/3, left gaps along one axis in 39 frames: 2.8.)
