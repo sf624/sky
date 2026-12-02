@@ -2423,7 +2423,7 @@ each cloud, not on its surface; no normal of the field enters it.
   0.65 it is 0.7 to 0.8), the deck's light takes the marched level, and
   as `basal` is 0 there, they draw as before, bit for bit. Forced to one
   or the other on the same pixels, the two lights then agree within 0.79
-  to 1.20 times (p10 to p90) under `cloud` 0.65 to 0.9 at 15 h; they were
+  to 1.24 times (p10 to p90) under `cloud` 0.65 to 0.9 at 15 h; they were
   1.5 to 2 times apart at the median and up to 3, and where `basal` met
   its contours they drew pale ovals and arcs on the bases at `cloud` 0.7
   by day (#197). (With the sun low the sky's part still differs: the
