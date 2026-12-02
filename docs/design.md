@@ -2060,10 +2060,12 @@ grows with them.
   How far: `heapHold`, by the pixel's footprint over the height the ray
   looks down (0.8 of its footprint where the ray enters the layer, times
   the cosine of the ray to the vertical there), from 9 to 40 m; and back
-  to the pixel's own level from 80 to 120 m (some 70 to 100 km up),
-  where the march's steps are too long for the held detail: held there,
-  it stepped over more of a heap than it added (5 to 7 % less cloud from
-  100 to 400 km, for 13 % more time). From 11 km at 720 lines that is
+  to the pixel's own level where the footprint itself is 80 to 120 m
+  (straight down from some 70 to 100 km, or as far along a ray), where
+  the march's steps are too long for the held detail: held there, it
+  stepped over more of a heap than it added (5 to 7 % less cloud from
+  100 to 400 km straight down, 9 to 13 % at 100 km looking 10 to 30
+  degrees down, for 13 % more time). From 11 km at 720 lines that is
   some 8 m at every distance, so the views from aircraft heights read as
   before. Read at the pixel's own level, a heap's heads were
   smoothed to their mean from some 15 km up and its edge was softer:
