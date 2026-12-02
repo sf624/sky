@@ -7,9 +7,13 @@ bathymetry, August 2004, at full resolution (500 m a pixel at the equator,
 with X in A1 B1 C1 D1 (90 N to the equator, from 180 W eastwards, 90 degrees
 each) and A2 B2 C2 D2 (the equator to 90 S), from
 https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/base-map/.
-See THIRD_PARTY_NOTICES.md for its terms.
+The coast is told with Natural Earth's land and lakes at 1:10 million
+(ne_10m_land.zip and ne_10m_lakes.zip, public domain) from
+https://www.naturalearthdata.com/downloads/10m-physical-vectors/.
+See THIRD_PARTY_NOTICES.md for the terms of both.
 
-    python3 tools/make-land-tiles.py SRC_DIR WORK_DIR OUT_DIR [--q 90] [--part K/N] [--finish] [--within IX0,IY0,IX1,IY1 ...]
+    python3 tools/make-land-tiles.py SRC_DIR WORK_DIR OUT_DIR --land ne_10m_land.zip --lakes ne_10m_lakes.zip
+        [--q 90] [--part K/N] [--finish] [--within IX0,IY0,IX1,IY1 ...]
 
 Three levels, each cut into square tiles of C texels plus a border of G
 texels on each side (the neighbours' texels, so that filtering, mipmaps and
@@ -24,12 +28,21 @@ written: tiles.json lists the tiles with land of each level.
 
 What it does, region by region (a tile of level 1 with a margin of 4 G
 source pixels):
-- Water: within WATER_D levels of the open sea's flat colour (2, 5, 20); or
-  dark (all channels under LAKE_MAX); or a dark blue (red and green at most
-  DARK, blue no less than they less one); or a blue-grey no brighter than
-  BLUE[2] (blue BLUE[0] over red and BLUE[1] over green). The rest is land.
-  Turbid and green coastal waters (the Amazon's mouth, the Rio de la Plata,
-  the Yellow Sea) are counted as land: the map paints them as they look.
+- Water by the colour: within WATER_D levels of the open sea's flat colour
+  (2, 5, 20); or dark (all channels under LAKE_MAX); or a dark blue (red
+  and green at most DARK, blue no less than they less one); or a blue-grey
+  no brighter than BLUE[2] (blue BLUE[0] over red and BLUE[1] over green).
+  The map paints turbid and green water as it looks (the Amazon's mouth,
+  the Rio de la Plata, the Bohai Sea, the head of the Bay of Bengal, many
+  lakes): the colour alone counts it as land.
+- Land: what the colour counts as land, within NEAR pixels of Natural
+  Earth's land (its lakes taken out), or ice (every channel at least ICE:
+  the ice shelves, which Natural Earth's land leaves out). Near the coast
+  the colour decides, as Natural Earth's coast is a few pixels off the
+  map's (one at clear coasts); further out at sea and in Natural Earth's
+  lakes, what looks like land is water. Natural Earth is drawn into the
+  source pixels at 3 x 3 cells each, once, into WORK_DIR (NAME.ne.npy).
+  Without --land the colour alone decides (as before).
 - Level 2: the colour where the land is, more than CORE pixels from the
   water; the rest filled from the land further in (push_pull), so that the
   filter mixes land with land along a coast. Alpha: the land mask blurred
@@ -46,17 +59,20 @@ source pixels):
   the page then knows level 2 only there, and only those tiles need to be
   published.
 
-Needs Pillow and NumPy; some 1.4 GB of disk a source tile in WORK_DIR (the
-JPEGs decoded once) and about 2 GB of memory a process.
+Needs Pillow and NumPy; some 1.9 GB of disk a source tile in WORK_DIR (the
+JPEGs decoded once, Natural Earth drawn once) and about 2 GB of memory a
+process (3.3 GB while Natural Earth is drawn).
 """
 import argparse
 import io
 import json
 import os
+import struct
 import sys
+import zipfile
 
 import numpy as np
-from PIL import Image
+from PIL import Image, ImageDraw
 
 Image.MAX_IMAGE_PIXELS = None
 
@@ -91,6 +107,78 @@ def raw(src_dir, work, name):
     return np.load(path, mmap_mode='r')
 
 
+# The coast: Natural Earth's land and lakes at 1:10 million (public domain), drawn at 3 x 3 cells a source pixel.
+NEAR = 3              # source pixels: how far from Natural Earth's land the colour still decides
+ICE = 170             # levels: ice (every channel at least this) is land wherever it is (ice shelves)
+
+
+def shp_rings(path):
+    """The rings of the polygons of a shapefile (.shp, or a .zip that holds one): [(points (n, 2) of lon and lat,
+    +1 for a clockwise (outer) ring, -1 for a hole)]."""
+    if path.endswith('.zip'):
+        z = zipfile.ZipFile(path)
+        b = z.read([n for n in z.namelist() if n.endswith('.shp')][0])
+    else:
+        b = open(path, 'rb').read()
+    rings, at = [], 100
+    while at + 8 <= len(b):
+        length = struct.unpack('>i', b[at + 4:at + 8])[0]
+        rec = b[at + 8:at + 8 + 2 * length]
+        at += 8 + 2 * length
+        if struct.unpack('<i', rec[:4])[0] != 5:
+            continue
+        nparts, npts = struct.unpack('<ii', rec[36:44])
+        parts = list(struct.unpack(f'<{nparts}i', rec[44:44 + 4 * nparts])) + [npts]
+        pts = np.frombuffer(rec[44 + 4 * nparts:44 + 4 * nparts + 16 * npts], '<f8').reshape(npts, 2)
+        for i in range(nparts):
+            q = pts[parts[i]:parts[i + 1]]
+            area = np.sum(q[:-1, 0] * q[1:, 1] - q[1:, 0] * q[:-1, 1])
+            rings.append((q, 1 if area < 0 else -1))
+    return rings
+
+
+def winding(rings, y0, h, per, width, acc):
+    """Adds each ring's sign to the cells of rows y0 .. y0 + h (1/per degree each, from 90 N and 180 W) inside it:
+    the land's rings give 1 on land, 0 in its holes."""
+    for q, sign in rings:
+        y = (90 - q[:, 1]) * per - y0
+        if y.max() < 0 or y.min() > h:
+            continue
+        x = (q[:, 0] + 180) * per
+        x0, x1 = max(int(np.floor(x.min())), 0), min(int(np.ceil(x.max())) + 1, width)
+        if x1 <= x0:
+            continue
+        im = Image.new('1', (x1 - x0, h), 0)
+        # PIL fills from the vertices' floors to their floors, both ends in: a cell is in when its centre is, give or
+        # take half a cell at an edge (75 m at 720 cells a degree).
+        ImageDraw.Draw(im).polygon(list(zip(x - x0, y)), fill=1)
+        acc[:, x0:x1] += sign * np.asarray(im, np.int8)
+
+
+def ne_cache(land, lakes, work, src=SRC, band=540):
+    """For each source pixel, how many of its 3 x 3 cells are Natural Earth's land and not in its lakes (0 to 9),
+    as NAME.ne.npy in WORK, one array a source tile; made once."""
+    paths = {name: os.path.join(work, f'{name}.ne.npy') for name in NAMES}
+    if not all(os.path.exists(p) for p in paths.values()):
+        rings = shp_rings(land) + [(q, -sign) for q, sign in shp_rings(lakes)]
+        per, width = 3 * src / 90, 3 * 4 * src
+        mm = {name: np.lib.format.open_memmap(p + '.part', mode='w+', dtype=np.uint8, shape=(src, src))
+              for name, p in paths.items()}
+        for y in range(0, 2 * src, band):
+            acc = np.zeros((3 * band, width), np.int8)
+            winding(rings, 3 * y, 3 * band, per, width, acc)
+            n = (acc > 0).reshape(band, 3, 4 * src, 3).sum((1, 3), dtype=np.uint8)
+            ty, oy = divmod(y, src)
+            for tx in range(4):
+                mm[NAMES[ty * 4 + tx]][oy:oy + band] = n[:, tx * src:(tx + 1) * src]
+        for name in NAMES:
+            mm[name].flush()
+        del mm
+        for p in paths.values():
+            os.replace(p + '.part', p)
+    return {name: np.load(p, mmap_mode='r') for name, p in paths.items()}
+
+
 def segments(start, n, size, wrap):
     """Splits [start, start + n) into runs within one source tile: (source index, from, to, out from)."""
     out, i = [], 0
@@ -109,7 +197,7 @@ def segments(start, n, size, wrap):
 
 def region(src, r0, c0, n):
     """n x n source pixels from row r0 and column c0 (rows held at the poles, columns wrapped)."""
-    out = np.empty((n, n, 3), np.uint8)
+    out = np.empty((n, n) + src[NAMES[0]].shape[2:], src[NAMES[0]].dtype)
     for ty, a, b, oy in segments(r0, n, SRC, False):
         for tx, c, d, ox in segments(c0, n, SRC, True):
             out[oy:oy + b - a, ox:ox + d - c] = src[NAMES[ty * 4 + tx]][a:b, c:d]
@@ -136,6 +224,12 @@ def gauss(a, sigma):
     return sum(k[i] * h[i:i + a.shape[0]] for i in range(2 * r + 1))
 
 
+def dilate(m, n):
+    for _ in range(n):
+        m = np.maximum.reduce([m, np.roll(m, 1, 0), np.roll(m, -1, 0), np.roll(m, 1, 1), np.roll(m, -1, 1)])
+    return m
+
+
 def erode(m, n):
     for _ in range(n):
         m = np.minimum.reduce([m, np.roll(m, 1, 0), np.roll(m, -1, 0), np.roll(m, 1, 1), np.roll(m, -1, 1)])
@@ -143,7 +237,8 @@ def erode(m, n):
 
 
 def push_pull(rgb, w):
-    """Fills where w is 0 with the weighted mean of what lies near."""
+    """Keeps rgb where w is 1 or more; fills the rest with the weighted mean of what lies near (weights under 1 only
+    count where nothing of weight 1 is near)."""
     if min(rgb.shape[:2]) <= 1:
         return rgb
     h, wd = rgb.shape[:2]
@@ -156,7 +251,7 @@ def push_pull(rgb, w):
     sw = pw.reshape(hh, 2, ww, 2).sum((1, 3))
     coarse = push_pull(np.where(sw[..., None] > 0, sr / np.maximum(sw, 1e-9)[..., None], 0).astype(np.float32), np.minimum(sw, 1))
     up = np.repeat(np.repeat(coarse, 2, 0), 2, 1)[:h, :wd]
-    return np.where(w[..., None] > 0, rgb, up)
+    return np.where(w[..., None] >= 1, rgb, up)
 
 
 def mean(a, k):
@@ -193,8 +288,29 @@ def put(out, qs, level, ix, iy, rgb, alpha, ref, where, stats):
     stats.append(rec)
 
 
+def land_share(rgb, ne=None):
+    """The land (0 or 1) of each source pixel, level 2's alpha (the land blurred), and where the land is sure (its
+    colour may be kept). The colour decides (round 2's rule: `water`); with Natural Earth's counts (`ne`, 0 to 9 cells
+    of land a pixel), only within NEAR pixels of its land, or where the colour is ice: turbid water further out at
+    sea (the Amazon's mouth, the Rio de la Plata, the Bohai Sea) is water."""
+    land = ~water(rgb)
+    if ne is not None:
+        land &= dilate(ne > 0, NEAR) | (rgb.min(-1) >= ICE)
+    share = land.astype(np.float32)
+    return share, gauss(share, BLUR), land
+
+
+def fill(rgb, share, sure):
+    """The colour, kept on sure land more than CORE pixels in from anything else; filled elsewhere from the land
+    further in: from that core, else (an atoll, a narrow strip) from sure land, else from any land."""
+    core = erode(sure.astype(np.uint8), CORE) > 0
+    w = core + 1e-6 * sure + 1e-12 * (share > 0)
+    return push_pull(rgb.astype(np.float32), w.astype(np.float32)), core
+
+
 def part(args, k, n):
     src = {name: raw(args.src, args.work, name) for name in NAMES}
+    masks = ne_cache(args.land, args.lakes, args.work) if args.land else None
     os.makedirs(os.path.join(args.out, 'parts'), exist_ok=True)
     stats, chunks = [], {}
     for iy in range(10):
@@ -202,14 +318,14 @@ def part(args, k, n):
             if ix % n != k:
                 continue
             rgb = region(src, iy * 4 * C - M, ix * 4 * C - M, R)
-            land = ~water(rgb)
+            cells = region(masks, iy * 4 * C - M, ix * 4 * C - M, R) if masks else None
+            share, a2, sure = land_share(rgb, cells)
+            land = share > 0
             if not land.any():
                 chunks[f'{ix}_{iy}'] = None
                 continue
-            core = erode(land.astype(np.uint8), CORE)
-            filled = push_pull(rgb.astype(np.float32), (core if core.any() else land).astype(np.float32))
+            filled, core = fill(rgb, share, sure)
             ref = rgb.astype(np.float64)
-            a2 = gauss(land.astype(np.float32), BLUR)
             # Level 2: 4 x 4 tiles in this region.
             for jy in range(4):
                 for jx in range(4):
@@ -218,7 +334,7 @@ def part(args, k, n):
                     if land[sl].any():
                         put(args.out, args.q, 2, ix * 4 + jx, iy * 4 + jy, filled[sl], a2[sl], ref[sl], core[sl] > 0, stats)
             # Level 1: this region at a quarter.
-            share = mean(land.astype(np.float32), 4)
+            share = mean(share, 4)
             col1 = mean(filled, 4)
             ref1 = mean(ref, 4)
             put(args.out, args.q, 1, ix, iy, col1, share, ref1, share >= 1, stats)
@@ -290,6 +406,8 @@ def main():
     p.add_argument('--part', default=None)
     p.add_argument('--finish', action='store_true')
     p.add_argument('--within', nargs='+', default=None)
+    p.add_argument('--land', default=None)
+    p.add_argument('--lakes', default=None)
     args = p.parse_args()
     if args.part:
         k, n = map(int, args.part.split('/'))

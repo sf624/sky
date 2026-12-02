@@ -3047,8 +3047,14 @@ nothing more.
 
   RGB: the colour; A: the share of land. Water is the map's flat open sea,
   its near-black lakes and coastal water, and dark blue or blue-grey
-  water; turbid and green coastal water (the Amazon's mouth, the Rio de la
-  Plata) is counted as land, as the map paints it. Level 2's mask is blurred
+  water; and what lies more than 3 source pixels (1.4 km) from Natural
+  Earth's land at 1:10 million, or in its lakes, unless it is ice: so
+  turbid and green water (the Amazon's mouth, the Rio de la Plata, the
+  Bohai Sea, the head of the Bay of Bengal, the IJsselmeer) is water,
+  while near the coast the map's colour decides (Natural Earth's coast is
+  a pixel or a few off the map's), and the ice shelves stay. Turbid rivers
+  that Natural Earth has no polygon for (the Amazon above its estuary) are
+  still land. Level 2's mask is blurred
   by 0.7 texels; level 1 is the 4 x 4 mean of level 2 (its alpha the share
   of land of the texel), level 0 the 5 x 5 mean of level 1. Under the water,
   and on the land within 2 source pixels of it, the colour is that of the

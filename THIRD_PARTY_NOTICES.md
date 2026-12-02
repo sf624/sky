@@ -1,6 +1,6 @@
 # Third-party notices
 
-The page includes the following code and data by others (BSD-3-Clause, CC0-1.0, MIT, the Unlicense, a CIE data set that asks for a citation, and NASA's Blue Marble, which asks for a credit). Their license texts, and the attributions and citations they ask for, are reproduced below. The rest of the project is under the MIT license in [LICENSE](LICENSE).
+The page includes the following code and data by others (BSD-3-Clause, CC0-1.0, MIT, the Unlicense, a CIE data set that asks for a citation, NASA's Blue Marble, which asks for a credit, and Natural Earth, in the public domain). Their license texts, and the attributions and citations they ask for, are reproduced below. The rest of the project is under the MIT license in [LICENSE](LICENSE).
 
 ## Code
 
@@ -21,6 +21,7 @@ The page includes the following code and data by others (BSD-3-Clause, CC0-1.0, 
 | The moon's periodic terms of the ELP-2000/82 lunar theory (Chapront-Touzé and Chapront, Astronomy and Astrophysics 124, 1983), as abridged in Jean Meeus, *Astronomical Algorithms* (2nd ed., Willmann-Bell, 1998), chapter 47, tables 47.A and 47.B and the additive terms | 2nd edition, 1998 | numerical constants of a published theory; citation given | the tables `MOON_LR` (the first 32 of the 60 rows of 47.A) and `MOON_B` (the first 29 of the 60 rows of 47.B), with the mean arguments and the additive terms, in `moonPlace` in `index.html`; typed in from the book, and checked against JPL Horizons (`tools/test/moon.test.mjs`) |
 | [Wikidata](https://www.wikidata.org/) | retrieved 2026-11-15 | CC0-1.0 | the star catalogue embedded in `index.html` (the block with the id `stars`), built by `tools/make-stars.py` |
 | [Blue Marble: Next Generation](https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/base-map/), by Reto Stöckli, NASA Earth Observatory: the base map of August 2004 at full resolution, eight tiles of 21600 x 21600 (`world.200408.3x21600x21600.A1.jpg` to `D2`) | 2004, retrieved 2026-12-02 | NASA media, not subject to copyright in the United States; credit asked | `land/` beside `index.html` (read only with `?land=1`): tiles of three levels (0.46, 1.9 and 9.3 km a texel), the colour re-encoded as WebP at quality 90 (41.9, 39.6 and 39.5 dB against the source over the land 2 pixels or more from the water), and a land mask derived from the image, built by `tools/make-land-tiles.py` |
+| [Natural Earth](https://www.naturalearthdata.com/downloads/10m-physical-vectors/), 1:10m physical vectors: Land (`ne_10m_land.zip`) and Lakes (`ne_10m_lakes.zip`) | land 5.1.1, lakes 5.0.0, retrieved 2026-12-02 | public domain | the coast of the land mask in the tiles that `tools/make-land-tiles.py` builds (the tiles now in `land/` were built before it: they still count turbid water as land) |
 
 ## License texts
 
@@ -224,9 +225,30 @@ Observatory
 Credit: NASA Earth Observatory (Reto Stöckli). Processing
 (`tools/make-land-tiles.py`): the land mask is derived from the image (its
 open sea is one flat colour; lakes and coastal water are near black, dark
-blue or blue-grey; turbid coastal water counts as land), blurred by a
-Gaussian of 0.7 pixels; under the water, and on the land within 2 pixels of
+blue or blue-grey) and from Natural Earth (below: what the image shows as
+land more than 3 pixels from Natural Earth's land, or in its lakes, is
+water, unless it is ice), blurred by a Gaussian of 0.7 pixels; under the water, and on the land within 2 pixels of
 it, the colour is that of the land further in; the image is cut into tiles
 of three levels (the source's, and its means over 4 x 4 and 20 x 20
 pixels), each re-encoded as WebP (lossy colour at quality 90, lossless
 alpha).
+
+### Natural Earth
+
+From the terms of use of Natural Earth
+(https://www.naturalearthdata.com/about/terms-of-use/, read 2026-12-02):
+
+```text
+All versions of Natural Earth raster + vector map data found on this website
+are in the public domain. You may use the maps in any manner, including
+modifying the content and design, electronic dissemination, and offset
+printing. The primary authors, Tom Patterson and Nathaniel Vaughn Kelso, and
+all other contributors renounce all financial claim to the maps and invites
+you to use them for personal, educational, and commercial purposes.
+```
+
+Made with Natural Earth. Free vector and raster map data @
+naturalearthdata.com. Processing (`tools/make-land-tiles.py`): the polygons
+of land, less those of lakes, drawn at 720 cells a degree and counted over
+3 x 3 cells a pixel of Blue Marble's grid; used only to tell the image's
+water from its land (see above), not drawn themselves.
