@@ -2039,7 +2039,7 @@ grows with them.
   before. Read at the pixel's own level, a heap's heads were
   smoothed to their mean from some 15 km up and its edge was softer:
   the same ground had 26 to 28 % less cloud from 40 km than from 11 km,
-  2 to 5 % with the hold. The sheets' domes keep the pixel's level:
+  9 to 11 % with the hold. The sheets' domes keep the pixel's level:
   held so fine, they speckled a deck from 40 km.
 - The start is jittered per pixel and per frame
   (`ign(gl_FragCoord.xy + 5.588238 * uPass)`, interleaved gradient noise)
