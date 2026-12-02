@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <!-- The Pages workflow replaces "dev" with the commit (and the pull request) it publishes: shown by ?debug=1. -->
-<meta name="build" content="8c88898 PR #204">
+<meta name="build" content="17b967c PR #204">
 <title>Sky — レイリー散乱の空</title>
 <style>
   :root {
@@ -6085,8 +6085,8 @@ void addSea(vec3 pg, vec3 d, float t, vec3 od, float betaM, float extM, float vi
     // there: kept so after #204 moved the deck's own sky light from 2
     // cloudSky to this unit, the sea under an overcast deck came out
     // brighter than the deck it mirrors. Read before the directions and
-    // kept through them, it made the frame 3 to 6 % slower on Direct3D 11
-    // wherever the sea showed.)
+    // kept through them, it made the frame up to 6 % slower on Direct3D 11
+    // where the sea showed.)
     if (wSky > UNSEEN(0.0)) {
       vec4 dSky[3], cS[3], cM[3];
       for (int k = 0; k < 3; k++) dSky[k] = SKY_UNIT * 0.5 * uNight * pow(uWL[k], vec4(-3.0));
