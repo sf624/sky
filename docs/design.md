@@ -2406,6 +2406,26 @@ each cloud, not on its surface; no normal of the field enters it.
   point at a depth of 3.5, against 97 at 1). Drawn that deep in one frame
   in twenty-five, those frames left the mean over about ten frames in
   flight a grain of dark dots on the bases (2.7 % of the luma).
+  The *level* of the sun's light scattered many times, where the cloud has
+  depth overhead (2 to 6, as `below`), goes by the layer's form alone
+  (`formSheet`: 1 up to a form of 0.5, 0 from 0.7, the range over which
+  `basal` fades), which changes over kilometres and with the slider, not
+  by the base's field, which changes over a few hundred metres. Where the
+  layer is a sheet, the light marched at a base is brought to the slab's
+  level (times `deck.x` over `dSlab`, the marched light's formula at the
+  slab's depth towards the light, `above / sunUp`: it keeps its relief),
+  as the deck's light is; among heaps (a form of 0.7 and more: at `cloud`
+  0.65 it is 0.7 to 0.8), the deck's light takes the marched level, and
+  as `basal` is 0 there, they draw as before, bit for bit. Forced to one
+  or the other on the same pixels, the two lights then agree within 0.79
+  to 1.20 times (p10 to p90) under `cloud` 0.65 to 0.9 at 15 h; they were
+  1.5 to 2 times apart at the median and up to 3, and where `basal` met
+  its contours they drew pale ovals and arcs on the bases at `cloud` 0.7
+  by day (#197). (With the sun low the sky's part still differs: the
+  deck's is 0.64 to 1.05 of the marched one.) Under a layer of `cloud` 0.7
+  the sheet between the heaps comes out brighter for it (a quarter of the
+  view, by 1.2 to 1.5 times at the median); from `cloud` 0.8 the bases do
+  not change.
 - *Inside a cloud* (the eye in it), the light is that of two streams in a
   slab, one down and one back up: the stream down goes from about all of
   it near the top to `tDown` at the base, as the depth under the place

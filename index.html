@@ -5312,6 +5312,21 @@ void clouds(vec3 o, vec3 d, float ta, float tb, float jitter,
       vec2 deck = fog ? throughDeck(mu0, tDown, dot(d, upL), COLUMN * under / (1.0 + COLUMN * under))
                       : throughDeck(mu0, tDown, max(dot(d, upL), 0.0), 0.0);
       float below = fog ? 1.0 : basal * smoothstep(2.0, 6.0, above);
+      // The level of the sun's light scattered many times, where the cloud
+      // has depth overhead, goes by the layer's form alone (formSheet: 1 up
+      // to a form of 0.5, 0 from 0.7, the range over which basal fades),
+      // which changes over kilometres and with the slider: where the layer
+      // is a sheet, the slab's level (throughDeck) for the light marched at
+      // a base as for the deck's light; among heaps, the marched level for
+      // both, as before. So the two lights agree on both sides of a base's
+      // outline (within 1.3 times by day). (basal, by the base's field,
+      // changes over a few hundred metres: with the deck's light at the
+      // slab's level and the marched light beside it at its own, two to
+      // three times apart at the same depth, its contours drew pale ovals
+      // and arcs on the bases under a layer of cloud 0.7 by day: issue
+      // #197.)
+      float formSheet = fog ? 1.0 : 1.0 - smoothstep(0.5, 0.7, formAt);
+      float slabLevel = fog ? 0.0 : formSheet * smoothstep(2.0, 6.0, above);
       // From below, a deck shows its cells: thick middles darker, thin rims
       // lighter, by up to half (at a fifth, a base seen from just under it
       // was a smooth blur), some 600 m and 100 m across (Worley cells of the
@@ -5322,7 +5337,7 @@ void clouds(vec3 o, vec3 d, float ta, float tb, float jitter,
       // lines. (Beyond a few km they fade: seen so far aslant, they made
       // streaks.)
       float cells = 1.0;
-      if (below > 0.0 && !fog) {
+      if ((below > 0.0 || slabLevel > 0.0) && !fog) {
         vec3 qs = q.xyz + vec3(ps.x - p.x, heightAt(ps) - heightAt(p), ps.z - p.z) / BASE_KM;
         vec4 cn = textureLod(uNoise, vec3(qs.x * 3.5, 0.37, qs.z * 3.5), max(lod + 1.8, 0.0));
         float cell = 0.65 * cn.g * (2.0 - cn.g) + 0.35 * textureLod(uNoise, vec3(qs.x * 10.0, 0.61, qs.z * 10.0), max(lod + 3.3, 0.0)).g;
@@ -5330,7 +5345,11 @@ void clouds(vec3 o, vec3 d, float ta, float tb, float jitter,
         cells = mix(1.0, clamp(exp(-5.5 * (cell - 0.66)), 0.5, 1.6), 1.0 - smoothstep(2.0, 6.0, tE));
         cells += 0.7 * uLow.w * (1.0 - cells);
       }
-      many = ms + mix(diffuse, cells * deck.x, below);
+      // The marched light keeps its relief over the level of a march at the
+      // slab's depth (dSlab: diffuse with the depth towards the light that
+      // of a flat sheet, above / sunUp, as slabbed sets it).
+      float dSlab = MSD.x / (4.0 * PI) * dark * (MSD.z + kb) / (1.0 + MSD.y * above / max(sunUp, 0.05) + kb) * crease;
+      many = ms + mix(diffuse * mix(1.0, cells * deck.x / max(dSlab, 1e-5), slabLevel), mix(diffuse, cells * deck.x, formSheet), below);
       // The sky's light, by how much of the sky the place sees; less where
       // less cloud surrounds the point, as the sun's light scattered many
       // times.
