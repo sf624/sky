@@ -4716,7 +4716,7 @@
    ],
    "bad": "#204",
    "fixed": "#206",
-   "note": "The fine contrast over the near cloud's thin part, lower left: 3.37 bad, 1.70 fixed (the clear sea alone 2.0). Near the eye the reads of the noise of the tile move by up to half a texel (31 m) each frame, so that the mean smooths the facets of the GPU's filter; drawn for each pixel apart, a near cloud was noise from pixel to pixel, and the mean of the 39 frames at rest kept it as dots (17.4 after 2 frames, 4.6 after 16). The fix moves the whole frame by one shake."
+   "note": "The fine contrast over the near cloud's thin part, lower left: 3.37 bad, 2.18 fixed (the clear sea alone 2.0). Near the eye the reads of the noise of the tile move by up to half a texel (31 m) each frame, so that the mean smooths the facets of the GPU's filter; drawn anew for each pixel and frame, a near cloud was noise from pixel to pixel, and the mean of the 39 frames at rest kept it as dots (20.6 after 2 frames, 5.4 after 16). The fix starts each pixel's shake at a hash of the pixel and steps it evenly over the frames (4.2 after 16). One shake for the whole frame, in a first version of #206, gave 1.70 but boiled in flight (near-boil-1.1km-flight)."
   },
   {
    "name": "near-veil-1km-level",
@@ -4737,7 +4737,28 @@
    ],
    "bad": "#204",
    "fixed": "#206",
-   "note": "As near-veil-1km-down: 4.18 bad, 2.17 fixed."
+   "note": "As near-veil-1km-down: 4.18 bad, 2.73 fixed (2.17 with one shake for the whole frame)."
+  },
+  {
+   "name": "near-boil-1.1km-flight",
+   "q": "date=319&alt=1.1&cloud=0.5&time=12&yaw=180&pitch=-10&speed=50",
+   "reported": "2026-12-03",
+   "wrong": "flown at 50 km/h from 1.1 km, looking away from the sun and 10 degrees down, a thin cloud some tens of metres under the eye brightened and darkened patch by patch from frame to frame, with blocky bright sprays at its edge, where main shows it as a soft, grainy veil",
+   "measures": [
+    {
+     "measure": "grain",
+     "region": [
+      0.15,
+      0.66,
+      0.2,
+      0.2
+     ],
+     "max": 8.0
+    }
+   ],
+   "bad": "#206",
+   "fixed": "#206",
+   "note": "The fine contrast over the near cloud in the flown still: 9.90 bad (one shake of the near noise for the whole frame, in a first version of #206), 6.14 fixed, 6.30 on main. A still holds the boil as a crumbled, blocky edge; the change from frame to frame over 8 pixels and more (the boil itself) was 21 times main's here, the same as main's once fixed. At 250 km/h the cloud has passed out of the region."
   }
  ]
 }
