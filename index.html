@@ -6013,26 +6013,7 @@ void addSea(vec3 pg, vec3 d, float t, vec3 od, float betaM, float extM, float vi
     float wsum = 0.0;
     vec2 e1 = sigma * ua, e2 = vec2(-e1.y, e1.x);
     mir[0] = vec4(0.0); mir[1] = vec4(0.0); mir[2] = vec4(0.0);
-    // The sky's light through the base, as main draws it on a deck: 2
-    // cloudSky at the base, times the white surface's light there
-    // (uSkyLight); by the moon SKY_UNIT of 2 cloudSky, and the night sky's
-    // own light. Only where the low clouds are on, and each light only when
-    // it shines. (It was 2 multiScatter at sea level, the air's mean light
-    // there: kept so after #204 moved the deck's own sky light from 2
-    // cloudSky to this unit, the sea under an overcast deck came out
-    // brighter than the deck it mirrors.)
-    vec4 dSky[3], cS[3], cM[3];
-    for (int k = 0; k < 3; k++) dSky[k] = SKY_UNIT * 0.5 * uNight * pow(uWL[k], vec4(-3.0));
-    if (uCloud > 0.0) {
-      if (uSunI > 0.0) {
-        cloudSky(CB, dot(n, uSun), cS);
-        for (int k = 0; k < 3; k++) dSky[k] += 2.0 * uSunI * uSkyEnc * textureLod(uSkyLight, vec2(0.5 / 16.0, (float(k) + 0.5) / 3.0), 0.0) * cS[k];
-      }
-      if (uMoonI > 0.0) {
-        cloudSky(CB, dot(n, uMoon), cM);
-        for (int k = 0; k < 3; k++) dSky[k] += 2.0 * SKY_UNIT * uMoonI * cM[k];
-      }
-    }
+    float wSky = 0.0;
 #if Q_MIRROR == 1
     // One of the four directions, drawn by its weight, new for each pixel
     // and frame: the mean over the frames is the same.
@@ -6085,16 +6066,39 @@ void addSea(vec3 pg, vec3 d, float t, vec3 od, float betaM, float extM, float vi
       float sm = midMirror(ps, uk, ck, c, mb);
       for (int k = 0; k < 3; k++) {
         vec4 sky2 = 2.0 * (uSunI * msS[k] + uMoonI * msM[k]), ta = exp(-(0.5 * uBR[k] * ola.x + extM * uMA[k] * ola.y));
-        vec4 base = mb.z * (deck.x * lit[k] + deck.y * dSky[k]) + deck.y * 0.5 * mb.x * lit[k];
+        vec4 base = mb.z * deck.x * lit[k] + deck.y * 0.5 * mb.x * lit[k];
         mir[k] += wk * mix(base, mix(mix(mb.z * S[k], mb.x * lit[k] + mb.y * sky2, ta), S[k], sm), sk);
       }
+      wSky += wk * (1.0 - sk) * mb.z * deck.y;
 //| without
-      for (int k = 0; k < 3; k++) {
-        vec4 base = deck.x * lit[k] + deck.y * dSky[k];
-        mir[k] += wk * mix(base, S[k], sk);
-      }
+      for (int k = 0; k < 3; k++) mir[k] += wk * mix(deck.x * lit[k], S[k], sk);
+      wSky += wk * (1.0 - sk) * deck.y;
 //]
       wsum += wk;
+    }
+    // The sky's light through the base, as main draws it on a deck: 2
+    // cloudSky at the base, times the white surface's light there
+    // (uSkyLight); by the moon SKY_UNIT of 2 cloudSky, and the night sky's
+    // own light. Each light only when it shines, and only where the
+    // directions saw a base (wSky, their weights through it), once after
+    // them. (It was 2 multiScatter at sea level, the air's mean light
+    // there: kept so after #204 moved the deck's own sky light from 2
+    // cloudSky to this unit, the sea under an overcast deck came out
+    // brighter than the deck it mirrors. Read before the directions and
+    // kept through them, it made the frame 3 to 6 % slower on Direct3D 11
+    // wherever the sea showed.)
+    if (wSky > UNSEEN(0.0)) {
+      vec4 dSky[3], cS[3], cM[3];
+      for (int k = 0; k < 3; k++) dSky[k] = SKY_UNIT * 0.5 * uNight * pow(uWL[k], vec4(-3.0));
+      if (uSunI > 0.0) {
+        cloudSky(CB, dot(n, uSun), cS);
+        for (int k = 0; k < 3; k++) dSky[k] += 2.0 * uSunI * uSkyEnc * textureLod(uSkyLight, vec2(0.5 / 16.0, (float(k) + 0.5) / 3.0), 0.0) * cS[k];
+      }
+      if (uMoonI > 0.0) {
+        cloudSky(CB, dot(n, uMoon), cM);
+        for (int k = 0; k < 3; k++) dSky[k] += 2.0 * SKY_UNIT * uMoonI * cM[k];
+      }
+      for (int k = 0; k < 3; k++) mir[k] += wSky * dSky[k];
     }
     for (int k = 0; k < 3; k++) mir[k] /= max(wsum, 1e-6);
     seen = 0.0;
