@@ -2059,9 +2059,13 @@ grows with them.
   mean over frames takes a pixel's share of each heap, as a camera does.
   How far: `heapHold`, by the pixel's footprint over the height the ray
   looks down (0.8 of its footprint where the ray enters the layer, times
-  the cosine of the ray to the vertical there), from 9 to 40 m. From 11 km at 720 lines
-  that is some 8 m at every distance, so the views from aircraft heights
-  read as before. Read at the pixel's own level, a heap's heads were
+  the cosine of the ray to the vertical there), from 9 to 40 m; and back
+  to the pixel's own level from 80 to 120 m (some 70 to 100 km up),
+  where the march's steps are too long for the held detail: held there,
+  it stepped over more of a heap than it added (5 to 7 % less cloud from
+  100 to 400 km, for 13 % more time). From 11 km at 720 lines that is
+  some 8 m at every distance, so the views from aircraft heights read as
+  before. Read at the pixel's own level, a heap's heads were
   smoothed to their mean from some 15 km up and its edge was softer:
   the same ground had 26 to 28 % less cloud from 40 km than from 11 km,
   2 to 5 % with the hold. The sheets' domes keep the pixel's level:
