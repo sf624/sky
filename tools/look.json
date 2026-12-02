@@ -4715,7 +4715,7 @@
     }
    ],
    "bad": "#204",
-   "fixed": null,
+   "fixed": "#206",
    "note": "The fine contrast over the near cloud's thin part, lower left: 3.37 bad, 1.58 fixed (the clear sea alone 2.0). Near the eye the reads of the noise of the tile moved by up to half a texel (31 m) at random each frame; the mean of the 39 frames at rest kept that as dots (17.4 after 2 frames, 4.6 after 16). Read as the same mean in one frame (a quadratic B-spline, smoothRead), the frames agree there."
   },
   {
@@ -4736,7 +4736,7 @@
     }
    ],
    "bad": "#204",
-   "fixed": null,
+   "fixed": "#206",
    "note": "As near-veil-1km-down: 4.18 bad, 2.14 fixed."
   }
  ]
