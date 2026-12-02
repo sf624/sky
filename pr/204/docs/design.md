@@ -2410,7 +2410,12 @@ each cloud, not on its surface; no normal of the field enters it.
   depth overhead (2 to 6, as `below`), goes by the layer's form alone
   (`formSheet`: 1 up to a form of 0.5, 0 from 0.7, the range over which
   `basal` fades), which changes over kilometres and with the slider, not
-  by the base's field, which changes over a few hundred metres. Where the
+  by the base's field, which changes over a few hundred metres; and only
+  in the lower part of the column (`above` over the whole column at the
+  place, by the map of the columns, from 0.4 to 0.7), where a base is
+  (else the hollows between the heads of an overcast seen from above took
+  the slab's light from below, and the deck from 11 km turned blue between
+  its heads, a field of dark specks). Where the
   layer is a sheet, the light marched at a base is brought to the slab's
   level (times `deck.x` over `dSlab`, the marched light's formula at the
   slab's depth towards the light, `above / sunUp`: it keeps its relief),
