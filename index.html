@@ -11619,6 +11619,21 @@ const SkySound = (() => {
   // Photographs of an altostratus by day are grey to blue-grey (0.05 to
   // 0.14, 1.04 to 1.12). Until #146 the sheet took the sun's light by a
   // cosine of no less than 0.2 instead, which at sunset made it salmon.
+  // Under a low deck what the camera sees is the base, lit by the light
+  // that came down through the deck as fs draws it (throughDeck, with
+  // DECK_LIGHT, at the base's height): the balance for that light alone is
+  // mixed with the one above, in log, by the deck's share over the eye
+  // (lowCover, lowOver, lowDeck), as a camera under it balances its white
+  // to the deck. With the sun 8.6 degrees up the base is blue over red
+  // 1.26 in linear light, the light the balance takes 1.257; it comes out
+  // 1.22 to 1.25 as shown, grey to faintly blue-grey (photographs of decks
+  // at a low sun: 0.38 where the gap lights the base orange, to 4.1 in a
+  // blue twilight). Before (#205), the slab above at sea level and without
+  // the sun's gain stood for the deck: blue over red 0.93, and the margin
+  // about daylight's kept the balance where it was: the base came out
+  // steel blue, 1.78 to 1.89. Mixed into the light before the rule, the
+  // deck's light kept the balance still up to a cover of 0.8, within the
+  // margin, and then moved it by 0.1 (log) over 0.05 of cover.
   // The middle layer as a sheet, by its mean: by the form, and by the amount
   // (whole from 0.7: from 0.6 on, the altostratus weather's, the sheet hides
   // the sky).
