@@ -363,10 +363,11 @@ level inside the cirrus), `night` (a full moon over clouds), `altocumulus`
 from below, looking up 30 degrees), and three under the low clouds at
 0.3 km, whose base fills the upper half of the picture: `under-deck-0.3km`
 (`cloud=1`, a closed deck), `under-0.9-0.3km` (nearly closed) and
-`under-0.65-0.3km` (heaps among sheets). Two more are timed only when named
+`under-0.65-0.3km` (heaps among sheets). Three more are timed only when named
 with `--views`: `orbit-100` and `orbit-400`, 20 degrees down from 100 and
 400 km (against a base whose range ends lower, give a base with the same
-range). Each round
+range), and `near-1km`, a thin cloud a few tens of metres under the eye at
+1 km, 10 degrees down. Each round
 runs the base, then the page: one Windows Chrome each (as `d3d`), which
 goes through the views in its tab, so the later views' programs may
 come from the GPU process's cache. A view times `--frames` frames (default

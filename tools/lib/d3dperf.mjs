@@ -28,6 +28,8 @@ export const VIEWS = [
   // 400 km. A base whose range ends lower draws them at its top.)
   { name: 'orbit-100', q: 'date=172&time=15&alt=100&pitch=-20', extra: true },
   { name: 'orbit-400', q: 'date=172&time=15&alt=400&pitch=-20', extra: true },
+  // (And a thin cloud a few tens of metres under the eye at 1 km, where the march reads the noise smoothed: #8.)
+  { name: 'near-1km', q: 'date=319&time=12&alt=1&cloud=0.5&yaw=180&pitch=-10', extra: true },
 ];
 export const SPEED = 50;
 // Frames timed in each view, after 10 left out.
