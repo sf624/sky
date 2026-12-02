@@ -1781,7 +1781,7 @@ the joins between its kinds drew flat-topped blocks, walls and rims.)
   0.3 of one from 300 m on: a quadratic B-spline at a whole texel, in eight
   reads in place of one. Through the GPU's filter alone the noise bends
   where its texels meet, every 62 m, and from inside a cloud's fringe the
-  fog showed flat grey polygons with straight edges. Until #PRNUM the reads
+  fog showed flat grey polygons with straight edges. Until #206 the reads
   moved by up to half a texel at random each frame instead (`shake`),
   whose mean over the frames is the same box: within some 100 m of the
   eye a cloud then changed from frame to frame by as much as from cloud to
