@@ -4543,9 +4543,11 @@ void clouds(vec3 o, vec3 d, float ta, float tb, float jitter,
   // a deck from 400 km is still a smooth sheet and the frame there takes 0.81 ms on GL against 1.14 with 0.4 km;
   // as Q_MARCH itself (1.6 km) the deck was grainy and see-through again.
   const float DS_UP = 0.4 * sqrt(Q_MARCH);
-  float upCos = max(abs(dot(d, normalize(d * max(ta, 0.0) + eye()))), 0.05), upStep = DS_UP / upCos, fineCap = FINE_UP / upCos;
-  // (The pixel's footprint over the height it looks down, km: see HEAP_LOD.)
+  float upCos = max(abs(dot(d, normalize(d * max(ta, 0.0) + eye()))), 0.05), upStep = DS_UP / upCos;
+  // (The pixel's footprint over the height it looks down, km: see HEAP_LOD. FINE_UP goes in with it: with the cap
+  // alone, clouds 100 km off seen from 3 and 11 km changed by up to 18 levels.)
   heapHold = smoothstep(HEAP_HOLD.x, HEAP_HOLD.y, 0.8 * pix * max(ta, 0.0) * upCos);
+  float fineCap = FINE_UP / (upCos * max(heapHold, 1e-6));
   // (The cap over orbitShare: none below 40 km, the cap itself from 100 km, exactly as without the going over.)
   rel = min(rel, upStep / (max(ta, knee) * max(orbitShare(), 1e-6)));
   float ds = max(DS_NEAR, ta * min(DS_REL * (1.0 + ta / L), rel)), dsAir = max(DS_MIN, ds);
