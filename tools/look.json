@@ -4696,6 +4696,48 @@
    "bad": "#204",
    "fixed": "#207",
    "note": "The base over the eye, its colour in linear light as shown. 1.397 on main at #204, 1.139 fixed (low-deck-grey-low-sun-0.3km went from 1.223 to 1.176). The limits from the owner's choice (#205), not from a photograph: blue over red 1.2 to 1.35 as shown (b/g about 1.12 to 1.24), grey to faintly blue-grey and not neutral; with the balance following the deck's light the whole way (no margin) b/g 1.05. Photographs of decks at a low sun give 0.38 to 4.1 in blue over red and pin no target."
+  },
+  {
+   "name": "near-veil-1km-down",
+   "q": "date=319&alt=1&cloud=0.5&time=12&yaw=180&pitch=-10&speed=0",
+   "reported": "2026-12-02",
+   "wrong": "from 1 km, looking away from the sun and 10 degrees down, the thin part of a heap a few tens of metres under the eye, between the eye and the sea, a spray of single light dots over the sea and dark dots in its soft edge, kept at rest, where photographs show such a near cloud as a soft veil",
+   "measures": [
+    {
+     "measure": "grain",
+     "region": [
+      0.12,
+      0.56,
+      0.23,
+      0.22
+     ],
+     "max": 2.4
+    }
+   ],
+   "bad": "#204",
+   "fixed": null,
+   "note": "The fine contrast over the near cloud's thin part, lower left: 3.37 bad, 1.58 fixed (the clear sea alone 2.0). Near the eye the reads of the noise of the tile moved by up to half a texel (31 m) at random each frame; the mean of the 39 frames at rest kept that as dots (17.4 after 2 frames, 4.6 after 16). Read as the same mean in one frame (a quadratic B-spline, smoothRead), the frames agree there."
+  },
+  {
+   "name": "near-veil-1km-level",
+   "q": "date=319&alt=1&cloud=0.5&time=12&yaw=180&pitch=0&speed=0",
+   "reported": "2026-12-02",
+   "wrong": "the same near cloud as near-veil-1km-down, looking level: a spray of dots at the bottom of the picture",
+   "measures": [
+    {
+     "measure": "grain",
+     "region": [
+      0.12,
+      0.68,
+      0.23,
+      0.22
+     ],
+     "max": 3.0
+    }
+   ],
+   "bad": "#204",
+   "fixed": null,
+   "note": "As near-veil-1km-down: 4.18 bad, 2.14 fixed."
   }
  ]
 }
