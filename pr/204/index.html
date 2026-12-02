@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <!-- The Pages workflow replaces "dev" with the commit (and the pull request) it publishes: shown by ?debug=1. -->
-<meta name="build" content="810f3a1 PR #204">
+<meta name="build" content="346856b PR #204">
 <title>Sky — レイリー散乱の空</title>
 <style>
   :root {
@@ -5972,6 +5972,15 @@ void addSea(vec3 pg, vec3 d, float t, vec3 od, float betaM, float extM, float vi
     float wsum = 0.0;
     vec2 e1 = sigma * ua, e2 = vec2(-e1.y, e1.x);
     mir[0] = vec4(0.0); mir[1] = vec4(0.0); mir[2] = vec4(0.0);
+    // The sky's light through the base, in the unit the clouds draw it in
+    // (main): 2 cloudSky at the base, times the white surface's light there
+    // (uSkyLight), and by the moon SKY_UNIT of it. (In 2 cloudSky alone, as
+    // the deck had been, the sea under an overcast deck came out brighter
+    // than the deck it mirrors.)
+    vec4 dSky[3], cS[3], cM[3];
+    cloudSky(CB, dot(n, uSun), cS);
+    cloudSky(CB, dot(n, uMoon), cM);
+    for (int k = 0; k < 3; k++) dSky[k] = 2.0 * (uSunI * uSkyEnc * textureLod(uSkyLight, vec2(0.5 / 16.0, (float(k) + 0.5) / 3.0), 0.0) * cS[k] + SKY_UNIT * uMoonI * cM[k]);
 #if Q_MIRROR == 1
     // One of the four directions, drawn by its weight, new for each pixel
     // and frame: the mean over the frames is the same.
@@ -6024,12 +6033,12 @@ void addSea(vec3 pg, vec3 d, float t, vec3 od, float betaM, float extM, float vi
       float sm = midMirror(ps, uk, ck, c, mb);
       for (int k = 0; k < 3; k++) {
         vec4 sky2 = 2.0 * (uSunI * msS[k] + uMoonI * msM[k]), ta = exp(-(0.5 * uBR[k] * ola.x + extM * uMA[k] * ola.y));
-        vec4 base = mb.z * (deck.x * lit[k] + deck.y * sky2) + deck.y * 0.5 * mb.x * lit[k];
+        vec4 base = mb.z * (deck.x * lit[k] + deck.y * dSky[k]) + deck.y * 0.5 * mb.x * lit[k];
         mir[k] += wk * mix(base, mix(mix(mb.z * S[k], mb.x * lit[k] + mb.y * sky2, ta), S[k], sm), sk);
       }
 //| without
       for (int k = 0; k < 3; k++) {
-        vec4 base = deck.x * lit[k] + deck.y * 2.0 * (uSunI * msS[k] + uMoonI * msM[k]);
+        vec4 base = deck.x * lit[k] + deck.y * dSky[k];
         mir[k] += wk * mix(base, S[k], sk);
       }
 //]
