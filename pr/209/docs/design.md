@@ -1780,6 +1780,37 @@ the joins between its kinds drew flat-topped blocks, walls and rims.)
     through a heap, which glowed evenly from behind). On heaps the small
     cells of the fine noise weigh more (0.4, 0.33, 0.27), and the read 8
     times finer twice as much: grain down to some 10 m near the eye.
+- **Near the eye** the base shape's reads (`uNoise` and the heads of
+  `uHeads`) move by up to half a texel each frame (`shake`), 30 % of that
+  from 300 m on, where a pixel is finer than about 1 m (within some
+  hundreds of metres of the eye): through the GPU's filter the noise bends
+  where its texels meet, every 62 m, and from inside a cloud's fringe the
+  fog showed flat grey polygons with straight edges; the mean over the
+  frames is the read smoothed over a texel. Each pixel's shake starts
+  where a hash of the pixel says, and steps each frame by the fractions of
+  the golden ratio, the silver ratio and root 3, which spread any run of a
+  pixel's frames evenly along each axis and over the cube (Roberts's R3
+  sequence did as well over the cube, but its step of 0.67, near 2/3, left
+  gaps along one axis in 39 frames). Within a frame the shake is noise
+  from pixel to pixel; over the frames of a still each pixel's mean comes
+  out nearer the smoothed read than with draws apart. Until #206 each
+  pixel drew a new shake each frame (a hash): within some 100 m of the eye
+  a cloud then changed from pixel to pixel by as much as from cloud to sea,
+  and the mean of the 39 frames at rest kept a spray of light and dark dots
+  over the thin part of a cloud just under the eye (the `near-veil-*`
+  entries of `tools/look.json`: the fine contrast 3.4 and 4.2 before, 2.2
+  and 2.7 after; the clear sea alone 2.0). One shake for every pixel of a
+  frame settled finer at rest (1.7 and 2.2), but in flight, where the mean
+  holds some ten frames, each frame moved the whole near cloud at once: it
+  brightened and darkened patch by patch, with blocky sprays, and the
+  change from frame to frame over 8 pixels and more was up to 50 times
+  main's (at 50 km/h); per pixel it is main's. Starts with little coarse
+  content (interleaved gradient noise, the R2 dither) settled no finer
+  than the hash (2.3 and 2.9). Read as its mean in one frame instead (a
+  quadratic B-spline, in eight reads), it came out at 1.6 and 2.1, but the
+  frame took 1.13 to 1.3 times main's on Direct3D 11 in views far from any
+  cloud (`overcast`, `default`), whether the reads were written out, in a
+  loop, or behind a bound the compiler cannot know.
 - **The base**: `min` with the field of a flat floor at the level, 8 per
   km: only the lowest 60 m count as a base (`fb`, for the light under a
   deck).
