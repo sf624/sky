@@ -5327,6 +5327,18 @@ void clouds(vec3 o, vec3 d, float ta, float tb, float jitter,
       // #197.)
       float formSheet = fog ? 1.0 : 1.0 - smoothstep(0.5, 0.7, formAt);
       float slabLevel = fog ? 0.0 : formSheet * smoothstep(2.0, 6.0, above);
+      // Only in the lower part of the column over the sea (above over all of
+      // it, from 0.4 to 0.7), where a base is: by the map of the columns,
+      // which changes over hundreds of metres as above does, not by the
+      // base's field. (Without it, the hollows between the heads of an
+      // overcast seen from above, under 2 to 6 of depth, took the slab's
+      // light from below: the deck from 11 km turned blue between its
+      // heads, a field of dark specks.)
+      if (slabLevel > 0.0) {
+        vec3 pa = ps + eye();
+        float column = columnDepth(pa * (RG + CB) / length(pa));
+        slabLevel *= smoothstep(0.4, 0.7, above / max(max(column - columnDepth(pa), 0.0) + above, 1e-3));
+      }
       // From below, a deck shows its cells: thick middles darker, thin rims
       // lighter, by up to half (at a fifth, a base seen from just under it
       // was a smooth blur), some 600 m and 100 m across (Worley cells of the
