@@ -5375,13 +5375,15 @@ void clouds(vec3 o, vec3 d, float ta, float tb, float jitter,
       // times.
       float skyDark = mix(SKYV.z, 1.0, P);
       // The sky's light through a deck, seen from under it or from inside
-      // it (fog: below is 1 there), is in the unit of the rest, the white surface's light under the sky as
-      // drawn (main scales all of this by it, unit): there it agrees with
+      // it (fog: below is 1 there), is in the unit of the rest, the white
+      // surface's light under the sky as drawn (main scales all of this by
+      // it, unit): there it agrees with
       // the sky's light marched in the heaps beside it within a quarter, at
       // every depth and height of the sun. (It kept the unit it was set in,
       // 2 cloudSky, some twice as bright: where a deck's base met the
       // heaps', the two lights drew pale ovals and arcs, most with the sun
-      // low.)
+      // low.) The moon's, the night sky's and the middle clouds' light on a
+      // deck go through this share too (main: sAmb), and changed with it.
       amb = mix(SKYV.x * sky * skyDark, cells * deck.y, below);
       // With the sun low, the sky's light comes more from the sun's side
       // (the glow) than from the other: what sees the sky on that side gets
