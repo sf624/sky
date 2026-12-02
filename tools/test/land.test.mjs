@@ -27,7 +27,7 @@ test('the land\'s three spectra: each has its channel\'s colour in the sun, and 
 
 test('the land\'s frame: the eye\'s up at lat and lon, west and south level, and the way flown moves it', () => {
   const text = fs.readFileSync(PAGE, 'utf8'), RAD = Math.PI / 180, RG = 6360;
-  const make = new Function('state', 'RG', 'RAD', piece(text, 'const landFrame = () => {') + 'return landFrame;');
+  const make = new Function('state', 'RG', 'RAD', piece(text, 'const landPlace = () => {') + piece(text, 'const landFrame = () => {') + 'return landFrame;');
   const at = (lat, lon, way) => make({ lat, lon, landWay: way }, RG, RAD)();
   const geo = (v) => [Math.asin(v[2]) / RAD, Math.atan2(v[1], v[0]) / RAD];
   for (const [lat, lon] of [[35, 135], [-33.9, 18.4], [0, -179.9], [64, -21]]) {
@@ -45,4 +45,26 @@ test('the land\'s frame: the eye\'s up at lat and lon, west and south level, and
   assert.ok(Math.abs(s[0] - 34) < 1e-4 && Math.abs(s[1] - 135) < 1e-4, `south: ${s}`);
   const w = geo(at(60, 10, [2 * RG * RAD * 0.5, 0]).slice(3, 6));
   assert.ok(Math.abs(w[0] - 60) < 1e-4 && Math.abs(w[1] - 8) < 1e-3, `west: ${w}`);
+});
+
+test('the land\'s windows: 16 tiles in 16 slots, round the eye, across 180 degrees and at the poles', () => {
+  const text = fs.readFileSync(PAGE, 'utf8');
+  const landWindow = new Function(piece(text, 'const landWindow = (x, y, cols, rows) => {') + 'return landWindow;')();
+  for (const [cols, rows] of [[20, 10], [80, 40]]) {
+    for (let x = 0; x < cols; x += 0.37) for (const y of [0.1, 1.2, rows / 2 + 0.3, rows - 0.2]) {
+      const w = landWindow(x, y, cols, rows);
+      assert.equal(new Set(w.map((t) => t[2])).size, 16, `slots at ${x}, ${y}`);
+      assert.equal(new Set(w.map((t) => `${t[0]}_${t[1]}`)).size, 16);
+      for (const [ix, iy, slot] of w) {
+        assert.ok(ix >= 0 && ix < cols && iy >= 0 && iy < rows && slot === (ix % 4) + 4 * (iy % 4));
+      }
+      // Every tile within 1.5 tiles of the eye (wrapped in x; inside the map in y) is in it.
+      for (let dx = -1.5; dx <= 1.5; dx += 0.25) for (let dy = -1.5; dy <= 1.5; dy += 0.25) {
+        const yy = y + dy;
+        if (yy < 0 || yy >= rows) continue;
+        const ix = ((Math.floor(x + dx) % cols) + cols) % cols, iy = Math.floor(yy);
+        assert.ok(w.some((t) => t[0] === ix && t[1] === iy), `${ix}_${iy} near ${x}, ${y}`);
+      }
+    }
+  }
 });

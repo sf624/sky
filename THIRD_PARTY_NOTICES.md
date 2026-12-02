@@ -20,7 +20,7 @@ The page includes the following code and data by others (BSD-3-Clause, CC0-1.0, 
 | [CIE 1931 colour-matching functions, 2 degree observer](https://doi.org/10.25039/CIE.DS.xvudnb9b) | CIE 2019 data set | citation asked | the table `CMF` in `index.html`, 12 wavelengths |
 | The moon's periodic terms of the ELP-2000/82 lunar theory (Chapront-Touzé and Chapront, Astronomy and Astrophysics 124, 1983), as abridged in Jean Meeus, *Astronomical Algorithms* (2nd ed., Willmann-Bell, 1998), chapter 47, tables 47.A and 47.B and the additive terms | 2nd edition, 1998 | numerical constants of a published theory; citation given | the tables `MOON_LR` (the first 32 of the 60 rows of 47.A) and `MOON_B` (the first 29 of the 60 rows of 47.B), with the mean arguments and the additive terms, in `moonPlace` in `index.html`; typed in from the book, and checked against JPL Horizons (`tools/test/moon.test.mjs`) |
 | [Wikidata](https://www.wikidata.org/) | retrieved 2026-11-15 | CC0-1.0 | the star catalogue embedded in `index.html` (the block with the id `stars`), built by `tools/make-stars.py` |
-| [Blue Marble: Next Generation](https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/base-map/), by Reto Stöckli, NASA Earth Observatory: the base map of August 2004, 5400 x 2700 (`world.200408.3x5400x2700.jpg`) | 2004, retrieved 2026-12-02 | NASA media, not subject to copyright in the United States; credit asked | `land.webp` beside `index.html` (read only with `?land=1`): the colour re-encoded as WebP at quality 95 (44.6 dB against the JPEG over the land 2 texels or more from the water), and a land mask derived from the image, built by `tools/make-land.py` |
+| [Blue Marble: Next Generation](https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/base-map/), by Reto Stöckli, NASA Earth Observatory: the base map of August 2004 at full resolution, eight tiles of 21600 x 21600 (`world.200408.3x21600x21600.A1.jpg` to `D2`) | 2004, retrieved 2026-12-02 | NASA media, not subject to copyright in the United States; credit asked | `land/` beside `index.html` (read only with `?land=1`): tiles of three levels (0.46, 1.9 and 9.3 km a texel), the colour re-encoded as WebP at quality 90 (41.9, 39.6 and 39.5 dB against the source over the land 2 pixels or more from the water), and a land mask derived from the image, built by `tools/make-land-tiles.py` |
 
 ## License texts
 
@@ -221,9 +221,12 @@ Blue Marble: Next Generation was produced by Reto Stöckli, NASA Earth
 Observatory
 ```
 
-Credit: NASA Earth Observatory (Reto Stöckli). Processing (`tools/make-land.py`):
-the land mask is derived from the image (its sea is one flat colour, its
-lakes near black), blurred by a Gaussian of 0.7 texels; under the water, and
-on the land within 2 texels of it, the colour is that of the land further
-in; the whole is re-encoded as one WebP (lossy colour at quality 95,
-lossless alpha).
+Credit: NASA Earth Observatory (Reto Stöckli). Processing
+(`tools/make-land-tiles.py`): the land mask is derived from the image (its
+open sea is one flat colour; lakes and coastal water are near black, dark
+blue or blue-grey; turbid coastal water counts as land), blurred by a
+Gaussian of 0.7 pixels; under the water, and on the land within 2 pixels of
+it, the colour is that of the land further in; the image is cut into tiles
+of three levels (the source's, and its means over 4 x 4 and 20 x 20
+pixels), each re-encoded as WebP (lossy colour at quality 90, lossless
+alpha).
