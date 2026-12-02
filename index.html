@@ -6143,12 +6143,33 @@ uniform vec4 uLandEye;
 const float LAND_C = 1080.0, LAND_B = 16.0;
 const vec3 LAND_DEG = vec3(90.0, 18.0, 4.5);   // degrees a tile
 const vec3 LAND_COLS = vec3(4.0, 20.0, 80.0);
-// The map's colours are a picture's, not reflectances: its darks are too
-// dark and its lights too light (a forest 0.018 of luminance, the Sahara
-// 0.42, where they reflect some 0.045 and 0.3). The luminance is mapped as
-// LAND_ALBEDO.x times its LAND_ALBEDO.y power, which takes those two there,
-// the hue kept (a guess for the probe).
-const vec2 LAND_ALBEDO = vec2(0.5, 0.6);
+// The map's colours are its makers' stretch of the ground's reflectance,
+// not a photograph's: each of MODIS's bands 1, 4 and 3 (red, green, blue),
+// a reflectance from 0 to 1, went to 0 to 255 by a cubic through 0, 25 %,
+// 75 % and 100 % to 0, 179, 240 and 255 (Stöckli et al., 2005, table 1;
+// their deep ocean of 0.2, 0.55 and 2 % comes out as the map's 2, 5 and 20).
+// So the texture's value (decoded from sRGB) is encoded again, and the
+// cubic inverted per channel (LAND_CUBIC, by Newton's method from below,
+// where it is concave): a forest of 2 to 5 % and a sand of 30 % come out
+// as such, with their own hue. Decoded as sRGB instead, the colour was a
+// power 2.2 of the stretch: a forest's green three times its red, a teal
+// under the air's blue. The cubic turns back above 241; above LAND_SNOW
+// (230, a reflectance of 0.44) the value goes on to 1 in a line.
+const vec3 LAND_CUBIC = vec3(709.3333, -1501.3333, 1047.0) / 255.0;
+const vec2 LAND_SNOW = vec2(230.0 / 255.0, 0.4398);
+
+// A texel's colour (linear, from the texture) to the ground's reflectance.
+vec3 landReflectance(vec3 c) {
+  vec3 v = mix(c * 12.92, 1.055 * pow(c, vec3(1.0 / 2.4)) - 0.055, step(0.0031308, c));
+  vec3 t = v / LAND_CUBIC.z;
+  for (int i = 0; i < 3; i++) {
+    vec3 f = ((LAND_CUBIC.x * t + LAND_CUBIC.y) * t + LAND_CUBIC.z) * t - v;
+    vec3 df = (3.0 * LAND_CUBIC.x * t + 2.0 * LAND_CUBIC.y) * t + LAND_CUBIC.z;
+    t -= f / df;
+  }
+  vec3 snow = LAND_SNOW.y + (v - LAND_SNOW.x) * (1.0 - LAND_SNOW.y) / (1.0 - LAND_SNOW.x);
+  return mix(t, snow, step(LAND_SNOW.x, v));
+}
 
 // One level at p (degrees east of 180 W, south of the north pole), the
 // pixel's footprint ga (along) and gc (across) in degrees: its weight a
@@ -6242,9 +6263,7 @@ float landAt(vec3 pg, vec3 d, float t, out vec4 A[3]) {
   float share = smoothstep(0.5 - w, 0.5 + w, alpha / (1.0 - rest));
   share *= 1.0 - rest;
   if (share <= 0.0) return 0.0;
-  vec3 c = col / cw;
-  float y = dot(c, vec3(0.2126, 0.7152, 0.0722));
-  c *= LAND_ALBEDO.x * pow(max(y, 1e-4), LAND_ALBEDO.y - 1.0);
+  vec3 c = landReflectance(col / cw);
   for (int k = 0; k < 3; k++) A[k] = max(c.r * uLandRGB[k] + c.g * uLandRGB[3 + k] + c.b * uLandRGB[6 + k], 0.0);
   return share;
 }
