@@ -2800,7 +2800,12 @@ their shade from it (see [Middle clouds](#middle-clouds)).
   let nearly all the light through a deck far off, and the sea towards
   the horizon mirrored a white sky). From that depth: what is left of the
   sky behind it, and the base's light there as `clouds` draws it
-  (`throughDeck`, the sun's part times `BELOW`), seen aslant. Mirrored
+  (`throughDeck`, the sun's part times `BELOW`; the sky's part in the
+  clouds' own unit, `2 cloudSky` at the base times the white surface's
+  light there, `uSkyLight`), seen aslant. (Kept in `2 cloudSky` alone
+  after #204 moved the deck to that unit, the sea under an overcast deck
+  came out a tenth brighter while the deck grew darker, and at dusk a
+  warm grey under a blue-grey deck.) Mirrored
   along one direction, three samples up the layer made a deck's cells
   sharp dark ovals on a pale sheet, like wet sand; under a deck the sea is
   now a dull grey, darker than the sky and lighter towards the horizon, as
