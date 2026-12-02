@@ -8,7 +8,7 @@ import { PAGE } from '../ref/air.mjs';
 // The GLSL of tentUpTo and of smoothRead's weights, run in JS one axis at a time (every step is per component).
 function load() {
   const text = fs.readFileSync(PAGE, 'utf8');
-  const a = text.indexOf('vec3 tentUpTo(vec3 y) {'), b = text.indexOf('vec4 smoothRead(sampler3D tex'), c = text.indexOf('  return g0.z *', b);
+  const a = text.indexOf('vec3 tentUpTo(vec3 y) {'), b = text.indexOf('vec4 smoothRead(sampler3D tex'), c = text.indexOf('  vec4 sum = vec4(0.0);', b);
   assert.ok(a >= 0 && b > a && c > b, 'tentUpTo and smoothRead not found');
   const tent = text.slice(a, b).replace('vec3 tentUpTo(vec3 y) {', 'function tentUpTo(y) {');
   const body = text.slice(text.indexOf('\n', b) + 1, c)
