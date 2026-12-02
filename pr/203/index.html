@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <!-- The Pages workflow replaces "dev" with the commit (and the pull request) it publishes: shown by ?debug=1. -->
-<meta name="build" content="664909c PR #203">
+<meta name="build" content="68ff79d PR #203">
 <title>Sky — レイリー散乱の空</title>
 <style>
   :root {
@@ -12470,12 +12470,12 @@ const SkySound = (() => {
     // of the main thread.)
     // (state: off, waiting, loading, ready or failed; ms: the uploads' time on
     // the main thread, all tiles; strip: the longest tile's; tiles: how many
-    // are on; version: counts them, for the frame's look; slots: per layer,
+    // are on; version: counts them, seen: the version the last frame drew; slots: per layer,
     // the tile's ix and iy, its fade and its kind, uLandSlot in fs; since:
     // per layer, the page's time it came, null until a frame sees it; want:
     // per layer, the tile its window wants there.)
     const LAND_LAYERS = 40, LAND_FADE = 500, LAND_FETCHES = 2, LAND_DIR = 'land/';
-    const land = { state: LAND_ON ? 'waiting' : 'off', ms: 0, strip: 0, bytes: 0, tiles: 0, version: 0, fading: 0,
+    const land = { state: LAND_ON ? 'waiting' : 'off', ms: 0, strip: 0, bytes: 0, tiles: 0, version: 0, seen: 0, fading: 0,
       slots: new Float32Array(4 * LAND_LAYERS).fill(-1), since: new Array(LAND_LAYERS).fill(-1), want: new Array(LAND_LAYERS).fill(''),
       queue: [], fetching: 0, failed: new Set(), eye: new Float32Array(4), levels: null };
     window.__land = () => ({ state: land.state, ms: land.ms, strip: land.strip, bytes: land.bytes, tiles: land.tiles,
@@ -12507,6 +12507,8 @@ const SkySound = (() => {
       land.since[t.layer] = null;
       land.tiles++;
       land.version++;
+      // (With ?timing, each tile's time too.)
+      if (timing) console.info(`Sky: land tile ${t.key} on, ${ms.toFixed(1)} ms`);
       if (land.tiles === 8 && t.k === 0) mark(`land level 0 on the GPU (${land.ms.toFixed(0)} ms of the main thread, the longest tile ${land.strip.toFixed(0)} ms)`);
       if (wake) wake();
     };
@@ -14417,11 +14419,16 @@ const SkySound = (() => {
       const cellsWait = v.alt > CELLS_KM && cellsWanted(now);
       if (cells && cells.ready) cells.ease = Math.min(1, (now - cells.since) / CELLS_EASE);
       const turned = cellsShare(v.alt), easing = turned > 0 && cells.ease < 1;
+      // (The land's tiles as they come and fade in: like the exposure moving, the picture follows them within a few
+      // frames, without starting its mean again: counted in the look, every tile restarted it, and a flight showed
+      // the clouds' grain for half a second.)
       if (LAND_ON) landTick(now);
-      const look = [state.time, state.day, state.moonAge, state.lat, state.lon, state.clock, state.haze, builtHaze, state.wind, state.cirrus, altSeen, v.cloud, lowKey(), midOn ? midKey() : '', turned, ...(LAND_ON ? [land.state, land.version, land.fading.toFixed(3)] : [])].join();
+      const landEasing = LAND_ON && (land.fading > 0 || land.version !== land.seen);
+      if (LAND_ON) land.seen = land.version;
+      const look = [state.time, state.day, state.moonAge, state.lat, state.lon, state.clock, state.haze, builtHaze, state.wind, state.cirrus, altSeen, v.cloud, lowKey(), midOn ? midKey() : '', turned, ...(LAND_ON ? [land.state] : [])].join();
       const moved = flying || (!reset && cam.some((c, i) => c !== camPast[i]));
       const lit = !reset && look !== lookPast;
-      if (!reset && !moved && !lit && !adapting && !tinting && calm >= settleFrames + RELIGHT) return midWait || cellsWait || easing;   // settled (the frames go on, undrawn, while the middle clouds' programs compile)
+      if (!reset && !moved && !lit && !adapting && !tinting && !landEasing && calm >= settleFrames + RELIGHT) return midWait || cellsWait || easing;   // settled (the frames go on, undrawn, while the middle clouds' programs compile)
       if (moved || lit) lastStir = now;
       const small = now - lastStir < 150 ? scale : 1;
       // The picture (pw by ph), and the frame (w by h): smaller by the
@@ -14457,12 +14464,12 @@ const SkySound = (() => {
         relit = Math.min(relit + 1, RELIGHT);
       } else {
         relit++;
-        calm = moved || adapting || tinting ? 0 : calm + 1;
+        calm = moved || adapting || tinting || landEasing ? 0 : calm + 1;
       }
       // How many frames the past may count for (the shader keeps count, up to
       // 64). While the exposure moves, as while the view does: the picture
       // then follows it within a few frames.
-      const trust = reset ? 0 : relit <= RELIGHT ? 1 : moved || adapting || tinting ? motionTrust * Math.min(1, wayHeld(v.alt) / Math.hypot(...way)) : 63;
+      const trust = reset ? 0 : relit <= RELIGHT ? 1 : moved || adapting || tinting || landEasing ? motionTrust * Math.min(1, wayHeld(v.alt) / Math.hypot(...way)) : 63;
       const steps = fine ? 2048 : 255;                 // every half float up to 1 is a multiple of 1/2048
       const pass = drawn % 64;
 

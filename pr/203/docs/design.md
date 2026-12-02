@@ -3026,9 +3026,12 @@ nothing more.
   layer, then the array's mipmaps), then fades in over 0.5 s of the page's
   time. A tile without land takes its layer at once (fading in as well),
   with nothing fetched. Until level 0 is there, and if it fails, the sea is
-  drawn. `window.__land()` says where it is and what the uploads cost. The
-  tiles on and the fades are part of the frame's look: a still is drawn
-  again as they come.
+  drawn. `window.__land()` says where it is and what the uploads cost.
+  While a tile comes and fades in, the frames go on as while the exposure
+  moves (`landEasing`): the picture follows within a few frames, and its
+  mean over frames is not started again (counted as a change of the look,
+  each tile restarted it, and a flight showed the clouds' grain for half a
+  second).
 - **The place.** The eye's place on the Earth is `lat` and `lon` at the
   start, moved by the way flown since (`state.landWay`, unwrapped, on a
   flat map of degrees: `landFrame`). `uLandFrame` holds the page's axes
