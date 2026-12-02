@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <!-- The Pages workflow replaces "dev" with the commit (and the pull request) it publishes: shown by ?debug=1. -->
-<meta name="build" content="4bef88c PR #207">
+<meta name="build" content="fbd510e PR #207">
 <title>Sky — レイリー散乱の空</title>
 <style>
   :root {
@@ -11662,10 +11662,10 @@ const SkySound = (() => {
   // night's, against daylight's, of luminance 1. moonSky: the moon's sky
   // light as fs lights its clouds by it (addLevel's cloudSky): under a
   // deck, whose base fs draws. (By the sky's light of the sun's tables, as
-  // above a deck, it was twice as bright as fs draws it there and bluer,
-  // blue over red 2.1 against 1.4 with the moon 20 degrees up: the
-  // balance under a deck by a full moon came out 0.96 against 1.15 above
-  // it, the night under a deck orange.)
+  // above a deck, it was a quarter brighter than fs draws it there and
+  // bluer, blue over red 2.7 against 1.8 with the moon 20 degrees up: the
+  // balance under a closed deck by a full moon came out 0.96 blue over red
+  // against 1.15 above it, the night under a deck warmer.)
   const lightThrough = (alt, gains, day, moonSky = false) => {
     litSpec.fill(0);
     addLevel(alt, state.sun[1], state.sunOn, litSpec, gains);
