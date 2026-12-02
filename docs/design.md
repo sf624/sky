@@ -2390,11 +2390,17 @@ each cloud, not on its surface; no normal of the field enters it.
   out of the base is brighter overhead than aslant (`3 (1 + 2 cos) / 7`, the
   overcast sky of the CIE). The sun's part has a gain of 0.5, set
   against photographs; the sky's part none, plus the 6 % the sea sends
-  back up: `DECK_LIGHT` = (0.5, 1.06), stated once in the script, which
-  compiles `fs` with it and takes the same for the white balance's light
-  under a deck (see [Exposure and the tone curve](#exposure-and-the-tone-curve), the white balance).
+  back up: `DECK_LIGHT` = (0.5, 1.06), defined in the script, which
+  compiles `fs` with it (`glslFloat`: the shader gets the script's numbers
+  as they are) and takes the same for the white balance's light under a
+  deck (see [Exposure and the tone curve](#exposure-and-the-tone-curve), the white balance).
   (Until #205 the shader had its own `BELOW` = 0.5 and the balance did not
-  take it.) So a base follows the depth over each place: dark under thick
+  take it.) The base's light and the balance's light under a deck are one
+  source now; the other lights under a deck are not, and are older: the
+  light that the deck lets down onto the sea (`seaThrough`, below) takes
+  the sun's part without `DECK_LIGHT.x`, twice the base's share, and the
+  meter's mean of the low clouds for the air under them (`LOW_BEAM`,
+  `LOW_SKY`, see the meter) is a third model. So a base follows the depth over each place: dark under thick
   cells and rolls, light under thin parts. `above`, the depth straight up:
   the map of the columns (`columnDepth`, see [The clouds'
   shadow](#the-clouds-shadow)), the mean of two columns up to `SPREAD` =
@@ -5493,13 +5499,25 @@ At the end of `main`:
      it (`throughDeck`): the sun's part by `DECK_LIGHT[0]` = 0.5 times 0.5
      + 0.75 times its cosine, the sky's by `DECK_LIGHT[1]` = 1.06, both at
      the deck's base (`lightThrough`); the shader is compiled with the
-     same `DECK_LIGHT`. The balance for that light alone (`balanceOf`, the
+     same `DECK_LIGHT`. By the moon, the sky's part is the moon's as
+     `clouds` lights a cloud by it, `SKY_UNIT` (0.35, defined in the
+     script too) of `2 cloudSky` (`addLevel`'s `cloudSky`): the shader has
+     the drawn sky's light on a cloud (`uSkyLight`) for the sun only. (Taken
+     from the sun's tables, as the light above a deck is, the moon's sky
+     light under a deck was a quarter brighter than `clouds` draws it and
+     bluer (blue over red 2.7 against 1.8 with the moon 20 degrees up), and the balance under a closed deck by a full moon went
+     from 1.15 blue over red to 0.96; now 1.15, as above a deck.) The
+     balance for that light alone (`balanceOf`, the
      rule below, margin and all) is mixed in log with the balance above
      by the deck's share over the eye: the low layer's cover and
      `lowOver`, as above, times the share of the layer that is a deck
      (`lowDeck`, `smoothstep(0.5, 0.9, cloud)` with the record's form
-     added: none among heaps at 0.5 and under, and none over the tops,
-     where the balance is as it was). So, as a camera or an adapted eye
+     added: none among heaps at 0.5 and under with the form 0, the
+     default, and none over the tops, where the balance is as it was; a
+     form over 0 makes the layer a sheet at a smaller amount, in `fs` and
+     here alike). The unit tests hold the balance to a table of the one
+     before (`tools/test/balance-before.json`) wherever the deck has no
+     share. So, as a camera or an adapted eye
      does, the balance takes most of the blue of the light under a deck
      out: under a closed deck from 0.3 km with the sun 8.6 degrees up its
      blue over red is 0.873 (daylight's 1.152), and the base 1.22 to 1.25
