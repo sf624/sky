@@ -130,3 +130,24 @@ test('under a closed deck at a low sun the balance takes most of the blue out; b
   assert.ok(low > 0.86 && low < 0.94, `the gain at a low sun ${low.toFixed(3)}`);
   assert.ok(Math.abs(day / dayBefore - 1) < 0.04, `the gain by day ${day.toFixed(3)} against ${dayBefore.toFixed(3)}`);
 });
+
+test('the deck\'s gains reach the shader as the script has them: float literals without loss', () => {
+  // fs is compiled with DECK_LIGHT written by the script (glslFloat): a decimal point always (GLSL ES 3.00 reads 1
+  // as an int), and no rounding (toFixed(2) would have made a later 0.125 into 0.13, the shader and the balance
+  // apart without a word).
+  const a = TEXT.indexOf('    const glslFloat = x => {'), b = TEXT.indexOf('\n    };', a);
+  assert.ok(a >= 0 && b > a, 'glslFloat not found');
+  const glslFloat = new Function(TEXT.slice(a, b) + '\n    };\nreturn glslFloat;')();
+  const LITERAL = /^-?(\d+\.\d*|\.\d+)([eE][+-]?\d+)?$/;
+  for (const x of [0.5, 1.06, 0.125, 1, 0, -2, 6371, 2 / 3, 0.1 + 0.2, 1e-7, 2.5e-6, 1.5e21]) {
+    const s = glslFloat(x);
+    assert.match(s, LITERAL, `${x} as ${s}`);
+    assert.equal(Number(s), x, `${x} read back from ${s}`);
+  }
+  assert.equal(glslFloat(0.125), '0.125');
+  assert.equal(glslFloat(1), '1.0');
+  assert.equal(glslFloat(1e-7), '1.0e-7');
+  assert.throws(() => glslFloat(NaN));
+  assert.throws(() => glslFloat(Infinity));
+  assert.match(TEXT, /DECK_LIGHT: `vec2\(\$\{DECK_LIGHT\.map\(glslFloat\)\}\)`/, 'fs takes DECK_LIGHT through glslFloat');
+});
