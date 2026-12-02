@@ -2984,26 +2984,51 @@ Without it the page compiles the text it did before (the source differs
 only by the lines inside `#ifdef LAND`), binds nothing more and fetches
 nothing more.
 
-- **The image.** `land.webp` beside `index.html`: NASA's Blue Marble: Next
-  Generation, the base map of August 2004 (no relief, no bathymetry),
-  5400 x 2700, equirectangular (7.4 km a texel), 1.7 MB (see
-  `THIRD_PARTY_NOTICES.md`; `tools/make-land.py` builds it). RGB: the
-  colour; A: the share of land, derived from the image (its sea is one flat
-  colour, its lakes near black) and blurred by 0.7 texels, so that the line
-  where it crosses a half is a smooth curve; under the water, and on the
-  land within 2 texels of it (where the JPEG mixed in the sea's dark blue),
-  the colour is that of the land further in, so that the filter mixes land
-  with land along a coast.
-- **Loading.** Once the first picture is shown, `makeSky` fetches it,
-  decodes it (`createImageBitmap`, off the main thread) and puts it on unit
-  31 (`landPut`: `SRGB8_ALPHA8` with all its mipmaps, trilinear and
-  anisotropic) in `LAND_STRIPS` = 8 strips, one task each. Fetched and
-  decoded while the programs compiled, it held the first picture back by
-  some 1.5 s on Direct3D 11; put on in one go, it took 57 to 88 ms of the
-  main thread. Until it is all there (`uLandOn` 0), and if it fails, the
-  sea is drawn everywhere. `window.__land()` says where it is (`waiting`,
-  `loading`, `ready`, `failed`) and what the upload cost. The state is part
-  of the frame's look: a still is drawn again when it arrives.
+- **The tiles.** `land/` beside `index.html`: NASA's Blue Marble: Next
+  Generation, the base map of August 2004 (no relief, no bathymetry), from
+  its full resolution (500 m a pixel, 240 a degree; see
+  `THIRD_PARTY_NOTICES.md`; `tools/make-land-tiles.py` builds them). Three
+  levels, each in square WebP tiles of 1080 texels plus a border of 16 of
+  their neighbours' on each side (1112 squared), `land/L/ix_iy.webp` (ix
+  east from 180 W, iy south from the north pole):
+
+  | Level | Texels a degree | At the equator | A tile | Tiles |
+  | --- | --- | --- | --- | --- |
+  | 0 | 12 | 9.3 km | 90 degrees | 4 x 2 |
+  | 1 | 60 | 1.9 km | 18 degrees | 20 x 10 |
+  | 2 | 240 | 0.46 km | 4.5 degrees | 80 x 40 |
+
+  RGB: the colour; A: the share of land. Water is the map's flat open sea,
+  its near-black lakes and coastal water, and dark blue or blue-grey
+  water; turbid and green coastal water (the Amazon's mouth, the Rio de la
+  Plata) is counted as land, as the map paints it. Level 2's mask is blurred
+  by 0.7 texels; level 1 is the 4 x 4 mean of level 2 (its alpha the share
+  of land of the texel), level 0 the 5 x 5 mean of level 1. Under the water,
+  and on the land within 2 source pixels of it, the colour is that of the
+  land further in, so that the filter mixes land with land along a coast.
+  A tile without land is not written; `land/tiles.json` lists the tiles of
+  each level that are, and may limit a level to rectangles of tiles
+  (`within`: outside them a level is not known, and the coarser one shows).
+- **On the GPU.** One array on unit 31, `SRGB8_ALPHA8`, 1112 squared, 40
+  layers with all their mips (264 MB), trilinear and anisotropic: layers 0
+  to 7 hold level 0, 8 to 23 a window of 4 x 4 tiles of level 1, 24 to 39
+  one of level 2. A window is the 4 x 4 tiles nearest the eye; a tile's
+  layer is its slot `(ix mod 4) + 4 (iy mod 4)` in its level's sixteen
+  (`landWindow`), so that a window moves a column or a row at a time and
+  the others keep their layers. `uLandSlot` (per layer: ix, iy, fade, kind)
+  says what each layer holds; `uLandEye` the eye in level 1's and 2's
+  tiles.
+- **Loading.** Once the first picture is shown, `makeSky` fetches
+  `land/tiles.json`, makes the array and asks for level 0's tiles; every
+  frame `landTick` asks for the windows' tiles, the nearest to the eye
+  first, two fetches at a time. A tile is decoded off the main thread
+  (`createImageBitmap`) and put on in a task of its own (`landPut`: its
+  layer, then the array's mipmaps), then fades in over 0.5 s of the page's
+  time. A tile without land takes its layer at once (fading in as well),
+  with nothing fetched. Until level 0 is there, and if it fails, the sea is
+  drawn. `window.__land()` says where it is and what the uploads cost. The
+  tiles on and the fades are part of the frame's look: a still is drawn
+  again as they come.
 - **The place.** The eye's place on the Earth is `lat` and `lon` at the
   start, moved by the way flown since (`state.landWay`, unwrapped, on a
   flat map of degrees: `landFrame`). `uLandFrame` holds the page's axes
@@ -3013,9 +3038,16 @@ nothing more.
   the solar clock its longitude does not count), the page's north stays
   its -z however far the way goes, and the weather knows nothing of the
   land.
-- **Drawing** (`landAt`, `addLand`, called where the scene meets the sea).
-  The map is read with `textureGrad` along the pixel's footprint on the
-  ground (as the sea's, turned into the map's east and north); where the
+- **Drawing** (`landAt`, `landLevel`, `addLand`, called where the scene
+  meets the sea). Each level is read with `textureGrad` along the pixel's
+  footprint on the ground (as the sea's, turned into degrees east and
+  south), from the finest, each over what is left of the coarser: a level
+  weighs by its tile's fade, by the footprint (a finer level hands over to
+  the coarser from 2 to 4 of its texels across, 16 to 32 along: so it reads
+  its mips 0 to 2, which the border holds, and no seam shows), and by the
+  distance from the eye (from 1 to 1.5 of its tiles: always inside its
+  window, and smooth in time as the eye moves). A tile not there leaves
+  its place to the level under it, level 0 to the sea. Where the
   footprint is smaller than a texel, the mask through a cubic B-spline
   (four bilinear reads, after Sigg and Hadwiger, 2005), whose half is a
   smooth curve: read bilinearly it bent at every texel's edge, and from 11
@@ -3038,8 +3070,8 @@ nothing more.
   the sea's: over a desert (some 0.35) the sky's light from below and the
   light on the clouds' bases are those of a sea. The exposure meter meters
   the bright ground as it meters anything else.
-- **Samplers.** The scene reads 15 textures; the map is the 16th, Direct3D
-  11's last.
+- **Samplers.** The scene reads 15 textures; the array is the 16th,
+  Direct3D 11's last.
 
 ## Middle clouds
 
@@ -6453,7 +6485,7 @@ later if the page starts without cirrus: when cirrus is first shown):
 | `uIceWay` | 11 | a quarter of the ice's size, RGBA8, mipmapped, repeating | `ice` shader, from the ice and its age | R, G: the way the ice runs; B, A: the mean age of the ice, with its weight |
 | `uCiMap` | 13 | 256^2 over 256 km, RGBA8, mipmapped, repeating | `ice` shader | The cirrus's map: how much for each deck, and of what kinds |
 | `uRolls` | 25 | the level's `rolls`: 1024^2 over 128 km (`low`, `mid` 512^2 over 64 km; 256^2 without a GPU), RG16F, mipmapped, repeating; one texel of RG8 where the GPU draws into no half floats | `rolls` shader, 483 draws in batches, only on a page with middle clouds (at start, or when they are first shown) | The middle clouds' rolls (see [Middle clouds](#middle-clouds)). R: the pattern, -1 in a trough to 1 on a crest; G: its envelope |
-| `uLand` | 31 | 5400 x 2700, SRGB8_ALPHA8, mipmapped, trilinear and anisotropic where available, repeating in x (78 MB with its mipmaps) | JS, from `land.webp` after the first picture, only with `?land=1` | The ground's colour and the share of land (see [Land](#land-a-probe)) |
+| `uLand` | 31 | 1112 x 1112 x 40, SRGB8_ALPHA8, mipmapped, trilinear and anisotropic where available, clamped (264 MB with its mipmaps) | JS, from the tiles in `land/` after the first picture, a tile at a time, only with `?land=1` | The ground's colour and the share of land, three levels of tiles (see [Land](#land-a-probe)) |
 
 Made with the clouds' amount (at the first frame, and again when `cloud`
 changes), by `fs` itself compiled with `TOPS_MAP` (`topsProg`):
