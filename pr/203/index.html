@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <!-- The Pages workflow replaces "dev" with the commit (and the pull request) it publishes: shown by ?debug=1. -->
-<meta name="build" content="4cabe76 PR #203">
+<meta name="build" content="9b629e3 PR #203">
 <title>Sky — レイリー散乱の空</title>
 <style>
   :root {
@@ -11511,7 +11511,8 @@ const SkySound = (() => {
       return d >= 1.25 && d <= 2.75;
     };
     let x0 = Math.floor(x - 1.5), y0 = Math.min(Math.max(Math.floor(y - 1.5), 0), rows - 4);
-    if (was && keep(x, was[0], cols) && (keep(y, was[1], 0) || was[1] === y0)) [x0, y0] = was;
+    if (was && keep(x, was[0], cols)) x0 = was[0];
+    if (was && keep(y, was[1], 0)) y0 = was[1];
     const out = [];
     for (let j = 0; j < 4; j++) for (let i = 0; i < 4; i++) {
       const ix = ((x0 + i) % cols + cols) % cols, iy = y0 + j;
