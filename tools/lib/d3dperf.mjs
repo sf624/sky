@@ -29,6 +29,10 @@ export const VIEWS = [
   { name: 'heaps-40km', q: 'date=172&time=15&alt=40&pitch=-30&cloud=0.5', extra: true },
   { name: 'orbit-100', q: 'date=172&time=15&alt=100&pitch=-20', extra: true },
   { name: 'orbit-400', q: 'date=172&time=15&alt=400&pitch=-20', extra: true },
+  // (Far from the start, where the weather at large rules: from 400 km over decks and clear regions, and from 11 km over
+  // a deck. Not like for like against a base before the two-sided weather at large of #208, which drew few heaps there.)
+  { name: 'far-orbit-400', q: 'date=172&time=12&alt=400&pitch=-45&yaw=60&at=3000,1000&cloud=0.5', extra: true },
+  { name: 'far-deck-11km', q: 'date=172&time=12&alt=11&pitch=-30&yaw=60&at=-3050,750&cloud=0.5', extra: true },
   // (And a thin cloud a few tens of metres under the eye at 1 km, where the march shakes its reads of the noise: #8.)
   { name: 'near-1km', q: 'date=319&time=12&alt=1&cloud=0.5&yaw=180&pitch=-10', extra: true },
 ];
