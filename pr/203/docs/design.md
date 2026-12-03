@@ -3189,7 +3189,13 @@ nothing more.
   its mips 0 to 2, which the border holds, and no seam shows), and by the
   distance from the eye (from 1 to 1.5 of its tiles: always inside its
   window, and smooth in time as the eye moves). A tile not there leaves
-  its place to the level under it, level 0 to the sea. Where the
+  its place to the level under it, level 0 to the sea, and its neighbours
+  fade out towards it over their last 16 texels (`LAND_EDGE`): both sides
+  of a tile's edge weigh the level by the product of the tiles that meet
+  there (their fades in time, 0 for one not there), so that no line shows
+  along the edge of the tiles published, beside a tile that failed, or
+  while one loads (from 3 km over the edge of level 2's test tiles at
+  22.5 E, a step of 4.3 levels along a straight line before). Where the
   footprint is smaller than a texel, the mask through a cubic B-spline
   (four bilinear reads, after Sigg and Hadwiger, 2005), whose half is a
   smooth curve: read bilinearly it bent at every texel's edge, and from 11

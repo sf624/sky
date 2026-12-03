@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <!-- The Pages workflow replaces "dev" with the commit (and the pull request) it publishes: shown by ?debug=1. -->
-<meta name="build" content="214b494 PR #203">
+<meta name="build" content="4bccd80 PR #203">
 <title>Sky — レイリー散乱の空</title>
 <style>
   :root {
@@ -6169,7 +6169,7 @@ uniform vec4 uLandSlot[40];
 // the north pole): each level fades out from 1 to 1.5 tiles away from it,
 // inside the window it has round the eye.
 uniform vec4 uLandEye;
-const float LAND_C = 1080.0, LAND_B = 16.0;
+const float LAND_C = 1080.0, LAND_B = 16.0, LAND_EDGE = 16.0;
 const vec3 LAND_DEG = vec3(90.0, 18.0, 4.5);   // degrees a tile
 const vec3 LAND_COLS = vec3(4.0, 20.0, 80.0);
 // The map's colours are a picture's, not reflectances: its darks are too
@@ -6233,20 +6233,49 @@ vec3 waterRefl(vec3 c) {
 // in its texels (tx); img: 1 where it read an image, 0 where its tile has
 // neither land nor water of its own colour; pw: how purely water the read
 // that gave wat is (1 - its share of land).
+// The layer of tile i of level k (wrapped in x), and how far that tile is
+// there: its fade in time where its layer holds it (an image, or the open
+// sea), 0 where it does not (not fetched yet, failed, outside the tiles
+// published, or another tile in its slot); 1 past a pole, where no tile is.
+float landHas(int k, vec2 i, out int layer) {
+  float cols = LAND_COLS[k];
+  i.x = mod(i.x, cols);
+  layer = k == 0 ? int(i.x + 4.0 * i.y) : 8 + 16 * (k - 1) + int(mod(i.x, 4.0) + 4.0 * mod(i.y, 4.0));
+  if (i.y < 0.0 || i.y > cols * 0.5 - 1.0) return 1.0;
+  vec4 e = uLandSlot[layer];
+  return e.w < 0.0 || any(notEqual(e.xy, i)) ? 0.0 : e.z;
+}
+
 vec4 landLevel(int k, vec2 p, vec2 ga, vec2 gc, out float a, out float tx, out float img, out vec3 wat, out float pw) {
   float deg = LAND_DEG[k], cols = LAND_COLS[k];
   vec2 t = p / deg, i = floor(t), f = t - i;
   i = vec2(mod(i.x, cols), clamp(i.y, 0.0, cols * 0.5 - 1.0));
-  int layer = k == 0 ? int(i.x + 4.0 * i.y) : 8 + 16 * (k - 1) + int(mod(i.x, 4.0) + 4.0 * mod(i.y, 4.0));
+  int layer;
+  a = landHas(k, i, layer);
   vec4 e = uLandSlot[layer];
-  a = 0.0;
   img = 0.0;
   wat = LAND_SEA;
   pw = 1.0;
   tx = length(ga) / deg * LAND_C;
-  if (e.w < 0.0 || any(notEqual(e.xy, i))) return vec4(0.0);
+  if (a <= 0.0) return vec4(0.0);
   float minor = length(gc) / deg * LAND_C;
-  a = e.z;
+  // Towards a neighbour that is not there (or still fading in), the level
+  // fades out over its last LAND_EDGE texels, to that neighbour's own
+  // weight at the edge: both sides of an edge weigh the level by the
+  // product of the tiles that meet there, so that it hands over to the
+  // coarser level without a line (along the edge of the tiles published,
+  // beside a tile that failed, while one loads). A corner's tile counts by
+  // the nearer of its two edges' distances.
+  vec2 lo = smoothstep(0.0, LAND_EDGE, f * LAND_C), hi = smoothstep(0.0, LAND_EDGE, (1.0 - f) * LAND_C);
+  if (min(min(lo.x, lo.y), min(hi.x, hi.y)) < 1.0) {
+    for (int n = 0; n < LONG_N(9); n++) {
+      vec2 o = vec2(n % 3 - 1, n / 3 - 1);
+      float sx = o.x < 0.0 ? lo.x : o.x > 0.0 ? hi.x : 0.0, sy = o.y < 0.0 ? lo.y : o.y > 0.0 ? hi.y : 0.0;
+      float w = o.x == 0.0 ? sy : o.y == 0.0 ? sx : max(sx, sy);
+      int l;
+      if (n != 4 && w < 1.0) a *= mix(landHas(k, i + o, l), 1.0, w);
+    }
+  }
   if (k > 0) {
     // Hands over to the coarser level from a footprint of 2 to 4 texels
     // (8 to 16 along): a level reads its mips 0 to 2, whose reach the
