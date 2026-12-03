@@ -18,7 +18,7 @@ map has no land: the remote islands it leaves out, north of 78.25 N and south
 of 60 S. See THIRD_PARTY_NOTICES.md for the terms.
 
     python3 tools/make-land-tiles.py SRC_DIR WORK_DIR OUT_DIR --mask LC100.tif --land ne_10m_land.zip
-        --lakes ne_10m_lakes.zip [--q 90] [--part K/N] [--finish] [--within IX0,IY0,IX1,IY1 ...]
+        --lakes ne_10m_lakes.zip [--prepare] [--q 90] [--part K/N] [--finish] [--within IX0,IY0,IX1,IY1 ...]
 
 Three levels, each cut into square tiles of C texels plus a border of G
 texels on each side (the neighbours' texels, so that filtering, mipmaps and
@@ -62,6 +62,8 @@ source pixels):
 - Level 0 (--finish, after all parts): the 5 x 5 mean of level 1's colour
   and share, filled again where a whole region was sea.
 - WebP, lossy at quality Q for the colour, the alpha lossless.
+- --prepare decodes the source and makes the mask's caches, once, before
+  parts run in parallel (each part would otherwise make them itself).
 - --part K/N does the level-1 columns ix with ix % N == K (to run in
   parallel); --finish then makes level 0, tiles.json and stats.json (bytes,
   and the PSNR of the colour over the land against the source).
@@ -691,6 +693,7 @@ def main():
     p.add_argument('--q', type=int, nargs='+', default=[90])
     p.add_argument('--part', default=None)
     p.add_argument('--finish', action='store_true')
+    p.add_argument('--prepare', action='store_true')
     p.add_argument('--within', nargs='+', default=None)
     p.add_argument('--mask', default=None)
     p.add_argument('--land', default=None)
@@ -698,6 +701,10 @@ def main():
     args = p.parse_args()
     if args.mask and not (args.land and args.lakes):
         p.error('--mask needs --land and --lakes (Natural Earth, for what the map leaves out)')
+    if args.prepare:
+        src = {name: raw(args.src, args.work, name) for name in NAMES}
+        if args.mask:
+            mask_cache(args.mask, args.land, args.lakes, args.work, src)
     if args.part:
         k, n = map(int, args.part.split('/'))
         part(args, k, n)
