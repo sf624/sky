@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <!-- The Pages workflow replaces "dev" with the commit (and the pull request) it publishes: shown by ?debug=1. -->
-<meta name="build" content="95fafe4 PR #203">
+<meta name="build" content="9b9bd7d PR #203">
 <title>Sky — レイリー散乱の空</title>
 <style>
   :root {
@@ -6250,8 +6250,12 @@ float landHas(int k, vec2 i, out int layer) {
 
 vec4 landLevel(int k, vec2 p, vec2 ga, vec2 gc, out float a, out float tx, out float img, out vec3 wat, out float pw) {
   float deg = LAND_DEG[k], cols = LAND_COLS[k];
-  vec2 t = p / deg, i = floor(t), f = t - i;
-  i = vec2(i.x - cols * floor((i.x + 0.5) / cols), clamp(i.y, 0.0, cols * 0.5 - 1.0));
+  // (f from the row as held at the poles: at a pole t.y is the rows' end,
+  // the last row's far edge, not the next row's near one.)
+  vec2 t = p / deg, i = floor(t);
+  i.y = clamp(i.y, 0.0, cols * 0.5 - 1.0);
+  vec2 f = t - i;
+  i.x -= cols * floor((i.x + 0.5) / cols);
   int layer;
   a = landHas(k, i, layer);
   vec4 e = uLandSlot[layer];
@@ -6359,7 +6363,12 @@ float landAt(vec3 pg, vec3 d, float t, out vec4 A[3], out vec4 W[3]) {
   W = SEA;
   vec3 n = normalize(pg);
   vec3 g = uLandFrame * n;
-  float lat = asin(clamp(g.z, -1.0, 1.0)), lon = atan(g.y, g.x);
+  // (The latitude from the distance to the axis: asin(g.z) near a pole
+  // took g.z's steps of 6e-8 for steps of 2 km round it, rings, and where
+  // it came to the pole itself, the tile's other edge: wedges of 72 S's
+  // coast round the south pole. At the pole itself every longitude is
+  // the same: atan(0, 0) is not defined.)
+  float rxy = length(g.xy), lat = atan(g.z, rxy), lon = rxy > 0.0 ? atan(g.y, g.x) : 0.0;
   float cl = max(cos(lat), 1e-3);
   vec2 p = vec2(lon / PI * 180.0 + 180.0, 90.0 - lat / PI * 180.0);
   // The pixel's footprint on the ground (as on the sea, addSea), turned
@@ -11267,7 +11276,8 @@ const SkySound = (() => {
     // tells the picture a climb from a jump of the altitude.
     speed: 900, heading: 0, climb: 0, bank: 0, drift: [0, 0], place: [0, 0], climbed: 0, cirrus: 0.4,
     // (With ?land=1: the turn of the page's axes by the way flown from the start, and the turn the sky was last
-    // placed by: see landStep, landSky.)
+    // placed by for the tables, and the lights as placed then: see landStep, landSky, placed.)
+    placed: null,
     landTurn: new Float64Array([1, 0, 0, 0, 1, 0, 0, 0, 1]), landSkyTurn: new Float64Array([1, 0, 0, 0, 1, 0, 0, 0, 1]),
     // The low layer's record, beside its amount (cloud): what cloudLayer in fs makes a layer of (uLow, uLowTowers).
     // base: km added to the level of the bases; depth: a factor on the depth; form: a bias on the amount that turns
@@ -11474,17 +11484,39 @@ const SkySound = (() => {
     M.set([a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], 6);
     W.set(M);
   };
-  // A direction in the start's axes (as celestial makes it) in the eye's,
-  // as the sky was last placed (landSkyTurn). In flight the sky is placed
-  // again once the axes have turned by LAND_SKY_STEP radians (landSkyDue):
-  // 0.02 degrees, a third of a pixel at 1080 rows of 60 degrees, every 2 km
-  // or so. (Placed every frame, the air's tables were made again every
-  // frame: 5.4 ms a frame more on Direct3D 11, 16.2 against 10.8.)
+  // A direction in the start's axes (as celestial makes it) in the eye's.
+  // In flight the sun, the moon, the stars and the lights' heights follow
+  // the axes every frame (celestial); the tables made from them (the air's,
+  // the sky's light on the clouds, the light's depth map, the meter's
+  // weights) follow the sky as it was last placed (state.placed, see
+  // placed), placed again once the axes have turned by LAND_SKY_STEP
+  // radians (landSkyDue): 0.02 degrees, a third of a pixel at 1080 rows of
+  // 60 degrees, every 2 km or so. And the air's table, the dearest, is then
+  // made again a part a frame over LUT_SPREAD frames (see render), the
+  // light's depth map a layer a frame. (Each table made again every frame
+  // cost 5.4 ms a frame more on Direct3D 11, 16.2 against 10.8; made again
+  // at once each 0.02 degrees, the frames that did took as long, some four
+  // a second at 30 000 km/h, and the sun and the stars moved in steps of up
+  // to 0.02 degrees.)
   const LAND_SKY_STEP = 0.02 * RAD;
   const landSkyDue = () => state.landTurn.some((w, i) => Math.abs(w - state.landSkyTurn[i]) > LAND_SKY_STEP);
   const landSky = v => {
-    const W = state.landSkyTurn;
+    const W = state.landTurn;
     return [0, 1, 2].map(j => W[3 * j] * v[0] + W[3 * j + 1] * v[1] + W[3 * j + 2] * v[2]);
+  };
+  // f() with the sky as last placed in state (the lights and their
+  // heights: PLACED), for the tables that follow it; without ?land=1 the
+  // sky is always as placed.
+  const PLACED = ['sun', 'elev', 'sunOn', 'moon', 'moonI', 'light', 'lightI', 'lightShare'];
+  const placed = f => {
+    if (!LAND_ON) return f();
+    const now = {};
+    for (const k of PLACED) [now[k], state[k]] = [state[k], state.placed[k]];
+    try {
+      return f();
+    } finally {
+      Object.assign(state, now);
+    }
   };
   // The page's axes at the eye on the Earth's (column by column), and the
   // eye's latitude and longitude (radians).
@@ -11499,6 +11531,17 @@ const SkySound = (() => {
   const landPlace = () => {
     const F = landAxes();
     return [Math.asin(Math.min(1, Math.max(-1, F[5]))), Math.atan2(F[4], F[3])];
+  };
+  // The compass bearing (degrees, 0 north, 90 east) of a heading h (as
+  // yaw, radians: 0 towards the page's south, 90 degrees its west) at the
+  // place under the eye: flown far, the page's north is no longer north
+  // there. (At a pole every way is south or north: 0.)
+  const landBearing = h => {
+    const F = landAxes(), s = Math.sin(h), c = Math.cos(h);
+    const d = [0, 1, 2].map(i => F[i] * s + F[6 + i] * c), g = [F[3], F[4], F[5]];
+    const east = [-g[1], g[0], 0], north = [-g[2] * g[0], -g[2] * g[1], g[0] * g[0] + g[1] * g[1]];
+    const b = Math.atan2(d[0] * east[0] + d[1] * east[1], d[0] * north[0] + d[1] * north[1] + d[2] * north[2]) / RAD;
+    return (b + 360) % 360;
   };
   // ?land=1: the window of 4 x 4 tiles of a level round x, y (the eye in
   // the level's tiles, x east from 180 W, y south from the north pole; cols
@@ -11549,6 +11592,10 @@ const SkySound = (() => {
   // the limb towards the set sun by 2.7, its band burnt white, both further
   // from photographs from the station.)
   const farElev = (e, alt) => e + orbitShare(alt) * horizonDip(alt);
+  // (With ?land=1 the sky is placed for the tables (state.placed) when what
+  // makes it but the way flown has changed, or the axes have turned by
+  // LAND_SKY_STEP since (flown: the flight's placing, see LUT_SPREAD).)
+  let landBase = null;
   function celestial() {
     const lat = state.lat * RAD;
     // (With ?land=1, as seen from the place the way flown has reached: landSky.)
@@ -11631,6 +11678,13 @@ const SkySound = (() => {
     state.sky.set(turn(onSky(0, siderealTime, lat)), 0);
     state.sky.set(turn(onSky(0, siderealTime - Math.PI / 2, lat)), 3);
     state.sky.set(turn([0, Math.sin(lat), -Math.cos(lat)]), 6);
+    const base = LAND_ON && [state.clock, YEAR, state.day, state.time, state.dayShift, state.moonAge, state.lat, state.lon, state.alt].join();
+    if (LAND_ON && (base !== landBase || landSkyDue())) {
+      state.placed = Object.fromEntries(PLACED.map(k => [k, state[k]]));
+      state.placed.flown = base === landBase;
+      state.landSkyTurn.set(state.landTurn);
+      landBase = base;
+    }
   }
 
   // The star catalogue as a texture: a GRID x GRID map of the sphere, with
@@ -12849,7 +12903,7 @@ const SkySound = (() => {
       eye: new Float32Array(4), levels: null };
     window.__land = () => ({ state: land.state, ms: land.ms, strip: land.strip, bytes: land.bytes, tiles: land.tiles,
       waiting: land.queue.length + land.fetching, fading: land.fading, place: landPlace().map(x => x / RAD), sun: state.sun,
-      failed: [...land.failed], tries: [...land.tries] });
+      placed: state.placed && state.placed.sun, heading: landBearing(state.heading), failed: [...land.failed], tries: [...land.tries] });
     // A tile of level k, (ix, iy), for a layer: wanted there (want), and its
     // kind until it comes (-1: to be fetched, or not known; 0: neither land
     // nor water of its own colour).
@@ -14304,7 +14358,9 @@ const SkySound = (() => {
     // Meters the picture p. The meter is read at once (when: 'now'),
     // METER_LAG frames later ('later': poll), or by prime.
     const meterPicture = (p, when) => {
-      weigh(p);
+      // (With ?land=1, weighed for the sky as last placed: for the sky of each frame in flight, weighed again at each
+      // reading, some 4 ms.)
+      placed(() => weigh(p));
       gl.bindFramebuffer(gl.FRAMEBUFFER, blocks.target);
       gl.viewport(0, 0, METER[0], METER[1]);
       gl.useProgram(meter);
@@ -14465,11 +14521,15 @@ const SkySound = (() => {
     // the program again for each count of targets it draws into, 0.3 to 0.7
     // s each before the first picture.)
     const LUT_N = LUT_S + 6, LUT_PARTS = 13, LUT_DRAWS = LUT_MRT === 7 ? [[0, 1, 2, 3, 4, 5, 6], [7, 8, 9, 10, 11, 12, -1]] : [[0, 1, 2, 3], [4, 5, 6, -1], [7, 8, 9, 10], [11, 12, -1, -2]];
+    // (With ?land=1, the frames over which a placing of the sky in flight
+    // makes the table again, a part a frame (lut.job, from lut.next on): see
+    // render.)
+    const LUT_SPREAD = 16;
     let lut = null;
     if (airProg) {
       // (A framebuffer for each slice and draw, made once: its targets the
       // layers of that slice in the parts the draw writes.)
-      lut = { targets: [], texture: gl.createTexture(), for: '' };
+      lut = { targets: [], texture: gl.createTexture(), for: '', rest: '', job: null, next: 0 };
       gl.activeTexture(gl.TEXTURE29);
       gl.bindTexture(gl.TEXTURE_3D, lut.texture);
       gl.texStorage3D(gl.TEXTURE_3D, 1, gl.RGBA16F, LUT_AZ, LUT_EL, LUT_PARTS * LUT_N + 2);
@@ -14991,35 +15051,60 @@ const SkySound = (() => {
       // The table of the air's light, for this frame's light, air and height.
       // (And where the weather at large thins a place in view, the place to 20 km: the table's mean shade of the
       // clouds follows it, see shadeMean in fs.)
-      const lutKey = lut ? [...state.sun, state.sunOn, ...state.moon, state.moonI * moonAirFor(), state.haze, builtHaze, v.alt, v.cloud, ...state.light, state.lightShare, midOn ? midKey() : '',
-        ...(bigOn(v.alt) ? state.place.map(c => Math.round(c / 20)) : [])].join() : '';
-      if (lut && lutKey !== lut.for) {
+      // (With ?land=1, for the sky as last placed: see placed. A placing in flight, where nothing else has changed,
+      // has the table made again a part a frame, LUT_SPREAD frames for the whole, each part for the lights of its
+      // frame: the table is the same for the lights turned round the vertical, as the scene reads it from the
+      // stronger light's azimuth (uLutLight, this frame's), and the parts made a frame apart differ by what the
+      // lights' heights change in a frame. Made at once, the frame that made it took 5.4 ms more on Direct3D 11.)
+      const lutSky = lut ? placed(() => [...state.sun, state.sunOn, ...state.moon, state.moonI * moonAirFor(), ...state.light, state.lightShare]).join() : '';
+      const lutRest = lut ? [state.haze, builtHaze, v.alt, v.cloud, midOn ? midKey() : '', ...(bigOn(v.alt) ? state.place.map(c => Math.round(c / 20)) : [])].join() : '';
+      const lutKey = `${lutSky}|${lutRest}`;
+      // (Draws count of the table's lut.targets from the from-th, round.)
+      const drawLut = (from, count) => {
         // (Not read while drawn into.)
         gl.activeTexture(gl.TEXTURE29);
         gl.bindTexture(gl.TEXTURE_3D, null);
         gl.activeTexture(gl.TEXTURE0);
         // (The view's uniforms once, with the first draw; then only the slice.)
         const air = midOn ? mid.air : airProg, draws = LUT_DRAWS.length, uSlice = place(air, 'uLutSlice'), uPart = place(air, 'uLutPart');
-        lut.targets.forEach((t, i) => {
-          const sl = Math.floor(i / draws), part = i % draws;
-          gl.bindFramebuffer(gl.FRAMEBUFFER, t);
-          if (!i) draw(v, cam, LUT_AZ, LUT_EL, [...each, ['uniform1f', 'uLutScale', lutScale(v.alt)], ['uniform3fv', 'uLutLight', lutLight(v.alt)], ['uniform1f', 'uLutSlice', 0], ['uniform1f', 'uLutPart', 0]], 3);
+        for (let j = 0; j < count; j++) {
+          const i = (from + j) % lut.targets.length, sl = Math.floor(i / draws), part = i % draws;
+          gl.bindFramebuffer(gl.FRAMEBUFFER, lut.targets[i]);
+          if (!j) draw(v, cam, LUT_AZ, LUT_EL, [...each, ['uniform1f', 'uLutScale', lutScale(v.alt)], ['uniform3fv', 'uLutLight', lutLight(v.alt)], ['uniform1f', 'uLutSlice', sl], ['uniform1f', 'uLutPart', part]], 3);
           else {
             gl.useProgram(air);
             gl.uniform1f(uSlice, sl);
             gl.uniform1f(uPart, part);
             gl.drawArrays(gl.TRIANGLES, 0, 3);
           }
-        });
+        }
         gl.useProgram(prog);
         gl.activeTexture(gl.TEXTURE29);
         gl.bindTexture(gl.TEXTURE_3D, lut.texture);
         gl.activeTexture(gl.TEXTURE0);
         gl.bindFramebuffer(gl.FRAMEBUFFER, shot.target);
-        lut.for = lutKey;
+      };
+      if (lut && lutKey !== lut.for) {
+        if (LAND_ON && state.placed.flown && lut.for && lutRest === lut.rest) {
+          if (!lut.job || lut.job.key !== lutKey) lut.job = { key: lutKey, left: lut.targets.length };
+        } else {
+          drawLut(0, lut.targets.length);
+          lut.for = lutKey;
+          lut.job = null;
+        }
+        lut.rest = lutRest;
       }
-      // The sky's light on the clouds, for this frame's sun and haze.
-      const skyKey = v.cloud > 0 || midOn ? [...state.sun, state.sunOn, state.haze, builtHaze].join() : '';
+      if (lut && lut.job) {
+        const n = Math.min(lut.job.left, Math.ceil(lut.targets.length / LUT_SPREAD));
+        drawLut(lut.next, n);
+        lut.next = (lut.next + n) % lut.targets.length;
+        if (!(lut.job.left -= n)) {
+          lut.for = lut.job.key;
+          lut.job = null;
+        }
+      }
+      // The sky's light on the clouds, for this frame's sun and haze (with ?land=1, as last placed).
+      const skyKey = v.cloud > 0 || midOn ? placed(() => [...state.sun, state.sunOn, state.haze, builtHaze]).join() : '';
       if (skyKey && skyKey !== skyLightFor) {
         // (Its unit is free while the draw writes it; draw expects unit 0.)
         bind(27, null);
@@ -15033,9 +15118,15 @@ const SkySound = (() => {
       }
       // The depth maps, for this frame's light and clouds, and a place near
       // enough: all of a map whose light or clouds have changed, else the
-      // first layer that is stale (flown too far), one a frame.
-      const shade = v.cloud > 0 && state.lightI > 0 ? [v.alt, v.cloud, lowKey(), ...state.light, turned].join() : '';
-      const maps = [[shadowMap, shade, state.light], [columnMap, v.cloud > 0 ? [v.cloud, lowKey(), turned].join() : '', [0, 1, 0]]];
+      // first layer that is stale (flown too far), one a frame. (With
+      // ?land=1, for the light as last placed; a placing in flight, where
+      // only the light's way has changed (rest: the rest), leaves the light's
+      // layers stale (m.old), each drawn again in its turn, a layer a frame,
+      // for this frame's light: drawn at once, the frame took some 2 ms more.)
+      const [shade, shadeRest] = placed(() => v.cloud > 0 && state.lightI > 0
+        ? [[v.alt, v.cloud, lowKey(), ...state.light, turned].join(), [v.alt, v.cloud, lowKey(), turned, state.light === state.sun].join()] : ['', '']);
+      const columnKey = v.cloud > 0 ? [v.cloud, lowKey(), turned].join() : '';
+      const maps = [[shadowMap, shade, state.light, shadeRest], [columnMap, columnKey, [0, 1, 0], columnKey]];
       const shiftOf = at => [wrapped(state.drift[0] - at[0]), wrapped(state.drift[1] - at[1])];
       const drawLayer = (m, dir, layer) => {
         gl.bindFramebuffer(gl.FRAMEBUFFER, m.target);
@@ -15058,6 +15149,7 @@ const SkySound = (() => {
         gl.useProgram(prog);
         gl.bindFramebuffer(gl.FRAMEBUFFER, shot.target);
         m.at[layer] = [state.drift[0], state.drift[1]];
+        if (m.old) m.old[layer] = false;
       };
       // The middle clouds' depth straight up, layer 4 of the light's map
       // (see MID_MAP in fs): for this frame's layer, and when flown too far,
@@ -15095,14 +15187,17 @@ const SkySound = (() => {
       // one keeps every layer within 1.5 km (900 km/h at any frame time,
       // 3000 km/h at 13 frames a second or more), the order is as before.
       let stale = null, late = null, lateBy = 3 * SHADOW_STALE;
-      for (const [m, key, dir] of maps) {
+      for (const [m, key, dir, rest] of maps) {
         if (!key) continue;
         if (key !== m.for) {
-          for (let layer = 0; layer < 4; layer++) drawLayer(m, dir, layer);
+          if (LAND_ON && state.placed.flown && m.for && rest === m.rest) m.old = [true, true, true, true];
+          else for (let layer = 0; layer < 4; layer++) drawLayer(m, dir, layer);
           m.for = key;
+          m.rest = rest;
         }
         for (let layer = 0; layer < 4; layer++) {
-          const by = Math.hypot(...shiftOf(m.at[layer]));
+          // (A layer of an old light counts as stale, not late.)
+          const by = Math.max(Math.hypot(...shiftOf(m.at[layer])), m.old && m.old[layer] ? 2 * SHADOW_STALE : 0);
           if (!stale && by > SHADOW_STALE) stale = [m, dir, layer];
           if (by > lateBy) [late, lateBy] = [[m, dir, layer], by];
         }
@@ -15507,10 +15602,7 @@ const SkySound = (() => {
     lastFrame = now;
     const steering = fly(dt);
     // (With ?land=1, the sun, the moon and the stars over the place reached: see landStep and landSky.)
-    if (LAND_ON && dt && state.speed && landSkyDue()) {
-      state.landSkyTurn.set(state.landTurn);
-      celestial();
-    }
+    if (LAND_ON && dt && state.speed) celestial();
     let more = false;
     const began = stats ? performance.now() : 0;
     if (stats) stats.parts.draws = stats.parts.pixels = 0;
@@ -16472,9 +16564,9 @@ const SkySound = (() => {
     // The readouts, upright on the screen.
     const ro = helmet.layer(), L = ro.solid;
     const box = (x0, y0, x1, y1) => helmet.lineTo(L, [deg(x0, y0), deg(x1, y0), deg(x1, y1), deg(x0, y1)], true);
-    // The heading, in a box at the top.
+    // The heading, in a box at the top (with ?land=1, at the place under the eye: landBearing).
     box(-hw, hy, hw, hy + hh);
-    ro.text(deg(0, hy + hh / 2), String(Math.round(bearing(state.heading)) % 360).padStart(3, '0'));
+    ro.text(deg(0, hy + hh / 2), String(Math.round(LAND_ON ? landBearing(state.heading) : bearing(state.heading)) % 360).padStart(3, '0'));
     // The speed on the left, the altitude and the vertical speed on the right.
     box(-bx - speedW, -bh, -bx, bh);
     const [speedNum, speedUnit] = speedText(state.speed);

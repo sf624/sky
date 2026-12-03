@@ -432,7 +432,8 @@ the overlays; it takes no pointer, so a drag on it turns the eye.
   from the aircraft, as the head does): the speed (km/h, in km/s from
   10 000 km/h on) in a box on the left; the altitude (`altText`, the panel's unit) in a box on the right,
   with the vertical speed (m/s) under it; the aircraft's heading (compass
-  bearing, `bearing`; not the direction of view) in a box at the top. The
+  bearing, `bearing`, with `?land=1` at the place under the eye,
+  `landBearing`; not the direction of view) in a box at the top. The
   heading is a number, not a tape: a tape fixed to the screen would put
   bearings where the world shows other ones whenever the eye looks aside.
   On a narrow screen (a phone upright) the side boxes come in to stay
@@ -3104,7 +3105,12 @@ fetches nothing more.
   pixels off the image's, more in north Greenland and round the Antarctic
   Peninsula; and an island of its of which the image shows no colour of
   land at all is dropped (a wedge of open water in the Maldives). Ice in the image
-  (every channel at least 170: the ice shelves) is land. Level 2's alpha is
+  (every channel at least 170: the ice shelves) is land. North of 83.7 N
+  (`POLE_SEA`), where no land lies, the image is taken as the open sea: it
+  holds there the fill of its polar cap, whose seam along 180 degrees
+  (white smears up to 7 degrees of longitude wide from 83.8 N to the pole,
+  and its first rows) the ice rule took for land, drawn as pale wedges
+  from the pole. Level 2's alpha is
   that share; level 1 is the 4 x 4 mean of level 2 (its alpha the share
   of land of the texel), level 0 the 5 x 5 mean of level 1. On the land
   within 2 source pixels of water or of the colour of water, the colour is
@@ -3172,7 +3178,8 @@ fetches nothing more.
   not come is tried again after 2, 8 and 32 s while a layer still wants
   it, then given up (`landMiss`). If the GPU has no memory for the array,
   the land stays off and the page goes on. Until level 0 is there, and if it fails, the sea is
-  drawn. `window.__land()` says where it is and what the uploads cost;
+  drawn. `window.__land()` says where it is and what the uploads cost
+  (and the sun as placed for the tables, the compass's heading);
   `data-land` on the hero tells the test tools when the tiles the view
   wants are on and drawn at their full fade (`ready`; `loading` meanwhile
   and while a tile waits to be tried again, `failed` when one was given
@@ -3196,12 +3203,24 @@ fetches nothing more.
   page's -z is no longer north; the sun, the moon and the stars turn with
   the page's axes (`landSky` in `celestial`), so that they stand where
   they stand over the place reached at that moment, and the stars' north
-  is the land's. In flight they are placed again each time the axes have
-  turned by 0.02 degrees (`LAND_SKY_STEP`, a third of a pixel, some 2 km
-  flown): placed every frame, the air's tables were made again every
-  frame, 5.4 ms a frame more on Direct3D 11. (The clock and the panel's latitude
-  and longitude stay the start's; the HUD's compass shows the page's
-  heading.) `uLandFrame` holds the page's axes there (x west, y up, z
+  is the land's. In flight they follow the axes every frame (`celestial`,
+  their uniforms), and so do the lights' heights. The tables made from
+  them follow the sky as last placed (`state.placed`, `placed`), placed
+  again each time the axes have turned by 0.02 degrees (`LAND_SKY_STEP`, a
+  third of a pixel, some 2 km flown): the air's table is then made again a
+  part a frame over 16 frames (`LUT_SPREAD`, `lut.job`), each part for the
+  lights of its frame (it is the same for lights turned round the
+  vertical: the scene reads it from the stronger light's azimuth, this
+  frame's), the light's depth map a layer a frame (its layers left stale,
+  `m.old`), the sky's light on the clouds and the meter's weights at once
+  (cheap, or on the meter's own reading). Made again every frame, the
+  tables cost 5.4 ms a frame more on Direct3D 11; made at once at each
+  placing, the frames that did took as long, some four a second at
+  30 000 km/h, and the sun and the stars moved in steps of up to 0.02
+  degrees. (The clock and the panel's latitude and longitude stay the
+  start's. The HUD's compass shows the bearing at the place under the eye,
+  `landBearing`: flown far, the page's north is no longer north there.)
+  `uLandFrame` holds the page's axes there (x west, y up, z
   south) on the Earth's: a point of the sphere `RG` is turned into its
   latitude and longitude exactly, from orbit too. The weather knows
   nothing of the land.
@@ -3226,7 +3245,11 @@ fetches nothing more.
   footprint is smaller than a texel, the mask through a cubic B-spline
   (four bilinear reads, after Sigg and Hadwiger, 2005), whose half is a
   smooth curve: read bilinearly it bent at every texel's edge, and from 11
-  km a coast was a chain of straight pieces 7 km long. The coast
+  km a coast was a chain of straight pieces 7 km long. The latitude comes
+  from the distance to the Earth's axis (`atan`), not from `asin` of the
+  height along it, whose steps near a pole (6e-8 in a float) made rings
+  some 2 km apart round it, and wedges of 72 S's coast round the south
+  pole where it came to the pole itself (the tile's other edge). The coast
   is as sharp as the footprint where the texels are larger than it, and the
   mask's own mean where the footprint is as large as a texel
   (`smoothstep` round a half, as wide as the footprint over the texel,
