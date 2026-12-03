@@ -2980,9 +2980,24 @@ float bigCloud(vec2 xe) {
 // clouds' record, their mean shade on the air (shadeMean), what they leave of the sky's light under them (underAt)
 // and what they send back up (groundAt). (By the slider's alone, a clear region far from the start was lit as under
 // the slider's deck: at cloud 0.9 the sea there got some 0.35 of its sky's light.)
+#ifdef D1
+// (Probe D1: the cloud here is the slider's in logit, moved by D1_G times the field m less its median D1_M0, m the
+// large read and D1_F times the fine read (140 to 430 km) added, two-sided; the move falls to none within
+// BIG_NEAR.x of the place 0,0.)
+float cloudAt(vec2 xe) {
+  if (uBigOn.x <= 0.0 || uCloud <= 0.0 || uCloud >= 1.0) return uCloud;
+  vec2 a = bigPlace(xe);
+  float r = length(a);
+  if (r <= BIG_NEAR.x) return uCloud;
+  float l = textureLod(uFar, a / BIG_KM + 0.5 / FAR_MAP, 0.0).a, f = textureLod(uFar, a * (BIG_FINE.x / BIG_KM) + 0.37, 0.0).a;
+  float z = log(uCloud / (1.0 - uCloud)) + D1_G * (l + D1_F * f - D1_M0) * smoothstep(BIG_NEAR.x, BIG_NEAR.y, r);
+  return 1.0 / (1.0 + exp(-z));
+}
+#else
 float cloudAt(vec2 xe) {
   return uBigOn.x > 0.0 ? uCloud * bigCloud(xe) : uCloud;
 }
+#endif
 // What the low clouds at xe leave of the sky's light in the air under them: UNDER under a full deck.
 float underAt(vec2 xe) {
   return mix(1.0, UNDER, smoothstep(0.4, 1.0, cloudAt(xe)));
@@ -4796,7 +4811,11 @@ void clouds(vec3 o, vec3 d, float ta, float tb, float jitter,
           // (Nor where the weather at large leaves less cloud than the slider's: the map holds the tops of the slider's
           // cloud, and with less a deck goes over to heaps, whose towers stand higher than its sheet did: the stride
           // could cut a tower's head.)
+#ifdef D1
+          if (cloudAt(p.xz) != uCloud) top = vec4(CT);
+#else
           if (cloudAt(p.xz) < uCloud) top = vec4(CT);
+#endif
           vec4 room = min((heightAt(p) - top) / max(-dy, 1e-4), vec4(0.25, 0.5, 1.0, 2.0) / sqrt(max(1.0 - dy * dy, 1e-6)));
           next = max(next, max(max(room.x, room.y), max(room.z, room.w)) - jitter * COARSE * dsAir);
         }
@@ -12497,11 +12516,14 @@ const SkySound = (() => {
       return (m.includes('.') ? m : m + '.0') + (e ? 'e' + e : '');
     };
     const VS = '#version 300 es\nlayout(location = 0) in vec2 p;\nvoid main() { gl_Position = vec4(p, 0.0, 1.0); }';
+    // (Probe of issue 208, D1: ?d1=G,F,M0 makes the weather at large two-sided; never on main.)
+    const D1_Q = new URLSearchParams(location.search).get('d1');
+    const D1_DEFS = () => D1_Q ? (([g, f, m]) => ({ D1: '1', D1_G: glslFloat(+g), D1_F: glslFloat(+f), D1_M0: glslFloat(+m) }))(D1_Q.split(',')) : {};
     const fragment = (id, defs, mid) => {
       // (A last newline: the last line, an #endif, is a directive.)
       let fsrc = document.getElementById(id).textContent.trim() + '\n';
       if (id === 'fs') fsrc = midLines(fsrc, mid);
-      if (id === 'fs') defs = Object.entries({ ...Q.fs, ORBIT_KM: `vec2(${ORBIT_KM.map(k => k.toFixed(1))})`, DECK_LIGHT: `vec2(${DECK_LIGHT.map(glslFloat)})`, SKY_UNIT: glslFloat(SKY_UNIT), ...(Q.pass > 1 ? { Q_PASS: Q.pass.toFixed(1) } : {}), ...(Q.ciPass > Q.pass ? { Q_CI_PASS: Q.ciPass.toFixed(1) } : {}), ...(Q.ciPass > 1 ? { Q_CI_JITTER: 1 } : {}), ...(Q.frame < 1 ? { Q_FRAME: Q.frame.toFixed(2) } : {}), ...(Q.airLut && fine ? { Q_AIR_LUT: 1, Q_LUT_AZ: Q.airLut[0], Q_LUT_EL: Q.airLut[1], Q_LUT_S: Q.airLut[2], Q_LUT_MRT: LUT_MRT } : {}), ...(mid && rollSize !== ROLLS ? { Q_ROLL_KM: (rollSize * ROLL_TEXEL).toFixed(1) } : {}) }).map(([k, v]) => `#define ${k} ${v}\n`).join('') + (defs || '');
+      if (id === 'fs') defs = Object.entries({ ...Q.fs, ...D1_DEFS(), ORBIT_KM: `vec2(${ORBIT_KM.map(k => k.toFixed(1))})`, DECK_LIGHT: `vec2(${DECK_LIGHT.map(glslFloat)})`, SKY_UNIT: glslFloat(SKY_UNIT), ...(Q.pass > 1 ? { Q_PASS: Q.pass.toFixed(1) } : {}), ...(Q.ciPass > Q.pass ? { Q_CI_PASS: Q.ciPass.toFixed(1) } : {}), ...(Q.ciPass > 1 ? { Q_CI_JITTER: 1 } : {}), ...(Q.frame < 1 ? { Q_FRAME: Q.frame.toFixed(2) } : {}), ...(Q.airLut && fine ? { Q_AIR_LUT: 1, Q_LUT_AZ: Q.airLut[0], Q_LUT_EL: Q.airLut[1], Q_LUT_S: Q.airLut[2], Q_LUT_MRT: LUT_MRT } : {}), ...(mid && rollSize !== ROLLS ? { Q_ROLL_KM: (rollSize * ROLL_TEXEL).toFixed(1) } : {}) }).map(([k, v]) => `#define ${k} ${v}\n`).join('') + (defs || '');
       if (defs) fsrc = fsrc.replace('#version 300 es', '#version 300 es\n' + defs);
       return fsrc;
     };
@@ -13080,6 +13102,11 @@ const SkySound = (() => {
         gl.uniform1f(gl.getUniformLocation(draw, 'uSize'), FAR_MAP);
         gl.viewport(0, 0, FAR_MAP, FAR_MAP);
         gl.drawArrays(gl.TRIANGLES, 0, 3);
+        if (new URLSearchParams(location.search).has('fardump')) {
+          const px = new Float32Array(4 * FAR_MAP * FAR_MAP);
+          gl.readPixels(0, 0, FAR_MAP, FAR_MAP, gl.RGBA, gl.FLOAT, px);
+          window.__farA = Array.from({ length: FAR_MAP * FAR_MAP }, (_, i) => px[4 * i + 3]);
+        }
         gl.bindFramebuffer(gl.FRAMEBUFFER, null);
         gl.deleteFramebuffer(target);
         gl.deleteProgram(draw);
