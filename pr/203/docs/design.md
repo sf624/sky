@@ -3086,14 +3086,27 @@ nothing more.
   | 1 | 60 | 1.9 km | 18 degrees | 20 x 10 |
   | 2 | 240 | 0.46 km | 4.5 degrees | 80 x 40 |
 
-  RGB: the colour; A: the share of land. Water is the map's flat open sea,
-  its near-black lakes and coastal water, and dark blue or blue-grey
-  water; turbid and green coastal water (the Amazon's mouth, the Rio de la
-  Plata) is counted as land, as the map paints it. Level 2's mask is blurred
-  by 0.7 texels; level 1 is the 4 x 4 mean of level 2 (its alpha the share
+  RGB: the colour; A: the share of land. The share comes from
+  Copernicus's Land Cover map at 100 m (2017; its permanent inland water and
+  open sea are water), taken by area over each source pixel (4.2 x 4.2 of
+  its cells): turbid and green water (the Amazon and its mouth, the Rio de
+  la Plata, the Bohai Sea) is water. Where that map has no land, Natural
+  Earth's land and lakes at 1:10 million decide: on the remote islands it
+  leaves out (Tahiti, Samoa, Guam, Kerguelen, South Georgia; the two maps
+  meet in the open sea, 4.6 km off Natural Earth's coast, where both are
+  sea), where it has no data, and beyond its latitudes (north of 78.25 N,
+  south of 60 S; over the last 0.25 degree inside those lines the two are
+  mixed, so that Spitsbergen and Greenland show no seam); there its land is
+  water where the image shows its own flat open sea, as its coast is a few
+  pixels off the image's, more in north Greenland and round the Antarctic
+  Peninsula. Ice in the image
+  (every channel at least 170: the ice shelves) is land. Level 2's alpha is
+  that share (the tiles now in `land/` were built before it, from the
+  image's colour alone, blurred by 0.7 texels); level 1 is the 4 x 4 mean of level 2 (its alpha the share
   of land of the texel), level 0 the 5 x 5 mean of level 1. Under the water,
-  and on the land within 2 source pixels of it, the colour is that of the
-  land further in, so that the filter mixes land with land along a coast.
+  and on the land within 2 source pixels of it or of the colour of water,
+  the colour is that of the land further in, so that the filter mixes land
+  with land along a coast and no sea-coloured fringe is drawn as land.
   A tile without land is not written; `land/tiles.json` lists the tiles of
   each level that are, and may limit a level to rectangles of tiles
   (`within`: outside them a level is not known, and the coarser one shows).

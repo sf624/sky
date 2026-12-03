@@ -1,6 +1,6 @@
 # Third-party notices
 
-The page includes the following code and data by others (BSD-3-Clause, CC0-1.0, MIT, the Unlicense, a CIE data set that asks for a citation, and NASA's Blue Marble, which asks for a credit). Their license texts, and the attributions and citations they ask for, are reproduced below. The rest of the project is under the MIT license in [LICENSE](LICENSE).
+The page includes the following code and data by others (BSD-3-Clause, CC0-1.0, MIT, the Unlicense, a CIE data set that asks for a citation, NASA's Blue Marble, which asks for a credit, Copernicus Global Land Service's Land Cover map, under CC BY 4.0, and Natural Earth, in the public domain). Their license texts, and the attributions and citations they ask for, are reproduced below. The rest of the project is under the MIT license in [LICENSE](LICENSE).
 
 ## Code
 
@@ -21,6 +21,8 @@ The page includes the following code and data by others (BSD-3-Clause, CC0-1.0, 
 | The moon's periodic terms of the ELP-2000/82 lunar theory (Chapront-Touzé and Chapront, Astronomy and Astrophysics 124, 1983), as abridged in Jean Meeus, *Astronomical Algorithms* (2nd ed., Willmann-Bell, 1998), chapter 47, tables 47.A and 47.B and the additive terms | 2nd edition, 1998 | numerical constants of a published theory; citation given | the tables `MOON_LR` (the first 32 of the 60 rows of 47.A) and `MOON_B` (the first 29 of the 60 rows of 47.B), with the mean arguments and the additive terms, in `moonPlace` in `index.html`; typed in from the book, and checked against JPL Horizons (`tools/test/moon.test.mjs`) |
 | [Wikidata](https://www.wikidata.org/) | retrieved 2026-11-15 | CC0-1.0 | the star catalogue embedded in `index.html` (the block with the id `stars`), built by `tools/make-stars.py` |
 | [Blue Marble: Next Generation](https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/base-map/), by Reto Stöckli, NASA Earth Observatory: the base map of August 2004 at full resolution, eight tiles of 21600 x 21600 (`world.200408.3x21600x21600.A1.jpg` to `D2`) | 2004, retrieved 2026-12-02 | NASA media, not subject to copyright in the United States; credit asked | `land/` beside `index.html` (read only with `?land=1`): tiles of three levels (0.46, 1.9 and 9.3 km a texel), the colour re-encoded as WebP at quality 90 (41.9, 39.6 and 39.5 dB against the source over the land 2 pixels or more from the water), and a land mask derived from the image, built by `tools/make-land-tiles.py` |
+| [Copernicus Global Land Service: Land Cover 100m: collection 3: epoch 2017: Globe](https://zenodo.org/records/3518036) (doi:10.5281/zenodo.3518036), by Buchhorn, Smets, Bertels, De Roo, Lesiv, Tsendbazar, Herold and Fritz: the discrete classification (`PROBAV_LC100_global_v3.0.1_2017-conso_Discrete-Classification-map_EPSG-4326.tif`) | V3.0.1, retrieved 2026-12-03 | CC BY 4.0 | the land mask (the tiles' alpha) that `tools/make-land-tiles.py` builds: its water (permanent inland water and open sea) and land (the tiles now in `land/` were built before it: they still count turbid water as land) |
+| [Natural Earth](https://www.naturalearthdata.com/downloads/10m-physical-vectors/), 1:10m physical vectors: Land (`ne_10m_land.zip`) and Lakes (`ne_10m_lakes.zip`) | land 5.1.1, lakes 5.0.0, retrieved 2026-12-02 | public domain | the land mask where the Land Cover map has no land: the remote islands it leaves out, north of 78.25 N and south of 60 S |
 
 ## License texts
 
@@ -222,11 +224,70 @@ Observatory
 ```
 
 Credit: NASA Earth Observatory (Reto Stöckli). Processing
-(`tools/make-land-tiles.py`): the land mask is derived from the image (its
-open sea is one flat colour; lakes and coastal water are near black, dark
-blue or blue-grey; turbid coastal water counts as land), blurred by a
-Gaussian of 0.7 pixels; under the water, and on the land within 2 pixels of
-it, the colour is that of the land further in; the image is cut into tiles
-of three levels (the source's, and its means over 4 x 4 and 20 x 20
-pixels), each re-encoded as WebP (lossy colour at quality 90, lossless
-alpha).
+(`tools/make-land-tiles.py`): the land mask is the share of land of each
+pixel from Copernicus's Land Cover map and Natural Earth (below), and ice
+in the image (the ice shelves); under the water, and on the land within 2
+pixels of it or of the colour of water, the colour is that of the land
+further in; the image is cut into tiles of three levels (the source's, and
+its means over 4 x 4 and 20 x 20 pixels), each re-encoded as WebP (lossy
+colour at quality 90, lossless alpha). The tiles now in `land/` were built
+before that, with a mask derived from the image alone (its open sea is one
+flat colour; lakes and coastal water are near black, dark blue or
+blue-grey), blurred by a Gaussian of 0.7 pixels.
+
+### Copernicus Global Land Service: Land Cover 100 m
+
+The record (https://zenodo.org/records/3518036, read 2026-12-03) gives its
+licence as "Creative Commons Attribution 4.0 International"
+(https://creativecommons.org/licenses/by/4.0/). The product's user manual
+(Copernicus Global Land Operations, CGLOPS1_PUM_LC100m-V3, issue I3.4,
+31 March 2021, doi:10.5281/zenodo.3606295, section 3.5) asks:
+
+```text
+Where the user has adapted or modified the products, the statement should
+be: Contains modified Copernicus Service information [Year]
+```
+
+Contains modified Copernicus Service information 2017.
+
+The product was generated by the Global component of the Land Service of
+Copernicus, the Earth Observation programme of the European Commission. The
+research leading to the current version of the product has received funding
+from various European Commission Research and Technical Development
+programs. The product is based on PROBA-V data provided by Belgian Science
+Policy Office (BELSPO) and distributed by VITO.
+
+Buchhorn, M.; Smets, B.; Bertels, L.; De Roo, B.; Lesiv, M.;
+Tsendbazar, N.-E.; Herold, M.; Fritz, S. (2020). Copernicus Global Land
+Service: Land Cover 100m: collection 3: epoch 2017: Globe (Version V3.0.1)
+[Data set]. Zenodo. doi:10.5281/zenodo.3518036.
+
+Processing (`tools/make-land-tiles.py`): of the discrete classification
+(1/1008 degree, 80 N to 60 S), the classes permanent water bodies (80) and
+open sea (200) are water, no data (0) is left to Natural Earth, every other
+class is land; the share of land of each pixel of Blue Marble's grid (4.2 x
+4.2 cells) is taken by area. Only that share, as the tiles' alpha, is
+published; the classes themselves are not.
+
+### Natural Earth
+
+From the terms of use of Natural Earth
+(https://www.naturalearthdata.com/about/terms-of-use/, read 2026-12-02):
+
+```text
+All versions of Natural Earth raster + vector map data found on this website
+are in the public domain. You may use the maps in any manner, including
+modifying the content and design, electronic dissemination, and offset
+printing. The primary authors, Tom Patterson and Nathaniel Vaughn Kelso, and
+all other contributors renounce all financial claim to the maps and invites
+you to use them for personal, educational, and commercial purposes.
+```
+
+Made with Natural Earth. Free vector and raster map data @
+naturalearthdata.com. Processing (`tools/make-land-tiles.py`): the polygons
+of land, less those of lakes, drawn at 720 cells a degree and counted over
+3 x 3 cells a pixel of Blue Marble's grid; used, as a share of land of
+each pixel, where the Land Cover map has no land (see above): on the
+islands it leaves out, where it has no data, and north of 78.25 N and south
+of 60 S (mixed with it over the last 0.25 degree inside those lines), less
+what Blue Marble shows as its own flat open sea.
