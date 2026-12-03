@@ -5774,6 +5774,15 @@ vec2 footprintTilt(vec2 x, float width) {
   return sum / sqrt((1.0 - f) * (1.0 - f) + f * f);
 }
 
+// The water's body: the sea's (SEA), or with ?land=1 the map's colour of the
+// water where it has one (landAt), set before addSea.
+#ifdef LAND
+vec4 seaBody[3];
+#define SEA_BODY(k) seaBody[k]
+#else
+#define SEA_BODY(k) SEA[k]
+#endif
+
 // The sea at pg, at distance t along d, behind air of depth od and under
 // clouds of depth tau towards the light: the glitter of the sun on the
 // waves, the mirrored sky, and the blue light from below.
@@ -6026,7 +6035,7 @@ void addSea(vec3 pg, vec3 d, float t, vec3 od, float betaM, float extM, float vi
       lit[k] = uLightI * exp(-(uBR[k] * ol.x + extM * uMA[k] * ol.y + uBO[k] * ol.z));
       vec4 g = T[k] * lit[k] * direct * glint;
       G[k] += g;
-      L[k] += g + T[k] * lit[k] * soft * c / PI * (SEA[k] + foam.x + foam.y * PLUME[k]);
+      L[k] += g + T[k] * lit[k] * soft * c / PI * (SEA_BODY(k) + foam.x + foam.y * PLUME[k]);
     }
   }
   // The sky, mirrored by the tilted footprint. Rough water mirrors less at
@@ -6176,9 +6185,318 @@ void addSea(vec3 pg, vec3 d, float t, vec3 od, float betaM, float extM, float vi
   // Under a cloud less light comes down to the water, of any kind.
   for (int k = 0; k < 3; k++) {
     vec4 sky = uSunI * msS[k] + uMoonI * msM[k];
-    L[k] += T[k] * (Fm * mix(mir[k], S[k], seen) + down.y * 1.6 * (SEA[k] + foam.x + foam.y * PLUME[k]) * sky);
+    L[k] += T[k] * (Fm * mix(mir[k], S[k], seen) + down.y * 1.6 * (SEA_BODY(k) + foam.x + foam.y * PLUME[k]) * sky);
   }
 }
+
+#ifdef LAND
+// ---------- Land (a probe, ?land=1) ----------
+// The ground's colour and the land mask from NASA's Blue Marble: Next
+// Generation (see THIRD_PARTY_NOTICES.md and tools/make-land-tiles.py), in
+// tiles of three levels (land/ beside the page): level 0 the whole Earth at
+// 12 texels a degree (9.3 km), tiles of 90 degrees; level 1 at 60 a degree
+// (1.9 km), tiles of 18; level 2 at 240 a degree (0.46 km), tiles of 4.5.
+// Each tile is LAND_C texels of its own and a border of LAND_B of its
+// neighbours'. They are layers of one array on unit 31 (the scene reads 15
+// textures, and Direct3D 11 gives a program 16): layers 0 to 7 hold level
+// 0, 8 to 23 a window of 4 x 4 tiles of level 1 round the eye, 24 to 39 one
+// of level 2; a tile (ix, iy) of a window is in its slot (ix mod 4, iy mod
+// 4). RGB: the colour, as sRGB (decoded by the texture's format): the mean
+// of the land's and the water's in the texel (see LAND_SEA); A: how much of
+// the texel is land.
+uniform highp sampler2DArray uLand;
+// The page's axes at the eye (x west, y up, z south) on the Earth's (x to
+// 0 N 0 E, z to the north pole): where a point of the sphere lies.
+uniform mat3 uLandFrame;
+uniform float uLandOn;               // 1 once the array is made
+// The three reflectance spectra whose sum, weighed by a linear sRGB colour,
+// has that colour in the sun (from the JS: landBasis).
+uniform vec4 uLandRGB[9];
+// What each layer holds: the tile's ix and iy, how far it has faded in (0
+// to 1), and its kind (1: an image; 0: a tile with neither land nor water
+// of its own colour, not loaded: the open sea; -1: nothing yet).
+uniform vec4 uLandSlot[40];
+// The eye in level 1's and level 2's tiles (x east from 180 W, y south from
+// the north pole): each level fades out from 1 to 1.5 tiles away from it,
+// inside the window it has round the eye.
+uniform vec4 uLandEye;
+const float LAND_C = 1080.0, LAND_B = 16.0, LAND_EDGE = 16.0, LAND_REACH = 8.0;
+const vec3 LAND_DEG = vec3(90.0, 18.0, 4.5);   // degrees a tile
+const vec3 LAND_COLS = vec3(4.0, 20.0, 80.0);
+// The map's colours are a picture's, not reflectances: its darks are too
+// dark and its lights too light (a forest 0.018 of luminance, the Sahara
+// 0.42, where they reflect some 0.045 and 0.3). The luminance is mapped as
+// LAND_ALBEDO.x times its LAND_ALBEDO.y power, which takes those two there,
+// the hue kept (a guess for the probe).
+const vec2 LAND_ALBEDO = vec2(0.5, 0.6);
+// Under water the tiles hold the water's colour: the image's own open sea,
+// a flat colour painted where the image has no measure, as LAND_SEA (its
+// sRGB 2, 5, 20, in linear light), and measured water of a colour of its
+// own (rivers, lakes, turbid coasts, reefs) as that colour, mixed into
+// LAND_SEA where it hands over to the open sea (tools/make-land-tiles.py).
+// The water's body is the map's colour from LAND_OWN.x levels of sRGB away
+// from LAND_SEA (the tiles' lossy coding moves the flat colour by up to 3
+// near a coast) to all of it from LAND_OWN.y, and the sea's own (SEA) under
+// that; and only where a read near is mostly water: its share of water from
+// LAND_PURE.x (none of the map's colour) to LAND_PURE.y (all of it).
+const vec3 LAND_SEA = vec3(0.00060705, 0.00151763, 0.0069954);
+const vec2 LAND_OWN = vec2(4.0, 12.0);
+const vec2 LAND_PURE = vec2(0.6, 0.9);
+
+// A reflectance (linear sRGB) as a spectrum (A, uLandRGB).
+void landSpectrum(vec3 c, out vec4 A[3]) {
+  for (int k = 0; k < 3; k++) A[k] = max(c.r * uLandRGB[k] + c.g * uLandRGB[3 + k] + c.b * uLandRGB[6 + k], 0.0);
+}
+
+// A colour of the land on the map (linear sRGB) as a reflectance (A): its
+// luminance mapped as LAND_ALBEDO says, the hue kept.
+void landRefl(vec3 c, out vec4 A[3]) {
+  float y = dot(c, vec3(0.2126, 0.7152, 0.0722));
+  landSpectrum(c * LAND_ALBEDO.x * pow(max(y, 1e-4), LAND_ALBEDO.y - 1.0), A);
+}
+
+// A colour of the water on the map (linear sRGB) as a reflectance: the
+// makers' stretch undone (Stockli et al., 2005, table 1: MODIS's
+// reflectance r to the level 709.33 r^3 - 1501.33 r^2 + 1047 r, the cubic
+// through 0, 25 % at 179, 75 % at 240 that gives the open sea's 0.2, 0.55
+// and 2 % its 2, 5, 20), per channel by Newton's method from below. The
+// land's mapping (LAND_ALBEDO, a guess fitted to a forest and a desert)
+// lifts dark colours some fivefold: the open sea's own flat colour came out
+// 0.4, 1 and 4.5 %, and water a level or two off it drew a pale rim along
+// every coast. (Water is under 241, where the cubic turns back.)
+const vec3 LAND_CUBIC = vec3(709.3333, -1501.3333, 1047.0) / 255.0;
+vec3 waterRefl(vec3 c) {
+  vec3 v = min(mix(c * 12.92, 1.055 * pow(c, vec3(1.0 / 2.4)) - 0.055, step(0.0031308, c)), 240.0 / 255.0);
+  vec3 t = v / LAND_CUBIC.z;
+  for (int i = 0; i < 3; i++) {
+    vec3 f = ((LAND_CUBIC.x * t + LAND_CUBIC.y) * t + LAND_CUBIC.z) * t - v;
+    vec3 df = (3.0 * LAND_CUBIC.x * t + 2.0 * LAND_CUBIC.y) * t + LAND_CUBIC.z;
+    t -= f / df;
+  }
+  return t;
+}
+
+// One level at p (degrees east of 180 W, south of the north pole), the
+// pixel's footprint ga (along) and gc (across) in degrees: its weight a
+// (0 where its tile is not there, fading in, too coarse or too fine for the
+// footprint, or too far from the eye), its texel (the land's colour and the
+// share of land), the water's colour there (wat), and the footprint along
+// in its texels (tx); img: 1 where it read an image, 0 where its tile has
+// neither land nor water of its own colour; pw: how purely water the read
+// that gave wat is (1 - its share of land).
+// The layer of tile i of level k (wrapped in x), and how far that tile is
+// there: its fade in time where its layer holds it (an image, or the open
+// sea), 0 where it does not (not fetched yet, failed, outside the tiles
+// published, or another tile in its slot); 1 past a pole, where no tile is.
+float landHas(int k, vec2 i, out int layer) {
+  // (Wrapped by hand: see "No mod() for a lattice that wraps" in docs/development.md.)
+  float cols = LAND_COLS[k];
+  i.x -= cols * floor((i.x + 0.5) / cols);
+  vec2 q = i - 4.0 * floor((i + 0.5) / 4.0);
+  layer = k == 0 ? int(i.x + 4.0 * i.y) : 8 + 16 * (k - 1) + int(q.x + 4.0 * q.y);
+  if (i.y < 0.0 || i.y > cols * 0.5 - 1.0) return 1.0;
+  vec4 e = uLandSlot[layer];
+  return e.w < 0.0 || any(notEqual(e.xy, i)) ? 0.0 : e.z;
+}
+
+vec4 landLevel(int k, vec2 p, vec2 ga, vec2 gc, out float a, out float tx, out float img, out vec3 wat, out float pw) {
+  float deg = LAND_DEG[k], cols = LAND_COLS[k];
+  // (f from the row as held at the poles: at a pole t.y is the rows' end,
+  // the last row's far edge, not the next row's near one.)
+  vec2 t = p / deg, i = floor(t);
+  i.y = clamp(i.y, 0.0, cols * 0.5 - 1.0);
+  vec2 f = t - i;
+  i.x -= cols * floor((i.x + 0.5) / cols);
+  int layer;
+  a = landHas(k, i, layer);
+  vec4 e = uLandSlot[layer];
+  img = 0.0;
+  wat = LAND_SEA;
+  pw = 1.0;
+  tx = length(ga) / deg * LAND_C;
+  if (a <= 0.0) return vec4(0.0);
+  float minor = length(gc) / deg * LAND_C;
+  // Towards a neighbour that is not there (or still fading in), the level
+  // fades out over its last LAND_EDGE texels, to that neighbour's own
+  // weight at the edge: both sides of an edge weigh the level by the
+  // product of the tiles that meet there, so that it hands over to the
+  // coarser level without a line (along the edge of the tiles published,
+  // beside a tile that failed, while one loads). A corner's tile counts by
+  // the nearer of its two edges' distances.
+  vec2 lo = smoothstep(0.0, LAND_EDGE, f * LAND_C), hi = smoothstep(0.0, LAND_EDGE, (1.0 - f) * LAND_C);
+  if (min(min(lo.x, lo.y), min(hi.x, hi.y)) < 1.0) {
+    for (int n = 0; n < LONG_N(9); n++) {
+      vec2 o = vec2(n % 3 - 1, n / 3 - 1);
+      float sx = o.x < 0.0 ? lo.x : o.x > 0.0 ? hi.x : 0.0, sy = o.y < 0.0 ? lo.y : o.y > 0.0 ? hi.y : 0.0;
+      float w = o.x == 0.0 ? sy : o.y == 0.0 ? sx : max(sx, sy);
+      int l;
+      if (n != 4 && w < 1.0) a *= mix(landHas(k, i + o, l), 1.0, w);
+    }
+  }
+  if (k > 0) {
+    // Hands over to the coarser level from a footprint of 2 to 4 texels
+    // (16 to 32 along): a level reads its mips 0 to 2, whose reach the
+    // border holds (along, 16 texels and the filter's own at the end of
+    // the hand-over, where the level weighs nearly nothing).
+    a *= 1.0 - smoothstep(1.0, 2.0, log2(max(max(tx * 0.125, minor), 1e-6)));
+    vec2 eye = k == 1 ? uLandEye.xy : uLandEye.zw, dt = abs(t - eye);
+    dt.x = min(dt.x, cols - dt.x);
+    a *= 1.0 - smoothstep(1.0, 1.5, max(dt.x, dt.y));
+  }
+  if (a <= 0.0 || e.w < 0.5) return vec4(0.0);
+  img = 1.0;
+  float s = 1.0 / (LAND_C + 2.0 * LAND_B), per = LAND_C * s / deg;
+  vec2 uv = (LAND_B + f * LAND_C) * s;
+  vec4 m = textureGrad(uLand, vec3(uv, float(layer)), ga * per, gc * per);
+  // Where the footprint is smaller than a texel, the mask is read through a
+  // cubic B-spline (four bilinear reads, after Sigg and Hadwiger, 2005):
+  // read bilinearly, the line where it crosses a half bends at every
+  // texel's edge, and from 11 km a coast was a chain of straight pieces.
+  if (tx < UNSEEN(1.0)) {
+    vec2 c = LAND_B + f * LAND_C - 0.5, j = floor(c), g = c - j;
+    vec2 w0 = (1.0 - g) * (1.0 - g) * (1.0 - g) / 6.0, w3 = g * g * g / 6.0;
+    vec2 w1 = (4.0 - 6.0 * g * g + 3.0 * g * g * g) / 6.0;
+    vec2 g0 = w0 + w1, x0 = (j - 0.5 + w1 / g0) * s, x1 = (j + 1.5 + w3 / (1.0 - g0)) * s;
+    float l = float(layer);
+    float b = g0.y * (g0.x * textureLod(uLand, vec3(x0.x, x0.y, l), 0.0).a + (1.0 - g0.x) * textureLod(uLand, vec3(x1.x, x0.y, l), 0.0).a)
+            + (1.0 - g0.y) * (g0.x * textureLod(uLand, vec3(x0.x, x1.y, l), 0.0).a + (1.0 - g0.x) * textureLod(uLand, vec3(x1.x, x1.y, l), 0.0).a);
+    m.a = mix(b, m.a, smoothstep(0.25, 1.0, tx));
+  }
+  wat = m.rgb;
+  pw = 1.0 - m.a;
+  // A coast. A texel's colour is the mean of its land's and its water's
+  // (by the share of land, A). Read as it is, the water along a coast took
+  // the land's colour over a texel or more (a pale rim on the sea: the
+  // land's colour as the water's body, under the sky's mirror) and the land
+  // the water's. So four reads round the pixel, a texel or more off along
+  // the footprint's axes, and the read at the pixel give the land's colour
+  // from those that are most land (each weighed by its share to the 8th
+  // power) and the water's from those that are most water; taken in as the
+  // read nears a coast. (Least squares on the reads as means of two colours
+  // smeared a pale halo a texel wide over the sea: the tiles' lossy coding
+  // gives a coast's texels the other side's tint.)
+  // The four reads stay inside the tile's border (LAND_B): their footprint
+  // along is cut to LAND_REACH texels, and their offsets with it, so that
+  // with the filter's own reach (the footprint across is at most 4 texels
+  // where the level weighs: mip 2) they reach some 14 texels past the
+  // pixel. (Uncut, they reached 20 texels at a footprint of 16 along, and
+  // 36 in the hand-over to the coarser level: past the border the edge's
+  // texels repeat, and the two sides of a tile's edge read different
+  // colours there.)
+  float near = smoothstep(0.0005, 0.02, m.a) * (1.0 - smoothstep(0.98, 0.9995, m.a));
+  if (near > UNSEEN(0.0)) {
+    vec2 ra = ga * per * min(1.0, LAND_REACH / max(tx, 1e-6)), rc = gc * per;
+    vec2 ea = ra * max(1.0, s / max(length(ra), 1e-9)), ec = rc * max(1.0, s / max(length(rc), 1e-9));
+    vec2 o1 = 0.5 * (ea + ec), o2 = 0.5 * (ea - ec);
+    float l = float(layer), ka = pow(m.a, 8.0) + 1e-6, kw = pow(1.0 - m.a, 8.0) + 1e-6, pr = pw;
+    vec3 cl = ka * m.rgb, cw = kw * wat;
+    for (int i = 0; i < LONG_N(4); i++) {
+      vec2 o = (i < 2 ? o1 : o2) * ((i & 1) == 0 ? 1.0 : -1.0);
+      vec4 r = textureGrad(uLand, vec3(uv + o, l), ra, rc);
+      float a8 = pow(r.a, 8.0), w8 = pow(1.0 - r.a, 8.0);
+      cl += a8 * r.rgb; ka += a8;
+      cw += w8 * r.rgb; kw += w8;
+      pr = max(pr, 1.0 - r.a);
+    }
+    m.rgb = mix(m.rgb, cl / ka, near);
+    wat = mix(wat, cw / kw, near);
+    // (Taken in with the rest: as max(pw, ...) alone it stepped where near begins.)
+    pw = mix(pw, pr, near);
+  }
+  return m;
+}
+
+// The share of land at pg on the sphere, seen along d from t away, its
+// reflectance (A), and the water's body there (W: SEA, or the map's colour
+// of the water, see LAND_SEA).
+float landAt(vec3 pg, vec3 d, float t, out vec4 A[3], out vec4 W[3]) {
+  A[0] = vec4(0.0); A[1] = vec4(0.0); A[2] = vec4(0.0);
+  W = SEA;
+  vec3 n = normalize(pg);
+  vec3 g = uLandFrame * n;
+  // (The latitude from the distance to the axis: asin(g.z) near a pole
+  // took g.z's steps of 6e-8 for steps of 2 km round it, rings, and where
+  // it came to the pole itself, the tile's other edge: wedges of 72 S's
+  // coast round the south pole. At the pole itself every longitude is
+  // the same: atan(0, 0) is not defined.)
+  float rxy = length(g.xy), lat = atan(g.z, rxy), lon = rxy > 0.0 ? atan(g.y, g.x) : 0.0;
+  float cl = max(cos(lat), 1e-3);
+  vec2 p = vec2(lon / PI * 180.0 + 180.0, 90.0 - lat / PI * 180.0);
+  // The pixel's footprint on the ground (as on the sea, addSea), turned
+  // into degrees east and south at that place.
+  float cv = max(dot(n, -d), 0.0);
+  float across = 2.0 * uTan / uRes.y * Q_FRAME * t, along = across / max(cv, 0.02);
+  vec3 dh = d - n * dot(d, n);
+  vec3 ua = dot(dh, dh) > 1e-8 ? normalize(dh) : normalize(cross(n, vec3(0.0, 0.0, 1.0)));
+  vec3 ea = uLandFrame * (along * ua), ec = uLandFrame * (across * cross(n, ua));
+  vec3 east = normalize(vec3(-g.y, g.x, 0.0) + vec3(1e-6, 0.0, 0.0)), north = cross(g, east);
+  vec2 per = vec2(1.0 / cl, -1.0) * (180.0 / (PI * RG));
+  vec2 ga = per * vec2(dot(ea, east), dot(ea, north)), gc = per * vec2(dot(ec, east), dot(ec, north));
+  // The levels from the finest, each over what is left of the coarser
+  // (rest): a tile not there yet leaves its place to the level under it,
+  // and level 0 to the sea. The water's colour (wat) likewise, a tile
+  // without an image and what is left being the open sea.
+  float rest = 1.0, alpha = 0.0, cw = 0.0, tw = 0.0, tx = 0.0, pure = 0.0;
+  vec3 col = vec3(0.0), wat = vec3(0.0);
+  for (int k = 2; k >= 0; k--) {
+    float a, x, img;
+    vec3 wk;
+    float pk;
+    vec4 m = landLevel(k, p, ga, gc, a, x, img, wk, pk);
+    pure += rest * a * pk;
+    if (a <= 0.0) continue;
+    float w = rest * a;
+    alpha += w * m.a;
+    col += w * img * m.rgb;
+    cw += w * img;
+    wat += w * wk;
+    tx += w * x; tw += w;
+    rest *= 1.0 - a;
+    if (rest <= 0.0) break;
+  }
+  wat += rest * LAND_SEA;
+  pure += rest;
+  // How far the water's colour is from the open sea's, in levels of sRGB:
+  // the body is the map's by that, the sea's own over the open sea. Where
+  // no read near is mostly water (a channel narrower than two texels, the
+  // band along a coast), the water's colour holds the land's and the coding's
+  // tint of it: a pale or green rim; there the body is the sea's (LAND_PURE).
+  vec3 sl = mix(12.92 * wat, 1.055 * pow(wat, vec3(1.0 / 2.4)) - 0.055, step(0.0031308, wat)) * 255.0;
+  vec3 ds = abs(sl - vec3(2.0, 5.0, 20.0));
+  float own = smoothstep(LAND_OWN.x, LAND_OWN.y, max(max(ds.r, ds.g), ds.b)) * smoothstep(LAND_PURE.x, LAND_PURE.y, pure);
+  if (own > UNSEEN(0.0)) {
+    vec4 B[3];
+    landSpectrum(waterRefl(wat), B);
+    for (int k = 0; k < 3; k++) W[k] = mix(SEA[k], B[k], own);
+  }
+  if (alpha <= 0.0 || cw <= 0.0) return 0.0;
+  // A coast as sharp as the footprint where the texels are larger than it,
+  // the mask's own mean where it is as large as they are.
+  float w = clamp(tx / tw, 0.002, 0.5);
+  float share = smoothstep(0.5 - w, 0.5 + w, alpha / (1.0 - rest));
+  share *= 1.0 - rest;
+  if (share <= 0.0) return 0.0;
+  landRefl(col / cw, A);
+  return share;
+}
+
+// The ground's light at pg: a matt surface lit by the light through the air
+// and the clouds (down.x, as the sea's body) and by the sky (down.y, as the
+// sea's body), by its share; no waves, glitter, foam or mirror.
+void addLand(vec3 pg, vec3 d, vec3 od, float extM, float vis, vec2 down, float share, vec4 A[3], inout vec4 L[3]) {
+  vec3 n = normalize(pg), ps = pg + n * 0.001;
+  float c = dot(n, uLight);
+  vec4 msS[3], msM[3];
+  multiScatter(0.0, dot(n, uSun), msS);
+  multiScatter(0.0, dot(n, uMoon), msM);
+  vec3 ol = uLightI > 0.0 && c > 0.0 ? depthToTop(ps, uLight) : vec3(0.0);
+  for (int k = 0; k < 3; k++) {
+    vec4 T = share * vis * exp(-(uBR[k] * od.x + extM * uMA[k] * od.y + uBO[k] * od.z));
+    vec4 lit = uLightI > 0.0 && c > 0.0 ? uLightI * exp(-(uBR[k] * ol.x + extM * uMA[k] * ol.y + uBO[k] * ol.z)) * (down.x * c / PI) : vec4(0.0);
+    L[k] += T * A[k] * (lit + down.y * 1.6 * (uSunI * msS[k] + uMoonI * msM[k]));
+  }
+}
+#endif
 
 // ---------- High, thin cloud ----------
 // A sheet of cirrus along the ray (as far as tmax): what it lets through
@@ -8685,7 +9003,29 @@ void main() {
     // air below them (under); both through the sheets above, the middle
     // clouds and the thin cloud, as slabs where the ray meets the sea.
     vec2 down = vec2(uLightI > 0.0 ? exp(-low) + seaThrough(pg, seaJit) : 1.0, underAt(pg.xz)) / (1.0 + 0.1 * over);
+#ifdef LAND
+    // Land where the map has it: the sea's light by what is not land.
+    // (Water of the map's own colour: its body, seaBody, for addSea.)
+    vec4 A[3];
+    seaBody = SEA;
+    float land = uLandOn > 0.0 ? landAt(pg, d, tmax, A, seaBody) : 0.0;
+    // The sea's light is made apart (Ls, Gs) and added by its share. (Made
+    // in L and mixed back with a copy of L from before, it was not: on
+    // ANGLE over Mesa's Direct3D 12 the copy read as L after addSea, so a
+    // coast had all of the sea's light and the land's over it: a pale line.)
+    if (land < 1.0) {
+      vec4 Ls[3], Gs[3];
+      for (int k = 0; k < 3; k++) { Ls[k] = vec4(0.0); Gs[k] = vec4(0.0); }
+      addSea(pg, d, tmax, od, betaM, extM, visX, low + over, down, Ls, Gs);
+      for (int k = 0; k < 3; k++) {
+        L[k] += (1.0 - land) * Ls[k];
+        G[k] += (1.0 - land) * Gs[k];
+      }
+    }
+    if (land > 0.0) addLand(pg, d, od, extM, visX, down, land, A, L);
+#else
     addSea(pg, d, tmax, od, betaM, extM, visX, low + over, down, L, G);
+#endif
   } else {
     // Beyond the atmosphere: the sun, the moon, airglow, the Milky Way,
     // the zodiacal light and stars, all dimmed and reddened by the air.
@@ -10986,6 +11326,10 @@ const SkySound = (() => {
     // climbed: the height the flight itself has climbed (km, a running sum), which
     // tells the picture a climb from a jump of the altitude.
     speed: 900, heading: 0, climb: 0, bank: 0, drift: [0, 0], place: [0, 0], climbed: 0, cirrus: 0.4,
+    // (With ?land=1: the turn of the page's axes by the way flown from the start, and the turn the sky was last
+    // placed by for the tables, and the lights as placed then: see landStep, landSky, placed.)
+    placed: null,
+    landTurn: new Float64Array([1, 0, 0, 0, 1, 0, 0, 0, 1]), landSkyTurn: new Float64Array([1, 0, 0, 0, 1, 0, 0, 0, 1]),
     // The low layer's record, beside its amount (cloud): what cloudLayer in fs makes a layer of (uLow, uLowTowers).
     // base: km added to the level of the bases; depth: a factor on the depth; form: a bias on the amount that turns
     // heaps into a sheet (-1: heaps at every amount, 1: a sheet); smooth: how even a sheet is; towers: the share of
@@ -11158,6 +11502,128 @@ const SkySound = (() => {
   // and whether the weather at large thins a place in view (1) or leaves
   // every one whole (0).
   const bigWrap = x => x - BIG_KM * Math.floor(x / BIG_KM + 0.5);
+  // ?land=1: where the eye is on the Earth, and the page's axes there (x
+  // west, y up, z south) on the Earth's (x to 0 N 0 E, z to the north pole),
+  // column by column, for uLandFrame in fs. The start is at lat and lon, the
+  // page's -z north; the way flown since turns the page's axes round the
+  // Earth's centre (state.landTurn, the start's axes to the eye's, column by
+  // column in the start's), a step at a time along the way the step points
+  // in the eye's own axes (landStep): a flight follows a great circle, over
+  // the poles and across 180 degrees as anywhere, and the ground under the
+  // eye moves as the eye does in the page. Flown far, the page's -z is no
+  // longer north: the sun, the moon and the stars turn with the page's axes
+  // (celestial, landSky), so that they stand where they stand over that
+  // place at that moment, and the land's north stays the stars'. (The way
+  // as a flat map of degrees, the probe's first mapping, slid the ground
+  // sideways: 15 km flown north after 2000 km east at 60 N went 8 km east.)
+  const landStep = (west, south) => {
+    const d = Math.hypot(west, south);
+    if (!d) return;
+    // The step's turn in the eye's axes: up goes over to the step's way by
+    // d / RG round the axis up x way (Rodrigues); W := W R, kept orthonormal.
+    const c = Math.cos(d / RG), s = Math.sin(d / RG), x = west / d, z = south / d, u = 1 - c;
+    const R = [c + z * z * u, -x * s, -x * z * u, x * s, c, z * s, -x * z * u, -z * s, c + x * x * u];
+    const W = state.landTurn, M = new Float64Array(9);
+    for (let j = 0; j < 3; j++) for (let i = 0; i < 3; i++) M[3 * j + i] = W[i] * R[3 * j] + W[3 + i] * R[3 * j + 1] + W[6 + i] * R[3 * j + 2];
+    const col = j => M.subarray(3 * j, 3 * j + 3), dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+    const unit = a => { const l = Math.hypot(a[0], a[1], a[2]); a[0] /= l; a[1] /= l; a[2] /= l; };
+    const a = col(0), b = col(1);
+    unit(b);
+    const ab = dot(a, b);
+    for (let i = 0; i < 3; i++) a[i] -= ab * b[i];
+    unit(a);
+    M.set([a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], 6);
+    W.set(M);
+  };
+  // A direction in the start's axes (as celestial makes it) in the eye's.
+  // In flight the sun, the moon, the stars and the lights' heights follow
+  // the axes every frame (celestial); the tables made from them (the air's,
+  // the sky's light on the clouds, the light's depth map, the meter's
+  // weights) follow the sky as it was last placed (state.placed, see
+  // placed), placed again once the axes have turned by LAND_SKY_STEP
+  // radians (landSkyDue): 0.02 degrees, a third of a pixel at 1080 rows of
+  // 60 degrees, every 2 km or so. And the air's table, the dearest, is then
+  // made again a part a frame over LUT_SPREAD frames (see render), the
+  // light's depth map a layer a frame. (Each table made again every frame
+  // cost 5.4 ms a frame more on Direct3D 11, 16.2 against 10.8; made again
+  // at once each 0.02 degrees, the frames that did took as long, some four
+  // a second at 30 000 km/h, and the sun and the stars moved in steps of up
+  // to 0.02 degrees.)
+  const LAND_SKY_STEP = 0.02 * RAD;
+  const landSkyDue = () => state.landTurn.some((w, i) => Math.abs(w - state.landSkyTurn[i]) > LAND_SKY_STEP);
+  const landSky = v => {
+    const W = state.landTurn;
+    return [0, 1, 2].map(j => W[3 * j] * v[0] + W[3 * j + 1] * v[1] + W[3 * j + 2] * v[2]);
+  };
+  // f() with the sky as last placed in state (the lights and their
+  // heights: PLACED), for the tables that follow it; without ?land=1 the
+  // sky is always as placed.
+  const PLACED = ['sun', 'elev', 'sunOn', 'moon', 'moonI', 'light', 'lightI', 'lightShare'];
+  const placed = f => {
+    if (!LAND_ON) return f();
+    const now = {};
+    for (const k of PLACED) [now[k], state[k]] = [state[k], state.placed[k]];
+    try {
+      return f();
+    } finally {
+      Object.assign(state, now);
+    }
+  };
+  // The page's axes at the eye on the Earth's (column by column), and the
+  // eye's latitude and longitude (radians).
+  const landAxes = () => {
+    const lat = state.lat * RAD, lon = state.lon * RAD, W = state.landTurn;
+    const E = [Math.sin(lon), -Math.cos(lon), 0, Math.cos(lat) * Math.cos(lon), Math.cos(lat) * Math.sin(lon), Math.sin(lat),
+      Math.sin(lat) * Math.cos(lon), Math.sin(lat) * Math.sin(lon), -Math.cos(lat)];
+    const F = new Float64Array(9);
+    for (let j = 0; j < 3; j++) for (let i = 0; i < 3; i++) F[3 * j + i] = E[i] * W[3 * j] + E[3 + i] * W[3 * j + 1] + E[6 + i] * W[3 * j + 2];
+    return F;
+  };
+  const landPlace = () => {
+    const F = landAxes();
+    return [Math.asin(Math.min(1, Math.max(-1, F[5]))), Math.atan2(F[4], F[3])];
+  };
+  // The compass bearing (degrees, 0 north, 90 east) of a heading h (as
+  // yaw, radians: 0 towards the page's south, 90 degrees its west) at the
+  // place under the eye: flown far, the page's north is no longer north
+  // there. (At a pole every way is south or north: 0.)
+  const landBearing = h => {
+    const F = landAxes(), s = Math.sin(h), c = Math.cos(h);
+    const d = [0, 1, 2].map(i => F[i] * s + F[6 + i] * c), g = [F[3], F[4], F[5]];
+    const east = [-g[1], g[0], 0], north = [-g[2] * g[0], -g[2] * g[1], g[0] * g[0] + g[1] * g[1]];
+    const b = Math.atan2(d[0] * east[0] + d[1] * east[1], d[0] * north[0] + d[1] * north[1] + d[2] * north[2]) / RAD;
+    return (b + 360) % 360;
+  };
+  // ?land=1: the window of 4 x 4 tiles of a level round x, y (the eye in
+  // the level's tiles, x east from 180 W, y south from the north pole; cols
+  // and rows: the level's), as [ix, iy, slot], and its corner (at: x0, y0):
+  // a tile's slot is (ix mod 4) + 4 (iy mod 4), so that the window moves a
+  // column or a row at a time and the others keep theirs (4 divides cols:
+  // no clash across 180 degrees). A new window has the eye in its middle
+  // tile's width (1.5 to 2.5 tiles from its edges); the window before
+  // (was) is kept while the eye is 1.25 tiles or more from its edges, so
+  // that an eye going back and forth over a tile's middle does not fetch
+  // and put on the same tiles again (between 1.25 and 1.5 tiles the level
+  // fades out towards the tiles past the window's edge, which are not
+  // there: see landHas in fs). A tile leaving is 1.75 tiles from the eye or
+  // more, past the level's fade (1 to 1.5 tiles): it is not drawn.
+  const landWindow = (x, y, cols, rows, was) => {
+    const keep = (e, a, n) => {
+      const d = n ? e - a - n * Math.floor((e - a) / n + 0.5) : e - a;
+      return d >= 1.25 && d <= 2.75;
+    };
+    let x0 = Math.floor(x - 1.5), y0 = Math.min(Math.max(Math.floor(y - 1.5), 0), rows - 4);
+    if (was && keep(x, was[0], cols)) x0 = was[0];
+    if (was && keep(y, was[1], 0)) y0 = was[1];
+    const out = [];
+    for (let j = 0; j < 4; j++) for (let i = 0; i < 4; i++) {
+      const ix = ((x0 + i) % cols + cols) % cols, iy = y0 + j;
+      out.push([ix, iy, (ix % 4) + 4 * (iy % 4)]);
+    }
+    out.at = [x0, y0];
+    return out;
+  };
+  const landFrame = () => new Float32Array(landAxes());
   const bigOn = alt => {
     const r = Math.hypot(bigWrap(state.place[0]), bigWrap(state.place[1]));
     // (The low clouds' march reaches BIG_REACH km; from orbit as far as a ray meets their tops, less far than it
@@ -11177,8 +11643,14 @@ const SkySound = (() => {
   // the limb towards the set sun by 2.7, its band burnt white, both further
   // from photographs from the station.)
   const farElev = (e, alt) => e + orbitShare(alt) * horizonDip(alt);
+  // (With ?land=1 the sky is placed for the tables (state.placed) when what
+  // makes it but the way flown has changed, or the axes have turned by
+  // LAND_SKY_STEP since (flown: the flight's placing, see LUT_SPREAD).)
+  let landBase = null;
   function celestial() {
     const lat = state.lat * RAD;
+    // (With ?land=1, as seen from the place the way flown has reached: landSky.)
+    const turn = v => LAND_ON ? landSky(v) : v;
     let lon, H, siderealTime, sunRA, sunDec;
     if (state.clock === 'utc') {
       [lon, siderealTime] = sunAndSidereal(YEAR, state.day, state.time, state.lon);
@@ -11190,7 +11662,7 @@ const SkySound = (() => {
       H = (state.time - 12) * 15 * RAD;                // hour angle of the sun
       siderealTime = H + sunRA;
     }
-    state.sun = onSky(sunDec, H, lat);
+    state.sun = turn(onSky(sunDec, H, lat));
     state.elev = Math.asin(state.sun[1]) / RAD;
     // A light below the horizon still lights air in view: seen from the
     // ground, until it is some 18 degrees down. From a height, all in view
@@ -11217,13 +11689,13 @@ const SkySound = (() => {
     let alpha;
     if (state.clock === 'utc') {
       const m = moonOnSky(YEAR, state.day, state.time, lat, siderealTime, lon);
-      state.moon = m.dir;
+      state.moon = turn(m.dir);
       state.moonAge = m.age;
       alpha = 180 - m.elong;
     } else {
       const elong = state.moonAge / 29.53 * 360;
       const [moonRA, moonDec] = fromEcliptic(lon + elong * RAD);
-      state.moon = onSky(moonDec, siderealTime - moonRA, lat);
+      state.moon = turn(onSky(moonDec, siderealTime - moonRA, lat));
       alpha = Math.abs(180 - elong);
     }
     // Moonlight: 2.5e-6 of sunlight at full moon, falling off steeply with the phase
@@ -11254,9 +11726,16 @@ const SkySound = (() => {
     state.lightI = state.lightShare * (swap ? 1 : state.moonI);
     // Equatorial (J2000) to local axes, column-major: where the three
     // equatorial axes point now.
-    state.sky.set(onSky(0, siderealTime, lat), 0);
-    state.sky.set(onSky(0, siderealTime - Math.PI / 2, lat), 3);
-    state.sky.set([0, Math.sin(lat), -Math.cos(lat)], 6);
+    state.sky.set(turn(onSky(0, siderealTime, lat)), 0);
+    state.sky.set(turn(onSky(0, siderealTime - Math.PI / 2, lat)), 3);
+    state.sky.set(turn([0, Math.sin(lat), -Math.cos(lat)]), 6);
+    const base = LAND_ON && [state.clock, YEAR, state.day, state.time, state.dayShift, state.moonAge, state.lat, state.lon, state.alt].join();
+    if (LAND_ON && (base !== landBase || landSkyDue())) {
+      state.placed = Object.fromEntries(PLACED.map(k => [k, state[k]]));
+      state.placed.flown = base === landBase;
+      state.landSkyTurn.set(state.landTurn);
+      landBase = base;
+    }
   }
 
   // The star catalogue as a texture: a GRID x GRID map of the sphere, with
@@ -12286,6 +12765,30 @@ const SkySound = (() => {
   // the browser stretches it to the screen, as before the shader "enlarge"
   // (to compare).
   const NO_ENLARGE = new URLSearchParams(location.search).get('enlarge') === '0';
+  // ?land=1: a probe of land (see LAND in fs): the ground's colour and the
+  // coasts from tiles beside the page (land/), fetched and put on the GPU
+  // after the first picture. Without it the page
+  // compiles, draws and loads what it did before.
+  const LAND_ON = new URLSearchParams(location.search).get('land') === '1';
+  // Three smooth reflectance spectra (blue, green and red bands that sum to
+  // 1), mixed so that each, in the sun, has the linear sRGB of one channel
+  // of a white surface: a colour c of the map is the spectrum
+  // c.r R + c.g G + c.b B, white is flat, and the colour seen in the sun is
+  // c (uLandRGB in fs, three vec4 a spectrum, red's first).
+  const landBasis = () => {
+    const blue = [1, 1, 1, 0.9, 0.5, 0.15, 0, 0, 0, 0, 0, 0], red = [0, 0, 0, 0, 0, 0, 0.1, 0.4, 0.8, 1, 1, 1];
+    const bands = [red, blue.map((b, i) => 1 - b - red[i]), blue];
+    const white = W.map(w => w.reduce((a, x) => a + x, 0));
+    const P = W.map((w, i) => bands.map(b => b.reduce((a, x, l) => a + x * w[l], 0) / white[i]));
+    // (N = P^-1: the three bands' weights for a colour.)
+    const det = P[0][0] * (P[1][1] * P[2][2] - P[1][2] * P[2][1]) - P[0][1] * (P[1][0] * P[2][2] - P[1][2] * P[2][0]) + P[0][2] * (P[1][0] * P[2][1] - P[1][1] * P[2][0]);
+    const cof = (r, c) => {
+      const m = P.filter((_, i) => i !== r).map(row => row.filter((_, j) => j !== c));
+      return ((r + c) % 2 ? -1 : 1) * (m[0][0] * m[1][1] - m[0][1] * m[1][0]);
+    };
+    const N = [0, 1, 2].map(j => [0, 1, 2].map(i => cof(i, j) / det));
+    return new Float32Array([0, 1, 2].flatMap(i => WL.map((_, l) => bands.reduce((a, b, j) => a + N[j][i] * b[l], 0))));
+  };
 
   // Counts the bytes of the textures that gl makes, into memory.bytes (for
   // ?stats, which shows them): it wraps the calls that allocate and free
@@ -12425,6 +12928,262 @@ const SkySound = (() => {
     // it averages along the strip instead of blurring across it.
     const aniso = gl.getExtension('EXT_texture_filter_anisotropic');
     const anisotropy = aniso && Math.min(8, gl.getParameter(aniso.MAX_TEXTURE_MAX_ANISOTROPY_EXT));
+    // ?land=1: once the first picture is shown, land/tiles.json is fetched
+    // (the tiles there are of each level), the array on unit 31 is made
+    // (LAND_LAYERS layers of the tiles' size, all mips: see LAND in fs), and
+    // level 0's eight tiles are asked for; then, every frame, the windows of
+    // levels 1 and 2 round the eye (landTick). A tile is fetched and decoded
+    // off the main thread, put on in one task of its own (its layer, then the
+    // array's mipmaps), and fades in over LAND_FADE ms of the page's time.
+    // The nearest wanted tile goes first, LAND_FETCHES at a time. Until level
+    // 0 is there, and if it fails, the sea is drawn. (One global image,
+    // fetched and decoded while the programs compiled, held the first picture
+    // back by some 1.5 s on Direct3D 11; put on in one go, it took 57 to 88 ms
+    // of the main thread.)
+    // (state: off, waiting, loading, ready or failed; ms: the uploads' time on
+    // the main thread, all tiles; strip: the longest tile's; tiles: how many
+    // are on; version: counts them, seen: the version the last frame drew; slots: per layer,
+    // the tile's ix and iy, its fade and its kind, uLandSlot in fs; since:
+    // per layer, the page's time it came, null until a frame sees it; want:
+    // per layer, the tile its window wants there.)
+    // (LAND_WAIT: the time limit of a tile's fetch, ms; LAND_RETRY, LAND_TRIES: see landMiss.)
+    const LAND_LAYERS = 40, LAND_FADE = 500, LAND_FETCHES = 2, LAND_DIR = 'land/', LAND_WAIT = 20000, LAND_RETRY = 2000, LAND_TRIES = 4;
+    const land = { state: LAND_ON ? 'waiting' : 'off', ms: 0, strip: 0, bytes: 0, tiles: 0, version: 0, seen: 0, fading: 0,
+      slots: new Float32Array(4 * LAND_LAYERS).fill(-1), since: new Array(LAND_LAYERS).fill(-1), want: new Array(LAND_LAYERS).fill(''),
+      queue: [], fetching: 0, putting: 0, failed: new Set(), tries: new Map(), gone: new Set(), hosts: new Map(), at: [],
+      eye: new Float32Array(4), levels: null };
+    window.__land = () => ({ state: land.state, ms: land.ms, strip: land.strip, bytes: land.bytes, tiles: land.tiles,
+      waiting: land.queue.length + land.fetching, fading: land.fading, place: landPlace().map(x => x / RAD), sun: state.sun,
+      placed: state.placed && state.placed.sun, heading: landBearing(state.heading), failed: [...land.failed], tries: [...land.tries] });
+    // A tile of level k, (ix, iy), for a layer: wanted there (want), and its
+    // kind until it comes (-1: to be fetched, or not known; 0: neither land
+    // nor water of its own colour).
+    const landWant = (k, ix, iy, layer) => {
+      const key = `${k}/${ix}_${iy}`;
+      if (land.want[layer] === key) return;
+      const L = land.levels[k], host = land.hosts.get(L.url), xy = `${ix}_${iy}`, has = L.land.has(xy);
+      // (A tile of land that the index's only leaves out is not known: see landFetch.)
+      const known = !(host && host.down) && !land.gone.has(key) && !(has && L.only && !L.only.has(xy));
+      land.want[layer] = key;
+      land.slots.set([ix, iy, 0, known && !has ? 0 : -1], 4 * layer);
+      land.since[layer] = land.slots[4 * layer + 3] === 0 ? null : -1;
+      if (known && has && !land.failed.has(key) && !land.tries.has(key)) land.queue.push({ k, ix, iy, layer, key });
+    };
+    // A tile that did not come (t; net: no answer, the host not reached, or
+    // not allowed by CORS): tried again after LAND_RETRY ms, four times as
+    // long each time, up to LAND_TRIES tries in all, if a layer still wants
+    // it; then given up: a tile beside the page as a failure (land.failed:
+    // data-land says so), one of a level fetched from elsewhere (its base,
+    // L.url) as a tile not there (land.gone), its place left to the level
+    // under it without a word. A host not reached is asked through one tile
+    // alone (its probe) until it answers; if it never does, it is down, and
+    // its level stays the coarser one's for the session.
+    const landMiss = (t, err, net) => {
+      const host = land.hosts.get(land.levels[t.k].url);
+      if (host && net) {
+        if (host.probe && host.probe !== t.key) { land.queue.push(t); return; }
+        host.probe = t.key;
+      }
+      const n = (land.tries.get(t.key) || 0) + 1;
+      if (timing) console.info(`Sky: land tile ${t.key} did not come (try ${n}): ${err}`);
+      if (n >= LAND_TRIES) {
+        land.tries.delete(t.key);
+        if (host) {
+          land.gone.add(t.key);
+          if (host.probe === t.key) {
+            host.probe = null;
+            host.down = true;
+            land.queue = land.queue.filter(q => land.levels[q.k].url !== land.levels[t.k].url);
+          }
+        } else {
+          land.failed.add(t.key);
+          console.warn(`Sky: land tile ${t.key} given up after ${n} tries: ${err}`);
+        }
+        if (wake) wake();
+        return;
+      }
+      land.tries.set(t.key, n);
+      setTimeout(() => {
+        if (lost || land.want[t.layer] !== t.key) {
+          land.tries.delete(t.key);
+          if (host && host.probe === t.key) host.probe = null;
+          landPump();
+          return;
+        }
+        land.queue.push(t);
+        landPump();
+      }, LAND_RETRY * 4 ** (n - 1));
+    };
+    // (With ?timing, the GPU's time of each tile's upload and mips too, where the GPU tells it.)
+    const landTimer = timing && LAND_ON ? gl.getExtension('EXT_disjoint_timer_query_webgl2') : null;
+    const landGpu = (q, key) => {
+      if (lost) return;
+      if (!gl.getQueryParameter(q, gl.QUERY_RESULT_AVAILABLE)) { setTimeout(() => landGpu(q, key), 50); return; }
+      const ns = gl.getQueryParameter(q, gl.QUERY_RESULT);
+      gl.deleteQuery(q);
+      if (!gl.getParameter(landTimer.GPU_DISJOINT_EXT)) console.info(`Sky: land tile ${key}, GPU ${(ns / 1e6).toFixed(2)} ms`);
+    };
+    const landPut = (t, bitmap) => {
+      if (lost || land.want[t.layer] !== t.key) { bitmap.close(); return; }
+      const t0 = performance.now();
+      const q = landTimer && gl.createQuery();
+      if (q) gl.beginQuery(landTimer.TIME_ELAPSED_EXT, q);
+      // The tile and its mips are made in a texture of one layer (land.one),
+      // and copied into its layer of the array, level by level: the array's
+      // own generateMipmap made the mips of all 40 layers for each tile
+      // (264 MB, up to 40 times at the start and at each move of a window).
+      gl.activeTexture(gl.TEXTURE31);
+      gl.bindTexture(gl.TEXTURE_2D, land.one);
+      gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gl.RGBA, gl.UNSIGNED_BYTE, bitmap);
+      gl.generateMipmap(gl.TEXTURE_2D);
+      const read = gl.getParameter(gl.READ_FRAMEBUFFER_BINDING);
+      gl.bindFramebuffer(gl.READ_FRAMEBUFFER, land.frame);
+      gl.bindTexture(gl.TEXTURE_2D_ARRAY, land.texture);
+      for (let i = 0, n = land.size; i < land.mips; i++, n = Math.max(1, n >> 1)) {
+        gl.framebufferTexture2D(gl.READ_FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, land.one, i);
+        gl.copyTexSubImage3D(gl.TEXTURE_2D_ARRAY, i, 0, 0, t.layer, 0, 0, n, n);
+      }
+      gl.framebufferTexture2D(gl.READ_FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, null, 0);
+      gl.bindFramebuffer(gl.READ_FRAMEBUFFER, read);
+      gl.bindTexture(gl.TEXTURE_2D, null);
+      gl.activeTexture(gl.TEXTURE0);
+      if (q) { gl.endQuery(landTimer.TIME_ELAPSED_EXT); landGpu(q, t.key); }
+      bitmap.close();
+      const ms = performance.now() - t0;
+      land.ms += ms;
+      land.strip = Math.max(land.strip, ms);
+      land.slots[4 * t.layer + 3] = 1;
+      land.since[t.layer] = null;
+      land.tiles++;
+      land.version++;
+      // (With ?timing, each tile's time too.)
+      if (timing) console.info(`Sky: land tile ${t.key} on, ${ms.toFixed(1)} ms`);
+      if (land.tiles === 8 && t.k === 0) mark(`land level 0 on the GPU (${land.ms.toFixed(0)} ms of the main thread, the longest tile ${land.strip.toFixed(0)} ms)`);
+      if (wake) wake();
+    };
+    // The next tiles, the nearest to the eye first (in its level's tiles; level 0 before all).
+    const landPump = () => {
+      while (land.fetching < LAND_FETCHES && land.queue.length) {
+        land.queue = land.queue.filter(t => land.want[t.layer] === t.key);
+        // (Not to a host being asked through its probe: they wait.)
+        const free = t => { const h = land.hosts.get(land.levels[t.k].url); return !h || !h.probe || h.probe === t.key; };
+        if (!land.queue.some(free)) break;
+        const far = t => {
+          if (t.k === 0) return -1;
+          const e = t.k === 1 ? land.eye.subarray(0, 2) : land.eye.subarray(2, 4), cols = land.levels[t.k].cols;
+          const dx = Math.abs(t.ix + 0.5 - e[0]);
+          return Math.max(Math.min(dx, cols - dx), Math.abs(t.iy + 0.5 - e[1])) + 0.5 * t.k;
+        };
+        let best = -1;
+        for (let i = 0; i < land.queue.length; i++) if (free(land.queue[i]) && (best < 0 || far(land.queue[i]) < far(land.queue[best]))) best = i;
+        const t = land.queue.splice(best, 1)[0];
+        land.fetching++;
+        const stop = new AbortController(), limit = setTimeout(() => stop.abort(), LAND_WAIT);
+        fetch(`${land.levels[t.k].url}${t.key}.webp`, { signal: stop.signal }).then(r => {
+          if (!r.ok) throw new Error(`HTTP ${r.status}`);
+          return r.blob();
+        }).then(b => {
+          land.bytes += b.size;
+          return createImageBitmap(b, { premultiplyAlpha: 'none', colorSpaceConversion: 'none' });
+        }).then(bitmap => {
+          land.tries.delete(t.key);
+          const host = land.hosts.get(land.levels[t.k].url);
+          if (host && host.probe === t.key) host.probe = null;
+          land.putting++;
+          setTimeout(() => { land.putting--; landPut(t, bitmap); }, 0);
+        }).catch(err => landMiss(t, stop.signal.aborted ? `no answer in ${LAND_WAIT} ms` : err, stop.signal.aborted || err instanceof TypeError)).finally(() => {
+          clearTimeout(limit);
+          land.fetching--;
+          landPump();
+        });
+      }
+    };
+    // Each frame: the eye's place in the levels' tiles, the windows of
+    // levels 1 and 2 (the 4 x 4 tiles nearest the eye: it has 1.5 tiles of
+    // its window round it, where its level fades out; a tile leaving it is
+    // further than that, and its layer is taken at once), and the fades.
+    const landTick = now => {
+      if (!land.levels) return;
+      const [lat, lon] = landPlace();
+      const px = ((lon / RAD + 180) % 360 + 360) % 360, py = 90 - lat / RAD;
+      for (const k of [1, 2]) {
+        const L = land.levels[k], x = px / L.deg, y = py / L.deg;
+        land.eye[2 * k - 2] = x;
+        land.eye[2 * k - 1] = y;
+        const w = landWindow(x, y, L.cols, L.rows, land.at[k]);
+        land.at[k] = w.at;
+        for (const [ix, iy, slot] of w) landWant(k, ix, iy, 8 + 16 * (k - 1) + slot);
+      }
+      land.fading = 0;
+      for (let l = 0; l < LAND_LAYERS; l++) {
+        if (land.since[l] === null) land.since[l] = now;
+        if (land.since[l] < 0) continue;
+        const f = Math.min(1, Math.max(0, (now - land.since[l]) / LAND_FADE));
+        land.slots[4 * l + 2] = f;
+        if (f < 1) land.fading += 1 - f;
+      }
+      landPump();
+    };
+    // data-land on the hero tells the test tools when the tiles the view
+    // wants are on and drawn at their full fade ("ready"), or that one
+    // failed ("failed"); "loading" meanwhile, and again when the view wants
+    // others, or while a tile waits to be tried again. (Not there without ?land=1.) eased: whether this frame is
+    // still easing to the tiles (landEasing).
+    const landHero = document.querySelector('.hero');
+    if (LAND_ON && landHero) landHero.dataset.land = 'loading';
+    const landSay = eased => {
+      const busy = land.state !== 'ready' || land.queue.length || land.fetching || land.putting || land.tries.size || land.fading > 0 || eased;
+      const v = land.state === 'failed' || land.failed.size ? 'failed' : busy ? 'loading' : 'ready';
+      if (landHero && landHero.dataset.land !== v) landHero.dataset.land = v;
+    };
+    const landFetch = () => {
+      land.state = 'loading';
+      fetch(`${LAND_DIR}tiles.json`).then(r => {
+        if (!r.ok) throw new Error(`${LAND_DIR}tiles.json: HTTP ${r.status}`);
+        return r.json();
+      }).then(m => {
+        if (lost) return;
+        if (m.size !== 1112 || m.border !== 16 || m.levels.length !== 3) throw new Error('land/tiles.json: not the tiles fs reads');
+        // (A level's base: where its tiles are, beside the page if empty; on another host, fetched with CORS. only, if
+        // there: the tiles of land that are there, the others left to the coarser level; the test tools' index has
+        // it, the page's never.)
+        land.levels = m.levels.map(L => ({ ...L, land: new Set(L.land), only: L.only && new Set(L.only), url: new URL(L.base || LAND_DIR, location.href).href }));
+        for (const L of land.levels) if (L.base) land.hosts.set(L.url, { probe: null, down: false });
+        gl.activeTexture(gl.TEXTURE31);
+        land.texture = gl.createTexture();
+        gl.bindTexture(gl.TEXTURE_2D_ARRAY, land.texture);
+        land.size = m.size;
+        land.mips = Math.floor(Math.log2(m.size)) + 1;
+        gl.texStorage3D(gl.TEXTURE_2D_ARRAY, land.mips, gl.SRGB8_ALPHA8, m.size, m.size, LAND_LAYERS);
+        gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+        gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+        gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+        gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+        if (anisotropy) gl.texParameterf(gl.TEXTURE_2D_ARRAY, aniso.TEXTURE_MAX_ANISOTROPY_EXT, anisotropy);
+        // (A tile's mips are made in land.one and read from land.frame: see landPut.)
+        land.one = gl.createTexture();
+        gl.bindTexture(gl.TEXTURE_2D, land.one);
+        gl.texStorage2D(gl.TEXTURE_2D, land.mips, gl.SRGB8_ALPHA8, m.size, m.size);
+        gl.bindTexture(gl.TEXTURE_2D, null);
+        land.frame = gl.createFramebuffer();
+        gl.activeTexture(gl.TEXTURE0);
+        // (Out of memory for the array, some 280 MB: the land stays off, the page goes on.)
+        if (gl.getError() === gl.OUT_OF_MEMORY) {
+          gl.deleteTexture(land.texture);
+          gl.deleteTexture(land.one);
+          gl.deleteFramebuffer(land.frame);
+          throw new Error('out of memory for the tiles');
+        }
+        for (let iy = 0; iy < 2; iy++) for (let ix = 0; ix < 4; ix++) landWant(0, ix, iy, ix + 4 * iy);
+        land.state = 'ready';
+        mark('land tiles.json');
+        landPump();
+        if (wake) wake();
+      }).catch(err => {
+        land.state = 'failed';
+        console.error('Sky: no land:', err);
+      });
+    };
     // A renderer without a GPU (SwiftShader, llvmpipe, Microsoft's Basic
     // Render Driver) would build the cirrus's ice for minutes: it builds it
     // a quarter as wide (40 m a texel), and the fibres drawn in the
@@ -12501,7 +13260,7 @@ const SkySound = (() => {
       // (A last newline: the last line, an #endif, is a directive.)
       let fsrc = document.getElementById(id).textContent.trim() + '\n';
       if (id === 'fs') fsrc = midLines(fsrc, mid);
-      if (id === 'fs') defs = Object.entries({ ...Q.fs, ORBIT_KM: `vec2(${ORBIT_KM.map(k => k.toFixed(1))})`, DECK_LIGHT: `vec2(${DECK_LIGHT.map(glslFloat)})`, SKY_UNIT: glslFloat(SKY_UNIT), ...(Q.pass > 1 ? { Q_PASS: Q.pass.toFixed(1) } : {}), ...(Q.ciPass > Q.pass ? { Q_CI_PASS: Q.ciPass.toFixed(1) } : {}), ...(Q.ciPass > 1 ? { Q_CI_JITTER: 1 } : {}), ...(Q.frame < 1 ? { Q_FRAME: Q.frame.toFixed(2) } : {}), ...(Q.airLut && fine ? { Q_AIR_LUT: 1, Q_LUT_AZ: Q.airLut[0], Q_LUT_EL: Q.airLut[1], Q_LUT_S: Q.airLut[2], Q_LUT_MRT: LUT_MRT } : {}), ...(mid && rollSize !== ROLLS ? { Q_ROLL_KM: (rollSize * ROLL_TEXEL).toFixed(1) } : {}) }).map(([k, v]) => `#define ${k} ${v}\n`).join('') + (defs || '');
+      if (id === 'fs') defs = Object.entries({ ...Q.fs, ORBIT_KM: `vec2(${ORBIT_KM.map(k => k.toFixed(1))})`, DECK_LIGHT: `vec2(${DECK_LIGHT.map(glslFloat)})`, SKY_UNIT: glslFloat(SKY_UNIT), ...(Q.pass > 1 ? { Q_PASS: Q.pass.toFixed(1) } : {}), ...(Q.ciPass > Q.pass ? { Q_CI_PASS: Q.ciPass.toFixed(1) } : {}), ...(Q.ciPass > 1 ? { Q_CI_JITTER: 1 } : {}), ...(Q.frame < 1 ? { Q_FRAME: Q.frame.toFixed(2) } : {}), ...(Q.airLut && fine ? { Q_AIR_LUT: 1, Q_LUT_AZ: Q.airLut[0], Q_LUT_EL: Q.airLut[1], Q_LUT_S: Q.airLut[2], Q_LUT_MRT: LUT_MRT } : {}), ...(mid && rollSize !== ROLLS ? { Q_ROLL_KM: (rollSize * ROLL_TEXEL).toFixed(1) } : {}), ...(LAND_ON ? { LAND: 1 } : {}) }).map(([k, v]) => `#define ${k} ${v}\n`).join('') + (defs || '');
       if (defs) fsrc = fsrc.replace('#version 300 es', '#version 300 es\n' + defs);
       return fsrc;
     };
@@ -13254,6 +14013,10 @@ const SkySound = (() => {
     C('uniform1i', 'uIce', 10);
     C('uniform1i', 'uIceWay', 11);
     C('uniform1i', 'uCiMap', 13);
+    if (LAND_ON) {
+      C('uniform1i', 'uLand', 31);
+      C('uniform4fv', 'uLandRGB', landBasis());
+    }
     C('uniform4fv', 'uBR', new Float32Array(BR));
     C('uniform4fv', 'uBO', new Float32Array(BO));
     C('uniform4fv', 'uWL', new Float32Array(WL.map(l => l / 550)));
@@ -13364,6 +14127,7 @@ const SkySound = (() => {
         ['uniform1f', 'uLightShare', state.lightShare],
         ['uniform2fv', 'uCiLights', ciLightsFor(v.alt)],
         ['uniform1f', 'uStage', stage],
+        ...(LAND_ON ? [['uniformMatrix3fv', 'uLandFrame', false, landFrame()], ['uniform1f', 'uLandOn', land.state === 'ready' ? 1 : 0], ['uniform4fv', 'uLandSlot', land.slots], ['uniform4fv', 'uLandEye', land.eye]] : []),
         ...each,
       ];
       // The depth test lets the shaders' depth be written (Th, Tc, the distance).
@@ -13648,7 +14412,9 @@ const SkySound = (() => {
     // Meters the picture p. The meter is read at once (when: 'now'),
     // METER_LAG frames later ('later': poll), or by prime.
     const meterPicture = (p, when) => {
-      weigh(p);
+      // (With ?land=1, weighed for the sky as last placed: for the sky of each frame in flight, weighed again at each
+      // reading, some 4 ms.)
+      placed(() => weigh(p));
       gl.bindFramebuffer(gl.FRAMEBUFFER, blocks.target);
       gl.viewport(0, 0, METER[0], METER[1]);
       gl.useProgram(meter);
@@ -13809,11 +14575,15 @@ const SkySound = (() => {
     // the program again for each count of targets it draws into, 0.3 to 0.7
     // s each before the first picture.)
     const LUT_N = LUT_S + 6, LUT_PARTS = 13, LUT_DRAWS = LUT_MRT === 7 ? [[0, 1, 2, 3, 4, 5, 6], [7, 8, 9, 10, 11, 12, -1]] : [[0, 1, 2, 3], [4, 5, 6, -1], [7, 8, 9, 10], [11, 12, -1, -2]];
+    // (With ?land=1, the frames over which a placing of the sky in flight
+    // makes the table again, a part a frame (lut.job, from lut.next on): see
+    // render.)
+    const LUT_SPREAD = 16;
     let lut = null;
     if (airProg) {
       // (A framebuffer for each slice and draw, made once: its targets the
       // layers of that slice in the parts the draw writes.)
-      lut = { targets: [], texture: gl.createTexture(), for: '' };
+      lut = { targets: [], texture: gl.createTexture(), for: '', rest: '', job: null, next: 0 };
       gl.activeTexture(gl.TEXTURE29);
       gl.bindTexture(gl.TEXTURE_3D, lut.texture);
       gl.texStorage3D(gl.TEXTURE_3D, 1, gl.RGBA16F, LUT_AZ, LUT_EL, LUT_PARTS * LUT_N + 2);
@@ -14251,10 +15021,17 @@ const SkySound = (() => {
       const cellsWait = v.alt > CELLS_KM && cellsWanted(now);
       if (cells && cells.ready) cells.ease = Math.min(1, (now - cells.since) / CELLS_EASE);
       const turned = cellsShare(v.alt), easing = turned > 0 && cells.ease < 1;
-      const look = [state.time, state.day, state.moonAge, state.lat, state.lon, state.clock, state.haze, builtHaze, state.wind, state.cirrus, altSeen, v.cloud, lowKey(), midOn ? midKey() : '', turned].join();
+      // (The land's tiles as they come and fade in: like the exposure moving, the picture follows them within a few
+      // frames, without starting its mean again: counted in the look, every tile restarted it, and a flight showed
+      // the clouds' grain for half a second.)
+      if (LAND_ON) landTick(now);
+      const landEasing = LAND_ON && (land.fading > 0 || land.version !== land.seen);
+      if (LAND_ON) land.seen = land.version;
+      if (LAND_ON) landSay(landEasing);
+      const look = [state.time, state.day, state.moonAge, state.lat, state.lon, state.clock, state.haze, builtHaze, state.wind, state.cirrus, altSeen, v.cloud, lowKey(), midOn ? midKey() : '', turned, ...(LAND_ON ? [land.state] : [])].join();
       const moved = flying || (!reset && cam.some((c, i) => c !== camPast[i]));
       const lit = !reset && look !== lookPast;
-      if (!reset && !moved && !lit && !adapting && !tinting && calm >= settleFrames + RELIGHT) return midWait || cellsWait || easing;   // settled (the frames go on, undrawn, while the middle clouds' programs compile)
+      if (!reset && !moved && !lit && !adapting && !tinting && !landEasing && calm >= settleFrames + RELIGHT) return midWait || cellsWait || easing;   // settled (the frames go on, undrawn, while the middle clouds' programs compile)
       if (moved || lit) lastStir = now;
       const small = now - lastStir < 150 ? scale : 1;
       // The picture (pw by ph), and the frame (w by h): smaller by the
@@ -14290,12 +15067,12 @@ const SkySound = (() => {
         relit = Math.min(relit + 1, RELIGHT);
       } else {
         relit++;
-        calm = moved || adapting || tinting ? 0 : calm + 1;
+        calm = moved || adapting || tinting || landEasing ? 0 : calm + 1;
       }
       // How many frames the past may count for (the shader keeps count, up to
       // 64). While the exposure moves, as while the view does: the picture
       // then follows it within a few frames.
-      const trust = reset ? 0 : relit <= RELIGHT ? 1 : moved || adapting || tinting ? motionTrust * Math.min(1, wayHeld(v.alt) / Math.hypot(...way)) : 63;
+      const trust = reset ? 0 : relit <= RELIGHT ? 1 : moved || adapting || tinting || landEasing ? motionTrust * Math.min(1, wayHeld(v.alt) / Math.hypot(...way)) : 63;
       const steps = fine ? 2048 : 255;                 // every half float up to 1 is a multiple of 1/2048
       const pass = drawn % 64;
 
@@ -14328,35 +15105,60 @@ const SkySound = (() => {
       // The table of the air's light, for this frame's light, air and height.
       // (And where the weather at large thins a place in view, the place to 20 km: the table's mean shade of the
       // clouds follows it, see shadeMean in fs.)
-      const lutKey = lut ? [...state.sun, state.sunOn, ...state.moon, state.moonI * moonAirFor(), state.haze, builtHaze, v.alt, v.cloud, ...state.light, state.lightShare, midOn ? midKey() : '',
-        ...(bigOn(v.alt) ? state.place.map(c => Math.round(c / 20)) : [])].join() : '';
-      if (lut && lutKey !== lut.for) {
+      // (With ?land=1, for the sky as last placed: see placed. A placing in flight, where nothing else has changed,
+      // has the table made again a part a frame, LUT_SPREAD frames for the whole, each part for the lights of its
+      // frame: the table is the same for the lights turned round the vertical, as the scene reads it from the
+      // stronger light's azimuth (uLutLight, this frame's), and the parts made a frame apart differ by what the
+      // lights' heights change in a frame. Made at once, the frame that made it took 5.4 ms more on Direct3D 11.)
+      const lutSky = lut ? placed(() => [...state.sun, state.sunOn, ...state.moon, state.moonI * moonAirFor(), ...state.light, state.lightShare]).join() : '';
+      const lutRest = lut ? [state.haze, builtHaze, v.alt, v.cloud, midOn ? midKey() : '', ...(bigOn(v.alt) ? state.place.map(c => Math.round(c / 20)) : [])].join() : '';
+      const lutKey = `${lutSky}|${lutRest}`;
+      // (Draws count of the table's lut.targets from the from-th, round.)
+      const drawLut = (from, count) => {
         // (Not read while drawn into.)
         gl.activeTexture(gl.TEXTURE29);
         gl.bindTexture(gl.TEXTURE_3D, null);
         gl.activeTexture(gl.TEXTURE0);
         // (The view's uniforms once, with the first draw; then only the slice.)
         const air = midOn ? mid.air : airProg, draws = LUT_DRAWS.length, uSlice = place(air, 'uLutSlice'), uPart = place(air, 'uLutPart');
-        lut.targets.forEach((t, i) => {
-          const sl = Math.floor(i / draws), part = i % draws;
-          gl.bindFramebuffer(gl.FRAMEBUFFER, t);
-          if (!i) draw(v, cam, LUT_AZ, LUT_EL, [...each, ['uniform1f', 'uLutScale', lutScale(v.alt)], ['uniform3fv', 'uLutLight', lutLight(v.alt)], ['uniform1f', 'uLutSlice', 0], ['uniform1f', 'uLutPart', 0]], 3);
+        for (let j = 0; j < count; j++) {
+          const i = (from + j) % lut.targets.length, sl = Math.floor(i / draws), part = i % draws;
+          gl.bindFramebuffer(gl.FRAMEBUFFER, lut.targets[i]);
+          if (!j) draw(v, cam, LUT_AZ, LUT_EL, [...each, ['uniform1f', 'uLutScale', lutScale(v.alt)], ['uniform3fv', 'uLutLight', lutLight(v.alt)], ['uniform1f', 'uLutSlice', sl], ['uniform1f', 'uLutPart', part]], 3);
           else {
             gl.useProgram(air);
             gl.uniform1f(uSlice, sl);
             gl.uniform1f(uPart, part);
             gl.drawArrays(gl.TRIANGLES, 0, 3);
           }
-        });
+        }
         gl.useProgram(prog);
         gl.activeTexture(gl.TEXTURE29);
         gl.bindTexture(gl.TEXTURE_3D, lut.texture);
         gl.activeTexture(gl.TEXTURE0);
         gl.bindFramebuffer(gl.FRAMEBUFFER, shot.target);
-        lut.for = lutKey;
+      };
+      if (lut && lutKey !== lut.for) {
+        if (LAND_ON && state.placed.flown && lut.for && lutRest === lut.rest) {
+          if (!lut.job || lut.job.key !== lutKey) lut.job = { key: lutKey, left: lut.targets.length };
+        } else {
+          drawLut(0, lut.targets.length);
+          lut.for = lutKey;
+          lut.job = null;
+        }
+        lut.rest = lutRest;
       }
-      // The sky's light on the clouds, for this frame's sun and haze.
-      const skyKey = v.cloud > 0 || midOn ? [...state.sun, state.sunOn, state.haze, builtHaze].join() : '';
+      if (lut && lut.job) {
+        const n = Math.min(lut.job.left, Math.ceil(lut.targets.length / LUT_SPREAD));
+        drawLut(lut.next, n);
+        lut.next = (lut.next + n) % lut.targets.length;
+        if (!(lut.job.left -= n)) {
+          lut.for = lut.job.key;
+          lut.job = null;
+        }
+      }
+      // The sky's light on the clouds, for this frame's sun and haze (with ?land=1, as last placed).
+      const skyKey = v.cloud > 0 || midOn ? placed(() => [...state.sun, state.sunOn, state.haze, builtHaze]).join() : '';
       if (skyKey && skyKey !== skyLightFor) {
         // (Its unit is free while the draw writes it; draw expects unit 0.)
         bind(27, null);
@@ -14370,9 +15172,15 @@ const SkySound = (() => {
       }
       // The depth maps, for this frame's light and clouds, and a place near
       // enough: all of a map whose light or clouds have changed, else the
-      // first layer that is stale (flown too far), one a frame.
-      const shade = v.cloud > 0 && state.lightI > 0 ? [v.alt, v.cloud, lowKey(), ...state.light, turned].join() : '';
-      const maps = [[shadowMap, shade, state.light], [columnMap, v.cloud > 0 ? [v.cloud, lowKey(), turned].join() : '', [0, 1, 0]]];
+      // first layer that is stale (flown too far), one a frame. (With
+      // ?land=1, for the light as last placed; a placing in flight, where
+      // only the light's way has changed (rest: the rest), leaves the light's
+      // layers stale (m.old), each drawn again in its turn, a layer a frame,
+      // for this frame's light: drawn at once, the frame took some 2 ms more.)
+      const [shade, shadeRest] = placed(() => v.cloud > 0 && state.lightI > 0
+        ? [[v.alt, v.cloud, lowKey(), ...state.light, turned].join(), [v.alt, v.cloud, lowKey(), turned, state.light === state.sun].join()] : ['', '']);
+      const columnKey = v.cloud > 0 ? [v.cloud, lowKey(), turned].join() : '';
+      const maps = [[shadowMap, shade, state.light, shadeRest], [columnMap, columnKey, [0, 1, 0], columnKey]];
       const shiftOf = at => [wrapped(state.drift[0] - at[0]), wrapped(state.drift[1] - at[1])];
       const drawLayer = (m, dir, layer) => {
         gl.bindFramebuffer(gl.FRAMEBUFFER, m.target);
@@ -14395,6 +15203,7 @@ const SkySound = (() => {
         gl.useProgram(prog);
         gl.bindFramebuffer(gl.FRAMEBUFFER, shot.target);
         m.at[layer] = [state.drift[0], state.drift[1]];
+        if (m.old) m.old[layer] = false;
       };
       // The middle clouds' depth straight up, layer 4 of the light's map
       // (see MID_MAP in fs): for this frame's layer, and when flown too far,
@@ -14432,14 +15241,17 @@ const SkySound = (() => {
       // one keeps every layer within 1.5 km (900 km/h at any frame time,
       // 3000 km/h at 13 frames a second or more), the order is as before.
       let stale = null, late = null, lateBy = 3 * SHADOW_STALE;
-      for (const [m, key, dir] of maps) {
+      for (const [m, key, dir, rest] of maps) {
         if (!key) continue;
         if (key !== m.for) {
-          for (let layer = 0; layer < 4; layer++) drawLayer(m, dir, layer);
+          if (LAND_ON && state.placed.flown && m.for && rest === m.rest) m.old = [true, true, true, true];
+          else for (let layer = 0; layer < 4; layer++) drawLayer(m, dir, layer);
           m.for = key;
+          m.rest = rest;
         }
         for (let layer = 0; layer < 4; layer++) {
-          const by = Math.hypot(...shiftOf(m.at[layer]));
+          // (A layer of an old light counts as stale, not late.)
+          const by = Math.max(Math.hypot(...shiftOf(m.at[layer])), m.old && m.old[layer] ? 2 * SHADOW_STALE : 0);
           if (!stale && by > SHADOW_STALE) stale = [m, dir, layer];
           if (by > lateBy) [late, lateBy] = [[m, dir, layer], by];
         }
@@ -14578,6 +15390,7 @@ const SkySound = (() => {
         mark('first picture shown');
         shown();
         shown = null;
+        if (LAND_ON) landFetch();
         if (ahead && ahead.scene) setTimeout(ahead.scene, 0);
       }
 
@@ -14842,6 +15655,8 @@ const SkySound = (() => {
     }
     lastFrame = now;
     const steering = fly(dt);
+    // (With ?land=1, the sun, the moon and the stars over the place reached: see landStep and landSky.)
+    if (LAND_ON && dt && state.speed) celestial();
     let more = false;
     const began = stats ? performance.now() : 0;
     if (stats) stats.parts.draws = stats.parts.pixels = 0;
@@ -15432,6 +16247,7 @@ const SkySound = (() => {
     state.drift[1] = wrap(state.drift[1] + ahead * Math.cos(h));
     state.place[0] = bigWrap(state.place[0] + ahead * Math.sin(h));
     state.place[1] = bigWrap(state.place[1] + ahead * Math.cos(h));
+    if (LAND_ON) landStep(ahead * Math.sin(h), ahead * Math.cos(h));
     if (climb && step) {
       const was = state.alt;
       climbTo(state.alt + step * Math.sin(climb));
@@ -15802,9 +16618,9 @@ const SkySound = (() => {
     // The readouts, upright on the screen.
     const ro = helmet.layer(), L = ro.solid;
     const box = (x0, y0, x1, y1) => helmet.lineTo(L, [deg(x0, y0), deg(x1, y0), deg(x1, y1), deg(x0, y1)], true);
-    // The heading, in a box at the top.
+    // The heading, in a box at the top (with ?land=1, at the place under the eye: landBearing).
     box(-hw, hy, hw, hy + hh);
-    ro.text(deg(0, hy + hh / 2), String(Math.round(bearing(state.heading)) % 360).padStart(3, '0'));
+    ro.text(deg(0, hy + hh / 2), String(Math.round(LAND_ON ? landBearing(state.heading) : bearing(state.heading)) % 360).padStart(3, '0'));
     // The speed on the left, the altitude and the vertical speed on the right.
     box(-bx - speedW, -bh, -bx, bh);
     const [speedNum, speedUnit] = speedText(state.speed);
