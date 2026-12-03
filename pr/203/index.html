@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <!-- The Pages workflow replaces "dev" with the commit (and the pull request) it publishes: shown by ?debug=1. -->
-<meta name="build" content="a5d9504 PR #203">
+<meta name="build" content="dd78f01 PR #203">
 <title>Sky — レイリー散乱の空</title>
 <style>
   :root {
@@ -6184,18 +6184,43 @@ const vec2 LAND_ALBEDO = vec2(0.5, 0.6);
 // own (rivers, lakes, turbid coasts, reefs) as that colour, mixed into
 // LAND_SEA where it hands over to the open sea (tools/make-land-tiles.py).
 // The water's body is the map's colour from LAND_OWN.x levels of sRGB away
-// from LAND_SEA (the tiles' lossy coding) to all of it from LAND_OWN.y, and
-// the sea's own (SEA) under that.
+// from LAND_SEA (the tiles' lossy coding moves the flat colour by up to 3
+// near a coast) to all of it from LAND_OWN.y, and the sea's own (SEA) under
+// that.
 const vec3 LAND_SEA = vec3(0.00060705, 0.00151763, 0.0069954);
-const vec2 LAND_OWN = vec2(2.0, 8.0);
+const vec2 LAND_OWN = vec2(4.0, 12.0);
 
-// A colour of the map (linear sRGB) as a reflectance (A): its luminance
-// mapped as LAND_ALBEDO says, the hue kept, then into the spectrum
-// (uLandRGB).
+// A reflectance (linear sRGB) as a spectrum (A, uLandRGB).
+void landSpectrum(vec3 c, out vec4 A[3]) {
+  for (int k = 0; k < 3; k++) A[k] = max(c.r * uLandRGB[k] + c.g * uLandRGB[3 + k] + c.b * uLandRGB[6 + k], 0.0);
+}
+
+// A colour of the land on the map (linear sRGB) as a reflectance (A): its
+// luminance mapped as LAND_ALBEDO says, the hue kept.
 void landRefl(vec3 c, out vec4 A[3]) {
   float y = dot(c, vec3(0.2126, 0.7152, 0.0722));
-  c *= LAND_ALBEDO.x * pow(max(y, 1e-4), LAND_ALBEDO.y - 1.0);
-  for (int k = 0; k < 3; k++) A[k] = max(c.r * uLandRGB[k] + c.g * uLandRGB[3 + k] + c.b * uLandRGB[6 + k], 0.0);
+  landSpectrum(c * LAND_ALBEDO.x * pow(max(y, 1e-4), LAND_ALBEDO.y - 1.0), A);
+}
+
+// A colour of the water on the map (linear sRGB) as a reflectance: the
+// makers' stretch undone (Stockli et al., 2005, table 1: MODIS's
+// reflectance r to the level 709.33 r^3 - 1501.33 r^2 + 1047 r, the cubic
+// through 0, 25 % at 179, 75 % at 240 that gives the open sea's 0.2, 0.55
+// and 2 % its 2, 5, 20), per channel by Newton's method from below. The
+// land's mapping (LAND_ALBEDO, a guess fitted to a forest and a desert)
+// lifts dark colours some fivefold: the open sea's own flat colour came out
+// 0.4, 1 and 4.5 %, and water a level or two off it drew a pale rim along
+// every coast. (Water is under 241, where the cubic turns back.)
+const vec3 LAND_CUBIC = vec3(709.3333, -1501.3333, 1047.0) / 255.0;
+vec3 waterRefl(vec3 c) {
+  vec3 v = min(mix(c * 12.92, 1.055 * pow(c, vec3(1.0 / 2.4)) - 0.055, step(0.0031308, c)), 240.0 / 255.0);
+  vec3 t = v / LAND_CUBIC.z;
+  for (int i = 0; i < 3; i++) {
+    vec3 f = ((LAND_CUBIC.x * t + LAND_CUBIC.y) * t + LAND_CUBIC.z) * t - v;
+    vec3 df = (3.0 * LAND_CUBIC.x * t + 2.0 * LAND_CUBIC.y) * t + LAND_CUBIC.z;
+    t -= f / df;
+  }
+  return t;
 }
 
 // One level at p (degrees east of 180 W, south of the north pole), the
@@ -6232,7 +6257,6 @@ vec4 landLevel(int k, vec2 p, vec2 ga, vec2 gc, out float a, out float tx, out f
   float s = 1.0 / (LAND_C + 2.0 * LAND_B), per = LAND_C * s / deg;
   vec2 uv = (LAND_B + f * LAND_C) * s;
   vec4 m = textureGrad(uLand, vec3(uv, float(layer)), ga * per, gc * per);
-  wat = m.rgb;
   // Where the footprint is smaller than a texel, the mask is read through a
   // cubic B-spline (four bilinear reads, after Sigg and Hadwiger, 2005):
   // read bilinearly, the line where it crosses a half bends at every
@@ -6249,33 +6273,33 @@ vec4 landLevel(int k, vec2 p, vec2 ga, vec2 gc, out float a, out float tx, out f
   }
   wat = m.rgb;
   // A coast. A texel's colour is the mean of its land's and its water's
-  // (the share of land, A, says how much of each). Read as it is, the land
-  // along a coast took the water's colour and the water the land's, over a
-  // texel or more (a pale rim on the sea, as the water's body). Four reads
-  // round the pixel, at least 0.75 texel off along the footprint's axes,
-  // each a mean a L + (1 - a) W of the same two colours, give L and W apart
-  // (least squares, held near each one's mean by its share where the reads
-  // do not tell them apart); taken in as the read nears a coast.
+  // (by the share of land, A). Read as it is, the water along a coast took
+  // the land's colour over a texel or more (a pale rim on the sea: the
+  // land's colour as the water's body, under the sky's mirror) and the land
+  // the water's. So four reads round the pixel, a texel or more off along
+  // the footprint's axes, and the read at the pixel give the land's colour
+  // from those that are most land (each weighed by its share to the 8th
+  // power) and the water's from those that are most water; taken in as the
+  // read nears a coast. (Least squares on the reads as means of two colours
+  // smeared a pale halo a texel wide over the sea: the tiles' lossy coding
+  // gives a coast's texels the other side's tint.)
   float near = smoothstep(0.0005, 0.02, m.a) * (1.0 - smoothstep(0.98, 0.9995, m.a));
   if (near > UNSEEN(0.0)) {
     vec2 ea = ga * per, ec = gc * per;
-    ea *= max(1.0, 0.75 * s / max(length(ea), 1e-9));
-    ec *= max(1.0, 0.75 * s / max(length(ec), 1e-9));
+    ea *= max(1.0, s / max(length(ea), 1e-9));
+    ec *= max(1.0, s / max(length(ec), 1e-9));
     vec2 o1 = 0.5 * (ea + ec), o2 = 0.5 * (ea - ec);
-    float l = float(layer), s11 = 0.0, s12 = 0.0, s22 = 0.0;
-    vec3 r1 = vec3(0.0), r2 = vec3(0.0);
+    float l = float(layer), ka = pow(m.a, 8.0) + 1e-6, kw = pow(1.0 - m.a, 8.0) + 1e-6;
+    vec3 cl = ka * m.rgb, cw = kw * wat;
     for (int i = 0; i < LONG_N(4); i++) {
       vec2 o = (i < 2 ? o1 : o2) * ((i & 1) == 0 ? 1.0 : -1.0);
       vec4 r = textureGrad(uLand, vec3(uv + o, l), ga * per, gc * per);
-      s11 += r.a * r.a; s12 += r.a * (1.0 - r.a); s22 += (1.0 - r.a) * (1.0 - r.a);
-      r1 += r.a * r.rgb; r2 += (1.0 - r.a) * r.rgb;
+      float a8 = pow(r.a, 8.0), w8 = pow(1.0 - r.a, 8.0);
+      cl += a8 * r.rgb; ka += a8;
+      cw += w8 * r.rgb; kw += w8;
     }
-    float sa = s11 + s12, sw = s12 + s22, lam = 0.2;
-    vec3 l0 = (r1 + 1e-4 * m.rgb) / (sa + 1e-4), w0 = (r2 + 1e-4 * m.rgb) / (sw + 1e-4);
-    vec3 x1 = r1 + lam * l0, x2 = r2 + lam * w0;
-    float p11 = s11 + lam, p22 = s22 + lam, det = p11 * p22 - s12 * s12;
-    m.rgb = mix(m.rgb, clamp((x1 * p22 - s12 * x2) / det, 0.0, 1.0), near);
-    wat = mix(wat, clamp((p11 * x2 - s12 * x1) / det, 0.0, 1.0), near);
+    m.rgb = mix(m.rgb, cl / ka, near);
+    wat = mix(wat, cw / kw, near);
   }
   return m;
 }
@@ -6329,7 +6353,7 @@ float landAt(vec3 pg, vec3 d, float t, out vec4 A[3], out vec4 W[3]) {
   float own = smoothstep(LAND_OWN.x, LAND_OWN.y, max(max(ds.r, ds.g), ds.b));
   if (own > UNSEEN(0.0)) {
     vec4 B[3];
-    landRefl(wat, B);
+    landSpectrum(waterRefl(wat), B);
     for (int k = 0; k < 3; k++) W[k] = mix(SEA[k], B[k], own);
   }
   if (alpha <= 0.0 || cw <= 0.0) return 0.0;

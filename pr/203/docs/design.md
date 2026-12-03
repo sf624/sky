@@ -3118,11 +3118,13 @@ nothing more.
   stays as sharp as the image's); else the flat colour. Water that the
   image shows in the colour of the land round it (within 6 to 16 levels:
   a narrow river, a flooded forest the map calls water) has no colour of
-  its own to give, and takes that of the water near it. Its measured deep
+  its own to give. Its measured deep
   water is darker than its flat sea ((0, 0, 8) off Naples, in the
   Maldives' basin, in Lake Superior), darker than clear water is: that
-  counts as the open sea. Within 2 source pixels of land the water's colour
-  is that of the water further out. A texel's colour is the mean of its
+  counts as the open sea. Within 2 source pixels of land, and where it
+  shows the land's colour, the water's colour is the mean of the water of
+  a colour of its own within some 3 pixels, falling to the flat colour
+  where there is little of it. A texel's colour is the mean of its
   land's and its water's by its share of land. A tile with neither land nor
   water of a colour of its own is not written; `land/tiles.json` lists the
   tiles of each level that are (as `land`), and may limit a level to
@@ -3182,11 +3184,13 @@ nothing more.
   land, and read as it is, the water took the land's colour over a texel
   or more (a pale rim along every coast, the land's colour as the water's
   body under the sky's mirror) and the land the water's. Four more reads
-  round the pixel, at least 0.75 texel off along the footprint's axes, are
-  each such a mean of the same two colours: least squares gives the two
-  (held near each one's mean by its share where the reads cannot tell them
-  apart), taken in smoothly as the share of land at the pixel leaves 0 or
-  1. The colour is decoded from sRGB, its luminance mapped to
+  round the pixel, a texel or more off along the footprint's axes, and the
+  read at the pixel give the land's colour from those that are most land
+  (each weighed by its share to the 8th power) and the water's from those
+  that are most water, taken in smoothly as the share at the pixel leaves
+  0 or 1. (Least squares on the reads, as means of two colours, smeared a
+  pale halo over the sea: the tiles' lossy coding gives the texels next to
+  a coast the other side's tint.) The land's colour is decoded from sRGB, its luminance mapped to
   `0.5 Y^0.6` with its hue kept (the map's colours are a picture's: a
   forest 0.018 and the Sahara 0.42 of luminance, where they reflect some
   0.045 and 0.3; a guess for the probe), and turned into a spectrum by three
@@ -3201,10 +3205,16 @@ nothing more.
   level over level; a tile without an image and what no level covers count
   as the open sea's flat colour. Its distance from that colour, in levels
   of sRGB (the largest channel's), says how much of it is the water's own:
-  none up to 2 levels (the tiles' lossy coding), all from 8. The sea's
-  body (`SEA` in `addSea`, the light scattered back out of the water) is
-  then that colour, decoded as the land's is, mixed with the sea's own by
-  that share (`seaBody`): a brown river sends back brown light, a reef
+  none up to 4 levels (the tiles' lossy coding moves the flat colour by up
+  to 3 near a coast), all from 12. The sea's body (`SEA` in `addSea`, the
+  light scattered back out of the water) is then that colour as a
+  reflectance, mixed with the sea's own by that share (`seaBody`). The
+  water's colour is decoded by undoing the map's own stretch (Stöckli et
+  al., 2005, table 1: a cubic from MODIS's reflectance to the level, through
+  25 % at 179 and 75 % at 240, that gives the open sea's 0.2, 0.55 and 2 %
+  its 2, 5, 20), not by the land's guess: that lifts dark colours some
+  fivefold, and water a few levels off the flat sea drew a pale rim along
+  every coast: a brown river sends back brown light, a reef
   turquoise, the Rio Negro next to nothing. The mirror of the sky and the
   clouds, the glitter, the foam and the air in front are the sea's. Over
   the open sea the share is 0, and the sea is the page's own. Nothing of
