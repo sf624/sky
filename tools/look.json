@@ -4340,9 +4340,9 @@
      "min": 0.5
     }
    ],
-   "bad": "f648f79",
+   "bad": "#209",
    "fixed": "#PR",
-   "note": "Cloud 0.5 (the median far from the start), straight down from 400 km over a high place of the weather at large, 3140 km from the start, at 9 h (the glint out of view). The middle's cover: 0.74 with the two-sided weather at large, 0.04 at f648f79 (heaps too small and few for the mask)."
+   "note": "Cloud 0.5 (the median far from the start), straight down from 400 km over a high place of the weather at large, 3140 km from the start, at 9 h (the glint out of view). The middle's cover: 0.74 with the two-sided weather at large, 0.04 after #209 (heaps too small and few for the mask)."
   },
   {
    "name": "orbit-far-clear-400km",
@@ -4372,9 +4372,9 @@
      "max": 0.01
     }
    ],
-   "bad": "f648f79",
+   "bad": "#209",
    "fixed": "#PR",
-   "note": "Cloud 0.5, straight down from 400 km over a low place of the weather at large, 2950 km from the start, at 9 h: a clear sea in the middle, decks round it. The middle's luma p98 and cover: 94 and 0 with the two-sided weather at large; 207 and 0.034 at f648f79 (a speckle of heaps over the sea)."
+   "note": "Cloud 0.5, straight down from 400 km over a low place of the weather at large, 2950 km from the start, at 9 h: a clear sea in the middle, decks round it. The middle's luma p98 and cover: 94 and 0 with the two-sided weather at large; 207 and 0.034 after #209 (a speckle of heaps over the sea)."
   },
   {
    "name": "orbit-cover-heaps-0.3-11km",
