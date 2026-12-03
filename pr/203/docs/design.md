@@ -3147,9 +3147,14 @@ nothing more.
   `land/tiles.json`, makes the array and asks for level 0's tiles; every
   frame `landTick` asks for the windows' tiles, the nearest to the eye
   first, two fetches at a time. A tile is decoded off the main thread
-  (`createImageBitmap`) and put on in a task of its own (`landPut`: its
-  layer, then the array's mipmaps), then fades in over 0.5 s of the page's
-  time. A tile without land takes its layer at once (fading in as well),
+  (`createImageBitmap`) and put on in a task of its own (`landPut`: into
+  a texture of one layer, `land.one`, whose mips are made there, then
+  copied level by level into its layer of the array), then fades in over
+  0.5 s of the page's time. (The array's own `generateMipmap` made the
+  mips of all 40 layers for each tile: on Direct3D 11, RTX 3090, 0.85 ms
+  of the GPU a tile, median, against 0.25 now; the picture is the same
+  within the frames' noise.) With `?timing` the console has each tile's
+  time on the main thread and on the GPU. A tile without land takes its layer at once (fading in as well),
   with nothing fetched. Until level 0 is there, and if it fails, the sea is
   drawn. `window.__land()` says where it is and what the uploads cost;
   `data-land` on the hero tells the test tools when the tiles the view

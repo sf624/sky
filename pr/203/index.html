@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <!-- The Pages workflow replaces "dev" with the commit (and the pull request) it publishes: shown by ?debug=1. -->
-<meta name="build" content="9dc6856 PR #203">
+<meta name="build" content="80acd78 PR #203">
 <title>Sky — レイリー散乱の空</title>
 <style>
   :root {
@@ -12836,14 +12836,40 @@ const SkySound = (() => {
       land.since[layer] = land.slots[4 * layer + 3] === 0 ? null : -1;
       if (known && L.land.has(`${ix}_${iy}`) && !land.failed.has(key)) land.queue.push({ k, ix, iy, layer, key });
     };
+    // (With ?timing, the GPU's time of each tile's upload and mips too, where the GPU tells it.)
+    const landTimer = timing && LAND_ON ? gl.getExtension('EXT_disjoint_timer_query_webgl2') : null;
+    const landGpu = (q, key) => {
+      if (lost) return;
+      if (!gl.getQueryParameter(q, gl.QUERY_RESULT_AVAILABLE)) { setTimeout(() => landGpu(q, key), 50); return; }
+      const ns = gl.getQueryParameter(q, gl.QUERY_RESULT);
+      gl.deleteQuery(q);
+      if (!gl.getParameter(landTimer.GPU_DISJOINT_EXT)) console.info(`Sky: land tile ${key}, GPU ${(ns / 1e6).toFixed(2)} ms`);
+    };
     const landPut = (t, bitmap) => {
       if (lost || land.want[t.layer] !== t.key) { bitmap.close(); return; }
       const t0 = performance.now();
+      const q = landTimer && gl.createQuery();
+      if (q) gl.beginQuery(landTimer.TIME_ELAPSED_EXT, q);
+      // The tile and its mips are made in a texture of one layer (land.one),
+      // and copied into its layer of the array, level by level: the array's
+      // own generateMipmap made the mips of all 40 layers for each tile
+      // (264 MB, up to 40 times at the start and at each move of a window).
       gl.activeTexture(gl.TEXTURE31);
+      gl.bindTexture(gl.TEXTURE_2D, land.one);
+      gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gl.RGBA, gl.UNSIGNED_BYTE, bitmap);
+      gl.generateMipmap(gl.TEXTURE_2D);
+      const read = gl.getParameter(gl.READ_FRAMEBUFFER_BINDING);
+      gl.bindFramebuffer(gl.READ_FRAMEBUFFER, land.frame);
       gl.bindTexture(gl.TEXTURE_2D_ARRAY, land.texture);
-      gl.texSubImage3D(gl.TEXTURE_2D_ARRAY, 0, 0, 0, t.layer, bitmap.width, bitmap.height, 1, gl.RGBA, gl.UNSIGNED_BYTE, bitmap);
-      gl.generateMipmap(gl.TEXTURE_2D_ARRAY);
+      for (let i = 0, n = land.size; i < land.mips; i++, n = Math.max(1, n >> 1)) {
+        gl.framebufferTexture2D(gl.READ_FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, land.one, i);
+        gl.copyTexSubImage3D(gl.TEXTURE_2D_ARRAY, i, 0, 0, t.layer, 0, 0, n, n);
+      }
+      gl.framebufferTexture2D(gl.READ_FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, null, 0);
+      gl.bindFramebuffer(gl.READ_FRAMEBUFFER, read);
+      gl.bindTexture(gl.TEXTURE_2D, null);
       gl.activeTexture(gl.TEXTURE0);
+      if (q) { gl.endQuery(landTimer.TIME_ELAPSED_EXT); landGpu(q, t.key); }
       bitmap.close();
       const ms = performance.now() - t0;
       land.ms += ms;
@@ -12938,12 +12964,20 @@ const SkySound = (() => {
         gl.activeTexture(gl.TEXTURE31);
         land.texture = gl.createTexture();
         gl.bindTexture(gl.TEXTURE_2D_ARRAY, land.texture);
-        gl.texStorage3D(gl.TEXTURE_2D_ARRAY, Math.floor(Math.log2(m.size)) + 1, gl.SRGB8_ALPHA8, m.size, m.size, LAND_LAYERS);
+        land.size = m.size;
+        land.mips = Math.floor(Math.log2(m.size)) + 1;
+        gl.texStorage3D(gl.TEXTURE_2D_ARRAY, land.mips, gl.SRGB8_ALPHA8, m.size, m.size, LAND_LAYERS);
         gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
         gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
         gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
         gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
         if (anisotropy) gl.texParameterf(gl.TEXTURE_2D_ARRAY, aniso.TEXTURE_MAX_ANISOTROPY_EXT, anisotropy);
+        // (A tile's mips are made in land.one and read from land.frame: see landPut.)
+        land.one = gl.createTexture();
+        gl.bindTexture(gl.TEXTURE_2D, land.one);
+        gl.texStorage2D(gl.TEXTURE_2D, land.mips, gl.SRGB8_ALPHA8, m.size, m.size);
+        gl.bindTexture(gl.TEXTURE_2D, null);
+        land.frame = gl.createFramebuffer();
         gl.activeTexture(gl.TEXTURE0);
         for (let iy = 0; iy < 2; iy++) for (let ix = 0; ix < 4; ix++) landWant(0, ix, iy, ix + 4 * iy);
         land.state = 'ready';
