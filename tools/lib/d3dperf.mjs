@@ -104,7 +104,7 @@ const secs = (a) => `${median(a).toFixed(1)} s (${Math.min(...a).toFixed(1)} to 
 
 // One Chrome through the views of a page: each view reports to an id of its own and names the next.
 async function chain(srv, page, key, views, { frames, size, limit, speed }) {
-  servePage(srv, key, fs.readFileSync(path.join(page.dir, 'index.html'), 'utf8'));
+  servePage(srv, key, fs.readFileSync(path.join(page.dir, 'index.html'), 'utf8'), page.dir);
   const ids = views.map((_, i) => `${key}v${i}`);
   const urls = views.map((v, i) => pageUrl(srv, key, ids[i], /(^|&)speed=/.test(v.q) ? v.q : `${v.q}&speed=${speed}`, frames));
   ids.forEach((id, i) => { srv.reports.set(id, []); if (i + 1 < ids.length) srv.next.set(id, urls[i + 1]); });

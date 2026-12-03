@@ -544,9 +544,15 @@ export function relief(img, opt = {}) {
 // width dips in every strip at the same row; the edge of a cloud is dark on one side only, and one cloud's
 // dark seam is in one strip only. opt.tilt (rows down per pixel across, default 0): for a line that slopes, each
 // column is read that many rows lower per pixel from the region's left (rows past the region's top or bottom read
-// as its nearest row), so that a long sloping run still dips at one row in every strip.
-export function lineDip(img, { region: box, cols = 8, k = 4, tilt = 0 } = {}) {
-  const R = region(img, box), sw = Math.floor(R.w / cols);
+// as its nearest row), so that a long sloping run still dips at one row in every strip. opt.bright: a thin light
+// line instead (the rows y and y + 1, the lighter, over the lighter side), as of a coast drawn with a pale rim; a
+// step from dark to light has none. opt.wander: each strip at its own row (the largest over its rows, then the
+// median over strips), for a line that wanders, as a coast does; its strips are one column each unless opt.cols
+// says otherwise.
+export function lineDip(img, { region: box, cols, k = 4, tilt = 0, bright = false, wander = false } = {}) {
+  const R = region(img, box);
+  cols = Math.min(cols ?? (wander ? R.w : 8), R.w);
+  const sw = Math.floor(R.w / cols);
   const rows = Array.from({ length: cols }, (_, c) => {
     const a = new Float32Array(R.h);
     for (let y = 0; y < R.h; y++) {
@@ -556,16 +562,25 @@ export function lineDip(img, { region: box, cols = 8, k = 4, tilt = 0 } = {}) {
     }
     return a;
   });
-  let best = 0;
-  for (let y = k; y < R.h - k; y++) {
-    const dips = rows.map((a) => {
-      const up = [], down = [];
-      for (let j = 2; j <= k; j++) { up.push(a[y - j]); down.push(a[y + j]); }
-      const m = Math.min(median(up), median(down));
-      return m > 1 ? (m - Math.min(a[y], a[y + 1])) / m : 0;
-    });
-    best = Math.max(best, median(dips));
+  const dip = (a, y) => {
+    const up = [], down = [];
+    for (let j = 2; j <= k; j++) { up.push(a[y - j]); down.push(a[y + j]); }
+    if (bright) {
+      const m = Math.max(median(up), median(down));
+      return m > 1 ? (Math.max(a[y], a[y + 1]) - m) / m : 0;
+    }
+    const m = Math.min(median(up), median(down));
+    return m > 1 ? (m - Math.min(a[y], a[y + 1])) / m : 0;
+  };
+  if (wander) {
+    return median(rows.map((a) => {
+      let b = 0;
+      for (let y = k; y < R.h - k; y++) b = Math.max(b, dip(a, y));
+      return b;
+    }));
   }
+  let best = 0;
+  for (let y = k; y < R.h - k; y++) best = Math.max(best, median(rows.map((a) => dip(a, y))));
   return best;
 }
 

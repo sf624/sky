@@ -6,7 +6,7 @@ What to look at in a change, and why (stills, flight, the wrap, GPU time), is in
 
 `make-stars.py`, which builds the star catalogue, is described in [The star catalogue](../docs/development.md#the-star-catalogue). Everything else here is about testing.
 
-They need Node 22 and a Chrome or Chromium. There is no npm dependency and no Python.
+They need Node 22 and a Chrome or Chromium. There is no npm dependency; Python only for the two data builders.
 
 ```sh
 node tools/sky.mjs check --base origin/main     # every check, this tree against main
@@ -85,7 +85,7 @@ Without `--base`, the checks that need one are skipped (`SKIP`), and the others 
 
 ## Look invariants
 
-`look.json` holds the flaws the owner reported, one entry each: the view (the query of the debug overlay, as reported), the date, what was wrong, the measures with their limits, and the commits where the flaw was seen (`bad`) and fixed (`fixed`). `look` renders each view once (one still of 46 frames of 50 ms at 1280x720, the registry's `size`; two entries with the same query share it) and prints a line per entry:
+`look.json` holds the flaws the owner reported, one entry each: the view (the query of the debug overlay, as reported), the date, what was wrong, the measures with their limits, and the commits where the flaw was seen (`bad`) and fixed (`fixed`). An entry with `?land=1` names the land's tiles of level 2 its view needs (`land`: `K/IX_IY`); `look` stops before it renders if the folder of tiles lacks one (see [The land's tiles](#the-lands-tiles)). `look` renders each view once (one still of 46 frames of 50 ms at 1280x720, the registry's `size`; two entries with the same query share it) and prints a line per entry:
 
 - `PASS`: every measure within its limits.
 - `FAIL`: a measure out of its limits (marked `!`), or the page logged errors.
@@ -127,7 +127,7 @@ The measures (`lib/measures.mjs`), each on a region `[x, y, w, h]` (fractions of
 | `flatPlate` | The largest connected part of the bright pixels (luma at least `luma`, 150) whose relief (the mean of the luma's steps over `k` px, 7) is under `grad` (3), as a share of the region: a flat pale plate among knobbly clouds. With `over`, a pixel counts by its contrast instead, `over` levels above the mean luma over `wide` px (121) round it (a pale patch on a darker base); with `cloud`, only pixels in the cloud mask (`cloudLuma`, `cloudSat`). | A smooth sheet far off, or a bright calm sea, counts too: keep the region near. |
 | `clumping` | The cover of the cloud mask in the windows of a grid (`nx` by `ny`, 8 by 5) over the region: the standard deviation over the windows, over their mean. An even sprinkle of heaps: low; clusters and clear lanes: high. | The same rough mask. Perspective: far windows hold more sea per pixel, so compare one view with itself. A single large cloud also gives a high value: use it with views from far above. |
 | `detailScale` | The lag at which the autocorrelation falls to 0.5, over the picture's width: the size of the detail. | It is dominated by the finest grain; it did not separate the cumulus before and after #104. |
-| `lineDip` | A thin dark line across the region: per row, the dip of rows y, y + 1 below the rows on both sides, the median over `cols` strips, the largest over rows. `tilt`: rows down per pixel across, for a line that slopes. | A line across less than half the strips; a line that is not darker than both sides. |
+| `lineDip` | A thin dark line across the region: per row, the dip of rows y, y + 1 below the rows on both sides, the median over `cols` strips, the largest over rows. `tilt`: rows down per pixel across, for a line that slopes. `bright`: a pale line (over the lighter side) instead; `wander`: each strip (by default each column) at its own row, the median over them of their largest, for a line that wanders, as a coast. | A line across less than half the strips; a line that is not darker than both sides. |
 | `columnJump` | A straight seam down the region: the largest step between the mean luma of neighbouring columns, in levels. A seam fixed in the world that the view crosses upright. | A seam that is not upright in the picture; a cloud's straight edge (one in the region gives a step of its own). |
 | `patchStops` | The contrast of light and dark patches across the region, in stops: the 95th less the 5th percentile of log2 of the mean luminance (linear) of the blocks of a grid (`nx` by `ny`, 24 by 14), without the blocks that hold a pixel of luma `top` (250) or more (the sun's disc). With `flat`, less the plane that fits the blocks best: a gradient across the frame does not count. An altostratus from below: 0.2 to 0.3 as an even card, 0.4 to 0.9 with thick and thin places (photographs: 0.35 to 1.2). | What the patches are: a cloud's edge against the sky, or the horizon in the region, is a contrast too. Detail finer than a block (a 24th of the region) does not count. |
 | `stars` | The points of light per 10 000 px: pixels at least `t` levels (default 12) over the mean of their surroundings (`k` px, default 4) and the brightest in 5 x 5 px. Levels as shown, so a darker night that hides the stars lowers it. | Which points are stars: glints and sparkles on the sea count too, so use it on the sky. Like `speckDensity`, it depends on the picture's size. |
@@ -206,6 +206,8 @@ A file may also hold a list of such scripts: they run one after another in the s
 
 `step` takes frames and ms; `shot` a file and an optional clip; `eval` prints the value of a JavaScript expression in the page; `draws` prints the draw calls so far per canvas (to the screen, offscreen, and the size of the largest offscreen draw since the last draw to the screen: the size the picture is drawn at); `mouse` sends a DevTools `Input.dispatchMouseEvent`; `size` changes the viewport; `frames` waits for real browser frames; `sleep` waits real ms. Optional: `dpr`, `mobile` (true: the mobile viewport and touch, as `perf --mobile`), `seed`, `realDate` (true: the real `Date`).
 
+`land` (optional ms a frame, default 50) steps frames until the page says its land's tiles are on and drawn (`data-land="ready"` on the hero, `?land=1` only; see docs/design.md), within `SKY_LAND_MS`; a tile that failed, or the time out, stops the script with the page's `__land()`. `stills`, `look` and `check` do the same before a view's frames, so that a view with `land=1` is measured with its tiles.
+
 ## Environment
 
 | Variable | Meaning |
@@ -218,10 +220,18 @@ A file may also hold a list of such scripts: they run one after another in the s
 | `SKY_MEMORY_MAX` | The memory cap under the queue (default `3G`). |
 | `SKY_TIMEOUT` | The time limit in seconds (defaults: trace 900, stills 2400, look 3600, check 5400, drive 900, perf 300). |
 | `SKY_READY_MS` | How long to wait for the page to be ready (default 180000). |
+| `SKY_LAND_MS` | How long to wait for the land's tiles (`?land=1`) to be on and drawn (default 60000). |
+| `SKY_LAND_TILES` | The folder the land's level 2 is served from (`K/IX_IY.webp`; see [The land's tiles](#the-lands-tiles)). Default `tools/land`. `net`: the index as it is, level 2 from the data site. |
 
 With a queue, the command runs again inside it: `heavy timeout --foreground -k 10 T systemd-run --user --scope -p MemoryMax=… -p MemorySwapMax=0 -p TasksMax=500 -p RuntimeMaxSec=… node tools/sky.mjs …` (without `systemd-run` where there is none). It prints one line when it queues. The queue and everything under it run in a process group of their own, and the command passes `SIGINT`, `SIGTERM` and `SIGHUP` on to that group: Ctrl-C stops the run and frees the queue's slot. Without a queue, the command runs directly, with its own time limit.
 
 Chrome always dies with the command: it is started in a process group of its own, under `setpriv --pdeathsig KILL`, and the group is killed on exit, on a signal and on an error. If Chrome or the page's renderer dies, every call waiting on it fails at once, and the run ends with the reason. Its profile goes in a short temporary directory (`/tmp/sky-…`): Chrome puts sockets there, and a long path makes it fail at start. Do not set `TMPDIR` to a long path. A run killed outright leaves its profile behind; each run removes this user's `sky-…` and `sky-base-…` folders older than a day.
+
+### The land's tiles
+
+With `?land=1` the page reads `land/tiles.json`; its level 2 is on the data site (its `base`), on the network. No run of the tools fetches it. Their server answers a page's `land/tiles.json` with an index of its own (`landIndex` in `lib/browser.mjs`): level 2's `base` is `/land-tiles/`, served from a folder (`SKY_LAND_TILES`, default `tools/land`), and its `only` lists the tiles of land that the folder holds. The page leaves the others to level 1, at once and without a fetch, so that a picture depends on the folder alone. (A base given in the page's URL would have left the tiles that the folder lacks to the loader: each tried four times over 42 s before level 1 took its place.)
+
+`tools/land/2` holds the four tiles that the look entries name (`28_19`, `28_20`, `29_19`, `29_20`: the Amazon's mouth, 0.76 MB): with them, the entries' stills are those drawn with the whole level, within 2 levels. For a view elsewhere, point `SKY_LAND_TILES` at a whole level 2 (a copy of the data site's `v1/`, or the builder's output); `SKY_LAND_TILES=net` checks the data site itself.
 
 ### WSL2
 
@@ -248,7 +258,10 @@ Chrome (default `/mnt/c/Program Files/Google/Chrome/Application/chrome.exe`).
   `EXT_disjoint_timer_query_webgl2`) at `--size` (default 1920x1080):
   their mean, median and p90. Read the mean: in some views the frames
   alternate between cheap and dear ones, nearly half of each, and the
-  median jumps from one kind to the other from run to run. Before that, the
+  median jumps from one kind to the other from run to run. Then the dearest
+  frames, of the GPU and of the script (the frame's callback on the main
+  thread): median, p99, max and how many are over 1.25 times the median (a
+  frame in some that makes a table again hides in the mean). Before that, the
   gaps over 250 ms between animation frames before the first picture (the
   script asks for a frame each frame meanwhile): while the GPU process
   waits, the whole browser stands still, the loading screen with it. With
@@ -257,7 +270,9 @@ Chrome (default `/mnt/c/Program Files/Google/Chrome/Application/chrome.exe`).
   With `--shot S`, instead of the GPU time: the canvas as a PNG, S s (real
   time) after the first picture, at the canvas's size (the page's own
   drawing size at this window's device pixel ratio of 1; no `res=1`), written to `PREFIX-<page>-<run>.png`. In flight, that is a
-  picture of S s flown on Direct3D 11.
+  picture of S s flown on Direct3D 11. With `?land=1` it also prints the
+  page's `__land()` as the shot is taken (the tiles on, the place, the
+  loader).
   With `--warm`, a reader's later visits: each run loads the page three
   times on one profile, with Chrome's shader cache on disk as a browser
   keeps it (the other runs turn it off): `cold`, then `reload` (the same
@@ -493,6 +508,9 @@ Other copies broken on purpose, each caught: the loop stopping one frame early (
 | `test/measures.test.mjs` | Unit tests of the measures on synthetic pictures, and of the registry: `node --test tools/test/*.test.mjs`. |
 | `lib/d3d.mjs` | The command `d3d`: Windows Chrome on Direct3D 11, its harness pages, its cleanup. |
 | `lib/d3dperf.mjs` | The command `d3dperf`: its views, the rounds in turns, the verdict. |
+| `land/2/` | Test data: four tiles of the land's level 2 (see [The land's tiles](#the-lands-tiles)). |
+| `test/land-wait.test.mjs`, `test/land.test.mjs` | Unit tests of the land's loader and of the tools' wait and server for it; of the land's place, windows and colours in the page. |
+| `make-land-tiles.py`, `test/land_tiles_test.py` | The land's tiles for `?land=1` (see `docs/design.md`, "Land"), in Python with Pillow and NumPy; its unit tests (the TIFF reader, the Land Cover map's shares by area, Natural Earth's shapes drawn into cells, the two joined, the land and the colour at a coast): `python3 -m unittest discover -s tools/test -p '*_test.py'`. |
 | `test/d3dperf.test.mjs` | Unit tests of `d3dperf`'s arithmetic (the medians, the spread, the verdict, the summary line). |
 | `ref/` | The Monte Carlo reference of the page's atmosphere (see [The reference](#the-reference)); `ref/sky.mjs` reads the page's places of the sun and the moon out of `index.html` (from `onSky` to `moonOnSky`). |
 | `test/sound.test.mjs` | Unit tests of when the page's sound plays (`SkySound.attach` on a fake Web Audio): silent under the loading state, back with the picture; and the page's side of it (`showPicture`, the `covered` option), read from the page's source. |

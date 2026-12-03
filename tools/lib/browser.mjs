@@ -57,18 +57,46 @@ const TYPES = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8',
   '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.glsl': 'text/plain; charset=utf-8',
   '.txt': 'text/plain; charset=utf-8', '.md': 'text/plain; charset=utf-8', '.bin': 'application/octet-stream',
-  '.png': 'image/png', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml', '.wasm': 'application/wasm',
+  '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.svg': 'image/svg+xml', '.wasm': 'application/wasm',
   '.webmanifest': 'application/manifest+json', '.ico': 'image/x-icon',
 };
+// The land's tiles of a level fetched from elsewhere (a `base` in land/tiles.json: level 2's, on the data site) are
+// served from the folder LAND_TILES (K/IX_IY.webp), so that no run needs the network: the index served with a page
+// (landIndex) names /land-tiles/ as that level's base, and lists in `only` the tiles of land the folder holds (the
+// page leaves the others to the coarser level). The folder is SKY_LAND_TILES (a whole level, for example the data
+// site's), else tools/land (the few tiles the look entries name, see landMissing). SKY_LAND_TILES=net serves the
+// index as it is: the tiles come from the data site.
+export const LAND_TILES = process.env.SKY_LAND_TILES || path.join(import.meta.dirname, '..', 'land');
+const LAND_NET = LAND_TILES === 'net';
+export function landIndex(m, has) {
+  return { ...m, levels: m.levels.map((L, k) => {
+    if (!L.base) return L;
+    const there = L.land.filter((t) => has(`${k}/${t}`));
+    return { ...L, base: '/land-tiles/', ...(there.length < L.land.length ? { only: there } : {}) };
+  }) };
+}
+const landHas = (t) => fs.existsSync(path.join(LAND_TILES, `${t}.webp`));
+// The tiles (K/IX_IY) of the list that the folder lacks (none with SKY_LAND_TILES=net).
+export const landMissing = (tiles = []) => (LAND_NET ? [] : tiles.filter((t) => !landHas(t)));
+// Answers a request for a page's land/tiles.json (file: the index on disk) with landIndex's; true when it did.
+export function serveLandIndex(file, res) {
+  if (LAND_NET || !file || !fs.existsSync(file)) return false;
+  res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' });
+  res.end(JSON.stringify(landIndex(JSON.parse(fs.readFileSync(file, 'utf8')), landHas)));
+  return true;
+}
 export async function startServer({ handle } = {}) {
   const roots = [];
   const server = http.createServer((req, res) => {
     const url = new URL(req.url, 'http://x');
     if (handle && handle(req, res, url)) return;
-    const m = /^\/(\d+)(\/.*)$/.exec(decodeURIComponent(url.pathname));
+    const pathname = decodeURIComponent(url.pathname);
+    const tile = !LAND_NET && /^\/land-tiles\/(\d\/\d+_\d+)\.webp$/.exec(pathname);
+    const m = tile ? null : /^\/(\d+)(\/.*)$/.exec(pathname);
     const root = m && roots[+m[1]];
-    let file = root && path.join(root, m[2]);
-    if (file && !(file + path.sep).startsWith(root + path.sep) && file !== root) file = null;
+    let file = tile ? path.join(LAND_TILES, `${tile[1]}.webp`) : root && path.join(root, m[2]);
+    if (root && m[2] === '/land/tiles.json' && serveLandIndex(file, res)) return;
+    if (root && file && !(file + path.sep).startsWith(root + path.sep) && file !== root) file = null;
     if (file && fs.existsSync(file) && fs.statSync(file).isDirectory()) file = path.join(file, 'index.html');
     if (!file || !fs.existsSync(file)) {
       res.writeHead(404, { 'cache-control': 'no-store' });

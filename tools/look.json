@@ -4923,6 +4923,139 @@
    "bad": "#206",
    "fixed": "#206",
    "note": "The fine contrast over the near cloud in the flown still: 9.90 bad (one shake of the near noise for the whole frame, in a first version of #206), 6.14 fixed, 6.30 on main. A still holds the boil as a crumbled, blocky edge; the change from frame to frame over 8 pixels and more (the boil itself) was 21 times main's here, the same as main's once fixed. At 250 km/h the cloud has passed out of the region."
+  },
+  {
+   "name": "land-coast-line-11km",
+   "q": "land=1&date=227&cirrus=0&cloud=0&lat=-0.3&lon=-49.2&time=12&alt=11&pitch=-45&yaw=180",
+   "land": [
+    "2/28_19",
+    "2/28_20",
+    "2/29_19",
+    "2/29_20"
+   ],
+   "reported": "2026-12-03",
+   "wrong": "?land=1: a pale yellow-green line 2 to 3 px wide where the Amazon's brown water meets the land, brighter than either side",
+   "measures": [
+    {
+     "measure": "lineDip",
+     "region": [
+      0.1,
+      0.25,
+      0.85,
+      0.2
+     ],
+     "bright": true,
+     "wander": true,
+     "max": 0.03
+    }
+   ],
+   "bad": "#203",
+   "fixed": "#203",
+   "note": "bad: #203 before the sea's light was made apart (the copy of the light mixed back read as the light after the sea on ANGLE over Mesa's Direct3D 12); fixed: #203 after. lineDip (bright, wander) 0.057 bad, 0.013 fixed."
+  },
+  {
+   "name": "land-brown-river-100km",
+   "q": "land=1&date=227&cirrus=0&cloud=0&lat=-0.3&lon=-49.2&time=12&alt=100&pitch=-60&yaw=180",
+   "land": [
+    "2/28_19",
+    "2/28_20",
+    "2/29_19",
+    "2/29_20"
+   ],
+   "reported": "2026-12-03",
+   "wrong": "?land=1: the Amazon's mouth from 100 km: its brown water drawn in its own colour, the open sea beyond in the sea's",
+   "measures": [
+    {
+     "measure": "meanColour",
+     "region": [
+      0.3,
+      0.25,
+      0.25,
+      0.2
+     ],
+     "of": "rg",
+     "min": 0.9
+    },
+    {
+     "measure": "meanColour",
+     "region": [
+      0.82,
+      0.05,
+      0.18,
+      0.15
+     ],
+     "of": "rg",
+     "max": 0.5
+    },
+    {
+     "measure": "meanColour",
+     "region": [
+      0.82,
+      0.05,
+      0.18,
+      0.15
+     ],
+     "of": "bg",
+     "min": 1.8
+    }
+   ],
+   "bad": "#203",
+   "fixed": "#203",
+   "note": "bad: #203 without the water's own colour (the open sea's body over the river): the river's red over green 0.505; fixed: #203 with it, 1.099."
+  },
+  {
+   "name": "land-open-sea-off-11km",
+   "q": "date=227&cirrus=0&cloud=0&lat=0&lon=-30&time=12&alt=11&pitch=-45&yaw=180",
+   "reported": "2026-12-03",
+   "wrong": "the open sea far from land without ?land=1: what land-open-sea-11km is measured against",
+   "measures": []
+  },
+  {
+   "name": "land-open-sea-11km",
+   "q": "land=1&date=227&cirrus=0&cloud=0&lat=0&lon=-30&time=12&alt=11&pitch=-45&yaw=180",
+   "reported": "2026-12-03",
+   "wrong": "?land=1: the open sea far from land, the page's own sea (the tiles hold no water of its own colour there)",
+   "measures": [
+    {
+     "measure": "meanColour",
+     "region": [
+      0,
+      0.3,
+      1,
+      0.7
+     ],
+     "of": "rg",
+     "against": "land-open-sea-off-11km",
+     "min": 0.995,
+     "max": 1.005
+    },
+    {
+     "measure": "meanColour",
+     "region": [
+      0,
+      0.3,
+      1,
+      0.7
+     ],
+     "of": "bg",
+     "against": "land-open-sea-off-11km",
+     "min": 0.995,
+     "max": 1.005
+    },
+    {
+     "measure": "lumaPct",
+     "region": [
+      0,
+      0.3,
+      1,
+      0.7
+     ],
+     "p": 50,
+     "against": "land-open-sea-off-11km",
+     "min": 0.995,
+     "max": 1.005
+    }
+   ]
   }
  ]
 }

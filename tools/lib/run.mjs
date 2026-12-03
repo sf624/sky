@@ -5,6 +5,7 @@ import { spawnSync } from 'node:child_process';
 import { shortTmp, sleep, withQuality } from './browser.mjs';
 import { formatTrace } from './trace.mjs';
 import { diffPng, fmtDiff } from './png.mjs';
+import { waitLand } from './page.mjs';
 
 const VIEWS = JSON.parse(fs.readFileSync(path.join(import.meta.dirname, '..', 'views.json'), 'utf8'));
 
@@ -65,6 +66,8 @@ export async function runView(session, root, v, size, { png, traceFile } = {}) {
         await p.mouse({ type: 'mouseReleased', x: x1, y: y1, button: 'left', buttons: 0, clickCount: 1 });
       }
     }
+    // The land's tiles, where the page wants them (?land=1), on and drawn before the still's frames.
+    await waitLand(p, { ms: v.ms });
     await p.step(left, v.ms);
     if (png) await p.shot(png);
     // The exposure the page shows the still at (log2; null on a page without window.__exposure).
@@ -148,6 +151,7 @@ export async function drive(session, root, script, size) {
       else if (op === 'size') await p.size(a, b);
       else if (op === 'sleep') await sleep(a);
       else if (op === 'draws') console.log('draws:', JSON.stringify(await p.draws()));
+      else if (op === 'land') console.log('land: ready after', await waitLand(p, { ms: a ?? 50 }), 'frames');
       else if (op === 'frames') for (let i = 0; i < (a || 1); i++) await p.eval('window.__realFrame().then(() => 0)');
       else throw new Error(`drive: unknown step ${op}`);
     }
