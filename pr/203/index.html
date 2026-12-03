@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <!-- The Pages workflow replaces "dev" with the commit (and the pull request) it publishes: shown by ?debug=1. -->
-<meta name="build" content="80acd78 PR #203">
+<meta name="build" content="191b905 PR #203">
 <title>Sky — レイリー散乱の空</title>
 <style>
   :root {
@@ -11492,18 +11492,32 @@ const SkySound = (() => {
     const F = landAxes();
     return [Math.asin(Math.min(1, Math.max(-1, F[5]))), Math.atan2(F[4], F[3])];
   };
-  // ?land=1: the 4 x 4 tiles of a level nearest to x, y (the eye in the
-  // level's tiles, x east from 180 W, y south from the north pole; cols and
-  // rows: the level's), as [ix, iy, slot]: a tile's slot is (ix mod 4) +
-  // 4 (iy mod 4), so that the window moves a column or a row at a time and
-  // the others keep theirs (4 divides cols: no clash across 180 degrees).
-  // The eye has at least 1.5 tiles of it round it.
-  const landWindow = (x, y, cols, rows) => {
-    const x0 = Math.floor(x - 1.5), y0 = Math.min(Math.max(Math.floor(y - 1.5), 0), rows - 4), out = [];
+  // ?land=1: the window of 4 x 4 tiles of a level round x, y (the eye in
+  // the level's tiles, x east from 180 W, y south from the north pole; cols
+  // and rows: the level's), as [ix, iy, slot], and its corner (at: x0, y0):
+  // a tile's slot is (ix mod 4) + 4 (iy mod 4), so that the window moves a
+  // column or a row at a time and the others keep theirs (4 divides cols:
+  // no clash across 180 degrees). A new window has the eye in its middle
+  // tile's width (1.5 to 2.5 tiles from its edges); the window before
+  // (was) is kept while the eye is 1.25 tiles or more from its edges, so
+  // that an eye going back and forth over a tile's middle does not fetch
+  // and put on the same tiles again (between 1.25 and 1.5 tiles the level
+  // fades out towards the tiles past the window's edge, which are not
+  // there: see landHas in fs). A tile leaving is 1.75 tiles from the eye or
+  // more, past the level's fade (1 to 1.5 tiles): it is not drawn.
+  const landWindow = (x, y, cols, rows, was) => {
+    const keep = (e, a, n) => {
+      const d = n ? e - a - n * Math.floor((e - a) / n + 0.5) : e - a;
+      return d >= 1.25 && d <= 2.75;
+    };
+    let x0 = Math.floor(x - 1.5), y0 = Math.min(Math.max(Math.floor(y - 1.5), 0), rows - 4);
+    if (was && keep(x, was[0], cols) && (keep(y, was[1], 0) || was[1] === y0)) [x0, y0] = was;
+    const out = [];
     for (let j = 0; j < 4; j++) for (let i = 0; i < 4; i++) {
       const ix = ((x0 + i) % cols + cols) % cols, iy = y0 + j;
       out.push([ix, iy, (ix % 4) + 4 * (iy % 4)]);
     }
+    out.at = [x0, y0];
     return out;
   };
   const landFrame = () => new Float32Array(landAxes());
@@ -12818,12 +12832,14 @@ const SkySound = (() => {
     // the tile's ix and iy, its fade and its kind, uLandSlot in fs; since:
     // per layer, the page's time it came, null until a frame sees it; want:
     // per layer, the tile its window wants there.)
-    const LAND_LAYERS = 40, LAND_FADE = 500, LAND_FETCHES = 2, LAND_DIR = 'land/';
+    // (LAND_WAIT: the time limit of a tile's fetch, ms; LAND_RETRY, LAND_TRIES: see landMiss.)
+    const LAND_LAYERS = 40, LAND_FADE = 500, LAND_FETCHES = 2, LAND_DIR = 'land/', LAND_WAIT = 20000, LAND_RETRY = 2000, LAND_TRIES = 4;
     const land = { state: LAND_ON ? 'waiting' : 'off', ms: 0, strip: 0, bytes: 0, tiles: 0, version: 0, seen: 0, fading: 0,
       slots: new Float32Array(4 * LAND_LAYERS).fill(-1), since: new Array(LAND_LAYERS).fill(-1), want: new Array(LAND_LAYERS).fill(''),
-      queue: [], fetching: 0, putting: 0, failed: new Set(), eye: new Float32Array(4), levels: null };
+      queue: [], fetching: 0, putting: 0, failed: new Set(), tries: new Map(), at: [], eye: new Float32Array(4), levels: null };
     window.__land = () => ({ state: land.state, ms: land.ms, strip: land.strip, bytes: land.bytes, tiles: land.tiles,
-      waiting: land.queue.length + land.fetching, fading: land.fading, place: landPlace().map(x => x / RAD), sun: state.sun });
+      waiting: land.queue.length + land.fetching, fading: land.fading, place: landPlace().map(x => x / RAD), sun: state.sun,
+      failed: [...land.failed], tries: [...land.tries] });
     // A tile of level k, (ix, iy), for a layer: wanted there (want), and its
     // kind until it comes (-1: to be fetched, or not known; 0: neither land
     // nor water of its own colour).
@@ -12834,7 +12850,28 @@ const SkySound = (() => {
       land.want[layer] = key;
       land.slots.set([ix, iy, 0, known && !L.land.has(`${ix}_${iy}`) ? 0 : -1], 4 * layer);
       land.since[layer] = land.slots[4 * layer + 3] === 0 ? null : -1;
-      if (known && L.land.has(`${ix}_${iy}`) && !land.failed.has(key)) land.queue.push({ k, ix, iy, layer, key });
+      if (known && L.land.has(`${ix}_${iy}`) && !land.failed.has(key) && !land.tries.has(key)) land.queue.push({ k, ix, iy, layer, key });
+    };
+    // A tile that did not come (t): tried again after LAND_RETRY ms, four
+    // times as long each time, up to LAND_TRIES tries in all, if a layer
+    // still wants it; then given up (land.failed: data-land says so).
+    const landMiss = (t, err) => {
+      const n = (land.tries.get(t.key) || 0) + 1;
+      if (timing) console.info(`Sky: land tile ${t.key} did not come (try ${n}): ${err}`);
+      if (n >= LAND_TRIES) {
+        land.tries.delete(t.key);
+        land.failed.add(t.key);
+        console.warn(`Sky: land tile ${t.key} given up after ${n} tries: ${err}`);
+        if (wake) wake();
+        return;
+      }
+      land.tries.set(t.key, n);
+      setTimeout(() => {
+        land.tries.set(t.key, n);
+        if (lost || land.want[t.layer] !== t.key) { land.tries.delete(t.key); return; }
+        land.queue.push({ ...t, again: true });
+        landPump();
+      }, LAND_RETRY * 4 ** (n - 1));
     };
     // (With ?timing, the GPU's time of each tile's upload and mips too, where the GPU tells it.)
     const landTimer = timing && LAND_ON ? gl.getExtension('EXT_disjoint_timer_query_webgl2') : null;
@@ -12898,19 +12935,19 @@ const SkySound = (() => {
         for (let i = 1; i < land.queue.length; i++) if (far(land.queue[i]) < far(land.queue[best])) best = i;
         const t = land.queue.splice(best, 1)[0];
         land.fetching++;
-        fetch(`${LAND_DIR}${t.key}.webp`).then(r => {
-          if (!r.ok) throw new Error(`${t.key}: HTTP ${r.status}`);
+        const stop = new AbortController(), limit = setTimeout(() => stop.abort(), LAND_WAIT);
+        fetch(`${LAND_DIR}${t.key}.webp`, { signal: stop.signal }).then(r => {
+          if (!r.ok) throw new Error(`HTTP ${r.status}`);
           return r.blob();
         }).then(b => {
           land.bytes += b.size;
           return createImageBitmap(b, { premultiplyAlpha: 'none', colorSpaceConversion: 'none' });
         }).then(bitmap => {
+          land.tries.delete(t.key);
           land.putting++;
           setTimeout(() => { land.putting--; landPut(t, bitmap); }, 0);
-        }).catch(err => {
-          land.failed.add(t.key);
-          console.error('Sky: a land tile failed:', err);
-        }).finally(() => {
+        }).catch(err => landMiss(t, stop.signal.aborted ? `no answer in ${LAND_WAIT} ms` : err)).finally(() => {
+          clearTimeout(limit);
           land.fetching--;
           landPump();
         });
@@ -12928,7 +12965,9 @@ const SkySound = (() => {
         const L = land.levels[k], x = px / L.deg, y = py / L.deg;
         land.eye[2 * k - 2] = x;
         land.eye[2 * k - 1] = y;
-        for (const [ix, iy, slot] of landWindow(x, y, L.cols, L.rows)) landWant(k, ix, iy, 8 + 16 * (k - 1) + slot);
+        const w = landWindow(x, y, L.cols, L.rows, land.at[k]);
+        land.at[k] = w.at;
+        for (const [ix, iy, slot] of w) landWant(k, ix, iy, 8 + 16 * (k - 1) + slot);
       }
       land.fading = 0;
       for (let l = 0; l < LAND_LAYERS; l++) {
@@ -12943,12 +12982,12 @@ const SkySound = (() => {
     // data-land on the hero tells the test tools when the tiles the view
     // wants are on and drawn at their full fade ("ready"), or that one
     // failed ("failed"); "loading" meanwhile, and again when the view wants
-    // others. (Not there without ?land=1.) eased: whether this frame is
+    // others, or while a tile waits to be tried again. (Not there without ?land=1.) eased: whether this frame is
     // still easing to the tiles (landEasing).
     const landHero = document.querySelector('.hero');
     if (LAND_ON && landHero) landHero.dataset.land = 'loading';
     const landSay = eased => {
-      const busy = land.state !== 'ready' || land.queue.length || land.fetching || land.putting || land.fading > 0 || eased;
+      const busy = land.state !== 'ready' || land.queue.length || land.fetching || land.putting || land.tries.size || land.fading > 0 || eased;
       const v = land.state === 'failed' || land.failed.size ? 'failed' : busy ? 'loading' : 'ready';
       if (landHero && landHero.dataset.land !== v) landHero.dataset.land = v;
     };
@@ -12979,6 +13018,13 @@ const SkySound = (() => {
         gl.bindTexture(gl.TEXTURE_2D, null);
         land.frame = gl.createFramebuffer();
         gl.activeTexture(gl.TEXTURE0);
+        // (Out of memory for the array, some 280 MB: the land stays off, the page goes on.)
+        if (gl.getError() === gl.OUT_OF_MEMORY) {
+          gl.deleteTexture(land.texture);
+          gl.deleteTexture(land.one);
+          gl.deleteFramebuffer(land.frame);
+          throw new Error('out of memory for the tiles');
+        }
         for (let iy = 0; iy < 2; iy++) for (let ix = 0; ix < 4; ix++) landWant(0, ix, iy, ix + 4 * iy);
         land.state = 'ready';
         mark('land tiles.json');

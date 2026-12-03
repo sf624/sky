@@ -3137,10 +3137,15 @@ nothing more.
 - **On the GPU.** One array on unit 31, `SRGB8_ALPHA8`, 1112 squared, 40
   layers with all their mips (264 MB), trilinear and anisotropic: layers 0
   to 7 hold level 0, 8 to 23 a window of 4 x 4 tiles of level 1, 24 to 39
-  one of level 2. A window is the 4 x 4 tiles nearest the eye; a tile's
+  one of level 2. A window is 4 x 4 tiles round the eye; a tile's
   layer is its slot `(ix mod 4) + 4 (iy mod 4)` in its level's sixteen
   (`landWindow`), so that a window moves a column or a row at a time and
-  the others keep their layers. `uLandSlot` (per layer: ix, iy, fade, kind)
+  the others keep their layers. A new window has the eye in its middle
+  tile's width (1.5 to 2.5 tiles from its edges), and is kept while the
+  eye stays 1.25 tiles from them: an eye going back and forth over a
+  tile's middle fetches nothing again (in between, the level fades out
+  towards the tiles past the window's edge, as towards any tile not
+  there). `uLandSlot` (per layer: ix, iy, fade, kind)
   says what each layer holds; `uLandEye` the eye in level 1's and 2's
   tiles.
 - **Loading.** Once the first picture is shown, `makeSky` fetches
@@ -3155,11 +3160,15 @@ nothing more.
   of the GPU a tile, median, against 0.25 now; the picture is the same
   within the frames' noise.) With `?timing` the console has each tile's
   time on the main thread and on the GPU. A tile without land takes its layer at once (fading in as well),
-  with nothing fetched. Until level 0 is there, and if it fails, the sea is
+  with nothing fetched. A fetch has 20 s (`LAND_WAIT`); a tile that does
+  not come is tried again after 2, 8 and 32 s while a layer still wants
+  it, then given up (`landMiss`). If the GPU has no memory for the array,
+  the land stays off and the page goes on. Until level 0 is there, and if it fails, the sea is
   drawn. `window.__land()` says where it is and what the uploads cost;
   `data-land` on the hero tells the test tools when the tiles the view
-  wants are on and drawn at their full fade (`ready`; `loading` meanwhile,
-  `failed` when one failed; not there without `?land=1`).
+  wants are on and drawn at their full fade (`ready`; `loading` meanwhile
+  and while a tile waits to be tried again, `failed` when one was given
+  up; not there without `?land=1`).
   While a tile comes and fades in, the frames go on as while the exposure
   moves (`landEasing`): the picture follows within a few frames, and its
   mean over frames is not started again (counted as a change of the look,
