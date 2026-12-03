@@ -432,7 +432,8 @@ the overlays; it takes no pointer, so a drag on it turns the eye.
   from the aircraft, as the head does): the speed (km/h, in km/s from
   10 000 km/h on) in a box on the left; the altitude (`altText`, the panel's unit) in a box on the right,
   with the vertical speed (m/s) under it; the aircraft's heading (compass
-  bearing, `bearing`; not the direction of view) in a box at the top. The
+  bearing, `bearing`, with `?land=1` at the place under the eye,
+  `landBearing`; not the direction of view) in a box at the top. The
   heading is a number, not a tape: a tape fixed to the screen would put
   bearings where the world shows other ones whenever the eye looks aside.
   On a narrow screen (a phone upright) the side boxes come in to stay
@@ -3126,6 +3127,268 @@ and stood as dark blue streaks on a pale grey sea; they stay darker than
 the layer's base there, as the low bases are). So the sea
 under an altostratus is grey, not the blue of a clear sky. Their shadow
 (`midShadow`) joins `over`.
+
+## Land (a probe)
+
+Only with `?land=1` (`LAND_ON` in the JS): every program of `fs` is then
+compiled with `#define LAND`, and the code below exists only there.
+Without it the page compiles the code it did before (the source differs
+by the lines inside `#ifdef LAND`, and by the macro `SEA_BODY(k)` in
+`addSea`, which without `LAND` stands for `SEA[k]`, the text of before:
+after the preprocessor the programs are main's), binds nothing more and
+fetches nothing more.
+
+- **The tiles.** Levels 0 and 1 in `land/` beside `index.html`, level 2
+  on the data site (`base`, below): NASA's Blue Marble: Next
+  Generation, the base map of August 2004 (no relief, no bathymetry), from
+  its full resolution (500 m a pixel, 240 a degree; see
+  `THIRD_PARTY_NOTICES.md`; `tools/make-land-tiles.py` builds them). Three
+  levels, each in square WebP tiles of 1080 texels plus a border of 16 of
+  their neighbours' on each side (1112 squared), `land/L/ix_iy.webp` (ix
+  east from 180 W, iy south from the north pole):
+
+  | Level | Texels a degree | At the equator | A tile | Tiles |
+  | --- | --- | --- | --- | --- |
+  | 0 | 12 | 9.3 km | 90 degrees | 4 x 2 |
+  | 1 | 60 | 1.9 km | 18 degrees | 20 x 10 |
+  | 2 | 240 | 0.46 km | 4.5 degrees | 80 x 40 |
+
+  RGB: the colour (of the land and of the water, below); A: the share of
+  land. The share comes from
+  Copernicus's Land Cover map at 100 m (2017; its permanent inland water and
+  open sea are water), taken by area over each source pixel (4.2 x 4.2 of
+  its cells): turbid and green water (the Amazon and its mouth, the Rio de
+  la Plata, the Bohai Sea) is water. Where that map has no land, Natural
+  Earth's land and lakes at 1:10 million decide: on the remote islands it
+  leaves out (Tahiti, Samoa, Guam, Kerguelen, South Georgia; the two maps
+  meet in the open sea, 4.6 km off Natural Earth's coast, where both are
+  sea), where it has no data, and beyond its latitudes (north of 78.25 N,
+  south of 60 S; over the last 0.25 degree inside those lines the two are
+  mixed, so that Spitsbergen and Greenland show no seam); there its land is
+  water where the image shows its own flat open sea, as its coast is a few
+  pixels off the image's, more in north Greenland and round the Antarctic
+  Peninsula; and an island of its of which the image shows no colour of
+  land at all is dropped (a wedge of open water in the Maldives). Ice in the image
+  (every channel at least 170: the ice shelves) is land. North of 83.7 N
+  (`POLE_SEA`), where no land lies, the image is taken as the open sea: it
+  holds there the fill of its polar cap, whose seam along 180 degrees
+  (white smears up to 7 degrees of longitude wide from 83.8 N to the pole,
+  and its first rows) the ice rule took for land, drawn as pale wedges
+  from the pole. Level 2's alpha is
+  that share; level 1 is the 4 x 4 mean of level 2 (its alpha the share
+  of land of the texel), level 0 the 5 x 5 mean of level 1. On the land
+  within 2 source pixels of water or of the colour of water, the colour is
+  that of the land further in: no sea-coloured fringe is drawn as land. On
+  the water the colour is the water's: the image's own open sea (a flat
+  colour, sRGB 2, 5, 20, painted where it has no measure, and the halo its
+  coding left round it) as that flat colour; its measured water as its
+  colour where that is a colour of its own, brown, green, tea-black,
+  turquoise or pale (its distance from the line of clear water, k times
+  the flat colour, over its brightness: the Amazon, the Rio Negro, the Rio
+  de la Plata, the Bohai Sea, the Maldives' reefs), mixed into the flat
+  colour over a pixel or two where wide water meets the open sea (a plume,
+  a turbid coast: more than a fifth to two fifths of the pixels within
+  some 4 are its own colour); a reef's rim or a lagoon a pixel or two wide
+  among the open sea is kept whole, as sharp as the image's, and the halo
+  round the flat colour is that colour only where it has no colour of its
+  own (a dim rim lies within it); else the flat colour. Water that the
+  image shows in the colour of the land round it (within 6 to 16 levels:
+  a narrow river, a flooded forest the map calls water) has no colour of
+  its own to give. Its measured deep
+  water is darker than its flat sea ((0, 0, 8) off Naples, in the
+  Maldives' basin, in Lake Superior), darker than clear water is: that
+  counts as the open sea. Within 2 source pixels of land, and where it
+  shows the land's colour, the water's colour is the mean of the water of
+  a colour of its own within some 3 pixels, falling to the flat colour
+  where there is little of it. A texel's colour is the mean of its
+  land's and its water's by its share of land. A tile with neither land nor
+  water of a colour of its own is not written; `land/tiles.json` lists the
+  tiles of each level that are (as `land`). Each level names where its
+  tiles are fetched from (`base`: the directory that holds
+  `K/IX_IY.webp`; empty, beside the page; `--base` of the tool): levels 0
+  and 1 are beside the page (`land/0`, `land/1`), level 2 is on the data
+  site, https://sf624.github.io/sky-land/v1/ (see
+  [Publishing](development.md#publishing)). On another host they are
+  fetched with CORS, as GitHub Pages serves them. A level may also list
+  the tiles of its land that are there (`only`: the others are not known,
+  and the coarser level shows; the test tools' index has it, the page's
+  never: see `tools/README.md`). A tile that is
+  not there, or a host that does not answer, leaves the level under it
+  in its place without a word from the page (see `landMiss`; the browser
+  itself still logs each failed request).
+- **On the GPU.** One array on unit 31, `SRGB8_ALPHA8`, 1112 squared, 40
+  layers with all their mips (264 MB), trilinear and anisotropic: layers 0
+  to 7 hold level 0, 8 to 23 a window of 4 x 4 tiles of level 1, 24 to 39
+  one of level 2. A window is 4 x 4 tiles round the eye; a tile's
+  layer is its slot `(ix mod 4) + 4 (iy mod 4)` in its level's sixteen
+  (`landWindow`), so that a window moves a column or a row at a time and
+  the others keep their layers. A new window has the eye in its middle
+  tile's width (1.5 to 2.5 tiles from its edges), and is kept while the
+  eye stays 1.25 tiles from them: an eye going back and forth over a
+  tile's middle fetches nothing again (in between, the level fades out
+  towards the tiles past the window's edge, as towards any tile not
+  there). `uLandSlot` (per layer: ix, iy, fade, kind)
+  says what each layer holds; `uLandEye` the eye in level 1's and 2's
+  tiles.
+- **Loading.** Once the first picture is shown, `makeSky` fetches
+  `land/tiles.json`, makes the array and asks for level 0's tiles; every
+  frame `landTick` asks for the windows' tiles, the nearest to the eye
+  first, two fetches at a time. A tile is decoded off the main thread
+  (`createImageBitmap`) and put on in a task of its own (`landPut`: into
+  a texture of one layer, `land.one`, whose mips are made there, then
+  copied level by level into its layer of the array), then fades in over
+  0.5 s of the page's time. (The array's own `generateMipmap` made the
+  mips of all 40 layers for each tile: on Direct3D 11, RTX 3090, 0.85 ms
+  of the GPU a tile, median, against 0.25 now; the picture is the same
+  within the frames' noise.) With `?timing` the console has each tile's
+  time on the main thread and on the GPU. A tile without land takes its layer at once (fading in as well),
+  with nothing fetched. A fetch has 20 s (`LAND_WAIT`); a tile that does
+  not come is tried again after 2, 8 and 32 s while a layer still wants
+  it, then given up (`landMiss`). If the GPU has no memory for the array,
+  the land stays off and the page goes on. Until level 0 is there, and if it fails, the sea is
+  drawn. `window.__land()` says where it is and what the uploads cost
+  (and the sun as placed for the tables, the compass's heading);
+  `data-land` on the hero tells the test tools when the tiles the view
+  wants are on and drawn at their full fade (`ready`; `loading` meanwhile
+  and while a tile waits to be tried again, `failed` when one was given
+  up; not there without `?land=1`).
+  While a tile comes and fades in, the frames go on as while the exposure
+  moves (`landEasing`): the picture follows within a few frames, and its
+  mean over frames is not started again (counted as a change of the look,
+  each tile restarted it, and a flight showed the clouds' grain for half a
+  second).
+- **The place.** The eye's place on the Earth is `lat` and `lon` at the
+  start, the page's -z north there. The way flown since turns the page's
+  axes round the Earth's centre, a step at a time, along the way the step
+  points in the eye's own axes (`landStep`, `state.landTurn`): a flight
+  follows a great circle, over the poles and across 180 degrees as
+  anywhere, and the ground moves under the eye as the eye moves in the
+  page (on a flat map of degrees, the probe's first mapping, the ground
+  slid sideways: 15 km flown north after 2000 km east at 60 N went 8 km
+  east). A great circle and not a rhumb line, because a rhumb line keeps
+  the page's -z north, and north cannot stay one way over a pole: the
+  ground would turn half round under the eye there. So, flown far, the
+  page's -z is no longer north; the sun, the moon and the stars turn with
+  the page's axes (`landSky` in `celestial`), so that they stand where
+  they stand over the place reached at that moment, and the stars' north
+  is the land's. In flight they follow the axes every frame (`celestial`,
+  their uniforms), and so do the lights' heights. The tables made from
+  them follow the sky as last placed (`state.placed`, `placed`), placed
+  again each time the axes have turned by 0.02 degrees (`LAND_SKY_STEP`, a
+  third of a pixel, some 2 km flown): the air's table is then made again a
+  part a frame over 16 frames (`LUT_SPREAD`, `lut.job`), each part for the
+  lights of its frame (it is the same for lights turned round the
+  vertical: the scene reads it from the stronger light's azimuth, this
+  frame's), the light's depth map a layer a frame (its layers left stale,
+  `m.old`), the sky's light on the clouds and the meter's weights at once
+  (cheap, or on the meter's own reading). Made again every frame, the
+  tables cost 5.4 ms a frame more on Direct3D 11; made at once at each
+  placing, the frames that did took as long, some four a second at
+  30 000 km/h, and the sun and the stars moved in steps of up to 0.02
+  degrees. (The clock and the panel's latitude and longitude stay the
+  start's. The HUD's compass shows the bearing at the place under the eye,
+  `landBearing`: flown far, the page's north is no longer north there.)
+  `uLandFrame` holds the page's axes there (x west, y up, z
+  south) on the Earth's: a point of the sphere `RG` is turned into its
+  latitude and longitude exactly, from orbit too. The weather knows
+  nothing of the land.
+- **Drawing** (`landAt`, `landLevel`, `addLand`, called where the scene
+  meets the sea). Each level is read with `textureGrad` along the pixel's
+  footprint on the ground (as the sea's, turned into degrees east and
+  south), from the finest, each over what is left of the coarser: a level
+  weighs by its tile's fade, by the footprint (a finer level hands over to
+  the coarser from 2 to 4 of its texels across, 16 to 32 along: so it reads
+  its mips 0 to 2, and along up to 16 texels and the filter's own past the
+  pixel, more than the border's 16 only at the end of the hand-over, where
+  it weighs nearly nothing), and by the
+  distance from the eye (from 1 to 1.5 of its tiles: always inside its
+  window, and smooth in time as the eye moves). A tile not there leaves
+  its place to the level under it, level 0 to the sea, and its neighbours
+  fade out towards it over their last 16 texels (`LAND_EDGE`): both sides
+  of a tile's edge weigh the level by the product of the tiles that meet
+  there (their fades in time, 0 for one not there), so that no line shows
+  along the edge of the tiles published, beside a tile that failed, or
+  while one loads (from 3 km over the edge of level 2's test tiles at
+  22.5 E, a step of 4.3 levels along a straight line before). Where the
+  footprint is smaller than a texel, the mask through a cubic B-spline
+  (four bilinear reads, after Sigg and Hadwiger, 2005), whose half is a
+  smooth curve: read bilinearly it bent at every texel's edge, and from 11
+  km a coast was a chain of straight pieces 7 km long. The latitude comes
+  from the distance to the Earth's axis (`atan`), not from `asin` of the
+  height along it, whose steps near a pole (6e-8 in a float) made rings
+  some 2 km apart round it, and wedges of 72 S's coast round the south
+  pole where it came to the pole itself (the tile's other edge). The coast
+  is as sharp as the footprint where the texels are larger than it, and the
+  mask's own mean where the footprint is as large as a texel
+  (`smoothstep` round a half, as wide as the footprint over the texel,
+  0.002 to 0.5). Along a coast the land's colour and the water's are
+  taken apart: a texel's colour is the mean of the two by its share of
+  land, and read as it is, the water took the land's colour over a texel
+  or more (a pale rim along every coast, the land's colour as the water's
+  body under the sky's mirror) and the land the water's. Four more reads
+  round the pixel, a texel or more off along the footprint's axes, and the
+  read at the pixel give the land's colour from those that are most land
+  (each weighed by its share to the 8th power) and the water's from those
+  that are most water, taken in smoothly as the share at the pixel leaves
+  0 or 1. Those four reads take a footprint along of at most 8 texels
+  (`LAND_REACH`), and offsets to match, so that they stay some 14 texels
+  from the pixel, inside the border: uncut they reached 20 texels at a
+  footprint of 16 along and 36 in the hand-over, where past the border the
+  edge's texels repeat and the two sides of a tile's edge could read
+  different colours. (No seam could be seen even so: such footprints lie
+  on the far, grazing ground, from 11 km in the haze of the horizon, from
+  100 km some 450 km off, where cutting the reads moved 19 pixels of two
+  million by 4 levels at most.) (Least squares on the reads, as means of two colours, smeared a
+  pale halo over the sea: the tiles' lossy coding gives the texels next to
+  a coast the other side's tint.) The land's colour is decoded from sRGB, its luminance mapped to
+  `0.5 Y^0.6` with its hue kept (the map's colours are a picture's: a
+  forest 0.018 and the Sahara 0.42 of luminance, where they reflect some
+  0.045 and 0.3; a guess for the probe), and turned into a spectrum by three
+  smooth bands mixed so that each channel has its own colour in the sun
+  (`landBasis`). The ground is matt: the light's own through the air and
+  the clouds (`down.x`, as the sea's body) and the sky's (`down.y` times
+  the light of the sky at the ground, as the sea's body). The sea's light
+  is made apart and added by what is not land, and not computed where all
+  is land: no waves, glitter, foam or mirror inland. (Made in the pixel's
+  light and mixed back with a copy of the light from before, it was not
+  weighed at all on ANGLE over Mesa's Direct3D 12, the GL of WSL: the copy
+  read as the light after the sea, so every coast had all of the sea's
+  light and the land's over it, a pale line 2 to 3 pixels wide from 11 km,
+  brighter than either side.) The air in front, the clouds'
+  shadows and the haze are the sea's.
+- **The water's own colour.** The water's colour is read as the land's,
+  level over level; a tile without an image and what no level covers count
+  as the open sea's flat colour. Its distance from that colour, in levels
+  of sRGB (the largest channel's), says how much of it is the water's own:
+  none up to 4 levels (the tiles' lossy coding moves the flat colour by up
+  to 3 near a coast), all from 12; and only where a read near is mostly
+  water (`LAND_PURE`: from none of it where the purest read the coast's
+  four and the pixel's give is 0.6 water, to all at 0.9). A channel
+  narrower than two texels, and the band along a coast, give a water's
+  colour that holds the land's and the coding's tint of it (the 4:2:0
+  chroma of a texel next to land is the mean of the two): drawn, pale
+  green rims along the Amazon's channels, and narrow channels the colour
+  of the land round them; there the body is the sea's. The sea's body (`SEA` in `addSea`, the
+  light scattered back out of the water) is then that colour as a
+  reflectance, mixed with the sea's own by that share (`seaBody`). The
+  water's colour is decoded by undoing the map's own stretch (Stöckli et
+  al., 2005, table 1: a cubic from MODIS's reflectance to the level, through
+  25 % at 179 and 75 % at 240, that gives the open sea's 0.2, 0.55 and 2 %
+  its 2, 5, 20), not by the land's guess: that lifts dark colours some
+  fivefold, and water a few levels off the flat sea drew a pale rim along
+  every coast: a brown river sends back brown light, a reef
+  turquoise, the Rio Negro next to nothing. The mirror of the sky and the
+  clouds, the glitter, the foam and the air in front are the sea's. Over
+  the open sea the share is 0, and the sea is the page's own. Nothing of
+  it depends on the eye's, the sun's or the moon's height; it is
+  continuous wherever the tiles' colour is (filtering, mips, levels,
+  fades).
+- **Not reworked.** The air's tables take the ground as `ALBEDO` = 0.07,
+  the sea's: over a desert (some 0.35) the sky's light from below and the
+  light on the clouds' bases are those of a sea. The exposure meter meters
+  the bright ground as it meters anything else.
+- **Samplers.** The scene reads 15 textures; the array is the 16th,
+  Direct3D 11's last.
 
 ## Middle clouds
 
@@ -6582,6 +6845,7 @@ later if the page starts without cirrus: when cirrus is first shown):
 | `uIceWay` | 11 | a quarter of the ice's size, RGBA8, mipmapped, repeating | `ice` shader, from the ice and its age | R, G: the way the ice runs; B, A: the mean age of the ice, with its weight |
 | `uCiMap` | 13 | 256^2 over 256 km, RGBA8, mipmapped, repeating | `ice` shader | The cirrus's map: how much for each deck, and of what kinds |
 | `uRolls` | 25 | the level's `rolls`: 1024^2 over 128 km (`low`, `mid` 512^2 over 64 km; 256^2 without a GPU), RG16F, mipmapped, repeating; one texel of RG8 where the GPU draws into no half floats | `rolls` shader, 483 draws in batches, only on a page with middle clouds (at start, or when they are first shown) | The middle clouds' rolls (see [Middle clouds](#middle-clouds)). R: the pattern, -1 in a trough to 1 on a crest; G: its envelope |
+| `uLand` | 31 | 1112 x 1112 x 40, SRGB8_ALPHA8, mipmapped, trilinear and anisotropic where available, clamped (264 MB with its mipmaps) | JS, from the tiles (`land/`, and the data site for level 2) after the first picture, a tile at a time, only with `?land=1` | The ground's colour and the share of land, three levels of tiles (see [Land](#land-a-probe)) |
 
 Made with the clouds' amount (at the first frame, and again when `cloud`
 changes), by `fs` itself compiled with `TOPS_MAP` (`topsProg`):

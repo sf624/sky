@@ -146,6 +146,7 @@ the browser too.
 
 MIT licence ([LICENSE](LICENSE)).
 A few small pieces of code and data by others are under their own terms (MIT, BSD and others); [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) lists them, with the star data from Wikidata (CC0).
+The land of the probe (`?land=1`) is made from Blue Marble: Next Generation, credit "NASA Earth Observatory"; from the Copernicus Global Land Service's Land Cover 100 m (CC BY 4.0), modified; and from Natural Earth (public domain).
 
 ## For developers
 
