@@ -142,6 +142,18 @@ test('lineDip: tilt follows a sloping line', () => {
   assert.ok(M.lineDip(slope, { tilt: 0.2 }) > 0.12, `tilted ${M.lineDip(slope, { tilt: 0.2 })}`);
 });
 
+test('lineDip bright, wander: a pale rim along a wandering coast, not the coast itself', () => {
+  const n = noise(9);
+  // Water (dark) above a coast that wanders some 20 rows, land (lighter) below; the rim two rows on the coast.
+  const coast = (x) => 120 + Math.round(10 * Math.sin(x / 15));
+  const ground = (x, y) => (y < coast(x) ? 90 : 140) + 10 * (n(x, y) - 0.5);
+  const rim = pic(W, H, (x, y) => ground(x, y) + (y === coast(x) || y === coast(x) + 1 ? 40 : 0));
+  const plain = pic(W, H, ground);
+  assert.ok(M.lineDip(rim, { bright: true, wander: true }) > 0.15, `rim ${M.lineDip(rim, { bright: true, wander: true })}`);
+  assert.ok(M.lineDip(plain, { bright: true, wander: true }) < 0.05, `coast ${M.lineDip(plain, { bright: true, wander: true })}`);
+  assert.ok(M.lineDip(rim, { bright: true }) < 0.1, `rows across ${M.lineDip(rim, { bright: true })}`);
+});
+
 test('detailScale: larger blobs, larger scale', () => {
   const fine = pic(W, H, ((m) => (x, y) => 128 + 100 * (m(x * 3, y * 3) - 0.5))(noise(2)));
   assert.ok(M.detailScale(natural) > 1.5 * M.detailScale(fine));

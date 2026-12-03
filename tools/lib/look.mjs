@@ -6,6 +6,7 @@ import { readPng, writePng } from './png.mjs';
 import { MEASURES } from './measures.mjs';
 import { stillQuery, runView, parseSize } from './run.mjs';
 import { sheet } from './sheet.mjs';
+import { LAND_TILES, landMissing } from './browser.mjs';
 
 export const REGISTRY_FILE = path.join(import.meta.dirname, '..', 'look.json');
 export const loadRegistry = (file = REGISTRY_FILE) => JSON.parse(fs.readFileSync(file, 'utf8'));
@@ -70,6 +71,11 @@ const fmt = (v) => (Math.abs(v) >= 100 ? v.toFixed(0) : Math.abs(v) >= 10 ? v.to
 // Renders the stills of the entries into dir (NAME.png; one render per distinct query). Returns errors by name.
 export async function render(session, root, list, size, dir, reg = loadRegistry()) {
   fs.mkdirSync(dir, { recursive: true });
+  // (An entry's land: the tiles of a level fetched from elsewhere that its view needs, K/IX_IY; see LAND_TILES.)
+  for (const e of list) {
+    const missing = landMissing(e.land);
+    if (missing.length) throw new Error(`look: ${e.name} needs the land's tiles ${missing.join(', ')}, not in ${LAND_TILES} (SKY_LAND_TILES)`);
+  }
   const done = new Map(), errors = {};
   for (const e of list) {
     for (const st of stillsOf(e)) {

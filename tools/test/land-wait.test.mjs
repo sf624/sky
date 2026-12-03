@@ -1,0 +1,120 @@
+// Unit tests of the wait for the land's tiles: the page's mark (landSay, read out of index.html) and the tools'
+// wait on it (waitLand); the index's only (landWant) and the tools serving a level's tiles from a folder: node --test tools/test/
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import { PAGE } from '../ref/air.mjs';
+import { waitLand } from '../lib/page.mjs';
+import { landIndex, landMissing, startServer } from '../lib/browser.mjs';
+import { loadRegistry } from '../lib/look.mjs';
+import os from 'node:os';
+import path from 'node:path';
+
+// landSay of the page, on a land object and a hero of our own.
+function landSay(land, hero) {
+  const text = fs.readFileSync(PAGE, 'utf8'), head = '    const landSay = eased => {';
+  const a = text.indexOf(head);
+  assert.ok(a >= 0, 'landSay not found');
+  const b = text.indexOf('\n    };\n', a);
+  return new Function('land', 'landHero', text.slice(a, b + 7) + 'return landSay;')(land, hero);
+}
+
+const done = () => ({ state: 'ready', queue: [], fetching: 0, putting: 0, fading: 0, failed: new Set(), tries: new Map() });
+
+test('the page says ready only when no tile is asked for, fetched, put on or fading, and the frame is not easing', () => {
+  const hero = { dataset: {} };
+  const land = done(), say = landSay(land, hero);
+  say(false);
+  assert.equal(hero.dataset.land, 'ready');
+  say(true);
+  assert.equal(hero.dataset.land, 'loading', 'a frame still easing to the tiles');
+  for (const [k, v] of [['state', 'loading'], ['queue', [{}]], ['fetching', 1], ['putting', 1], ['fading', 0.3], ['tries', new Map([['2/1_1', 1]])]]) {
+    const l = { ...done(), [k]: v };
+    landSay(l, hero)(false);
+    assert.equal(hero.dataset.land, 'loading', k);
+  }
+  const f = done();
+  f.failed.add('2/1_1');
+  landSay(f, hero)(false);
+  assert.equal(hero.dataset.land, 'failed', 'a tile failed');
+  landSay({ ...done(), state: 'failed' }, hero)(false);
+  assert.equal(hero.dataset.land, 'failed', 'no tiles.json');
+});
+
+// A page that says `marks` one after another, a frame each.
+function fakePage(marks) {
+  const p = { steps: 0, url: 'fake', errors: [] };
+  p.eval = async (x) => x.includes('__land') ? '{"state":"ready"}' : marks[Math.min(p.steps, marks.length - 1)];
+  p.step = async (n) => { p.steps += n; };
+  return p;
+}
+
+test('the tools wait for the land: none without the mark, frames until ready, a clear failure', async () => {
+  const rest = async () => {};
+  assert.equal(await waitLand(fakePage(['']), { rest }), 0, 'no data-land: no wait');
+  assert.equal(await waitLand(fakePage(['ready']), { rest }), 0);
+  const p = fakePage(['loading', 'loading', 'loading', 'ready']);
+  assert.equal(await waitLand(p, { rest }), 3);
+  assert.equal(p.steps, 3);
+  await assert.rejects(waitLand(fakePage(['loading', 'failed']), { rest }), /failed.*fake/s);
+  let t = 0;
+  await assert.rejects(waitLand(fakePage(['loading']), { rest, limit: 1000, clock: () => (t += 300) }), /not drawn after 1000 ms/);
+});
+
+// landWant of the page, on a land object of our own.
+function landWant(land) {
+  const text = fs.readFileSync(PAGE, 'utf8'), head = '    const landWant = (k, ix, iy, layer) => {';
+  const a = text.indexOf(head);
+  assert.ok(a >= 0, 'landWant not found');
+  const b = text.indexOf('\n    };\n', a);
+  return new Function('land', text.slice(a, b + 7) + 'return landWant;')(land);
+}
+
+test('the index\'s only: a tile of land left out is not known (no fetch, the coarser level), one of sea still is', () => {
+  const run = (only) => {
+    const land = { want: new Array(3).fill(''), slots: new Float32Array(12).fill(-1), since: new Array(3).fill(-1), queue: [],
+      failed: new Set(), tries: new Map(), gone: new Set(), hosts: new Map(),
+      levels: [null, null, { land: new Set(['1_1', '2_1']), only: only && new Set(only), url: 'https://x/v1/' }] };
+    const want = landWant(land);
+    want(2, 1, 1, 0);
+    want(2, 2, 1, 1);
+    want(2, 3, 1, 2);
+    return { queued: land.queue.map((t) => t.key), kinds: [...land.slots].filter((_, i) => i % 4 === 3) };
+  };
+  assert.deepEqual(run(null), { queued: ['2/1_1', '2/2_1'], kinds: [-1, -1, 0] });
+  assert.deepEqual(run(['1_1']), { queued: ['2/1_1'], kinds: [-1, -1, 0] });
+});
+
+test('the tools serve the land of a level fetched from elsewhere from a folder: the index names it, and lists what it holds', async () => {
+  const m = { size: 1112, border: 16, levels: [{ base: '', land: ['0_0'] }, { base: '', land: ['1_1'] },
+    { base: 'https://sf624.github.io/sky-land/v1/', land: ['28_19', '28_20', '0_0'] }] };
+  const has = (t) => ['2/28_19', '2/28_20'].includes(t);
+  const got = landIndex(m, has);
+  assert.deepEqual(got.levels.slice(0, 2), m.levels.slice(0, 2));
+  assert.deepEqual(got.levels[2], { base: '/land-tiles/', land: ['28_19', '28_20', '0_0'], only: ['28_19', '28_20'] });
+  assert.equal('only' in landIndex(m, () => true).levels[2], false);
+  assert.equal(m.levels[2].base, 'https://sf624.github.io/sky-land/v1/', 'the index read is not changed');
+  // The look entries' tiles are in the folder (tools/land unless SKY_LAND_TILES); a tile it lacks is named.
+  const need = loadRegistry().entries.flatMap((e) => e.land || []);
+  assert.ok(need.length > 0);
+  assert.deepEqual(landMissing(need), []);
+  if (!process.env.SKY_LAND_TILES) assert.deepEqual(landMissing(['2/29_20', '2/0_0']), ['2/0_0']);
+  // Served: the index with a page, the tiles from the folder.
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sky-land-'));
+  try {
+    fs.mkdirSync(path.join(dir, 'land'));
+    fs.writeFileSync(path.join(dir, 'land', 'tiles.json'), JSON.stringify(m));
+    fs.writeFileSync(path.join(dir, 'index.html'), '');
+    const server = await startServer();
+    try {
+      const page = server.url(dir);
+      const index = await (await fetch(new URL('land/tiles.json', page))).json();
+      if (process.env.SKY_LAND_TILES !== 'net') {
+        assert.equal(index.levels[2].base, '/land-tiles/');
+        const r = await fetch(new URL(`${index.levels[2].base}2/29_20.webp`, page));
+        assert.equal(r.status, landMissing(['2/29_20']).length ? 404 : 200);
+        assert.equal((await fetch(new URL('/land-tiles/2/0_0.webp', page))).status, 404);
+      }
+    } finally { server.close(); }
+  } finally { fs.rmSync(dir, { recursive: true }); }
+});

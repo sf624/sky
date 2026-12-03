@@ -24,6 +24,26 @@ const READY = `(() => {
   return document.readyState === 'complete' && (!el || v === 'ready') ? 'ready' : '';
 })()`;
 const QUIET_MS = 300;
+
+// The land's tiles (?land=1): the page marks the hero data-land, "loading" until the tiles its view wants are on
+// and drawn at their full fade, then "ready" ("failed" when one failed); without it, nothing to wait for. They come
+// over the network after the first picture and are put on in the page's timers, so the wait steps frames (of ms
+// each, on the fake clock) until the page says "ready", within limit ms of real time. Returns the frames stepped.
+const LAND_MS = +(process.env.SKY_LAND_MS || 60000);
+const LAND = `(() => { const el = document.querySelector('[data-land]'); return el ? el.dataset.land : ''; })()`;
+export async function waitLand(page, { ms = 50, limit = LAND_MS, pause = 20, clock = Date.now, rest = sleep } = {}) {
+  const t0 = clock();
+  for (let frames = 0;; frames++) {
+    const v = await page.eval(LAND);
+    if (!v || v === 'ready') return frames;
+    const why = async () => `${page.url || 'the page'}: ${await page.eval('JSON.stringify(window.__land ? window.__land() : null)')}`
+      + (page.errors?.length ? '\n' + page.errors.join('\n') : '');
+    if (v === 'failed') throw new Error(`the land's tiles failed (data-land="failed"): ${await why()}`);
+    if (clock() - t0 > limit) throw new Error(`the land's tiles not drawn after ${limit} ms (SKY_LAND_MS), ${frames} frames: ${await why()}`);
+    await page.step(1, ms);
+    await rest(pause);
+  }
+}
 const RENDERER = `(() => { const g = document.createElement('canvas').getContext('webgl2');
   const e = g && g.getExtension('WEBGL_debug_renderer_info'); return e ? g.getParameter(e.UNMASKED_RENDERER_WEBGL) : '?'; })()`;
 
