@@ -1004,7 +1004,9 @@ with `?land=1`) are on the site too.
 
 - The project is under the MIT licence (`LICENSE`).
 - Use only material under MIT-compatible terms: MIT, BSD, Apache-2.0, CC0,
-  or the public domain.
+  or the public domain; for data, also terms that ask only for a credit
+  (CC BY 4.0, as Copernicus's Land Cover map), with the notice they ask
+  for. Never share-alike or non-commercial terms.
 - Do not copy code from Shadertoy (its default licence is CC BY-NC-SA),
   from GPL projects, or from any source without a compatible licence.
   Write the code yourself from published ideas (papers, talks, articles),

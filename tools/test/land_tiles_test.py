@@ -1,11 +1,14 @@
 """Unit tests of tools/make-land-tiles.py: python3 -m unittest discover -s tools/test -p '*_test.py'"""
 import importlib.util
+import io
 import os
 import struct
 import tempfile
 import unittest
+import zlib
 
 import numpy as np
+from PIL import Image
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 spec = importlib.util.spec_from_file_location('make_land_tiles', os.path.join(HERE, '..', 'make-land-tiles.py'))
@@ -36,6 +39,116 @@ def write_shp(path, polygons):
     head += struct.pack('<2i4d4d', 1000, 5, -180, -90, 180, 90, 0, 0, 0, 0)
     with open(path, 'wb') as f:
         f.write(head + recs)
+
+
+def write_tiff(a, big=False, tile=None, rows=None, deflate=False, predictor=1, per=None, order='<', top=90.0):
+    """A one-band 8-bit TIFF of `a` (strips of `rows` rows, or tiles of `tile` squared), optionally georeferenced."""
+    h, w = a.shape
+    blocks = []
+    if tile:
+        for y in range(0, h, tile):
+            for x in range(0, w, tile):
+                b = np.zeros((tile, tile), np.uint8)
+                part = a[y:y + tile, x:x + tile]
+                b[:part.shape[0], :part.shape[1]] = part
+                blocks.append(b)
+    else:
+        rows = rows or h
+        blocks = [a[y:y + rows] for y in range(0, h, rows)]
+    datas = []
+    for b in blocks:
+        if predictor == 2:
+            b = np.diff(b.astype(np.int16), axis=1, prepend=0).astype(np.uint8)
+        raw = np.ascontiguousarray(b).tobytes()
+        datas.append(zlib.compress(raw) if deflate else raw)
+    off_fmt, cnt_fmt = ('Q', 16) if big else ('I', 4)
+    entries = [(256, 4, [w]), (257, 4, [h]), (258, 3, [8]), (259, 3, [8 if deflate else 1]), (262, 3, [1]),
+               (277, 3, [1]), (317, 3, [predictor])]
+    if tile:
+        entries += [(322, 3, [tile]), (323, 3, [tile]), (324, cnt_fmt, None), (325, cnt_fmt, [len(d) for d in datas])]
+    else:
+        entries += [(273, cnt_fmt, None), (278, 3, [rows]), (279, cnt_fmt, [len(d) for d in datas])]
+    if per:
+        entries += [(33550, 12, [1 / per, 1 / per, 0.0]), (33922, 12, [0.0, 0.0, 0.0, -180.0, top, 0.0])]
+    entries.sort()
+    fmt = {3: 'H', 4: 'I', 12: 'd', 16: 'Q'}
+    head = 16 if big else 8
+    esize, inline = (20, 8) if big else (12, 4)
+    ifd_size = (8 if big else 2) + esize * len(entries) + (8 if big else 4)
+    extra_at = head + ifd_size
+    extra = b''
+    data_at = None
+    # Values that do not fit inline go after the IFD; the data after them.
+    sizes = {t: struct.calcsize(order + fmt[k] * len(v if v is not None else datas)) for t, k, v in entries}
+    data_at = extra_at + sum(s for t, s in sizes.items() if s > inline)
+    offsets, at = [], data_at
+    for d in datas:
+        offsets.append(at)
+        at += len(d)
+    out_entries = b''
+    for t, k, v in entries:
+        v = offsets if v is None else v
+        packed = struct.pack(order + fmt[k] * len(v), *v)
+        if len(packed) > inline:
+            val = struct.pack(order + ('Q' if big else 'I'), extra_at + len(extra))
+            extra += packed
+        else:
+            val = packed.ljust(inline, b'\0')
+        out_entries += struct.pack(order + ('HHQ' if big else 'HHI'), t, k, len(v)) + val
+    mark = b'II' if order == '<' else b'MM'
+    if big:
+        header = mark + struct.pack(order + 'HHHQ', 43, 8, 0, head)
+        ifd = struct.pack(order + 'Q', len(entries)) + out_entries + struct.pack(order + 'Q', 0)
+    else:
+        header = mark + struct.pack(order + 'HI', 42, head)
+        ifd = struct.pack(order + 'H', len(entries)) + out_entries + struct.pack(order + 'I', 0)
+    assert len(header) + len(ifd) == extra_at and extra_at + len(extra) == data_at
+    return header + ifd + extra + b''.join(datas)
+
+
+class TiffTest(unittest.TestCase):
+    def setUp(self):
+        self.a = np.random.default_rng(1).integers(0, 256, (37, 53), dtype=np.uint8)
+
+    def read(self, data, r0=0, r1=None):
+        f = io.BytesIO(data)
+        lay = T.tiff_layout(f)
+        return T.tiff_rows(f, lay, r0, r1 or lay['height'], {}), lay
+
+    def test_layouts(self):
+        for kw in [{}, {'rows': 5}, {'rows': 5, 'deflate': True}, {'rows': 7, 'deflate': True, 'predictor': 2},
+                   {'big': True, 'tile': 16}, {'big': True, 'tile': 16, 'deflate': True, 'predictor': 2},
+                   {'tile': 16, 'order': '>'}, {'big': True, 'rows': 4, 'order': '>', 'deflate': True}]:
+            with self.subTest(**kw):
+                got, lay = self.read(write_tiff(self.a, **kw))
+                self.assertEqual((lay['width'], lay['height']), (53, 37))
+                np.testing.assert_array_equal(got, self.a)
+
+    def test_rows_across_blocks(self):
+        data = write_tiff(self.a, big=True, tile=16, deflate=True)
+        f = io.BytesIO(data)
+        lay = T.tiff_layout(f)
+        cache = {}
+        for r0, r1 in [(0, 3), (3, 20), (20, 37), (14, 18)]:
+            np.testing.assert_array_equal(T.tiff_rows(f, lay, r0, r1, cache), self.a[r0:r1])
+
+    def test_lzw_through_pillow(self):
+        buf = io.BytesIO()
+        Image.fromarray(self.a).save(buf, 'TIFF', compression='tiff_lzw')
+        got, lay = self.read(buf.getvalue())
+        self.assertEqual(lay['compression'], 5)
+        np.testing.assert_array_equal(got, self.a)
+
+    def test_grid(self):
+        # 4.2 cells a source pixel: source tiles of 10 pixels (9 degrees each) give 0.4667 cells a degree.
+        per = 4.2 * 10 / 90
+        lay = T.tiff_layout(io.BytesIO(write_tiff(np.zeros((42, 168), np.uint8), rows=21, per=per, top=45.0)))
+        self.assertAlmostEqual(T.lc_grid(lay, 10), 45.0)
+        with self.assertRaises(ValueError):
+            T.lc_grid(lay, 20)
+        lay['tiepoint'] = (0.0, 0.0, 0.0, -180.0, 44.0, 0.0)
+        with self.assertRaises(ValueError):
+            T.lc_grid(lay, 10)
 
 
 class ShapeTest(unittest.TestCase):
@@ -79,50 +192,141 @@ class ShapeTest(unittest.TestCase):
         np.testing.assert_array_equal(whole, want)
 
 
-class LandTest(unittest.TestCase):
+class LandMapTest(unittest.TestCase):
+    def test_overlap(self):
+        w = T.overlap(21, 5)
+        np.testing.assert_array_equal(w.sum(0), [21] * 5)
+        np.testing.assert_array_equal(w.sum(1), [5] * 21)
+        self.assertEqual(w[4, 0], 1)          # the fifth cell: 4/5 in the first pixel, 1/5 in the second
+        self.assertEqual(w[4, 1], 4)
+
+    def test_shares_by_area(self):
+        # Source tiles of 10 pixels (9 degrees); the map from 45 N to 45 S, 0.4667 cells a degree (4.2 a pixel).
+        src, per = 10, 4.2 * 10 / 90
+        rng = np.random.default_rng(3)
+        cells = rng.choice([0, 10, 80, 200], size=(42, 168), p=[0.1, 0.5, 0.2, 0.2]).astype(np.uint8)
+        with tempfile.TemporaryDirectory() as d:
+            path = os.path.join(d, 'm.tif')
+            with open(path, 'wb') as f:
+                f.write(write_tiff(cells, big=True, tile=16, deflate=True, per=per, top=45.0))
+            lc, lv = T.lc_cache(path, d, src=src, groups=1)
+            whole = lambda m: np.vstack([np.hstack([m[T.NAMES[ty * 4 + tx]] for tx in range(4)]) for ty in range(2)])
+            got_lc, got_lv = whole(lc), whole(lv)
+        fine = lambda m: np.repeat(np.repeat(m, 5, 0), 5, 1).reshape(10, 21, 40, 21).mean((1, 3))
+        land = (cells != 0) & (cells != 80) & (cells != 200)
+        np.testing.assert_allclose(got_lc[5:15] / 255, fine(land), atol=0.5 / 255 + 1e-6)
+        np.testing.assert_allclose(got_lv[5:15] / 255, fine(cells != 0), atol=0.5 / 255 + 1e-6)
+        self.assertFalse(got_lv[:5].any() or got_lv[15:].any())
+
+
+class JoinTest(unittest.TestCase):
+    """The land map and Natural Earth joined: a world of source tiles of 100 pixels (0.9 degrees each), the map from
+    45 N to 45 S with its data's last latitudes there and a ramp of 4.5 degrees (5 pixels)."""
+
+    def setUp(self):
+        self.saved = T.LC_N, T.LC_S, T.RAMP
+        T.LC_N, T.LC_S, T.RAMP = 45.0, -45.0, 4.5
+
+    def tearDown(self):
+        T.LC_N, T.LC_S, T.RAMP = self.saved
+
+    def build(self):
+        src, per = 100, 4.2 * 100 / 90
+        cells = np.full((420, 1680), 200, np.uint8)
+        cell = lambda lon, lat: (int(round((45 - lat) * per)), int(round((lon + 180) * per)))
+        def box(lon0, lat0, lon1, lat1, v):
+            (r1, c0), (r0, c1) = cell(lon0, lat0), cell(lon1, lat1)
+            cells[max(r0, 0):r1, c0:c1] = v
+        box(-90, -20, -45, 20, 10)            # a continent in both maps, the map's 1.8 degrees further east
+        box(-88.2, -20, -43.2, 20, 10)
+        cells[:, cell(-90, 0)[1]:cell(-88.2, 0)[1]] = 200
+        box(0, 36, 18, 45, 10)                # land across the map's last latitude (both maps)
+        box(140, -10, 144, -6, 10)            # an island only the map has
+        with tempfile.TemporaryDirectory() as d:
+            path = os.path.join(d, 'm.tif')
+            with open(path, 'wb') as f:
+                f.write(write_tiff(cells, big=True, tile=64, deflate=True, per=per, top=45.0))
+            land, lakes = os.path.join(d, 'land.shp'), os.path.join(d, 'lakes.shp')
+            write_shp(land, [[ring(-90, -20, -45, 20)], [ring(0, 36, 18, 54)], [ring(90, 0, 94.5, 4.5)]])
+            write_shp(lakes, [[ring(91, 1, 92, 2)]])
+            m = T.mask_cache(path, land, lakes, d, src=src, band=50)
+            whole = np.vstack([np.hstack([m[T.NAMES[ty * 4 + tx]] for tx in range(4)]) for ty in range(2)])
+        return whole.astype(np.float32) / 255
+
+    def test_join(self):
+        m = self.build()
+        px = lambda lon, lat: m[int((90 - lat) / 0.9), int((lon + 180) / 0.9)]
+        self.assertEqual(px(-89.5, 0), 0)     # the map decides on its continent: its west coast
+        self.assertEqual(px(-44.5, 0), 1)
+        self.assertEqual(px(92, 3), 1)        # an island it leaves out: Natural Earth's, with its lake
+        self.assertEqual(px(91.5, 1.5), 0)
+        self.assertEqual(px(142, -8), 1)      # an island only the map has
+        self.assertEqual(px(9, 40), 1)        # land across the last latitude: whole on both sides, mixed between
+        self.assertEqual(px(9, 50), 1)
+        col = m[int((90 - 54) / 0.9):int((90 - 36) / 0.9), int((9 + 180) / 0.9)]
+        self.assertTrue((col == 1).all())
+        coast = m[int((90 - 50) / 0.9):int((90 - 40) / 0.9), int((18 + 180) / 0.9) - 1:int((18 + 180) / 0.9) + 2]
+        self.assertTrue((np.abs(np.diff(coast, axis=0)) <= 0.25).all())
+        self.assertEqual(px(9, 60), 0)        # beyond: sea in both
+
+
+class AlphaTest(unittest.TestCase):
     def scene(self):
-        """A coast: land (olive) on the left with a dark river, sea on the right, far out a patch of turbid brown
-        water and an ice shelf; Natural Earth's land ends 2 pixels short of the coast."""
-        rgb = np.zeros((40, 60, 3), np.uint8)
+        """A coast: land (olive) on the left, sea on the right, with a strip of sea-blue pixels that the map calls land
+        and a brown river that the map calls water."""
+        rgb = np.zeros((40, 40, 3), np.uint8)
         rgb[:] = T.SEA
         rgb[:, :20] = (90, 100, 50)
-        rgb[10:12, :18] = (5, 8, 25)
-        rgb[20:30, 35:45] = (120, 90, 60)
-        rgb[0:3, 50:60] = (230, 235, 240)
-        ne = np.zeros((40, 60), np.uint8)
-        ne[:, :18] = 9
-        return rgb, ne
+        rgb[:, 17:20] = (3, 8, 30)          # sea-coloured fringe on the map's land
+        rgb[10:12, :17] = (120, 90, 60)     # turbid river on the map's water
+        cells = np.zeros((40, 40), np.uint8)
+        cells[:, :20] = 255
+        cells[:, 20] = 102                    # the coast inside a pixel
+        cells[10:12, :17] = 0
+        return rgb, cells
 
-    def test_colour_near_the_coast_map_far_out(self):
-        rgb, ne = self.scene()
-        share, a2, sure = T.land_share(rgb, ne)
-        self.assertTrue((share[np.r_[0:10, 12:40], :20] == 1).all())   # land to the coast seen in the colour
-        self.assertTrue((share[10:12, :18] == 0).all())                # the dark river is water
-        self.assertTrue((share[20:30, 35:45] == 0).all())              # turbid water at sea is water
-        self.assertTrue((share[0:3, 50:60] == 1).all())                # ice is land
-        self.assertTrue(0 < a2[5, 20] < 1)                             # a soft coast
+    def test_the_map_decides(self):
+        rgb, cells = self.scene()
+        share, a2, sure = T.land_share(rgb, cells)
+        np.testing.assert_allclose(a2[:, 20], 0.4)
+        self.assertTrue((a2[10:12, :17] == 0).all())
+        self.assertTrue((a2[:, 17:20] == 1).all())
+        self.assertFalse(sure[:, 17:20].any())
 
-    def test_round_2_rule_without_the_map(self):
-        rgb, _ = self.scene()
-        share, a2, sure = T.land_share(rgb)
-        self.assertTrue((share[20:30, 35:45] == 1).all())
-
-    def test_fill_from_the_land_further_in(self):
-        rgb, ne = self.scene()
-        share, a2, sure = T.land_share(rgb, ne)
+    def test_no_sea_coloured_fringe_on_land(self):
+        rgb, cells = self.scene()
+        share, a2, sure = T.land_share(rgb, cells)
         filled, core = T.fill(rgb, share, sure)
-        np.testing.assert_allclose(filled[30:35, 5:10], rgb[30:35, 5:10])
+        fringe = filled[20:30, 17:21]
+        np.testing.assert_allclose(fringe, np.broadcast_to([90, 100, 50], fringe.shape), atol=1)
+        # Under the river the colour is the land's on each side, not the river's.
         np.testing.assert_allclose(filled[10:12, 5:12], np.broadcast_to([90, 100, 50], (2, 7, 3)), atol=1)
-        np.testing.assert_allclose(filled[25, 22], [90, 100, 50], atol=1)
+        np.testing.assert_array_equal(filled[30:35, 5:10], rgb[30:35, 5:10])
+
+    def test_ice_shelf_is_land(self):
+        rgb, cells = self.scene()
+        rgb[30:40, 30:40] = (235, 240, 245)
+        share, a2, sure = T.land_share(rgb, cells)
+        self.assertTrue((share[30:40, 30:40] == 1).all())
+        self.assertTrue(sure[30:40, 30:40].all())
 
     def test_atoll_keeps_its_colour(self):
         rgb = np.zeros((64, 64, 3), np.uint8)
         rgb[:] = T.SEA
         rgb[30:33, 30:33] = (200, 190, 150)
-        share, a2, sure = T.land_share(rgb, np.ones((64, 64), np.uint8))
+        cells = np.zeros((64, 64), np.uint8)
+        cells[30:33, 30:33] = 255
+        share, a2, sure = T.land_share(rgb, cells)
         filled, core = T.fill(rgb, share, sure)
         self.assertFalse(core.any())
         np.testing.assert_allclose(filled[31, 31], [200, 190, 150], atol=1)
+
+    def test_round_2_rule_without_the_map(self):
+        rgb, _ = self.scene()
+        share, a2, sure = T.land_share(rgb)
+        self.assertTrue((share[10:12, :17] == 1).all())      # the turbid river counts as land
+        self.assertTrue((share[:, 17:20] == 0).all())        # the fringe counts as sea
+        self.assertTrue(0 < a2[0, 16] < 1)
 
 
 if __name__ == '__main__':

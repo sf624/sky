@@ -491,7 +491,7 @@ Other copies broken on purpose, each caught: the loop stopping one frame early (
 | `test/measures.test.mjs` | Unit tests of the measures on synthetic pictures, and of the registry: `node --test tools/test/*.test.mjs`. |
 | `lib/d3d.mjs` | The command `d3d`: Windows Chrome on Direct3D 11, its harness pages, its cleanup. |
 | `lib/d3dperf.mjs` | The command `d3dperf`: its views, the rounds in turns, the verdict. |
-| `make-land-tiles.py`, `test/land_tiles_test.py` | The land's tiles for `?land=1` (see `docs/design.md`, "Land"), in Python with Pillow and NumPy; its unit tests (Natural Earth's shapes drawn into cells, the land and the colour at a coast): `python3 -m unittest discover -s tools/test -p '*_test.py'`. |
+| `make-land-tiles.py`, `test/land_tiles_test.py` | The land's tiles for `?land=1` (see `docs/design.md`, "Land"), in Python with Pillow and NumPy; its unit tests (the TIFF reader, the Land Cover map's shares by area, Natural Earth's shapes drawn into cells, the two joined, the land and the colour at a coast): `python3 -m unittest discover -s tools/test -p '*_test.py'`. |
 | `test/d3dperf.test.mjs` | Unit tests of `d3dperf`'s arithmetic (the medians, the spread, the verdict, the summary line). |
 | `ref/` | The Monte Carlo reference of the page's atmosphere (see [The reference](#the-reference)); `ref/sky.mjs` reads the page's places of the sun and the moon out of `index.html` (from `onSky` to `moonOnSky`). |
 | `test/sound.test.mjs` | Unit tests of when the page's sound plays (`SkySound.attach` on a fake Web Audio): silent under the loading state, back with the picture; and the page's side of it (`showPicture`, the `covered` option), read from the page's source. |
