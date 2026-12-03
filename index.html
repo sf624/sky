@@ -2983,15 +2983,17 @@ float bigCloud(vec2 xe) {
 #ifdef D1
 // (Probe D1: the cloud here is the slider's in logit, moved by D1_G times the field m less its median D1_M0, m the
 // large read and D1_F times the fine read (140 to 430 km) added, two-sided; the move falls to none within
-// BIG_NEAR.x of the place 0,0.)
-float cloudAt(vec2 xe) {
-  if (uBigOn.x <= 0.0 || uCloud <= 0.0 || uCloud >= 1.0) return uCloud;
+// BIG_NEAR.x of the place 0,0. As s e / (1 - s + s e), e = exp(the move): sigma(logit(s) + move) without a log.)
+float bigCloudD1(vec2 xe) {
   vec2 a = bigPlace(xe);
   float r = length(a);
   if (r <= BIG_NEAR.x) return uCloud;
   float l = textureLod(uFar, a / BIG_KM + 0.5 / FAR_MAP, 0.0).a, f = textureLod(uFar, a * (BIG_FINE.x / BIG_KM) + 0.37, 0.0).a;
-  float z = log(uCloud / (1.0 - uCloud)) + D1_G * (l + D1_F * f - D1_M0) * smoothstep(BIG_NEAR.x, BIG_NEAR.y, r);
-  return 1.0 / (1.0 + exp(-z));
+  float e = exp(D1_G * (l + D1_F * f - D1_M0) * smoothstep(BIG_NEAR.x, BIG_NEAR.y, r));
+  return uCloud * e / (1.0 - uCloud + uCloud * e);
+}
+float cloudAt(vec2 xe) {
+  return uBigOn.x > 0.0 ? bigCloudD1(xe) : uCloud;
 }
 #else
 float cloudAt(vec2 xe) {
