@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <!-- The Pages workflow replaces "dev" with the commit (and the pull request) it publishes: shown by ?debug=1. -->
-<meta name="build" content="191b905 PR #203">
+<meta name="build" content="9d6b3c2 PR #203">
 <title>Sky — レイリー散乱の空</title>
 <style>
   :root {
@@ -12836,7 +12836,8 @@ const SkySound = (() => {
     const LAND_LAYERS = 40, LAND_FADE = 500, LAND_FETCHES = 2, LAND_DIR = 'land/', LAND_WAIT = 20000, LAND_RETRY = 2000, LAND_TRIES = 4;
     const land = { state: LAND_ON ? 'waiting' : 'off', ms: 0, strip: 0, bytes: 0, tiles: 0, version: 0, seen: 0, fading: 0,
       slots: new Float32Array(4 * LAND_LAYERS).fill(-1), since: new Array(LAND_LAYERS).fill(-1), want: new Array(LAND_LAYERS).fill(''),
-      queue: [], fetching: 0, putting: 0, failed: new Set(), tries: new Map(), at: [], eye: new Float32Array(4), levels: null };
+      queue: [], fetching: 0, putting: 0, failed: new Set(), tries: new Map(), gone: new Set(), hosts: new Map(), at: [],
+      eye: new Float32Array(4), levels: null };
     window.__land = () => ({ state: land.state, ms: land.ms, strip: land.strip, bytes: land.bytes, tiles: land.tiles,
       waiting: land.queue.length + land.fetching, fading: land.fading, place: landPlace().map(x => x / RAD), sun: state.sun,
       failed: [...land.failed], tries: [...land.tries] });
@@ -12846,30 +12847,55 @@ const SkySound = (() => {
     const landWant = (k, ix, iy, layer) => {
       const key = `${k}/${ix}_${iy}`;
       if (land.want[layer] === key) return;
-      const L = land.levels[k], known = !L.within || L.within.some(r => ix >= r[0] && ix <= r[2] && iy >= r[1] && iy <= r[3]);
+      const L = land.levels[k], host = land.hosts.get(L.url);
+      const known = !(host && host.down) && !land.gone.has(key) && (!L.within || L.within.some(r => ix >= r[0] && ix <= r[2] && iy >= r[1] && iy <= r[3]));
       land.want[layer] = key;
       land.slots.set([ix, iy, 0, known && !L.land.has(`${ix}_${iy}`) ? 0 : -1], 4 * layer);
       land.since[layer] = land.slots[4 * layer + 3] === 0 ? null : -1;
       if (known && L.land.has(`${ix}_${iy}`) && !land.failed.has(key) && !land.tries.has(key)) land.queue.push({ k, ix, iy, layer, key });
     };
-    // A tile that did not come (t): tried again after LAND_RETRY ms, four
-    // times as long each time, up to LAND_TRIES tries in all, if a layer
-    // still wants it; then given up (land.failed: data-land says so).
-    const landMiss = (t, err) => {
+    // A tile that did not come (t; net: no answer, the host not reached, or
+    // not allowed by CORS): tried again after LAND_RETRY ms, four times as
+    // long each time, up to LAND_TRIES tries in all, if a layer still wants
+    // it; then given up: a tile beside the page as a failure (land.failed:
+    // data-land says so), one of a level fetched from elsewhere (its base,
+    // L.url) as a tile not there (land.gone), its place left to the level
+    // under it without a word. A host not reached is asked through one tile
+    // alone (its probe) until it answers; if it never does, it is down, and
+    // its level stays the coarser one's for the session.
+    const landMiss = (t, err, net) => {
+      const host = land.hosts.get(land.levels[t.k].url);
+      if (host && net) {
+        if (host.probe && host.probe !== t.key) { land.queue.push(t); return; }
+        host.probe = t.key;
+      }
       const n = (land.tries.get(t.key) || 0) + 1;
       if (timing) console.info(`Sky: land tile ${t.key} did not come (try ${n}): ${err}`);
       if (n >= LAND_TRIES) {
         land.tries.delete(t.key);
-        land.failed.add(t.key);
-        console.warn(`Sky: land tile ${t.key} given up after ${n} tries: ${err}`);
+        if (host) {
+          land.gone.add(t.key);
+          if (host.probe === t.key) {
+            host.probe = null;
+            host.down = true;
+            land.queue = land.queue.filter(q => land.levels[q.k].url !== land.levels[t.k].url);
+          }
+        } else {
+          land.failed.add(t.key);
+          console.warn(`Sky: land tile ${t.key} given up after ${n} tries: ${err}`);
+        }
         if (wake) wake();
         return;
       }
       land.tries.set(t.key, n);
       setTimeout(() => {
-        land.tries.set(t.key, n);
-        if (lost || land.want[t.layer] !== t.key) { land.tries.delete(t.key); return; }
-        land.queue.push({ ...t, again: true });
+        if (lost || land.want[t.layer] !== t.key) {
+          land.tries.delete(t.key);
+          if (host && host.probe === t.key) host.probe = null;
+          landPump();
+          return;
+        }
+        land.queue.push(t);
         landPump();
       }, LAND_RETRY * 4 ** (n - 1));
     };
@@ -12924,19 +12950,21 @@ const SkySound = (() => {
     const landPump = () => {
       while (land.fetching < LAND_FETCHES && land.queue.length) {
         land.queue = land.queue.filter(t => land.want[t.layer] === t.key);
-        if (!land.queue.length) break;
+        // (Not to a host being asked through its probe: they wait.)
+        const free = t => { const h = land.hosts.get(land.levels[t.k].url); return !h || !h.probe || h.probe === t.key; };
+        if (!land.queue.some(free)) break;
         const far = t => {
           if (t.k === 0) return -1;
           const e = t.k === 1 ? land.eye.subarray(0, 2) : land.eye.subarray(2, 4), cols = land.levels[t.k].cols;
           const dx = Math.abs(t.ix + 0.5 - e[0]);
           return Math.max(Math.min(dx, cols - dx), Math.abs(t.iy + 0.5 - e[1])) + 0.5 * t.k;
         };
-        let best = 0;
-        for (let i = 1; i < land.queue.length; i++) if (far(land.queue[i]) < far(land.queue[best])) best = i;
+        let best = -1;
+        for (let i = 0; i < land.queue.length; i++) if (free(land.queue[i]) && (best < 0 || far(land.queue[i]) < far(land.queue[best]))) best = i;
         const t = land.queue.splice(best, 1)[0];
         land.fetching++;
         const stop = new AbortController(), limit = setTimeout(() => stop.abort(), LAND_WAIT);
-        fetch(`${LAND_DIR}${t.key}.webp`, { signal: stop.signal }).then(r => {
+        fetch(`${land.levels[t.k].url}${t.key}.webp`, { signal: stop.signal }).then(r => {
           if (!r.ok) throw new Error(`HTTP ${r.status}`);
           return r.blob();
         }).then(b => {
@@ -12944,9 +12972,11 @@ const SkySound = (() => {
           return createImageBitmap(b, { premultiplyAlpha: 'none', colorSpaceConversion: 'none' });
         }).then(bitmap => {
           land.tries.delete(t.key);
+          const host = land.hosts.get(land.levels[t.k].url);
+          if (host && host.probe === t.key) host.probe = null;
           land.putting++;
           setTimeout(() => { land.putting--; landPut(t, bitmap); }, 0);
-        }).catch(err => landMiss(t, stop.signal.aborted ? `no answer in ${LAND_WAIT} ms` : err)).finally(() => {
+        }).catch(err => landMiss(t, stop.signal.aborted ? `no answer in ${LAND_WAIT} ms` : err, stop.signal.aborted || err instanceof TypeError)).finally(() => {
           clearTimeout(limit);
           land.fetching--;
           landPump();
@@ -12999,7 +13029,9 @@ const SkySound = (() => {
       }).then(m => {
         if (lost) return;
         if (m.size !== 1112 || m.border !== 16 || m.levels.length !== 3) throw new Error('land/tiles.json: not the tiles fs reads');
-        land.levels = m.levels.map(L => ({ ...L, land: new Set(L.land) }));
+        // (A level's base: where its tiles are, beside the page if empty; on another host, fetched with CORS.)
+        land.levels = m.levels.map(L => ({ ...L, land: new Set(L.land), url: new URL(L.base || LAND_DIR, location.href).href }));
+        for (const L of land.levels) if (L.base) land.hosts.set(L.url, { probe: null, down: false });
         gl.activeTexture(gl.TEXTURE31);
         land.texture = gl.createTexture();
         gl.bindTexture(gl.TEXTURE_2D_ARRAY, land.texture);

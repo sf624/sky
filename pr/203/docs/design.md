@@ -3133,7 +3133,13 @@ nothing more.
   water of a colour of its own is not written; `land/tiles.json` lists the
   tiles of each level that are (as `land`), and may limit a level to
   rectangles of tiles (`within`: outside them a level is not known, and the
-  coarser one shows).
+  coarser one shows). Each level names where its tiles are fetched from
+  (`base`: the directory that holds `K/IX_IY.webp`; empty, beside the
+  page, as all are on this branch; `--base` of the tool). On another host
+  they are fetched with CORS, as GitHub Pages serves them. A tile that is
+  not there, or a host that does not answer, leaves the level under it
+  in its place without a word from the page (see `landMiss`; the browser
+  itself still logs each failed request).
 - **On the GPU.** One array on unit 31, `SRGB8_ALPHA8`, 1112 squared, 40
   layers with all their mips (264 MB), trilinear and anisotropic: layers 0
   to 7 hold level 0, 8 to 23 a window of 4 x 4 tiles of level 1, 24 to 39
