@@ -2995,7 +2995,10 @@ float bigCloud(vec2 xe) {
   if (r <= BIG_NEAR.x) return uCloud;
   float l = textureLod(uFar, a / BIG_KM + 0.5 / FAR_MAP, 0.0).a, f = textureLod(uFar, a * (BIG_FINE.x / BIG_KM) + 0.37, 0.0).a;
   float w = smoothstep(BIG_NEAR.x, BIG_NEAR.y, r), e = exp(BIG_TWO.x * (l + f - BIG_TWO.y) * w);
-  return min(uCloud * e / (1.0 - uCloud + uCloud * e), mix(1.0, max(DECK_TOP, uCloud), w));
+  // (The ceiling, mix(1, max(DECK_TOP, uCloud), w), written without a term of uniforms alone: Microsoft's compiler
+  // took max(DECK_TOP, uCloud) out of the march's loop and kept it live through it, and on Direct3D 11 the overcast
+  // at the start, where this line never runs, took 1.13 to 1.16 times main's frame time; as here, 1.01.)
+  return min(uCloud * e / (1.0 - uCloud + uCloud * e), max(1.0 - (1.0 - DECK_TOP) * w, 1.0 - w + uCloud * w));
 }
 float cloudAt(vec2 xe) {
   return uBigOn.x > 0.0 ? bigCloud(xe) : uCloud;
