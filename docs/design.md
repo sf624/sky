@@ -2393,19 +2393,28 @@ each cloud, not on its surface; no normal of the field enters it.
 - *A probe, `?dsun=1`* (issue #211; off, the programs draw as main): on a
   sheet seen from above (weight `formSheet (1 - below)`: not among heaps,
   not where a base's slab light rules), the sun's light scattered many
-  times is brought to a slab's level: `s R(s) / pi` per unit of sunlight,
-  with `s` the sun's cosine on the level (`max(sunUp, 0)`) and `R(s) =
-  DSUN_TOP.x (1 + a) s / (s + a)`, `a` = `DSUN_TOP.y` (0.65, 0.07: a
-  plane-parallel Monte Carlo's reflectance straight down for optical depth
-  10 to 30, flat down to 45 degrees and 0.72 to 0.9 of that at 10). Both
-  terms (`ms`, `diffuse`, and `dSlab` with them) are multiplied by that level
-  over the same two terms for a fully lit point seen straight down
-  (`tauS` = `tauCM` = 0, the lobe's phase at `mu = -sunUp`, the same `kb`
-  and `dark`): the relief stays the march's, while `tauB` summed along a low
-  sun and the lobe's phase no longer brighten a level top as the sun sinks.
-  Without it a deck seen straight down from 11 km reflected 0.27 of the light
-  on a level top with the sun 78 degrees up and 1.7 at 10 degrees; with it
-  0.68 and 0.82 (the median; 0.45 to 0.80 and 0.55 to 0.90 for real decks).
+  times follows the flux that goes into the slab near the place. Its level
+  is `m R(m) / pi` per unit of sunlight, `R(m) = DSUN_TOP.x (1 + a) m / (m +
+  a)` (`a` = `DSUN_TOP.y` = 0.07: a plane-parallel slab's reflectance
+  straight down is flat down to 45 degrees and 0.72 to 0.9 of that at 10),
+  with `m` the sun's cosine on the place's face: the level tilted towards
+  the sun's side as far as the sky the place sees leans that way
+  (`skyLean / sky`, 0.42 for a wall), by `DSUN_TOP.w` = 0.75 (light that
+  went in spreads sideways), and at least `DSUN_GRAZE` = 0.05 (as
+  `sqrt(m^2 + G^2)`: bumps catch a grazing sun, and over the earth's curve
+  a top is lit with the sun under its level). The relief stays the
+  march's: `ms` and `diffuse` with the depths towards the light taken across
+  the slab (`tauS m`, `tauCM m`), over the same two terms for a fully lit
+  point behind which lies a slab of `DSUN_TOP.z` = 30 seen along the sun
+  (`min(30 / m, 1.5 SIGMA)`, as `tauB` is summed out to 1.5 km), with the
+  same phase. So `tauB` summed along a low sun and the lobe's phase no
+  longer brighten a level top as the sun sinks, while the shadows of domes,
+  the mass under a dome, creases and rims keep their relief. `dSlab` goes
+  with `diffuse`, so a base keeps main's level. Without it a deck seen
+  straight down from 11 km reflected (the median, over the light on a level
+  top) 0.27, 0.35, 0.81 and 1.69 with the sun 78, 45, 20 and 10 degrees up;
+  with it 0.52, 0.48, 0.54 and 0.81 (0.45 to 0.80, 0.50 to 0.85, 0.50 to
+  0.80 and 0.55 to 0.90 for real decks of optical depth 10 to 30).
   On a sphere, a place with much cloud behind it and some depth
   towards the light lies near the edge of the lit face, where light goes
   in right beside it, and the fit keeps it bright (`K` = 0.0074: a depth of
