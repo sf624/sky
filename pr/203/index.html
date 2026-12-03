@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <!-- The Pages workflow replaces "dev" with the commit (and the pull request) it publishes: shown by ?debug=1. -->
-<meta name="build" content="0f03f9e PR #203">
+<meta name="build" content="7e0b307 PR #203">
 <title>Sky — レイリー散乱の空</title>
 <style>
   :root {
@@ -8908,12 +8908,17 @@ void main() {
     vec4 A[3];
     seaBody = SEA;
     float land = uLandOn > 0.0 ? landAt(pg, d, tmax, A, seaBody) : 0.0;
+    // The sea's light is made apart (Ls, Gs) and added by its share. (Made
+    // in L and mixed back with a copy of L from before, it was not: on
+    // ANGLE over Mesa's Direct3D 12 the copy read as L after addSea, so a
+    // coast had all of the sea's light and the land's over it: a pale line.)
     if (land < 1.0) {
-      vec4 L0[3] = L, G0[3] = G;
-      addSea(pg, d, tmax, od, betaM, extM, visX, low + over, down, L, G);
+      vec4 Ls[3], Gs[3];
+      for (int k = 0; k < 3; k++) { Ls[k] = vec4(0.0); Gs[k] = vec4(0.0); }
+      addSea(pg, d, tmax, od, betaM, extM, visX, low + over, down, Ls, Gs);
       for (int k = 0; k < 3; k++) {
-        L[k] = mix(L[k], L0[k], land);
-        G[k] = mix(G[k], G0[k], land);
+        L[k] += (1.0 - land) * Ls[k];
+        G[k] += (1.0 - land) * Gs[k];
       }
     }
     if (land > 0.0) addLand(pg, d, od, extM, visX, down, land, A, L);
@@ -12737,7 +12742,7 @@ const SkySound = (() => {
     const LAND_LAYERS = 40, LAND_FADE = 500, LAND_FETCHES = 2, LAND_DIR = 'land/';
     const land = { state: LAND_ON ? 'waiting' : 'off', ms: 0, strip: 0, bytes: 0, tiles: 0, version: 0, seen: 0, fading: 0,
       slots: new Float32Array(4 * LAND_LAYERS).fill(-1), since: new Array(LAND_LAYERS).fill(-1), want: new Array(LAND_LAYERS).fill(''),
-      queue: [], fetching: 0, failed: new Set(), eye: new Float32Array(4), levels: null };
+      queue: [], fetching: 0, putting: 0, failed: new Set(), eye: new Float32Array(4), levels: null };
     window.__land = () => ({ state: land.state, ms: land.ms, strip: land.strip, bytes: land.bytes, tiles: land.tiles,
       waiting: land.queue.length + land.fetching, fading: land.fading });
     // A tile of level k, (ix, iy), for a layer: wanted there (want), and its
@@ -12795,7 +12800,8 @@ const SkySound = (() => {
           land.bytes += b.size;
           return createImageBitmap(b, { premultiplyAlpha: 'none', colorSpaceConversion: 'none' });
         }).then(bitmap => {
-          setTimeout(() => landPut(t, bitmap), 0);
+          land.putting++;
+          setTimeout(() => { land.putting--; landPut(t, bitmap); }, 0);
         }).catch(err => {
           land.failed.add(t.key);
           console.error('Sky: a land tile failed:', err);
@@ -12828,6 +12834,18 @@ const SkySound = (() => {
         if (f < 1) land.fading += 1 - f;
       }
       landPump();
+    };
+    // data-land on the hero tells the test tools when the tiles the view
+    // wants are on and drawn at their full fade ("ready"), or that one
+    // failed ("failed"); "loading" meanwhile, and again when the view wants
+    // others. (Not there without ?land=1.) eased: whether this frame is
+    // still easing to the tiles (landEasing).
+    const landHero = document.querySelector('.hero');
+    if (LAND_ON && landHero) landHero.dataset.land = 'loading';
+    const landSay = eased => {
+      const busy = land.state !== 'ready' || land.queue.length || land.fetching || land.putting || land.fading > 0 || eased;
+      const v = land.state === 'failed' || land.failed.size ? 'failed' : busy ? 'loading' : 'ready';
+      if (landHero && landHero.dataset.land !== v) landHero.dataset.land = v;
     };
     const landFetch = () => {
       land.state = 'loading';
@@ -14695,6 +14713,7 @@ const SkySound = (() => {
       if (LAND_ON) landTick(now);
       const landEasing = LAND_ON && (land.fading > 0 || land.version !== land.seen);
       if (LAND_ON) land.seen = land.version;
+      if (LAND_ON) landSay(landEasing);
       const look = [state.time, state.day, state.moonAge, state.lat, state.lon, state.clock, state.haze, builtHaze, state.wind, state.cirrus, altSeen, v.cloud, lowKey(), midOn ? midKey() : '', turned, ...(LAND_ON ? [land.state] : [])].join();
       const moved = flying || (!reset && cam.some((c, i) => c !== camPast[i]));
       const lit = !reset && look !== lookPast;
