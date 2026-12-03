@@ -3068,9 +3068,11 @@ under an altostratus is grey, not the blue of a clear sky. Their shadow
 
 Only with `?land=1` (`LAND_ON` in the JS): every program of `fs` is then
 compiled with `#define LAND`, and the code below exists only there.
-Without it the page compiles the text it did before (the source differs
-only by the lines inside `#ifdef LAND`), binds nothing more and fetches
-nothing more.
+Without it the page compiles the code it did before (the source differs
+by the lines inside `#ifdef LAND`, and by the macro `SEA_BODY(k)` in
+`addSea`, which without `LAND` stands for `SEA[k]`, the text of before:
+after the preprocessor the programs are main's), binds nothing more and
+fetches nothing more.
 
 - **The tiles.** `land/` beside `index.html`: NASA's Blue Marble: Next
   Generation, the base map of August 2004 (no relief, no bathymetry), from

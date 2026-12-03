@@ -116,6 +116,7 @@ HUD(ヘッドアップディスプレイ)は、パイロットのヘルメット
 
 MIT ライセンスです([LICENSE](LICENSE))。
 ほかの人による小さなコードとデータがいくつかあり、それぞれの条件(MIT、BSD など)に従います。一覧は [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) にあり、Wikidata(CC0)の星のデータもそこに載っています。
+試作の陸(`?land=1`)は、Blue Marble: Next Generation(クレジット "NASA Earth Observatory")、Copernicus Global Land Service の Land Cover 100 m(CC BY 4.0、手を加えています)、Natural Earth(パブリックドメイン)から作っています。
 
 ## 開発する方へ
 
