@@ -3055,7 +3055,10 @@ nothing more.
   meet in the open sea, 4.6 km off Natural Earth's coast, where both are
   sea), where it has no data, and beyond its latitudes (north of 78.25 N,
   south of 60 S; over the last 0.25 degree inside those lines the two are
-  mixed, so that Spitsbergen and Greenland show no seam). Ice in the image
+  mixed, so that Spitsbergen and Greenland show no seam); there its land is
+  water where the image shows its own flat open sea, as its coast is a few
+  pixels off the image's, more in north Greenland and round the Antarctic
+  Peninsula. Ice in the image
   (every channel at least 170: the ice shelves) is land. Level 2's alpha is
   that share (the tiles now in `land/` were built before it, from the
   image's colour alone, blurred by 0.7 texels); level 1 is the 4 x 4 mean of level 2 (its alpha the share

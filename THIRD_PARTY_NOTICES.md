@@ -289,4 +289,5 @@ of land, less those of lakes, drawn at 720 cells a degree and counted over
 3 x 3 cells a pixel of Blue Marble's grid; used, as a share of land of
 each pixel, where the Land Cover map has no land (see above): on the
 islands it leaves out, where it has no data, and north of 78.25 N and south
-of 60 S (mixed with it over the last 0.25 degree inside those lines).
+of 60 S (mixed with it over the last 0.25 degree inside those lines), less
+what Blue Marble shows as its own flat open sea.
