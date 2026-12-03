@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <!-- The Pages workflow replaces "dev" with the commit (and the pull request) it publishes: shown by ?debug=1. -->
-<meta name="build" content="4bccd80 PR #203">
+<meta name="build" content="9906773 PR #203">
 <title>Sky — レイリー散乱の空</title>
 <style>
   :root {
@@ -6238,9 +6238,11 @@ vec3 waterRefl(vec3 c) {
 // sea), 0 where it does not (not fetched yet, failed, outside the tiles
 // published, or another tile in its slot); 1 past a pole, where no tile is.
 float landHas(int k, vec2 i, out int layer) {
+  // (Wrapped by hand: see "No mod() for a lattice that wraps" in docs/development.md.)
   float cols = LAND_COLS[k];
-  i.x = mod(i.x, cols);
-  layer = k == 0 ? int(i.x + 4.0 * i.y) : 8 + 16 * (k - 1) + int(mod(i.x, 4.0) + 4.0 * mod(i.y, 4.0));
+  i.x -= cols * floor((i.x + 0.5) / cols);
+  vec2 q = i - 4.0 * floor((i + 0.5) / 4.0);
+  layer = k == 0 ? int(i.x + 4.0 * i.y) : 8 + 16 * (k - 1) + int(q.x + 4.0 * q.y);
   if (i.y < 0.0 || i.y > cols * 0.5 - 1.0) return 1.0;
   vec4 e = uLandSlot[layer];
   return e.w < 0.0 || any(notEqual(e.xy, i)) ? 0.0 : e.z;
@@ -6249,7 +6251,7 @@ float landHas(int k, vec2 i, out int layer) {
 vec4 landLevel(int k, vec2 p, vec2 ga, vec2 gc, out float a, out float tx, out float img, out vec3 wat, out float pw) {
   float deg = LAND_DEG[k], cols = LAND_COLS[k];
   vec2 t = p / deg, i = floor(t), f = t - i;
-  i = vec2(mod(i.x, cols), clamp(i.y, 0.0, cols * 0.5 - 1.0));
+  i = vec2(i.x - cols * floor((i.x + 0.5) / cols), clamp(i.y, 0.0, cols * 0.5 - 1.0));
   int layer;
   a = landHas(k, i, layer);
   vec4 e = uLandSlot[layer];

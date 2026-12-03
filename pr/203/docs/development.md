@@ -829,6 +829,14 @@ The shaders must run on any WebGL2. The code keeps these rules:
   heads' cells in `iceSystems` and the strands' cells in `iceSheets`
   wrap by hand,
   `c - p * floor((c + 0.5) / p)`.
+- **No whole-array copy kept across a call that writes the array.** On
+  the same driver, a copy `vec4 L0[3] = L;` taken before a call that
+  writes `L` (`addSea(…, L)`) read as `L` after the call: `mix(L, L0,
+  land)` did nothing, and every coast of the land probe had the sea's
+  light and the land's on top of it, a pale line (December 2026). On
+  Direct3D 11 the copy held (the page with that mix and with the cure
+  drew within one level of each other). Let the call write arrays of
+  their own, zeroed before it (`Ls`, `Gs`), and add them by weight.
 - **`fs` is six programs.** `makeSky` compiles it again with
   `CLOUD_PASS` defined: that `main` draws the low clouds along each ray
   (`clouds`, both stages of their light) before the scene, which reads
