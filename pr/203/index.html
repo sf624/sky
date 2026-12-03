@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <!-- The Pages workflow replaces "dev" with the commit (and the pull request) it publishes: shown by ?debug=1. -->
-<meta name="build" content="5b0f90a PR #203">
+<meta name="build" content="4c762f0 PR #203">
 <title>Sky — レイリー散乱の空</title>
 <style>
   :root {
@@ -5723,6 +5723,15 @@ vec2 footprintTilt(vec2 x, float width) {
   return sum / sqrt((1.0 - f) * (1.0 - f) + f * f);
 }
 
+// The water's body: the sea's (SEA), or with ?land=1 the map's colour of the
+// water where it has one (landAt), set before addSea.
+#ifdef LAND
+vec4 seaBody[3];
+#define SEA_BODY(k) seaBody[k]
+#else
+#define SEA_BODY(k) SEA[k]
+#endif
+
 // The sea at pg, at distance t along d, behind air of depth od and under
 // clouds of depth tau towards the light: the glitter of the sun on the
 // waves, the mirrored sky, and the blue light from below.
@@ -5975,7 +5984,7 @@ void addSea(vec3 pg, vec3 d, float t, vec3 od, float betaM, float extM, float vi
       lit[k] = uLightI * exp(-(uBR[k] * ol.x + extM * uMA[k] * ol.y + uBO[k] * ol.z));
       vec4 g = T[k] * lit[k] * direct * glint;
       G[k] += g;
-      L[k] += g + T[k] * lit[k] * soft * c / PI * (SEA[k] + foam.x + foam.y * PLUME[k]);
+      L[k] += g + T[k] * lit[k] * soft * c / PI * (SEA_BODY(k) + foam.x + foam.y * PLUME[k]);
     }
   }
   // The sky, mirrored by the tilted footprint. Rough water mirrors less at
@@ -6125,7 +6134,7 @@ void addSea(vec3 pg, vec3 d, float t, vec3 od, float betaM, float extM, float vi
   // Under a cloud less light comes down to the water, of any kind.
   for (int k = 0; k < 3; k++) {
     vec4 sky = uSunI * msS[k] + uMoonI * msM[k];
-    L[k] += T[k] * (Fm * mix(mir[k], S[k], seen) + down.y * 1.6 * (SEA[k] + foam.x + foam.y * PLUME[k]) * sky);
+    L[k] += T[k] * (Fm * mix(mir[k], S[k], seen) + down.y * 1.6 * (SEA_BODY(k) + foam.x + foam.y * PLUME[k]) * sky);
   }
 }
 
@@ -6141,8 +6150,9 @@ void addSea(vec3 pg, vec3 d, float t, vec3 od, float betaM, float extM, float vi
 // textures, and Direct3D 11 gives a program 16): layers 0 to 7 hold level
 // 0, 8 to 23 a window of 4 x 4 tiles of level 1 round the eye, 24 to 39 one
 // of level 2; a tile (ix, iy) of a window is in its slot (ix mod 4, iy mod
-// 4). RGB: the colour, as sRGB (decoded by the texture's format); A: how
-// much of the texel is land.
+// 4). RGB: the colour, as sRGB (decoded by the texture's format): the mean
+// of the land's and the water's in the texel (see LAND_SEA); A: how much of
+// the texel is land.
 uniform highp sampler2DArray uLand;
 // The page's axes at the eye (x west, y up, z south) on the Earth's (x to
 // 0 N 0 E, z to the north pole): where a point of the sphere lies.
@@ -6152,8 +6162,8 @@ uniform float uLandOn;               // 1 once the array is made
 // has that colour in the sun (from the JS: landBasis).
 uniform vec4 uLandRGB[9];
 // What each layer holds: the tile's ix and iy, how far it has faded in (0
-// to 1), and its kind (1: an image; 0: a tile without land, not loaded;
-// -1: nothing yet).
+// to 1), and its kind (1: an image; 0: a tile with neither land nor water
+// of its own colour, not loaded: the open sea; -1: nothing yet).
 uniform vec4 uLandSlot[40];
 // The eye in level 1's and level 2's tiles (x east from 180 W, y south from
 // the north pole): each level fades out from 1 to 1.5 tiles away from it,
@@ -6168,14 +6178,34 @@ const vec3 LAND_COLS = vec3(4.0, 20.0, 80.0);
 // LAND_ALBEDO.x times its LAND_ALBEDO.y power, which takes those two there,
 // the hue kept (a guess for the probe).
 const vec2 LAND_ALBEDO = vec2(0.5, 0.6);
+// Under water the tiles hold the water's colour: the image's own open sea,
+// a flat colour painted where the image has no measure, as LAND_SEA (its
+// sRGB 2, 5, 20, in linear light), and measured water of a colour of its
+// own (rivers, lakes, turbid coasts, reefs) as that colour, mixed into
+// LAND_SEA where it hands over to the open sea (tools/make-land-tiles.py).
+// The water's body is the map's colour from LAND_OWN.x levels of sRGB away
+// from LAND_SEA (the tiles' lossy coding) to all of it from LAND_OWN.y, and
+// the sea's own (SEA) under that.
+const vec3 LAND_SEA = vec3(0.00060705, 0.00151763, 0.0069954);
+const vec2 LAND_OWN = vec2(2.0, 8.0);
+
+// A colour of the map (linear sRGB) as a reflectance (A): its luminance
+// mapped as LAND_ALBEDO says, the hue kept, then into the spectrum
+// (uLandRGB).
+void landRefl(vec3 c, out vec4 A[3]) {
+  float y = dot(c, vec3(0.2126, 0.7152, 0.0722));
+  c *= LAND_ALBEDO.x * pow(max(y, 1e-4), LAND_ALBEDO.y - 1.0);
+  for (int k = 0; k < 3; k++) A[k] = max(c.r * uLandRGB[k] + c.g * uLandRGB[3 + k] + c.b * uLandRGB[6 + k], 0.0);
+}
 
 // One level at p (degrees east of 180 W, south of the north pole), the
 // pixel's footprint ga (along) and gc (across) in degrees: its weight a
 // (0 where its tile is not there, fading in, too coarse or too fine for the
-// footprint, or too far from the eye), its texel, and the footprint along
-// in its texels (tx); img: 1 where it read an image, 0 where its tile has no
-// land.
-vec4 landLevel(int k, vec2 p, vec2 ga, vec2 gc, out float a, out float tx, out float img) {
+// footprint, or too far from the eye), its texel (the land's colour and the
+// share of land), the water's colour there (wat), and the footprint along
+// in its texels (tx); img: 1 where it read an image, 0 where its tile has
+// neither land nor water of its own colour.
+vec4 landLevel(int k, vec2 p, vec2 ga, vec2 gc, out float a, out float tx, out float img, out vec3 wat) {
   float deg = LAND_DEG[k], cols = LAND_COLS[k];
   vec2 t = p / deg, i = floor(t), f = t - i;
   i = vec2(mod(i.x, cols), clamp(i.y, 0.0, cols * 0.5 - 1.0));
@@ -6183,6 +6213,7 @@ vec4 landLevel(int k, vec2 p, vec2 ga, vec2 gc, out float a, out float tx, out f
   vec4 e = uLandSlot[layer];
   a = 0.0;
   img = 0.0;
+  wat = LAND_SEA;
   tx = length(ga) / deg * LAND_C;
   if (e.w < 0.0 || any(notEqual(e.xy, i))) return vec4(0.0);
   float minor = length(gc) / deg * LAND_C;
@@ -6201,27 +6232,40 @@ vec4 landLevel(int k, vec2 p, vec2 ga, vec2 gc, out float a, out float tx, out f
   float s = 1.0 / (LAND_C + 2.0 * LAND_B), per = LAND_C * s / deg;
   vec2 uv = (LAND_B + f * LAND_C) * s;
   vec4 m = textureGrad(uLand, vec3(uv, float(layer)), ga * per, gc * per);
+  wat = m.rgb;
   // Where the footprint is smaller than a texel, the mask is read through a
   // cubic B-spline (four bilinear reads, after Sigg and Hadwiger, 2005):
   // read bilinearly, the line where it crosses a half bends at every
   // texel's edge, and from 11 km a coast was a chain of straight pieces.
+  // A texel's colour is the mean of its land's and its water's: of the four
+  // reads, those with more land give the land's colour and those with more
+  // water the water's (each weighed by its share), so that a coast does not
+  // mix the two over half a texel on each side.
   if (tx < 1.0) {
     vec2 c = LAND_B + f * LAND_C - 0.5, j = floor(c), g = c - j;
     vec2 w0 = (1.0 - g) * (1.0 - g) * (1.0 - g) / 6.0, w3 = g * g * g / 6.0;
     vec2 w1 = (4.0 - 6.0 * g * g + 3.0 * g * g * g) / 6.0;
     vec2 g0 = w0 + w1, x0 = (j - 0.5 + w1 / g0) * s, x1 = (j + 1.5 + w3 / (1.0 - g0)) * s;
     float l = float(layer);
-    float b = g0.y * (g0.x * textureLod(uLand, vec3(x0.x, x0.y, l), 0.0).a + (1.0 - g0.x) * textureLod(uLand, vec3(x1.x, x0.y, l), 0.0).a)
-            + (1.0 - g0.y) * (g0.x * textureLod(uLand, vec3(x0.x, x1.y, l), 0.0).a + (1.0 - g0.x) * textureLod(uLand, vec3(x1.x, x1.y, l), 0.0).a);
-    m.a = mix(b, m.a, smoothstep(0.25, 1.0, tx));
+    vec4 r0 = textureLod(uLand, vec3(x0.x, x0.y, l), 0.0), r1 = textureLod(uLand, vec3(x1.x, x0.y, l), 0.0);
+    vec4 r2 = textureLod(uLand, vec3(x0.x, x1.y, l), 0.0), r3 = textureLod(uLand, vec3(x1.x, x1.y, l), 0.0);
+    vec4 q = vec4(g0.y * g0.x, g0.y * (1.0 - g0.x), (1.0 - g0.y) * g0.x, (1.0 - g0.y) * (1.0 - g0.x));
+    vec4 qa = q * vec4(r0.a, r1.a, r2.a, r3.a), qw = q - qa;
+    float b = qa.x + qa.y + qa.z + qa.w, sharp = smoothstep(0.25, 1.0, tx);
+    vec3 cl = (qa.x * r0.rgb + qa.y * r1.rgb + qa.z * r2.rgb + qa.w * r3.rgb + 1e-5 * m.rgb) / (b + 1e-5);
+    vec3 cw = (qw.x * r0.rgb + qw.y * r1.rgb + qw.z * r2.rgb + qw.w * r3.rgb + 1e-5 * m.rgb) / (1.0 - b + 1e-5);
+    m = vec4(mix(cl, m.rgb, sharp), mix(b, m.a, sharp));
+    wat = mix(cw, wat, sharp);
   }
   return m;
 }
 
-// The share of land at pg on the sphere, seen along d from t away, and its
-// reflectance (A).
-float landAt(vec3 pg, vec3 d, float t, out vec4 A[3]) {
+// The share of land at pg on the sphere, seen along d from t away, its
+// reflectance (A), and the water's body there (W: SEA, or the map's colour
+// of the water, see LAND_SEA).
+float landAt(vec3 pg, vec3 d, float t, out vec4 A[3], out vec4 W[3]) {
   A[0] = vec4(0.0); A[1] = vec4(0.0); A[2] = vec4(0.0);
+  W = SEA;
   vec3 n = normalize(pg);
   vec3 g = uLandFrame * n;
   float lat = asin(clamp(g.z, -1.0, 1.0)), lon = atan(g.y, g.x);
@@ -6239,20 +6283,34 @@ float landAt(vec3 pg, vec3 d, float t, out vec4 A[3]) {
   vec2 ga = per * vec2(dot(ea, east), dot(ea, north)), gc = per * vec2(dot(ec, east), dot(ec, north));
   // The levels from the finest, each over what is left of the coarser
   // (rest): a tile not there yet leaves its place to the level under it,
-  // and level 0 to the sea.
+  // and level 0 to the sea. The water's colour (wat) likewise, a tile
+  // without an image and what is left being the open sea.
   float rest = 1.0, alpha = 0.0, cw = 0.0, tw = 0.0, tx = 0.0;
-  vec3 col = vec3(0.0);
+  vec3 col = vec3(0.0), wat = vec3(0.0);
   for (int k = 2; k >= 0; k--) {
     float a, x, img;
-    vec4 m = landLevel(k, p, ga, gc, a, x, img);
+    vec3 wk;
+    vec4 m = landLevel(k, p, ga, gc, a, x, img, wk);
     if (a <= 0.0) continue;
     float w = rest * a;
     alpha += w * m.a;
     col += w * img * m.rgb;
     cw += w * img;
+    wat += w * wk;
     tx += w * x; tw += w;
     rest *= 1.0 - a;
     if (rest <= 0.0) break;
+  }
+  wat += rest * LAND_SEA;
+  // How far the water's colour is from the open sea's, in levels of sRGB:
+  // the body is the map's by that, the sea's own over the open sea.
+  vec3 sl = mix(12.92 * wat, 1.055 * pow(wat, vec3(1.0 / 2.4)) - 0.055, step(0.0031308, wat)) * 255.0;
+  vec3 ds = abs(sl - vec3(2.0, 5.0, 20.0));
+  float own = smoothstep(LAND_OWN.x, LAND_OWN.y, max(max(ds.r, ds.g), ds.b));
+  if (own > 0.0) {
+    vec4 B[3];
+    landRefl(wat, B);
+    for (int k = 0; k < 3; k++) W[k] = mix(SEA[k], B[k], own);
   }
   if (alpha <= 0.0 || cw <= 0.0) return 0.0;
   // A coast as sharp as the footprint where the texels are larger than it,
@@ -6261,10 +6319,7 @@ float landAt(vec3 pg, vec3 d, float t, out vec4 A[3]) {
   float share = smoothstep(0.5 - w, 0.5 + w, alpha / (1.0 - rest));
   share *= 1.0 - rest;
   if (share <= 0.0) return 0.0;
-  vec3 c = col / cw;
-  float y = dot(c, vec3(0.2126, 0.7152, 0.0722));
-  c *= LAND_ALBEDO.x * pow(max(y, 1e-4), LAND_ALBEDO.y - 1.0);
-  for (int k = 0; k < 3; k++) A[k] = max(c.r * uLandRGB[k] + c.g * uLandRGB[3 + k] + c.b * uLandRGB[6 + k], 0.0);
+  landRefl(col / cw, A);
   return share;
 }
 
@@ -8793,8 +8848,10 @@ void main() {
     vec2 down = vec2(uLightI > 0.0 ? exp(-low) + seaThrough(pg, seaJit) : 1.0, underAt(pg.xz)) / (1.0 + 0.1 * over);
 #ifdef LAND
     // Land where the map has it: the sea's light by what is not land.
+    // (Water of the map's own colour: its body, seaBody, for addSea.)
     vec4 A[3];
-    float land = uLandOn > 0.0 ? landAt(pg, d, tmax, A) : 0.0;
+    seaBody = SEA;
+    float land = uLandOn > 0.0 ? landAt(pg, d, tmax, A, seaBody) : 0.0;
     if (land < 1.0) {
       vec4 L0[3] = L, G0[3] = G;
       addSea(pg, d, tmax, od, betaM, extM, visX, low + over, down, L, G);
@@ -12628,7 +12685,8 @@ const SkySound = (() => {
     window.__land = () => ({ state: land.state, ms: land.ms, strip: land.strip, bytes: land.bytes, tiles: land.tiles,
       waiting: land.queue.length + land.fetching, fading: land.fading });
     // A tile of level k, (ix, iy), for a layer: wanted there (want), and its
-    // kind until it comes (-1: to be fetched, or not known; 0: no land).
+    // kind until it comes (-1: to be fetched, or not known; 0: neither land
+    // nor water of its own colour).
     const landWant = (k, ix, iy, layer) => {
       const key = `${k}/${ix}_${iy}`;
       if (land.want[layer] === key) return;
