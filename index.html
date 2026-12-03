@@ -2794,6 +2794,9 @@ const vec3 MS1 = vec3(1.386, 0.429, 0.111);
 const float MS_UP = 0.704;
 const vec3 MSD = vec3(5.0, 0.0074, 0.039);
 const float DARK = 0.589, DARK_KM = 0.07;
+#ifdef DSUN
+const vec2 DSUN_TOP = vec2(0.65, 0.07);   // (a probe: see clouds)
+#endif
 const vec4 CREASE = vec4(0.8, 4.0, 0.5, 0.9);
 // (The crease reads its depths near the place: out to CREASE_KM.)
 const float CREASE_KM = 0.175;
@@ -5465,7 +5468,30 @@ void clouds(vec3 o, vec3 d, float ta, float tb, float jitter,
       // formSheet already, through basal: the deck's light at the slab's
       // level goes with about its square between forms of 0.5 and 0.7.)
       float dSlab = MSD.x / (4.0 * PI) * dark * (MSD.z + kb) / (1.0 + MSD.y * above / max(sunUp, 0.05) + kb) * crease;
-      many = ms + mix(diffuse * mix(1.0, cells * deck.x / dSlab, slabLevel), mix(diffuse, cells * deck.x, formSheet), below);
+#ifdef DSUN
+      // (A probe, ?dsun=1: issue #211.) On a sheet seen from above, the
+      // sun's light scattered many times follows the flux that goes into
+      // the slab, the sun's cosine on its level face, times a slab's
+      // reflectance (DSUN_TOP.x, falling slowly with the sun as a = DSUN_TOP.y
+      // says): the fit to spheres lit face-on left a deck's tops as bright
+      // with the sun 10 degrees up as at noon. The relief stays the march's:
+      // over the same terms for a fully lit point, seen straight down (so
+      // tauB summed along a low sun and the lobe's phase no longer brighten
+      // a level top as the sun sinks; the shadows of domes, creases, rims
+      // and the lobe's change with the view stay). Not among heaps (form)
+      // nor where the slab's light at a base rules (below); dSlab with it,
+      // so a base keeps main's level.
+      {
+        float s = max(sunUp, 0.0);
+        float ref = MS1.x * hg(-sunUp, MS1.y) * (MS_UP + kb) / (1.0 + kb) + MSD.x / (4.0 * PI) * dark * (MSD.z + kb) / (1.0 + kb);
+        float level = DSUN_TOP.x * (1.0 + DSUN_TOP.y) * s * s / (s + DSUN_TOP.y) / PI;
+        float F = mix(1.0, level / ref, formSheet * (1.0 - below));
+        ms *= F;
+        diffuse *= F;
+        dSlab *= F;
+      }
+#endif
+      many = ms +mix(diffuse * mix(1.0, cells * deck.x / dSlab, slabLevel), mix(diffuse, cells * deck.x, formSheet), below);
       // The sky's light, by how much of the sky the place sees; less where
       // less cloud surrounds the point, as the sun's light scattered many
       // times.
@@ -12796,6 +12822,8 @@ const SkySound = (() => {
   // after the first picture. Without it the page
   // compiles, draws and loads what it did before.
   const LAND_ON = new URLSearchParams(location.search).get('land') === '1';
+  // (A probe of a deck's light against the sun's height, ?dsun=1: issue #211.)
+  const DSUN_ON = new URLSearchParams(location.search).get('dsun') === '1';
   // Three smooth reflectance spectra (blue, green and red bands that sum to
   // 1), mixed so that each, in the sun, has the linear sRGB of one channel
   // of a white surface: a colour c of the map is the spectrum
@@ -13286,7 +13314,7 @@ const SkySound = (() => {
       // (A last newline: the last line, an #endif, is a directive.)
       let fsrc = document.getElementById(id).textContent.trim() + '\n';
       if (id === 'fs') fsrc = midLines(fsrc, mid);
-      if (id === 'fs') defs = Object.entries({ ...Q.fs, ORBIT_KM: `vec2(${ORBIT_KM.map(k => k.toFixed(1))})`, DECK_LIGHT: `vec2(${DECK_LIGHT.map(glslFloat)})`, SKY_UNIT: glslFloat(SKY_UNIT), ...(Q.pass > 1 ? { Q_PASS: Q.pass.toFixed(1) } : {}), ...(Q.ciPass > Q.pass ? { Q_CI_PASS: Q.ciPass.toFixed(1) } : {}), ...(Q.ciPass > 1 ? { Q_CI_JITTER: 1 } : {}), ...(Q.frame < 1 ? { Q_FRAME: Q.frame.toFixed(2) } : {}), ...(Q.airLut && fine ? { Q_AIR_LUT: 1, Q_LUT_AZ: Q.airLut[0], Q_LUT_EL: Q.airLut[1], Q_LUT_S: Q.airLut[2], Q_LUT_MRT: LUT_MRT } : {}), ...(mid && rollSize !== ROLLS ? { Q_ROLL_KM: (rollSize * ROLL_TEXEL).toFixed(1) } : {}), ...(LAND_ON ? { LAND: 1 } : {}) }).map(([k, v]) => `#define ${k} ${v}\n`).join('') + (defs || '');
+      if (id === 'fs') defs = Object.entries({ ...Q.fs, ORBIT_KM: `vec2(${ORBIT_KM.map(k => k.toFixed(1))})`, DECK_LIGHT: `vec2(${DECK_LIGHT.map(glslFloat)})`, SKY_UNIT: glslFloat(SKY_UNIT), ...(Q.pass > 1 ? { Q_PASS: Q.pass.toFixed(1) } : {}), ...(Q.ciPass > Q.pass ? { Q_CI_PASS: Q.ciPass.toFixed(1) } : {}), ...(Q.ciPass > 1 ? { Q_CI_JITTER: 1 } : {}), ...(Q.frame < 1 ? { Q_FRAME: Q.frame.toFixed(2) } : {}), ...(Q.airLut && fine ? { Q_AIR_LUT: 1, Q_LUT_AZ: Q.airLut[0], Q_LUT_EL: Q.airLut[1], Q_LUT_S: Q.airLut[2], Q_LUT_MRT: LUT_MRT } : {}), ...(mid && rollSize !== ROLLS ? { Q_ROLL_KM: (rollSize * ROLL_TEXEL).toFixed(1) } : {}), ...(LAND_ON ? { LAND: 1 } : {}), ...(DSUN_ON ? { DSUN: 1 } : {}) }).map(([k, v]) => `#define ${k} ${v}\n`).join('') + (defs || '');
       if (defs) fsrc = fsrc.replace('#version 300 es', '#version 300 es\n' + defs);
       return fsrc;
     };
