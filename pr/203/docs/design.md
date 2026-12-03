@@ -3114,8 +3114,12 @@ nothing more.
   turquoise or pale (its distance from the line of clear water, k times
   the flat colour, over its brightness: the Amazon, the Rio Negro, the Rio
   de la Plata, the Bohai Sea, the Maldives' reefs), mixed into the flat
-  colour over a pixel or two where it meets the open sea (a reef's edge
-  stays as sharp as the image's); else the flat colour. Water that the
+  colour over a pixel or two where wide water meets the open sea (a plume,
+  a turbid coast: more than a fifth to two fifths of the pixels within
+  some 4 are its own colour); a reef's rim or a lagoon a pixel or two wide
+  among the open sea is kept whole, as sharp as the image's, and the halo
+  round the flat colour is that colour only where it has no colour of its
+  own (a dim rim lies within it); else the flat colour. Water that the
   image shows in the colour of the land round it (within 6 to 16 levels:
   a narrow river, a flooded forest the map calls water) has no colour of
   its own to give. Its measured deep
@@ -3206,7 +3210,14 @@ nothing more.
   as the open sea's flat colour. Its distance from that colour, in levels
   of sRGB (the largest channel's), says how much of it is the water's own:
   none up to 4 levels (the tiles' lossy coding moves the flat colour by up
-  to 3 near a coast), all from 12. The sea's body (`SEA` in `addSea`, the
+  to 3 near a coast), all from 12; and only where a read near is mostly
+  water (`LAND_PURE`: from none of it where the purest read the coast's
+  four and the pixel's give is 0.6 water, to all at 0.9). A channel
+  narrower than two texels, and the band along a coast, give a water's
+  colour that holds the land's and the coding's tint of it (the 4:2:0
+  chroma of a texel next to land is the mean of the two): drawn, a pale
+  rim along coasts from 11 km and pale green ones along the Amazon's
+  channels; there the body is the sea's. The sea's body (`SEA` in `addSea`, the
   light scattered back out of the water) is then that colour as a
   reflectance, mixed with the sea's own by that share (`seaBody`). The
   water's colour is decoded by undoing the map's own stretch (Stöckli et

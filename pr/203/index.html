@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <!-- The Pages workflow replaces "dev" with the commit (and the pull request) it publishes: shown by ?debug=1. -->
-<meta name="build" content="dd78f01 PR #203">
+<meta name="build" content="2fbd8a2 PR #203">
 <title>Sky — レイリー散乱の空</title>
 <style>
   :root {
@@ -6186,9 +6186,11 @@ const vec2 LAND_ALBEDO = vec2(0.5, 0.6);
 // The water's body is the map's colour from LAND_OWN.x levels of sRGB away
 // from LAND_SEA (the tiles' lossy coding moves the flat colour by up to 3
 // near a coast) to all of it from LAND_OWN.y, and the sea's own (SEA) under
-// that.
+// that; and only where a read near is mostly water: its share of water from
+// LAND_PURE.x (none of the map's colour) to LAND_PURE.y (all of it).
 const vec3 LAND_SEA = vec3(0.00060705, 0.00151763, 0.0069954);
 const vec2 LAND_OWN = vec2(4.0, 12.0);
+const vec2 LAND_PURE = vec2(0.6, 0.9);
 
 // A reflectance (linear sRGB) as a spectrum (A, uLandRGB).
 void landSpectrum(vec3 c, out vec4 A[3]) {
@@ -6229,8 +6231,9 @@ vec3 waterRefl(vec3 c) {
 // footprint, or too far from the eye), its texel (the land's colour and the
 // share of land), the water's colour there (wat), and the footprint along
 // in its texels (tx); img: 1 where it read an image, 0 where its tile has
-// neither land nor water of its own colour.
-vec4 landLevel(int k, vec2 p, vec2 ga, vec2 gc, out float a, out float tx, out float img, out vec3 wat) {
+// neither land nor water of its own colour; pw: how purely water the read
+// that gave wat is (1 - its share of land).
+vec4 landLevel(int k, vec2 p, vec2 ga, vec2 gc, out float a, out float tx, out float img, out vec3 wat, out float pw) {
   float deg = LAND_DEG[k], cols = LAND_COLS[k];
   vec2 t = p / deg, i = floor(t), f = t - i;
   i = vec2(mod(i.x, cols), clamp(i.y, 0.0, cols * 0.5 - 1.0));
@@ -6239,6 +6242,7 @@ vec4 landLevel(int k, vec2 p, vec2 ga, vec2 gc, out float a, out float tx, out f
   a = 0.0;
   img = 0.0;
   wat = LAND_SEA;
+  pw = 1.0;
   tx = length(ga) / deg * LAND_C;
   if (e.w < 0.0 || any(notEqual(e.xy, i))) return vec4(0.0);
   float minor = length(gc) / deg * LAND_C;
@@ -6272,6 +6276,7 @@ vec4 landLevel(int k, vec2 p, vec2 ga, vec2 gc, out float a, out float tx, out f
     m.a = mix(b, m.a, smoothstep(0.25, 1.0, tx));
   }
   wat = m.rgb;
+  pw = 1.0 - m.a;
   // A coast. A texel's colour is the mean of its land's and its water's
   // (by the share of land, A). Read as it is, the water along a coast took
   // the land's colour over a texel or more (a pale rim on the sea: the
@@ -6297,6 +6302,7 @@ vec4 landLevel(int k, vec2 p, vec2 ga, vec2 gc, out float a, out float tx, out f
       float a8 = pow(r.a, 8.0), w8 = pow(1.0 - r.a, 8.0);
       cl += a8 * r.rgb; ka += a8;
       cw += w8 * r.rgb; kw += w8;
+      pw = max(pw, 1.0 - r.a);
     }
     m.rgb = mix(m.rgb, cl / ka, near);
     wat = mix(wat, cw / kw, near);
@@ -6329,12 +6335,14 @@ float landAt(vec3 pg, vec3 d, float t, out vec4 A[3], out vec4 W[3]) {
   // (rest): a tile not there yet leaves its place to the level under it,
   // and level 0 to the sea. The water's colour (wat) likewise, a tile
   // without an image and what is left being the open sea.
-  float rest = 1.0, alpha = 0.0, cw = 0.0, tw = 0.0, tx = 0.0;
+  float rest = 1.0, alpha = 0.0, cw = 0.0, tw = 0.0, tx = 0.0, pure = 0.0;
   vec3 col = vec3(0.0), wat = vec3(0.0);
   for (int k = 2; k >= 0; k--) {
     float a, x, img;
     vec3 wk;
-    vec4 m = landLevel(k, p, ga, gc, a, x, img, wk);
+    float pk;
+    vec4 m = landLevel(k, p, ga, gc, a, x, img, wk, pk);
+    pure += rest * a * pk;
     if (a <= 0.0) continue;
     float w = rest * a;
     alpha += w * m.a;
@@ -6346,11 +6354,15 @@ float landAt(vec3 pg, vec3 d, float t, out vec4 A[3], out vec4 W[3]) {
     if (rest <= 0.0) break;
   }
   wat += rest * LAND_SEA;
+  pure += rest;
   // How far the water's colour is from the open sea's, in levels of sRGB:
-  // the body is the map's by that, the sea's own over the open sea.
+  // the body is the map's by that, the sea's own over the open sea. Where
+  // no read near is mostly water (a channel narrower than two texels, the
+  // band along a coast), the water's colour holds the land's and the coding's
+  // tint of it: a pale or green rim; there the body is the sea's (LAND_PURE).
   vec3 sl = mix(12.92 * wat, 1.055 * pow(wat, vec3(1.0 / 2.4)) - 0.055, step(0.0031308, wat)) * 255.0;
   vec3 ds = abs(sl - vec3(2.0, 5.0, 20.0));
-  float own = smoothstep(LAND_OWN.x, LAND_OWN.y, max(max(ds.r, ds.g), ds.b));
+  float own = smoothstep(LAND_OWN.x, LAND_OWN.y, max(max(ds.r, ds.g), ds.b)) * smoothstep(LAND_PURE.x, LAND_PURE.y, pure);
   if (own > UNSEEN(0.0)) {
     vec4 B[3];
     landSpectrum(waterRefl(wat), B);
