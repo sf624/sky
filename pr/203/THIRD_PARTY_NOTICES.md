@@ -226,14 +226,17 @@ Observatory
 Credit: NASA Earth Observatory (Reto Stöckli). Processing
 (`tools/make-land-tiles.py`): the land mask is the share of land of each
 pixel from Copernicus's Land Cover map and Natural Earth (below), and ice
-in the image (the ice shelves); under the water, and on the land within 2
-pixels of it or of the colour of water, the colour is that of the land
-further in; the image is cut into tiles of three levels (the source's, and
-its means over 4 x 4 and 20 x 20 pixels), each re-encoded as WebP (lossy
-colour at quality 90, lossless alpha). The tiles now in `land/` were built
-before that, with a mask derived from the image alone (its open sea is one
-flat colour; lakes and coastal water are near black, dark blue or
-blue-grey), blurred by a Gaussian of 0.7 pixels.
+in the image (the ice shelves); on the land within 2 pixels of water or
+of the colour of water, the colour is that of the land further in; on the
+water, the image's own flat open sea is kept as that flat colour, and its
+measured water as its colour where that is a colour of its own (brown,
+green, tea-black, turquoise; mixed into the flat colour where it meets the
+open sea, and filled from the water further out within 2 pixels of land and
+where the image shows it in the colour of the land round it),
+else as the flat colour; a pixel's colour is the mean of its land's and its
+water's by the share of land; the image is cut into tiles of three levels
+(the source's, and its means over 4 x 4 and 20 x 20 pixels), each
+re-encoded as WebP (lossy colour at quality 90, lossless alpha).
 
 ### Copernicus Global Land Service: Land Cover 100 m
 
@@ -290,4 +293,5 @@ of land, less those of lakes, drawn at 720 cells a degree and counted over
 each pixel, where the Land Cover map has no land (see above): on the
 islands it leaves out, where it has no data, and north of 78.25 N and south
 of 60 S (mixed with it over the last 0.25 degree inside those lines), less
-what Blue Marble shows as its own flat open sea.
+what Blue Marble shows as its own flat open sea, and less the islands of
+which Blue Marble shows no colour of land at all.

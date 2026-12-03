@@ -3086,7 +3086,8 @@ nothing more.
   | 1 | 60 | 1.9 km | 18 degrees | 20 x 10 |
   | 2 | 240 | 0.46 km | 4.5 degrees | 80 x 40 |
 
-  RGB: the colour; A: the share of land. The share comes from
+  RGB: the colour (of the land and of the water, below); A: the share of
+  land. The share comes from
   Copernicus's Land Cover map at 100 m (2017; its permanent inland water and
   open sea are water), taken by area over each source pixel (4.2 x 4.2 of
   its cells): turbid and green water (the Amazon and its mouth, the Rio de
@@ -3099,17 +3100,34 @@ nothing more.
   mixed, so that Spitsbergen and Greenland show no seam); there its land is
   water where the image shows its own flat open sea, as its coast is a few
   pixels off the image's, more in north Greenland and round the Antarctic
-  Peninsula. Ice in the image
+  Peninsula; and an island of its of which the image shows no colour of
+  land at all is dropped (a wedge of open water in the Maldives). Ice in the image
   (every channel at least 170: the ice shelves) is land. Level 2's alpha is
-  that share (the tiles now in `land/` were built before it, from the
-  image's colour alone, blurred by 0.7 texels); level 1 is the 4 x 4 mean of level 2 (its alpha the share
-  of land of the texel), level 0 the 5 x 5 mean of level 1. Under the water,
-  and on the land within 2 source pixels of it or of the colour of water,
-  the colour is that of the land further in, so that the filter mixes land
-  with land along a coast and no sea-coloured fringe is drawn as land.
-  A tile without land is not written; `land/tiles.json` lists the tiles of
-  each level that are, and may limit a level to rectangles of tiles
-  (`within`: outside them a level is not known, and the coarser one shows).
+  that share; level 1 is the 4 x 4 mean of level 2 (its alpha the share
+  of land of the texel), level 0 the 5 x 5 mean of level 1. On the land
+  within 2 source pixels of water or of the colour of water, the colour is
+  that of the land further in: no sea-coloured fringe is drawn as land. On
+  the water the colour is the water's: the image's own open sea (a flat
+  colour, sRGB 2, 5, 20, painted where it has no measure, and the halo its
+  coding left round it) as that flat colour; its measured water as its
+  colour where that is a colour of its own, brown, green, tea-black,
+  turquoise or pale (its distance from the line of clear water, k times
+  the flat colour, over its brightness: the Amazon, the Rio Negro, the Rio
+  de la Plata, the Bohai Sea, the Maldives' reefs), mixed into the flat
+  colour over a pixel or two where it meets the open sea (a reef's edge
+  stays as sharp as the image's); else the flat colour. Water that the
+  image shows in the colour of the land round it (within 6 to 16 levels:
+  a narrow river, a flooded forest the map calls water) has no colour of
+  its own to give, and takes that of the water near it. Its measured deep
+  water is darker than its flat sea ((0, 0, 8) off Naples, in the
+  Maldives' basin, in Lake Superior), darker than clear water is: that
+  counts as the open sea. Within 2 source pixels of land the water's colour
+  is that of the water further out. A texel's colour is the mean of its
+  land's and its water's by its share of land. A tile with neither land nor
+  water of a colour of its own is not written; `land/tiles.json` lists the
+  tiles of each level that are (as `land`), and may limit a level to
+  rectangles of tiles (`within`: outside them a level is not known, and the
+  coarser one shows).
 - **On the GPU.** One array on unit 31, `SRGB8_ALPHA8`, 1112 squared, 40
   layers with all their mips (264 MB), trilinear and anisotropic: layers 0
   to 7 hold level 0, 8 to 23 a window of 4 x 4 tiles of level 1, 24 to 39
@@ -3159,7 +3177,16 @@ nothing more.
   is as sharp as the footprint where the texels are larger than it, and the
   mask's own mean where the footprint is as large as a texel
   (`smoothstep` round a half, as wide as the footprint over the texel,
-  0.002 to 0.5). The colour is decoded from sRGB, its luminance mapped to
+  0.002 to 0.5). Along a coast the land's colour and the water's are
+  taken apart: a texel's colour is the mean of the two by its share of
+  land, and read as it is, the water took the land's colour over a texel
+  or more (a pale rim along every coast, the land's colour as the water's
+  body under the sky's mirror) and the land the water's. Four more reads
+  round the pixel, at least 0.75 texel off along the footprint's axes, are
+  each such a mean of the same two colours: least squares gives the two
+  (held near each one's mean by its share where the reads cannot tell them
+  apart), taken in smoothly as the share of land at the pixel leaves 0 or
+  1. The colour is decoded from sRGB, its luminance mapped to
   `0.5 Y^0.6` with its hue kept (the map's colours are a picture's: a
   forest 0.018 and the Sahara 0.42 of luminance, where they reflect some
   0.045 and 0.3; a guess for the probe), and turned into a spectrum by three
@@ -3170,6 +3197,20 @@ nothing more.
   is weighed by what is not land, and not computed where all is land: no
   waves, glitter, foam or mirror inland. The air in front, the clouds'
   shadows and the haze are the sea's.
+- **The water's own colour.** The water's colour is read as the land's,
+  level over level; a tile without an image and what no level covers count
+  as the open sea's flat colour. Its distance from that colour, in levels
+  of sRGB (the largest channel's), says how much of it is the water's own:
+  none up to 2 levels (the tiles' lossy coding), all from 8. The sea's
+  body (`SEA` in `addSea`, the light scattered back out of the water) is
+  then that colour, decoded as the land's is, mixed with the sea's own by
+  that share (`seaBody`): a brown river sends back brown light, a reef
+  turquoise, the Rio Negro next to nothing. The mirror of the sky and the
+  clouds, the glitter, the foam and the air in front are the sea's. Over
+  the open sea the share is 0, and the sea is the page's own. Nothing of
+  it depends on the eye's, the sun's or the moon's height; it is
+  continuous wherever the tiles' colour is (filtering, mips, levels,
+  fades).
 - **Not reworked.** The air's tables take the ground as `ALBEDO` = 0.07,
   the sea's: over a desert (some 0.35) the sky's light from below and the
   light on the clouds' bases are those of a sea. The exposure meter meters
