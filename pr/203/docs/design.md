@@ -3161,14 +3161,25 @@ nothing more.
   each tile restarted it, and a flight showed the clouds' grain for half a
   second).
 - **The place.** The eye's place on the Earth is `lat` and `lon` at the
-  start, moved by the way flown since (`state.landWay`, unwrapped, on a
-  flat map of degrees: `landFrame`). `uLandFrame` holds the page's axes
-  there (x west, y up, z south) on the Earth's: a point of the sphere `RG`
-  is turned into its latitude and longitude exactly, from orbit too. What
-  is missing for a true place: the sun stays that of the start's `lat` (on
-  the solar clock its longitude does not count), the page's north stays
-  its -z however far the way goes, and the weather knows nothing of the
-  land.
+  start, the page's -z north there. The way flown since turns the page's
+  axes round the Earth's centre, a step at a time, along the way the step
+  points in the eye's own axes (`landStep`, `state.landTurn`): a flight
+  follows a great circle, over the poles and across 180 degrees as
+  anywhere, and the ground moves under the eye as the eye moves in the
+  page (on a flat map of degrees, the probe's first mapping, the ground
+  slid sideways: 15 km flown north after 2000 km east at 60 N went 8 km
+  east). A great circle and not a rhumb line, because a rhumb line keeps
+  the page's -z north, and north cannot stay one way over a pole: the
+  ground would turn half round under the eye there. So, flown far, the
+  page's -z is no longer north; the sun, the moon and the stars turn with
+  the page's axes (`landSky` in `celestial`, every frame in flight), so
+  that they stand where they stand over the place reached at that moment,
+  and the stars' north is the land's. (The clock and the panel's latitude
+  and longitude stay the start's; the HUD's compass shows the page's
+  heading.) `uLandFrame` holds the page's axes there (x west, y up, z
+  south) on the Earth's: a point of the sphere `RG` is turned into its
+  latitude and longitude exactly, from orbit too. The weather knows
+  nothing of the land.
 - **Drawing** (`landAt`, `landLevel`, `addLand`, called where the scene
   meets the sea). Each level is read with `textureGrad` along the pixel's
   footprint on the ground (as the sea's, turned into degrees east and

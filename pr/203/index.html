@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <!-- The Pages workflow replaces "dev" with the commit (and the pull request) it publishes: shown by ?debug=1. -->
-<meta name="build" content="4f485c4 PR #203">
+<meta name="build" content="214b494 PR #203">
 <title>Sky — レイリー散乱の空</title>
 <style>
   :root {
@@ -11225,8 +11225,8 @@ const SkySound = (() => {
     // climbed: the height the flight itself has climbed (km, a running sum), which
     // tells the picture a climb from a jump of the altitude.
     speed: 900, heading: 0, climb: 0, bank: 0, drift: [0, 0], place: [0, 0], climbed: 0, cirrus: 0.4,
-    // (With ?land=1: the way flown from the start, km, unwrapped: see landFrame.)
-    landWay: [0, 0],
+    // (With ?land=1: the turn of the page's axes by the way flown from the start: see landStep.)
+    landTurn: new Float64Array([1, 0, 0, 0, 1, 0, 0, 0, 1]),
     // The low layer's record, beside its amount (cloud): what cloudLayer in fs makes a layer of (uLow, uLowTowers).
     // base: km added to the level of the bases; depth: a factor on the depth; form: a bias on the amount that turns
     // heaps into a sheet (-1: heaps at every amount, 1: a sheet); smooth: how even a sheet is; towers: the share of
@@ -11401,13 +11401,55 @@ const SkySound = (() => {
   const bigWrap = x => x - BIG_KM * Math.floor(x / BIG_KM + 0.5);
   // ?land=1: where the eye is on the Earth, and the page's axes there (x
   // west, y up, z south) on the Earth's (x to 0 N 0 E, z to the north pole),
-  // column by column, for uLandFrame in fs. The start is at lat and lon; the
-  // way flown since (landWay) moves the eye over a flat map of degrees, a
-  // probe's mapping: the sun stays that of lat, and the page's north stays
-  // its -z.
+  // column by column, for uLandFrame in fs. The start is at lat and lon, the
+  // page's -z north; the way flown since turns the page's axes round the
+  // Earth's centre (state.landTurn, the start's axes to the eye's, column by
+  // column in the start's), a step at a time along the way the step points
+  // in the eye's own axes (landStep): a flight follows a great circle, over
+  // the poles and across 180 degrees as anywhere, and the ground under the
+  // eye moves as the eye does in the page. Flown far, the page's -z is no
+  // longer north: the sun, the moon and the stars turn with the page's axes
+  // (celestial, landSky), so that they stand where they stand over that
+  // place at that moment, and the land's north stays the stars'. (The way
+  // as a flat map of degrees, the probe's first mapping, slid the ground
+  // sideways: 15 km flown north after 2000 km east at 60 N went 8 km east.)
+  const landStep = (west, south) => {
+    const d = Math.hypot(west, south);
+    if (!d) return;
+    // The step's turn in the eye's axes: up goes over to the step's way by
+    // d / RG round the axis up x way (Rodrigues); W := W R, kept orthonormal.
+    const c = Math.cos(d / RG), s = Math.sin(d / RG), x = west / d, z = south / d, u = 1 - c;
+    const R = [c + z * z * u, -x * s, -x * z * u, x * s, c, z * s, -x * z * u, -z * s, c + x * x * u];
+    const W = state.landTurn, M = new Float64Array(9);
+    for (let j = 0; j < 3; j++) for (let i = 0; i < 3; i++) M[3 * j + i] = W[i] * R[3 * j] + W[3 + i] * R[3 * j + 1] + W[6 + i] * R[3 * j + 2];
+    const col = j => M.subarray(3 * j, 3 * j + 3), dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+    const unit = a => { const l = Math.hypot(a[0], a[1], a[2]); a[0] /= l; a[1] /= l; a[2] /= l; };
+    const a = col(0), b = col(1);
+    unit(b);
+    const ab = dot(a, b);
+    for (let i = 0; i < 3; i++) a[i] -= ab * b[i];
+    unit(a);
+    M.set([a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], 6);
+    W.set(M);
+  };
+  // A direction in the start's axes (as celestial makes it) in the eye's.
+  const landSky = v => {
+    const W = state.landTurn;
+    return [0, 1, 2].map(j => W[3 * j] * v[0] + W[3 * j + 1] * v[1] + W[3 * j + 2] * v[2]);
+  };
+  // The page's axes at the eye on the Earth's (column by column), and the
+  // eye's latitude and longitude (radians).
+  const landAxes = () => {
+    const lat = state.lat * RAD, lon = state.lon * RAD, W = state.landTurn;
+    const E = [Math.sin(lon), -Math.cos(lon), 0, Math.cos(lat) * Math.cos(lon), Math.cos(lat) * Math.sin(lon), Math.sin(lat),
+      Math.sin(lat) * Math.cos(lon), Math.sin(lat) * Math.sin(lon), -Math.cos(lat)];
+    const F = new Float64Array(9);
+    for (let j = 0; j < 3; j++) for (let i = 0; i < 3; i++) F[3 * j + i] = E[i] * W[3 * j] + E[3 + i] * W[3 * j + 1] + E[6 + i] * W[3 * j + 2];
+    return F;
+  };
   const landPlace = () => {
-    const lat = (state.lat - state.landWay[1] / RG / RAD) * RAD;
-    return [lat, (state.lon - state.landWay[0] / (RG * Math.max(Math.cos(lat), 0.01)) / RAD) * RAD];
+    const F = landAxes();
+    return [Math.asin(Math.min(1, Math.max(-1, F[5]))), Math.atan2(F[4], F[3])];
   };
   // ?land=1: the 4 x 4 tiles of a level nearest to x, y (the eye in the
   // level's tiles, x east from 180 W, y south from the north pole; cols and
@@ -11423,13 +11465,7 @@ const SkySound = (() => {
     }
     return out;
   };
-  const landFrame = () => {
-    const [lat, lon] = landPlace();
-    const up = [Math.cos(lat) * Math.cos(lon), Math.cos(lat) * Math.sin(lon), Math.sin(lat)];
-    const west = [Math.sin(lon), -Math.cos(lon), 0];
-    const south = [Math.sin(lat) * Math.cos(lon), Math.sin(lat) * Math.sin(lon), -Math.cos(lat)];
-    return new Float32Array([...west, ...up, ...south]);
-  };
+  const landFrame = () => new Float32Array(landAxes());
   const bigOn = alt => {
     const r = Math.hypot(bigWrap(state.place[0]), bigWrap(state.place[1]));
     // (The low clouds' march reaches BIG_REACH km; from orbit as far as a ray meets their tops, less far than it
@@ -11451,6 +11487,8 @@ const SkySound = (() => {
   const farElev = (e, alt) => e + orbitShare(alt) * horizonDip(alt);
   function celestial() {
     const lat = state.lat * RAD;
+    // (With ?land=1, as seen from the place the way flown has reached: landSky.)
+    const turn = v => LAND_ON ? landSky(v) : v;
     let lon, H, siderealTime, sunRA, sunDec;
     if (state.clock === 'utc') {
       [lon, siderealTime] = sunAndSidereal(YEAR, state.day, state.time, state.lon);
@@ -11462,7 +11500,7 @@ const SkySound = (() => {
       H = (state.time - 12) * 15 * RAD;                // hour angle of the sun
       siderealTime = H + sunRA;
     }
-    state.sun = onSky(sunDec, H, lat);
+    state.sun = turn(onSky(sunDec, H, lat));
     state.elev = Math.asin(state.sun[1]) / RAD;
     // A light below the horizon still lights air in view: seen from the
     // ground, until it is some 18 degrees down. From a height, all in view
@@ -11489,13 +11527,13 @@ const SkySound = (() => {
     let alpha;
     if (state.clock === 'utc') {
       const m = moonOnSky(YEAR, state.day, state.time, lat, siderealTime, lon);
-      state.moon = m.dir;
+      state.moon = turn(m.dir);
       state.moonAge = m.age;
       alpha = 180 - m.elong;
     } else {
       const elong = state.moonAge / 29.53 * 360;
       const [moonRA, moonDec] = fromEcliptic(lon + elong * RAD);
-      state.moon = onSky(moonDec, siderealTime - moonRA, lat);
+      state.moon = turn(onSky(moonDec, siderealTime - moonRA, lat));
       alpha = Math.abs(180 - elong);
     }
     // Moonlight: 2.5e-6 of sunlight at full moon, falling off steeply with the phase
@@ -11526,9 +11564,9 @@ const SkySound = (() => {
     state.lightI = state.lightShare * (swap ? 1 : state.moonI);
     // Equatorial (J2000) to local axes, column-major: where the three
     // equatorial axes point now.
-    state.sky.set(onSky(0, siderealTime, lat), 0);
-    state.sky.set(onSky(0, siderealTime - Math.PI / 2, lat), 3);
-    state.sky.set([0, Math.sin(lat), -Math.cos(lat)], 6);
+    state.sky.set(turn(onSky(0, siderealTime, lat)), 0);
+    state.sky.set(turn(onSky(0, siderealTime - Math.PI / 2, lat)), 3);
+    state.sky.set(turn([0, Math.sin(lat), -Math.cos(lat)]), 6);
   }
 
   // The star catalogue as a texture: a GRID x GRID map of the sphere, with
@@ -12744,7 +12782,7 @@ const SkySound = (() => {
       slots: new Float32Array(4 * LAND_LAYERS).fill(-1), since: new Array(LAND_LAYERS).fill(-1), want: new Array(LAND_LAYERS).fill(''),
       queue: [], fetching: 0, putting: 0, failed: new Set(), eye: new Float32Array(4), levels: null };
     window.__land = () => ({ state: land.state, ms: land.ms, strip: land.strip, bytes: land.bytes, tiles: land.tiles,
-      waiting: land.queue.length + land.fetching, fading: land.fading });
+      waiting: land.queue.length + land.fetching, fading: land.fading, place: landPlace().map(x => x / RAD), sun: state.sun });
     // A tile of level k, (ix, iy), for a layer: wanted there (want), and its
     // kind until it comes (-1: to be fetched, or not known; 0: neither land
     // nor water of its own colour).
@@ -15306,6 +15344,8 @@ const SkySound = (() => {
     }
     lastFrame = now;
     const steering = fly(dt);
+    // (With ?land=1, the sun, the moon and the stars over the place reached: see landStep.)
+    if (LAND_ON && dt && state.speed) celestial();
     let more = false;
     const began = stats ? performance.now() : 0;
     if (stats) stats.parts.draws = stats.parts.pixels = 0;
@@ -15896,10 +15936,7 @@ const SkySound = (() => {
     state.drift[1] = wrap(state.drift[1] + ahead * Math.cos(h));
     state.place[0] = bigWrap(state.place[0] + ahead * Math.sin(h));
     state.place[1] = bigWrap(state.place[1] + ahead * Math.cos(h));
-    if (LAND_ON) {
-      state.landWay[0] += ahead * Math.sin(h);
-      state.landWay[1] += ahead * Math.cos(h);
-    }
+    if (LAND_ON) landStep(ahead * Math.sin(h), ahead * Math.cos(h));
     if (climb && step) {
       const was = state.alt;
       climbTo(state.alt + step * Math.sin(climb));
