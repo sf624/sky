@@ -40,7 +40,10 @@ source pixels):
   cells a pixel, decides on its islands that hold none of the map's land
   (joined in the open sea, 4.6 km off its coast, where both are sea), where
   the map has no data, and beyond the map's latitudes, the two mixed over
-  the last RAMP degrees inside them. Ice (every channel at least ICE: the
+  the last RAMP degrees inside them; its land is water where the image
+  shows its own open sea (its flat colour, within FLAT levels, and the
+  halo round it), as its coast is off the image's by a few pixels, more in
+  the far north and round Antarctica. Ice (every channel at least ICE: the
   ice shelves) is land wherever it is.
 - Without --mask the colour decides (round 2's rule): water within WATER_D
   levels of the open sea's flat colour (2, 5, 20); or dark (all channels
@@ -124,6 +127,7 @@ LC_WATER = (80, 200)  # permanent inland water, open sea (0: no data; every othe
 LC_N, LC_S = 78.25, -60.0   # degrees: the map's data
 RAMP = 0.25           # degrees: Natural Earth takes over from the map over this band inside its last latitudes
 COARSE = 10           # source pixels a cell of the grid on which the two maps are joined (4.6 km)
+FLAT = 6              # levels: the image's own open sea (its flat colour SEA), which Natural Earth's land may not cover
 ICE = 170             # levels: ice (every channel at least this) is land wherever it is (ice shelves)
 
 
@@ -314,7 +318,25 @@ def grow(m, n):
     return m
 
 
-def mask_cache(path, land, lakes, work, src=SRC, band=540):
+def open_sea(rgb):
+    """The image's own open sea: its flat colour (within FLAT levels of SEA), and the JPEG's halo round it (within
+    WATER_D levels, up to 2 pixels from it). Columns wrap; the first and last rows are context only."""
+    d = np.abs(rgb.astype(np.int16) - SEA).max(-1)
+    return (d <= WATER_D) & grow(d <= FLAT, 2)
+
+
+def full_rows(tiles, r0, h, src):
+    """Rows r0 to r0 + h of the whole width (held at the poles)."""
+    rows = np.clip(np.arange(r0, r0 + h), 0, 2 * src - 1)
+    out = np.empty((h, 4 * src) + tiles[NAMES[0]].shape[2:], tiles[NAMES[0]].dtype)
+    for i, r in enumerate(rows):
+        ty, oy = divmod(r, src)
+        for tx in range(4):
+            out[i, tx * src:(tx + 1) * src] = tiles[NAMES[ty * 4 + tx]][oy]
+    return out
+
+
+def mask_cache(path, land, lakes, work, rgb, src=SRC, band=540):
     """The share of land of each source pixel, 0 to 255, as NAME.mask.npy in WORK; made once. The land map decides,
     except on Natural Earth's islands that it leaves out and beyond its latitudes:
     - On a grid of COARSE pixels, Natural Earth's land grown by a cell falls into parts; a part that holds none of the
@@ -322,7 +344,10 @@ def mask_cache(path, land, lakes, work, src=SRC, band=540):
       out from Natural Earth's coast, in the open sea of both maps: the switch draws no seam.
     - Towards the map's last latitudes (78.25 N, 60 S) its weight falls linearly from 1 to 0 over RAMP degrees, and the
       two shares are mixed: no seam on the land that crosses those lines (Spitsbergen, Greenland).
-    - Where the map has no data in a pixel, Natural Earth decides in that part of it."""
+    - Where the map has no data in a pixel, Natural Earth decides in that part of it.
+    Natural Earth's coast is a pixel or a few off the image's, more in the far north and round Antarctica: its land
+    counts as water where the image (`rgb`, the source tiles) shows its own open sea (open_sea). The land map is not
+    cut so: it decides at 100 m, and of its land only some 11 thousand pixels in all have that colour."""
     got = tiles_in(work, 'mask')
     if got is not None:
         return got
@@ -335,12 +360,13 @@ def mask_cache(path, land, lakes, work, src=SRC, band=540):
         lat = 90 - (y + np.arange(band) + 0.5) * 90 / src
         ramp = np.clip((LC_N - lat) / RAMP, 0, 1) * np.clip((lat - LC_S) / RAMP, 0, 1)
         rows = np.empty((band, 4 * src), np.uint8)
+        sea = open_sea(full_rows(rgb, y - 2, band + 4, src))[2:-2]
         for tx in range(4):
             name = NAMES[(y // src) * 4 + tx]
             oy = y % src
             a = np.asarray(lc[name][oy:oy + band], np.float32)
             v = np.asarray(lv[name][oy:oy + band], np.float32)
-            n = np.asarray(ne[name][oy:oy + band], np.float32) / 9
+            n = np.asarray(ne[name][oy:oy + band], np.float32) / 9 * ~sea[:, tx * src:(tx + 1) * src]
             keep = ~np.repeat(np.repeat(left_out[y // COARSE:(y + band) // COARSE,
                                                  tx * src // COARSE:(tx + 1) * src // COARSE], COARSE, 0), COARSE, 1)
             wt = ramp[:, None] * keep * (v / 255)
@@ -570,7 +596,7 @@ def fill(rgb, share, sure):
 
 def part(args, k, n):
     src = {name: raw(args.src, args.work, name) for name in NAMES}
-    masks = mask_cache(args.mask, args.land, args.lakes, args.work) if args.mask else None
+    masks = mask_cache(args.mask, args.land, args.lakes, args.work, src) if args.mask else None
     os.makedirs(os.path.join(args.out, 'parts'), exist_ok=True)
     stats, chunks = [], {}
     for iy in range(10):

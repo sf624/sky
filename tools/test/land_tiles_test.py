@@ -249,7 +249,15 @@ class JoinTest(unittest.TestCase):
             land, lakes = os.path.join(d, 'land.shp'), os.path.join(d, 'lakes.shp')
             write_shp(land, [[ring(-90, -20, -45, 20)], [ring(0, 36, 18, 54)], [ring(90, 0, 94.5, 4.5)]])
             write_shp(lakes, [[ring(91, 1, 92, 2)]])
-            m = T.mask_cache(path, land, lakes, d, src=src, band=50)
+            # The image: land colour, with its own flat open sea over a strip of Natural Earth's island and of the
+            # map's continent.
+            img = np.zeros((2 * src, 4 * src, 3), np.uint8)
+            img[:] = (90, 100, 50)
+            at = lambda lon, lat: (int((90 - lat) / 0.9), int((lon + 180) / 0.9))
+            img[at(0, 4.5)[0]:at(0, 2.7)[0], at(93.6, 0)[1]:at(94.5, 0)[1]] = T.SEA
+            img[at(0, 4.5)[0]:at(0, 2.7)[0], at(-81, 0)[1]:at(-80.1, 0)[1]] = T.SEA
+            rgb = {T.NAMES[ty * 4 + tx]: img[ty * src:(ty + 1) * src, tx * src:(tx + 1) * src] for ty in range(2) for tx in range(4)}
+            m = T.mask_cache(path, land, lakes, d, rgb, src=src, band=50)
             whole = np.vstack([np.hstack([m[T.NAMES[ty * 4 + tx]] for tx in range(4)]) for ty in range(2)])
         return whole.astype(np.float32) / 255
 
@@ -268,6 +276,19 @@ class JoinTest(unittest.TestCase):
         coast = m[int((90 - 50) / 0.9):int((90 - 40) / 0.9), int((18 + 180) / 0.9) - 1:int((18 + 180) / 0.9) + 2]
         self.assertTrue((np.abs(np.diff(coast, axis=0)) <= 0.25).all())
         self.assertEqual(px(9, 60), 0)        # beyond: sea in both
+        self.assertEqual(px(94, 3.5), 0)      # the image's open sea cuts Natural Earth's land
+        self.assertEqual(px(93.1, 3.5), 1)
+        self.assertEqual(px(-80.5, 3.5), 1)   # but not the map's
+
+    def test_open_sea_and_its_halo(self):
+        rgb = np.zeros((9, 12, 3), np.uint8)
+        rgb[:] = (90, 100, 50)
+        rgb[:, :4] = T.SEA
+        rgb[:, 4] = (10, 15, 30)              # the JPEG's halo next to the sea
+        rgb[:, 9] = (12, 18, 32)              # dark land away from it
+        got = T.open_sea(rgb)
+        self.assertTrue(got[:, :5].all())
+        self.assertFalse(got[:, 5:].any())
 
 
 class AlphaTest(unittest.TestCase):
