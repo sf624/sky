@@ -3151,7 +3151,10 @@ nothing more.
   layer, then the array's mipmaps), then fades in over 0.5 s of the page's
   time. A tile without land takes its layer at once (fading in as well),
   with nothing fetched. Until level 0 is there, and if it fails, the sea is
-  drawn. `window.__land()` says where it is and what the uploads cost.
+  drawn. `window.__land()` says where it is and what the uploads cost;
+  `data-land` on the hero tells the test tools when the tiles the view
+  wants are on and drawn at their full fade (`ready`; `loading` meanwhile,
+  `failed` when one failed; not there without `?land=1`).
   While a tile comes and fades in, the frames go on as while the exposure
   moves (`landEasing`): the picture follows within a few frames, and its
   mean over frames is not started again (counted as a change of the look,
@@ -3202,8 +3205,13 @@ nothing more.
   (`landBasis`). The ground is matt: the light's own through the air and
   the clouds (`down.x`, as the sea's body) and the sky's (`down.y` times
   the light of the sky at the ground, as the sea's body). The sea's light
-  is weighed by what is not land, and not computed where all is land: no
-  waves, glitter, foam or mirror inland. The air in front, the clouds'
+  is made apart and added by what is not land, and not computed where all
+  is land: no waves, glitter, foam or mirror inland. (Made in the pixel's
+  light and mixed back with a copy of the light from before, it was not
+  weighed at all on ANGLE over Mesa's Direct3D 12, the GL of WSL: the copy
+  read as the light after the sea, so every coast had all of the sea's
+  light and the land's over it, a pale line 2 to 3 pixels wide from 11 km,
+  brighter than either side.) The air in front, the clouds'
   shadows and the haze are the sea's.
 - **The water's own colour.** The water's colour is read as the land's,
   level over level; a tile without an image and what no level covers count
@@ -3215,9 +3223,9 @@ nothing more.
   four and the pixel's give is 0.6 water, to all at 0.9). A channel
   narrower than two texels, and the band along a coast, give a water's
   colour that holds the land's and the coding's tint of it (the 4:2:0
-  chroma of a texel next to land is the mean of the two): drawn, a pale
-  rim along coasts from 11 km and pale green ones along the Amazon's
-  channels; there the body is the sea's. The sea's body (`SEA` in `addSea`, the
+  chroma of a texel next to land is the mean of the two): drawn, pale
+  green rims along the Amazon's channels, and narrow channels the colour
+  of the land round them; there the body is the sea's. The sea's body (`SEA` in `addSea`, the
   light scattered back out of the water) is then that colour as a
   reflectance, mixed with the sea's own by that share (`seaBody`). The
   water's colour is decoded by undoing the map's own stretch (Stöckli et
