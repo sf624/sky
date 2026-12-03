@@ -2390,6 +2390,22 @@ each cloud, not on its surface; no normal of the field enters it.
   by `smoothstep(0.5, 0.9, tauBn / (tauBn + tauLoc))` (`CREASE.zw`), with
   `tauBn` the first three steps of `tauB` (out to 175 m): much more cloud
   behind the place than towards the light.
+- *A probe, `?dsun=1`* (issue #211; off, the programs draw as main): on a
+  sheet seen from above (weight `formSheet (1 - below)`: not among heaps,
+  not where a base's slab light rules), the sun's light scattered many
+  times is brought to a slab's level: `s R(s) / pi` per unit of sunlight,
+  with `s` the sun's cosine on the level (`max(sunUp, 0)`) and `R(s) =
+  DSUN_TOP.x (1 + a) s / (s + a)`, `a` = `DSUN_TOP.y` (0.65, 0.07: a
+  plane-parallel Monte Carlo's reflectance straight down for optical depth
+  10 to 30, flat down to 45 degrees and 0.72 to 0.9 of that at 10). Both
+  terms (`ms`, `diffuse`, and `dSlab` with them) are multiplied by that level
+  over the same two terms for a fully lit point seen straight down
+  (`tauS` = `tauCM` = 0, the lobe's phase at `mu = -sunUp`, the same `kb`
+  and `dark`): the relief stays the march's, while `tauB` summed along a low
+  sun and the lobe's phase no longer brighten a level top as the sun sinks.
+  Without it a deck seen straight down from 11 km reflected 0.27 of the light
+  on a level top with the sun 78 degrees up and 1.7 at 10 degrees; with it
+  0.68 and 0.82 (the median; 0.45 to 0.80 and 0.55 to 0.90 for real decks).
   On a sphere, a place with much cloud behind it and some depth
   towards the light lies near the edge of the lit face, where light goes
   in right beside it, and the fit keeps it bright (`K` = 0.0074: a depth of

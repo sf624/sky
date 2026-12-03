@@ -2795,7 +2795,8 @@ const float MS_UP = 0.704;
 const vec3 MSD = vec3(5.0, 0.0074, 0.039);
 const float DARK = 0.589, DARK_KM = 0.07;
 #ifdef DSUN
-const vec2 DSUN_TOP = vec2(0.65, 0.07);   // (a probe: see clouds)
+const vec4 DSUN_TOP = vec4(1.0, 0.07, 30.0, 0.75);   // (a probe: see clouds)
+const float DSUN_GRAZE = 0.05;
 #endif
 const vec4 CREASE = vec4(0.8, 4.0, 0.5, 0.9);
 // (The crease reads its depths near the place: out to CREASE_KM.)
@@ -5471,24 +5472,40 @@ void clouds(vec3 o, vec3 d, float ta, float tb, float jitter,
 #ifdef DSUN
       // (A probe, ?dsun=1: issue #211.) On a sheet seen from above, the
       // sun's light scattered many times follows the flux that goes into
-      // the slab, the sun's cosine on its level face, times a slab's
-      // reflectance (DSUN_TOP.x, falling slowly with the sun as a = DSUN_TOP.y
-      // says): the fit to spheres lit face-on left a deck's tops as bright
-      // with the sun 10 degrees up as at noon. The relief stays the march's:
-      // over the same terms for a fully lit point, seen straight down (so
-      // tauB summed along a low sun and the lobe's phase no longer brighten
-      // a level top as the sun sinks; the shadows of domes, creases, rims
-      // and the lobe's change with the view stay). Not among heaps (form)
-      // nor where the slab's light at a base rules (below); dSlab with it,
-      // so a base keeps main's level.
+      // the slab near the place: the sun's cosine on its face (m), times a
+      // slab's reflectance (DSUN_TOP.x, falling slowly with the cosine as
+      // a = DSUN_TOP.y says). The face is the level, tilted towards the
+      // sun's side as far as the sky the place sees leans that way (the
+      // lean over the sky, skyLean / sky: 0.42 for a wall), by DSUN_TOP.w:
+      // light that went in spreads sideways, so a side turned from the sun
+      // keeps some. The fit to spheres lit face-on left a deck's tops as
+      // bright with the sun 10 degrees up as at noon. The relief stays the
+      // march's, with the depths towards the light taken across the slab
+      // (times m: a low sun went far through the cloud to reach a place
+      // under a level top, and its light still comes back out), over the
+      // same terms for a fully lit point behind which lies a slab of
+      // DSUN_TOP.z seen along the sun (the lobe's phase and tauB summed
+      // along a low sun cancel: a slab is no brighter seen aslant or with
+      // the sun low). m is at least DSUN_GRAZE: bumps catch a grazing sun,
+      // and over the earth's curve a top is lit with the sun under its
+      // level. Not among heaps (form)
+      // nor where the slab's light at a base rules (below); dSlab with the
+      // diffuse light, so a base keeps main's level.
       {
-        float s = max(sunUp, 0.0);
-        float ref = MS1.x * hg(-sunUp, MS1.y) * (MS_UP + kb) / (1.0 + kb) + MSD.x / (4.0 * PI) * dark * (MSD.z + kb) / (1.0 + kb);
-        float level = DSUN_TOP.x * (1.0 + DSUN_TOP.y) * s * s / (s + DSUN_TOP.y) / PI;
-        float F = mix(1.0, level / ref, formSheet * (1.0 - below));
-        ms *= F;
-        diffuse *= F;
-        dSlab *= F;
+        float wTop = formSheet * (1.0 - below), su = max(sunUp, 0.0);
+        float r = clamp(skyLean / max(sky, 0.05) / 0.424, -1.0, 1.0);
+        float face = sunUp * sqrt(1.0 - r * r) + sqrt(max(1.0 - sunUp * sunUp, 0.0)) * r;
+        float m = mix(su, max(face, 0.0), DSUN_TOP.w);
+        m = sqrt(m * m + DSUN_GRAZE * DSUN_GRAZE);
+        float level = DSUN_TOP.x * (1.0 + DSUN_TOP.y) * m * m / (m + DSUN_TOP.y) / PI;
+        float k0 = MSD.y * min(DSUN_TOP.z / m, SIGMA * 1.5), ph = MS1.x * hg(mu, MS1.y);
+        float ref = ph * (MS_UP + k0) / (1.0 + k0) + MSD.x / (4.0 * PI) * (MSD.z + k0) / (1.0 + k0);
+        float g = level / ref;
+        float msV = ph * exp(-MS1.z * tauS * m) * (MS_UP + kb) / (1.0 + kb) * crease * g;
+        float dV = MSD.x / (4.0 * PI) * dark * (MSD.z + kb) / (1.0 + MSD.y * tauCM * m + kb) * crease * g;
+        dSlab *= mix(1.0, dV / max(diffuse, 1e-6), wTop);
+        ms = mix(ms, msV, wTop);
+        diffuse = mix(diffuse, dV, wTop);
       }
 #endif
       many = ms +mix(diffuse * mix(1.0, cells * deck.x / dSlab, slabLevel), mix(diffuse, cells * deck.x, formSheet), below);
