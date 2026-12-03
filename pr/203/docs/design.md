@@ -3186,7 +3186,9 @@ nothing more.
   south), from the finest, each over what is left of the coarser: a level
   weighs by its tile's fade, by the footprint (a finer level hands over to
   the coarser from 2 to 4 of its texels across, 16 to 32 along: so it reads
-  its mips 0 to 2, which the border holds, and no seam shows), and by the
+  its mips 0 to 2, and along up to 16 texels and the filter's own past the
+  pixel, more than the border's 16 only at the end of the hand-over, where
+  it weighs nearly nothing), and by the
   distance from the eye (from 1 to 1.5 of its tiles: always inside its
   window, and smooth in time as the eye moves). A tile not there leaves
   its place to the level under it, level 0 to the sea, and its neighbours
@@ -3212,7 +3214,15 @@ nothing more.
   read at the pixel give the land's colour from those that are most land
   (each weighed by its share to the 8th power) and the water's from those
   that are most water, taken in smoothly as the share at the pixel leaves
-  0 or 1. (Least squares on the reads, as means of two colours, smeared a
+  0 or 1. Those four reads take a footprint along of at most 8 texels
+  (`LAND_REACH`), and offsets to match, so that they stay some 14 texels
+  from the pixel, inside the border: uncut they reached 20 texels at a
+  footprint of 16 along and 36 in the hand-over, where past the border the
+  edge's texels repeat and the two sides of a tile's edge could read
+  different colours. (No seam could be seen even so: such footprints lie
+  on the far, grazing ground, from 11 km in the haze of the horizon, from
+  100 km some 450 km off, where cutting the reads moved 19 pixels of two
+  million by 4 levels at most.) (Least squares on the reads, as means of two colours, smeared a
   pale halo over the sea: the tiles' lossy coding gives the texels next to
   a coast the other side's tint.) The land's colour is decoded from sRGB, its luminance mapped to
   `0.5 Y^0.6` with its hue kept (the map's colours are a picture's: a

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <!-- The Pages workflow replaces "dev" with the commit (and the pull request) it publishes: shown by ?debug=1. -->
-<meta name="build" content="9906773 PR #203">
+<meta name="build" content="9dc6856 PR #203">
 <title>Sky — レイリー散乱の空</title>
 <style>
   :root {
@@ -6169,7 +6169,7 @@ uniform vec4 uLandSlot[40];
 // the north pole): each level fades out from 1 to 1.5 tiles away from it,
 // inside the window it has round the eye.
 uniform vec4 uLandEye;
-const float LAND_C = 1080.0, LAND_B = 16.0, LAND_EDGE = 16.0;
+const float LAND_C = 1080.0, LAND_B = 16.0, LAND_EDGE = 16.0, LAND_REACH = 8.0;
 const vec3 LAND_DEG = vec3(90.0, 18.0, 4.5);   // degrees a tile
 const vec3 LAND_COLS = vec3(4.0, 20.0, 80.0);
 // The map's colours are a picture's, not reflectances: its darks are too
@@ -6280,8 +6280,9 @@ vec4 landLevel(int k, vec2 p, vec2 ga, vec2 gc, out float a, out float tx, out f
   }
   if (k > 0) {
     // Hands over to the coarser level from a footprint of 2 to 4 texels
-    // (8 to 16 along): a level reads its mips 0 to 2, whose reach the
-    // border holds.
+    // (16 to 32 along): a level reads its mips 0 to 2, whose reach the
+    // border holds (along, 16 texels and the filter's own at the end of
+    // the hand-over, where the level weighs nearly nothing).
     a *= 1.0 - smoothstep(1.0, 2.0, log2(max(max(tx * 0.125, minor), 1e-6)));
     vec2 eye = k == 1 ? uLandEye.xy : uLandEye.zw, dt = abs(t - eye);
     dt.x = min(dt.x, cols - dt.x);
@@ -6319,24 +6320,33 @@ vec4 landLevel(int k, vec2 p, vec2 ga, vec2 gc, out float a, out float tx, out f
   // read nears a coast. (Least squares on the reads as means of two colours
   // smeared a pale halo a texel wide over the sea: the tiles' lossy coding
   // gives a coast's texels the other side's tint.)
+  // The four reads stay inside the tile's border (LAND_B): their footprint
+  // along is cut to LAND_REACH texels, and their offsets with it, so that
+  // with the filter's own reach (the footprint across is at most 4 texels
+  // where the level weighs: mip 2) they reach some 14 texels past the
+  // pixel. (Uncut, they reached 20 texels at a footprint of 16 along, and
+  // 36 in the hand-over to the coarser level: past the border the edge's
+  // texels repeat, and the two sides of a tile's edge read different
+  // colours there.)
   float near = smoothstep(0.0005, 0.02, m.a) * (1.0 - smoothstep(0.98, 0.9995, m.a));
   if (near > UNSEEN(0.0)) {
-    vec2 ea = ga * per, ec = gc * per;
-    ea *= max(1.0, s / max(length(ea), 1e-9));
-    ec *= max(1.0, s / max(length(ec), 1e-9));
+    vec2 ra = ga * per * min(1.0, LAND_REACH / max(tx, 1e-6)), rc = gc * per;
+    vec2 ea = ra * max(1.0, s / max(length(ra), 1e-9)), ec = rc * max(1.0, s / max(length(rc), 1e-9));
     vec2 o1 = 0.5 * (ea + ec), o2 = 0.5 * (ea - ec);
-    float l = float(layer), ka = pow(m.a, 8.0) + 1e-6, kw = pow(1.0 - m.a, 8.0) + 1e-6;
+    float l = float(layer), ka = pow(m.a, 8.0) + 1e-6, kw = pow(1.0 - m.a, 8.0) + 1e-6, pr = pw;
     vec3 cl = ka * m.rgb, cw = kw * wat;
     for (int i = 0; i < LONG_N(4); i++) {
       vec2 o = (i < 2 ? o1 : o2) * ((i & 1) == 0 ? 1.0 : -1.0);
-      vec4 r = textureGrad(uLand, vec3(uv + o, l), ga * per, gc * per);
+      vec4 r = textureGrad(uLand, vec3(uv + o, l), ra, rc);
       float a8 = pow(r.a, 8.0), w8 = pow(1.0 - r.a, 8.0);
       cl += a8 * r.rgb; ka += a8;
       cw += w8 * r.rgb; kw += w8;
-      pw = max(pw, 1.0 - r.a);
+      pr = max(pr, 1.0 - r.a);
     }
     m.rgb = mix(m.rgb, cl / ka, near);
     wat = mix(wat, cw / kw, near);
+    // (Taken in with the rest: as max(pw, ...) alone it stepped where near begins.)
+    pw = mix(pw, pr, near);
   }
   return m;
 }
