@@ -1,0 +1,176 @@
+// Unit tests of the land probe's JS (?land=1), read out of index.html: node --test tools/test/
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import { PAGE, loadPage } from '../ref/air.mjs';
+
+// A function of the page's script, by its first line, to the first line that closes it at the same indent.
+function piece(text, head) {
+  const a = text.indexOf(head);
+  assert.ok(a >= 0, `${head} not found`);
+  const b = text.indexOf('\n  };\n', a);
+  return text.slice(a, b + 5);
+}
+
+test('the land\'s three spectra: each has its channel\'s colour in the sun, and white is flat', () => {
+  const P = loadPage(PAGE), text = fs.readFileSync(PAGE, 'utf8');
+  const landBasis = new Function('W', 'WL', piece(text, 'const landBasis = () => {') + 'return landBasis;')(P.W, P.WL);
+  const B = landBasis();
+  assert.equal(B.length, 36);
+  const white = P.W.map((w) => w.reduce((a, x) => a + x, 0));
+  for (let i = 0; i < 3; i++) for (let c = 0; c < 3; c++) {
+    const seen = P.W[c].reduce((a, w, l) => a + w * B[12 * i + l], 0) / white[c];
+    assert.ok(Math.abs(seen - (i === c ? 1 : 0)) < 1e-6, `spectrum ${i} in channel ${c}: ${seen}`);
+  }
+  for (let l = 0; l < 12; l++) assert.ok(Math.abs(B[l] + B[12 + l] + B[24 + l] - 1) < 1e-6, `white at ${P.WL[l]} nm`);
+});
+
+// The page's land place (landStep, landSky, landAxes, landPlace, landFrame) on a state of our own.
+function landPlaceOf(lat, lon) {
+  const text = fs.readFileSync(PAGE, 'utf8'), RAD = Math.PI / 180, RG = 6360;
+  const state = { lat, lon, landTurn: new Float64Array([1, 0, 0, 0, 1, 0, 0, 0, 1]), landSkyTurn: new Float64Array([1, 0, 0, 0, 1, 0, 0, 0, 1]) };
+  const heads = ['const landStep = (west, south) => {', 'const landSky = v => {', 'const landAxes = () => {', 'const landPlace = () => {', 'const landBearing = h => {', 'const landFrame = () =>'];
+  const body = heads.slice(0, 5).map((h) => piece(text, h)).join('') + text.slice(text.indexOf(heads[5])).split('\n')[0];
+  const f = new Function('state', 'RG', 'RAD', `${body}\nreturn { landStep, landSky, landAxes, landPlace, landBearing, landFrame };`)(state, RG, RAD);
+  // Flies d km along heading h (degrees, as the page's: 0 south, 90 west) in steps of at most 1 km.
+  f.fly = (h, d) => {
+    const n = Math.ceil(d), s = d / n;
+    for (let i = 0; i < n; i++) f.landStep(s * Math.sin(h * RAD), s * Math.cos(h * RAD));
+  };
+  f.up = () => { const F = f.landAxes(); return [F[3], F[4], F[5]]; };
+  return Object.assign(f, { state, RAD, RG });
+}
+const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+const sub = (a, b) => a.map((x, i) => x - b[i]);
+
+test('the land\'s frame: the eye\'s up at lat and lon, west and south level, before any way is flown', () => {
+  const geo = (v, RAD) => [Math.asin(v[2]) / RAD, Math.atan2(v[1], v[0]) / RAD];
+  for (const [lat, lon] of [[35, 135], [-33.9, 18.4], [0, -179.9], [64, -21]]) {
+    const p = landPlaceOf(lat, lon), F = p.landFrame();
+    const [la, lo] = geo(F.slice(3, 6), p.RAD);
+    assert.ok(Math.abs(la - lat) < 1e-4 && Math.abs(lo - lon) < 1e-4, `up at ${la}, ${lo} for ${lat}, ${lon}`);
+    const [pl, pn] = p.landPlace();
+    assert.ok(Math.abs(pl / p.RAD - lat) < 1e-9 && Math.abs(pn / p.RAD - lon) < 1e-9);
+    // West has no z and lies towards smaller longitudes; south points down the axis.
+    assert.ok(Math.abs(F[2]) < 1e-7);
+    const w = geo([F[3] + 0.01 * F[0], F[4] + 0.01 * F[1], F[5] + 0.01 * F[2]].map((x, _, v) => x / Math.hypot(...v)), p.RAD);
+    assert.ok(w[1] < lon || lon < -179, `west of ${lon}: ${w[1]}`);
+    assert.ok(F[8] < 0, 'south is towards the south pole');
+    // A degree of latitude south is RG RAD km.
+    p.fly(0, p.RG * p.RAD);
+    const s = p.landPlace().map((x) => x / p.RAD);
+    assert.ok(Math.abs(s[0] - (lat - 1)) < 1e-6 && Math.abs(s[1] - lon) < 1e-6, `south: ${s}`);
+  }
+});
+
+test('the land does not slide: 15 km flown north after 2000 km east at 60 N go 15 km along the page\'s north, none across', () => {
+  const p = landPlaceOf(60, 10);
+  p.fly(270, 2000);
+  const F = p.landAxes(), west = [F[0], F[1], F[2]], south = [F[6], F[7], F[8]], a = p.up();
+  p.fly(180, 15);
+  const d = sub(p.up(), a).map((x) => x * p.RG);
+  assert.ok(Math.abs(dot(d, west)) < 1e-6, `across: ${dot(d, west)} km`);
+  assert.ok(Math.abs(-dot(d, south) - 15) < 1e-3, `along: ${-dot(d, south)} km`);
+  // The way flown east is a great circle: the eye stays in the plane of the start's up and east.
+  const q = landPlaceOf(60, 10), up0 = q.up(), F0 = q.landAxes(), n = [F0[6], F0[7], F0[8]];
+  for (let i = 0; i < 20; i++) {
+    q.fly(270, 1000);
+    assert.ok(Math.abs(dot(q.up(), n)) < 1e-9, `off the great circle after ${1000 * (i + 1)} km`);
+  }
+  assert.ok(Math.abs(dot(q.up(), up0) - Math.cos(20000 / q.RG)) < 1e-9);
+});
+
+test('the compass: the heading at the place under the eye, on a great circle no longer east after 2000 km east at 60 N', () => {
+  const p = landPlaceOf(60, 10);
+  // At the start, as the page's axes: north 0, east 90, south 180, west 270 (headings as yaw: 0 south, 90 west).
+  for (const [h, b] of [[180, 0], [-90, 90], [0, 180], [90, 270]]) {
+    const got = p.landBearing(h * p.RAD);
+    assert.ok(Math.abs(((got - b + 540) % 360) - 180) < 1e-9, `heading ${h}: ${got}`);
+  }
+  p.fly(-90, 2000);
+  // Clairaut: cos(lat) sin(course) is the same along a great circle; 2000 km on, the course is past 90, to the south-east.
+  const d = 2000 / p.RG, lat = Math.asin(Math.sin(60 * p.RAD) * Math.cos(d));
+  const want = 180 - Math.asin(Math.cos(60 * p.RAD) / Math.cos(lat)) / p.RAD, got = p.landBearing(-90 * p.RAD);
+  assert.ok(Math.abs(got - 90) > 20, `still east: ${got}`);
+  assert.ok(Math.abs(got - want) < 0.01, `${got} against ${want}`);
+});
+
+test('the land\'s place over a pole and across 180 degrees: no jump; the sky turns with it', () => {
+  for (const [lat, lon, h] of [[89.5, 30, 180], [-89.5, -60, 0], [0.3, 179.95, 270], [10, -179.95, 90], [89.9, 0, 270]]) {
+    const p = landPlaceOf(lat, lon);
+    let F = p.landAxes(), lat0 = p.landPlace()[0];
+    for (let i = 0; i < 400; i++) {
+      p.fly(h, 0.5);
+      const G = p.landAxes(), l = p.landPlace()[0];
+      // Each axis moves by the step's angle at most (0.5 km / RG), and so does the latitude.
+      for (let j = 0; j < 9; j++) assert.ok(Math.abs(G[j] - F[j]) < 1.01 * 0.5 / p.RG * Math.SQRT2, `axes jump at ${i} from ${lat}, ${lon}`);
+      assert.ok(Math.abs(l - lat0) <= 1.0001 * 0.5 / p.RG, `latitude jumps at ${i} from ${lat}, ${lon}`);
+      F = G; lat0 = l;
+      // Still a rotation.
+      const W = p.state.landTurn;
+      for (let a = 0; a < 3; a++) for (let b = 0; b < 3; b++) {
+        const v = W[3 * a] * W[3 * b] + W[3 * a + 1] * W[3 * b + 1] + W[3 * a + 2] * W[3 * b + 2];
+        assert.ok(Math.abs(v - (a === b ? 1 : 0)) < 1e-12);
+      }
+    }
+    // The north pole as celestial makes it at the start (towards -z, raised by the latitude), turned by landSky,
+    // is the Earth's axis in the eye's axes: the stars' north is the land's.
+    const R = lat * p.RAD, pole = p.landSky([0, Math.sin(R), -Math.cos(R)]), G = p.landAxes();
+    const axis = [G[2], G[5], G[8]];
+    for (let j = 0; j < 3; j++) assert.ok(Math.abs(pole[j] - axis[j]) < 1e-9, `pole ${pole} against ${axis}`);
+  }
+  // Over the north pole: 89.5 N, 111 km on, the eye is at 89.5 N on the other side.
+  const p = landPlaceOf(89.5, 30);
+  p.fly(180, p.RG * p.RAD);
+  const [la, lo] = p.landPlace().map((x) => x / p.RAD);
+  assert.ok(Math.abs(la - 89.5) < 1e-6 && Math.abs(lo - -150) < 1e-6, `over the pole: ${la}, ${lo}`);
+});
+
+test('the land\'s windows: 16 tiles in 16 slots, round the eye, across 180 degrees and at the poles', () => {
+  const text = fs.readFileSync(PAGE, 'utf8');
+  const landWindow = new Function(piece(text, 'const landWindow = (x, y, cols, rows, was) => {') + 'return landWindow;')();
+  for (const [cols, rows] of [[20, 10], [80, 40]]) {
+    for (let x = 0; x < cols; x += 0.37) for (const y of [0.1, 1.2, rows / 2 + 0.3, rows - 0.2]) {
+      const w = landWindow(x, y, cols, rows);
+      assert.equal(new Set(w.map((t) => t[2])).size, 16, `slots at ${x}, ${y}`);
+      assert.equal(new Set(w.map((t) => `${t[0]}_${t[1]}`)).size, 16);
+      for (const [ix, iy, slot] of w) {
+        assert.ok(ix >= 0 && ix < cols && iy >= 0 && iy < rows && slot === (ix % 4) + 4 * (iy % 4));
+      }
+      // Every tile within 1.5 tiles of the eye (wrapped in x; inside the map in y) is in it.
+      for (let dx = -1.5; dx <= 1.5; dx += 0.25) for (let dy = -1.5; dy <= 1.5; dy += 0.25) {
+        const yy = y + dy;
+        if (yy < 0 || yy >= rows) continue;
+        const ix = ((Math.floor(x + dx) % cols) + cols) % cols, iy = Math.floor(yy);
+        assert.ok(w.some((t) => t[0] === ix && t[1] === iy), `${ix}_${iy} near ${x}, ${y}`);
+      }
+    }
+  }
+});
+
+test('the land\'s windows keep their tiles while the eye goes back and forth over a tile\'s middle', () => {
+  const text = fs.readFileSync(PAGE, 'utf8');
+  const landWindow = new Function(piece(text, 'const landWindow = (x, y, cols, rows, was) => {') + 'return landWindow;')();
+  const key = (w) => w.map((t) => `${t[0]}_${t[1]}`).sort().join();
+  for (const [cols, rows] of [[20, 10], [80, 40]]) {
+    for (const [x, y] of [[10.5, 5.5], [0.5, 3.5], [cols - 0.5, rows / 2 + 0.5], [3.5, 1.5]]) {
+      // Up to 0.24 tiles either way across the middle (x.5), in x and in y: the same 16 tiles.
+      let w = landWindow(x + 0.01, y + 0.01, cols, rows, null);
+      const first = key(w);
+      for (const d of [-0.24, 0.2, -0.1, 0.24, -0.24]) {
+        w = landWindow(((x + d) % cols + cols) % cols, y - d, cols, rows, w.at);
+        assert.equal(key(w), first, `window moved at ${x + d}, ${y - d}`);
+      }
+      // Further, the window moves; every tile within 1.25 tiles of the eye is in it, and a new window has 1.5.
+      for (let dx = -3; dx <= 3; dx += 0.37) {
+        const xx = ((x + dx) % cols + cols) % cols, yy = Math.min(Math.max(y + dx / 2, 0.1), rows - 0.1);
+        w = landWindow(xx, yy, cols, rows, w.at);
+        for (let ox = -1.25; ox <= 1.25; ox += 0.25) for (let oy = -1.25; oy <= 1.25; oy += 0.25) {
+          if (yy + oy < 0 || yy + oy >= rows) continue;
+          const ix = ((Math.floor(xx + ox) % cols) + cols) % cols, iy = Math.floor(yy + oy);
+          assert.ok(w.some((t) => t[0] === ix && t[1] === iy), `${ix}_${iy} near ${xx}, ${yy}`);
+        }
+      }
+    }
+  }
+});
