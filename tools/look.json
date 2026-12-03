@@ -4294,14 +4294,14 @@
   },
   {
    "name": "orbit-clear-sea-cloud-0.4-400km",
-   "q": "alt=400&cloud=0.4&pitch=-45&time=12.5&yaw=60&at=3000,1000&expo=-0.35",
+   "q": "alt=400&cloud=0.4&pitch=-90&time=12.5&yaw=60&at=3600,-500&expo=-0.35",
    "reported": "2026-12-01",
-   "wrong": "the view of orbit-clear-sea-cloud-0.9-400km at cloud 0.4, where no deck dims the sky's light: what its clear sea is measured against",
+   "wrong": "the view of orbit-clear-sea-cloud-0.9-400km at cloud 0.4 (a region clear at both), where no deck dims the sky's light: what its clear sea is measured against",
    "measures": []
   },
   {
    "name": "orbit-clear-sea-cloud-0.9-400km",
-   "q": "alt=400&cloud=0.9&pitch=-45&time=12.5&yaw=60&at=3000,1000&expo=-0.35",
+   "q": "alt=400&cloud=0.9&pitch=-90&time=12.5&yaw=60&at=3600,-500&expo=-0.35",
    "reported": "2026-12-01",
    "wrong": "new heights (#39), review of #194: a sea that the weather at large had cleared of cloud was lit as under the slider's deck (the sky's light under the clouds by the slider alone): darker at cloud 0.9 than the same clear sea at 0.4",
    "measures": [
@@ -4321,7 +4321,60 @@
    ],
    "bad": "#194",
    "fixed": "#194",
-   "note": "The clear sea at cloud 0.9 over the same at 0.4, at a fixed exposure: 0.963 at #194 (the sea got some 0.35 of its sky's light; the air's veil over it is the most of what is seen), 1.001 fixed."
+   "note": "The clear sea at cloud 0.9 over the same at 0.4, at a fixed exposure: 0.963 at #194 (the sea got some 0.35 of its sky's light; the air's veil over it is the most of what is seen), 1.001 fixed. Restated for the two-sided weather at large (#208): at 3000,1000 a deck now crosses the view at 0.9, so the view looks straight down on a region that is clear at 0.9 as at 0.4 (3600,-500, 3650 km from the start): what it guards is the same, the light under the low clouds by the cloud at the place, not by the slider (1.002 there)."
+  },
+  {
+   "name": "orbit-far-deck-400km",
+   "q": "alt=400&cloud=0.5&pitch=-90&time=9&yaw=60&at=-3050,750",
+   "reported": "2026-12-04",
+   "wrong": "issue #208: from 400 km far from the start the clouds were an even speckle at the slider's middle, the same everywhere: no decks, as the weather at large only thinned the slider's cloud",
+   "measures": [
+    {
+     "measure": "cover",
+     "region": [
+      0.35,
+      0.35,
+      0.3,
+      0.3
+     ],
+     "min": 0.5
+    }
+   ],
+   "bad": "f648f79",
+   "fixed": "#PR",
+   "note": "Cloud 0.5 (the median far from the start), straight down from 400 km over a high place of the weather at large, 3140 km from the start, at 9 h (the glint out of view). The middle's cover: 0.74 with the two-sided weather at large, 0.04 at f648f79 (heaps too small and few for the mask)."
+  },
+  {
+   "name": "orbit-far-clear-400km",
+   "q": "alt=400&cloud=0.5&pitch=-90&time=9&yaw=60&at=2450,-1650",
+   "reported": "2026-12-04",
+   "wrong": "issue #208: from 400 km far from the start the clouds were an even speckle at the slider's middle, the same everywhere: no clear regions, as the weather at large only thinned the slider's cloud",
+   "measures": [
+    {
+     "measure": "lumaPct",
+     "region": [
+      0.4,
+      0.4,
+      0.2,
+      0.2
+     ],
+     "p": 98,
+     "max": 120
+    },
+    {
+     "measure": "cover",
+     "region": [
+      0.4,
+      0.4,
+      0.2,
+      0.2
+     ],
+     "max": 0.01
+    }
+   ],
+   "bad": "f648f79",
+   "fixed": "#PR",
+   "note": "Cloud 0.5, straight down from 400 km over a low place of the weather at large, 2950 km from the start, at 9 h: a clear sea in the middle, decks round it. The middle's luma p98 and cover: 94 and 0 with the two-sided weather at large; 207 and 0.034 at f648f79 (a speckle of heaps over the sea)."
   },
   {
    "name": "orbit-cover-heaps-0.3-11km",
