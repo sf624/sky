@@ -3194,9 +3194,12 @@ fetches nothing more.
   the page's -z north, and north cannot stay one way over a pole: the
   ground would turn half round under the eye there. So, flown far, the
   page's -z is no longer north; the sun, the moon and the stars turn with
-  the page's axes (`landSky` in `celestial`, every frame in flight), so
-  that they stand where they stand over the place reached at that moment,
-  and the stars' north is the land's. (The clock and the panel's latitude
+  the page's axes (`landSky` in `celestial`), so that they stand where
+  they stand over the place reached at that moment, and the stars' north
+  is the land's. In flight they are placed again each time the axes have
+  turned by 0.02 degrees (`LAND_SKY_STEP`, a third of a pixel, some 2 km
+  flown): placed every frame, the air's tables were made again every
+  frame, 5.4 ms a frame more on Direct3D 11. (The clock and the panel's latitude
   and longitude stay the start's; the HUD's compass shows the page's
   heading.) `uLandFrame` holds the page's axes there (x west, y up, z
   south) on the Earth's: a point of the sphere `RG` is turned into its

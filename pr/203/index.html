@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <!-- The Pages workflow replaces "dev" with the commit (and the pull request) it publishes: shown by ?debug=1. -->
-<meta name="build" content="9b629e3 PR #203">
+<meta name="build" content="95fafe4 PR #203">
 <title>Sky — レイリー散乱の空</title>
 <style>
   :root {
@@ -11266,8 +11266,9 @@ const SkySound = (() => {
     // climbed: the height the flight itself has climbed (km, a running sum), which
     // tells the picture a climb from a jump of the altitude.
     speed: 900, heading: 0, climb: 0, bank: 0, drift: [0, 0], place: [0, 0], climbed: 0, cirrus: 0.4,
-    // (With ?land=1: the turn of the page's axes by the way flown from the start: see landStep.)
-    landTurn: new Float64Array([1, 0, 0, 0, 1, 0, 0, 0, 1]),
+    // (With ?land=1: the turn of the page's axes by the way flown from the start, and the turn the sky was last
+    // placed by: see landStep, landSky.)
+    landTurn: new Float64Array([1, 0, 0, 0, 1, 0, 0, 0, 1]), landSkyTurn: new Float64Array([1, 0, 0, 0, 1, 0, 0, 0, 1]),
     // The low layer's record, beside its amount (cloud): what cloudLayer in fs makes a layer of (uLow, uLowTowers).
     // base: km added to the level of the bases; depth: a factor on the depth; form: a bias on the amount that turns
     // heaps into a sheet (-1: heaps at every amount, 1: a sheet); smooth: how even a sheet is; towers: the share of
@@ -11473,9 +11474,16 @@ const SkySound = (() => {
     M.set([a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], 6);
     W.set(M);
   };
-  // A direction in the start's axes (as celestial makes it) in the eye's.
+  // A direction in the start's axes (as celestial makes it) in the eye's,
+  // as the sky was last placed (landSkyTurn). In flight the sky is placed
+  // again once the axes have turned by LAND_SKY_STEP radians (landSkyDue):
+  // 0.02 degrees, a third of a pixel at 1080 rows of 60 degrees, every 2 km
+  // or so. (Placed every frame, the air's tables were made again every
+  // frame: 5.4 ms a frame more on Direct3D 11, 16.2 against 10.8.)
+  const LAND_SKY_STEP = 0.02 * RAD;
+  const landSkyDue = () => state.landTurn.some((w, i) => Math.abs(w - state.landSkyTurn[i]) > LAND_SKY_STEP);
   const landSky = v => {
-    const W = state.landTurn;
+    const W = state.landSkyTurn;
     return [0, 1, 2].map(j => W[3 * j] * v[0] + W[3 * j + 1] * v[1] + W[3 * j + 2] * v[2]);
   };
   // The page's axes at the eye on the Earth's (column by column), and the
@@ -15498,8 +15506,11 @@ const SkySound = (() => {
     }
     lastFrame = now;
     const steering = fly(dt);
-    // (With ?land=1, the sun, the moon and the stars over the place reached: see landStep.)
-    if (LAND_ON && dt && state.speed) celestial();
+    // (With ?land=1, the sun, the moon and the stars over the place reached: see landStep and landSky.)
+    if (LAND_ON && dt && state.speed && landSkyDue()) {
+      state.landSkyTurn.set(state.landTurn);
+      celestial();
+    }
     let more = false;
     const began = stats ? performance.now() : 0;
     if (stats) stats.parts.draws = stats.parts.pixels = 0;
