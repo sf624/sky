@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <!-- The Pages workflow replaces "dev" with the commit (and the pull request) it publishes: shown by ?debug=1. -->
-<meta name="build" content="f94ac87 main">
+<meta name="build" content="5a1c537 main">
 <title>Sky — レイリー散乱の空</title>
 <style>
   :root {
@@ -111,6 +111,7 @@
   .panel button svg { display: block; width: 18px; height: 18px; margin: auto; }
   .panel .row { display: flex; justify-content: space-between; }
   .panel output { font-variant-numeric: tabular-nums; opacity: .9; }
+  .panel .land-line { grid-column: 1 / -1; font-variant-numeric: tabular-nums; opacity: .9; overflow-wrap: anywhere; }
   /* The altitude's value is a field: it reads as the other values until
      it is touched, then takes a number in m or km (see setAltitude). */
   .panel .row input { width: 8ch; min-width: 0; padding: 0; margin: 0; border: 0; border-radius: 3px; background: none;
@@ -495,6 +496,7 @@ const TEXT = {
     time: '時刻', date: '日付', moon: '月', haze: '大気の霞', wind: '海上の風',
     lat: '緯度', lon: '経度', clock: '時計', clockSolar: '太陽時', clockUTC: '協定世界時 (UTC)',
     lonSolar: '時計が UTC のときに使う',
+    landLine: (lat, lon, clock) => '真下: ' + TEXT.ja.latText(lat) + ' ' + TEXT.ja.lonText(lon) + ' · 現地太陽時 ' + clock,
     moonUTC: '時計が UTC のときは、その日時の本当の月になる',
     latText: l => (l < 0 ? '南緯 ' : l > 0 ? '北緯 ' : '') + Math.abs(l).toFixed(1) + '°',
     lonText: l => (Math.abs(l) >= 180 || l === 0 ? '' : l < 0 ? '西経 ' : '東経 ') + Math.abs(l).toFixed(1) + '°',
@@ -534,6 +536,7 @@ const TEXT = {
     time: 'Time', date: 'Date', moon: 'Moon', haze: 'Haze', wind: 'Wind at sea',
     lat: 'Latitude', lon: 'Longitude', clock: 'Clock', clockSolar: 'Solar time', clockUTC: 'UTC',
     lonSolar: 'Used when the clock is UTC',
+    landLine: (lat, lon, clock) => 'Under the eye: ' + TEXT.en.latText(lat).replace(' ', '') + ' ' + TEXT.en.lonText(lon).replace(' ', '') + ' · ' + clock + ' local solar time',
     moonUTC: 'On the UTC clock, the real moon of the date and time',
     latText: l => Math.abs(l).toFixed(1) + '°' + (l < 0 ? ' S' : l > 0 ? ' N' : ''),
     lonText: l => Math.abs(l).toFixed(1) + '°' + (Math.abs(l) >= 180 || l === 0 ? '' : l < 0 ? ' W' : ' E'),
@@ -15051,6 +15054,7 @@ const SkySound = (() => {
       const landEasing = LAND_ON && (land.fading > 0 || land.version !== land.seen);
       if (LAND_ON) land.seen = land.version;
       if (LAND_ON) landSay(landEasing);
+      if (LAND_ON) landSayPlace(now);
       const look = [state.time, state.day, state.moonAge, state.lat, state.lon, state.clock, state.haze, builtHaze, state.wind, state.cirrus, altSeen, v.cloud, lowKey(), midOn ? midKey() : '', turned, ...(LAND_ON ? [land.state] : [])].join();
       const moved = flying || (!reset && cam.some((c, i) => c !== camPast[i]));
       const lit = !reset && look !== lookPast;
@@ -15724,8 +15728,33 @@ const SkySound = (() => {
   const lat = document.getElementById('lat'), latOut = document.getElementById('latOut');
   const lon = document.getElementById('lon'), lonOut = document.getElementById('lonOut');
   const clockSelect = document.getElementById('clock');
+  // ?land=1: one read-only line under the longitude says where the eye is and the local solar time there: the
+  // place the land code holds (landPlace), and the hour angle of the sun that the picture draws (state.sun, in the
+  // eye's axes, to the Earth's by landAxes) at that place. The sliders stay the start's. Written when it changes.
+  let landLine = null, landLineText = '', landLineAt = -1e9;
+  if (LAND_ON) {
+    landLine = document.createElement('div');
+    landLine.id = 'landOut';
+    landLine.className = 'land-line';
+    lon.closest('label').after(landLine);
+  }
+  const landSayPlace = (now, force) => {
+    if (!landLine || (!force && now - landLineAt < 250)) return;
+    landLineAt = now;
+    const F = landAxes(), s = state.sun, [la, lo] = landPlace();
+    const sx = F[0] * s[0] + F[3] * s[1] + F[6] * s[2], sy = F[1] * s[0] + F[4] * s[1] + F[7] * s[2];
+    const hours = 12 + (lo - Math.atan2(sy, sx)) / (15 * RAD);
+    const m = ((Math.floor(((hours % 24 + 24) % 24) * 60 + 1e-6) % 1440) + 1440) % 1440;
+    const r = x => Math.round(x * 10) / 10;
+    let lon180 = (lo / RAD + 180) % 360;
+    lon180 = (lon180 < 0 ? lon180 + 360 : lon180) - 180;
+    if (lon180 === -180) lon180 = 180;
+    const text = TEXT[LANG].landLine(r(la / RAD), r(lon180), String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0'));
+    if (text !== landLineText) landLine.textContent = landLineText = text;
+  };
   function showLabels() {
     const T = TEXT[LANG];
+    landSayPlace(0, true);
     // Hours and minutes, as a clock shows them (the minute that has begun).
     const e = state.elev, t = state.time % 24, m = Math.floor(t * 60 + 1e-6);
     const clock = String(Math.floor(m / 60) % 24).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0');
