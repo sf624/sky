@@ -2407,7 +2407,14 @@ const float DSUN_GAIN = 1.3;
 // The slab's slow fall with the sun's cosine (a), and its optical depth.
 const vec2 DSUN_SLAB = vec2(0.04, 30.0);
 const float DSUN_GRAZE = 0.05;
-const vec3 DSUN_FAST = vec3(0.3, 0.45, 1.0);
+const vec2 DSUN_FAST = vec2(0.3, 0.45);
+// The daylight sky's light on a sheet's top, as a share of main's (2.2
+// times a white level surface's under the sky as drawn: SKYV.x): with
+// the air lit by the deck, a top took 1.8 to 2.6 times what a deck gets
+// from the sky (diffuse over direct on the level 0.10 to 0.14 with the
+// sun 78 degrees up, 0.36 to 0.55 at 10, times a slab's 0.7). Not the
+// moon's, the night sky's: see the clouds' colours in main.
+const float DSUN_SKY = 0.55;
 // The air lit from below by the low clouds: the light that the deck sends
 // up beyond what the tables' ground (DSUN_SEA, ALBEDO in the JS) sends,
 // from the top of the deck (DSUN_DECK_KM) at the place under the sample, by
@@ -4631,10 +4638,18 @@ float marchReach(float near, float top) {
 // light they send to the eye per unit of sunlight (sOne: scattered once;
 // sMany: many times) and of skylight (sAmb), and the distance it comes from
 // (tBar; negative without clouds).
+#ifdef DSUN
+// (The probe: the sky's light on sheets' tops, as sAmb takes it, apart: see DSUN_SKY.)
+float dsunAmbTop = 0.0, dsunSTop = 0.0;
+#endif
 void clouds(vec3 o, vec3 d, float ta, float tb, float jitter,
             out float Tc, out float sOne, out float sMany, out float sAmb, out float sLean, out float tBar, out vec4 mapA, out vec4 mapB) {
   const float DS_MIN = 0.02 * Q_MARCH, DS_NEAR = 0.008 * Q_MARCH, DS_REL = 0.0045 * Q_MARCH, COARSE = 3.0, FINE = 0.35;
   Tc = 1.0; sOne = 0.0; sMany = 0.0; sAmb = 0.0; sLean = 0.0; tBar = -1.0;
+#ifdef DSUN
+  dsunAmbTop = 0.0;
+  dsunSTop = 0.0;
+#endif
   float pix = 2.0 * uTan / uRes.y * PASS_PIX * CLOUD_FRAME;
   // The steps grow with the distance. On a long path they grow faster, to
   // end within the budget; the nearest stay fine.
@@ -4859,6 +4874,9 @@ void clouds(vec3 o, vec3 d, float ta, float tb, float jitter,
           sMany += w * many;
           sAmb += w * amb;
           sLean += w * lean;
+#ifdef DSUN
+          dsunSTop += w * dsunAmbTop;
+#endif
         }
       } else {
         // Out of the cloud: a cloud whose point the ray did not reach (a
@@ -5590,13 +5608,14 @@ void clouds(vec3 o, vec3 d, float ta, float tb, float jitter,
       // face it are lit and the troughs behind them shaded, and at noon the
       // hollows between domes, lit as the domes, stay so. The rest follows
       // the depths across the slab (towards the light times m), light that
-      // spread sideways under the top. The sky's light on such a top is
-      // DSUN_FAST.z of a white level surface's, a thick slab's albedo for
-      // diffuse light (main: SKYV.x, 2.2). Not among heaps (form), nor where
+      // spread sideways under the top. The daylight sky's light on such a
+      // top is DSUN_SKY of main's (kept apart in dsunSTop, applied where the
+      // clouds' colours are made, so the moon's and the night sky's keep
+      // main's). Not among heaps (form), nor where
       // the slab's light at a base rules (below), nor seen from below (as
       // slabLevel's view: the edges of bases at a low sun drew pale plates
       // again); dSlab with the diffuse light, so a base keeps main's level.
-      float dsunSky = 1.0;
+      float dsunW = 0.0;
       {
         float wTop = formSheet * (1.0 - below) * (1.0 - smoothstep(0.0, 0.25, dot(d, upL))), su = max(sunUp, 0.0);
         float m = sqrt(su * su + DSUN_GRAZE * DSUN_GRAZE);
@@ -5613,7 +5632,7 @@ void clouds(vec3 o, vec3 d, float ta, float tb, float jitter,
         dSlab *= mix(1.0, dV / max(diffuse, 1e-6), wTop);
         ms = mix(ms, msV, wTop);
         diffuse = mix(diffuse, dV, wTop);
-        dsunSky = mix(1.0, DSUN_FAST.z / SKYV.x, wTop);
+        dsunW = wTop;
       }
 #endif
       many = ms + mix(diffuse * mix(1.0, cells * deck.x / dSlab, slabLevel), mix(diffuse, cells * deck.x, formSheet), below);
@@ -5643,13 +5662,15 @@ void clouds(vec3 o, vec3 d, float ta, float tb, float jitter,
       float low = 1.0 - smoothstep(0.05, 0.35, uLight.y);
       lean = (1.0 - below) * low * SKYV.x * skyDark * 2.356 * skyLean;
 #ifdef DSUN
-      amb *= dsunSky;
-      lean *= dsunSky;
+      dsunAmbTop = dsunW * amb;
 #endif
       // The samples that waited for this point take its light.
       sOne += pend * one;
       sMany += pend * many;
       sAmb += pend * amb;
+#ifdef DSUN
+      dsunSTop += pend * dsunAmbTop;
+#endif
       sLean += pend * lean;
       pend = 0.0;
       waiting = false;
@@ -8296,6 +8317,10 @@ void main() {
     outClouds = uvec4(halfPair(mapA.xy), halfPair(mapA.zw), halfPair(mapB.xy), halfPair(mapB.zw));
   } else {
     outClouds = floatBitsToUint(vec4(tBar, sOne + sMany, sAmb, sLean));
+#ifdef DSUN
+    // (The probe: the lean and the tops' sky light, two half floats.)
+    outClouds.w = packHalf2x16(vec2(sLean, dsunSTop));
+#endif
     gl_FragDepth = Tc;
   }
 }
@@ -8635,6 +8660,11 @@ void main() {
     Tc = texelFetch(uPassDepth, here, 0).r;
     tBar = uintBitsToFloat(cl.x);
     float sAmb = uintBitsToFloat(cl.z), sLean = uintBitsToFloat(cl.w);
+#ifdef DSUN
+    // (The probe: the lean and the tops' sky light, packed; see DSUN_SKY.)
+    vec2 lt = unpackHalf2x16(cl.w);
+    sLean = lt.x;
+#endif
 //[ middle clouds
     cloudAmb = sAmb;
 //]
@@ -8652,6 +8682,13 @@ void main() {
       cloudSky(rc - RG, dot(pc, uMoon) / rc, msM);
       msLean(rc - RG, dot(pc, uSun) / rc, lhS, lvS);
       float sh = clamp((rc - RG - CB) / (CT - CB), 0.0, 1.0) * 15.0 / 16.0 + 0.5 / 16.0;
+#ifdef DSUN
+      // (The daylight sky's light on sheets' tops, DSUN_SKY of main's while
+      // the sun lights them, going over to main's as it sets: with the sun
+      // under their level the sky's light is all they have, and a deck at
+      // dusk kept main's level.)
+      float sDay = sAmb - (1.0 - DSUN_SKY) * smoothstep(0.0, 0.1, dot(pc, uSun) / rc) * lt.y;
+#endif
       for (int k = 0; k < 3; k++) {
         vec4 unit = uSkyEnc * textureLod(uSkyLight, vec2(sh, (float(k) + 0.5) / 3.0), 0.0);
         // The sky's light on a face is the mean light plus twice its lean
@@ -8660,7 +8697,11 @@ void main() {
         // side is added here (sLean). A face turned away keeps at least a
         // quarter: there the sky above still lights it, where a first moment
         // would leave nothing of the red.
+#ifdef DSUN
+        vec4 sky = unit * max(2.0 * sDay * msS[k] + 4.0 * sLean * lhS[k], 0.5 * sDay * msS[k]);
+#else
         vec4 sky = unit * max(2.0 * sAmb * msS[k] + 4.0 * sLean * lhS[k], 0.5 * sAmb * msS[k]);
+#endif
         C[k] = uSunI * sky + SKY_UNIT * sAmb * (2.0 * uMoonI * msM[k] + 0.5 * uNight * pow(uWL[k], vec4(-3.0)));
       }
     }
