@@ -1421,7 +1421,7 @@ levels of 255). The table holds
 the clouds' shadows only by their mean (the direct light below the tops
 times 1 to 0.15 as the amount of cloud goes from 0.4 to 1: without it, the
 air under a deck shone orange at its far edge at dusk), `shadeMean`: the
-amount at the place, the slider times the weather at large (`bigCloud`;
+amount at the place, the slider's moved by the weather at large (`bigCloud`;
 the table is drawn again when the place has moved 20 km where that field
 acts). (With the slider's amount alone, where the weather at large had
 cleared the sea the pieces below gave back up to 6.7 times their light, a
@@ -1568,13 +1568,24 @@ the joins between its kinds drew flat-topped blocks, walls and rims.)
   maps, and the frame's look (a still is drawn again).
 - **The weather at large** (`bigCloud`): the weather map repeats every
   256 km, and from orbit it showed as a grid of like tiles, an even
-  speckle to the limb. So the slider's cloud is scaled by a field over
+  speckle to the limb. So the slider's cloud is moved by a field `m` over
   thousands of km: every rule of the layer above that reads the slider
-  (amount, form, towers, the clusters' mark, `turn`) reads the cloud here,
-  the slider times the field (`cloudLayer`'s `cloud`). Where the field is
-  1 the slider means what it says; at a half, a deck of 0.9 is a field of
-  heaps of 0.45; at 0 the sea is clear. The slider is the most cloud
-  anywhere.
+  (amount, form, towers, the clusters' mark, `turn`) reads the cloud here
+  (`cloudLayer`'s `cloud`), `σ(logit(slider) + G (m − m₀))`, with
+  `BIG_TWO` = (G, m₀) = (6, 1.5354), m₀ the median of `m` over the torus.
+  It is two-sided: where `m` is high the place is a deck, where it is
+  low the sea is clear, and the slider's middle (0.5) gives as much of
+  one as of the other. The slider is the weather of the start, and of
+  the middle place elsewhere. (Written as `s e / (1 − s + s e)`, `e` the
+  exponential of the move: no log, whole at 1 and none at 0.) (Before,
+  the slider times a field of at most 1: no place was ever a deck unless
+  the slider was, and from orbit at the slider's middle the clouds were
+  an even speckle, with no decks, no edges and no clear regions.)
+  - Beyond the start the cloud is no more than `DECK_TOP` = 0.88 (or
+    the slider's, if more): a deck of the weather at large is the weather
+    map's stratocumulus at that amount, with its streets, open cells and
+    holes of 10 to 50 km, not a closed sheet. (Up to 1, the decks seen
+    from orbit were even white plates without structure.)
   - The field is A of far's map (unused before; the shader `far` draws it
     once, no new sampler): gradient noise of whole cells to a torus of
     `BIG_KM` = 8192 km, regions of 1000 to 3000 km cloudy or clear, what
@@ -1583,7 +1594,9 @@ the joins between its kinds drew flat-topped blocks, walls and rims.)
     and turned about two lows (spirals of some 1000 km); and a quarter of
     it more or less over 250 to 500 km. It is read twice: at its own size,
     and `BIG_FINE.x` = 7 times smaller (tiles of 1170 km, 4.57 weather
-    maps), which takes up to `BIG_FINE.y` = 0.25 of the cloud. No two
+    maps); `m` is the sum of the two reads (the middle and thin clouds'
+    field, `bigField`, takes up to `BIG_FINE.y` = 0.25 of the cloud from
+    the second). No two
     weather maps side by side meet the same of it, so the same tile shows
     other holes, or heaps instead of a deck. (Read at its own size alone,
     the decks still showed the grid: a correlation of the picture with
@@ -1592,14 +1605,14 @@ the joins between its kinds drew flat-topped blocks, walls and rims.)
   - It is read at the place on the field (`uPlace`, `state.place`: the way
     flown, as `uDrift` but wrapped at `BIG_KM`). `?at=x,z` sets it
     unwrapped.
-  - **A rule of the place alone, the same at every height.** The field is
-    exactly 1 within `BIG_NEAR.x` = 1250 km of the place 0,0 (where the
-    page opens; the weathers' places and every view of the tools are
-    within 256 km of it, and the clouds' marches reach 600 to 970 km below
-    40 km), and its own from `BIG_NEAR.y` = 2000 km. In between it is
-    raised by a share that falls from 1 to 0 with the distance, so the
-    start's weather ends where the field's own cloud and that share make it
-    whole: along the field's own shapes, not on a circle. From orbit over
+  - **A rule of the place alone, the same at every height.** The cloud is
+    exactly the slider's within `BIG_NEAR.x` = 1250 km of the place 0,0
+    (where the page opens; the weathers' places and every view of the
+    tools are within 256 km of it, and the clouds' marches reach 600 to
+    970 km below 40 km), and the field's own from `BIG_NEAR.y` = 2000 km.
+    In between the move in logit grows from none with the distance
+    (a smoothstep), so the start's weather goes over to the field's along
+    the field's own shapes, not on a circle, and without a step. From orbit over
     the start it is a region of cloud among the others. A flight at 11 km
     meets the weather at large some 1250 km from the start (80 minutes at
     900 km/h). (Before, it was whole near the start only below 40 km, and
@@ -1616,7 +1629,7 @@ the joins between its kinds drew flat-topped blocks, walls and rims.)
     in `ciDensity`: thinned in the depth alone, a sky cleared of cirrus
     still drew its glow round the sun at full strength.
   - **Every term that goes by the amount of low cloud reads it at its
-    place** (`cloudAt` in `fs`: the slider times `bigCloud`): the record,
+    place** (`cloudAt` in `fs`, `bigCloud`): the record,
     the clouds' mean shade on the air (`shadeMean`), what they leave of the
     sky's light in the air and on the water under them (`underAt`, see
     [The clouds' shadow](#the-clouds-shadow)), the light they send up to
@@ -1624,8 +1637,12 @@ the joins between its kinds drew flat-topped blocks, walls and rims.)
     start it is the slider's, exactly. (By the slider's alone, a clear
     region at `cloud` 0.9 was lit as under the slider's deck: the sea got
     some 0.35 of its sky's light.) The map of the tops holds the slider's
-    cloud; where the place has less, the march does not stride by it (a
-    deck thinned to heaps has towers above its sheet).
+    cloud; beyond `BIG_NEAR.x`, where the weather at large moves it, the
+    march does not stride by it (a deck thinned to heaps has towers above
+    its sheet, a thicker one a higher top). The test is of the place, not
+    of the cloud there: by `cloudAt` the cloud pass took 29 instructions
+    more on Direct3D 11, and the frame at the start, where nothing of it
+    runs, up to 1.09 times as long.
 - **The weather map turned from cell to cell** (`mapCells`, `cellPlace`):
   from orbit the 256 km map showed as a grid, and its systems (some 85 km,
   three to the map, on the lattice of their noise) as a lattice of blotches
@@ -3364,7 +3381,17 @@ fetches nothing more.
   30 000 km/h, and the sun and the stars moved in steps of up to 0.02
   degrees. (The clock and the panel's latitude and longitude stay the
   start's. The HUD's compass shows the bearing at the place under the eye,
-  `landBearing`: flown far, the page's north is no longer north there.)
+  `landBearing`: flown far, the page's north is no longer north there. A
+  read-only line of the panel, under the longitude (`#landOut`, only with
+  `?land=1`, `landSayPlace`), says that place (`landPlace`) and the local
+  solar time there: the sun's hour angle at that longitude, from the sun
+  the picture draws (`state.sun`, turned to the Earth's axes by
+  `landAxes`). The sun's place on the Earth is fixed at the moment of the
+  start (the turn only carries it to the eye's axes), so flown east by 15
+  degrees the time is an hour later, the equation of time being the sun's
+  own. It is written when its text changes, at most four times a second
+  and when a slider moves; on the UTC clock it is the solar time of the
+  place, not the clock's UTC.)
   `uLandFrame` holds the page's axes there (x west, y up, z
   south) on the Earth's: a point of the sphere `RG` is turned into its
   latitude and longitude exactly, from orbit too. The weather knows

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <!-- The Pages workflow replaces "dev" with the commit (and the pull request) it publishes: shown by ?debug=1. -->
-<meta name="build" content="f118e96 PR #212">
+<meta name="build" content="18b0895 PR #212">
 <title>Sky — レイリー散乱の空</title>
 <style>
   :root {
@@ -111,6 +111,7 @@
   .panel button svg { display: block; width: 18px; height: 18px; margin: auto; }
   .panel .row { display: flex; justify-content: space-between; }
   .panel output { font-variant-numeric: tabular-nums; opacity: .9; }
+  .panel .land-line { grid-column: 1 / -1; font-variant-numeric: tabular-nums; opacity: .9; overflow-wrap: anywhere; }
   /* The altitude's value is a field: it reads as the other values until
      it is touched, then takes a number in m or km (see setAltitude). */
   .panel .row input { width: 8ch; min-width: 0; padding: 0; margin: 0; border: 0; border-radius: 3px; background: none;
@@ -495,6 +496,7 @@ const TEXT = {
     time: '時刻', date: '日付', moon: '月', haze: '大気の霞', wind: '海上の風',
     lat: '緯度', lon: '経度', clock: '時計', clockSolar: '太陽時', clockUTC: '協定世界時 (UTC)',
     lonSolar: '時計が UTC のときに使う',
+    landLine: (lat, lon, clock) => '真下: ' + TEXT.ja.latText(lat) + ' ' + TEXT.ja.lonText(lon) + ' · 現地太陽時 ' + clock,
     moonUTC: '時計が UTC のときは、その日時の本当の月になる',
     latText: l => (l < 0 ? '南緯 ' : l > 0 ? '北緯 ' : '') + Math.abs(l).toFixed(1) + '°',
     lonText: l => (Math.abs(l) >= 180 || l === 0 ? '' : l < 0 ? '西経 ' : '東経 ') + Math.abs(l).toFixed(1) + '°',
@@ -534,6 +536,7 @@ const TEXT = {
     time: 'Time', date: 'Date', moon: 'Moon', haze: 'Haze', wind: 'Wind at sea',
     lat: 'Latitude', lon: 'Longitude', clock: 'Clock', clockSolar: 'Solar time', clockUTC: 'UTC',
     lonSolar: 'Used when the clock is UTC',
+    landLine: (lat, lon, clock) => 'Under the eye: ' + TEXT.en.latText(lat).replace(' ', '') + ' ' + TEXT.en.lonText(lon).replace(' ', '') + ' · ' + clock + ' local solar time',
     moonUTC: 'On the UTC clock, the real moon of the date and time',
     latText: l => Math.abs(l).toFixed(1) + '°' + (l < 0 ? ' S' : l > 0 ? ' N' : ''),
     lonText: l => Math.abs(l).toFixed(1) + '°' + (Math.abs(l) >= 180 || l === 0 ? '' : l < 0 ? ' W' : ' E'),
@@ -2813,6 +2816,13 @@ const vec2 BIG_NEAR = vec2(1250.0, 2000.0);
 // by side meet the same of it), which takes up to BIG_FINE.y of the cloud. (Kept whole where it is over a half, the
 // decks stayed whole over a third of the planet, and showed the weather map's grid there.)
 const vec2 BIG_FINE = vec2(7.0, 0.25);
+// The low clouds' weather at large (bigCloud): G, the steepness of its move in logit, and m0, the median of its field
+// m over the torus (measured on the far map: with m0 a half, a third of the planet was a deck at the slider's middle).
+const vec2 BIG_TWO = vec2(6.0, 1.5354);
+// The most low cloud the weather at large makes of a place (where the slider is less): a deck of the weather map's
+// stratocumulus, its streets and open cells (as at the slider's 0.88), not a closed sheet (as at its 1). (Up to 1,
+// the decks seen from orbit were even white plates without structure.)
+const float DECK_TOP = 0.88;
 const float BASE_KM = 8.0;          // size of one tile of the noise
 const float TEXEL_KM = BASE_KM / 128.0;
 const float DETAIL = 7.0;           // tiles of the fine noise per tile (whole numbers: see uDrift)
@@ -3032,19 +3042,32 @@ float bigField(vec2 a) {
   float l = textureLod(uFar, a / BIG_KM + 0.5 / FAR_MAP, 0.0).a, m = textureLod(uFar, a * (BIG_FINE.x / BIG_KM) + 0.37, 0.0).a;
   return l * (1.0 - BIG_FINE.y * (1.0 - m));
 }
+// The low clouds' amount at xe. Within BIG_NEAR.x of the place 0,0 the slider's alone (and where no place in view
+// lies beyond, uBigOn.x 0); from BIG_NEAR.y the weather at large's: the slider's in logit, moved by BIG_TWO.x times
+// the field m less its median BIG_TWO.y, two-sided: decks where m is high, clear regions where it is low, as much of
+// each as of the other at any slider. m is the large read of far's map and the same read BIG_FINE.x times smaller
+// (140 to 430 km) added; in between the move grows with the distance, so that the slider's weather goes over to the
+// field's along the field's own shapes, not on a circle. So the slider says the weather of the start, and the weather
+// of the middle place elsewhere; beyond the start, no more than DECK_TOP or the slider's. (As s e / (1 - s + s e),
+// e = exp(the move): sigma(logit(s) + move) without a log, whole at s 1 and none at 0. By the slider times a field of at most 1, as before, no place was ever a deck unless the
+// slider was: from orbit the clouds were an even speckle, with no decks, no edges and no clear regions.)
+// Every term that goes by how much low cloud there is reads it here: the clouds' record, their mean shade on the air
+// (shadeMean), what they leave of the sky's light under them (underAt) and what they send back up (groundAt). (By the
+// slider's alone, a clear region far from the start was lit as under the slider's deck: at cloud 0.9 the sea there
+// got some 0.35 of its sky's light.)
 float bigCloud(vec2 xe) {
   vec2 a = bigPlace(xe);
   float r = length(a);
-  if (r <= BIG_NEAR.x) return 1.0;
-  return min(bigField(a) + 1.0 - smoothstep(BIG_NEAR.x, BIG_NEAR.y, r), 1.0);
+  if (r <= BIG_NEAR.x) return uCloud;
+  float l = textureLod(uFar, a / BIG_KM + 0.5 / FAR_MAP, 0.0).a, f = textureLod(uFar, a * (BIG_FINE.x / BIG_KM) + 0.37, 0.0).a;
+  float w = smoothstep(BIG_NEAR.x, BIG_NEAR.y, r), e = exp(BIG_TWO.x * (l + f - BIG_TWO.y) * w);
+  // (The ceiling, mix(1, max(DECK_TOP, uCloud), w), written without a term of uniforms alone: Microsoft's compiler
+  // took max(DECK_TOP, uCloud) out of the march's loop and kept it live through it, and on Direct3D 11 the overcast
+  // at the start, where this line never runs, took 1.13 to 1.16 times main's frame time; as here, 1.01.)
+  return min(uCloud * e / (1.0 - uCloud + uCloud * e), max(1.0 - (1.0 - DECK_TOP) * w, 1.0 - w + uCloud * w));
 }
-// The low clouds' amount at xe: the slider's times the weather at large there (bigCloud), the slider's alone where no
-// place in view is thinned (uBigOn.x 0). Every term that goes by how much low cloud there is reads it here: the
-// clouds' record, their mean shade on the air (shadeMean), what they leave of the sky's light under them (underAt)
-// and what they send back up (groundAt). (By the slider's alone, a clear region far from the start was lit as under
-// the slider's deck: at cloud 0.9 the sea there got some 0.35 of its sky's light.)
 float cloudAt(vec2 xe) {
-  return uBigOn.x > 0.0 ? uCloud * bigCloud(xe) : uCloud;
+  return uBigOn.x > 0.0 ? bigCloud(xe) : uCloud;
 }
 // What the low clouds at xe leave of the sky's light in the air under them: UNDER under a full deck.
 float underAt(vec2 xe) {
@@ -4929,10 +4952,13 @@ void clouds(vec3 o, vec3 d, float ta, float tb, float jitter,
           // its own level.)
           if (uBigOn.y > 0.0) top = vec4(CT);
 #endif
-          // (Nor where the weather at large leaves less cloud than the slider's: the map holds the tops of the slider's
-          // cloud, and with less a deck goes over to heaps, whose towers stand higher than its sheet did: the stride
-          // could cut a tower's head.)
-          if (cloudAt(p.xz) < uCloud) top = vec4(CT);
+          // (Nor where the weather at large moves the slider's cloud, beyond BIG_NEAR.x of the place 0,0: the map holds
+          // the tops of the slider's cloud; with less a deck goes over to heaps, whose towers stand higher than its
+          // sheet did, and with more a sheet is thicker: the stride could cut a tower's head or a sheet's top. Tested
+          // by the place, not by the cloud there: by cloudAt (!= uCloud), the cloud pass had 29 instructions more on
+          // Direct3D 11 than with the test of before (< uCloud), and the frame at the start took up to 1.09 times as
+          // long; by the place, 4 more.)
+          if (uBigOn.x > 0.0 && length(bigPlace(p.xz)) > BIG_NEAR.x) top = vec4(CT);
           vec4 room = min((heightAt(p) - top) / max(-dy, 1e-4), vec4(0.25, 0.5, 1.0, 2.0) / sqrt(max(1.0 - dy * dy, 1e-6)));
           next = max(next, max(max(room.x, room.y), max(room.z, room.w)) - jitter * COARSE * dsAir);
         }
@@ -15268,6 +15294,7 @@ const SkySound = (() => {
       const landEasing = LAND_ON && (land.fading > 0 || land.version !== land.seen);
       if (LAND_ON) land.seen = land.version;
       if (LAND_ON) landSay(landEasing);
+      if (LAND_ON) landSayPlace(now);
       const look = [state.time, state.day, state.moonAge, state.lat, state.lon, state.clock, state.haze, builtHaze, state.wind, state.cirrus, altSeen, v.cloud, lowKey(), midOn ? midKey() : '', turned, ...(LAND_ON ? [land.state] : [])].join();
       const moved = flying || (!reset && cam.some((c, i) => c !== camPast[i]));
       const lit = !reset && look !== lookPast;
@@ -15941,8 +15968,33 @@ const SkySound = (() => {
   const lat = document.getElementById('lat'), latOut = document.getElementById('latOut');
   const lon = document.getElementById('lon'), lonOut = document.getElementById('lonOut');
   const clockSelect = document.getElementById('clock');
+  // ?land=1: one read-only line under the longitude says where the eye is and the local solar time there: the
+  // place the land code holds (landPlace), and the hour angle of the sun that the picture draws (state.sun, in the
+  // eye's axes, to the Earth's by landAxes) at that place. The sliders stay the start's. Written when it changes.
+  let landLine = null, landLineText = '', landLineAt = -1e9;
+  if (LAND_ON) {
+    landLine = document.createElement('div');
+    landLine.id = 'landOut';
+    landLine.className = 'land-line';
+    lon.closest('label').after(landLine);
+  }
+  const landSayPlace = (now, force) => {
+    if (!landLine || (!force && now - landLineAt < 250)) return;
+    landLineAt = now;
+    const F = landAxes(), s = state.sun, [la, lo] = landPlace();
+    const sx = F[0] * s[0] + F[3] * s[1] + F[6] * s[2], sy = F[1] * s[0] + F[4] * s[1] + F[7] * s[2];
+    const hours = 12 + (lo - Math.atan2(sy, sx)) / (15 * RAD);
+    const m = ((Math.floor(((hours % 24 + 24) % 24) * 60 + 1e-6) % 1440) + 1440) % 1440;
+    const r = x => Math.round(x * 10) / 10;
+    let lon180 = (lo / RAD + 180) % 360;
+    lon180 = (lon180 < 0 ? lon180 + 360 : lon180) - 180;
+    if (lon180 === -180) lon180 = 180;
+    const text = TEXT[LANG].landLine(r(la / RAD), r(lon180), String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0'));
+    if (text !== landLineText) landLine.textContent = landLineText = text;
+  };
   function showLabels() {
     const T = TEXT[LANG];
+    landSayPlace(0, true);
     // Hours and minutes, as a clock shows them (the minute that has begun).
     const e = state.elev, t = state.time % 24, m = Math.floor(t * 60 + 1e-6);
     const clock = String(Math.floor(m / 60) % 24).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0');

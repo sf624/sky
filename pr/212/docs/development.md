@@ -75,7 +75,7 @@ These are read directly.
 | `timing` | none | Present (`?timing`): the loading prints its parts to the console as each ends, and every 5 s the programs it still waits for (see [design.md](design.md#from-the-address-bar-to-the-first-frame)) |
 | `clock` | `solar` | `utc`: `time`, `date` and `year` are a moment in UTC, `lon` places the observer, and the moon is the real moon of that moment (see [design.md](design.md#sun-moon-and-sky-in-the-js)). Anything else: local solar time |
 | `year` | this year | The year of the date, a whole number from 1900 to 2100 (anything else is this year). On the UTC clock it makes the moment, and the debug overlay's address gives it there (and on the solar clock when the address gave one) |
-| `land` | none | `1`: a probe of land (see [design.md](design.md#land-a-probe)): the coasts and the ground's colour from tiles (levels 0 and 1 beside the page, `land/`; level 2 from the data site, see [Publishing](#publishing)), fetched after the first picture, the nearest to the eye first, each drawn as it comes. The start is at `lat` and `lon` (`lon` places the land on either clock). Without it the page compiles, draws and loads what it did before |
+| `land` | none | `1`: a probe of land (see [design.md](design.md#land-a-probe)): the coasts and the ground's colour from tiles (levels 0 and 1 beside the page, `land/`; level 2 from the data site, see [Publishing](#publishing)), fetched after the first picture, the nearest to the eye first, each drawn as it comes. The start is at `lat` and `lon` (`lon` places the land on either clock). The panel gets a read-only line under the longitude with the place under the eye and its local solar time (the sliders stay the start's). Without it the page compiles, draws and loads what it did before |
 | `dsun` | none | `1`: a probe of a deck's light against the sun's height (see [design.md](design.md#low-clouds), issue #211): on a sheet's top, the sun's light scattered many times follows the sun's cosine on the level, the depth under the top and a slab's forward lobe, and, over that, the faces of the cells turned to the sun; the daylight sky's light on its tops is 0.85 of main's; the air over low clouds is lit by them, for every ray. Without it the programs are main's |
 | `now` | none | `1` does what the now button does: today's date, the present time and the moon's age for the date, playing in real time (on the UTC clock, the date and the time in UTC). It wins over `time`, `date` and `moon`; a `rate` given with it wins over real time |
 
@@ -768,6 +768,16 @@ The shaders must run on any WebGL2. The code keeps these rules:
   texture read, 1.13 times main's frame time; the same code with its
   read inside a branch never taken, 0.99 times. On OpenGL it is the
   other way round (+1 % and +5 %), so measure with `d3dperf`.
+  Inside that branch too, write no term of uniforms alone (such as
+  `max(DECK_TOP, uCloud)`): Microsoft's compiler computes it once before
+  the march's loop and keeps it live through the whole loop, also where
+  the branch is never taken. Measured on the ceiling of the weather at
+  large in December 2026 (overcast view at the start, RTX 3090): written
+  `mix(1.0, max(DECK_TOP, uCloud), w)`, 1.13 to 1.16 times main's frame
+  time (four runs), with as many instructions in the cloud pass as
+  without the ceiling; written `max(1.0 - (1.0 - DECK_TOP) * w, 1.0 - w +
+  uCloud * w)`, the same value with 15 instructions more and nothing
+  taken out of the loop, 1.01 times.
 - **Code that only the view from orbit needs stays out of the programs
   that draw below 40 km.** It goes inside `#ifdef CELLS`: the page draws
   with the programs compiled with it only over `ORBIT_KM[0]`, and links
