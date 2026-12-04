@@ -2403,11 +2403,25 @@ float airDeck = 0.0;
 // (not a reflectance: it carries the source-to-radiance transfer of the
 // march), fitted so that a deck straight down from 11 km sends back what
 // a slab of optical depth 10 to 30 does with the sun 78 to 10 degrees up.
-const float DSUN_GAIN = 1.25;
+const float DSUN_GAIN = 0.95;
 // The slab's slow fall with the sun's cosine (a), and its optical depth.
-const vec2 DSUN_SLAB = vec2(0.04, 30.0);
+const vec2 DSUN_SLAB = vec2(0.17, 30.0);
 const float DSUN_GRAZE = 0.05;
-const vec2 DSUN_FAST = vec2(0.3, 0.45);
+const vec2 DSUN_FAST = vec2(0.3, 0.9);
+// The view's share of a slab's light scattered many times (over the nadir's):
+// (x + lobe(mu) / (muv + m)) over the same at the nadir, the lobe a
+// Henyey-Greenstein phase of asymmetry DSUN_VIEW.y (times 4 pi), mu the
+// cosine of the scattering, muv the view's cosine to the level (at least
+// DSUN_VIEW.z), m the sun's. Fitted to a plane-parallel slab (Monte Carlo,
+// optical depth 20, asymmetry 0.85, the sun 78 to 3 degrees up, views up to
+// 80 degrees from the zenith, the single scattering taken off): within 20 %
+// (rms of the log 0.18); towards a sun 10 degrees up, 70 degrees from the
+// zenith, 6.4 times the nadir's (the slab: 7.5), away from it 1.0 (0.9).
+const vec3 DSUN_VIEW = vec3(1.02, 0.69, 0.17);
+float dsunLobe(float c) {
+  float x = 1.0 + DSUN_VIEW.y * DSUN_VIEW.y - 2.0 * DSUN_VIEW.y * c;
+  return (1.0 - DSUN_VIEW.y * DSUN_VIEW.y) / (x * sqrt(x));
+}
 // The daylight sky's light on a sheet's top, as a share of main's (2.2
 // times a white level surface's under the sky as drawn: SKYV.x): with
 // the air lit by the deck, a top took 1.1 to 1.7 times what a deck gets
@@ -5601,35 +5615,42 @@ void clouds(vec3 o, vec3 d, float ta, float tb, float jitter,
       // the slab near the place: the sun's cosine on the level (m, at least
       // DSUN_GRAZE: bumps catch a grazing sun, and over the earth's curve a
       // top is lit with the sun under its level), times a gain (DSUN_GAIN,
-      // falling slowly with the cosine as a = DSUN_SLAB.x says). The fit to spheres lit face-on left a deck's tops
-      // as bright with the sun 10 degrees up as at noon. The relief stays
-      // the march's, over the same terms for a fully lit point behind which
-      // lies a slab of DSUN_SLAB.y seen along the sun (the lobe's phase and
-      // tauB summed along a low sun cancel). Of that light, a share
-      // DSUN_FAST.y follows the sun's depth at the point against a level
-      // top's at the same depth along the view (lvl: the view depth where
-      // tauS was taken, 1 where the first stage's map gave it), soft as
-      // light that has scattered many times is (DSUN_FAST.x, some 1 - g):
-      // as much as the level on a level top, from any view; up to 1 / m on
-      // a side turned to a low sun (the flux through it, by its cosine); less
-      // in another cell's shadow. (Where a pixel is wider than the billows,
-      // 15 to 30 m at the cloud, as the map's box takes over, the fine depth
-      // gives way to the level's: their shadows, under a pixel and under the
-      // light's spread, were a sand of dark specks from 40 km.) So with the
-      // sun low the ridges' sides that
-      // face it are lit and the troughs behind them shaded, and at noon the
-      // hollows between domes, lit as the domes, stay so. The rest follows
-      // the depths across the slab (towards the light times m), light that
-      // spread sideways under the top. The daylight sky's light on such a
-      // top is DSUN_SKY of main's (kept apart in dsunSTop, applied where the
-      // clouds' colours are made, so the moon's and the night sky's keep
-      // main's). Not among heaps (form), nor seen from below (as
-      // slabLevel's view: the edges of bases at a low sun drew pale plates
-      // again), nor from inside the layer (fog). Not by the base's field
-      // (below) either: the flux into a face is a matter of its shape, and
-      // a weight that followed the base field's contours switched the level
-      // between the probe's and main's, 2 to 3 times apart, across them.
-      // dSlab goes with the diffuse light, so a base keeps main's level.
+      // falling slowly with the cosine as a = DSUN_SLAB.x says: a slab of
+      // optical depth 20 sends back 0.64 of a high sun's light towards the
+      // zenith and 0.46 of one 10 degrees up), times the view's share
+      // (DSUN_VIEW: a slab's forward lobe, 6 to 7 times the nadir's towards a
+      // sun 10 degrees up, at 70 degrees from the zenith). The fit to spheres
+      // lit face-on left a deck's tops as bright with the sun 10 degrees up
+      // as at noon, from every view. The relief stays the march's (creases,
+      // rims), over the same terms for a fully lit point behind which lies a
+      // slab of DSUN_SLAB.y seen along the sun: on a sheet that slab, not the
+      // depth that the march finds behind the place, is the mass the light
+      // comes back out of. The light that spread sideways under the top
+      // follows the depth straight down from it (the column map's, above,
+      // and the fine billows' along the light times m), not the way along a
+      // low sun through the next cells: a trough behind a cell keeps it, as
+      // light scattered many times has forgotten the sun's direction over a
+      // few hundred metres. (Along the sun, the troughs were left to the
+      // sky and the air: blue, with R/B under half the photographs'.) Over
+      // it, a side turned to a low sun takes more, as the flux through it
+      // (by its cosine, up to 1 / m) exceeds the level's: DSUN_FAST.y of the
+      // excess of the sun's depth at the point against a level top's at the
+      // same depth along the view (lvl: the view depth where tauS was taken,
+      // 1 where the first stage's map gave it), soft as light that has
+      // scattered many times is (DSUN_FAST.x, some 1 - g). A place in
+      // another cell's shadow keeps the level. (Where a pixel is wider than
+      // the billows, 15 to 30 m at the cloud, as the map's box takes over,
+      // the fine depth gives way to the level's: their shadows, under a
+      // pixel and under the light's spread, were a sand of dark specks from
+      // 40 km.) The daylight sky's light on such a top is DSUN_SKY of main's
+      // (kept apart in dsunSTop, applied where the clouds' colours are made,
+      // so the moon's and the night sky's keep main's). Not among heaps
+      // (form), nor seen from below (as slabLevel's view: the edges of bases
+      // at a low sun drew pale plates again), nor from inside the layer
+      // (fog). Not by the base's field (below) either: a weight that
+      // followed its contours switched the level between the probe's and
+      // main's, 2 to 3 times apart, across them. dSlab goes with the diffuse
+      // light, so a base keeps main's level.
       float dsunW = 0.0;
       {
         float wTop = (fog ? 0.0 : formSheet) * (1.0 - smoothstep(0.0, 0.25, dot(d, upL))), su = max(sunUp, 0.0);
@@ -5637,13 +5658,16 @@ void clouds(vec3 o, vec3 d, float ta, float tb, float jitter,
         float level = DSUN_GAIN * (1.0 + DSUN_SLAB.x) * m * m / (m + DSUN_SLAB.x) / PI;
         float k0 = MSD.y * min(DSUN_SLAB.y / m, SIGMA * 1.5), ph = MS1.x * hg(mu, MS1.y);
         float ref = ph * (MS_UP + k0) / (1.0 + k0) + MSD.x / (4.0 * PI) * (MSD.z + k0) / (1.0 + k0);
-        float g = level / ref, muv = max(-dot(d, upL), 0.0);
+        float muv = max(-dot(d, upL), 0.0);
+        float vf = (DSUN_VIEW.x + dsunLobe(mu) / (max(muv, DSUN_VIEW.z) + m)) / (DSUN_VIEW.x + dsunLobe(-m) / (1.0 + m));
+        float g = level * vf / ref;
         float lvl = (dsunAt < 0.0 ? tauAt : dsunAt) * muv / m;
         float fast = min(exp(-DSUN_FAST.x * (tauCM + mix(tauF, lvl, smoothstep(0.015, 0.03, 0.8 * pix * tE)) - lvl)), 1.0 / m);
-        float msL = ph * (MS_UP + kb) / (1.0 + kb) * crease * g;
-        float dL = MSD.x / (4.0 * PI) * dark * (MSD.z + kb) / (1.0 + kb) * crease * g;
-        float msV = msL * mix(exp(-MS1.z * tauS * m), fast, DSUN_FAST.y);
-        float dV = dL * mix((1.0 + kb) / (1.0 + MSD.y * tauCM * m + kb), fast, DSUN_FAST.y);
+        float msL = ph * (MS_UP + k0) / (1.0 + k0) * crease * g;
+        float dL = MSD.x / (4.0 * PI) * dark * (MSD.z + k0) / (1.0 + k0) * crease * g;
+        float lift = DSUN_FAST.y * max(fast - 1.0, 0.0);
+        float msV = msL * (exp(-MS1.z * (tauF * m + above)) + lift);
+        float dV = dL * ((1.0 + k0) / (1.0 + MSD.y * above + k0) + lift);
         dSlab *= mix(1.0, dV / max(diffuse, 1e-6), wTop);
         ms = mix(ms, msV, wTop);
         diffuse = mix(diffuse, dV, wTop);
