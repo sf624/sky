@@ -739,6 +739,32 @@ the moon, `addLight`:
   local scattering coefficient, times the transmittance to the eye; each
   species scatters it by its own phase function: the air by the light's
   shape, the aerosol by its table of views (both below).
+- with the probe `?dsun=1` (issue #211; off, nothing), the air lit by the
+  low clouds from below (`deckLight`): what the deck at the place under the
+  sample sends up beyond the tables' ground of 0.07, by the cover there
+  (`cloudAt`; times a share that goes from none at an amount of 0.2 to
+  whole at 0.4: under it the layer is scattered small heaps, no slab, and
+  a clear region far from the start, at some 0.11 with the slider at 0.9,
+  had its sea lit 4 % more from orbit than with the slider at 0.4) and one
+  deck albedo (`deckAlbedo`: a slab of optical depth
+  `DSUN_SLAB.y`, Kokhanovsky's thick-slab formula, 0.71 to 0.9 as the sun
+  sinks, 0.78 for even light; also the low clouds' share in `groundAt`
+  within the probe), from its top at `DSUN_DECK_KM` = 1.5 km: the sun's
+  light there and `DSUN_DECK.x` = 0.8 of the sky's light on a level surface
+  (the table's `pi (ms + 2 lv)`), sent back and scattered again by the air
+  over it (a gain `1 / (1 - A s)`, `s` = `DSUN_DECK.z` = 2.5 times the
+  air's depth over the deck), taken from the lower half of the sky (`E2` of
+  the depth straight down to the deck), evenly by the air and, by the
+  aerosol, `1 - DSUN_DECK.y cv` (0.9; more looking down). It reaches every
+  ray, the air's table and the sky's light on the clouds (there by the
+  texel's height, from none at the bases' to all at the deck's top: the
+  bases keep main's level). Against the reference (`tools/ref`, a ground of
+  albedo 0.6 against 0.07, all orders, eyes at 0.3, 3, 11 and 400 km, the
+  sun 78, 20 and 10 degrees up) the increase of the air's light is within
+  15 % for 97 % of the rays; the sky over a deck at noon is 1.3 to 2.2
+  times brighter (more towards the horizon), 1.1 to 1.3 with the sun 10
+  degrees up. It replaced a term that lit only the air in front of a cloud
+  seen from above, which left a white line at the deck's far edge.
 
 **From above the air.** Above 100 km the eye is outside the air. Each
 view ray enters it at `tAir` (`airIn`: the near crossing of the top's
@@ -2390,6 +2416,92 @@ each cloud, not on its surface; no normal of the field enters it.
   by `smoothstep(0.5, 0.9, tauBn / (tauBn + tauLoc))` (`CREASE.zw`), with
   `tauBn` the first three steps of `tauB` (out to 175 m): much more cloud
   behind the place than towards the light.
+- *A probe, `?dsun=1`* (issue #211; off, the programs draw as main): on a
+  sheet's top (weight `formSheet` times one less `slabLevel`'s view factor,
+  none from inside the layer: not among heaps, not seen from below; not by
+  the base field, whose contours switched the level), the sun's light
+  scattered many times follows the flux that goes into the slab near the
+  place. Its level is `m R(m) / pi` per unit of sunlight, `R(m) = g (1 + a)
+  m / (m + a)`, `g` = `DSUN_GAIN` = 0.95 (a source's gain, not a
+  reflectance: it carries the march's source-to-radiance transfer), `a` =
+  `DSUN_SLAB.x` = 0.17 (fitted so that a deck straight down from 11 km
+  sends back about what a slab of optical depth 20 does: 0.64 of a high
+  sun's light, 0.46 of one 10 degrees up), `m` the sun's cosine on the
+  level, at least `DSUN_GRAZE` = 0.05 (as `sqrt(m^2 + G^2)`: bumps catch a
+  grazing sun, and over the earth's curve a top is lit with the sun under
+  its level). That level is times the view's share of a slab's light
+  scattered many times, `(x + p(mu) / (muv + m))` over the same at the
+  nadir (`DSUN_VIEW`: `x` 1.02, `p` a Henyey-Greenstein phase of asymmetry
+  0.69 times 4 pi, `muv` the view's cosine to the level, at least 0.17),
+  fitted to a plane-parallel slab's Monte Carlo (optical depth 20,
+  asymmetry 0.85, the sun 78 to 3 degrees up, views to 80 degrees from the
+  zenith, single scattering taken off; rms of the log 0.18): towards a sun
+  10 degrees up at 70 degrees from the zenith 6.4 times the nadir's, away
+  from it 1.0, so the deck glows towards a low sun. The creases and rims
+  over that level stay the march's, over the same terms for a fully lit
+  point behind which lies a slab of `DSUN_SLAB.y` = 30 seen along the sun:
+  on a sheet that slab, not the depth the march finds behind the place
+  (`tauB`, which reaches 1.5 km at most), is the mass the light comes back
+  out of. The light that spread sideways under the top follows the depth
+  straight down from it (the column map's `above`, and the fine billows'
+  `tauF m`). Over the level, the place's share (`facet`) follows the optical
+  depth along the sun from the place, as a Monte Carlo of the page's own
+  deck (`cloud` 0.9, the sun 10, 20, 45 and 78 degrees up) has it: light
+  scattered many times comes out near where the sun's light went in,
+  spread over a few hundred metres, so lit faces and crowns are bright and
+  a trough in another cell's shadow keeps a floor. With `x = exp(-k
+  tauS)`, `k` = `DSUN_B.x` = 0.2, `facet = A max(1 + gamma (x - xbar),
+  DSUN_B.z)`, `DSUN_B.z` = 0.25; `gamma`, `xbar` and `A` come from
+  `dsunFit(m)`, fitted at the four suns and joined by straight lines:
+  `xbar` the deck's mean of `x` (so the mean over a deck is `A`), `gamma`
+  the spread of the Monte Carlo's light, `A` the deck's light over the
+  slab's level (1.5 with the sun 10 degrees up: bumps turn up light that a
+  slab sends forwards; 0.92 with it 78 degrees up). `tauS` is the near
+  0.13 km along the light, read once without the fine noise at a point
+  moved sideways by up to `DSUN_B.y` = 0.15 km (where the first stage's map
+  has it: its `tauN`), plus the rest of the light's steps, the gap and the
+  map (`tauCM`: the other cells' shadows); where a pixel is wider than the
+  billows (15 to 30 m at the cloud) the near part is `DSUN_B.w` = 4.5, its
+  mean on the deck. `x` is not the place's own: it is the mean over
+  `DSUN_TAPS` = 4 texels of the first stage's last map within `DSUN_BLUR`
+  = 5 pixels of the place's, on a disc, new each frame along an R2
+  sequence, so that over the frames it is the disc's mean (the Monte
+  Carlo's light follows the depth blurred over 0.1 to 0.2 km; the place's
+  own drew the clumps' edges 1.3 to 1.5 times as sharp as it, and their
+  shadows dark specks over the overcast from 11 km). Towards the sun
+  (`mu` from 0.2 to 0.9) a place keeps at least the level: the light seen
+  along the sun through a dome's far side is its forward-transmitted
+  light. That mean over pixels is a blur in the screen, across a clump's
+  outline against the gap behind it: near the eye the clumps look a little
+  out of focus.
+`dSlab` goes with `diffuse`, so a base
+  keeps main's level. The daylight sky's light on such a top is `DSUN_SKY`
+  = 0.85 of main's times its height's share, `1 + DSUN_COL.x (r /
+  DSUN_COL.y - 1)` (0.8, 0.49; at least 0.2), `r` the place's height over
+  its layer's base as a share of its top's (`cloudShape`'s `heapUp` over
+  `tTop`, as the view's last read of the field found them: no read more),
+  0.49 its mean over a deck's top: in a Monte Carlo of the deck lit by the
+  sky alone the light follows the depth of the column at the place
+  (correlation 0.84 to 0.90) and `r` as much (0.85 to 0.89), how much of
+  the sky the place sees less (0.70 to 0.74). The tops' share of `sAmb` goes apart in the pass
+  (packed with `sLean` as two half floats), and where the clouds' colours
+  are made only the sun's sky takes it, going over to main's as the sun
+  sets (from a cosine of 0.1 to 0): the moon's and the night sky's keep
+  main's, and a deck at dusk is no darker than main. Straight down from 11
+  km (the deck's median over the light on a level top, the air in front
+  included) without the probe 0.28, 0.35, 0.83 and 1.74 with the sun 78,
+  45, 20 and 10 degrees up; with it 0.64, 0.71, 0.87 and 0.98 (real decks
+  of optical depth 10 to 30: 0.45 to 0.80, 0.50 to 0.85, 0.50 to 0.80 and
+  0.55 to 0.90; the Monte Carlo of the page's deck, without the air in
+  front: 0.61, 0.66, 0.68 and 0.73 lit by the sky over the sea, 0.64,
+  0.69, 0.72 and 0.79 by the sky as drawn over the deck). Against that Monte Carlo, lit by the sky as drawn over the
+  deck, the correlation per pixel (50 m, straight down) is 0.85, 0.81,
+  0.70 and 0.64 with the sun 10, 20, 45 and 78 degrees up (without the
+  probe 0.78, 0.66, 0.64 and 0.69); the faces turned to the sun take 0.86
+  to 0.92 of its light, the troughs 0.82 to 0.94. From 3 km, 20 degrees
+  down, the deck's median towards the sun is 1.42 times that away from it
+  with the sun 10 degrees up, 1.34 with it 20 up (without the probe 1.24
+  and 1.42): away from the sun the tops are lit now.
   On a sphere, a place with much cloud behind it and some depth
   towards the light lies near the edge of the lit face, where light goes
   in right beside it, and the fit keeps it bright (`K` = 0.0074: a depth of
