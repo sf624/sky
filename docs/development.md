@@ -767,6 +767,16 @@ The shaders must run on any WebGL2. The code keeps these rules:
   texture read, 1.13 times main's frame time; the same code with its
   read inside a branch never taken, 0.99 times. On OpenGL it is the
   other way round (+1 % and +5 %), so measure with `d3dperf`.
+  Inside that branch too, write no term of uniforms alone (such as
+  `max(DECK_TOP, uCloud)`): Microsoft's compiler computes it once before
+  the march's loop and keeps it live through the whole loop, also where
+  the branch is never taken. Measured on the ceiling of the weather at
+  large in December 2026 (overcast view at the start, RTX 3090): written
+  `mix(1.0, max(DECK_TOP, uCloud), w)`, 1.13 to 1.16 times main's frame
+  time (four runs), with as many instructions in the cloud pass as
+  without the ceiling; written `max(1.0 - (1.0 - DECK_TOP) * w, 1.0 - w +
+  uCloud * w)`, the same value with 15 instructions more and nothing
+  taken out of the loop, 1.01 times.
 - **Code that only the view from orbit needs stays out of the programs
   that draw below 40 km.** It goes inside `#ifdef CELLS`: the page draws
   with the programs compiled with it only over `ORBIT_KM[0]`, and links
