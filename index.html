@@ -2399,7 +2399,13 @@ float airDeck = 0.0;
 //]
 #ifdef DSUN
 // (A probe, ?dsun=1: issue #211. Its constants: see clouds, and below.)
-const vec3 DSUN_TOP = vec3(1.5, 0.04, 30.0);
+// The source's gain of the light scattered many times on a sheet's top
+// (not a reflectance: it carries the source-to-radiance transfer of the
+// march), fitted so that a deck straight down from 11 km sends back what
+// a slab of optical depth 10 to 30 does with the sun 78 to 10 degrees up.
+const float DSUN_GAIN = 1.3;
+// The slab's slow fall with the sun's cosine (a), and its optical depth.
+const vec2 DSUN_SLAB = vec2(0.04, 30.0);
 const float DSUN_GRAZE = 0.05;
 const vec3 DSUN_FAST = vec3(0.3, 0.45, 1.0);
 // The air lit from below by the low clouds: the light that the deck sends
@@ -3047,13 +3053,13 @@ float underAt(vec2 xe) {
 }
 #ifdef DSUN
 // A deck's albedo for light whose cosine to its level is mu: a thick slab
-// of optical depth DSUN_TOP.z, asymmetry 0.85, as Kokhanovsky's asymptotic
+// of optical depth DSUN_SLAB.y, asymmetry 0.85, as Kokhanovsky's asymptotic
 // formula has it, 1 - t 3/7 (1 + 2 mu), t its diffuse transmittance (0.71
 // for a sun overhead, 0.78 for even light, at mu = 2/3, 0.9 for a grazing
 // sun). One fact for the air lit by the deck (below) and for what the low
 // clouds send up to the middle ones (groundAt).
 float deckAlbedo(float mu) {
-  return 1.0 - 3.0 / 7.0 * (1.0 + 2.0 * clamp(mu, 0.0, 1.0)) / (0.75 * 0.15 * DSUN_TOP.z + 1.07);
+  return 1.0 - 3.0 / 7.0 * (1.0 + 2.0 * clamp(mu, 0.0, 1.0)) / (0.75 * 0.15 * DSUN_SLAB.y + 1.07);
 }
 // The ozone's column from the ground to h, as densities has it (a tent
 // from 10 to 40 km, 1 at 25 km).
@@ -4987,6 +4993,10 @@ void clouds(vec3 o, vec3 d, float ta, float tb, float jitter,
       // against those behind them were worked out in full, 4 ms of the
       // frame among the tops.)
       float tauCM = 0.0, sky = 0.0, skyLean = 0.0, tauB = 0.0, tauF = -1.0, tauN = 0.0, tauNn = 0.0, tauBn = 0.0;
+#ifdef DSUN
+      // (The probe: the view depth at which tauS is taken, where it is the first stage's.)
+      float dsunAt = -1.0;
+#endif
       // (For the sky's directions, below.)
       bool under0 = true;
       vec3 sunSide = vec3(0.0);
@@ -5170,6 +5180,10 @@ void clouds(vec3 o, vec3 d, float ta, float tb, float jitter,
           sky = A.w;
           skyLean = B.x;
           if (0.8 * pix * tE > 0.01 * (1.0 - even)) tauF = B.y;
+#ifdef DSUN
+          // (The first stage takes its point at view depth 1: tauStar.)
+          if (0.8 * pix * tE > 0.01 * (1.0 - even)) dsunAt = 1.0;
+#endif
           tauN = B.z;
           tauNn = B.w;
         }
@@ -5556,19 +5570,23 @@ void clouds(vec3 o, vec3 d, float ta, float tb, float jitter,
       // sun's light scattered many times follows the flux that goes into
       // the slab near the place: the sun's cosine on the level (m, at least
       // DSUN_GRAZE: bumps catch a grazing sun, and over the earth's curve a
-      // top is lit with the sun under its level), times a slab's
-      // reflectance (DSUN_TOP.x, falling slowly with the cosine as a =
-      // DSUN_TOP.y says). The fit to spheres lit face-on left a deck's tops
+      // top is lit with the sun under its level), times a gain (DSUN_GAIN,
+      // falling slowly with the cosine as a = DSUN_SLAB.x says). The fit to spheres lit face-on left a deck's tops
       // as bright with the sun 10 degrees up as at noon. The relief stays
       // the march's, over the same terms for a fully lit point behind which
-      // lies a slab of DSUN_TOP.z seen along the sun (the lobe's phase and
+      // lies a slab of DSUN_SLAB.y seen along the sun (the lobe's phase and
       // tauB summed along a low sun cancel). Of that light, a share
       // DSUN_FAST.y follows the sun's depth at the point against a level
-      // top's at the same depth along the view (tauAt muv / m), soft as
+      // top's at the same depth along the view (lvl: the view depth where
+      // tauS was taken, 1 where the first stage's map gave it), soft as
       // light that has scattered many times is (DSUN_FAST.x, some 1 - g):
       // as much as the level on a level top, from any view; up to 1 / m on
       // a side turned to a low sun (the flux through it, by its cosine); less
-      // in another cell's shadow. So with the sun low the ridges' sides that
+      // in another cell's shadow. (Where a pixel is wider than the billows,
+      // 15 to 30 m at the cloud, as the map's box takes over, the fine depth
+      // gives way to the level's: their shadows, under a pixel and under the
+      // light's spread, were a sand of dark specks from 40 km.) So with the
+      // sun low the ridges' sides that
       // face it are lit and the troughs behind them shaded, and at noon the
       // hollows between domes, lit as the domes, stay so. The rest follows
       // the depths across the slab (towards the light times m), light that
@@ -5582,11 +5600,12 @@ void clouds(vec3 o, vec3 d, float ta, float tb, float jitter,
       {
         float wTop = formSheet * (1.0 - below) * (1.0 - smoothstep(0.0, 0.25, dot(d, upL))), su = max(sunUp, 0.0);
         float m = sqrt(su * su + DSUN_GRAZE * DSUN_GRAZE);
-        float level = DSUN_TOP.x * (1.0 + DSUN_TOP.y) * m * m / (m + DSUN_TOP.y) / PI;
-        float k0 = MSD.y * min(DSUN_TOP.z / m, SIGMA * 1.5), ph = MS1.x * hg(mu, MS1.y);
+        float level = DSUN_GAIN * (1.0 + DSUN_SLAB.x) * m * m / (m + DSUN_SLAB.x) / PI;
+        float k0 = MSD.y * min(DSUN_SLAB.y / m, SIGMA * 1.5), ph = MS1.x * hg(mu, MS1.y);
         float ref = ph * (MS_UP + k0) / (1.0 + k0) + MSD.x / (4.0 * PI) * (MSD.z + k0) / (1.0 + k0);
         float g = level / ref, muv = max(-dot(d, upL), 0.0);
-        float fast = min(exp(-DSUN_FAST.x * (tauS - tauAt * muv / m)), 1.0 / m);
+        float lvl = (dsunAt < 0.0 ? tauAt : dsunAt) * muv / m;
+        float fast = min(exp(-DSUN_FAST.x * (tauCM + mix(tauF, lvl, smoothstep(0.015, 0.03, 0.8 * pix * tE)) - lvl)), 1.0 / m);
         float msL = ph * (MS_UP + kb) / (1.0 + kb) * crease * g;
         float dL = MSD.x / (4.0 * PI) * dark * (MSD.z + kb) / (1.0 + kb) * crease * g;
         float msV = msL * mix(exp(-MS1.z * tauS * m), fast, DSUN_FAST.y);
@@ -5597,7 +5616,7 @@ void clouds(vec3 o, vec3 d, float ta, float tb, float jitter,
         dsunSky = mix(1.0, DSUN_FAST.z / SKYV.x, wTop);
       }
 #endif
-      many = ms +mix(diffuse * mix(1.0, cells * deck.x / dSlab, slabLevel), mix(diffuse, cells * deck.x, formSheet), below);
+      many = ms + mix(diffuse * mix(1.0, cells * deck.x / dSlab, slabLevel), mix(diffuse, cells * deck.x, formSheet), below);
       // The sky's light, by how much of the sky the place sees; less where
       // less cloud surrounds the point, as the sun's light scattered many
       // times.
