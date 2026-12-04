@@ -2413,21 +2413,33 @@ const float DSUN_GRAZE = 0.05;
 // the fine noise, at a level of DSUN_B.y km: light scattered many times does
 // not see the small billows), as 1 + gamma (x - xbar), at least DSUN_B.z;
 // where a pixel is wider than the billows (15 to 30 m) the near part is
-// DSUN_B.w, its mean on the deck, and gamma half (the cells' shadows a
-// pixel apiece were dark specks over the overcast from 11 and 40 km);
+// DSUN_B.w, its mean on the deck (the cells' shadows a pixel apiece were
+// dark specks over the overcast from 40 km). x is the mean over
+// DSUN_TAPS texels of the first stage's last map within DSUN_BLUR pixels
+// of the place's (a disc, the texels new each frame along an R2 sequence,
+// so that over the frames it is the disc's mean), not the place's own:
+// the light spreads under the top, and the Monte Carlo's follows the depth
+// blurred over 0.1 to 0.2 km. (The place's own x drew the edges of the lit
+// clumps 1.3 to 1.5 times as sharp as the Monte Carlo's, as the gradient's
+// 90th percentile has it, and their shadows a field of dark specks over the
+// overcast from 11 km, 20 to 26 km off: 18 to 20 in 10 000 pixels. Within
+// 0.15 km rather than pixels, the deck straight down lost its pattern:
+// correlation 0.84 to 0.78. One texel a frame left a grain.)
 // gamma and xbar by the sun's cosine (dsunFit): fitted to a Monte Carlo of
 // the page's own deck (cloud 0.9), so that the mean over a deck is 1.
 const vec4 DSUN_B = vec4(0.2, 0.15, 0.25, 4.5);
+const float DSUN_BLUR = 5.0;
+const int DSUN_TAPS = 4;
 // (gamma, xbar, mean) at the sun's cosine m: the fits with the sun 10, 20,
 // 45 and 78 degrees up, joined by straight lines, kept beyond them. gamma
 // matches the spread of the light to the Monte Carlo's (its fit's slope over
 // the correlation, at least 0.6); mean is the deck's light over the slab's
-// level: a corrugated top seen from above sends 1.35 times a level one's
+// level: a corrugated top seen from above sends 1.5 times a level one's
 // with the sun 10 degrees up (bumps turn light that a slab sends forwards
 // up), 0.92 times with it 78 degrees up.
 vec3 dsunFit(float m) {
   const vec4 M = vec4(0.1807, 0.3457, 0.7089, 0.9810);
-  const vec4 G = vec4(4.077, 2.021, 1.098, 0.267), X = vec4(0.1333, 0.3176, 0.6207, 0.7837), A = vec4(1.351, 1.250, 1.124, 0.917);
+  const vec4 G = vec4(3.958, 2.227, 1.512, 0.635), X = vec4(0.1859, 0.3787, 0.6762, 0.8257), A = vec4(1.505, 1.362, 1.181, 0.918);
   vec3 t = clamp((vec3(m) - M.xyz) / (M.yzw - M.xyz), 0.0, 1.0);
   vec3 v = mix(vec3(G.x, X.x, A.x), vec3(G.y, X.y, A.y), t.x);
   v = mix(v, vec3(G.z, X.z, A.z), t.y);
@@ -5098,6 +5110,9 @@ void clouds(vec3 o, vec3 d, float ta, float tb, float jitter,
       // (Q_LITE: the first stage too reads the sky one way and the column
       // once; the mean over the frames still covers both.)
       bool mapped = false, behind = uStage == 1.0 || Q_LITE == 1;
+#ifdef DSUN
+      float dsunX = -1.0;
+#endif
       if (uStage > 0.5) {
         // The four maps (see uLightMap): where each saw the place at which
         // this ray enters the cloud (the eye's way since taken in, as in the
@@ -5275,6 +5290,27 @@ void clouds(vec3 o, vec3 d, float ta, float tb, float jitter,
           if (0.8 * pix * tE > 0.01 * (1.0 - even)) tauF = B.y;
           tauN = B.z;
           tauNn = B.w;
+#ifdef DSUN
+          // (The probe: the facet's share x, the mean over texels of the last map within DSUN_BLUR pixels, see DSUN_B.)
+          {
+            // (A texel of the map is two pixels.)
+            float wd = smoothstep(0.015, 0.03, 0.8 * pix * tE);
+            vec2 u0 = vec2(ign2(gl_FragCoord.xy + 37.0), hash(gl_FragCoord.xy + 43.7)) + mod(uPass, 4096.0) * float(DSUN_TAPS) * vec2(0.7548777, 0.5698403);
+            float acc = 0.0, wt = 0.0;
+            for (int k = 0; k < DSUN_TAPS; k++) {
+              vec2 u = fract(u0 + float(k) * vec2(0.7548777, 0.5698403));
+              vec2 o = 0.5 * DSUN_BLUR * sqrt(u.x) * vec2(cos(2.0 * PI * u.y), sin(2.0 * PI * u.y));
+              ivec2 ij = clamp(ivec2(floor(hp + o)), ivec2(0), top);
+              vec4 a, b;
+              lightMapAt(ij, uMapNew, a, b);
+              if (a.x >= 0.0 && abs(a.x - tIn) < tol) {
+                acc += exp(-DSUN_B.x * (mix(b.z, DSUN_B.w, wd) + a.y));
+                wt += 1.0;
+              }
+            }
+            if (wt > 0.0) dsunX = acc / wt;
+          }
+#endif
         }
       }
       if (!mapped) {
@@ -5712,7 +5748,8 @@ void clouds(vec3 o, vec3 d, float ta, float tb, float jitter,
         float g = level * vf / ref;
         vec3 fit = dsunFit(m);
         float wide = smoothstep(0.015, 0.03, 0.8 * pix * tE);
-        float facet = fit.z * max(1.0 + fit.x * (1.0 - 0.8 * wide) * (exp(-DSUN_B.x * (mix(tauN, DSUN_B.w, wide) + tauCM)) - fit.y), DSUN_B.z);
+        float xS = dsunX >= 0.0 ? dsunX : exp(-DSUN_B.x * (mix(tauN, DSUN_B.w, wide) + tauCM));
+        float facet = fit.z * max(1.0 + fit.x * (xS - fit.y), DSUN_B.z);
         facet = mix(facet, max(facet, 1.0), smoothstep(0.2, 0.9, mu));
         float msL = ph * (MS_UP + k0) / (1.0 + k0) * crease * g;
         float dL = MSD.x / (4.0 * PI) * dark * (MSD.z + k0) / (1.0 + k0) * crease * g;
