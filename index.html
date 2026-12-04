@@ -2403,18 +2403,19 @@ float airDeck = 0.0;
 // (not a reflectance: it carries the source-to-radiance transfer of the
 // march), fitted so that a deck straight down from 11 km sends back what
 // a slab of optical depth 10 to 30 does with the sun 78 to 10 degrees up.
-const float DSUN_GAIN = 1.3;
+const float DSUN_GAIN = 1.25;
 // The slab's slow fall with the sun's cosine (a), and its optical depth.
 const vec2 DSUN_SLAB = vec2(0.04, 30.0);
 const float DSUN_GRAZE = 0.05;
 const vec2 DSUN_FAST = vec2(0.3, 0.45);
 // The daylight sky's light on a sheet's top, as a share of main's (2.2
 // times a white level surface's under the sky as drawn: SKYV.x): with
-// the air lit by the deck, a top took 1.8 to 2.6 times what a deck gets
-// from the sky (diffuse over direct on the level 0.10 to 0.14 with the
-// sun 78 degrees up, 0.36 to 0.55 at 10, times a slab's 0.7). Not the
-// moon's, the night sky's: see the clouds' colours in main.
-const float DSUN_SKY = 0.55;
+// the air lit by the deck, a top took 1.1 to 1.7 times what a deck gets
+// from the sky with the sun 10 degrees up (diffuse over direct on the
+// level 0.36 to 0.55, times a slab's 0.7: R 0.25 to 0.39; it had 0.43),
+// as much with it 78 degrees up (0.10 to 0.14: R 0.07 to 0.10; it had
+// 0.08). Not the moon's, the night sky's: see the clouds' colours.
+const float DSUN_SKY = 0.85;
 // The air lit from below by the low clouds: the light that the deck sends
 // up beyond what the tables' ground (DSUN_SEA, ALBEDO in the JS) sends,
 // from the top of the deck (DSUN_DECK_KM) at the place under the sample, by
@@ -3083,9 +3084,20 @@ vec4 expInt2(vec4 x) {
 // sends up beyond the tables' ground, as the air at p takes it from the
 // lower half of the sky (U, times the scattering at p), and the cover
 // (0: nothing to add).
+#ifdef SKY_LIGHT
+// (The height of the texel of the sky's light on the clouds being drawn.)
+float dsunFrom = 0.0;
+#endif
 float deckLight(vec3 p, float h, float mus, vec3 dir, float extM, out vec4 U[3]) {
   U = vec4[3](vec4(0.0), vec4(0.0), vec4(0.0));
   float cover = h > CB ? cloudAt(p.xz) * smoothstep(CB, DSUN_DECK_KM, h) : 0.0;
+#ifdef SKY_LIGHT
+  // The sky's light on the clouds by height: at the heights of the deck's
+  // bases it is the light that comes through the deck (their level is
+  // main's, set by the slab); the air lit by the deck lights the tops.
+  // (With it there too, the bases from 0.3 km were 0.12 stop brighter.)
+  cover *= smoothstep(CB + 0.2, DSUN_DECK_KM, dsunFrom);
+#endif
   if (cover <= 0.0) return 0.0;
   vec3 up = p / length(p);
   vec3 pd = up * (RG + DSUN_DECK_KM);
@@ -5611,13 +5623,16 @@ void clouds(vec3 o, vec3 d, float ta, float tb, float jitter,
       // spread sideways under the top. The daylight sky's light on such a
       // top is DSUN_SKY of main's (kept apart in dsunSTop, applied where the
       // clouds' colours are made, so the moon's and the night sky's keep
-      // main's). Not among heaps (form), nor where
-      // the slab's light at a base rules (below), nor seen from below (as
+      // main's). Not among heaps (form), nor seen from below (as
       // slabLevel's view: the edges of bases at a low sun drew pale plates
-      // again); dSlab with the diffuse light, so a base keeps main's level.
+      // again), nor from inside the layer (fog). Not by the base's field
+      // (below) either: the flux into a face is a matter of its shape, and
+      // a weight that followed the base field's contours switched the level
+      // between the probe's and main's, 2 to 3 times apart, across them.
+      // dSlab goes with the diffuse light, so a base keeps main's level.
       float dsunW = 0.0;
       {
-        float wTop = formSheet * (1.0 - below) * (1.0 - smoothstep(0.0, 0.25, dot(d, upL))), su = max(sunUp, 0.0);
+        float wTop = (fog ? 0.0 : formSheet) * (1.0 - smoothstep(0.0, 0.25, dot(d, upL))), su = max(sunUp, 0.0);
         float m = sqrt(su * su + DSUN_GRAZE * DSUN_GRAZE);
         float level = DSUN_GAIN * (1.0 + DSUN_SLAB.x) * m * m / (m + DSUN_SLAB.x) / PI;
         float k0 = MSD.y * min(DSUN_SLAB.y / m, SIGMA * 1.5), ph = MS1.x * hg(mu, MS1.y);
@@ -8254,6 +8269,9 @@ void main() {
 vec4 skyLightTexel(ivec2 ij) {
   float h = CB + (CT - CB) * float(ij.x) / 15.0;
   vec3 pc = vec3(0.0, RG + h, 0.0);
+#ifdef DSUN
+  dsunFrom = h;
+#endif
   vec4 ms[3], S[3];
   cloudSky(h, uSun.y, ms);
   vec4 E = vec4(0.0);
