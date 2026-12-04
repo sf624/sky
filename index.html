@@ -2455,6 +2455,23 @@ float dsunLobe(float c) {
 // as much with it 78 degrees up (0.10 to 0.14: R 0.07 to 0.10; it had
 // 0.08). Not the moon's, the night sky's: see the clouds' colours.
 const float DSUN_SKY = 0.85;
+// Over a deck it goes with how high the place stands in its layer: 1 +
+// DSUN_COL.x (r / DSUN_COL.y - 1), r the place's height over the layer's
+// base as a share of its top's (cloudShape's heapUp over its tTop, as the
+// view's last read of the field found them: no read more), DSUN_COL.y the
+// mean of r over a deck's top. In a Monte Carlo of the page's own deck lit
+// by the sky alone, the light follows the depth of the column at the place
+// (correlation 0.84 to 0.90 with the sun 10 to 78 degrees up), and r as
+// much (0.85 to 0.89): the crowns over thick columns send back more of it,
+// the thin places between them less; how much of the sky the place sees
+// matters less (0.70 to 0.74). (The map of the column straight up is too
+// smooth for it: correlation 0.2 to 0.3.) With
+// the sky's light on the top as main's alone, the troughs took 1.27 times
+// what the rest did, against the Monte Carlo's. Its mean on the deck is
+// 0.89 to 0.99 of the Monte Carlo's lit by the sky as drawn over the deck
+// (the air lit by it: 1.2 to 1.7 times the sky over the sea, which gave
+// 1.16 to 1.40).
+const vec2 DSUN_COL = vec2(0.8, 0.49);
 // The air lit from below by the low clouds: the light that the deck sends
 // up beyond what the tables' ground (DSUN_SEA, ALBEDO in the JS) sends,
 // from the top of the deck (DSUN_DECK_KM) at the place under the sample, by
@@ -2926,6 +2943,10 @@ vec3 shake = vec3(0.0);
 // place is (km), and as a share of the layer's depth (0 to 1); and how
 // far the fine noise is read from its own place there (cloudField).
 float overBase = 0.0, heapUp = 0.0, formAt = 0.0, veil = 0.0, knob = 0.5;
+#ifdef DSUN
+// (The probe: the share of the layer's depth under a sheet's top there, as cloudShape last found it.)
+float dsunTopT = 1.0;
+#endif
 // And, in clear air under a sheet's top as it stands without its domes but over the top sunk between them, how far
 // over the sunk top the place is, km (-1 elsewhere: see the march).
 float sheetGap = -1.0;
@@ -3501,6 +3522,9 @@ float cloudShape(vec3 p, float lod, bool fine, out float y, out vec4 q, out floa
   // (And lower by the least its domes sink it, below, where no heap stands: from afar that is their mean. Over the
   // old bound, the march stepped through clear air with the whole shape worked out at each step.)
   if (heapMix <= 0.0) tTop -= CF_DOMES.x * CF_DOME_MEAN.y * smoothstep(-1.75, -0.25, lod) * (1.0 - a.form) * (1.0 - uLow.w);
+#ifdef DSUN
+  dsunTopT = tTop;
+#endif
   if (t >= tTop && towerKm < -CF_OUT) return max(-(t - tTop) * a.depth - 0.02, towerKm + 0.5 * CF_OUT);
   if (overBase <= -0.1) return base;
 #endif
@@ -5001,6 +5025,10 @@ void clouds(vec3 o, vec3 d, float ta, float tb, float jitter,
     {
       TcLit = Tc;
       vec3 ps = d * tE;
+#ifdef DSUN
+      // (The probe: where the place stands in its layer, as the view's last read of the field found it.)
+      float dsunUp = heapUp, dsunTT = dsunTopT;
+#endif
       vec3 upL = normalize(ps + eye());
       float sunUp = dot(upL, uLight);
       // The steps towards the light shrink with the distance below 8 km (to
@@ -5662,8 +5690,9 @@ void clouds(vec3 o, vec3 d, float ta, float tb, float jitter,
       // sun took 0.8 of the light they should and shadows 1.2 of it.) Towards
       // the sun a place keeps at least the level: the light seen along the
       // sun through a dome's far side is its forward-transmitted light.
-      // The daylight sky's light on such a top is DSUN_SKY of main's
-      // (kept apart in dsunSTop, applied where the clouds' colours are made,
+      // The daylight sky's light on such a top is DSUN_SKY of main's, times
+      // its height's share (dsunCol, DSUN_COL) (what it takes off main's
+      // kept apart in dsunSTop, applied where the clouds' colours are made,
       // so the moon's and the night sky's keep main's). Not among heaps
       // (form), nor seen from below (as slabLevel's view: the edges of bases
       // at a low sun drew pale plates again), nor from inside the layer
@@ -5671,7 +5700,7 @@ void clouds(vec3 o, vec3 d, float ta, float tb, float jitter,
       // followed its contours switched the level between the probe's and
       // main's, 2 to 3 times apart, across them. dSlab goes with the diffuse
       // light, so a base keeps main's level.
-      float dsunW = 0.0;
+      float dsunW = 0.0, dsunCol = 1.0;
       {
         float wTop = (fog ? 0.0 : formSheet) * (1.0 - smoothstep(0.0, 0.25, dot(d, upL))), su = max(sunUp, 0.0);
         float m = sqrt(su * su + DSUN_GRAZE * DSUN_GRAZE);
@@ -5693,6 +5722,7 @@ void clouds(vec3 o, vec3 d, float ta, float tb, float jitter,
         ms = mix(ms, msV, wTop);
         diffuse = mix(diffuse, dV, wTop);
         dsunW = wTop;
+        dsunCol = max(1.0 + DSUN_COL.x * (dsunUp / max(dsunTT, 0.3) / DSUN_COL.y - 1.0), 0.2);
       }
 #endif
       many = ms + mix(diffuse * mix(1.0, cells * deck.x / dSlab, slabLevel), mix(diffuse, cells * deck.x, formSheet), below);
@@ -5722,7 +5752,7 @@ void clouds(vec3 o, vec3 d, float ta, float tb, float jitter,
       float low = 1.0 - smoothstep(0.05, 0.35, uLight.y);
       lean = (1.0 - below) * low * SKYV.x * skyDark * 2.356 * skyLean;
 #ifdef DSUN
-      dsunAmbTop = dsunW * amb;
+      dsunAmbTop = dsunW * amb * (1.0 - DSUN_SKY * dsunCol);
 #endif
       // The samples that waited for this point take its light.
       sOne += pend * one;
@@ -8746,11 +8776,12 @@ void main() {
       msLean(rc - RG, dot(pc, uSun) / rc, lhS, lvS);
       float sh = clamp((rc - RG - CB) / (CT - CB), 0.0, 1.0) * 15.0 / 16.0 + 0.5 / 16.0;
 #ifdef DSUN
-      // (The daylight sky's light on sheets' tops, DSUN_SKY of main's while
+      // (The daylight sky's light on sheets' tops, DSUN_SKY of main's times
+      // the height's share (dsunCol) while
       // the sun lights them, going over to main's as it sets: with the sun
       // under their level the sky's light is all they have, and a deck at
       // dusk kept main's level.)
-      float sDay = sAmb - (1.0 - DSUN_SKY) * smoothstep(0.0, 0.1, dot(pc, uSun) / rc) * lt.y;
+      float sDay = sAmb - smoothstep(0.0, 0.1, dot(pc, uSun) / rc) * lt.y;
 #endif
       for (int k = 0; k < 3; k++) {
         vec4 unit = uSkyEnc * textureLod(uSkyLight, vec2(sh, (float(k) + 0.5) / 3.0), 0.0);
