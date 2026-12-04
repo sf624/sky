@@ -742,7 +742,11 @@ the moon, `addLight`:
 - with the probe `?dsun=1` (issue #211; off, nothing), the air lit by the
   low clouds from below (`deckLight`): what the deck at the place under the
   sample sends up beyond the tables' ground of 0.07, by the cover there
-  (`cloudAt`) and one deck albedo (`deckAlbedo`: a slab of optical depth
+  (`cloudAt`; times a share that goes from none at an amount of 0.2 to
+  whole at 0.4: under it the layer is scattered small heaps, no slab, and
+  a clear region far from the start, at some 0.11 with the slider at 0.9,
+  had its sea lit 4 % more from orbit than with the slider at 0.4) and one
+  deck albedo (`deckAlbedo`: a slab of optical depth
   `DSUN_SLAB.y`, Kokhanovsky's thick-slab formula, 0.71 to 0.9 as the sun
   sinks, 0.78 for even light; also the low clouds' share in `groundAt`
   within the probe), from its top at `DSUN_DECK_KM` = 1.5 km: the sun's
