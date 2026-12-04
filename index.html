@@ -3162,7 +3162,12 @@ float dsunFrom = 0.0;
 #endif
 float deckLight(vec3 p, float h, float mus, vec3 dir, float extM, out vec4 U[3]) {
   U = vec4[3](vec4(0.0), vec4(0.0), vec4(0.0));
-  float cover = h > CB ? cloudAt(p.xz) * smoothstep(CB, DSUN_DECK_KM, h) : 0.0;
+  // (None under an amount of 0.2, whole from 0.4: under it the layer is scattered small heaps, no slab, and they
+  // cover far less of the sea than their amount. From orbit a region that the weather at large leaves at some 0.11
+  // with the slider at 0.9 shows a few heaps; taken as that share of a deck, its clear sea was 4 % brighter than
+  // the same sea with the slider at 0.4, the look entry orbit-clear-sea-cloud-0.9-400km.)
+  float cover = h > CB ? cloudAt(p.xz) : 0.0;
+  cover *= smoothstep(0.2, 0.4, cover) * smoothstep(CB, DSUN_DECK_KM, h);
 #ifdef SKY_LIGHT
   // The sky's light on the clouds by height: at the heights of the deck's
   // bases it is the light that comes through the deck (their level is
