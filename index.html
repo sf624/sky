@@ -2412,9 +2412,12 @@ const float DSUN_GRAZE = 0.05;
 // the place over its first steps and on (the near 0.13 km read once without
 // the fine noise, at a level of DSUN_B.y km: light scattered many times does
 // not see the small billows), as 1 + gamma (x - xbar), at least DSUN_B.z;
+// where a pixel is wider than the billows (15 to 30 m) the near part is
+// DSUN_B.w, its mean on the deck, and gamma half (the cells' shadows a
+// pixel apiece were dark specks over the overcast from 11 and 40 km);
 // gamma and xbar by the sun's cosine (dsunFit): fitted to a Monte Carlo of
 // the page's own deck (cloud 0.9), so that the mean over a deck is 1.
-const vec3 DSUN_B = vec3(0.2, 0.15, 0.25);
+const vec4 DSUN_B = vec4(0.2, 0.15, 0.25, 4.5);
 // (gamma, xbar, mean) at the sun's cosine m: the fits with the sun 10, 20,
 // 45 and 78 degrees up, joined by straight lines, kept beyond them. gamma
 // matches the spread of the light to the Monte Carlo's (its fit's slope over
@@ -5679,7 +5682,8 @@ void clouds(vec3 o, vec3 d, float ta, float tb, float jitter,
         float vf = (DSUN_VIEW.x + dsunLobe(mu) / (max(muv, DSUN_VIEW.z) + m)) / (DSUN_VIEW.x + dsunLobe(-m) / (1.0 + m));
         float g = level * vf / ref;
         vec3 fit = dsunFit(m);
-        float facet = fit.z * max(1.0 + fit.x * (exp(-DSUN_B.x * (tauN + tauCM)) - fit.y), DSUN_B.z);
+        float wide = smoothstep(0.015, 0.03, 0.8 * pix * tE);
+        float facet = fit.z * max(1.0 + fit.x * (1.0 - 0.8 * wide) * (exp(-DSUN_B.x * (mix(tauN, DSUN_B.w, wide) + tauCM)) - fit.y), DSUN_B.z);
         facet = mix(facet, max(facet, 1.0), smoothstep(0.2, 0.9, mu));
         float msL = ph * (MS_UP + k0) / (1.0 + k0) * crease * g;
         float dL = MSD.x / (4.0 * PI) * dark * (MSD.z + k0) / (1.0 + k0) * crease * g;
