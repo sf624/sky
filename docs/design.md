@@ -3304,7 +3304,17 @@ fetches nothing more.
   30 000 km/h, and the sun and the stars moved in steps of up to 0.02
   degrees. (The clock and the panel's latitude and longitude stay the
   start's. The HUD's compass shows the bearing at the place under the eye,
-  `landBearing`: flown far, the page's north is no longer north there.)
+  `landBearing`: flown far, the page's north is no longer north there. A
+  read-only line of the panel, under the longitude (`#landOut`, only with
+  `?land=1`, `landSayPlace`), says that place (`landPlace`) and the local
+  solar time there: the sun's hour angle at that longitude, from the sun
+  the picture draws (`state.sun`, turned to the Earth's axes by
+  `landAxes`). The sun's place on the Earth is fixed at the moment of the
+  start (the turn only carries it to the eye's axes), so flown east by 15
+  degrees the time is an hour later, the equation of time being the sun's
+  own. It is written when its text changes, at most four times a second
+  and when a slider moves; on the UTC clock it is the solar time of the
+  place, not the clock's UTC.)
   `uLandFrame` holds the page's axes there (x west, y up, z
   south) on the Earth's: a point of the sphere `RG` is turned into its
   latitude and longitude exactly, from orbit too. The weather knows
