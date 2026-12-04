@@ -5494,12 +5494,13 @@ void clouds(vec3 o, vec3 d, float ta, float tb, float jitter,
       // the depths across the slab (towards the light times m), light that
       // spread sideways under the top. The sky's light on such a top is
       // DSUN_FAST.z of a white level surface's, a thick slab's albedo for
-      // diffuse light (main: SKYV.x, 2.2). Not among heaps (form) nor where
-      // the slab's light at a base rules (below); dSlab with the diffuse
-      // light, so a base keeps main's level.
+      // diffuse light (main: SKYV.x, 2.2). Not among heaps (form), nor where
+      // the slab's light at a base rules (below), nor seen from below (as
+      // slabLevel's view: the edges of bases at a low sun drew pale plates
+      // again); dSlab with the diffuse light, so a base keeps main's level.
       float dsunSky = 1.0;
       {
-        float wTop = formSheet * (1.0 - below), su = max(sunUp, 0.0);
+        float wTop = formSheet * (1.0 - below) * (1.0 - smoothstep(0.0, 0.25, dot(d, upL))), su = max(sunUp, 0.0);
         float m = sqrt(su * su + DSUN_GRAZE * DSUN_GRAZE);
         float level = DSUN_TOP.x * (1.0 + DSUN_TOP.y) * m * m / (m + DSUN_TOP.y) / PI;
         float k0 = MSD.y * min(DSUN_TOP.z / m, SIGMA * 1.5), ph = MS1.x * hg(mu, MS1.y);

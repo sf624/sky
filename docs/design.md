@@ -2391,29 +2391,45 @@ each cloud, not on its surface; no normal of the field enters it.
   `tauBn` the first three steps of `tauB` (out to 175 m): much more cloud
   behind the place than towards the light.
 - *A probe, `?dsun=1`* (issue #211; off, the programs draw as main): on a
-  sheet seen from above (weight `formSheet (1 - below)`: not among heaps,
-  not where a base's slab light rules), the sun's light scattered many
+  sheet seen from above (weight `formSheet (1 - below)` times one less
+  `slabLevel`'s view factor: not among heaps, not where a base's slab
+  light rules, not seen from below), the sun's light scattered many
   times follows the flux that goes into the slab near the place. Its level
   is `m R(m) / pi` per unit of sunlight, `R(m) = DSUN_TOP.x (1 + a) m / (m +
-  a)` (`a` = `DSUN_TOP.y` = 0.07: a plane-parallel slab's reflectance
-  straight down is flat down to 45 degrees and 0.72 to 0.9 of that at 10),
-  with `m` the sun's cosine on the place's face: the level tilted towards
-  the sun's side as far as the sky the place sees leans that way
-  (`skyLean / sky`, 0.42 for a wall), by `DSUN_TOP.w` = 0.75 (light that
-  went in spreads sideways), and at least `DSUN_GRAZE` = 0.05 (as
+  a)` (`DSUN_TOP.x` = 1.5, `a` = `DSUN_TOP.y` = 0.04: a plane-parallel
+  slab's reflectance straight down falls slowly as the sun sinks), with
+  `m` the sun's cosine on the level, at least `DSUN_GRAZE` = 0.05 (as
   `sqrt(m^2 + G^2)`: bumps catch a grazing sun, and over the earth's curve
-  a top is lit with the sun under its level). The relief stays the
-  march's: `ms` and `diffuse` with the depths towards the light taken across
-  the slab (`tauS m`, `tauCM m`), over the same two terms for a fully lit
-  point behind which lies a slab of `DSUN_TOP.z` = 30 seen along the sun
-  (`min(30 / m, 1.5 SIGMA)`, as `tauB` is summed out to 1.5 km), with the
-  same phase. So `tauB` summed along a low sun and the lobe's phase no
-  longer brighten a level top as the sun sinks, while the shadows of domes,
-  the mass under a dome, creases and rims keep their relief. `dSlab` goes
-  with `diffuse`, so a base keeps main's level. Without it a deck seen
-  straight down from 11 km reflected (the median, over the light on a level
-  top) 0.27, 0.35, 0.81 and 1.69 with the sun 78, 45, 20 and 10 degrees up;
-  with it 0.52, 0.48, 0.54 and 0.81 (0.45 to 0.80, 0.50 to 0.85, 0.50 to
+  a top is lit with the sun under its level). The relief over that level
+  is the march's (`tauB`, creases, rims), over the same terms for a fully
+  lit point behind which lies a slab of `DSUN_TOP.z` = 30 seen along the
+  sun, with the same phase: `tauB` summed along a low sun and the lobe's
+  phase no longer brighten a level top as the sun sinks. A share
+  `DSUN_FAST.y` = 0.45 of that light follows the sun's depth at the light's
+  point against a level top's at the same depth along the view:
+  `min(exp(-k (tauS - tauAt muv / m)), 1 / m)`, `k` = `DSUN_FAST.x` = 0.3
+  (soft, as light scattered many times is), `muv` the view's cosine to the
+  level. That is 1 on a level top from any view, up to `1 / m` on a side
+  turned to a low sun (the flux through it, by its cosine), and little in
+  another cell's shadow: with the sun low the sides of the cells that face
+  it are lit and the troughs behind them shaded; at noon the hollows
+  between domes, lit as the domes, stay so. The rest follows the depths
+  across the slab (`tauS m`, `tauCM m`), light that spread sideways under
+  the top. The sky's light on such a top is `DSUN_FAST.z` = 1 of a white
+  level surface's under the sky as drawn (main: `SKYV.x` = 2.2), about a
+  thick slab's albedo for diffuse light; the light the deck sends up and
+  the air sends back, which the sky's tables (a dark ground) lack, is
+  carried by the sun's part. `dSlab` goes with `diffuse`, so a base keeps
+  main's level. The air before a cloud seen from above is lit by the
+  cloud under it too: `DSUN_AIR` = 0.5 times the cloud amount times what
+  the air has taken from the cloud's light (light from the lower half of
+  the sky, scattered as much as the air dims it), for rays going down
+  (fs, where the clouds' light is added to the air's). Without it, the
+  far deck's light, reddened through some 100 km of air, outweighed the
+  blue air before it: a peach band at the horizon at noon. Without the
+  probe a deck seen straight down from 11 km reflected (the median, over
+  the light on a level top) 0.27, 0.35, 0.81 and 1.69 with the sun 78, 45,
+  20 and 10 degrees up; with it 0.65, 0.58, 0.56 and 0.66 (0.45 to 0.80, 0.50 to 0.85, 0.50 to
   0.80 and 0.55 to 0.90 for real decks of optical depth 10 to 30).
   On a sphere, a place with much cloud behind it and some depth
   towards the light lies near the edge of the lit face, where light goes
