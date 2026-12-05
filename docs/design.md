@@ -1763,15 +1763,27 @@ the joins between its kinds drew flat-topped blocks, walls and rims.)
   mesas: flat tops with cliffs. A second read drawn out along the wind,
   for rows, drew streaks towards the horizon from cruise height.)
   With `?rows=1` (a probe, #216; `ROWS` in `fs`) the top T of a sheet
-  (`(1 + rise) S - dip`, in depths over its base) is moved to `Tm +
-  rowsflat (T - Tm) + c`: `Tm` is the top that the noise's mean gives
-  (`uNoise`'s last level holds the mean of each channel), and `c` a
-  corrugation with a direction (`uRowsMap`, see the table of textures),
-  `rowsamp` m from crest to trough on the sheet's share. It is a shift of
-  the profile, added to the dip; less of it where `S` is small, so that
-  gaps keep their edges. The gate of the domes' read takes the field as far
-  up as the shift may raise the top, and the bound (`tTop`) and the map of
-  the tops are higher by the corrugation's largest crest (3.5 sd).
+  (`(1 + rise) S - dip`, in depths over its base) is moved towards a top
+  of rows, by a weight: `rowsmix`, or where that is under 0, `far.g` (from
+  0.5 to 0.65; the same slow field that draws the small cells out), so that
+  some regions keep their heaped deck. The weight is less where `S` is
+  small (gaps keep their edges) and where the sheet gives way to heaps
+  (`domed`). The top of rows is `Tm + rowsflat (TL - TmL) + L`: `Tm` the
+  top that the noise's mean gives (`uNoise`'s last level holds the mean
+  of each channel); `TL` the top that the large domes alone give (2 km and
+  1 km; `TmL` its mean, by `ROWS_DOME_L`, the mean fall of those domes, as
+  `CF_DOME_MEAN`); `L` the lumps, the small domes (500 m and 250 m, the
+  read's B and A) as a height of `rowslh` m, times the map's G: 1 on a
+  row's crest, 0 in its trough. So a row is a string of lumps, broken
+  where no small dome stands. Less their mean (`ROWS_SMALL_MEAN` of the
+  domes, from a Monte Carlo of the balls, times the mean of G, the map's
+  last level), so that the deck keeps its mean top. With `rowslump` under
+  1 it mixes with the first probe's top, `Tm + rowsflat (T - Tm) + c`, a
+  smooth corrugation `c` (the map's R, `rowsamp` m crest to trough). Both
+  are shifts of the profile, as the dip, and both fade to their means from
+  afar, with the domes. The gate of the domes' read takes the field as far
+  up as the probe may raise the top, and the bound (`tTop`) and the map of
+  the tops are higher by the most it raises.
   The dip only lowers the field, so it is worked out only where the
   sheet may hold cloud without it (elsewhere the place is outside either
   way): where its field is over 0, or under it by no more than the knobs
@@ -6887,7 +6899,7 @@ later if the page starts without cirrus: when cirrus is first shown):
 | `uIceWay` | 11 | a quarter of the ice's size, RGBA8, mipmapped, repeating | `ice` shader, from the ice and its age | R, G: the way the ice runs; B, A: the mean age of the ice, with its weight |
 | `uCiMap` | 13 | 256^2 over 256 km, RGBA8, mipmapped, repeating | `ice` shader | The cirrus's map: how much for each deck, and of what kinds |
 | `uRolls` | 25 | the level's `rolls`: 1024^2 over 128 km (`low`, `mid` 512^2 over 64 km; 256^2 without a GPU), RG16F, mipmapped, repeating; one texel of RG8 where the GPU draws into no half floats | `rolls` shader, 483 draws in batches, only on a page with middle clouds (at start, or when they are first shown) | The middle clouds' rolls (see [Middle clouds](#middle-clouds)). R: the pattern, -1 in a trough to 1 on a crest; G: its envelope |
-| `uRowsMap` | 24 (but while the tops are drawn) | 1024^2 over 64 km (62.5 m texels, as `uNoise`'s), R16F, mipmapped (levels made in the script), repeating (2.7 MB) | JS, `rowsField`, at start, only with `?rows=1` | The probe of rows on a deck's top: noise of unit sd in a band of spacings round `rowskm` (sd 0.3 in ln k) and of directions (sd 12 degrees), the direction turning by 25 degrees over some 7 km; narrow troughs, broad crests (`1 - (1 - v)^3`) |
+| `uRowsMap` | 24 (but while the tops are drawn) | 1024^2 over 64 km (62.5 m texels, as `uNoise`'s), RG16F, mipmapped (levels made in the script), repeating (5.6 MB) | JS, `rowsField`, at start, only with `?rows=1` | The probe of rows on a deck's top: noise of unit sd in a band of spacings round `rowskm` (sd 0.3 in ln k) and of directions (sd 12 degrees), the direction turning by 25 degrees over some 7 km; narrow troughs, broad crests (`1 - (1 - v)^3`). G: the lumps' share, a smoothstep of R from 0 (none) to 1 sd (all) |
 | `uLand` | 31 | 1112 x 1112 x 40, SRGB8_ALPHA8, mipmapped, trilinear and anisotropic where available, clamped (264 MB with its mipmaps) | JS, from the tiles (`land/`, and the data site for level 2) after the first picture, a tile at a time, only with `?land=1` | The ground's colour and the share of land, three levels of tiles (see [Land](#land-a-probe)) |
 
 Made with the clouds' amount (at the first frame, and again when `cloud`

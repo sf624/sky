@@ -77,10 +77,13 @@ These are read directly.
 | `year` | this year | The year of the date, a whole number from 1900 to 2100 (anything else is this year). On the UTC clock it makes the moment, and the debug overlay's address gives it there (and on the solar clock when the address gave one) |
 | `land` | none | `1`: a probe of land (see [design.md](design.md#land-a-probe)): the coasts and the ground's colour from tiles (levels 0 and 1 beside the page, `land/`; level 2 from the data site, see [Publishing](#publishing)), fetched after the first picture, the nearest to the eye first, each drawn as it comes. The start is at `lat` and `lon` (`lon` places the land on either clock). The panel gets a read-only line under the longitude with the place under the eye and its local solar time (the sliders stay the start's). Without it the page compiles, draws and loads what it did before |
 | `now` | none | `1` does what the now button does: today's date, the present time and the moon's age for the date, playing in real time (on the UTC clock, the date and the time in UTC). It wins over `time`, `date` and `moon`; a `rate` given with it wins over real time |
-| `rows` | none | `1`: a probe of rows on a low deck's top ([#216](https://github.com/sf624/sky/issues/216); see [design.md](design.md#low-clouds)): a sheet's relief is cut about its mean, and a corrugation with a direction is added to its top, from a map made in the script at start. Without it the page compiles, draws and loads what it did before |
-| `rowsflat` | 0.3 | With `rows=1`: the share of a sheet's relief kept about its mean, 0 to 1 (1: the relief as without the probe) |
-| `rowsamp` | 80 | With `rows=1`: the corrugation's height, m from crest to trough (of a sine of the same sd), 0 to 300 |
-| `rowskm` | 0.65 | With `rows=1`: the spacing the corrugation's band of spacings is centred on, km, 0.2 to 2 |
+| `rows` | none | `1`: a probe of rows on a low deck's top ([#216](https://github.com/sf624/sky/issues/216); see [design.md](design.md#low-clouds)): rows of small lumps on a sheet, from a map with a direction made in the script at start, in some regions and not in others. Without it the page compiles, draws and loads what it did before |
+| `rowsflat` | 0.5 | With `rows=1`: the share of a sheet's relief (its large domes and swells) kept about its mean, 0 to 1 (1: as without the probe) |
+| `rowslh` | 130 | With `rows=1`: the height of the lumps (the small domes, 500 m and 250 m) on a row's crest, m, 0 to 300; in a trough there are none |
+| `rowslump` | 1 | With `rows=1`: lumps in rows (1), or a smooth corrugation of the top (0, `rowsamp`), or a mix of the two |
+| `rowsamp` | 80 | With `rows=1`: the smooth corrugation's height, m from crest to trough (of a sine of the same sd), 0 to 300 |
+| `rowskm` | 0.48 | With `rows=1`: the spacing of the rows (the centre of the map's band of spacings), km, 0.2 to 2 |
+| `rowsmix` | -1 | With `rows=1`: how much of the probe, 0 (the deck as without it) to 1 (rows everywhere); under 0, taken from place to place from a slow field of the weather (tens of km): heaped decks in some regions, rows in others |
 
 With `date` and no `moon`, the moon's age follows the given date.
 
