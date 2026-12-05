@@ -2602,36 +2602,58 @@ each cloud, not on its surface; no normal of the field enters it.
   darker looking down, the same grey all round deep in a thick deck.
 - *The probe `?dmap=1`* (#211; `DMAP` in `fs`) gives a sheet seen from
   above the sun's light of a Monte Carlo of the page's own deck (suns 10,
-  20, 45 and 78 degrees up, main's top and `?rows=1`'s), from a map round
-  the eye (`uDmap`, unit 9): 512 by 512 texels of 62.5 m, fixed to the
-  world (its corner a whole number of texels of the way flown), drawn by
-  `fs` itself (`DMAP_PASS`) when the clouds change, the eye has flown 8
-  texels or the light has turned by 0.1 degree. Each texel is the mean of 2
-  by 2 places in it, through the field as the march reads it straight down
-  from 11 km, fine noise and all (without it the deck is another cloud:
-  its column 9 % deeper, its top 26 m higher, and the light fails): the
-  deck's top (where the depth from above reaches 1, marched down in steps
-  of 12.5 m from the map of the tops), the optical depth along the light
-  from there and from 100 m under it (steps of 50 m, each place a quarter
-  of a step on from the last; steps of 200 m lost the high sun), and the
-  column's deep term, the sum of `0.04 sig dz e^-0.04 (tauV + tauS)` down
-  it, `tauS` from the line through the two depths; a second layer holds
-  that term blurred over 150 m. At the light's point the march takes
-  `tauS` from the line at the point's height, and the light per unit of
-  the sun's on a level surface is `a e^-0.5 tauS + b D + c Dblur + k`,
+  20, 45 and 78 degrees up, main's top and `?rows=1`'s), from maps round
+  the eye (`uDmap`, unit 9): four levels of 512 by 512 texels, of 62.5 m,
+  250 m, 1 km and 4 km (32 to 2048 km across), each fixed to the world
+  (its corner a whole number of its texels of the way flown) and drawn by
+  `fs` itself (`DMAP_PASS`), one level a frame and the finest first, when
+  the clouds change, the eye has flown 8 of its texels or the light has
+  turned by 0.1 degree. Each texel is the mean of 2 by 2 places in it
+  (those that have a deck top), through the field as the march reads it
+  straight down from 11 km, at every level (fine noise and all: without
+  it the deck is another cloud, its column 9 % deeper, its top 26 m higher,
+  and the light fails; a level of detail given to the pass as a uniform
+  made Direct3D's compile of it take over five minutes): the deck's top (where the depth from above reaches 1, marched
+  down in steps of 12.5 m from the map of the tops), the optical depth
+  along the light from there and from 100 m under it (steps of 50 m, each
+  place a quarter of a step on from the last; steps of 200 m lost the high
+  sun), and the column's deep term, the sum of `0.04 sig dz e^-0.04 (tauV
+  + tauS)` down it, `tauS` from the line through the two depths; a second
+  layer holds that term blurred over 150 m. At the light's point the march
+  takes `tauS` from the line at the point's height, and the light per unit
+  of the sun's on a level surface is `a e^-0.5 tauS + b D + c Dblur + k`,
   each weight a line in the sine of the sun's height (the deep term's in
   its inverse, the sine at least that of 10 degrees), fitted once to the
   Monte Carlo (`DMAP_SHARP` and on) on the page's own renders of each term
   alone straight down from 11 km, against its whole light less the page's
   sky part, with each picture's mean weighted in; and a level, a line in
   the sine (`DMAP_GAIN`): the terms drawn one by one summed to 0.89 to 1.00
-  of the light drawn whole (cause not found). It takes the place of both the light
-  scattered once and many times there (`one`, `many`), by the weight that
-  `formSheet` and a view from above give, faded out over the map's last
-  km; heaps, bases and the far deck keep main's. The sky's part is main's.
-  (A per-pixel read of the depth along the light, moved at random each
-  frame, was a sand of specks; a map without the deep term's unblurred
-  channel or without the blur lost a tenth of the pattern.)
+  of the light drawn whole (cause not found). Seen aslant, the sharp term
+  moves from that law towards a phase function (Henyey-Greenstein, g 0.97,
+  at most 20 times) by 1.015 (1 - cv), cv the cosine of the view's angle
+  from the zenith, and the rest is scaled by `(1 + (-0.083 + 0.835 (0.5 -
+  m)) (1 - cv)) e^0.407 (cs + m)` (`dmapView`; cs the cosine of the angle
+  the light turns through, m the sun's sine): both 1 straight down. They
+  were fitted to the Monte Carlo's tallies of the deck seen 25 and 60
+  degrees under the horizon, towards the sun, across and away, at the four
+  suns, on the page's renders of each term alone; at 10 and 20 degrees
+  the page's light then holds its level within 13 % and its pattern within
+  0.03 of a free fit, but for the view towards the sun at 25 degrees
+  (0.04 to 0.07 under); at 45 and 78 degrees, seen aslant, the Monte
+  Carlo's pattern is not the map's (correlation 0.6 at 60 degrees, none at
+  25), though its level is (0.9 to 1.17). A level fades into the next over
+  its outer 32 texels; beyond the last, 1024 km off, the sheet keeps
+  main's light times `dmapFar`, a line in the sine that matches main's
+  level to the maps' (main's sun light on the deck is 3 times the Monte
+  Carlo's at 10 degrees, 0.4 times at 78). (At 250 m the terms from a
+  coarser map lose up to 0.03 of the pattern seen at that scale, at 500 m
+  up to 0.07: offline, with the check's emulation.) It takes the place of
+  both the light scattered once and many times there (`one`, `many`), by
+  the weight that `formSheet` and a view from above give; heaps and bases
+  keep main's light. The sky's part is main's. (A per-pixel read of the
+  depth along the light, moved at random each frame, was a sand of specks;
+  a map without the deep term's unblurred channel or without the blur lost
+  a tenth of the pattern.)
 
 `clouds` returns what gets through (`Tc`), the light per unit of sunlight
 scattered once (`sOne`) and many times (`sMany`), per unit of skylight
@@ -6932,7 +6954,7 @@ later if the page starts without cirrus: when cirrus is first shown):
 | `uCiMap` | 13 | 256^2 over 256 km, RGBA8, mipmapped, repeating | `ice` shader | The cirrus's map: how much for each deck, and of what kinds |
 | `uRolls` | 25 | the level's `rolls`: 1024^2 over 128 km (`low`, `mid` 512^2 over 64 km; 256^2 without a GPU), RG16F, mipmapped, repeating; one texel of RG8 where the GPU draws into no half floats | `rolls` shader, 483 draws in batches, only on a page with middle clouds (at start, or when they are first shown) | The middle clouds' rolls (see [Middle clouds](#middle-clouds)). R: the pattern, -1 in a trough to 1 on a crest; G: its envelope |
 | `uRowsMap` | 24 (but while the tops are drawn) | 1024^2 over 64 km (62.5 m texels, as `uNoise`'s), RG16F, mipmapped (levels made in the script), repeating (5.6 MB) | JS, `rowsField`, at start, only with `?rows=1` | The probe of rows on a deck's top: noise of unit sd in a band of spacings round `rowskm` (sd 0.3 in ln k) and of directions (sd 12 degrees), the direction turning by 25 degrees over some 7 km; narrow troughs, broad crests (`1 - (1 - v)^3`). G: the lumps' share, a smoothstep of R from 0 (none) to 1 sd (all) |
-| `uDmap` | 9 (its depths first drawn into a texture of their own on unit 8) | 512^2 over 32 km round the eye, 2 layers, RGBA16F, clamped (4 MB) | `fs` (`DMAP_PASS`), only with `?dmap=1`, when the clouds change, the eye has flown 0.5 km or the light has turned 0.1 degree | Layer 0: the deck's top, the depths along the light from it and 100 m under it, the column's deep term; layer 1: that term blurred over 150 m |
+| `uDmap` | 9 (a level's depths first drawn into a texture of their own on unit 8) | 4 levels of 512^2 round the eye, texels of 62.5 m, 250 m, 1 km and 4 km (32 to 2048 km), 2 layers each, RGBA16F, clamped (16 MB) | `fs` (`DMAP_PASS`), only with `?dmap=1`, one level a frame, the finest first: when the clouds change, the eye has flown 8 of its texels or the light has turned 0.1 degree | Layer 2k: level k's deck top, the depths along the light from it and 100 m under it, the column's deep term; layer 2k + 1: that term blurred over 150 m |
 | `uLand` | 31 | 1112 x 1112 x 40, SRGB8_ALPHA8, mipmapped, trilinear and anisotropic where available, clamped (264 MB with its mipmaps) | JS, from the tiles (`land/`, and the data site for level 2) after the first picture, a tile at a time, only with `?land=1` | The ground's colour and the share of land, three levels of tiles (see [Land](#land-a-probe)) |
 
 Made with the clouds' amount (at the first frame, and again when `cloud`
