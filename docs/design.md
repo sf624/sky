@@ -2312,7 +2312,9 @@ each cloud, not on its surface; no normal of the field enters it.
   growing by 1.6), with the fine noise: the crisp shadows of the small
   billows (where a pixel is wider than 10 m, beyond some 12 km at 1440p,
   from the first stage: its billows are many pixels wide there; worked out
-  in the second stage everywhere, it cost 0.5 ms in cruise); `tauCM`, past them out to 27.8 first steps (four more steps, moved
+  in the second stage everywhere, it cost 0.5 ms in cruise); `tauCM`, past them until the steps have passed 27.8 first steps
+  (`reach`; five more steps: growing by 1.6, the last ends at 43 first
+  steps, 2.15 km for steps of 50 m; moved
   sideways by up to `PENUMBRA` = 60 m each frame, a third of a turn apart:
   light strays in a cloud, and the shadows soften; the stray grows with
   the depth the light has come through, by 1 + `tau` / `STRAY_TAU` (8), at
@@ -2328,7 +2330,10 @@ each cloud, not on its surface; no normal of the field enters it.
   too the depth came out at 7, but the shaded sides of towers turned
   mottled), and beyond that the
   map of the clouds' shadow (`cloudShadow`, read where the steps ended:
-  it holds the depth along the line of light from that height up), so that
+  it holds the depth along the line of light from that height up; until
+  #215 it and the way to it below started at the reach, 27.8 first steps
+  on, so the stretch to 43 was counted twice, and the shaded sides of
+  towers and heaps under a low sun were 2 to 6 % darker), so that
   heaps shade one another out to tens of km, as with the sun low. With the
   light under 15 degrees it is read one step of the map's heights (275 m)
   farther up the line of light, and that step by degrees less up to 27
