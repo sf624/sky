@@ -5169,9 +5169,11 @@ void clouds(vec3 o, vec3 d, float ta, float tb, float jitter,
       // heights lie kilometres apart along the light, and the depth read
       // between them drew bands across the sides of heaps every height of
       // the map: there three more steps, by degrees.
-      // The light's: the optical depth of the clouds towards the light over
-      // the next 26 first steps' worth of distance (the first: step); the
-      // steps grow. All read the field at the level of the first; the
+      // The light's: the optical depth of the clouds towards the light, step
+      // by step (the first: step) until the steps have passed 27.8 first
+      // steps' worth of distance (reach); the steps grow by 1.6, so the last
+      // ends at 43 (2.15 km for steps of 50 m), and the way on starts there
+      // (see below). All read the field at the level of the first; the
       // first three see the fine noise, smoothed over some tens of metres
       // (light spreads that far in a cloud), and the depth of the first two
       // comes apart (crisp, for tauF, where it is wanted: see below): bumps
@@ -5272,7 +5274,7 @@ void clouds(vec3 o, vec3 d, float ta, float tb, float jitter,
         if (slab) {
           tauCM = above / max(sunUp, 0.05);
         } else {
-          // Beyond the light's own steps (some 0.4 to 1.4 km), the map of
+          // Beyond the light's own steps (some 0.65 to 2.15 km), the map of
           // the clouds' shadow: the other heaps towards the light, out to
           // tens of km, so that with the sun low they shade one another.
           // It holds the depth along the line of light through this place
@@ -5290,7 +5292,12 @@ void clouds(vec3 o, vec3 d, float ta, float tb, float jitter,
           // few metres to 14 km as the place rose through a height of the
           // map: a heap lit by a light on the horizon was cut at that height,
           // lit red over it and grey under it along a straight edge.)
-          vec3 xe = ps + uLight * reach, xr = xe;
+          // (From the reach, 27.8 first steps on, where the steps ended at 43:
+          // the stretch between was counted twice, by the steps and by the
+          // way on, or with the sun over 27 degrees by the map, and the
+          // shaded sides of towers and heaps under a low sun were 2 to 6 %
+          // darker.)
+          vec3 xe = ps + uLight * sl, xr = xe;
           float tauGap = 0.0;
           if (overMap < 1.0) {
             // (Between 15 and 27 degrees, by degrees towards the map read at
