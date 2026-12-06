@@ -2684,7 +2684,11 @@ each cloud, not on its surface; no normal of the field enters it.
   layer holds that term blurred over 150 m, and the two depths and the
   deep term again, each gone over into its mean round the texel (a
   Gaussian of 2.5 texels, over those that have a top; the depths' mean
-  that of `e^-0.5 tau`) by `T^2 / (T^2 + 0.25^2)`, T the texel in km (0.06,
+  that of `e^-0.5 tau`; at level 2 of 10 texels, over every fourth on a
+  lattice fixed to the map: with 2.5, the thin cloud round the holes, dark
+  along their rims at the finest level, came out from 100 to 200 km as
+  soft grey blotches kilometres wide round the clusters of holes, where
+  main's deck is evenly white) by `T^2 / (T^2 + 0.25^2)`, T the texel in km (0.06,
   0.5, 0.94, 1.0 by level; `dmapGo`): four places sample a texel of 1 or 4
   km as a few random draws of cloud some 250 m across, and the coarse
   levels' values were noise from one texel to the next (lag-1 correlation
