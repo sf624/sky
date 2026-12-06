@@ -1770,11 +1770,16 @@ the joins between its kinds drew flat-topped blocks, walls and rims.)
   small (gaps keep their edges) and where the sheet gives way to heaps
   (`domed`). The top of rows is `Tm + rowsflat (TL - TmL) + L`: `Tm` the
   top that the noise's mean gives (`uNoise`'s last level holds the mean
-  of each channel); `TL` the top that the large domes alone give (2 km and
+  of each channel; the script reads it back once and gives it as
+  `uRowsMean`, with the mean of G: read from the textures at each place,
+  Direct3D's compiler took both reads out of the march and held them
+  through it); `TL` the top that the large domes alone give (2 km and
   1 km; `TmL` its mean, by `ROWS_DOME_L`, the mean fall of those domes, as
   `CF_DOME_MEAN`); `L` the lumps, the domes of 250 m (the read's A; with
   those of 500 m too, the lumps were twice the size of the photographs')
-  as a height of `rowslh` m, times the map's G: 1 on a row's crest, 0 in
+  as a height of `rowslh` m (flat over 0.6 of a dome's height,
+  `ROWS_SAT`: low flat-topped lumps packed with narrow creases; whole
+  domes, 130 m high, were round puffs), times the map's G: 1 on a row's crest, 0 in
   its trough. The read is squeezed to half along the rows' mean direction
   (`ROWS_TH0`), so the lumps are twice as long along a crest as across.
   So a row is a string of lumps, broken where no dome stands. Less their mean (`ROWS_SMALL_MEAN` of the
@@ -1785,7 +1790,14 @@ the joins between its kinds drew flat-topped blocks, walls and rims.)
   are shifts of the profile, as the dip, and both fade to their means from
   afar, with the domes. The gate of the domes' read takes the field as far
   up as the probe may raise the top, and the bound (`tTop`) and the map of
-  the tops are higher by the most it raises.
+  the tops are higher by the most it raises. Each part of the probe is
+  worked out only where its weight is over 0. On Direct3D 11 the probe
+  still costs the overcast frame some 15 % (step 9 of #216): its code's
+  presence, not its work (with the weight held at 0 it costs as much).
+  Its blocks known dead to the compiler took half of it, and with the
+  bounds not raised too, all; but bounds raised only by the weight's own
+  factors, fewer values held over the heads' read, the gate raised by the
+  bound's most, or no rows in the coarse reads cost as much or more.
   The dip only lowers the field, so it is worked out only where the
   sheet may hold cloud without it (elsewhere the place is outside either
   way): where its field is over 0, or under it by no more than the knobs
@@ -7014,7 +7026,7 @@ later if the page starts without cirrus: when cirrus is first shown):
 | `uIceWay` | 11 | a quarter of the ice's size, RGBA8, mipmapped, repeating | `ice` shader, from the ice and its age | R, G: the way the ice runs; B, A: the mean age of the ice, with its weight |
 | `uCiMap` | 13 | 256^2 over 256 km, RGBA8, mipmapped, repeating | `ice` shader | The cirrus's map: how much for each deck, and of what kinds |
 | `uRolls` | 25 | the level's `rolls`: 1024^2 over 128 km (`low`, `mid` 512^2 over 64 km; 256^2 without a GPU), RG16F, mipmapped, repeating; one texel of RG8 where the GPU draws into no half floats | `rolls` shader, 483 draws in batches, only on a page with middle clouds (at start, or when they are first shown) | The middle clouds' rolls (see [Middle clouds](#middle-clouds)). R: the pattern, -1 in a trough to 1 on a crest; G: its envelope |
-| `uRowsMap` | 24 (but while the tops are drawn) | 1024^2 over 64 km (62.5 m texels, as `uNoise`'s), RG16F, mipmapped (levels made in the script), repeating (5.6 MB) | JS, `rowsField`, at start, only with `?rows=1` | The probe of rows on a deck's top: noise of unit sd in a band of spacings round `rowskm` (sd 0.3 in ln k) and of directions (sd 12 degrees), the direction turning by 25 degrees over some 7 km; narrow troughs, broad crests (`1 - (1 - v)^3`). G: the lumps' share, a smoothstep of R from 0 (none) to 1 sd (all) |
+| `uRowsMap` | 24 (but while the tops are drawn) | 1024^2 over 64 km (62.5 m texels, as `uNoise`'s), RG16F, mipmapped (levels made in the script), repeating (5.6 MB) | JS, `rowsField`, at start, only with `?rows=1` (some 1.5 s in node, in parts, while the programs compile) | The probe of rows on a deck's top: noise of unit sd in a band of spacings round `rowskm` (sd 0.3 in ln k) and of directions (sd 12 degrees), the direction turning by 25 degrees over some 7 km; narrow troughs, broad crests (`1 - (1 - v)^3`). G: the lumps' share, a smoothstep of R from 0 (none) to 1 sd (all) |
 | `uDmap` | 9 (a level's depths first drawn into two textures of their own on unit 8, then kept beside the last ones in a 2D array of 16 layers: 36 MB more) | 4 levels of 512^2 round the eye, texels of 62.5 m, 250 m, 1 km and 4 km (32 to 2048 km), 2 layers each, RGBA16F, clamped (16 MB) | `fs` (`DMAP_PASS`), only with `?dmap=1`, one level at a time (of those due, the one drawn longest ago), 16, 8, 4 and 4 rows a frame by level, then its blur 128 rows a frame, and the level shown goes over to it in 32 frames: when the clouds change, the eye has flown 8 of its texels or the light has turned 0.1 degree; none under the low clouds' base | Layer 2k: level k's deck top, the depths along the light from it and 100 m under it, the column's deep term; layer 2k + 1: that term blurred over 150 m |
 | `uLand` | 31 | 1112 x 1112 x 40, SRGB8_ALPHA8, mipmapped, trilinear and anisotropic where available, clamped (264 MB with its mipmaps) | JS, from the tiles (`land/`, and the data site for level 2) after the first picture, a tile at a time, only with `?land=1` | The ground's colour and the share of land, three levels of tiles (see [Land](#land-a-probe)) |
 
