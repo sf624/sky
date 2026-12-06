@@ -2743,13 +2743,16 @@ each cloud, not on its surface; no normal of the field enters it.
   reads the field coarser and in longer steps, so the point sat deeper or
   higher under the top with the distance and the quality, and each level
   needed a gain of its own, fitted on a few decks: from 0.92 to 1.09.)
-  The finest level, which is drawn near the eye only, where the march's
-  field is the map's, keeps that: its sharp term at the point's height
-  under the texel's top, from its relief (a layer of its own: the top, the
-  depth along the light there and its run with the depth, from the means
-  of what the places let through), with a gain of its own (`DMAP_GAIN0`).
+  The two finest levels, drawn near the eye only, keep that: the sharp
+  term at the point's height under the texel's top, from their relief (a
+  layer each: the top, the depth along the light there and its run with
+  the depth, from the means of what the places let through), with gains
+  of their own (`DMAP_GAIN0`; level 1 times `DMAP_GAIN1`, a quadratic in
+  the sine, set so that it lies between level 0 straight down from 11 km
+  and level 2 from 40 km: the relief's mean moves with the distance).
   Without it, from 3 km the deck was a smooth blur and from 11 km towards
-  the sun the lit crests lost their sparkle. The light per unit of the
+  the sun the lit crests lost their sparkle, near and some 20 to 60 km
+  off. The light per unit of the
   sun's on a level surface is `a E + b D + c Dblur + k` (E the sharp
   term), each weight a line in the sine of the sun's height (the deep
   term's in its inverse, the sine at least that of 10 degrees), fitted
@@ -2796,13 +2799,13 @@ each cloud, not on its surface; no normal of the field enters it.
   once a frame), so that the finest level drawn covers what the eye sees
   straight down and gives way to the next as the eye rises, at any
   picture size. Towards its map's border a level goes over into the next
-  by the distance from the map's middle, round, from 0.55 to 0.9 of the
+  by the distance from the map's middle, round, from 0.7 to 1.0 of the
   half-width (`DMAP_RIM`), and as the pixel there grows from 0.4 to 0.6
   of its texel (`DMAP_FOOT`). (Drawn wherever its map reached, cut in a
   band of 32 texels at its square, as long as the pixel was small against
   its texel, a finer level came out from 100 and 200 km on large pictures
   as a square of another texture inside the frame.) Nothing is fitted per
-  level but the finest level's gain. Measured on
+  level but the two finest levels' gains. Measured on
   renders of each level alone straight down from 11, 40 and 150 km (level
   1 against 0, 2 against 1, 3 against 2) on four decks (cover 0.9 and 1,
   another place, `?rows=1`) at suns of 10, 20, 45 and 78 degrees, level 1
