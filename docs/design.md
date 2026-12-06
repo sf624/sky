@@ -1798,10 +1798,12 @@ the joins between its kinds drew flat-topped blocks, walls and rims.)
   top that the noise's mean gives (`uNoise`'s last level holds the mean
   of each channel); `TL` the top that the large domes alone give (2 km and
   1 km; `TmL` its mean, by `ROWS_DOME_L`, the mean fall of those domes, as
-  `CF_DOME_MEAN`); `L` the lumps, the small domes (500 m and 250 m, the
-  read's B and A) as a height of `rowslh` m, times the map's G: 1 on a
-  row's crest, 0 in its trough. So a row is a string of lumps, broken
-  where no small dome stands. Less their mean (`ROWS_SMALL_MEAN` of the
+  `CF_DOME_MEAN`); `L` the lumps, the domes of 250 m (the read's A; with
+  those of 500 m too, the lumps were twice the size of the photographs')
+  as a height of `rowslh` m, times the map's G: 1 on a row's crest, 0 in
+  its trough. The read is squeezed to half along the rows' mean direction
+  (`ROWS_TH0`), so the lumps are twice as long along a crest as across.
+  So a row is a string of lumps, broken where no dome stands. Less their mean (`ROWS_SMALL_MEAN` of the
   domes, from a Monte Carlo of the balls, times the mean of G, the map's
   last level), so that the deck keeps its mean top. With `rowslump` under
   1 it mixes with the first probe's top, `Tm + rowsflat (T - Tm) + c`, a

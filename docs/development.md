@@ -80,10 +80,10 @@ These are read directly.
 | `greys` | `1` | `0`: turns off the camera's weak-colour law (issue #226; see [design.md](design.md#exposure-and-the-tone-curve)): with it on, by day the saturation and the look's per-channel power act by the pixel's own colourfulness, its spread in log after the saturation (`WEAK_CHROMA`): none for colours near grey, in full for strong ones, by degrees between. A low deck under a low sun comes out grey-white with grey shade instead of cream crests and blue troughs; the sky and the sea keep their colour. Twilight and night, which have no saturation, do not change. With `0` the page compiles and draws what it did before |
 | `now` | none | `1` does what the now button does: today's date, the present time and the moon's age for the date, playing in real time (on the UTC clock, the date and the time in UTC). It wins over `time`, `date` and `moon`; a `rate` given with it wins over real time |
 | `rows` | none | `1`: a probe of rows on a low deck's top ([#216](https://github.com/sf624/sky/issues/216); see [design.md](design.md#low-clouds)): rows of small lumps on a sheet, from a map with a direction made in the script at start, in some regions and not in others. Without it the page compiles, draws and loads what it did before |
-| `rowsflat` | 0.5 | With `rows=1`: the share of a sheet's relief (its large domes and swells) kept about its mean, 0 to 1 (1: as without the probe) |
-| `rowslh` | 130 | With `rows=1`: the height of the lumps (the small domes, 500 m and 250 m) on a row's crest, m, 0 to 300; in a trough there are none |
-| `rowslump` | 1 | With `rows=1`: lumps in rows (1), or a smooth corrugation of the top (0, `rowsamp`), or a mix of the two |
-| `rowsamp` | 80 | With `rows=1`: the smooth corrugation's height, m from crest to trough (of a sine of the same sd), 0 to 300 |
+| `rowsflat` | 0.25 | With `rows=1`: the share of a sheet's relief (its large domes and swells) kept about its mean, 0 to 1 (1: as without the probe) |
+| `rowslh` | 130 | With `rows=1`: the height of the lumps (the domes of 250 m, drawn out to twice that along the rows) on a row's crest, m, 0 to 300; in a trough there are none |
+| `rowslump` | 0.7 | With `rows=1`: lumps in rows (1), or a smooth corrugation of the top (0, `rowsamp`), or a mix of the two |
+| `rowsamp` | 120 | With `rows=1`: the smooth corrugation's height, m from crest to trough (of a sine of the same sd), 0 to 300 |
 | `rowskm` | 0.48 | With `rows=1`: the spacing of the rows (the centre of the map's band of spacings), km, 0.2 to 2 |
 | `rowsmix` | -1 | With `rows=1`: how much of the probe, 0 (the deck as without it) to 1 (rows everywhere); under 0, taken from place to place from a slow field of the weather (tens of km): heaped decks in some regions, rows in others |
 
