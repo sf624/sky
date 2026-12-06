@@ -2646,7 +2646,9 @@ each cloud, not on its surface; no normal of the field enters it.
   four levels take some 370 frames.) The level shown then goes over to
   the new map in 32 frames, each texel a mix of the old map's at the same
   place (the grids are fixed to the world: whole texels apart) and the
-  new one's, so that nothing pops. Each texel is the mean of 2 by 2 places in it
+  new one's, so that nothing pops (a level shown for the first time
+  starts the picture's mean again, and the frames go on: when the last
+  level came so, the picture stopped without it). Each texel is the mean of 2 by 2 places in it
   (those that have a deck top), through the field as the march reads it
   straight down from 11 km, at every level (fine noise and all: without
   it the deck is another cloud, its column 9 % deeper, its top 26 m higher,
@@ -2664,10 +2666,21 @@ each cloud, not on its surface; no normal of the field enters it.
   were nought: flat white patches 30 to 90 km off, white blobs from 400
   km, and a map that changed with the order of the reads): the deck's top (where the depth from above reaches 1, marched
   down in steps of 12.5 m from the map of the tops), the optical depth
-  along the light from there and from 100 m under it (steps of 50 m, each
+  along the light from each place's own top and from 100 m under it (a
+  coarse texel took them from the mean of its places' tops, and lit a
+  place under it as if over the deck, one over it from inside; steps of 50 m, each
   place a quarter of a step on from the last; steps of 200 m lost the high
   sun), and the column's deep term, the sum of `0.04 sig dz e^-0.04 (tauV
-  + tauS)` down it, `tauS` from the line through the two depths; a second
+  + tauS)` down it from the place's top, `tauS` from the place's line
+  through the two depths; the texel keeps the means of `e^-0.5 tau` of the
+  depths and of the deep term. Where the law's light straight down comes
+  out below nought at a place (thin cloud round the holes: 15 % of the
+  finest level's texels at a sun of 10 degrees), the march takes it as
+  nought; what a coarse texel's mean would be raised by so goes into its
+  deep term. And what the finest level draws of the sharp term, filtered
+  between its texels and with the line's run, is on the mean 0.6 + 0.26 m
+  (m the sun's sine; `DMAP_ONE`) of its places' `e^-0.5 tau`: a coarse
+  texel's is scaled so, by the same weight as its means below; a second
   layer holds that term blurred over 150 m, and the two depths and the
   deep term again, each gone over into its mean round the texel (a
   Gaussian of 2.5 texels, over those that have a top; the depths' mean
@@ -2700,10 +2713,22 @@ each cloud, not on its surface; no normal of the field enters it.
   (0.04 to 0.07 under); at 45 and 78 degrees, seen aslant, the Monte
   Carlo's pattern is not the map's (correlation 0.6 at 60 degrees, none at
   25), though its level is (0.9 to 1.17). A level fades into the next over
-  its outer 32 texels; beyond the last, 1024 km off, the sheet keeps
-  main's light times `dmapFar`, a line in the sine that matches main's
-  level to the maps' (main's sun light on the deck is 3 times the Monte
-  Carlo's at 10 degrees, 0.4 times at 78). (At 250 m the terms from a
+  its outer 32 texels, and as the pixel there grows from 0.4 to 0.6 of
+  its texel (`DMAP_FOOT`): seen from 100 km, a finer level came out as a
+  lighter, textured square in the coarser one's field (13 % lighter at a
+  sun of 10 degrees where the pixel was 0.67 of its texel, within 2 % at
+  0.27; straight down from 11 km the finest level's is 0.29 to 0.35), so
+  the texture fades with the distance. Each level's light is
+  then scaled to the finest one's over the same ground (`dmapLevel`, a
+  line in the sine for each), as measured on renders of each level alone
+  straight down from 11, 40 and 150 km: the coarse levels came out at
+  0.89 to 1.03 of it (before these changes, at 0.76 to 0.99, bluer); so
+  they agree within 2 % straight down, and within about 4 % seen 30
+  degrees down from 11 km. Beyond the last, 1024 km off, the sheet keeps
+  main's light times `dmapFar`, two lines in the sine that match main's
+  level to the last level's straight down from 400 km (main's sun light
+  on the deck is 3 times the Monte Carlo's at 10 degrees, 0.4 times at
+  78). (At 250 m the terms from a
   coarser map lose up to 0.03 of the pattern seen at that scale, at 500 m
   up to 0.07: offline, with the check's emulation.) It takes the place of
   both the light scattered once and many times there (`one`, `many`), by
