@@ -1976,8 +1976,8 @@ uniform sampler3D uNoise;
 uniform sampler3D uHeads;
 #ifdef ROWS
 // The probe ?rows=1 (#216): how far its rows stand over a sheet's mean top or under it, km where the sheet's domes
-// count in full (domed 1), repeating over ROWS_MAP_KM: a corrugation with a direction and lumps on its crests, less
-// their mean (baked in the script at start, see rowsMap there; R16F, mipmapped, so that from afar it goes to 0).
+// count in full (domed 1), repeating over ROWS_MAP_KM: rows from a phase field cut into lumps, less their mean (baked
+// in the script at start, see rowsBake there; R16F, mipmapped, so that from afar it goes to 0).
 uniform sampler2D uRowsMap;
 // Set in the script once uNoise and the map are made (see rowsMap there): x, the share of the sheet's shape that the
 // noise's mean gives (clamped as shape's is); y, its relief's term, before CF_RELIEF (the two for the mean top); z,
@@ -2944,6 +2944,10 @@ vec3 swirl = vec3(0.0);
 // A heap (cloudShape): how far inside its dome the place is, km (negative outside); how much of the layer there is such heaps;
 // how far its heads of 1 km to 125 m move its surface out, km; and how much the smallest of them lets finer ones do.
 float heapKm = -9.0, heapMix = 0.0, heapHeads = 0.0, heapGate = 1.0, heapIn = 0.0, heapSmall = 1.0, heapOut = 0.28, sheetF = -9.0;
+#ifdef ROWS
+// (The probe ?rows=1: how deep the fine noise erodes a sheet here, of its own depth: set by cloudShape, see there.)
+float rowsKnob = 1.0;
+#endif
 bool heapAll = false;
 
 // The field at p without the fine noise. lod: how much to smooth, as a mip
@@ -3311,6 +3315,9 @@ float cloudShape(vec3 p, float lod, bool fine, out float y, out vec4 q, out floa
   heapKm = -9.0;
   heapMix = 0.0;
   heapAll = false;
+#ifdef ROWS
+  rowsKnob = 1.0;
+#endif
   // (These too are set at every call, though cloudField reads them only where they are set below. Else the compiler
   // keeps each from the call before through every loop that reads the field: on Direct3D 11, under heaps at 0.3 km,
   // the frame took a quarter longer. Knob, swirl and sheetF are set below. Not heapGate: set here too, it moved a few pixels by a few levels on this machine's GL.)
@@ -3595,11 +3602,16 @@ float cloudShape(vec3 p, float lod, bool fine, out float y, out vec4 q, out floa
 #endif
   if (d > -0.2 * CF_KNOB * a.form && domed > 0.0) {
     float fade = smoothstep(-1.75, -0.25, lod), fall = mix(CF_DOME_MEAN.x, CF_DOME_MEAN.y, big);
+#ifdef ROWS
+    float rowsHead = ROWS_HEAD_MEAN;
+#endif
     if (fade < 1.0) {
 #ifdef ROWS
       // (The probe: read squeezed along the crests' mean direction, domes ROWS_ALONG times as long along a crest as
-      // across.)
-      vec3 v = 2.0 * textureLod(uHeads, q.xyz - ROWS_SQUEEZE * dot(q.xyz, ROWS_CREST), max(lod, 0.0)).rgb - 1.0;
+      // across; and the heads of 250 m, the same read's fourth channel, as the domes' profile: lumps on the rows.)
+      vec4 rv = 2.0 * textureLod(uHeads, q.xyz - ROWS_SQUEEZE * dot(q.xyz, ROWS_CREST), max(lod, 0.0)) - 1.0;
+      vec3 v = rv.rgb;
+      rowsHead = mix(clamp(0.5 * (mix(rv.a, rv.a * rv.a, step(0.0, rv.a)) + 1.0), 0.0, 1.0), ROWS_HEAD_MEAN, fade);
 #else
       vec3 v = 2.0 * textureLod(uHeads, q.xyz, max(lod, 0.0)).rgb - 1.0;
 #endif
@@ -3612,7 +3624,12 @@ float cloudShape(vec3 p, float lod, bool fine, out float y, out vec4 q, out floa
     // (The map, read at the place through its mipmaps: from afar it goes to 0. A level finer than the field's: at its
     // own, the rows went to an even grain in the middle distance, where the photographs keep fine rows. Tm - T = rowsMean -
     // rowsTop + dip.)
-    dip -= rowsW * ((1.0 - ROWS_FLAT) * (rowsMean - rowsTop + dip) + domed / a.depth * textureLod(uRowsMap, x / ROWS_MAP_KM, max(lod + log2(TEXEL_KM * ROWS_BN / ROWS_MAP_KM) - 1.0, 0.0)).r);
+    float rowsR = textureLod(uRowsMap, x / ROWS_MAP_KM, max(lod + log2(TEXEL_KM * ROWS_BN / ROWS_MAP_KM) - 1.0, 0.0)).r;
+    float rowsG = smoothstep(-1.0, 1.0, rowsR / ROWS_AMP);
+    dip -= rowsW * ((1.0 - ROWS_FLAT) * (rowsMean - rowsTop + dip) + domed / a.depth * (rowsR + ROWS_LH * mix(ROWS_HIN, 1.0, rowsG) * (rowsHead - ROWS_HEAD_MEAN)));
+    // (The sheet's own lumps, the fine noise's erosion, see cloudField: ROWS_KNOB of their depth on a row's crest,
+    // ROWS_IN of that in a crease, by the map's height.)
+    rowsKnob = mix(1.0, ROWS_KNOB * mix(ROWS_IN, 1.0, smoothstep(-1.0, 1.0, rowsR / ROWS_AMP)), rowsW);
 #endif
     prof = 1.0 - pow(max((t + dip) / (1.0 + rise), 0.0), k);
     d = shape * prof - (1.0 - am);
@@ -3759,6 +3776,9 @@ float cloudField(vec3 p, float lod, bool fine, out float y, out float bump, out 
     // whole outside, a cauliflower.
     e = clamp(e, 0.0, 1.0);
     float er = CF_ERODE * e * (1.0 - 0.75 * uLow.w);
+#ifdef ROWS
+    er *= rowsKnob;
+#endif
     float dn = mix((max(co, 0.0) / CF_K - er) / (1.0 - er), co / CF_K - CF_KNOB * ((carve ? e : 0.54) - 0.2), formAt);
     // A heap is dense right behind its surface (a sheet thickens slowly):
     // what is left after the carving is CF_SHARP times as dense, up to 1.
@@ -13346,9 +13366,11 @@ const SkySound = (() => {
   // compiles, draws and loads what it did before.
   const LAND_ON = new URLSearchParams(location.search).get('land') === '1';
   // ?rows=1: a probe of rows on a low deck's top (#216, see ROWS in fs): a sheet's relief cut to `rowsflat` of itself
-  // about its mean (default 0.25), and rows with a direction added, their spacing round `rowskm` km (default 0.34):
-  // lumps `rowslh` m high on the crests (default 80) on a corrugation `rowsamp` m from crest to trough (default 120),
-  // mixed by `rowslump` (default 0.7). Without it the page compiles, draws and loads what it did before.
+  // about its mean (default 0.25), and rows of lumps added (see rowsBake), `rowsamp` m in sd (default 30, as the tops
+  // of Boers et al. 1988), their spacing `rowskm` km (default 0.5); on them the fine noise erodes the sheet `rowsknob`
+  // as deep as elsewhere (default 0.5), `rowsin` of that in a crease (default 1), and uHeads' heads of 250 m stand
+  // `rowslh` m (default 40), `rowshin` of that in a crease (default 1). Without it the page compiles, draws and loads
+  // what it did before.
   const ROWS = (() => {
     const s = new URLSearchParams(location.search);
     if (s.get('rows') !== '1') return null;
@@ -13357,8 +13379,8 @@ const SkySound = (() => {
       return Number.isFinite(v) ? Math.min(Math.max(v, lo), hi) : d;
     };
     return {
-      flat: num('rowsflat', 0.25, 0, 1), amp: num('rowsamp', 120, 0, 300) / 1000, km: num('rowskm', 0.34, 0.2, 2),
-      lump: num('rowslump', 0.7, 0, 1), lh: num('rowslh', 80, 0, 300) / 1000, mix: num('rowsmix', -1, -1, 1),
+      flat: num('rowsflat', 0.25, 0, 1), amp: num('rowsamp', 30, 0, 100) / 1000, km: num('rowskm', 0.5, 0.2, 2),
+      mix: num('rowsmix', -1, -1, 1), knob: num('rowsknob', 0.5, 0, 2), inside: num('rowsin', 1, 0, 1), lh: num('rowslh', 40, 0, 200) / 1000, hin: num('rowshin', 1, 0, 1),
     };
   })();
   // ?dmap=1: a probe of a deck's light from maps of its depths along the light round the eye (#211, see DMAP in fs):
@@ -13374,216 +13396,163 @@ const SkySound = (() => {
   // to 2.8, 5.0, 8.3 and 9.4 ms, the coarser levels' places far apart in the noise. DMAP_FROM: the low clouds' base, CB
   // in fs, km: under it no deck is seen from above, and no map is drawn.)
   const DMAP_ROWS = [16, 8, 4, 4], DMAP_FROM = 0.6;
-  // The probe's corrugation: ROWS_N^2 over ROWS_MAP_KM (texels of 62.5 m, as uNoise's: the same level of detail),
-  // clipped at ROWS_CLIP of its sd; its map in fs (uRowsMap) ROWS_BN^2 over the same, the lumps' level of detail.
-  const ROWS_N = 1024, ROWS_MAP_KM = 64, ROWS_CLIP = 3.5, ROWS_BN = 2048;
-  // Its band: the sd of ln k, and the sd of the direction, degrees; and the power that makes the troughs narrow (1: none).
-  const ROWS_BAND = [0.3, 12], ROWS_SHARP = 3;
-  // The lumps (see rowsLumps): their share, a smoothstep of the corrugation (unit sd) from ROWS_GATE[0] (a trough:
-  // none) to ROWS_GATE[1] (a crest: all); the size of their lattice's cells, km (as uHeads' heads of 250 m, the
-  // lumps were about twice the photographs' size; at 125 m, with rows 240 m apart, a field of round puffs without
-  // rows); their tops flat over ROWS_SAT of a dome (low
-  // flat-topped lumps packed with narrow creases, as the photographs', where whole domes were round puffs). The
-  // region: where the probe's weight goes from 0 to 1 over far.g, under `rowsmix=-1`.
-  const ROWS_GATE = [0, 1], ROWS_CELL = 0.175, ROWS_SAT = 0.6;
+  // The probe's map (uRowsMap in fs; #216 step 12's field M4): ROWS_BN^2 texels over ROWS_MAP_KM, repeating. Rows
+  // from the phase of a phasor noise (after the idea of Tricard et al. 2019: a sum of Gabor kernels at random places,
+  // each a wave of the spacing and direction there; the sum's phase makes stripes of even contrast that bend, fork and
+  // end where the sum vanishes), with a rounded crest and a V crease; each row cut into lumps by a second such field
+  // whose waves run along the rows; weak billows, a slow field of swaths and a broad swell on top. The phase sums are
+  // made on ROWS_N^2 texels and refined to ROWS_BN^2 before the phase is taken; the slow fields on ROWS_LOW^2.
+  const ROWS_N = 1024, ROWS_BN = 2048, ROWS_LOW = 256, ROWS_MAP_KM = 64, ROWS_CLIP = 3.5;
+  // The rows' direction turns by ROWS_TURN[0] degrees (sd) over some ROWS_TURN[1] km, their spacing by a share
+  // ROWS_SPREAD[0] (sd) over ROWS_SPREAD[1] km; the kernels' widths, in spacings (the rows', the cuts'), each reaching
+  // ROWS_REACH widths; the cuts' waves ROWS_CUT[0] spacings long, their directions spread by ROWS_CUT[1] degrees
+  // (short, wobbly, staggered creases, not lines across many rows).
+  const ROWS_TURN = [20, 2.5], ROWS_SPREAD = [0.12, 3.5], ROWS_KERNEL = [1.2, 0.9], ROWS_REACH = 1.6, ROWS_CUT = [1.6, 25];
+  // The profile: cos(phase / 2)^ROWS_PROFILE across a row and along it (a rounded crest, a V crease); the cuts'
+  // depth from ROWS_DEPTH[0] to [1] of a row by the swaths (ROWS_SWATH km); the billows (|noise| in a band round
+  // ROWS_BILLOW[0] km, ROWS_BILLOW[1] the sd of ln k) from ROWS_FINE[0] to [1] by the swaths, less in the creases;
+  // the swell ROWS_SWELL[0] of the rows' sd over ROWS_SWELL[1] km.
+  const ROWS_PROFILE = 0.6, ROWS_DEPTH = [0.3, 0.7], ROWS_SWATH = 5, ROWS_BILLOW = [0.304, 0.35], ROWS_FINE = [0.05, 0.2], ROWS_SWELL = [0.25, 2.5];
+  // The region: where the probe's weight goes from 0 to 1 over far.g, under `rowsmix=-1`.
   const ROWS_REGION = [0.5, 0.65];
-  // The rows' mean direction: the wave vector's, degrees from x towards z (see rowsField); and how much longer than
-  // wide the lumps are along it (ROWS_ALONG, 3: rows of drawn-out lumps, as the photographs'; at 2 the smaller lumps
-  // were puffs; the sheet's domes too: uHeads is read squeezed that much along the crests' mean direction).
-  const ROWS_TH0 = -51.7, ROWS_ALONG = 3;
-  // The corrugation (after #216 step 2's spectrum): noise in a band of spacings round `km` (a Gaussian in ln k) and of
-  // directions (ROWS_BAND), the direction turning by 25 degrees (sd) over some 7 km; made as 12 noises of
-  // fixed directions from one white noise, mixed by a field of the direction. The wave vector at ROWS_TH0 on
-  // the mean: at the sun of the views of #216 (date 172, latitude 35, time 18.28) the crests run 30 degrees off across
-  // the sun, so that looking 50 degrees right of the sun, as the photographs of #216 were taken, they run 30 degrees
-  // from across the view (with the wave vector along the sun, -21.7, they ran 50 degrees from it). Periodic, of unit
-  // sd. `pause` between the parts (each some 0.1 s; the whole some 1.5 s in node).
-  const rowsField = async (km, pause) => {
-    const N = ROWS_N, L = ROWS_MAP_KM, NN = N * N, LOG = Math.log2(N);
+  // The rows' mean direction: the wave vector's, degrees from x towards z; and how much longer than wide the sheet's
+  // domes are read along it (ROWS_ALONG: uHeads is read squeezed that much along the crests' mean direction). At the
+  // sun of the views of #216 (date 172, latitude 35, time 18.28) the crests run 30 degrees off across the sun, so that
+  // looking 50 degrees right of the sun, as the photographs of #216 were taken, they run 30 degrees from across the view.
+  const ROWS_TH0 = -51.7, ROWS_ALONG = 3, ROWS_HEAD_MEAN = 0.5;
+  // The map, km at domed 1: the field above of sd ROWS.amp, spacing ROWS.km, less its mean, clipped at ROWS_CLIP sd;
+  // and the most it holds, for the field's bound. `pause` between the parts (each under 0.1 s; the whole some 1 s in
+  // node).
+  const rowsBake = async (R, pause) => {
+    const L = ROWS_MAP_KM, n = ROWS_N, N = ROWS_BN, m = ROWS_LOW, T = L / n, PI = Math.PI;
     let seed = 0x2545f491;
     const rnd = () => {
       seed ^= seed << 13; seed ^= seed >>> 17; seed ^= seed << 5;
       return ((seed >>> 0) + 0.5) / 4294967296;
     };
-    const normal = () => Math.sqrt(-2 * Math.log(rnd())) * Math.cos(2 * Math.PI * rnd());
-    // An FFT in place (radix 2, a table of the twiddles), over rows and then columns; inverse unscaled (only the sd
-    // counts).
-    const rev = new Uint32Array(N), cw = new Float64Array(N / 2), sw = new Float64Array(N / 2);
-    for (let i = 0; i < N; i++) rev[i] = parseInt(i.toString(2).padStart(LOG, '0').split('').reverse().join(''), 2);
-    for (let j = 0; j < N / 2; j++) { cw[j] = Math.cos(-2 * Math.PI * j / N); sw[j] = Math.sin(-2 * Math.PI * j / N); }
-    const tr = new Float64Array(N), ti = new Float64Array(N);
-    const fft1 = () => {
-      for (let i = 0; i < N; i++) {
-        const j = rev[i];
-        if (j > i) {
-          let s = tr[i]; tr[i] = tr[j]; tr[j] = s;
-          s = ti[i]; ti[i] = ti[j]; ti[j] = s;
-        }
-      }
-      for (let len = 2, step = N / 2; len <= N; len *= 2, step /= 2) {
-        const h = len / 2;
-        for (let i = 0; i < N; i += len) for (let j = 0; j < h; j++) {
-          const u = i + j, v = u + h, cr = cw[j * step], ci = sw[j * step];
-          const xr = tr[v] * cr - ti[v] * ci, xi = tr[v] * ci + ti[v] * cr;
-          tr[v] = tr[u] - xr; ti[v] = ti[u] - xi; tr[u] += xr; ti[u] += xi;
-        }
-      }
+    const normal = () => Math.sqrt(-2 * Math.log(rnd())) * Math.cos(2 * PI * rnd());
+    const unit = a => {
+      let mean = 0, v = 0;
+      for (let i = 0; i < a.length; i++) mean += a[i];
+      mean /= a.length;
+      for (let i = 0; i < a.length; i++) v += (a[i] - mean) ** 2;
+      const sd = Math.sqrt(v / a.length) || 1;
+      for (let i = 0; i < a.length; i++) a[i] = (a[i] - mean) / sd;
+      return a;
     };
-    const fft2 = async (re, im) => {
-      for (const [step, along] of [[N, 1], [1, N]]) {
-        for (let r = 0; r < N; r++) {
-          for (let i = 0, o = r * step; i < N; i++, o += along) { tr[i] = re[o]; ti[i] = im[o]; }
-          fft1();
-          for (let i = 0, o = r * step; i < N; i++, o += along) { re[o] = tr[i]; im[o] = ti[i]; }
+    // A field of s^2 texels over L: complex white noise times amp(k) (k in cycles a km), the real part of its FFT
+    // (radix 2 in place, over rows and then columns), of unit sd.
+    const field = async (s, amp) => {
+      const LOG = Math.log2(s), rev = new Uint32Array(s), cw = new Float64Array(s / 2), sw = new Float64Array(s / 2);
+      for (let i = 0; i < s; i++) rev[i] = parseInt(i.toString(2).padStart(LOG, '0').split('').reverse().join(''), 2);
+      for (let j = 0; j < s / 2; j++) { cw[j] = Math.cos(-2 * PI * j / s); sw[j] = Math.sin(-2 * PI * j / s); }
+      const re = new Float64Array(s * s), im = new Float64Array(s * s), tr = new Float64Array(s), ti = new Float64Array(s);
+      const freq = i => (i < s / 2 ? i : i - s) / L;
+      for (let y = 0; y < s; y++) {
+        for (let x = 0; x < s; x++) {
+          const a = amp(Math.hypot(freq(x), freq(y)));
+          re[y * s + x] = a * normal(); im[y * s + x] = a * normal();
+        }
+        if (y % 256 === 255) await pause();
+      }
+      for (const [step, along] of [[s, 1], [1, s]]) {
+        for (let r = 0; r < s; r++) {
+          for (let i = 0, o = r * step; i < s; i++, o += along) { tr[rev[i]] = re[o]; ti[rev[i]] = im[o]; }
+          for (let len = 2, st = s / 2; len <= s; len *= 2, st /= 2) {
+            const h = len / 2;
+            for (let i = 0; i < s; i += len) for (let j = 0; j < h; j++) {
+              const u = i + j, v = u + h, cr = cw[j * st], ci = sw[j * st];
+              const xr = tr[v] * cr - ti[v] * ci, xi = tr[v] * ci + ti[v] * cr;
+              tr[v] = tr[u] - xr; ti[v] = ti[u] - xi; tr[u] += xr; ti[u] += xi;
+            }
+          }
+          for (let i = 0, o = r * step; i < s; i++, o += along) { re[o] = tr[i]; im[o] = ti[i]; }
         }
         await pause();
       }
+      return unit(re);
     };
-    const unit = a => {
-      let m = 0, v = 0;
-      for (let i = 0; i < NN; i++) m += a[i];
-      m /= NN;
-      for (let i = 0; i < NN; i++) v += (a[i] - m) ** 2;
-      const sd = Math.sqrt(v / NN) || 1;
-      for (let i = 0; i < NN; i++) a[i] = (a[i] - m) / sd;
-      return a;
+    // The slow fields (a Gaussian of k, as features of about `km`), read bilinearly anywhere.
+    const slow = km => field(m, k => Math.exp(-2 * (k * km) ** 2));
+    const thF = await slow(ROWS_TURN[1]), spF = await slow(ROWS_SPREAD[1]), swF = await slow(ROWS_SWATH), swellF = await slow(ROWS_SWELL[1]);
+    const at = (a, x, y) => {
+      const u = x / L * m - 0.5, v = y / L * m - 0.5, i = Math.floor(u), j = Math.floor(v), s = u - i, t = v - j;
+      const i0 = ((i % m) + m) % m, i1 = (i0 + 1) % m, j0 = (((j % m) + m) % m) * m, j1 = ((j0 / m + 1) % m) * m;
+      return (1 - t) * ((1 - s) * a[j0 + i0] + s * a[j0 + i1]) + t * ((1 - s) * a[j1 + i0] + s * a[j1 + i1]);
     };
-    const freq = i => (i < N / 2 ? i : i - N) / L;
-    // The direction's field: white noise smoothed by a Gaussian of 7 / 2.5 km.
-    const th0 = ROWS_TH0 * Math.PI / 180, turn = 25 * Math.PI / 180, sg = 7 / 2.5;
-    let re = new Float64Array(NN), im = new Float64Array(NN);
-    for (let i = 0; i < NN; i++) re[i] = normal();
-    await fft2(re, im);
-    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
-      const k2 = freq(x) ** 2 + freq(y) ** 2, g = Math.exp(-2 * Math.PI * Math.PI * sg * sg * k2);
-      re[y * N + x] *= g; im[y * N + x] *= g;
-    }
-    await fft2(re, im);
-    const ang = unit(re);
-    for (let i = 0; i < NN; i++) ang[i] = th0 + turn * ang[i];
-    // One white noise W; for each direction its band, and the mix. The band of spacings round km (a Gaussian in ln k)
-    // and the direction of each wave vector, taken once.
-    const wr = new Float64Array(NN), wi = new Float64Array(NN);
-    for (let i = 0; i < NN; i++) { wr[i] = normal(); wi[i] = normal(); }
-    const band = new Float64Array(NN), dirOf = new Float64Array(NN);
-    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
-      const kx = freq(x), ky = freq(y), k = Math.hypot(kx, ky), lnk = Math.log(k * km) / ROWS_BAND[0];
-      band[y * N + x] = k === 0 ? 0 : Math.exp(-0.25 * lnk * lnk);
-      dirOf[y * N + x] = Math.atan2(ky, kx);
-    }
-    await pause();
-    const acc = new Float64Array(NN), wsum = new Float64Array(NN), DIRS = 12, st = ROWS_BAND[1] * Math.PI / 180, dth = Math.PI / DIRS;
-    // (A difference of directions of lines, -90 to 90 degrees.)
-    const wrap = d => d - Math.PI * Math.round(d / Math.PI);
-    // Each direction's noise is the real part of the FFT of its band times W, which is the FFT of the band times W's
-    // part even under k -> -k (taken with its conjugate): a real field. So two directions at once, one as the real
-    // part and one as the imaginary: half the FFTs, the same fields.
-    const at = new Float64Array(NN), au = new Float64Array(NN);
-    const amp = (a, t) => {
-      for (let i = 0; i < NN; i++) a[i] = band[i] * Math.exp(-0.25 * (wrap(dirOf[i] - t) / st) ** 2);
-    };
-    const mix = (t, f) => {
-      for (let i = 0; i < NN; i++) {
-        const w = Math.exp(-0.5 * (wrap(ang[i] - t) / (0.6 * dth)) ** 2);
-        acc[i] += w * f[i]; wsum[i] += w * w;
-      }
-    };
-    for (let n = 0; n < DIRS; n += 2) {
-      const t = th0 - Math.PI / 2 + n * dth, u = t + dth;
-      amp(at, t); amp(au, u);
-      re = new Float64Array(NN); im = new Float64Array(NN);
-      for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
-        const i = y * N + x, j = ((N - y) % N) * N + (N - x) % N;
-        // (The even parts of a W and of b W: (a W + conj(a' W')) / 2 at i, with a', W' at -k.)
-        const er = 0.5 * (at[i] * wr[i] + at[j] * wr[j]), ei = 0.5 * (at[i] * wi[i] - at[j] * wi[j]);
-        const or = 0.5 * (au[i] * wr[i] + au[j] * wr[j]), oi = 0.5 * (au[i] * wi[i] - au[j] * wi[j]);
-        re[i] = er - oi; im[i] = ei + or;
-      }
-      await fft2(re, im);
-      mix(t, unit(re));
-      mix(u, unit(im));
-      await pause();
-    }
-    for (let i = 0; i < NN; i++) acc[i] /= Math.sqrt(Math.max(wsum[i], 1e-12));
-    unit(acc);
-    // Broad crests and narrow troughs: 1 - (1 - v)^ROWS_SHARP of v, the field from 0 to 1 over 2.5 sd either side.
-    if (ROWS_SHARP !== 1) {
-      for (let i = 0; i < NN; i++) acc[i] = 1 - (1 - (Math.min(Math.max(acc[i], -2.5), 2.5) + 2.5) / 5) ** ROWS_SHARP;
-      unit(acc);
-    }
-    const out = new Float32Array(NN);
-    for (let i = 0; i < NN; i++) out[i] = Math.min(Math.max(acc[i], -ROWS_CLIP), ROWS_CLIP);
-    return out;
-  };
-  // The lumps, ROWS_BN^2 over ROWS_MAP_KM, 0 to 1: a slice through balls as uHeads' (see heads in the noise's
-  // program), in a jittered lattice of cells ROWS_CELL sqrt(ROWS_ALONG) km wide (as many as uHeads' read squeezed), each
-  // ball 0.4 to 0.64 of ROWS_CELL in radius and ROWS_ALONG times as long along the crests' mean direction, a little
-  // flatter than wide, and the slice up to 0.35 of a cell off its middle or 0.65 to 1.35 off (the next layer's). As
-  // uHeads' read: a paraboloid, 1 - d^2 / 2 of its radius d, the highest of those that reach, then 1 - (1 - h)^1.5
-  // over ROWS_SAT, no more than 1. Periodic.
-  const rowsLumps = async pause => {
-    const N = ROWS_BN, T = ROWS_MAP_KM / N, C = Math.round(ROWS_MAP_KM / (ROWS_CELL * Math.sqrt(ROWS_ALONG)));
-    const cs = ROWS_MAP_KM / C, th = ROWS_TH0 * Math.PI / 180, ax = -Math.sin(th), az = Math.cos(th);
-    let seed = 0x9e3779b9;
-    const rnd = () => {
-      seed ^= seed << 13; seed ^= seed >>> 17; seed ^= seed << 5;
-      return ((seed >>> 0) + 0.5) / 4294967296;
-    };
-    const hs = new Float32Array(N * N);
-    for (let cy = 0; cy < C; cy++) {
-      for (let cx = 0; cx < C; cx++) for (let layer = 0; layer < 2; layer++) {
-        const px = (cx + 0.15 + 0.7 * rnd()) * cs, pz = (cy + 0.15 + 0.7 * rnd()) * cs;
-        const dy = layer ? 0.65 + 0.7 * rnd() : 0.7 * rnd() - 0.35, rad = (0.4 + 0.24 * rnd()) * ROWS_CELL;
-        // (Where the ball's paraboloid stands over 0: 1 - d^2 / 2 > 0 in the plane, less the slice's offset.)
-        const top = 1 - 0.5 * (dy * ROWS_CELL / (0.85 * rad)) ** 2;
-        if (top <= 0) continue;
-        const ra = rad * ROWS_ALONG, reach = Math.sqrt(2 * top);
-        const hx = reach * Math.hypot(ra * ax, rad * az), hz = reach * Math.hypot(ra * az, rad * ax);
-        for (let j = Math.ceil((pz - hz) / T - 0.5); j <= (pz + hz) / T - 0.5; j++) {
-          const z = (j + 0.5) * T - pz, row = ((j % N) + N) % N * N;
-          for (let i = Math.ceil((px - hx) / T - 0.5); i <= (px + hx) / T - 0.5; i++) {
-            const x = (i + 0.5) * T - px, al = (x * ax + z * az) / ra, ac = (z * ax - x * az) / rad;
-            const h = top - 0.5 * (al * al + ac * ac), o = row + ((i % N) + N) % N;
-            if (h > hs[o]) hs[o] = h;
+    // A phasor noise into (zr, zi), n^2: kernels of width b km, two to a width in each direction (jittered cells),
+    // waves `along` spacings long, turned by `turn` from the rows' wave vector and spread by `jit` (sd). Each kernel is
+    // a product of a part along x and one along y, laid down over its reach.
+    const th0 = ROWS_TH0 * PI / 180, turn = ROWS_TURN[0] * PI / 180;
+    const phasor = async (zr, zi, b, along, tw, jit) => {
+      const nc = Math.round(2 * L / b), c = L / nc, reach = ROWS_REACH * b, w = 2 * Math.ceil(reach / T) + 2;
+      const xr = new Float64Array(w), xi = new Float64Array(w), xo = new Int32Array(w);
+      for (let cy = 0; cy < nc; cy++) {
+        for (let cx = 0; cx < nc; cx++) {
+          const px = (cx + rnd()) * c, py = (cy + rnd()) * c, ph = 2 * PI * rnd();
+          const th = th0 + tw + turn * at(thF, px, py) + jit * normal(), lam = R.km * along * (1 + ROWS_SPREAD[0] * at(spF, px, py));
+          const fx = 2 * PI * Math.cos(th) / lam, fy = 2 * PI * Math.sin(th) / lam, g = PI / (b * b);
+          const i0 = Math.ceil((px - reach) / T - 0.5), ni = Math.floor((px + reach) / T - 0.5) - i0 + 1;
+          const j0 = Math.ceil((py - reach) / T - 0.5), nj = Math.floor((py + reach) / T - 0.5) - j0 + 1;
+          for (let k = 0; k < ni; k++) {
+            const dx = (i0 + k + 0.5) * T - px, e = Math.exp(-g * dx * dx);
+            xr[k] = e * Math.cos(fx * dx); xi[k] = e * Math.sin(fx * dx); xo[k] = (((i0 + k) % n) + n) % n;
+          }
+          for (let l = 0; l < nj; l++) {
+            const dy = (j0 + l + 0.5) * T - py, e = Math.exp(-g * dy * dy), a = fy * dy + ph;
+            const yr = e * Math.cos(a), yi = e * Math.sin(a), row = (((j0 + l) % n) + n) % n * n;
+            for (let k = 0; k < ni; k++) {
+              const o = row + xo[k];
+              zr[o] += xr[k] * yr - xi[k] * yi; zi[o] += xr[k] * yi + xi[k] * yr;
+            }
           }
         }
+        if (cy % 24 === 23) await pause();
       }
-      if (cy % 16 === 15) await pause();
-    }
-    await pause();
-    for (let i = 0; i < N * N; i++) hs[i] = Math.min((1 - (1 - Math.min(hs[i], 1)) ** 1.5) / ROWS_SAT, 1);
-    return hs;
-  };
-  // The probe's map (uRowsMap in fs), km at domed 1: the corrugation, ROWS.amp from crest to trough at about 2.8 sd
-  // (taken up to ROWS_BN by Catmull-Rom), and the lumps, ROWS.lh high where the share has them, mixed by ROWS.lump;
-  // less the mean. And the most it holds, for the field's bound.
-  const rowsBake = async (R, pause) => {
-    const r = await rowsField(R.km, pause), lumps = await rowsLumps(pause);
-    const n = ROWS_N, N = ROWS_BN, f = N / n, out = new Float32Array(N * N), line = new Float32Array(N * n);
-    const cr = (a, b, c, d, t) => b + 0.5 * t * (c - a + t * (2 * a - 5 * b + 4 * c - d + t * (3 * (b - c) + d - a)));
-    // (Along x, then along y; texel centres at (i + 0.5) / f - 0.5 of the coarse grid.)
-    for (let y = 0; y < n; y++) for (let x = 0; x < N; x++) {
-      const u = (x + 0.5) / f - 0.5, i = Math.floor(u), t = u - i, at = k => r[y * n + (((i + k) % n) + n) % n];
-      line[y * N + x] = cr(at(-1), at(0), at(1), at(2), t);
-      if (x === N - 1 && y % 256 === 255) await pause();
-    }
-    const wave = (1 - R.lump) * R.amp / Math.sqrt(8), lh = R.lump * R.lh;
-    let mean = 0;
-    for (let y = 0; y < N; y++) {
-      const u = (y + 0.5) / f - 0.5, j = Math.floor(u), t = u - j, at = k => (((j + k) % n) + n) % n * N;
-      const a = at(-1), b = at(0), c = at(1), d = at(2);
-      for (let x = 0; x < N; x++) {
-        const v = cr(line[a + x], line[b + x], line[c + x], line[d + x], t);
-        const g = Math.min(Math.max((v - ROWS_GATE[0]) / (ROWS_GATE[1] - ROWS_GATE[0]), 0), 1);
-        const o = y * N + x;
-        out[o] = wave * v + lh * g * g * (3 - 2 * g) * lumps[o];
-        mean += out[o];
+      await pause();
+    };
+    const z1r = new Float64Array(n * n), z1i = new Float64Array(n * n), z2r = new Float64Array(n * n), z2i = new Float64Array(n * n);
+    await phasor(z1r, z1i, ROWS_KERNEL[0] * R.km, 1, 0, 0);
+    await phasor(z2r, z2i, ROWS_KERNEL[1] * R.km, ROWS_CUT[0], PI / 2, ROWS_CUT[1] * PI / 180);
+    const bl = await field(n, k => k === 0 ? 0 : Math.exp(-0.25 * (Math.log(k * ROWS_BILLOW[0]) / ROWS_BILLOW[1]) ** 2));
+    // Refined to N^2 by Catmull-Rom (texel centres at a quarter and three quarters of a coarse one), then: the
+    // profiles (cos(phase / 2)^p = ((1 + cos phase) / 2)^(p / 2)), the billows (|noise|, to unit sd), the swaths.
+    const cw = s => [s * (-0.5 + s * (1 - 0.5 * s)), 1 + s * s * (-2.5 + 1.5 * s), s * (0.5 + s * (2 - 1.5 * s)), s * s * (-0.5 + 0.5 * s)];
+    const W = [cw(0.75), cw(0.25)], fields = [z1r, z1i, z2r, z2i, bl], lines = fields.map(() => new Float64Array(n));
+    const out = new Float32Array(N * N), p = ROWS_PROFILE / 2, sm = x => (x = Math.min(Math.max(x, 0), 1), x * x * (3 - 2 * x));
+    const fold = (u, k) => (((Math.floor(u) + k) % m) + m) % m;
+    const lo = new Int32Array(N), ls = new Float64Array(N), swL = new Float64Array(m), swellL = new Float64Array(m);
+    for (let X = 0; X < N; X++) { const u = (X + 0.5) / N * m - 0.5; lo[X] = fold(u, 0); ls[X] = u - Math.floor(u); }
+    const [b0, b1] = [Math.sqrt(2 / PI), 1 / Math.sqrt(1 - 2 / PI)];
+    let mean = 0, sq = 0;
+    for (let Y = 0; Y < N; Y++) {
+      const j = (Y >> 1) - (Y & 1 ? 0 : 1), wy = W[Y & 1], r = [-1, 0, 1, 2].map(k => (((j + k) % n) + n) % n * n);
+      for (let f = 0; f < 5; f++) {
+        const a = fields[f], l = lines[f];
+        for (let x = 0; x < n; x++) l[x] = wy[0] * a[r[0] + x] + wy[1] * a[r[1] + x] + wy[2] * a[r[2] + x] + wy[3] * a[r[3] + x];
       }
-      if (y % 512 === 511) await pause();
+      const v = (Y + 0.5) / N * m - 0.5, t = v - Math.floor(v), q0 = fold(v, 0) * m, q1 = fold(v, 1) * m;
+      for (let x = 0; x < m; x++) { swL[x] = (1 - t) * swF[q0 + x] + t * swF[q1 + x]; swellL[x] = (1 - t) * swellF[q0 + x] + t * swellF[q1 + x]; }
+      const [l0, l1, l2, l3, l4] = lines;
+      for (let X = 0; X < N; X++) {
+        const i = (X >> 1) - (X & 1 ? 0 : 1), wx = W[X & 1], w0 = wx[0], w1 = wx[1], w2 = wx[2], w3 = wx[3];
+        const c0 = (i + n - 1) % n, c1 = (i + n) % n, c2 = (i + 1) % n, c3 = (i + 2) % n;
+        const ar = w0 * l0[c0] + w1 * l0[c1] + w2 * l0[c2] + w3 * l0[c3], ai = w0 * l1[c0] + w1 * l1[c1] + w2 * l1[c2] + w3 * l1[c3];
+        const br = w0 * l2[c0] + w1 * l2[c1] + w2 * l2[c2] + w3 * l2[c3], bi = w0 * l3[c0] + w1 * l3[c1] + w2 * l3[c2] + w3 * l3[c3];
+        const fb = w0 * l4[c0] + w1 * l4[c1] + w2 * l4[c2] + w3 * l4[c3];
+        const row = (0.5 + 0.5 * ar / (Math.sqrt(ar * ar + ai * ai) || 1)) ** p, cut = (0.5 + 0.5 * br / (Math.sqrt(br * br + bi * bi) || 1)) ** p;
+        const k0 = lo[X], k1 = (k0 + 1) % m, s0 = ls[X];
+        const s = sm(((1 - s0) * swL[k0] + s0 * swL[k1] + 1) / 2), depth = ROWS_DEPTH[0] + (ROWS_DEPTH[1] - ROWS_DEPTH[0]) * s;
+        const h = row * (1 - depth * (1 - cut)) + (ROWS_FINE[0] + (ROWS_FINE[1] - ROWS_FINE[0]) * s) * (Math.abs(fb) - b0) * b1 * (0.3 + 0.7 * row)
+          + ROWS_SWELL[0] * ((1 - s0) * swellL[k0] + s0 * swellL[k1]);
+        out[Y * N + X] = h; mean += h; sq += h * h;
+      }
+      if (Y % 256 === 255) await pause();
     }
     mean /= N * N;
+    const sd = Math.sqrt(Math.max(sq / (N * N) - mean * mean, 1e-12)), k = R.amp / sd;
     let most = 0;
-    for (let i = 0; i < N * N; i++) { out[i] -= mean; most = Math.max(most, out[i]); }
+    for (let i = 0; i < N * N; i++) { out[i] = Math.min(Math.max((out[i] - mean) * k, -ROWS_CLIP * R.amp), ROWS_CLIP * R.amp); most = Math.max(most, out[i]); }
     return { map: out, most };
   };
   // The camera's weak-colour law, on by default (?greys=0 gives the page as it was; see WEAK_LOOK in fs): by day the
@@ -14088,7 +14057,7 @@ const SkySound = (() => {
       // (A last newline: the last line, an #endif, is a directive.)
       let fsrc = document.getElementById(id).textContent.trim() + '\n';
       if (id === 'fs') fsrc = midLines(fsrc, mid);
-      if (id === 'fs') defs = Object.entries({ ...Q.fs, ORBIT_KM: `vec2(${ORBIT_KM.map(k => k.toFixed(1))})`, DECK_LIGHT: `vec2(${DECK_LIGHT.map(glslFloat)})`, SKY_UNIT: glslFloat(SKY_UNIT), ...(Q.pass > 1 ? { Q_PASS: Q.pass.toFixed(1) } : {}), ...(Q.ciPass > Q.pass ? { Q_CI_PASS: Q.ciPass.toFixed(1) } : {}), ...(Q.ciPass > 1 ? { Q_CI_JITTER: 1 } : {}), ...(Q.frame < 1 ? { Q_FRAME: Q.frame.toFixed(2) } : {}), ...(Q.airLut && fine ? { Q_AIR_LUT: 1, Q_LUT_AZ: Q.airLut[0], Q_LUT_EL: Q.airLut[1], Q_LUT_S: Q.airLut[2], Q_LUT_MRT: LUT_MRT } : {}), ...(mid && rollSize !== ROLLS ? { Q_ROLL_KM: (rollSize * ROLL_TEXEL).toFixed(1) } : {}), ...(LAND_ON ? { LAND: 1 } : {}), ...(GREYS_ON ? { WEAK_LOOK: weakLook } : {}), ...(DMAP ? { DMAP: 1, DMAP_N, DMAP_T: glslFloat(DMAP_T), DMAP_LEVELS, DMAP_BAND: glslFloat(DMAP_BAND) } : {}), ...(ROWS ? { ROWS: 1, ROWS_FLAT: glslFloat(ROWS.flat), ROWS_CMAX: glslFloat((1 - ROWS.lump) * ROWS.amp * ROWS_CLIP / Math.sqrt(8) + ROWS.lump * ROWS.lh), ROWS_MAP_KM: glslFloat(ROWS_MAP_KM), ROWS_BN: glslFloat(ROWS_BN), ROWS_SQUEEZE: `vec3(${[-Math.sin(ROWS_TH0 * Math.PI / 180), 0, Math.cos(ROWS_TH0 * Math.PI / 180)].map(c => glslFloat(c * (1 - 1 / ROWS_ALONG))).join(', ')})`, ROWS_CREST: `vec3(${[-Math.sin(ROWS_TH0 * Math.PI / 180), 0, Math.cos(ROWS_TH0 * Math.PI / 180)].map(glslFloat).join(', ')})`, ROWS_MIX: glslFloat(ROWS.mix < 0 ? -1 : ROWS.mix), ROWS_REGION: `vec2(${ROWS_REGION.map(glslFloat)})` } : {}) }).map(([k, v]) => `#define ${k} ${v}\n`).join('') + (defs || '');
+      if (id === 'fs') defs = Object.entries({ ...Q.fs, ORBIT_KM: `vec2(${ORBIT_KM.map(k => k.toFixed(1))})`, DECK_LIGHT: `vec2(${DECK_LIGHT.map(glslFloat)})`, SKY_UNIT: glslFloat(SKY_UNIT), ...(Q.pass > 1 ? { Q_PASS: Q.pass.toFixed(1) } : {}), ...(Q.ciPass > Q.pass ? { Q_CI_PASS: Q.ciPass.toFixed(1) } : {}), ...(Q.ciPass > 1 ? { Q_CI_JITTER: 1 } : {}), ...(Q.frame < 1 ? { Q_FRAME: Q.frame.toFixed(2) } : {}), ...(Q.airLut && fine ? { Q_AIR_LUT: 1, Q_LUT_AZ: Q.airLut[0], Q_LUT_EL: Q.airLut[1], Q_LUT_S: Q.airLut[2], Q_LUT_MRT: LUT_MRT } : {}), ...(mid && rollSize !== ROLLS ? { Q_ROLL_KM: (rollSize * ROLL_TEXEL).toFixed(1) } : {}), ...(LAND_ON ? { LAND: 1 } : {}), ...(GREYS_ON ? { WEAK_LOOK: weakLook } : {}), ...(DMAP ? { DMAP: 1, DMAP_N, DMAP_T: glslFloat(DMAP_T), DMAP_LEVELS, DMAP_BAND: glslFloat(DMAP_BAND) } : {}), ...(ROWS ? { ROWS: 1, ROWS_FLAT: glslFloat(ROWS.flat), ROWS_CMAX: glslFloat(ROWS.amp * ROWS_CLIP + ROWS.lh * (1 - ROWS_HEAD_MEAN)), ROWS_LH: glslFloat(ROWS.lh), ROWS_HIN: glslFloat(ROWS.hin), ROWS_HEAD_MEAN: glslFloat(ROWS_HEAD_MEAN), ROWS_AMP: glslFloat(ROWS.amp), ROWS_KNOB: glslFloat(ROWS.knob), ROWS_IN: glslFloat(ROWS.inside), ROWS_MAP_KM: glslFloat(ROWS_MAP_KM), ROWS_BN: glslFloat(ROWS_BN), ROWS_SQUEEZE: `vec3(${[-Math.sin(ROWS_TH0 * Math.PI / 180), 0, Math.cos(ROWS_TH0 * Math.PI / 180)].map(c => glslFloat(c * (1 - 1 / ROWS_ALONG))).join(', ')})`, ROWS_CREST: `vec3(${[-Math.sin(ROWS_TH0 * Math.PI / 180), 0, Math.cos(ROWS_TH0 * Math.PI / 180)].map(glslFloat).join(', ')})`, ROWS_MIX: glslFloat(ROWS.mix < 0 ? -1 : ROWS.mix), ROWS_REGION: `vec2(${ROWS_REGION.map(glslFloat)})` } : {}) }).map(([k, v]) => `#define ${k} ${v}\n`).join('') + (defs || '');
       if (defs) fsrc = fsrc.replace('#version 300 es', '#version 300 es\n' + defs);
       return fsrc;
     };
@@ -15561,7 +15530,7 @@ const SkySound = (() => {
       gl.deleteFramebuffer(fb);
       const [, g, b, al] = [...px].map(v => v / 255);
       const cm = 0.4 * (0.6 * g + 0.4 * b) + 0.6 * (0.45 * g + 0.35 * b + 0.2 * al);
-      rowsMean = [Math.min(Math.max((cm - 0.2) / 0.5, 0), 1), Math.max(0.35 * b + 0.35 * g + 0.3 * b - 0.3, 0), r.most];
+      rowsMean = [Math.min(Math.max((cm - 0.2) / 0.5, 0), 1), Math.max(0.35 * b + 0.35 * g + 0.3 * b - 0.3, 0), r.most + ROWS.lh * (1 - ROWS_HEAD_MEAN)];
       for (const p of [shadowProg, dmapProg]) if (p) {
         gl.useProgram(p);
         gl.uniform3fv(gl.getUniformLocation(p, 'uRowsMean'), rowsMean);
