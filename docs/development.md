@@ -777,6 +777,28 @@ The shaders must run on any WebGL2. The code keeps these rules:
   without the ceiling; written `max(1.0 - (1.0 - DECK_TOP) * w, 1.0 - w +
   uCloud * w)`, the same value with 15 instructions more and nothing
   taken out of the loop, 1.01 times.
+- **Mind what the clouds' march keeps live (Direct3D 11).** Measured on
+  a probe (issue #211; ANGLE, RTX 3090), not on main:
+  - A value set inside the first stage's branch of the march and read
+    only after the light loop cost 2.0 ms a frame on `overcast`, with the
+    same instruction count (a float and a bool alike): the cost arose in
+    the driver's compile, not in the translated shader. Where such a
+    value can be made at the read from quantities the march already
+    carries, make it there.
+  - A value made only of the ray's direction and uniforms (such as
+    `dot(d, uLight)`), written inside the march, is lifted out of the
+    loop and kept live through it: 15 to 20 % of the frame on `overcast`,
+    also where its branch was never taken. Built from what the march
+    carries (`dot(ps, uLight) / tE`) it cost nothing.
+  - One more read of the cloud density inside the light loop cost 1.4 ms
+    a frame.
+  - Every call of a function that reads the cloud field is compiled as a
+    copy of the whole field, inside a short loop the compiler unrolls
+    too: a pass with 16 such calls took 60 s to compile (12504
+    instructions); with each function called at one place, inside a loop
+    the compiler cannot unroll, 3.2 s (2637 instructions).
+  - These effects are neither additive nor monotonic: time each
+    structural change with `node tools/sky.mjs d3dperf`, one at a time.
 - **Code that only the view from orbit needs stays out of the programs
   that draw below 40 km.** It goes inside `#ifdef CELLS`: the page draws
   with the programs compiled with it only over `ORBIT_KM[0]`, and links
