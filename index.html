@@ -1974,6 +1974,28 @@ uniform float uLowTowers;   // the record's towers: the share of them that the l
 uniform sampler3D uNoise;
 // The heads of heaps, repeating: round heads of 2 km, 1 km, 500 m and 250 m in a tile (R, G, B, A; 0.5 at a head's rim).
 uniform sampler3D uHeads;
+#ifdef ROWS
+// The probe ?rows=1 (#216): how far its rows stand over a sheet's mean top or under it, km where the sheet's domes
+// count in full (domed 1), repeating over ROWS_MAP_KM: a corrugation with a direction and lumps on its crests, less
+// their mean (baked in the script at start, see rowsMap there; R16F, mipmapped, so that from afar it goes to 0).
+uniform sampler2D uRowsMap;
+// Set in the script once uNoise and the map are made (see rowsMap there): x, the share of the sheet's shape that the
+// noise's mean gives (clamped as shape's is); y, its relief's term, before CF_RELIEF (the two for the mean top); z,
+// the most the map holds, km. (Read here from the textures' last levels at each place, the reads were taken out of
+// the march by Direct3D's compiler and held through it and the light's loop: the probe cost the overcast frame a
+// fifth more.)
+uniform vec3 uRowsMean;
+#endif
+#ifdef DMAP
+// The probe ?dmap=1 (#211): maps of a deck round the eye, DMAP_LEVELS levels of DMAP_N texels, level k's texels
+// DMAP_T 4^k km square, each fixed to the world (see DMAP_PASS): layer 2k the deck's top (the height where the depth
+// from above reaches 1, km), the optical depth along the light from there and from DMAP_UNDER km under it, and the
+// column's deep term; layer 2k + 1 that term blurred, and the two depths and the deep term each gone over into its
+// mean round the texel the more, the coarser the level (see DMAP_PASS). uDmapAt[k]: level k's corner from the eye (km, along x and z),
+// z 1 where it may be read.
+uniform highp sampler2DArray uDmap;
+uniform vec4 uDmapAt[DMAP_LEVELS];
+#endif
 // The towers' models, side by side along x (see cloudShape): how far inside the model's surface a place is.
 uniform sampler3D uTower;
 // Weather map, repeating (see cloudLayer). R: the amount of low cloud, G:
@@ -2021,6 +2043,10 @@ layout(location = 0) out uvec4 outMid;
 //]
 #else
 layout(location = 0) out vec4 outColor;
+#ifdef DMAP_PASS
+// (The probe ?dmap=1's map, in its blur pass: the top, see DMAP_PASS.)
+layout(location = 1) out vec4 outTop;
+#endif
 #endif
 // The passes before the scene, which it reads: layer 0 the cirrus's (the
 // bits of tHigh and lk, and Th), layer 1 the low clouds' (see CLOUD_PASS).
@@ -3345,6 +3371,10 @@ float cloudShape(vec3 p, float lod, bool fine, out float y, out vec4 q, out floa
   // (A margin: the map of the tops reads four places in each texel, and a
   // heap's depth rises steeply across one.)
   float topsOld = max(am > 0.0 && !all ? a.level + a.depth * tOld * (1.0 + 0.7 * CF_RELIEF * (1.0 - a.form)) + 0.03 + 0.06 * a.depth - h : -9.0, towerKm);
+#ifdef ROWS
+  // (The probe ?rows=1: its crests and lumps stand up to ROWS_CMAX km over the mean top, see below.)
+  if (am > 0.0 && !all) topsOld += ROWS_CMAX;
+#endif
   // (Where there are heaps, their own domes say how high: below.)
   if (heapMix <= 0.0) return topsOld;
 #else
@@ -3355,6 +3385,11 @@ float cloudShape(vec3 p, float lod, bool fine, out float y, out vec4 q, out floa
   // (And lower by the least its domes sink it, below, where no heap stands: from afar that is their mean. Over the
   // old bound, the march stepped through clear air with the whole shape worked out at each step.)
   if (heapMix <= 0.0) tTop -= CF_DOMES.x * CF_DOME_MEAN.y * smoothstep(-1.75, -0.25, lod) * (1.0 - a.form) * (1.0 - uLow.w);
+#ifdef ROWS
+  // (The probe ?rows=1: its cut keeps every top under this bound, and its map stands up to uRowsMean.z km over it,
+  // times its weight, see below: at most that of the region and the domes, known here.)
+  if (!all) tTop += (ROWS_MIX < 0.0 ? smoothstep(ROWS_REGION.x, ROWS_REGION.y, a.far.g) : ROWS_MIX) * (1.0 - a.form) * (1.0 - uLow.w) * uRowsMean.z / a.depth;
+#endif
   if (t >= tTop && towerKm < -CF_OUT) return max(-(t - tTop) * a.depth - 0.02, towerKm + 0.5 * CF_OUT);
   if (overBase <= -0.1) return base;
 #endif
@@ -3464,15 +3499,48 @@ float cloudShape(vec3 p, float lod, bool fine, out float y, out vec4 q, out floa
   // made the overcast deck's frame a quarter dearer on Direct3D 11 and on GL.) That is where its field is over 0, or
   // under it by no more than the knobs that the fine noise raises where the form is high (see cloudField): from the
   // field over 0 alone, such knobs kept the top undipped just over it, and could stand over a crease.
+#ifdef ROWS
+  // The probe ?rows=1 (#216). A sheet's top here, in depths over its base, is T = (1 + rise) S - dip, with S where
+  // the profile without the dip meets the amount. The probe moves it towards a top of rows, by rowsW: the probe's
+  // weight here (ROWS_MIX, or where that is under 0, the slow field far.g: decks of heaps in some regions, rows in
+  // others), less towards a gap (S small), so that the gaps keep their edges. The top of rows is
+  // Tm + ROWS_FLAT (T - Tm) + domed r: T's relief cut about Tm, the top that the noise's mean gives (uNoise's last
+  // level holds the mean of each channel, read once by the script: uRowsMean; the terms are those of the sheet above,
+  // written again here for the probe only), and r from the map: rows with a direction, lumps on their crests (see
+  // rowsMap in the script). A shift of the profile, as the dip. Before the domes' read, the most it may raise the top
+  // here (rowsUp): the field is taken that far up, for the gate below and where the gate keeps it out.
+  // (One read of a map baked in the script, no branch: the corrugation and the lumps worked out here from two maps
+  // and a second read of the heads, each where the probe had a weight, cost the overcast frame a seventh more on
+  // Direct3D 11 even where none of it ran.)
+  float rowsReg = ROWS_MIX < 0.0 ? smoothstep(ROWS_REGION.x, ROWS_REGION.y, far.g) : ROWS_MIX;
+  float rowsS = sqrt(max(1.0 - (1.0 - am) / max(shape, 1e-3), 0.0)), rowsTop = (1.0 + rise) * rowsS;
+  float rowsW = smoothstep(0.15, 0.45, rowsS) * domed * rowsReg;
+  float rowsMean = (1.0 + CF_RELIEF * uRowsMean.y * domed) * sqrt(max(1.0 - (1.0 - am) / mix(CF_FLOOR * closed, 1.0, uRowsMean.x), 0.0))
+    - CF_DOMES.x * mix(CF_DOME_MEAN.x, CF_DOME_MEAN.y, big) * domed;
+  float rowsUp = rowsW * ((1.0 - ROWS_FLAT) * max(rowsMean - rowsTop, 0.0) + domed * uRowsMean.z / a.depth);
+  d = shape * (1.0 - pow(max((t - rowsUp) / (1.0 + rise), 0.0), k)) - (1.0 - am);
+#endif
   if (d > -0.2 * CF_KNOB * a.form && domed > 0.0) {
     float fade = smoothstep(-1.75, -0.25, lod), fall = mix(CF_DOME_MEAN.x, CF_DOME_MEAN.y, big);
     if (fade < 1.0) {
+#ifdef ROWS
+      // (The probe: read squeezed along the crests' mean direction, domes ROWS_ALONG times as long along a crest as
+      // across.)
+      vec3 v = 2.0 * textureLod(uHeads, q.xyz - ROWS_SQUEEZE * dot(q.xyz, ROWS_CREST), max(lod, 0.0)).rgb - 1.0;
+#else
       vec3 v = 2.0 * textureLod(uHeads, q.xyz, max(lod, 0.0)).rgb - 1.0;
+#endif
       vec3 hs = clamp(0.5 * (mix(v, v * v, step(0.0, v)) + 1.0), 0.0, 1.0);
       float dome = max(mix(CF_DOME_W.x, CF_DOME_W.y, big) * hs.r, max(mix(CF_DOME_W.z, CF_DOME_W.w, big) * hs.g, CF_DOME_B * hs.b));
       fall = mix(pow(1.0 - dome, CF_DOMES.y), fall, fade);
     }
     float dip = CF_DOMES.x * fall * domed;
+#ifdef ROWS
+    // (The map, read at the place through its mipmaps: from afar it goes to 0. A level finer than the field's: at its
+    // own, the rows went to an even grain in the middle distance, where the photographs keep fine rows. Tm - T = rowsMean -
+    // rowsTop + dip.)
+    dip -= rowsW * ((1.0 - ROWS_FLAT) * (rowsMean - rowsTop + dip) + domed / a.depth * textureLod(uRowsMap, x / ROWS_MAP_KM, max(lod + log2(TEXEL_KM * ROWS_BN / ROWS_MAP_KM) - 1.0, 0.0)).r);
+#endif
     prof = 1.0 - pow(max((t + dip) / (1.0 + rise), 0.0), k);
     d = shape * prof - (1.0 - am);
     // Over the sunk top: how far, km, from the profile solved for d = 0 here (see the march). Not where heaps or towers
@@ -4420,6 +4488,239 @@ float seaThrough(vec3 p, float jitter) {
   }
   return sum / float(LIGHT_TAPS);
 }
+
+#ifdef DMAP
+// The probe ?dmap=1's light on a deck (issue #211), from a Monte Carlo of
+// the page's own deck at suns 10, 20, 45 and 78 degrees up: at a point, per
+// unit of the sun's light on a level surface, (DMAP_SHARP) e^-(DMAP_RATE
+// tauS), tauS the optical depth along the light from the point, which the
+// map gives at the deck's top there and DMAP_UNDER km under it (a line in
+// the height between); plus (DMAP_DEEP) the column's deep term, sum of
+// DMAP_DEEPK sig dz e^-(DMAP_DEEPK (tauV + tauS)) down the column (light
+// that went deep and came out near where it went in), and (DMAP_SPREAD) that
+// term blurred over 150 m (light that came out farther off), and a constant
+// (DMAP_CONST). Each weight a line in the sine of the sun's height m (the
+// deep term's in 1 / m, m at least DMAP_MU), fitted once for all four suns
+// and two decks (main's top and ?rows=1's): on the page's own renders of
+// each term alone straight down from 11 km, against the Monte Carlo's
+// whole light less the page's own sky part, each picture's mean level
+// weighted in (so the whole picture keeps its level where the sky's part
+// is off). The level DMAP_GAIN, a line in m, sets the page's whole light
+// on those renders: summed from the terms drawn one by one, it came out
+// 0.89 to 1.00 of the light drawn whole (10 to 78 degrees, alike on both
+// decks).
+const vec2 DMAP_SHARP = vec2(0.2797, -0.2689), DMAP_DEEP = vec2(-0.1677, 0.2451), DMAP_SPREAD = vec2(0.7706, -0.2457);
+const vec2 DMAP_CONST = vec2(-0.1756, 0.1421);
+const vec2 DMAP_GAIN = vec2(0.871, 0.136);
+const float DMAP_RATE = 0.5, DMAP_DEEPK = 0.04, DMAP_UNDER = 0.1, DMAP_MU = 0.1736;
+// How far a level of texels T km goes over into the means round its texels (see dmapLit and DMAP_PASS's blur): four
+// places sample a texel of 1 or 4 km as a few random draws of cloud some 250 m across, and the coarse levels' values
+// were noise from one texel to the next (lag-1 correlation 0.15 to 0.5): blotches and speckle seen from 400 km. That
+// noise stays as the texel grows, while what a texel's mean truly differs by falls as the square of its size.
+const float DMAP_MEANT = 0.25;
+// The pixel's width over a level's texel where the march goes over from that level to the next (see DMAP in clouds):
+// straight down, the levels' light agreed within 2 % where the pixel was 0.27 of the finer one's texel (level 1 against
+// 2 from 40 km), but at 0.67 the finer one came out 13 % lighter at a sun of 10 degrees (1 against 2 from 100 km; 2.5 %
+// at 45 degrees). (Straight down from 11 km the finest level's pixel is 0.29 to 0.35 of its texel: the light of the
+// Monte Carlo was fitted there.)
+const vec2 DMAP_FOOT = vec2(0.4, 0.6);
+// What the finest level's sharp term lets through, on the mean over its ground, over the mean of e^-DMAP_RATE t0 of its
+// places (t0 from each place's own top), a line in the sun's sine m: 0.64, 0.69, 0.79 and 0.85 at suns of 10, 20, 45
+// and 78 degrees, straight down from 11 km (#211, step 20). (The finest level reads its texels' depths filtered between
+// them, and the line's run with the point's height, both darker than the mean of the places' own.) A coarse texel
+// keeps its places' e^-DMAP_RATE t0 times this (see dmapTexel).
+const vec2 DMAP_ONE = vec2(0.6, 0.26);
+float dmapGo(float T) {
+  return T * T / (T * T + DMAP_MEANT * DMAP_MEANT);
+}
+// Each level's light, times this (DMAP_LEVEL_A + DMAP_LEVEL_B m + DMAP_LEVEL_C m^2 for level k, its components 1 to
+// 3; level 0: 1), is the finest level's over the same ground. What it makes up for is how the march draws a level,
+// not the deck: the finer levels' light at the point's own height and filtered between texels (see DMAP_ONE), each
+// level read from its own distance. Measured on the page's renders of each level alone, straight down, from 11 km
+// (level 1 against 0), 40 km (2 against 1) and 150 km (3 against 2), on four decks (cover 0.9, 1, another place, and
+// ?rows=1), the products at suns of 10, 20, 45 and 78 degrees came out at 1.062, 1.036, 1.004, 0.994 (level 1),
+// 1.086, 1.086, 1.030, 1.013 (2) and 1.018, 1.056, 1.036, 0.987 (3), each deck's within 2 % of them but ?rows=1's
+// level 3 (up to 3.6 % under) (#211, step 22). (They went apart with the cover while a coarse texel with one place on
+// the thin cloud by a hole counted as four in the means round it: see DMAP_PASS's blur. Before step 20, the coarse
+// levels' sun part was 0.76 of the finest's at 10 degrees: from orbit the finest levels stood out as a lighter square.)
+const vec3 DMAP_LEVEL_A = vec3(1.0927, 1.1089, 0.9788), DMAP_LEVEL_B = vec3(-0.1946, -0.0965, 0.3066), DMAP_LEVEL_C = vec3(0.0962, -0.0045, -0.3071);
+float dmapLevel(int k, float m) {
+  vec3 g = DMAP_LEVEL_A + (DMAP_LEVEL_B + DMAP_LEVEL_C * m) * m;
+  return k == 0 ? 1.0 : k == 1 ? g.x : k == 2 ? g.y : g.z;
+}
+// Beyond the last level (1024 km off), main's light on a sheet times this (m: the sun's sine), its level matched to
+// the maps' (times dmapLevel): straight down from 400 km, on the four decks of dmapLevel, main's light was matched to
+// the last level's by 0.252, 0.598, 1.547 and 1.68 at suns of 10, 20, 45 and 78 degrees (geometric mean), each deck's
+// within 2.5 % of that but at full cover under a high sun (4 % under). Main's light goes with the cover otherwise than
+// the maps': at cover 0.6, seen from 400 km where heaps and deck mix, it was 7 to 18 % off (#211, step 22).
+float dmapFar(float m) {
+  return clamp(max(1.93 * (m - 0.043), 2.635 * (m - 0.12)), 0.1, 1.68);
+}
+// The view's direction: factors on the sharp term and on the rest, fitted (#211, step 17) to the Monte Carlo's
+// tallies of the page's deck seen 25 and 60 degrees under the horizon, towards the sun, across and away from it, at
+// suns of 10, 20, 45 and 78 degrees, on the page's renders of each term alone. cv: the cosine of the view's angle
+// from the zenith, cs: of the angle the light turns through (dot(d, uLight)), m: the sun's sine. The sharp term
+// moves from the law straight down (fitted there) towards a phase function (Henyey-Greenstein of g DMAP_VIEW.x)
+// as the view tilts, by DMAP_VIEW.y (1 - cv): forward scattering (looking towards the sun) brightens it up to
+// DMAP_PEAK times; the rest (diffuse) a little, by (DMAP_VIEW.z + DMAP_VIEWM (0.5 - m)) (1 - cv), brighter seen
+// aslant under a low sun, and by DMAP_VIEW.w (cs + m) in its logarithm. Both are 1 straight down, where the law
+// was fitted.
+const vec4 DMAP_VIEW = vec4(0.97, 1.015, -0.083, 0.407);
+const float DMAP_VIEWM = 0.835, DMAP_PEAK = 20.0;
+float dmapPhase(float c) {
+  float g = DMAP_VIEW.x;
+  return (1.0 - g * g) / pow(1.0 + g * g - 2.0 * g * c, 1.5);
+}
+vec2 dmapView(float cv, float cs, float m) {
+  float w = DMAP_VIEW.y * (1.0 - clamp(cv, 0.0, 1.0)), r = min(dmapPhase(cs) / dmapPhase(-m), DMAP_PEAK);
+  return vec2(max(1.0 - w + w * r, 0.0), (1.0 + (DMAP_VIEW.z + DMAP_VIEWM * (0.5 - m)) * (1.0 - cv)) * exp(DMAP_VIEW.w * (cs + m)));
+}
+// Level k's light at uv (per unit of the sun's light on a level surface) at the point ps (sun's sine m; f: dmapView).
+float dmapLit(int k, vec2 uv, vec3 ps, float m, vec2 f) {
+  // (The top from layer 2k; the depths along the light and the deep term from layer 2k + 1, each gone over into its
+  // mean round the texel by dmapGo. So does the line's run with the point's height: a coarse texel's top is the
+  // mean of four places, and the drawn cloud's height against it was noise too, light and dark polygons.)
+  vec4 a = vec4(textureLod(uDmap, vec3(uv, float(2 * k)), 0.0).x, 0.0, 0.0, 0.0), b = textureLod(uDmap, vec3(uv, float(2 * k + 1)), 0.0);
+  a.yzw = b.yzw;
+  float spread = b.r;
+  float tS = max(a.y + (a.z - a.y) / DMAP_UNDER * (a.x - heightAt(ps)) * (1.0 - dmapGo(DMAP_T * exp2(2.0 * float(k)))), 0.0);
+  float lit = f.x * (DMAP_SHARP.x + DMAP_SHARP.y * m) * exp(-DMAP_RATE * tS) + f.y * ((DMAP_DEEP.x + DMAP_DEEP.y / max(m, DMAP_MU)) * a.w
+            + (DMAP_SPREAD.x + DMAP_SPREAD.y * m) * spread + DMAP_CONST.x + DMAP_CONST.y * m);
+  return (DMAP_GAIN.x + DMAP_GAIN.y * m) * m * dmapLevel(k, m) * max(lit, 0.0);
+}
+#endif
+#ifdef DMAP_PASS
+// The probe's map (see uDmap), a texel a fragment: uDmapO, its corner from
+// the eye (km, x and z); uDmapSun, the light it is drawn for. uDmapStep 0:
+// the depths into a texture of its own (uDmapIn), some rows a frame; 1: the
+// deep term blurred; 2: the map shown, a mix of the last one (uDmapArr's
+// layer uDmapFade.w + 2, shifted by uDmapFade.xy texels) and the new one
+// (layer uDmapFade.w) by uDmapFade.z. The field is read as the march reads
+// it straight down from 11 km (DMAP_LOD: 12.5 m), with the fine noise: the
+// same cloud as drawn (without it, the deck is another cloud: its column 9 %
+// deeper, its top 26 m higher). Each texel is the mean of 2 by 2 places in
+// it, the depths along the light in steps of DMAP_DS, each place's a
+// quarter of a step on from the last.
+uniform vec2 uDmapO;
+uniform vec3 uDmapSun;
+uniform float uDmapStep;
+uniform highp sampler2D uDmapIn;
+uniform highp sampler2DArray uDmapArr;
+uniform vec4 uDmapFade;
+// The level's texel (km). (Every level reads the field at the finest level's detail: a level of detail from a
+// uniform made Direct3D's compile of this program take more than five minutes.)
+uniform float uDmapT;
+const float DMAP_LOD = -2.32, DMAP_DZ = 0.0125, DMAP_DS = 0.05, DMAP_DZD = 0.025, DMAP_BLUR = 0.15, DMAP_MEAN = 2.5;
+const int DMAP_STRIDE = 4;
+// Before each read of the field: the globals that cloudShape does not set at every call (sheetF, swirl, knob; see
+// there) set as at the program's start, so that a read depends on its place alone, not on the read before it. Left
+// as they were, a read over the heaps' highest reach (cloudShape's early return) took sheetF from the read before:
+// a path along the light out of a heap's top went on through cloud of the density last met, up to the layer's top,
+// and the depths along the light at heaps and towers went with the order of the reads (up to 4 times as deep).
+#define DMAP_CLEAN sheetF = -9.0; swirl = vec3(0.0); knob = 0.5
+// A place x km from the eye along x and z, h km high, as the march's places are (p less eye(); see heightAt).
+vec3 dmapPlace(vec2 x, float h) {
+  float r2 = dot(x, x), r = RG + h;
+  return vec3(x.x, h - uAlt - r2 / (sqrt(r * r - r2) + r), x.y);
+}
+// The tops round x (the map of the tops: within 1 texel, k 0; 8 texels, k 3), km.
+float dmapTops(vec2 x, int k) {
+  ivec2 n = textureSize(uTops, 0);
+  return min(CB + (CT - CB) * texelFetch(uTops, ivec2(fract((x + uDrift) / WEATHER_KM) * vec2(n)) % n, 0)[k] + 0.02, CT);
+}
+// The deck's top at x: where the depth from above reaches 1 (CB less 0.1 where it does not).
+float dmapTop(vec2 x) {
+  float h = dmapTops(x, 0), tau = 0.0;
+  for (int i = 0; i < LONG_N(400); i++) {
+    if (h < CB) break;
+    DMAP_CLEAN;
+    float s = cloudDensity(dmapPlace(x, h - 0.5 * DMAP_DZ), DMAP_LOD, true) * DMAP_DZ;
+    if (tau + s >= 1.0) return h - DMAP_DZ * (1.0 - tau) / s;
+    tau += s;
+    h -= DMAP_DZ;
+  }
+  return CB - 0.1;
+}
+// The optical depth along the light from x at height h up to end km (off: where in its step the first read lies).
+float dmapSun(vec2 x, float h, float off, float end) {
+  if (uDmapSun.y < 0.005) return 0.0;
+  vec3 p = dmapPlace(x, h);
+  float tau = 0.0;
+  for (int i = 0; i < LONG_N(300); i++) {
+    vec3 q = p + uDmapSun * ((float(i) + off) * DMAP_DS);
+    if (heightAt(q) > end || tau > 40.0) break;
+    DMAP_CLEAN;
+    tau += cloudDensity(q, DMAP_LOD, true) * DMAP_DS;
+  }
+  return tau;
+}
+// The column's deep term at x from start km down, with the depth along the light t0 + g (top - h) at each height h.
+float dmapDeep(vec2 x, float start, float top, float t0, float g, float off) {
+  float tauV = 0.0, sum = 0.0;
+  for (int i = 0; i < LONG_N(300); i++) {
+    float h = start - (float(i) + off) * DMAP_DZD;
+    if (h < CB) break;
+    DMAP_CLEAN;
+    float s = cloudDensity(dmapPlace(x, h), DMAP_LOD, true) * DMAP_DZD;
+    sum += DMAP_DEEPK * s * exp(-DMAP_DEEPK * (tauV + 0.5 * s + max(t0 + g * (top - h), 0.0)));
+    tauV += s;
+  }
+  return sum;
+}
+// The place k of a texel at x (km), of 2 by 2.
+vec2 dmapAt(vec2 x, int k) {
+  return x + (vec2(k % 2, k / 2) - 0.5) * 0.5 * uDmapT;
+}
+// (Each function that reads the field is called at one place in the program, in loops the compiler cannot unroll
+// (LONG_N): Direct3D's compiler makes a copy of the field for each call; with the 16 calls of the places written out,
+// it took 60 s over this program (3 s so), and the page's first picture came a minute later.)
+vec4 dmapTexel(vec2 x) {
+  // (The means over the places that have a top: a hole among them would lower the top, and the light of the deck
+  // round it, seen at its own top, would be lit as if above the deck: at texels of 250 m and more, bright patches.)
+  // (Every place is read, also those without a top. The order of the reads no longer matters: see DMAP_CLEAN.)
+  float h[4], c[4];
+  float n = 0.0, top = 0.0, e0 = 0.0, e1 = 0.0, deep = 0.0, t[8];
+  for (int k = 0; k < LONG_N(4); k++) {
+    h[k] = dmapTop(dmapAt(x, k));
+    c[k] = step(CB, h[k]);
+    n += c[k];
+    top += c[k] * h[k];
+  }
+  // (The top goes out with 16 times the count of the places that have one, to the blur pass: see DMAP_PASS.)
+  if (n < 0.5) return vec4(CB - 0.1, 0.0, 0.0, 0.0);
+  top = top / n + 16.0 * n;
+  float end = dmapTops(x, 3), go = dmapGo(uDmapT);
+  // Each place's light as the finest level would draw it there: its depths along the light (t[2k] under its own top,
+  // t[2k + 1] DMAP_UNDER under it) and its deep term down from its own top; the texel keeps their means (the depths as
+  // e^-DMAP_RATE tau), what the sharp term lets through going over into what the finest level draws on the mean
+  // (DMAP_ONE) as the line's run with the point's height goes (by dmapGo, see dmapLit). (A coarse texel took the
+  // depths of its places from the mean of their tops: a place under it was lit as if over the deck, one over it from
+  // inside.) (Place k = j / 2: under the top for j even, DMAP_UNDER under it for j odd.)
+  for (int j = 0; j < LONG_N(8); j++) {
+    int k = j / 2;
+    t[j] = c[k] * dmapSun(dmapAt(x, k), h[k] - float(j % 2) * DMAP_UNDER, (float(k) + 0.5) / 4.0, end);
+  }
+  for (int k = 0; k < LONG_N(4); k++) {
+    vec2 x1 = dmapAt(x, k);
+    float d = dmapDeep(x1, dmapTops(x1, 0), h[k], t[2 * k], (t[2 * k + 1] - t[2 * k]) / DMAP_UNDER, (float(k) + 0.5) / 4.0);
+    float m = max(dot(normalize(dmapPlace(x1, h[k]) + eye()), uDmapSun), 0.0), e = (DMAP_ONE.x + DMAP_ONE.y * m) * exp(-DMAP_RATE * t[2 * k]);
+    // (The law's light at the place straight down, which the march takes as nought where it comes out below it (thin
+    // cloud round the holes: 15 % of the finest level's texels at a sun of 10 degrees). A coarse texel's mean of the
+    // terms took those in below nought: what it would be raised by goes into the deep term, with the blur's weight.)
+    float dc = DMAP_DEEP.x + DMAP_DEEP.y / max(m, DMAP_MU) + DMAP_SPREAD.x + DMAP_SPREAD.y * m;
+    float lin = (DMAP_SHARP.x + DMAP_SHARP.y * m) * e + dc * d + DMAP_CONST.x + DMAP_CONST.y * m;
+    deep += c[k] * (d + go * max(-lin, 0.0) / dc);
+    e0 += c[k] * mix(exp(-DMAP_RATE * t[2 * k]), e, go);
+    e1 += c[k] * exp(-DMAP_RATE * t[2 * k + 1]);
+  }
+  return vec4(top, -log(max(e0 / n, 1e-6)) / DMAP_RATE, -log(max(e1 / n, 1e-6)) / DMAP_RATE, deep / n);
+}
+// The top and the count of the places that have one (of 4) from dmapTexel's first value.
+vec2 dmapCount(float x) {
+  float n = floor(x / 16.0);
+  return vec2(x - 16.0 * n, n);
+}
+#endif
 
 #ifdef SHADOW_MAP
 // One texel of a map's layer: the line through it along dir (plane axes
@@ -5477,6 +5778,48 @@ void clouds(vec3 o, vec3 d, float ta, float tb, float jitter,
       // level goes with about its square between forms of 0.5 and 0.7.)
       float dSlab = MSD.x / (4.0 * PI) * dark * (MSD.z + kb) / (1.0 + MSD.y * above / max(sunUp, 0.05) + kb) * crease;
       many = ms + mix(diffuse * mix(1.0, cells * deck.x / dSlab, slabLevel), mix(diffuse, cells * deck.x, formSheet), below);
+#ifdef DMAP
+      // (The probe ?dmap=1, issue #211.) On a sheet seen from above, the
+      // sun's light, scattered once and many times, is the maps' (see
+      // DMAP_SHARP and dmapLit) times the sun's sine (sOne + sMany are per
+      // unit of the sun's light across its beam): the finest level that
+      // holds the point, faded into the next over its outer DMAP_BAND
+      // texels; beyond the last, main's light times dmapFar, its level
+      // matched to the maps'. Heaps keep their light: by the form, as
+      // formSheet, and only seen from above (as the probe ?dsun=1 weighted
+      // its own).
+      {
+        float wMap = (fog ? 0.0 : formSheet) * (1.0 - smoothstep(0.0, 0.25, dot(d, upL)));
+        if (wMap > 0.0) {
+          float m = max(sunUp, 0.0), lit = 0.0, rest = 1.0;
+          // (The cosine of the turn from the light, dot(d, uLight), taken from ps = d tE: the same along the ray,
+          // written so, Direct3D's compiler took it out of the march and kept it live through it: 1.16 times main's
+          // frame overcast, also where the branch was never taken.)
+          vec2 f = dmapView(-dot(d, upL), dot(ps, uLight) / tE, m);
+          // (The levels in a loop the compiler cannot unroll, which ends at the first that holds the point whole.)
+          // A level but the last gives way to the next as the pixel there grows to half its texel (DMAP_FOOT):
+          // seen from 100 km and more, a finer level came out as a lighter, textured square in the coarser one's
+          // field, though from close by they agree. So the texture fades with the distance, not at a level's edge.
+          // (The pixel's width written as the march writes it, 0.8 pix tE: written pix tE, Direct3D's compiler kept pix
+          // live through the march for it, and the frame overcast took 1.18 times main's; so, 1.02 (#211, step 21).)
+          float foot = 0.8 * pix * tE;
+          for (int k = 0; k < LONG_N(DMAP_LEVELS); k++) {
+            float size = float(DMAP_N) * DMAP_T * exp2(2.0 * float(k));
+            vec2 uv = (ps.xz - uDmapAt[k].xy) / size, e = min(uv, 1.0 - uv) * float(DMAP_N);
+            float w = uDmapAt[k].z * smoothstep(0.0, DMAP_BAND, min(e.x, e.y));
+            if (k < DMAP_LEVELS - 1) w *= 1.0 - smoothstep(0.8 * DMAP_FOOT.x, 0.8 * DMAP_FOOT.y, foot * float(DMAP_N) / size);
+            if (w > 0.0) {
+              lit += rest * w * dmapLit(k, uv, ps, m, f);
+              rest *= 1.0 - w;
+              if (rest <= 0.0) break;
+            }
+          }
+          float far = 1.0 - wMap + wMap * rest * dmapFar(m);
+          one *= far;
+          many = many * far + wMap * lit;
+        }
+      }
+#endif
       // The sky's light, by how much of the sky the place sees; less where
       // less cloud surrounds the point, as the sun's light scattered many
       // times.
@@ -7860,6 +8203,66 @@ void main() {
                                                      : floatBitsToUint(uCiLights.x > 0.0 ? lkL.xy : lkL.zw);
   outCirrus = uvec4(floatBitsToUint(tHigh), packUnorm2x16(vec2(lkA, ciGlow)), lb);
   gl_FragDepth = Th;
+}
+#elif defined(DMAP_PASS)
+// The probe ?dmap=1's map (see uDmap and dmapTexel).
+void main() {
+  ivec2 c = ivec2(gl_FragCoord.xy);
+  if (uDmapStep < 0.5) {
+    outColor = dmapTexel(uDmapO + gl_FragCoord.xy * uDmapT);
+    return;
+  }
+  if (uDmapStep > 1.5) {
+    int l = int(uDmapFade.w);
+    ivec2 q = c + ivec2(uDmapFade.xy);
+    outColor = texelFetch(uDmapArr, ivec3(c, l), 0);
+    if (all(greaterThanEqual(q, ivec2(0))) && all(lessThan(q, textureSize(uDmapArr, 0).xy)))
+      outColor = mix(texelFetch(uDmapArr, ivec3(q, l + 2), 0), outColor, uDmapFade.z);
+    return;
+  }
+  // The deep term blurred: a Gaussian of DMAP_BLUR km (sd), out to 3 sd, within the map (spread). And the depths along
+  // the light and the deep term, each gone over into its mean round the texel (a Gaussian of DMAP_MEAN texels) by
+  // dmapGo of the texel; over the places that have a top, each texel weighed by how many of its four do (with the
+  // holes' noughts in it, the deep term was dark round every hole, a grey halo some kilometres wide; with each texel
+  // that had one weighed whole, the coarser the level, the more a texel with one place on the thin cloud by a hole
+  // counted as four, and the levels' light went apart with the cover (#211, step 22)). (The depths' mean is that of the light they let through,
+  // e^-DMAP_RATE tau, as the sharp term takes it: a mean of the depths themselves let less through than the places
+  // did, and the coarse levels came out darker.)
+  // (Levels 2 and 3 take the mean over every DMAP_STRIDE-th texel, on a lattice fixed to the map (read so round each
+  // texel, the mean drew a pattern of the stride's period): Gaussians of 10 and 40 km. With 2.5 texels, the thin
+  // cloud round the holes, dark along their rims at the finest level, came out from 100 to 400 km as soft grey
+  // blotches some kilometres wide round each cluster of holes, where main's deck is evenly white (#211, steps 21
+  // and 22). Level 3's light so is some 4 to 8 % more, on every deck alike: see dmapLevel.)
+  ivec2 n = textureSize(uDmapIn, 0);
+  int st = uDmapT > 0.5 ? DMAP_STRIDE : 1;
+  ivec2 c0 = c / st * st;
+  float s = DMAP_BLUR / uDmapT, wsum = 0.0, msum = 0.0, sum = 0.0;
+  vec3 mean = vec3(0.0);
+  for (int j = -7; j < LONG_N(8); j++) {
+    for (int i = -7; i < LONG_N(8); i++) {
+      ivec2 q = c0 + st * ivec2(i, j);
+      if (any(lessThan(q, ivec2(0))) || any(greaterThanEqual(q, n))) continue;
+      vec4 v = texelFetch(uDmapIn, q, 0);
+      vec2 r = vec2(q - c);
+      float r2 = dot(r, r), w = exp(-0.5 * r2 / (s * s)), wm = dmapCount(v.x).y * exp(-0.5 * r2 / (DMAP_MEAN * DMAP_MEAN * float(st * st)));
+      sum += w * v.w;
+      wsum += w;
+      mean += wm * vec3(exp(-DMAP_RATE * v.yz), v.w);
+      msum += wm;
+    }
+  }
+  float go = dmapGo(uDmapT);
+  vec4 v = texelFetch(uDmapIn, c, 0);
+  mean /= max(msum, 1e-6);
+  mean.xy = -log(max(mean.xy, 1e-6)) / DMAP_RATE;
+  // (A texel without a top, where none of its places' depth from above reached 1 (thin cloud), goes over into the
+  // mean too. The march, which reads the field coarser from afar, draws cloud there; kept as noughts (no depth along
+  // the light, no deep term), such texels came out from 100 and 200 km as pale rings and blobs in the shape of holes
+  // on the smooth deck, where main shows none (#211, step 22). From 11 km a hole is one, and nothing is drawn there.)
+  // (With the stride, the blur's 150 m can lie between the lattice's texels: the texel's own deep term then.)
+  outColor = vec4(mix(wsum > 1e-6 ? sum / wsum : v.w, mean.z, go), mix(v.yzw, mean, go));
+  // The top, and the share of the texel's places that have one, as the layer that the march reads the top from.
+  outTop = vec4(dmapCount(v.x) * vec2(1.0, 0.25), 0.0, 0.0);
 }
 #elif defined(SHADOW_MAP)
 // A layer (uLayer) of a map of the clouds' depths along uDir, uRes texels
@@ -12807,6 +13210,247 @@ const SkySound = (() => {
   // after the first picture. Without it the page
   // compiles, draws and loads what it did before.
   const LAND_ON = new URLSearchParams(location.search).get('land') === '1';
+  // ?rows=1: a probe of rows on a low deck's top (#216, see ROWS in fs): a sheet's relief cut to `rowsflat` of itself
+  // about its mean (default 0.25), and rows with a direction added, their spacing round `rowskm` km (default 0.34):
+  // lumps `rowslh` m high on the crests (default 80) on a corrugation `rowsamp` m from crest to trough (default 120),
+  // mixed by `rowslump` (default 0.7). Without it the page compiles, draws and loads what it did before.
+  const ROWS = (() => {
+    const s = new URLSearchParams(location.search);
+    if (s.get('rows') !== '1') return null;
+    const num = (k, d, lo, hi) => {
+      const v = parseFloat(s.get(k));
+      return Number.isFinite(v) ? Math.min(Math.max(v, lo), hi) : d;
+    };
+    return {
+      flat: num('rowsflat', 0.25, 0, 1), amp: num('rowsamp', 120, 0, 300) / 1000, km: num('rowskm', 0.34, 0.2, 2),
+      lump: num('rowslump', 0.7, 0, 1), lh: num('rowslh', 80, 0, 300) / 1000, mix: num('rowsmix', -1, -1, 1),
+    };
+  })();
+  // ?dmap=1: a probe of a deck's light from maps of its depths along the light round the eye (#211, see DMAP in fs):
+  // DMAP_LEVELS levels of DMAP_N texels, level k's DMAP_T 4^k km square (62.5 m to 4 km: 32 to 2048 km), each fixed to
+  // the world; a level is drawn again when the eye has flown
+  // DMAP_MOVE of its texels or the light has turned by DMAP_TURN degrees, one level at a time (of those due, the one
+  // drawn longest ago), DMAP_ROWS[k] rows of it a frame and then DMAP_BLUR_ROWS of its blur, and the map shown goes over
+  // to the new one in DMAP_FADE frames. A level fades into the next over its outer DMAP_BAND texels. Without it the
+  // page compiles, draws and loads what it did before.
+  const DMAP = new URLSearchParams(location.search).get('dmap') === '1';
+  const DMAP_N = 512, DMAP_T = 0.0625, DMAP_MOVE = 8, DMAP_TURN = 0.1, DMAP_LEVELS = 4, DMAP_BAND = 32, DMAP_BLUR_ROWS = 128, DMAP_FADE = 32;
+  // (Rows a frame by level: on Direct3D 11, an RTX 3090, 32 rows took 1.5, 3.5, 5.0 and 5.3 ms at the median and up
+  // to 2.8, 5.0, 8.3 and 9.4 ms, the coarser levels' places far apart in the noise. DMAP_FROM: the low clouds' base, CB
+  // in fs, km: under it no deck is seen from above, and no map is drawn.)
+  const DMAP_ROWS = [16, 8, 4, 4], DMAP_FROM = 0.6;
+  // The probe's corrugation: ROWS_N^2 over ROWS_MAP_KM (texels of 62.5 m, as uNoise's: the same level of detail),
+  // clipped at ROWS_CLIP of its sd; its map in fs (uRowsMap) ROWS_BN^2 over the same, the lumps' level of detail.
+  const ROWS_N = 1024, ROWS_MAP_KM = 64, ROWS_CLIP = 3.5, ROWS_BN = 2048;
+  // Its band: the sd of ln k, and the sd of the direction, degrees; and the power that makes the troughs narrow (1: none).
+  const ROWS_BAND = [0.3, 12], ROWS_SHARP = 3;
+  // The lumps (see rowsLumps): their share, a smoothstep of the corrugation (unit sd) from ROWS_GATE[0] (a trough:
+  // none) to ROWS_GATE[1] (a crest: all); the size of their lattice's cells, km (as uHeads' heads of 250 m, the
+  // lumps were about twice the photographs' size; at 125 m, with rows 240 m apart, a field of round puffs without
+  // rows); their tops flat over ROWS_SAT of a dome (low
+  // flat-topped lumps packed with narrow creases, as the photographs', where whole domes were round puffs). The
+  // region: where the probe's weight goes from 0 to 1 over far.g, under `rowsmix=-1`.
+  const ROWS_GATE = [0, 1], ROWS_CELL = 0.175, ROWS_SAT = 0.6;
+  const ROWS_REGION = [0.5, 0.65];
+  // The rows' mean direction: the wave vector's, degrees from x towards z (see rowsField); and how much longer than
+  // wide the lumps are along it (ROWS_ALONG, 3: rows of drawn-out lumps, as the photographs'; at 2 the smaller lumps
+  // were puffs; the sheet's domes too: uHeads is read squeezed that much along the crests' mean direction).
+  const ROWS_TH0 = -51.7, ROWS_ALONG = 3;
+  // The corrugation (after #216 step 2's spectrum): noise in a band of spacings round `km` (a Gaussian in ln k) and of
+  // directions (ROWS_BAND), the direction turning by 25 degrees (sd) over some 7 km; made as 12 noises of
+  // fixed directions from one white noise, mixed by a field of the direction. The wave vector at ROWS_TH0 on
+  // the mean: at the sun of the views of #216 (date 172, latitude 35, time 18.28) the crests run 30 degrees off across
+  // the sun, so that looking 50 degrees right of the sun, as the photographs of #216 were taken, they run 30 degrees
+  // from across the view (with the wave vector along the sun, -21.7, they ran 50 degrees from it). Periodic, of unit
+  // sd. `pause` between the parts (each some 0.1 s; the whole some 1.5 s in node).
+  const rowsField = async (km, pause) => {
+    const N = ROWS_N, L = ROWS_MAP_KM, NN = N * N, LOG = Math.log2(N);
+    let seed = 0x2545f491;
+    const rnd = () => {
+      seed ^= seed << 13; seed ^= seed >>> 17; seed ^= seed << 5;
+      return ((seed >>> 0) + 0.5) / 4294967296;
+    };
+    const normal = () => Math.sqrt(-2 * Math.log(rnd())) * Math.cos(2 * Math.PI * rnd());
+    // An FFT in place (radix 2, a table of the twiddles), over rows and then columns; inverse unscaled (only the sd
+    // counts).
+    const rev = new Uint32Array(N), cw = new Float64Array(N / 2), sw = new Float64Array(N / 2);
+    for (let i = 0; i < N; i++) rev[i] = parseInt(i.toString(2).padStart(LOG, '0').split('').reverse().join(''), 2);
+    for (let j = 0; j < N / 2; j++) { cw[j] = Math.cos(-2 * Math.PI * j / N); sw[j] = Math.sin(-2 * Math.PI * j / N); }
+    const tr = new Float64Array(N), ti = new Float64Array(N);
+    const fft1 = () => {
+      for (let i = 0; i < N; i++) {
+        const j = rev[i];
+        if (j > i) {
+          let s = tr[i]; tr[i] = tr[j]; tr[j] = s;
+          s = ti[i]; ti[i] = ti[j]; ti[j] = s;
+        }
+      }
+      for (let len = 2, step = N / 2; len <= N; len *= 2, step /= 2) {
+        const h = len / 2;
+        for (let i = 0; i < N; i += len) for (let j = 0; j < h; j++) {
+          const u = i + j, v = u + h, cr = cw[j * step], ci = sw[j * step];
+          const xr = tr[v] * cr - ti[v] * ci, xi = tr[v] * ci + ti[v] * cr;
+          tr[v] = tr[u] - xr; ti[v] = ti[u] - xi; tr[u] += xr; ti[u] += xi;
+        }
+      }
+    };
+    const fft2 = async (re, im) => {
+      for (const [step, along] of [[N, 1], [1, N]]) {
+        for (let r = 0; r < N; r++) {
+          for (let i = 0, o = r * step; i < N; i++, o += along) { tr[i] = re[o]; ti[i] = im[o]; }
+          fft1();
+          for (let i = 0, o = r * step; i < N; i++, o += along) { re[o] = tr[i]; im[o] = ti[i]; }
+        }
+        await pause();
+      }
+    };
+    const unit = a => {
+      let m = 0, v = 0;
+      for (let i = 0; i < NN; i++) m += a[i];
+      m /= NN;
+      for (let i = 0; i < NN; i++) v += (a[i] - m) ** 2;
+      const sd = Math.sqrt(v / NN) || 1;
+      for (let i = 0; i < NN; i++) a[i] = (a[i] - m) / sd;
+      return a;
+    };
+    const freq = i => (i < N / 2 ? i : i - N) / L;
+    // The direction's field: white noise smoothed by a Gaussian of 7 / 2.5 km.
+    const th0 = ROWS_TH0 * Math.PI / 180, turn = 25 * Math.PI / 180, sg = 7 / 2.5;
+    let re = new Float64Array(NN), im = new Float64Array(NN);
+    for (let i = 0; i < NN; i++) re[i] = normal();
+    await fft2(re, im);
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+      const k2 = freq(x) ** 2 + freq(y) ** 2, g = Math.exp(-2 * Math.PI * Math.PI * sg * sg * k2);
+      re[y * N + x] *= g; im[y * N + x] *= g;
+    }
+    await fft2(re, im);
+    const ang = unit(re);
+    for (let i = 0; i < NN; i++) ang[i] = th0 + turn * ang[i];
+    // One white noise W; for each direction its band, and the mix. The band of spacings round km (a Gaussian in ln k)
+    // and the direction of each wave vector, taken once.
+    const wr = new Float64Array(NN), wi = new Float64Array(NN);
+    for (let i = 0; i < NN; i++) { wr[i] = normal(); wi[i] = normal(); }
+    const band = new Float64Array(NN), dirOf = new Float64Array(NN);
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+      const kx = freq(x), ky = freq(y), k = Math.hypot(kx, ky), lnk = Math.log(k * km) / ROWS_BAND[0];
+      band[y * N + x] = k === 0 ? 0 : Math.exp(-0.25 * lnk * lnk);
+      dirOf[y * N + x] = Math.atan2(ky, kx);
+    }
+    await pause();
+    const acc = new Float64Array(NN), wsum = new Float64Array(NN), DIRS = 12, st = ROWS_BAND[1] * Math.PI / 180, dth = Math.PI / DIRS;
+    // (A difference of directions of lines, -90 to 90 degrees.)
+    const wrap = d => d - Math.PI * Math.round(d / Math.PI);
+    // Each direction's noise is the real part of the FFT of its band times W, which is the FFT of the band times W's
+    // part even under k -> -k (taken with its conjugate): a real field. So two directions at once, one as the real
+    // part and one as the imaginary: half the FFTs, the same fields.
+    const at = new Float64Array(NN), au = new Float64Array(NN);
+    const amp = (a, t) => {
+      for (let i = 0; i < NN; i++) a[i] = band[i] * Math.exp(-0.25 * (wrap(dirOf[i] - t) / st) ** 2);
+    };
+    const mix = (t, f) => {
+      for (let i = 0; i < NN; i++) {
+        const w = Math.exp(-0.5 * (wrap(ang[i] - t) / (0.6 * dth)) ** 2);
+        acc[i] += w * f[i]; wsum[i] += w * w;
+      }
+    };
+    for (let n = 0; n < DIRS; n += 2) {
+      const t = th0 - Math.PI / 2 + n * dth, u = t + dth;
+      amp(at, t); amp(au, u);
+      re = new Float64Array(NN); im = new Float64Array(NN);
+      for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+        const i = y * N + x, j = ((N - y) % N) * N + (N - x) % N;
+        // (The even parts of a W and of b W: (a W + conj(a' W')) / 2 at i, with a', W' at -k.)
+        const er = 0.5 * (at[i] * wr[i] + at[j] * wr[j]), ei = 0.5 * (at[i] * wi[i] - at[j] * wi[j]);
+        const or = 0.5 * (au[i] * wr[i] + au[j] * wr[j]), oi = 0.5 * (au[i] * wi[i] - au[j] * wi[j]);
+        re[i] = er - oi; im[i] = ei + or;
+      }
+      await fft2(re, im);
+      mix(t, unit(re));
+      mix(u, unit(im));
+      await pause();
+    }
+    for (let i = 0; i < NN; i++) acc[i] /= Math.sqrt(Math.max(wsum[i], 1e-12));
+    unit(acc);
+    // Broad crests and narrow troughs: 1 - (1 - v)^ROWS_SHARP of v, the field from 0 to 1 over 2.5 sd either side.
+    if (ROWS_SHARP !== 1) {
+      for (let i = 0; i < NN; i++) acc[i] = 1 - (1 - (Math.min(Math.max(acc[i], -2.5), 2.5) + 2.5) / 5) ** ROWS_SHARP;
+      unit(acc);
+    }
+    const out = new Float32Array(NN);
+    for (let i = 0; i < NN; i++) out[i] = Math.min(Math.max(acc[i], -ROWS_CLIP), ROWS_CLIP);
+    return out;
+  };
+  // The lumps, ROWS_BN^2 over ROWS_MAP_KM, 0 to 1: a slice through balls as uHeads' (see heads in the noise's
+  // program), in a jittered lattice of cells ROWS_CELL sqrt(ROWS_ALONG) km wide (as many as uHeads' read squeezed), each
+  // ball 0.4 to 0.64 of ROWS_CELL in radius and ROWS_ALONG times as long along the crests' mean direction, a little
+  // flatter than wide, and the slice up to 0.35 of a cell off its middle or 0.65 to 1.35 off (the next layer's). As
+  // uHeads' read: a paraboloid, 1 - d^2 / 2 of its radius d, the highest of those that reach, then 1 - (1 - h)^1.5
+  // over ROWS_SAT, no more than 1. Periodic.
+  const rowsLumps = async pause => {
+    const N = ROWS_BN, T = ROWS_MAP_KM / N, C = Math.round(ROWS_MAP_KM / (ROWS_CELL * Math.sqrt(ROWS_ALONG)));
+    const cs = ROWS_MAP_KM / C, th = ROWS_TH0 * Math.PI / 180, ax = -Math.sin(th), az = Math.cos(th);
+    let seed = 0x9e3779b9;
+    const rnd = () => {
+      seed ^= seed << 13; seed ^= seed >>> 17; seed ^= seed << 5;
+      return ((seed >>> 0) + 0.5) / 4294967296;
+    };
+    const hs = new Float32Array(N * N);
+    for (let cy = 0; cy < C; cy++) {
+      for (let cx = 0; cx < C; cx++) for (let layer = 0; layer < 2; layer++) {
+        const px = (cx + 0.15 + 0.7 * rnd()) * cs, pz = (cy + 0.15 + 0.7 * rnd()) * cs;
+        const dy = layer ? 0.65 + 0.7 * rnd() : 0.7 * rnd() - 0.35, rad = (0.4 + 0.24 * rnd()) * ROWS_CELL;
+        // (Where the ball's paraboloid stands over 0: 1 - d^2 / 2 > 0 in the plane, less the slice's offset.)
+        const top = 1 - 0.5 * (dy * ROWS_CELL / (0.85 * rad)) ** 2;
+        if (top <= 0) continue;
+        const ra = rad * ROWS_ALONG, reach = Math.sqrt(2 * top);
+        const hx = reach * Math.hypot(ra * ax, rad * az), hz = reach * Math.hypot(ra * az, rad * ax);
+        for (let j = Math.ceil((pz - hz) / T - 0.5); j <= (pz + hz) / T - 0.5; j++) {
+          const z = (j + 0.5) * T - pz, row = ((j % N) + N) % N * N;
+          for (let i = Math.ceil((px - hx) / T - 0.5); i <= (px + hx) / T - 0.5; i++) {
+            const x = (i + 0.5) * T - px, al = (x * ax + z * az) / ra, ac = (z * ax - x * az) / rad;
+            const h = top - 0.5 * (al * al + ac * ac), o = row + ((i % N) + N) % N;
+            if (h > hs[o]) hs[o] = h;
+          }
+        }
+      }
+      if (cy % 16 === 15) await pause();
+    }
+    await pause();
+    for (let i = 0; i < N * N; i++) hs[i] = Math.min((1 - (1 - Math.min(hs[i], 1)) ** 1.5) / ROWS_SAT, 1);
+    return hs;
+  };
+  // The probe's map (uRowsMap in fs), km at domed 1: the corrugation, ROWS.amp from crest to trough at about 2.8 sd
+  // (taken up to ROWS_BN by Catmull-Rom), and the lumps, ROWS.lh high where the share has them, mixed by ROWS.lump;
+  // less the mean. And the most it holds, for the field's bound.
+  const rowsBake = async (R, pause) => {
+    const r = await rowsField(R.km, pause), lumps = await rowsLumps(pause);
+    const n = ROWS_N, N = ROWS_BN, f = N / n, out = new Float32Array(N * N), line = new Float32Array(N * n);
+    const cr = (a, b, c, d, t) => b + 0.5 * t * (c - a + t * (2 * a - 5 * b + 4 * c - d + t * (3 * (b - c) + d - a)));
+    // (Along x, then along y; texel centres at (i + 0.5) / f - 0.5 of the coarse grid.)
+    for (let y = 0; y < n; y++) for (let x = 0; x < N; x++) {
+      const u = (x + 0.5) / f - 0.5, i = Math.floor(u), t = u - i, at = k => r[y * n + (((i + k) % n) + n) % n];
+      line[y * N + x] = cr(at(-1), at(0), at(1), at(2), t);
+      if (x === N - 1 && y % 256 === 255) await pause();
+    }
+    const wave = (1 - R.lump) * R.amp / Math.sqrt(8), lh = R.lump * R.lh;
+    let mean = 0;
+    for (let y = 0; y < N; y++) {
+      const u = (y + 0.5) / f - 0.5, j = Math.floor(u), t = u - j, at = k => (((j + k) % n) + n) % n * N;
+      const a = at(-1), b = at(0), c = at(1), d = at(2);
+      for (let x = 0; x < N; x++) {
+        const v = cr(line[a + x], line[b + x], line[c + x], line[d + x], t);
+        const g = Math.min(Math.max((v - ROWS_GATE[0]) / (ROWS_GATE[1] - ROWS_GATE[0]), 0), 1);
+        const o = y * N + x;
+        out[o] = wave * v + lh * g * g * (3 - 2 * g) * lumps[o];
+        mean += out[o];
+      }
+      if (y % 512 === 511) await pause();
+    }
+    mean /= N * N;
+    let most = 0;
+    for (let i = 0; i < N * N; i++) { out[i] -= mean; most = Math.max(most, out[i]); }
+    return { map: out, most };
+  };
   // Three smooth reflectance spectra (blue, green and red bands that sum to
   // 1), mixed so that each, in the sun, has the linear sRGB of one channel
   // of a white surface: a colour c of the map is the spectrum
@@ -13297,7 +13941,7 @@ const SkySound = (() => {
       // (A last newline: the last line, an #endif, is a directive.)
       let fsrc = document.getElementById(id).textContent.trim() + '\n';
       if (id === 'fs') fsrc = midLines(fsrc, mid);
-      if (id === 'fs') defs = Object.entries({ ...Q.fs, ORBIT_KM: `vec2(${ORBIT_KM.map(k => k.toFixed(1))})`, DECK_LIGHT: `vec2(${DECK_LIGHT.map(glslFloat)})`, SKY_UNIT: glslFloat(SKY_UNIT), ...(Q.pass > 1 ? { Q_PASS: Q.pass.toFixed(1) } : {}), ...(Q.ciPass > Q.pass ? { Q_CI_PASS: Q.ciPass.toFixed(1) } : {}), ...(Q.ciPass > 1 ? { Q_CI_JITTER: 1 } : {}), ...(Q.frame < 1 ? { Q_FRAME: Q.frame.toFixed(2) } : {}), ...(Q.airLut && fine ? { Q_AIR_LUT: 1, Q_LUT_AZ: Q.airLut[0], Q_LUT_EL: Q.airLut[1], Q_LUT_S: Q.airLut[2], Q_LUT_MRT: LUT_MRT } : {}), ...(mid && rollSize !== ROLLS ? { Q_ROLL_KM: (rollSize * ROLL_TEXEL).toFixed(1) } : {}), ...(LAND_ON ? { LAND: 1 } : {}) }).map(([k, v]) => `#define ${k} ${v}\n`).join('') + (defs || '');
+      if (id === 'fs') defs = Object.entries({ ...Q.fs, ORBIT_KM: `vec2(${ORBIT_KM.map(k => k.toFixed(1))})`, DECK_LIGHT: `vec2(${DECK_LIGHT.map(glslFloat)})`, SKY_UNIT: glslFloat(SKY_UNIT), ...(Q.pass > 1 ? { Q_PASS: Q.pass.toFixed(1) } : {}), ...(Q.ciPass > Q.pass ? { Q_CI_PASS: Q.ciPass.toFixed(1) } : {}), ...(Q.ciPass > 1 ? { Q_CI_JITTER: 1 } : {}), ...(Q.frame < 1 ? { Q_FRAME: Q.frame.toFixed(2) } : {}), ...(Q.airLut && fine ? { Q_AIR_LUT: 1, Q_LUT_AZ: Q.airLut[0], Q_LUT_EL: Q.airLut[1], Q_LUT_S: Q.airLut[2], Q_LUT_MRT: LUT_MRT } : {}), ...(mid && rollSize !== ROLLS ? { Q_ROLL_KM: (rollSize * ROLL_TEXEL).toFixed(1) } : {}), ...(LAND_ON ? { LAND: 1 } : {}), ...(DMAP ? { DMAP: 1, DMAP_N, DMAP_T: glslFloat(DMAP_T), DMAP_LEVELS, DMAP_BAND: glslFloat(DMAP_BAND) } : {}), ...(ROWS ? { ROWS: 1, ROWS_FLAT: glslFloat(ROWS.flat), ROWS_CMAX: glslFloat((1 - ROWS.lump) * ROWS.amp * ROWS_CLIP / Math.sqrt(8) + ROWS.lump * ROWS.lh), ROWS_MAP_KM: glslFloat(ROWS_MAP_KM), ROWS_BN: glslFloat(ROWS_BN), ROWS_SQUEEZE: `vec3(${[-Math.sin(ROWS_TH0 * Math.PI / 180), 0, Math.cos(ROWS_TH0 * Math.PI / 180)].map(c => glslFloat(c * (1 - 1 / ROWS_ALONG))).join(', ')})`, ROWS_CREST: `vec3(${[-Math.sin(ROWS_TH0 * Math.PI / 180), 0, Math.cos(ROWS_TH0 * Math.PI / 180)].map(glslFloat).join(', ')})`, ROWS_MIX: glslFloat(ROWS.mix < 0 ? -1 : ROWS.mix), ROWS_REGION: `vec2(${ROWS_REGION.map(glslFloat)})` } : {}) }).map(([k, v]) => `#define ${k} ${v}\n`).join('') + (defs || '');
       if (defs) fsrc = fsrc.replace('#version 300 es', '#version 300 es\n' + defs);
       return fsrc;
     };
@@ -13363,6 +14007,8 @@ const SkySound = (() => {
     const mean = link('mean', [Q.frame < 1 ? '#define UPSCALE' : '', Q.keys ? '#define KEYS' : ''].filter(Boolean).join('\n')), show = link('show'), meter = link('meter');
     // fs again, as the map of the clouds' shadow (see cloudShadow).
     const shadowProg = link('fs', '#define SHADOW_MAP');
+    // And as the probe ?dmap=1's map (see DMAP_PASS).
+    const dmapProg = DMAP ? link('fs', '#define DMAP_PASS') : null;
     // And as the map of the tops (see uTops), and as the sky's light on the
     // clouds (see uSkyLight).
     const topsProg = link('fs', '#define TOPS_MAP'), skyProg = link('fs', '#define SKY_LIGHT');
@@ -13579,6 +14225,9 @@ const SkySound = (() => {
     // first frame waits for it. Run after the others, in slices a frame, it
     // held the first picture back by 0.4 s.
     const scattered = slices([buildMultiScatter(forHaze)], () => {}, soon);
+    // (So is the probe ?rows=1's map, see rowsMap below: baked after the programs, it held the first picture back by
+    // 4 s on Direct3D 11.)
+    const rowsBaked = ROWS && rowsBake(ROWS, soon);
     await slices([buildStars()], share => done(0.13 + 0.17 * share), soon);
     mark('tables built');
 
@@ -14539,6 +15188,7 @@ const SkySound = (() => {
       gl.uniform1i(gl.getUniformLocation(p, 'uTower'), 30);
       gl.uniform1i(gl.getUniformLocation(p, 'uWeather'), 3);
       gl.uniform1i(gl.getUniformLocation(p, 'uFar'), 12);
+      if (ROWS) gl.uniform1i(gl.getUniformLocation(p, 'uRowsMap'), 24);
     };
     shadowUniforms(shadowProg, S);
     // (layered: a map's texture, of n layers, on its unit.)
@@ -14569,6 +15219,60 @@ const SkySound = (() => {
       return m;
     };
     const shadowMap = depthMap(14, SHADOW, false), columnMap = depthMap(20, COLUMN, true);
+    // The probe ?dmap=1's maps (see DMAP_PASS in fs). A level's depths are drawn into a texture of their own (temp, on
+    // unit 8) DMAP_ROWS[k] rows a frame, the deep term blurred into another (blur) DMAP_BLUR_ROWS a frame and the top
+    // into a third (top); then those two are copied to the level's new layers of store (4k + 1, 4k), the map shown (layers 2k, 2k + 1 of map, on unit 9) to
+    // its old ones (4k + 2, 4k + 3), and the map shown goes from the old to the new over DMAP_FADE frames. Half
+    // floats; where the GPU cannot draw them, no map and main's light.
+    let dmap = null;
+    if (DMAP) {
+      const D = { N: DMAP_N, fb: gl.createFramebuffer(), read: gl.createFramebuffer(), job: null, shown: 0, frame: 0,
+        levels: Array.from({ length: DMAP_LEVELS }, () => ({ for: '', at: null, light: null, corner: [0, 0], fade: null, done: -1 })) };
+      const filter = target => {
+        for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR],
+          [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(target, k, v);
+      };
+      let ok = !!gl.getExtension('EXT_color_buffer_float');
+      const make = (target, layers, format = gl.RGBA16F) => {
+        const t = gl.createTexture();
+        gl.bindTexture(target, t);
+        if (layers) gl.texStorage3D(target, 1, format, DMAP_N, DMAP_N, layers);
+        else gl.texStorage2D(target, 1, format, DMAP_N, DMAP_N);
+        filter(target);
+        if (format === gl.RGBA32F) for (const k of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(target, k, gl.NEAREST);
+        gl.bindFramebuffer(gl.FRAMEBUFFER, D.fb);
+        if (layers) gl.framebufferTextureLayer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, t, 0, 0);
+        else gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, target, t, 0);
+        ok = ok && gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE;
+        return t;
+      };
+      gl.activeTexture(gl.TEXTURE8);
+      // (The depths in full floats: their top carries the count of the places that have one, see dmapTexel; the blur
+      // pass writes the top alone into top, half floats as the rest.)
+      D.temp = make(gl.TEXTURE_2D, 0, gl.RGBA32F);
+      D.blur = make(gl.TEXTURE_2D, 0);
+      D.top = make(gl.TEXTURE_2D, 0);
+      D.store = make(gl.TEXTURE_2D_ARRAY, 4 * DMAP_LEVELS);
+      gl.bindTexture(gl.TEXTURE_2D_ARRAY, null);
+      gl.bindTexture(gl.TEXTURE_2D, null);
+      gl.activeTexture(gl.TEXTURE9);
+      D.map = make(gl.TEXTURE_2D_ARRAY, 2 * DMAP_LEVELS);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      gl.activeTexture(gl.TEXTURE0);
+      if (ok) {
+        D.U = {};
+        shadowUniforms(dmapProg, D.U);
+        for (const n of ['uDmapO', 'uDmapSun', 'uDmapStep', 'uDmapT', 'uDmapFade']) D.U[n] = gl.getUniformLocation(dmapProg, n);
+        gl.uniform1i(gl.getUniformLocation(dmapProg, 'uTops'), 23);
+        gl.uniform1i(gl.getUniformLocation(dmapProg, 'uDmapIn'), 8);
+        gl.uniform1i(gl.getUniformLocation(dmapProg, 'uDmapArr'), 9);
+        gl.useProgram(prog);
+        C('uniform1i', 'uDmap', 9);
+        dmap = D;
+      }
+    }
+    // (While a level is drawn, shown going over, or not yet drawn for these clouds, the frames go on.)
+    const dmapWorking = () => !!dmap && (!!dmap.job || dmap.levels.some(L => L.fade || (dmap.key && L.for !== dmap.key)));
     gl.useProgram(prog);
     // The sky's light on the clouds (see uSkyLight in fs), on unit 27, 16 by
     // 3 texels: fs draws it (skyProg, stage 2) before a frame whose sun or haze has
@@ -14679,8 +15383,47 @@ const SkySound = (() => {
       return t;
     });
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    // The probe ?rows=1's map (see rowsBake), on unit 24 save while the tops are drawn (drawTops puts it back): R16F
+    // with its mipmaps made here (a half float target is not drawable everywhere).
+    let rowsMap = null, rowsMean = null;
+    if (ROWS) {
+      const r = await rowsBaked;
+      let n = ROWS_BN, a = r.map;
+      rowsMap = gl.createTexture();
+      gl.activeTexture(gl.TEXTURE24);
+      gl.bindTexture(gl.TEXTURE_2D, rowsMap);
+      gl.texStorage2D(gl.TEXTURE_2D, Math.log2(n) + 1, gl.R16F, n, n);
+      for (let level = 0; ; level++) {
+        gl.texSubImage2D(gl.TEXTURE_2D, level, 0, 0, n, n, gl.RED, gl.FLOAT, a);
+        if (n === 1) break;
+        const h = n / 2, b = new Float32Array(h * h);
+        for (let y = 0; y < h; y++) for (let x = 0; x < h; x++) {
+          b[y * h + x] = 0.25 * (a[2 * y * n + 2 * x] + a[2 * y * n + 2 * x + 1] + a[(2 * y + 1) * n + 2 * x] + a[(2 * y + 1) * n + 2 * x + 1]);
+        }
+        a = b; n = h;
+      }
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+      // uRowsMean (see fs): from uNoise's last level (unit 2), read back once, and the most the map holds.
+      gl.activeTexture(gl.TEXTURE2);
+      const fb = gl.createFramebuffer(), px = new Uint8Array(4);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
+      gl.framebufferTextureLayer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.getParameter(gl.TEXTURE_BINDING_3D), Math.log2(NOISE), 0);
+      gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      gl.deleteFramebuffer(fb);
+      const [, g, b, al] = [...px].map(v => v / 255);
+      const cm = 0.4 * (0.6 * g + 0.4 * b) + 0.6 * (0.45 * g + 0.35 * b + 0.2 * al);
+      rowsMean = [Math.min(Math.max((cm - 0.2) / 0.5, 0), 1), Math.max(0.35 * b + 0.35 * g + 0.3 * b - 0.3, 0), r.most];
+      for (const p of [shadowProg, dmapProg]) if (p) {
+        gl.useProgram(p);
+        gl.uniform3fv(gl.getUniformLocation(p, 'uRowsMean'), rowsMean);
+      }
+    }
     gl.activeTexture(gl.TEXTURE0);
     gl.useProgram(prog);
+    if (ROWS) C('uniform1i', 'uRowsMap', 24);
+    if (ROWS) C('uniform3fv', 'uRowsMean', rowsMean);
     C('uniform1i', 'uTops', 23);
     let topsFor = null;
     const uResTops = gl.getUniformLocation(topsProg, 'uRes');
@@ -14699,6 +15442,7 @@ const SkySound = (() => {
         gl.uniform1f(uTopsPass, pass);
         gl.drawArrays(gl.TRIANGLES, 0, 3);
       });
+      if (rowsMap) gl.bindTexture(gl.TEXTURE_2D, rowsMap);
       gl.activeTexture(gl.TEXTURE0);
       gl.useProgram(prog);
       topsFor = key;
@@ -14731,6 +15475,8 @@ const SkySound = (() => {
       gl.useProgram(map);
       for (const n of ['uRes', 'uAlt', 'uDrift', 'uPlace', 'uBigOn', 'uMid', 'uMidRolls']) U[n] = gl.getUniformLocation(map, n);
       for (const [n, unit] of [['uNoise', 2], ['uHeads', 22], ['uWeather', 3], ['uFar', 12], ['uRolls', 25]]) gl.uniform1i(gl.getUniformLocation(map, n), unit);
+      if (ROWS) gl.uniform1i(gl.getUniformLocation(map, 'uRowsMap'), 24);
+      if (ROWS) gl.uniform3fv(gl.getUniformLocation(map, 'uRowsMean'), rowsMean);
       // (The pass reads the rolls too; the scene and the air's table do not.)
       gl.useProgram(pass);
       gl.uniform1i(gl.getUniformLocation(pass, 'uRolls'), 25);
@@ -15066,10 +15812,13 @@ const SkySound = (() => {
       if (LAND_ON) land.seen = land.version;
       if (LAND_ON) landSay(landEasing);
       if (LAND_ON) landSayPlace(now);
-      const look = [state.time, state.day, state.moonAge, state.lat, state.lon, state.clock, state.haze, builtHaze, state.wind, state.cirrus, altSeen, v.cloud, lowKey(), midOn ? midKey() : '', turned, ...(LAND_ON ? [land.state] : [])].join();
+      const look = [state.time, state.day, state.moonAge, state.lat, state.lon, state.clock, state.haze, builtHaze, state.wind, state.cirrus, altSeen, v.cloud, lowKey(), midOn ? midKey() : '', turned, ...(LAND_ON ? [land.state] : []), ...(dmap ? [dmap.shown] : [])].join();
       const moved = flying || (!reset && cam.some((c, i) => c !== camPast[i]));
       const lit = !reset && look !== lookPast;
-      if (!reset && !moved && !lit && !adapting && !tinting && !landEasing && calm >= settleFrames + RELIGHT) return midWait || cellsWait || easing;   // settled (the frames go on, undrawn, while the middle clouds' programs compile)
+      // (The probe ?dmap=1's maps while a level is drawn or shown going over to a new one: the frames go on, and the
+      // picture follows the maps as it follows the land's tiles.)
+      const dmapFading = !!dmap && dmap.levels.some(L => L.fade), dmapBusy = dmapWorking();
+      if (!reset && !moved && !lit && !adapting && !tinting && !landEasing && !dmapBusy && calm >= settleFrames + RELIGHT) return midWait || cellsWait || easing;   // settled (the frames go on, undrawn, while the middle clouds' programs compile)
       if (moved || lit) lastStir = now;
       const small = now - lastStir < 150 ? scale : 1;
       // The picture (pw by ph), and the frame (w by h): smaller by the
@@ -15105,12 +15854,12 @@ const SkySound = (() => {
         relit = Math.min(relit + 1, RELIGHT);
       } else {
         relit++;
-        calm = moved || adapting || tinting || landEasing ? 0 : calm + 1;
+        calm = moved || adapting || tinting || landEasing || dmapFading ? 0 : calm + 1;
       }
       // How many frames the past may count for (the shader keeps count, up to
       // 64). While the exposure moves, as while the view does: the picture
       // then follows it within a few frames.
-      const trust = reset ? 0 : relit <= RELIGHT ? 1 : moved || adapting || tinting || landEasing ? motionTrust * Math.min(1, wayHeld(v.alt) / Math.hypot(...way)) : 63;
+      const trust = reset ? 0 : relit <= RELIGHT ? 1 : moved || adapting || tinting || landEasing || dmapFading ? motionTrust * Math.min(1, wayHeld(v.alt) / Math.hypot(...way)) : 63;
       const steps = fine ? 2048 : 255;                 // every half float up to 1 is a multiple of 1/2048
       const pass = drawn % 64;
 
@@ -15302,9 +16051,120 @@ const SkySound = (() => {
         else if (stale) drawLayer(...stale);
         else if (midBy > SHADOW_STALE) drawMid();
       }
+      // The probe ?dmap=1's maps: a level is drawn again for other clouds, when the eye has flown DMAP_MOVE of its
+      // texels (its grid is fixed to the world: drawn again, it is the same map moved), or when the light has turned
+      // by DMAP_TURN degrees; one level at a time, over some frames (see dmap), for the clouds, the place and the light
+      // of its first frame.
+      if (dmap) {
+        const key = v.cloud > 0 && state.lightI > 0 && v.alt > DMAP_FROM ? [v.cloud, lowKey(), turned].join() : '';
+        dmap.key = key;
+        if (!key) for (const L of dmap.levels) L.for = '', L.fade = null;
+        const U = dmap.U, N = DMAP_N;
+        let J = dmap.job && dmap.job.key === key ? dmap.job : null;
+        dmap.frame++;
+        if (!J && key) {
+          // (Of the levels due, the one drawn longest ago, the finer one first between equals: when the sun moves every
+          // frame, as in a time-lapse, each in turn.)
+          let due = -1;
+          for (const [k, L] of dmap.levels.entries()) {
+            const T = DMAP_T * 4 ** k, moved = L.at ? Math.hypot(...shiftOf(L.at)) : Infinity;
+            const turnedBy = L.light ? Math.acos(Math.min(1, L.light[0] * state.light[0] + L.light[1] * state.light[1] + L.light[2] * state.light[2])) / RAD : Infinity;
+            if ((key !== L.for || moved > DMAP_MOVE * T || turnedBy > DMAP_TURN) && (due < 0 || L.done < dmap.levels[due].done)) due = k;
+          }
+          if (due >= 0) {
+            const T = DMAP_T * 4 ** due;
+            // (The corner, a whole number of texels of the way flown, from the eye, km.)
+            J = { k: due, key, T, row: 0, corner: [0, 1].map(k => (Math.floor(state.drift[k] / T) - N / 2) * T - state.drift[k]),
+              at: [...state.drift], light: [...state.light], alt: v.alt, place: [...state.place], bigOn: [bigOn(v.alt), turned],
+              cloud: v.cloud, low: [...lowUniform()], towers: state.low.towers };
+          }
+        }
+        dmap.job = J;
+        if (J || dmap.levels.some(L => L.fade)) {
+          gl.useProgram(dmapProg);
+          gl.viewport(0, 0, N, N);
+          gl.uniform2f(U.uRes, N, N);
+          gl.bindFramebuffer(gl.FRAMEBUFFER, dmap.fb);
+          gl.activeTexture(gl.TEXTURE8);
+          if (J && J.row < 2 * N) {
+            // DMAP_ROWS[k] rows of the depths, then DMAP_BLUR_ROWS of the deep term blurred (unit 8 holds nothing while its
+            // texture is drawn into).
+            const blur = J.row >= N;
+            gl.uniform1f(U.uAlt, J.alt);
+            gl.uniform2fv(U.uDrift, J.at);
+            gl.uniform2fv(U.uPlace, J.place);
+            gl.uniform2fv(U.uBigOn, J.bigOn);
+            gl.uniform1f(U.uCloud, J.cloud);
+            gl.uniform4fv(U.uLow, J.low);
+            gl.uniform1f(U.uLowTowers, J.towers);
+            gl.uniform2fv(U.uDmapO, J.corner);
+            gl.uniform3fv(U.uDmapSun, J.light);
+            gl.uniform1f(U.uDmapT, J.T);
+            gl.uniform1f(U.uDmapStep, blur ? 1 : 0);
+            gl.bindTexture(gl.TEXTURE_2D, blur ? dmap.temp : null);
+            gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, blur ? dmap.blur : dmap.temp, 0);
+            gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT1, gl.TEXTURE_2D, blur ? dmap.top : null, 0);
+            gl.drawBuffers(blur ? [gl.COLOR_ATTACHMENT0, gl.COLOR_ATTACHMENT1] : [gl.COLOR_ATTACHMENT0]);
+            gl.enable(gl.SCISSOR_TEST);
+            const rows = blur ? DMAP_BLUR_ROWS : DMAP_ROWS[J.k];
+            gl.scissor(0, J.row % N, N, rows);
+            gl.drawArrays(gl.TRIANGLES, 0, 3);
+            gl.disable(gl.SCISSOR_TEST);
+            gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT1, gl.TEXTURE_2D, null, 0);
+            gl.drawBuffers([gl.COLOR_ATTACHMENT0]);
+            J.row += rows;
+          } else if (J) {
+            // Done: the new layers into store, the map shown into the old ones (if it is for these clouds), and the
+            // shown map starts to go over to the new one: from the old one's texel shifted by the way between their
+            // corners (whole texels: both grids are fixed to the world).
+            const L = dmap.levels[J.k], blit = (from, to, layer) => {
+              gl.bindFramebuffer(gl.READ_FRAMEBUFFER, dmap.read);
+              if (layer < 0) gl.framebufferTexture2D(gl.READ_FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, from, 0);
+              else gl.framebufferTextureLayer(gl.READ_FRAMEBUFFER, gl.COLOR_ATTACHMENT0, from, 0, layer);
+              gl.framebufferTextureLayer(gl.DRAW_FRAMEBUFFER, gl.COLOR_ATTACHMENT0, dmap.store, 0, to);
+              gl.blitFramebuffer(0, 0, N, N, 0, 0, N, N, gl.COLOR_BUFFER_BIT, gl.NEAREST);
+            };
+            gl.bindTexture(gl.TEXTURE_2D, null);
+            const old = L.for === key;
+            if (old) for (const j of [0, 1]) blit(dmap.map, 4 * J.k + 2 + j, 2 * J.k + j);
+            blit(dmap.top, 4 * J.k, -1);
+            blit(dmap.blur, 4 * J.k + 1, -1);
+            gl.bindFramebuffer(gl.READ_FRAMEBUFFER, null);
+            L.fade = { n: 0, shift: old ? [0, 1].map(i => Math.round(wrapped(L.corner[i] + L.at[i] - J.corner[i] - J.at[i]) / J.T)) : [1e4, 1e4] };
+            L.for = key;
+            L.corner = J.corner;
+            L.at = J.at;
+            L.light = J.light;
+            L.done = dmap.frame;
+            dmap.job = null;
+          }
+          // The shown maps on their way to the new ones.
+          gl.uniform1f(U.uDmapStep, 2);
+          gl.activeTexture(gl.TEXTURE9);
+          gl.bindTexture(gl.TEXTURE_2D_ARRAY, dmap.store);
+          for (const [k, L] of dmap.levels.entries()) {
+            if (!L.fade) continue;
+            // (A level shown for the first time for these clouds starts the picture's mean again, as a change of the
+            // light does: see dmap.shown in the look. And the frames go on, so that the next one sees it: when the last
+            // level came so, nothing else was due, and the picture stopped without it.)
+            const a = L.fade.shift[0] > 1e3 ? 1 : Math.min(++L.fade.n / DMAP_FADE, 1);
+            if (L.fade.shift[0] > 1e3) dmap.shown++, calm = 0;
+            for (const j of [0, 1]) {
+              gl.framebufferTextureLayer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, dmap.map, 0, 2 * k + j);
+              gl.uniform4f(U.uDmapFade, -L.fade.shift[0], -L.fade.shift[1], a, 4 * k + j);
+              gl.drawArrays(gl.TRIANGLES, 0, 3);
+            }
+            if (a >= 1) L.fade = null;
+          }
+          gl.bindTexture(gl.TEXTURE_2D_ARRAY, dmap.map);
+          gl.activeTexture(gl.TEXTURE0);
+          gl.useProgram(prog);
+          gl.bindFramebuffer(gl.FRAMEBUFFER, shot.target);
+        }
+      }
       // (Where things were when each layer was drawn, for every program
       // that reads the maps.)
-      const frame = [...each, ...(lut ? [['uniform1f', 'uLutScale', lutScale(v.alt)], ['uniform3fv', 'uLutLight', lutLight(v.alt)]] : []), ...maps.map(([m]) => ['uniform2fv', m.column ? 'uColumnShift' : 'uShadowShift', m.at.flatMap(shiftOf)]),
+      const frame = [...each, ...(dmap ? [['uniform4fv', 'uDmapAt', dmap.levels.flatMap(L => { const s = L.at ? shiftOf(L.at) : [0, 0]; return [L.corner[0] - s[0], L.corner[1] - s[1], L.for && L.for === dmap.key ? 1 : 0, 0]; })]] : []), ...(lut ? [['uniform1f', 'uLutScale', lutScale(v.alt)], ['uniform3fv', 'uLutLight', lutLight(v.alt)]] : []), ...maps.map(([m]) => ['uniform2fv', m.column ? 'uColumnShift' : 'uShadowShift', m.at.flatMap(shiftOf)]),
         ...(mid && mid.ready ? [['uniform2fv', 'uMidShift', shiftOf(mid.at)]] : [])];
       lap('maps');
       // The first stage of the clouds' light, then the frame, which reads it.
@@ -15483,7 +16343,8 @@ const SkySound = (() => {
         }
         span = count = 0;
       }
-      chained = flying || adapting || tinting || calm < settleFrames + RELIGHT || midWait;
+      // (The probe ?dmap=1: while a level is drawn or shown going over, see dmapWorking.)
+      chained = flying || adapting || tinting || calm < settleFrames + RELIGHT || midWait || dmapWorking();
       sizes = { shown: [W, H], picture: [pw, ph], frame: [w, h], passes: [Math.ceil(w / Q.pass), Math.ceil(h / Q.pass)], light: [Math.ceil(w / (2 * Q.pass)), Math.ceil(h / (2 * Q.pass))],
         scale: small, level: levelName };
       return chained;

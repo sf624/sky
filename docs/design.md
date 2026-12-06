@@ -1762,6 +1762,43 @@ the joins between its kinds drew flat-topped blocks, walls and rims.)
   them as broad soft hollows. A power over 1.5 on a narrower dome made
   mesas: flat tops with cliffs. A second read drawn out along the wind,
   for rows, drew streaks towards the horizon from cruise height.)
+  With `?rows=1` (a probe, #216; `ROWS` in `fs`) the top T of a sheet
+  (`(1 + rise) S - dip`, in depths over its base) is moved towards a top
+  of rows, by a weight: `rowsmix`, or where that is under 0, `far.g` (from
+  0.5 to 0.65; the same slow field that draws the small cells out), so that
+  some regions keep their heaped deck. The weight is less where `S` is
+  small (gaps keep their edges) and where the sheet gives way to heaps
+  (`domed`). The top of rows is `Tm + rowsflat (T - Tm) + domed r`: `Tm`
+  the top that the noise's mean gives (`uNoise`'s last level holds the
+  mean of each channel; the script reads it back once and gives it as
+  `uRowsMean`: read from the texture at each place, Direct3D's compiler
+  took the read out of the march and held it through it), and `r` one
+  read of `uRowsMap`, baked by the script (`rowsBake`): a smooth
+  corrugation (`rowsamp` m crest to trough) mixed by `rowslump` with
+  lumps `rowslh` m high where its share G has them (1 on a row's crest,
+  0 in its trough), less the map's mean, so that the deck keeps its mean
+  top. The lumps (`rowsLumps`) are a slice through balls as `uHeads`'
+  heads, in cells of 175 m (as the heads of 250 m, they were about twice
+  the size of the photographs'; at 125 m, with rows 240 m apart, round
+  puffs without rows), three times as long along the rows' mean
+  direction (`ROWS_TH0`) as across, as a paraboloid each, flat over 0.6 of their
+  height (`ROWS_SAT`: low flat-topped lumps packed with narrow creases;
+  whole domes, 130 m high, were round puffs). So a row is a string of
+  lumps. The sheet's own domes are read squeezed the same way. The map's
+  mipmaps take it to 0 from afar; it is read a level finer than the
+  field (at the field's own, the rows went to an even grain in the
+  middle distance seen from 11 km). The shift is one of the profile, as
+  the dip; before the domes' read the field is taken as far up as the
+  probe may raise the top (the gate, and outside it the field the march
+  strides by), and the bound (`tTop`) is higher by the map's most
+  (`uRowsMean.z`) times the weight's factors known there; the map of
+  the tops by `ROWS_CMAX`. No branch of its own. (Until step 10 of #216
+  the corrugation and the lumps were worked out at each place from a map
+  of two channels and a second read of the heads, each part only where
+  the probe had a weight: the overcast frame cost some 15 % more on
+  Direct3D 11, with the weight held at 0 as much: its code's presence,
+  not its work. Its blocks known dead to the compiler took half of it,
+  the raised bounds the other half.)
   The dip only lowers the field, so it is worked out only where the
   sheet may hold cloud without it (elsewhere the place is outside either
   way): where its field is over 0, or under it by no more than the knobs
@@ -2578,6 +2615,136 @@ each cloud, not on its surface; no normal of the field enters it.
   direction at cosine `cv` to the up, the eye sees `3 / 7` of
   `(1 + 2 cv) + r (1 - 2 cv)` (Eddington's form): brighter looking up,
   darker looking down, the same grey all round deep in a thick deck.
+- *The probe `?dmap=1`* (#211; `DMAP` in `fs`) gives a sheet seen from
+  above the sun's light of a Monte Carlo of the page's own deck (suns 10,
+  20, 45 and 78 degrees up, main's top and `?rows=1`'s), from maps round
+  the eye (`uDmap`, unit 9): four levels of 512 by 512 texels, of 62.5 m,
+  250 m, 1 km and 4 km (32 to 2048 km across), each fixed to the world
+  (its corner a whole number of its texels of the way flown) and drawn by
+  `fs` itself (`DMAP_PASS`) when the clouds change, the eye has flown 8 of
+  its texels or the light has turned by 0.1 degree: one level at a time
+  (of those due, the one drawn longest ago, so that in a time-lapse each
+  comes in turn), 16, 8, 4 and 4 rows a frame by level and then the blur
+  128 rows a frame, for the clouds, place and light of its first frame;
+  none while the eye is under the low clouds' base. (On Direct3D 11, an
+  RTX 3090, 32 rows took 1.5, 3.5, 5.0 and 5.3 ms at the median and up to
+  2.8, 5.0, 8.3 and 9.4 ms: in the coarser levels the places lie far
+  apart in the noise. So no frame pays more than some 1.4 ms, and the
+  four levels take some 370 frames.) The level shown then goes over to
+  the new map in 32 frames, each texel a mix of the old map's at the same
+  place (the grids are fixed to the world: whole texels apart) and the
+  new one's, so that nothing pops (a level shown for the first time
+  starts the picture's mean again, and the frames go on: when the last
+  level came so, the picture stopped without it). Each texel is the mean of 2 by 2 places in it
+  (those that have a deck top), through the field as the march reads it
+  straight down from 11 km, at every level (fine noise and all: without
+  it the deck is another cloud, its column 9 % deeper, its top 26 m higher,
+  and the light fails; a level of detail given to the pass as a uniform
+  made Direct3D's compile of it take over five minutes; each function
+  that reads the field is called at one place, in loops the compiler
+  cannot unroll: with the 16 calls of the places written out, Microsoft's
+  compiler took 60 s for it, 3 s so, and the page's first picture came
+  72 s after the navigation instead of 18; before each read the three
+  globals that `cloudShape` leaves as they were (`sheetF`, `swirl`,
+  `knob`) are set as at the start, `DMAP_CLEAN`, so that a read depends
+  on its place alone: left as they were, a read over the heaps' highest
+  reach took `sheetF` from the read before and found cloud there, the
+  top's search stopped too high and the depths along the light from it
+  were nought: flat white patches 30 to 90 km off, white blobs from 400
+  km, and a map that changed with the order of the reads): the deck's top (where the depth from above reaches 1, marched
+  down in steps of 12.5 m from the map of the tops), the optical depth
+  along the light from each place's own top and from 100 m under it (a
+  coarse texel took them from the mean of its places' tops, and lit a
+  place under it as if over the deck, one over it from inside; steps of 50 m, each
+  place a quarter of a step on from the last; steps of 200 m lost the high
+  sun), and the column's deep term, the sum of `0.04 sig dz e^-0.04 (tauV
+  + tauS)` down it from the place's top, `tauS` from the place's line
+  through the two depths; the texel keeps the means of `e^-0.5 tau` of the
+  depths and of the deep term. Where the law's light straight down comes
+  out below nought at a place (thin cloud round the holes: 15 % of the
+  finest level's texels at a sun of 10 degrees), the march takes it as
+  nought; what a coarse texel's mean would be raised by so goes into its
+  deep term. And what the finest level draws of the sharp term, filtered
+  between its texels and with the line's run, is on the mean 0.6 + 0.26 m
+  (m the sun's sine; `DMAP_ONE`) of its places' `e^-0.5 tau`: a coarse
+  texel's is scaled so, by the same weight as its means below; a second
+  layer holds that term blurred over 150 m, and the two depths and the
+  deep term again, each gone over into its mean round the texel (a
+  Gaussian of 2.5 texels over the places that have a top, each texel
+  weighed by how many of its four do: weighed whole, a coarse texel with
+  one place on the thin cloud by a hole counted as four, and the levels'
+  light went apart with the cover; the depths' mean that of `e^-0.5 tau`;
+  at levels 2 and 3 of 10 texels, over every fourth on a lattice fixed to
+  the map: with 2.5, the thin cloud round the holes, dark along their rims
+  at the finest level, came out from 100 to 400 km as soft grey blotches
+  kilometres wide round the clusters of holes, where main's deck is evenly
+  white) by `T^2 / (T^2 + 0.25^2)`, T the texel in km (0.06,
+  0.5, 0.94, 1.0 by level; `dmapGo`): four places sample a texel of 1 or 4
+  km as a few random draws of cloud some 250 m across, and the coarse
+  levels' values were noise from one texel to the next (lag-1 correlation
+  0.15 to 0.5), blotches and speckle from 400 km. A texel none of whose
+  places has a top (thin cloud) goes over into that mean as well: the
+  march, which reads the field coarser from afar, draws cloud there, and
+  kept as noughts such texels came out from 100 and 200 km as pale rings
+  and blobs in the shape of holes on the smooth deck. (The depths' pass
+  writes full floats, the top with 16 times the count of the places that
+  have one; the blur pass writes the top alone into a layer of its own.)
+  The line's run with the
+  point's height goes by the same weight (a coarse texel's top is the mean
+  of four places too: light and dark polygons). At the light's point the
+  march takes `tauS` from the line at the point's height, and the light per unit
+  of the sun's on a level surface is `a e^-0.5 tauS + b D + c Dblur + k`,
+  each weight a line in the sine of the sun's height (the deep term's in
+  its inverse, the sine at least that of 10 degrees), fitted once to the
+  Monte Carlo (`DMAP_SHARP` and on) on the page's own renders of each term
+  alone straight down from 11 km, against its whole light less the page's
+  sky part, with each picture's mean weighted in; and a level, a line in
+  the sine (`DMAP_GAIN`): the terms drawn one by one summed to 0.89 to 1.00
+  of the light drawn whole (cause not found). Seen aslant, the sharp term
+  moves from that law towards a phase function (Henyey-Greenstein, g 0.97,
+  at most 20 times) by 1.015 (1 - cv), cv the cosine of the view's angle
+  from the zenith, and the rest is scaled by `(1 + (-0.083 + 0.835 (0.5 -
+  m)) (1 - cv)) e^0.407 (cs + m)` (`dmapView`; cs the cosine of the angle
+  the light turns through, m the sun's sine): both 1 straight down. They
+  were fitted to the Monte Carlo's tallies of the deck seen 25 and 60
+  degrees under the horizon, towards the sun, across and away, at the four
+  suns, on the page's renders of each term alone; at 10 and 20 degrees
+  the page's light then holds its level within 13 % and its pattern within
+  0.03 of a free fit, but for the view towards the sun at 25 degrees
+  (0.04 to 0.07 under); at 45 and 78 degrees, seen aslant, the Monte
+  Carlo's pattern is not the map's (correlation 0.6 at 60 degrees, none at
+  25), though its level is (0.9 to 1.17). A level fades into the next over
+  its outer 32 texels, and as the pixel there grows from 0.4 to 0.6 of
+  its texel (`DMAP_FOOT`): seen from 100 km, a finer level came out as a
+  lighter, textured square in the coarser one's field (13 % lighter at a
+  sun of 10 degrees where the pixel was 0.67 of its texel, within 2 % at
+  0.27; straight down from 11 km the finest level's is 0.29 to 0.35), so
+  the texture fades with the distance. Each level's light is
+  then scaled to the finest one's over the same ground (`dmapLevel`, a
+  quadratic in the sine for each), as measured on renders of each level
+  alone straight down from 11, 40 and 150 km on four decks (cover 0.9 and
+  1, another place, `?rows=1`): the coarse levels came out at 0.92 to 1.0
+  of it, each deck within 2 % of the others but `?rows=1`'s level 3 (up
+  to 3.6 % under); what the factor makes up for is how the march draws a
+  level from its distance, not the deck (it went with the cover while a
+  coarse texel with one place on thin cloud counted as four in the
+  means). Beyond the last, 1024 km off, the sheet keeps main's light
+  times `dmapFar`, two lines in the sine that match main's level to the
+  last level's straight down from 400 km on those decks, within 2.5 %
+  but at full cover under a high sun (4 % under; main's sun light on the
+  deck is 3 times the Monte Carlo's at 10 degrees, 0.4 times at 78).
+  Main's light goes with the cover otherwise than the maps': at cover
+  0.6 it is 7 to 18 % off there. (At cover 0.6 no deck lay under the eye
+  at three places, only heaps, which keep main's light: the finer levels'
+  agreement there is not measured.) (At 250 m the terms from a
+  coarser map lose up to 0.03 of the pattern seen at that scale, at 500 m
+  up to 0.07: offline, with the check's emulation.) It takes the place of
+  both the light scattered once and many times there (`one`, `many`), by
+  the weight that `formSheet` and a view from above give; heaps and bases
+  keep main's light. The sky's part is main's. (A per-pixel read of the
+  depth along the light, moved at random each frame, was a sand of specks;
+  a map without the deep term's unblurred channel or without the blur lost
+  a tenth of the pattern.)
 
 `clouds` returns what gets through (`Tc`), the light per unit of sunlight
 scattered once (`sOne`) and many times (`sMany`), per unit of skylight
@@ -6877,6 +7044,8 @@ later if the page starts without cirrus: when cirrus is first shown):
 | `uIceWay` | 11 | a quarter of the ice's size, RGBA8, mipmapped, repeating | `ice` shader, from the ice and its age | R, G: the way the ice runs; B, A: the mean age of the ice, with its weight |
 | `uCiMap` | 13 | 256^2 over 256 km, RGBA8, mipmapped, repeating | `ice` shader | The cirrus's map: how much for each deck, and of what kinds |
 | `uRolls` | 25 | the level's `rolls`: 1024^2 over 128 km (`low`, `mid` 512^2 over 64 km; 256^2 without a GPU), RG16F, mipmapped, repeating; one texel of RG8 where the GPU draws into no half floats | `rolls` shader, 483 draws in batches, only on a page with middle clouds (at start, or when they are first shown) | The middle clouds' rolls (see [Middle clouds](#middle-clouds)). R: the pattern, -1 in a trough to 1 on a crest; G: its envelope |
+| `uRowsMap` | 24 (but while the tops are drawn) | 2048^2 over 64 km (31 m texels), R16F, mipmapped (levels made in the script), repeating (11 MB) | JS, `rowsBake`, at start, only with `?rows=1` (some 2 s in node, in parts, while the programs compile) | The probe of rows on a deck's top, km at `domed` 1, mean 0: a corrugation of unit sd (`rowsField`, 1024^2, taken up by Catmull-Rom) in a band of spacings round `rowskm` (sd 0.3 in ln k) and of directions (sd 12 degrees), the direction turning by 25 degrees over some 7 km, narrow troughs and broad crests (`1 - (1 - v)^3`); and lumps (`rowsLumps`) where its smoothstep from 0 to 1 sd has them |
+| `uDmap` | 9 (a level's depths first drawn into two textures of their own on unit 8, then kept beside the last ones in a 2D array of 16 layers: 36 MB more) | 4 levels of 512^2 round the eye, texels of 62.5 m, 250 m, 1 km and 4 km (32 to 2048 km), 2 layers each, RGBA16F, clamped (16 MB) | `fs` (`DMAP_PASS`), only with `?dmap=1`, one level at a time (of those due, the one drawn longest ago), 16, 8, 4 and 4 rows a frame by level, then its blur 128 rows a frame, and the level shown goes over to it in 32 frames: when the clouds change, the eye has flown 8 of its texels or the light has turned 0.1 degree; none under the low clouds' base | Layer 2k: level k's deck top, the depths along the light from it and 100 m under it, the column's deep term; layer 2k + 1: that term blurred over 150 m |
 | `uLand` | 31 | 1112 x 1112 x 40, SRGB8_ALPHA8, mipmapped, trilinear and anisotropic where available, clamped (264 MB with its mipmaps) | JS, from the tiles (`land/`, and the data site for level 2) after the first picture, a tile at a time, only with `?land=1` | The ground's colour and the share of land, three levels of tiles (see [Land](#land-a-probe)) |
 
 Made with the clouds' amount (at the first frame, and again when `cloud`
