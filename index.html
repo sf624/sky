@@ -3614,14 +3614,15 @@ float cloudShape(vec3 p, float lod, bool fine, out float y, out vec4 q, out floa
     // means.)
     float fallL = mix(ROWS_DOME_L.x, ROWS_DOME_L.y, big), lump = ROWS_SMALL_MEAN;
     if (fade < 1.0) {
-      // (Read squeezed along the crests' mean direction: lumps ROWS_ALONG times as long along a crest as across.)
+      // (Read squeezed along the crests' mean direction: lumps ROWS_ALONG times as long along a crest as across. The
+      // lumps' tops flat over ROWS_SAT of a dome.)
       vec4 v = 2.0 * textureLod(uHeads, q.xyz - ROWS_SQUEEZE * dot(q.xyz, ROWS_CREST), max(lod, 0.0)) - 1.0;
       vec4 hs = clamp(0.5 * (mix(v, v * v, step(0.0, v)) + 1.0), 0.0, 1.0);
       float domeL = max(mix(CF_DOME_W.x, CF_DOME_W.y, big) * hs.r, mix(CF_DOME_W.z, CF_DOME_W.w, big) * hs.g);
       fall = mix(pow(1.0 - max(domeL, CF_DOME_B * hs.b), CF_DOMES.y), fall, fade);
       if (rowsW > 0.0) {
         fallL = mix(pow(1.0 - domeL, CF_DOMES.y), fallL, fade);
-        lump = mix(1.0 - pow(1.0 - max(ROWS_SMALL.x * hs.b, ROWS_SMALL.y * hs.a), CF_DOMES.y), lump, fade);
+        lump = mix(min((1.0 - pow(1.0 - max(ROWS_SMALL.x * hs.b, ROWS_SMALL.y * hs.a), CF_DOMES.y)) / ROWS_SAT, 1.0), lump, fade);
       }
     }
 #else
@@ -13355,7 +13356,7 @@ const SkySound = (() => {
   const LAND_ON = new URLSearchParams(location.search).get('land') === '1';
   // ?rows=1: a probe of rows on a low deck's top (#216, see ROWS in fs): a sheet's relief cut to `rowsflat` of itself
   // about its mean (default 0.25), and rows with a direction added, their spacing round `rowskm` km (default 0.48):
-  // lumps `rowslh` m high on the crests (default 130) on a corrugation `rowsamp` m from crest to trough (default 120),
+  // lumps `rowslh` m high on the crests (default 100) on a corrugation `rowsamp` m from crest to trough (default 120),
   // mixed by `rowslump` (default 0.7). Without it the page compiles, draws and loads what it did before.
   const ROWS = (() => {
     const s = new URLSearchParams(location.search);
@@ -13366,7 +13367,7 @@ const SkySound = (() => {
     };
     return {
       flat: num('rowsflat', 0.25, 0, 1), amp: num('rowsamp', 120, 0, 300) / 1000, km: num('rowskm', 0.48, 0.2, 2),
-      lump: num('rowslump', 0.7, 0, 1), lh: num('rowslh', 130, 0, 300) / 1000, mix: num('rowsmix', -1, -1, 1),
+      lump: num('rowslump', 0.7, 0, 1), lh: num('rowslh', 100, 0, 300) / 1000, mix: num('rowsmix', -1, -1, 1),
     };
   })();
   // ?dmap=1: a probe of a deck's light from maps of its depths along the light round the eye (#211, see DMAP in fs):
@@ -13389,11 +13390,12 @@ const SkySound = (() => {
   const ROWS_BAND = [0.3, 12], ROWS_SHARP = 3;
   // The lumps (see ROWS in fs): the map's G, the share of the lumps, a smoothstep of R (unit sd) from ROWS_GATE[0] (a
   // trough: none) to ROWS_GATE[1] (a crest: all); the weights of the small domes, 500 m and 250 m (ROWS_SMALL), and
-  // the mean height of their lumps, 1 - (1 - dome)^1.5 (ROWS_SMALL_MEAN; the 250 m ones alone: with the 500 m ones the
-  // lumps were twice the photographs' size); the mean fall of the large domes alone,
+  // the mean height of their lumps, 1 - (1 - dome)^1.5 over ROWS_SAT, no more than 1 (ROWS_SMALL_MEAN; the 250 m ones
+  // alone: with the 500 m ones the lumps were twice the photographs' size; flat over ROWS_SAT: low flat-topped lumps
+  // packed with narrow creases, as the photographs', where whole domes were round puffs); the mean fall of the large domes alone,
   // (1 - dome)^1.5 where the cells are small and large (ROWS_DOME_L, as CF_DOME_MEAN; both from a Monte Carlo of
   // uHeads' balls). The region: where the probe's weight goes from 0 to 1 over far.g, under `rowsmix=-1`.
-  const ROWS_GATE = [0, 1], ROWS_SMALL = [0, 1], ROWS_SMALL_MEAN = 0.558, ROWS_DOME_L = [0.411, 0.358];
+  const ROWS_GATE = [0, 1], ROWS_SMALL = [0, 1], ROWS_SMALL_MEAN = 0.7443, ROWS_SAT = 0.6, ROWS_DOME_L = [0.411, 0.358];
   const ROWS_REGION = [0.5, 0.65];
   // The rows' mean direction: the wave vector's, degrees from x towards z (see rowsField); and how much longer than
   // wide the lumps are along it (ROWS_ALONG: the heads are read squeezed that much along the crests' mean direction).
@@ -14024,7 +14026,7 @@ const SkySound = (() => {
       // (A last newline: the last line, an #endif, is a directive.)
       let fsrc = document.getElementById(id).textContent.trim() + '\n';
       if (id === 'fs') fsrc = midLines(fsrc, mid);
-      if (id === 'fs') defs = Object.entries({ ...Q.fs, ORBIT_KM: `vec2(${ORBIT_KM.map(k => k.toFixed(1))})`, DECK_LIGHT: `vec2(${DECK_LIGHT.map(glslFloat)})`, SKY_UNIT: glslFloat(SKY_UNIT), ...(Q.pass > 1 ? { Q_PASS: Q.pass.toFixed(1) } : {}), ...(Q.ciPass > Q.pass ? { Q_CI_PASS: Q.ciPass.toFixed(1) } : {}), ...(Q.ciPass > 1 ? { Q_CI_JITTER: 1 } : {}), ...(Q.frame < 1 ? { Q_FRAME: Q.frame.toFixed(2) } : {}), ...(Q.airLut && fine ? { Q_AIR_LUT: 1, Q_LUT_AZ: Q.airLut[0], Q_LUT_EL: Q.airLut[1], Q_LUT_S: Q.airLut[2], Q_LUT_MRT: LUT_MRT } : {}), ...(mid && rollSize !== ROLLS ? { Q_ROLL_KM: (rollSize * ROLL_TEXEL).toFixed(1) } : {}), ...(LAND_ON ? { LAND: 1 } : {}), ...(GREYS_ON ? { WEAK_LOOK: weakLook } : {}), ...(DMAP ? { DMAP: 1, DMAP_N, DMAP_T: glslFloat(DMAP_T), DMAP_LEVELS, DMAP_BAND: glslFloat(DMAP_BAND) } : {}), ...(ROWS ? { ROWS: 1, ROWS_FLAT: glslFloat(ROWS.flat), ROWS_AMP: glslFloat(ROWS.amp), ROWS_CWAVE: glslFloat(ROWS.amp * ROWS_CLIP / Math.sqrt(8)), ROWS_CMAX: glslFloat((1 - ROWS.lump) * ROWS.amp * ROWS_CLIP / Math.sqrt(8) + ROWS.lump * ROWS.lh), ROWS_MAP_KM: glslFloat(ROWS_MAP_KM), ROWS_LUMP: glslFloat(ROWS.lump), ROWS_LH: glslFloat(ROWS.lh), ROWS_SQUEEZE: `vec3(${[-Math.sin(ROWS_TH0 * Math.PI / 180), 0, Math.cos(ROWS_TH0 * Math.PI / 180)].map(c => glslFloat(c * (1 - 1 / ROWS_ALONG))).join(', ')})`, ROWS_CREST: `vec3(${[-Math.sin(ROWS_TH0 * Math.PI / 180), 0, Math.cos(ROWS_TH0 * Math.PI / 180)].map(glslFloat).join(', ')})`, ROWS_MIX: glslFloat(ROWS.mix < 0 ? -1 : ROWS.mix), ROWS_REGION: `vec2(${ROWS_REGION.map(glslFloat)})`, ROWS_DOME_L: `vec2(${ROWS_DOME_L.map(glslFloat)})`, ROWS_SMALL: `vec2(${ROWS_SMALL.map(glslFloat)})`, ROWS_SMALL_MEAN: glslFloat(ROWS_SMALL_MEAN) } : {}) }).map(([k, v]) => `#define ${k} ${v}\n`).join('') + (defs || '');
+      if (id === 'fs') defs = Object.entries({ ...Q.fs, ORBIT_KM: `vec2(${ORBIT_KM.map(k => k.toFixed(1))})`, DECK_LIGHT: `vec2(${DECK_LIGHT.map(glslFloat)})`, SKY_UNIT: glslFloat(SKY_UNIT), ...(Q.pass > 1 ? { Q_PASS: Q.pass.toFixed(1) } : {}), ...(Q.ciPass > Q.pass ? { Q_CI_PASS: Q.ciPass.toFixed(1) } : {}), ...(Q.ciPass > 1 ? { Q_CI_JITTER: 1 } : {}), ...(Q.frame < 1 ? { Q_FRAME: Q.frame.toFixed(2) } : {}), ...(Q.airLut && fine ? { Q_AIR_LUT: 1, Q_LUT_AZ: Q.airLut[0], Q_LUT_EL: Q.airLut[1], Q_LUT_S: Q.airLut[2], Q_LUT_MRT: LUT_MRT } : {}), ...(mid && rollSize !== ROLLS ? { Q_ROLL_KM: (rollSize * ROLL_TEXEL).toFixed(1) } : {}), ...(LAND_ON ? { LAND: 1 } : {}), ...(GREYS_ON ? { WEAK_LOOK: weakLook } : {}), ...(DMAP ? { DMAP: 1, DMAP_N, DMAP_T: glslFloat(DMAP_T), DMAP_LEVELS, DMAP_BAND: glslFloat(DMAP_BAND) } : {}), ...(ROWS ? { ROWS: 1, ROWS_FLAT: glslFloat(ROWS.flat), ROWS_AMP: glslFloat(ROWS.amp), ROWS_CWAVE: glslFloat(ROWS.amp * ROWS_CLIP / Math.sqrt(8)), ROWS_CMAX: glslFloat((1 - ROWS.lump) * ROWS.amp * ROWS_CLIP / Math.sqrt(8) + ROWS.lump * ROWS.lh), ROWS_MAP_KM: glslFloat(ROWS_MAP_KM), ROWS_LUMP: glslFloat(ROWS.lump), ROWS_LH: glslFloat(ROWS.lh), ROWS_SQUEEZE: `vec3(${[-Math.sin(ROWS_TH0 * Math.PI / 180), 0, Math.cos(ROWS_TH0 * Math.PI / 180)].map(c => glslFloat(c * (1 - 1 / ROWS_ALONG))).join(', ')})`, ROWS_CREST: `vec3(${[-Math.sin(ROWS_TH0 * Math.PI / 180), 0, Math.cos(ROWS_TH0 * Math.PI / 180)].map(glslFloat).join(', ')})`, ROWS_MIX: glslFloat(ROWS.mix < 0 ? -1 : ROWS.mix), ROWS_REGION: `vec2(${ROWS_REGION.map(glslFloat)})`, ROWS_DOME_L: `vec2(${ROWS_DOME_L.map(glslFloat)})`, ROWS_SMALL: `vec2(${ROWS_SMALL.map(glslFloat)})`, ROWS_SMALL_MEAN: glslFloat(ROWS_SMALL_MEAN), ROWS_SAT: glslFloat(ROWS_SAT) } : {}) }).map(([k, v]) => `#define ${k} ${v}\n`).join('') + (defs || '');
       if (defs) fsrc = fsrc.replace('#version 300 es', '#version 300 es\n' + defs);
       return fsrc;
     };
