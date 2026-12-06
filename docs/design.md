@@ -2632,14 +2632,30 @@ each cloud, not on its surface; no normal of the field enters it.
   the eye (`uDmap`, unit 9): four levels of 512 by 512 texels, of 62.5 m,
   250 m, 1 km and 4 km (32 to 2048 km across), each fixed to the world
   (its corner a whole number of its texels of the way flown) and drawn by
-  `fs` itself (`DMAP_PASS`), one level a frame and the finest first, when
-  the clouds change, the eye has flown 8 of its texels or the light has
-  turned by 0.1 degree. Each texel is the mean of 2 by 2 places in it
+  `fs` itself (`DMAP_PASS`) when the clouds change, the eye has flown 8 of
+  its texels or the light has turned by 0.1 degree: one level at a time
+  (of those due, the one drawn longest ago, so that in a time-lapse each
+  comes in turn), 16, 8, 4 and 4 rows a frame by level and then the blur
+  128 rows a frame, for the clouds, place and light of its first frame;
+  none while the eye is under the low clouds' base. (On Direct3D 11, an
+  RTX 3090, 32 rows took 1.5, 3.5, 5.0 and 5.3 ms at the median and up to
+  2.8, 5.0, 8.3 and 9.4 ms: in the coarser levels the places lie far
+  apart in the noise. So no frame pays more than some 1.4 ms, and the
+  four levels take some 370 frames.) The level shown then goes over to
+  the new map in 32 frames, each texel a mix of the old map's at the same
+  place (the grids are fixed to the world: whole texels apart) and the
+  new one's, so that nothing pops. Each texel is the mean of 2 by 2 places in it
   (those that have a deck top), through the field as the march reads it
   straight down from 11 km, at every level (fine noise and all: without
   it the deck is another cloud, its column 9 % deeper, its top 26 m higher,
   and the light fails; a level of detail given to the pass as a uniform
-  made Direct3D's compile of it take over five minutes): the deck's top (where the depth from above reaches 1, marched
+  made Direct3D's compile of it take over five minutes; each function
+  that reads the field is called at one place, in loops the compiler
+  cannot unroll: with the 16 calls of the places written out, Microsoft's
+  compiler took 60 s for it, 3 s so, and the page's first picture came
+  72 s after the navigation instead of 18; the places are read in the
+  same order as then, those without a top too, as the field keeps some of
+  what it last found): the deck's top (where the depth from above reaches 1, marched
   down in steps of 12.5 m from the map of the tops), the optical depth
   along the light from there and from 100 m under it (steps of 50 m, each
   place a quarter of a step on from the last; steps of 200 m lost the high
@@ -6999,7 +7015,7 @@ later if the page starts without cirrus: when cirrus is first shown):
 | `uCiMap` | 13 | 256^2 over 256 km, RGBA8, mipmapped, repeating | `ice` shader | The cirrus's map: how much for each deck, and of what kinds |
 | `uRolls` | 25 | the level's `rolls`: 1024^2 over 128 km (`low`, `mid` 512^2 over 64 km; 256^2 without a GPU), RG16F, mipmapped, repeating; one texel of RG8 where the GPU draws into no half floats | `rolls` shader, 483 draws in batches, only on a page with middle clouds (at start, or when they are first shown) | The middle clouds' rolls (see [Middle clouds](#middle-clouds)). R: the pattern, -1 in a trough to 1 on a crest; G: its envelope |
 | `uRowsMap` | 24 (but while the tops are drawn) | 1024^2 over 64 km (62.5 m texels, as `uNoise`'s), RG16F, mipmapped (levels made in the script), repeating (5.6 MB) | JS, `rowsField`, at start, only with `?rows=1` | The probe of rows on a deck's top: noise of unit sd in a band of spacings round `rowskm` (sd 0.3 in ln k) and of directions (sd 12 degrees), the direction turning by 25 degrees over some 7 km; narrow troughs, broad crests (`1 - (1 - v)^3`). G: the lumps' share, a smoothstep of R from 0 (none) to 1 sd (all) |
-| `uDmap` | 9 (a level's depths first drawn into a texture of their own on unit 8) | 4 levels of 512^2 round the eye, texels of 62.5 m, 250 m, 1 km and 4 km (32 to 2048 km), 2 layers each, RGBA16F, clamped (16 MB) | `fs` (`DMAP_PASS`), only with `?dmap=1`, one level a frame, the finest first: when the clouds change, the eye has flown 8 of its texels or the light has turned 0.1 degree | Layer 2k: level k's deck top, the depths along the light from it and 100 m under it, the column's deep term; layer 2k + 1: that term blurred over 150 m |
+| `uDmap` | 9 (a level's depths first drawn into two textures of their own on unit 8, then kept beside the last ones in a 2D array of 16 layers: 36 MB more) | 4 levels of 512^2 round the eye, texels of 62.5 m, 250 m, 1 km and 4 km (32 to 2048 km), 2 layers each, RGBA16F, clamped (16 MB) | `fs` (`DMAP_PASS`), only with `?dmap=1`, one level at a time (of those due, the one drawn longest ago), 16, 8, 4 and 4 rows a frame by level, then its blur 128 rows a frame, and the level shown goes over to it in 32 frames: when the clouds change, the eye has flown 8 of its texels or the light has turned 0.1 degree; none under the low clouds' base | Layer 2k: level k's deck top, the depths along the light from it and 100 m under it, the column's deep term; layer 2k + 1: that term blurred over 150 m |
 | `uLand` | 31 | 1112 x 1112 x 40, SRGB8_ALPHA8, mipmapped, trilinear and anisotropic where available, clamped (264 MB with its mipmaps) | JS, from the tiles (`land/`, and the data site for level 2) after the first picture, a tile at a time, only with `?land=1` | The ground's colour and the share of land, three levels of tiles (see [Land](#land-a-probe)) |
 
 Made with the clouds' amount (at the first frame, and again when `cloud`
