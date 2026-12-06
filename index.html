@@ -1978,6 +1978,12 @@ uniform sampler3D uHeads;
 // The probe ?rows=1 (#216): a corrugation of a sheet's top with a direction, unit sd, repeating over ROWS_MAP_KM (made
 // in the script at start, see rowsMap there; R16F, mipmapped).
 uniform sampler2D uRowsMap;
+// The means that the probe's mean top takes, set in the script once uNoise and the map are made (see rowsMap there):
+// x, the share of the sheet's shape that the noise's mean gives (clamped as shape's is); y, its relief's term, before
+// CF_RELIEF; z, the lumps' mean, the map's mean G times ROWS_SMALL_MEAN. (Read here from the textures' last levels at
+// each place, the reads were taken out of the march by Direct3D's compiler and held through it and the light's loop:
+// the probe cost the overcast frame a fifth more.)
+uniform vec3 uRowsMean;
 #endif
 #ifdef DMAP
 // The probe ?dmap=1 (#211): maps of a deck round the eye, DMAP_LEVELS levels of DMAP_N texels, level k's texels
@@ -3491,8 +3497,8 @@ float cloudShape(vec3 p, float lod, bool fine, out float y, out vec4 q, out floa
   // the profile without the dip meets the amount. The probe moves it towards a top of rows, by rowsW: the probe's
   // weight here (ROWS_MIX, or where that is under 0, the slow field far.g: decks of heaps in some regions, rows in
   // others), less towards a gap (S small), so that the gaps keep their edges. Tm is the top that the noise's mean
-  // gives (uNoise's last level holds the mean of each channel; the terms are those of the sheet above, written again
-  // here for the probe only). The top of rows mixes two (ROWS_LUMP, 0 to 1):
+  // gives (uNoise's last level holds the mean of each channel, read once by the script: uRowsMean; the terms are
+  // those of the sheet above, written again here for the probe only). The top of rows mixes two (ROWS_LUMP, 0 to 1):
   // - a smooth corrugation: Tm + ROWS_FLAT (T - Tm) + c, T's relief cut about Tm, and c with a direction added
   //   (uRowsMap's R: ROWS_AMP km crest to trough);
   // - lumps in rows: the same cut of the top that the large domes alone give (2 km and 1 km: ROWS_DOME_L their mean
@@ -3502,22 +3508,25 @@ float cloudShape(vec3 p, float lod, bool fine, out float y, out vec4 q, out floa
   //   so that the deck keeps its mean top.
   // A shift of the profile, as the dip. Before the domes' read, the most it may raise the top here: the gate below
   // takes the field that far up.
+  // (Each part worked out only where the probe has a weight: run at every read of the field, in the regions of
+  // heaps too, the probe cost the frame a seventh more on Direct3D 11.)
   float rowsS = 0.0, rowsW = 0.0, rowsMean = 0.0, rowsUp = 0.0, rowsLow = 0.0;
-  if (domed > 0.0) {
-    vec4 nm = textureLod(uNoise, vec3(0.5), 7.0);
-    float cm = 0.4 * (0.6 * nm.g + 0.4 * nm.b) + 0.6 * (0.45 * nm.g + 0.35 * nm.b + 0.2 * nm.a);
-    float shm = mix(CF_FLOOR * closed, 1.0, clamp((cm - 0.2) / 0.5, 0.0, 1.0));
-    float rm = CF_RELIEF * max(0.35 * nm.b + 0.35 * nm.g + 0.3 * nm.b - 0.3, 0.0) * domed;
-    rowsMean = (1.0 + rm) * sqrt(max(1.0 - (1.0 - am) / shm, 0.0)) - CF_DOMES.x * mix(CF_DOME_MEAN.x, CF_DOME_MEAN.y, big) * domed;
+  float rowsReg = ROWS_MIX < 0.0 ? smoothstep(ROWS_REGION.x, ROWS_REGION.y, far.g) : ROWS_MIX;
+  if (domed > 0.0 && rowsReg > 0.0) {
     rowsS = sqrt(max(1.0 - (1.0 - am) / max(shape, 1e-3), 0.0));
-    rowsW = smoothstep(0.15, 0.45, rowsS) * domed * (ROWS_MIX < 0.0 ? smoothstep(ROWS_REGION.x, ROWS_REGION.y, far.g) : ROWS_MIX);
+    rowsW = smoothstep(0.15, 0.45, rowsS) * domed * rowsReg;
+  }
+  if (rowsW > 0.0) {
+    float shm = mix(CF_FLOOR * closed, 1.0, uRowsMean.x);
+    float rm = CF_RELIEF * uRowsMean.y * domed;
+    rowsMean = (1.0 + rm) * sqrt(max(1.0 - (1.0 - am) / shm, 0.0)) - CF_DOMES.x * mix(CF_DOME_MEAN.x, CF_DOME_MEAN.y, big) * domed;
     // (rowsLow: how much lower the large domes' top lies than the whole set's, on the mean.)
     rowsLow = CF_DOMES.x * domed * mix(ROWS_DOME_L.x - CF_DOME_MEAN.x, ROWS_DOME_L.y - CF_DOME_MEAN.y, big);
     float over = rowsMean - (1.0 + rise) * rowsS;
     rowsUp = rowsW * mix((1.0 - ROWS_FLAT) * max(over + CF_DOMES.x * domed, 0.0) + domed * ROWS_CWAVE / a.depth,
                          max((1.0 - ROWS_FLAT) * over + ROWS_FLAT * rowsLow, 0.0) + domed * ROWS_LH / a.depth, ROWS_LUMP);
   }
-  float rowsGate = shape * (1.0 - pow(max((t - rowsUp) / (1.0 + rise), 0.0), k)) - (1.0 - am);
+  float rowsGate = rowsUp > 0.0 ? shape * (1.0 - pow(max((t - rowsUp) / (1.0 + rise), 0.0), k)) - (1.0 - am) : d;
   if (rowsGate > -0.2 * CF_KNOB * a.form && domed > 0.0) {
 #else
   if (d > -0.2 * CF_KNOB * a.form && domed > 0.0) {
@@ -3533,8 +3542,10 @@ float cloudShape(vec3 p, float lod, bool fine, out float y, out vec4 q, out floa
       vec4 hs = clamp(0.5 * (mix(v, v * v, step(0.0, v)) + 1.0), 0.0, 1.0);
       float domeL = max(mix(CF_DOME_W.x, CF_DOME_W.y, big) * hs.r, mix(CF_DOME_W.z, CF_DOME_W.w, big) * hs.g);
       fall = mix(pow(1.0 - max(domeL, CF_DOME_B * hs.b), CF_DOMES.y), fall, fade);
-      fallL = mix(pow(1.0 - domeL, CF_DOMES.y), fallL, fade);
-      lump = mix(1.0 - pow(1.0 - max(ROWS_SMALL.x * hs.b, ROWS_SMALL.y * hs.a), CF_DOMES.y), lump, fade);
+      if (rowsW > 0.0) {
+        fallL = mix(pow(1.0 - domeL, CF_DOMES.y), fallL, fade);
+        lump = mix(1.0 - pow(1.0 - max(ROWS_SMALL.x * hs.b, ROWS_SMALL.y * hs.a), CF_DOMES.y), lump, fade);
+      }
     }
 #else
     if (fade < 1.0) {
@@ -3553,7 +3564,7 @@ float cloudShape(vec3 p, float lod, bool fine, out float y, out vec4 q, out floa
       float top = (1.0 + rise) * rowsS, low = rowsMean - rowsLow;
       float wave = rowsMean + ROWS_FLAT * (top - dip - rowsMean) + domed * ROWS_AMP / 2.828427 * rows.x / a.depth;
       float lumps = rowsMean + ROWS_FLAT * (top - CF_DOMES.x * fallL * domed - low)
-        + domed * ROWS_LH / a.depth * (rows.y * lump - textureLod(uRowsMap, vec2(0.5), 10.0).g * ROWS_SMALL_MEAN);
+        + domed * ROWS_LH / a.depth * (rows.y * lump - uRowsMean.z);
       dip = top - mix(top - dip, mix(wave, lumps, ROWS_LUMP), rowsW);
     }
 #endif
@@ -13262,7 +13273,7 @@ const SkySound = (() => {
   // the mean: at the sun of the views of #216 (date 172, latitude 35, time 18.28) the crests run 30 degrees off across
   // the sun, so that looking 50 degrees right of the sun, as the photographs of #216 were taken, they run 30 degrees
   // from across the view (with the wave vector along the sun, -21.7, they ran 50 degrees from it). Periodic, of unit
-  // sd. `pause` between the parts (each some 0.1 s).
+  // sd. `pause` between the parts (each some 0.1 s; the whole some 1.5 s in node).
   const rowsField = async (km, pause) => {
     const N = ROWS_N, L = ROWS_MAP_KM, NN = N * N, LOG = Math.log2(N);
     let seed = 0x2545f491;
@@ -13271,33 +13282,37 @@ const SkySound = (() => {
       return ((seed >>> 0) + 0.5) / 4294967296;
     };
     const normal = () => Math.sqrt(-2 * Math.log(rnd())) * Math.cos(2 * Math.PI * rnd());
-    // An FFT in place (radix 2), over rows and then columns; inverse unscaled (only the sd counts).
-    const rev = new Uint32Array(N);
+    // An FFT in place (radix 2, a table of the twiddles), over rows and then columns; inverse unscaled (only the sd
+    // counts).
+    const rev = new Uint32Array(N), cw = new Float64Array(N / 2), sw = new Float64Array(N / 2);
     for (let i = 0; i < N; i++) rev[i] = parseInt(i.toString(2).padStart(LOG, '0').split('').reverse().join(''), 2);
+    for (let j = 0; j < N / 2; j++) { cw[j] = Math.cos(-2 * Math.PI * j / N); sw[j] = Math.sin(-2 * Math.PI * j / N); }
     const tr = new Float64Array(N), ti = new Float64Array(N);
     const fft1 = () => {
-      for (let i = 0; i < N; i++) if (rev[i] > i) {
+      for (let i = 0; i < N; i++) {
         const j = rev[i];
-        [tr[i], tr[j]] = [tr[j], tr[i]];
-        [ti[i], ti[j]] = [ti[j], ti[i]];
+        if (j > i) {
+          let s = tr[i]; tr[i] = tr[j]; tr[j] = s;
+          s = ti[i]; ti[i] = ti[j]; ti[j] = s;
+        }
       }
-      for (let len = 2; len <= N; len *= 2) {
-        const a = -2 * Math.PI / len, wr = Math.cos(a), wi = Math.sin(a);
-        for (let i = 0; i < N; i += len) {
-          let cr = 1, ci = 0;
-          for (let j = 0; j < len / 2; j++) {
-            const u = i + j, v = u + len / 2, xr = tr[v] * cr - ti[v] * ci, xi = tr[v] * ci + ti[v] * cr;
-            tr[v] = tr[u] - xr; ti[v] = ti[u] - xi; tr[u] += xr; ti[u] += xi;
-            const nr = cr * wr - ci * wi; ci = cr * wi + ci * wr; cr = nr;
-          }
+      for (let len = 2, step = N / 2; len <= N; len *= 2, step /= 2) {
+        const h = len / 2;
+        for (let i = 0; i < N; i += len) for (let j = 0; j < h; j++) {
+          const u = i + j, v = u + h, cr = cw[j * step], ci = sw[j * step];
+          const xr = tr[v] * cr - ti[v] * ci, xi = tr[v] * ci + ti[v] * cr;
+          tr[v] = tr[u] - xr; ti[v] = ti[u] - xi; tr[u] += xr; ti[u] += xi;
         }
       }
     };
-    const fft2 = (re, im) => {
-      for (const [step, along] of [[N, 1], [1, N]]) for (let r = 0; r < N; r++) {
-        for (let i = 0; i < N; i++) { tr[i] = re[r * step + i * along]; ti[i] = im[r * step + i * along]; }
-        fft1();
-        for (let i = 0; i < N; i++) { re[r * step + i * along] = tr[i]; im[r * step + i * along] = ti[i]; }
+    const fft2 = async (re, im) => {
+      for (const [step, along] of [[N, 1], [1, N]]) {
+        for (let r = 0; r < N; r++) {
+          for (let i = 0, o = r * step; i < N; i++, o += along) { tr[i] = re[o]; ti[i] = im[o]; }
+          fft1();
+          for (let i = 0, o = r * step; i < N; i++, o += along) { re[o] = tr[i]; im[o] = ti[i]; }
+        }
+        await pause();
       }
     };
     const unit = a => {
@@ -13314,36 +13329,55 @@ const SkySound = (() => {
     const th0 = ROWS_TH0 * Math.PI / 180, turn = 25 * Math.PI / 180, sg = 7 / 2.5;
     let re = new Float64Array(NN), im = new Float64Array(NN);
     for (let i = 0; i < NN; i++) re[i] = normal();
-    fft2(re, im);
+    await fft2(re, im);
     for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
       const k2 = freq(x) ** 2 + freq(y) ** 2, g = Math.exp(-2 * Math.PI * Math.PI * sg * sg * k2);
       re[y * N + x] *= g; im[y * N + x] *= g;
     }
-    fft2(re, im);
+    await fft2(re, im);
     const ang = unit(re);
     for (let i = 0; i < NN; i++) ang[i] = th0 + turn * ang[i];
-    await pause();
-    // One white noise; for each direction its band, and the mix.
+    // One white noise W; for each direction its band, and the mix. The band of spacings round km (a Gaussian in ln k)
+    // and the direction of each wave vector, taken once.
     const wr = new Float64Array(NN), wi = new Float64Array(NN);
     for (let i = 0; i < NN; i++) { wr[i] = normal(); wi[i] = normal(); }
+    const band = new Float64Array(NN), dirOf = new Float64Array(NN);
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+      const kx = freq(x), ky = freq(y), k = Math.hypot(kx, ky), lnk = Math.log(k * km) / ROWS_BAND[0];
+      band[y * N + x] = k === 0 ? 0 : Math.exp(-0.25 * lnk * lnk);
+      dirOf[y * N + x] = Math.atan2(ky, kx);
+    }
+    await pause();
     const acc = new Float64Array(NN), wsum = new Float64Array(NN), DIRS = 12, st = ROWS_BAND[1] * Math.PI / 180, dth = Math.PI / DIRS;
-    const wrap = d => Math.atan2(Math.sin(2 * d), Math.cos(2 * d)) / 2;
-    for (let n = 0; n < DIRS; n++) {
-      const t = th0 - Math.PI / 2 + n * dth;
-      re = new Float64Array(NN); im = new Float64Array(NN);
-      for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
-        const kx = freq(x), ky = freq(y), k = Math.hypot(kx, ky);
-        if (k === 0) continue;
-        const lnk = Math.log(k * km) / ROWS_BAND[0], dt = wrap(Math.atan2(ky, kx) - t);
-        const a = Math.exp(-0.25 * lnk * lnk - 0.25 * (dt / st) ** 2), i = y * N + x;
-        re[i] = wr[i] * a; im[i] = wi[i] * a;
-      }
-      fft2(re, im);
-      unit(re);
+    // (A difference of directions of lines, -90 to 90 degrees.)
+    const wrap = d => d - Math.PI * Math.round(d / Math.PI);
+    // Each direction's noise is the real part of the FFT of its band times W, which is the FFT of the band times W's
+    // part even under k -> -k (taken with its conjugate): a real field. So two directions at once, one as the real
+    // part and one as the imaginary: half the FFTs, the same fields.
+    const at = new Float64Array(NN), au = new Float64Array(NN);
+    const amp = (a, t) => {
+      for (let i = 0; i < NN; i++) a[i] = band[i] * Math.exp(-0.25 * (wrap(dirOf[i] - t) / st) ** 2);
+    };
+    const mix = (t, f) => {
       for (let i = 0; i < NN; i++) {
         const w = Math.exp(-0.5 * (wrap(ang[i] - t) / (0.6 * dth)) ** 2);
-        acc[i] += w * re[i]; wsum[i] += w * w;
+        acc[i] += w * f[i]; wsum[i] += w * w;
       }
+    };
+    for (let n = 0; n < DIRS; n += 2) {
+      const t = th0 - Math.PI / 2 + n * dth, u = t + dth;
+      amp(at, t); amp(au, u);
+      re = new Float64Array(NN); im = new Float64Array(NN);
+      for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+        const i = y * N + x, j = ((N - y) % N) * N + (N - x) % N;
+        // (The even parts of a W and of b W: (a W + conj(a' W')) / 2 at i, with a', W' at -k.)
+        const er = 0.5 * (at[i] * wr[i] + at[j] * wr[j]), ei = 0.5 * (at[i] * wi[i] - at[j] * wi[j]);
+        const or = 0.5 * (au[i] * wr[i] + au[j] * wr[j]), oi = 0.5 * (au[i] * wi[i] - au[j] * wi[j]);
+        re[i] = er - oi; im[i] = ei + or;
+      }
+      await fft2(re, im);
+      mix(t, unit(re));
+      mix(u, unit(im));
       await pause();
     }
     for (let i = 0; i < NN; i++) acc[i] /= Math.sqrt(Math.max(wsum[i], 1e-12));
@@ -14131,6 +14165,9 @@ const SkySound = (() => {
     // first frame waits for it. Run after the others, in slices a frame, it
     // held the first picture back by 0.4 s.
     const scattered = slices([buildMultiScatter(forHaze)], () => {}, soon);
+    // (So is the probe ?rows=1's map, see rowsMap below: baked after the programs, it held the first picture back by
+    // 4 s on Direct3D 11.)
+    const rowsBaked = ROWS && rowsField(ROWS.km, soon);
     await slices([buildStars()], share => done(0.13 + 0.17 * share), soon);
     mark('tables built');
 
@@ -15284,9 +15321,9 @@ const SkySound = (() => {
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     // The probe ?rows=1's map (see rowsField; G, the lumps' share, from R), on unit 24 save while the tops are drawn
     // (drawTops puts it back): RG16F with its mipmaps made here (a half float target is not drawable everywhere).
-    let rowsMap = null;
+    let rowsMap = null, rowsMean = null;
     if (ROWS) {
-      const r = await rowsField(ROWS.km, nextFrame);
+      const r = await rowsBaked;
       let n = ROWS_N, a = new Float32Array(2 * n * n);
       for (let i = 0; i < n * n; i++) {
         const g = Math.min(Math.max((r[i] - ROWS_GATE[0]) / (ROWS_GATE[1] - ROWS_GATE[0]), 0), 1);
@@ -15307,10 +15344,26 @@ const SkySound = (() => {
       }
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+      // uRowsMean (see fs): from the map's last level (a, 1 texel), and from uNoise's (unit 2), read back once.
+      gl.activeTexture(gl.TEXTURE2);
+      const fb = gl.createFramebuffer(), px = new Uint8Array(4);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
+      gl.framebufferTextureLayer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.getParameter(gl.TEXTURE_BINDING_3D), Math.log2(NOISE), 0);
+      gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      gl.deleteFramebuffer(fb);
+      const [, g, b, al] = [...px].map(v => v / 255);
+      const cm = 0.4 * (0.6 * g + 0.4 * b) + 0.6 * (0.45 * g + 0.35 * b + 0.2 * al);
+      rowsMean = [Math.min(Math.max((cm - 0.2) / 0.5, 0), 1), Math.max(0.35 * b + 0.35 * g + 0.3 * b - 0.3, 0), a[1] * ROWS_SMALL_MEAN];
+      for (const p of [shadowProg, dmapProg]) if (p) {
+        gl.useProgram(p);
+        gl.uniform3fv(gl.getUniformLocation(p, 'uRowsMean'), rowsMean);
+      }
     }
     gl.activeTexture(gl.TEXTURE0);
     gl.useProgram(prog);
     if (ROWS) C('uniform1i', 'uRowsMap', 24);
+    if (ROWS) C('uniform3fv', 'uRowsMean', rowsMean);
     C('uniform1i', 'uTops', 23);
     let topsFor = null;
     const uResTops = gl.getUniformLocation(topsProg, 'uRes');
@@ -15363,6 +15416,7 @@ const SkySound = (() => {
       for (const n of ['uRes', 'uAlt', 'uDrift', 'uPlace', 'uBigOn', 'uMid', 'uMidRolls']) U[n] = gl.getUniformLocation(map, n);
       for (const [n, unit] of [['uNoise', 2], ['uHeads', 22], ['uWeather', 3], ['uFar', 12], ['uRolls', 25]]) gl.uniform1i(gl.getUniformLocation(map, n), unit);
       if (ROWS) gl.uniform1i(gl.getUniformLocation(map, 'uRowsMap'), 24);
+      if (ROWS) gl.uniform3fv(gl.getUniformLocation(map, 'uRowsMean'), rowsMean);
       // (The pass reads the rolls too; the scene and the air's table do not.)
       gl.useProgram(pass);
       gl.uniform1i(gl.getUniformLocation(pass, 'uRolls'), 25);
