@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <!-- The Pages workflow replaces "dev" with the commit (and the pull request) it publishes: shown by ?debug=1. -->
-<meta name="build" content="a4ac2d5 PR #219">
+<meta name="build" content="c7d7ed9 PR #219">
 <title>Sky — レイリー散乱の空</title>
 <style>
   :root {
@@ -4508,6 +4508,13 @@ float seaThrough(vec3 p, float jitter) {
 const vec2 DMAP_SHARP = vec2(0.2797, -0.2689), DMAP_DEEP = vec2(-0.1677, 0.2451), DMAP_SPREAD = vec2(0.7706, -0.2457);
 const vec2 DMAP_CONST = vec2(-0.1756, 0.1421);
 const vec2 DMAP_GAIN = vec2(0.871, 0.136);
+// Under a sun lower than DMAP_MU the level grows by 1 + DMAP_LOW x^2, x = (DMAP_MU - m) / DMAP_MU (#211, step 21):
+// the terms' depths along the sun grow as 1 / m, the terms die, and the sun's part of the deck's light fell to 0.72,
+// 0.43, 0.22 and 0.17 of a Monte Carlo's of the same deck at suns of 8, 5, 3 and 1 degrees (seen straight down and
+// 20 to 65 degrees aslant, towards the sun, across it and away), while its pattern held (correlation 0.88 to 0.93 down
+// to 3 degrees). The factor was fitted on those ratios (1.27, 2.25, 3.8 and 5 against 10 degrees); it meets 1 at
+// DMAP_MU with no kink, and the light still goes to 0 with m.
+const float DMAP_LOW = 5.5;
 const float DMAP_RATE = 0.5, DMAP_DEEPK = 0.04, DMAP_UNDER = 0.1, DMAP_MU = 0.1736;
 // How far a level of texels T km goes over into the means round its texels (see dmapLit and DMAP_PASS's blur): four
 // places sample a texel of 1 or 4 km as a few random draws of cloud some 250 m across, and the coarse levels' values
@@ -4582,7 +4589,8 @@ float dmapLit(int k, vec2 uv, vec3 ps, float m, vec2 f) {
   float tS = max(a.y + (a.z - a.y) / DMAP_UNDER * (a.x - heightAt(ps)) * (1.0 - dmapGo(DMAP_T * exp2(2.0 * float(k)))), 0.0);
   float lit = f.x * (DMAP_SHARP.x + DMAP_SHARP.y * m) * exp(-DMAP_RATE * tS) + f.y * ((DMAP_DEEP.x + DMAP_DEEP.y / max(m, DMAP_MU)) * a.w
             + (DMAP_SPREAD.x + DMAP_SPREAD.y * m) * spread + DMAP_CONST.x + DMAP_CONST.y * m);
-  return (DMAP_GAIN.x + DMAP_GAIN.y * m) * m * dmapLevel(k, m) * max(lit, 0.0);
+  float low = max(DMAP_MU - m, 0.0) / DMAP_MU;
+  return (DMAP_GAIN.x + DMAP_GAIN.y * m) * (1.0 + DMAP_LOW * low * low) * m * dmapLevel(k, m) * max(lit, 0.0);
 }
 #endif
 #ifdef DMAP_PASS
