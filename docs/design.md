@@ -2726,7 +2726,15 @@ each cloud, not on its surface; no normal of the field enters it.
   alone straight down from 11 km, against its whole light less the page's
   sky part, with each picture's mean weighted in; and a level, a line in
   the sine (`DMAP_GAIN`): the terms drawn one by one summed to 0.89 to 1.00
-  of the light drawn whole (cause not found). Seen aslant, the sharp term
+  of the light drawn whole (cause not found). Under a sun lower than 10
+  degrees that level grows by `1 + 5.5 x^2`, x = (sin 10 - m) / sin 10
+  (`DMAP_LOW`): the depths along the sun grow as 1 / m and the terms die,
+  and the sun's part had fallen to 0.72, 0.43, 0.22 and 0.17 of a Monte
+  Carlo's of the same deck (the page's sun and sky) at 8, 5, 3 and 1
+  degrees, its pattern held (correlation 0.88 to 0.93 down to 3 degrees;
+  0.45 to 0.78 at 1, where the sun gives 1 % of the deck's light). With
+  it the sun's share across the sun is 0.46, 0.33, 0.15 and 0.01 (the
+  Monte Carlo's 0.53, 0.35, 0.17, 0.01). Seen aslant, the sharp term
   moves from that law towards a phase function (Henyey-Greenstein, g 0.97,
   at most 20 times) by 1.015 (1 - cv), cv the cosine of the view's angle
   from the zenith, and the rest is scaled by `(1 + (-0.083 + 0.835 (0.5 -
