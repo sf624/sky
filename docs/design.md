@@ -1778,13 +1778,16 @@ the joins between its kinds drew flat-topped blocks, walls and rims.)
   lumps `rowslh` m high where its share G has them (1 on a row's crest,
   0 in its trough), less the map's mean, so that the deck keeps its mean
   top. The lumps (`rowsLumps`) are a slice through balls as `uHeads`'
-  heads of 250 m (with those of 500 m too, the lumps were twice the size
-  of the photographs'), twice as long along the rows' mean direction
-  (`ROWS_TH0`) as across, as a paraboloid each, flat over 0.6 of their
+  heads, in cells of 175 m (as the heads of 250 m, they were about twice
+  the size of the photographs'; at 125 m, with rows 240 m apart, round
+  puffs without rows), three times as long along the rows' mean
+  direction (`ROWS_TH0`) as across, as a paraboloid each, flat over 0.6 of their
   height (`ROWS_SAT`: low flat-topped lumps packed with narrow creases;
   whole domes, 130 m high, were round puffs). So a row is a string of
   lumps. The sheet's own domes are read squeezed the same way. The map's
-  mipmaps take it to 0 from afar. The shift is one of the profile, as
+  mipmaps take it to 0 from afar; it is read a level finer than the
+  field (at the field's own, the rows went to an even grain in the
+  middle distance seen from 11 km). The shift is one of the profile, as
   the dip; before the domes' read the field is taken as far up as the
   probe may raise the top (the gate, and outside it the field the march
   strides by), and the bound (`tTop`) is higher by the map's most
