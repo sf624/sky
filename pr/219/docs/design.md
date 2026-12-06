@@ -1773,18 +1773,26 @@ the joins between its kinds drew flat-topped blocks, walls and rims.)
   mean of each channel; the script reads it back once and gives it as
   `uRowsMean`: read from the texture at each place, Direct3D's compiler
   took the read out of the march and held it through it), and `r` one
-  read of `uRowsMap`, baked by the script (`rowsBake`): a smooth
-  corrugation (`rowsamp` m crest to trough) mixed by `rowslump` with
-  lumps `rowslh` m high where its share G has them (1 on a row's crest,
-  0 in its trough), less the map's mean, so that the deck keeps its mean
-  top. The lumps (`rowsLumps`) are a slice through balls as `uHeads`'
-  heads, in cells of 175 m (as the heads of 250 m, they were about twice
-  the size of the photographs'; at 125 m, with rows 240 m apart, round
-  puffs without rows), three times as long along the rows' mean
-  direction (`ROWS_TH0`) as across, as a paraboloid each, flat over 0.6 of their
-  height (`ROWS_SAT`: low flat-topped lumps packed with narrow creases;
-  whole domes, 130 m high, were round puffs). So a row is a string of
-  lumps. The sheet's own domes are read squeezed the same way. The map's
+  read of `uRowsMap`, baked by the script (`rowsBake`, #216 step 12's
+  field M4), less the map's mean, so that the deck keeps its mean top:
+  rows from the phase of a phasor noise (after the idea of Tricard et
+  al. 2019: Gabor kernels at random places, each a wave of the spacing
+  `rowskm` and the direction there, the direction turning by 20 degrees
+  over some 2.5 km; the sum's phase makes stripes of even contrast that
+  bend, fork and end where the sum vanishes), `cos(phase / 2)^0.6`
+  across a row (a rounded crest, a V crease); each row cut into lumps
+  by a second such field whose waves, 1.6 spacings long, run along the
+  rows (their directions spread by 25 degrees: short staggered creases),
+  0.3 to 0.7 deep by a slow field of swaths; weak billows (`|noise|`
+  round 300 m) and a broad swell of 2.5 km on top; `rowsamp` m in sd.
+  The rows' mean direction is `ROWS_TH0`. On the rows the sheet's own
+  lumps stay: the fine noise erodes it `rowsknob` as deep as elsewhere
+  (at the sheet's full depth its puffs hid rows of 30 m sd; at 90 m the
+  rows showed, under spiky flames), `rowsin` of that in a crease (by the
+  map's height, from -1 to 1 sd); and `uHeads`' heads of 250 m (the same
+  read's fourth channel) stand `rowslh` m on them, `rowshin` of that in
+  a crease. The sheet's own domes are read squeezed three times along
+  the rows' mean direction. The map's
   mipmaps take it to 0 from afar; it is read a level finer than the
   field (at the field's own, the rows went to an even grain in the
   middle distance seen from 11 km). The shift is one of the profile, as
@@ -7052,7 +7060,7 @@ later if the page starts without cirrus: when cirrus is first shown):
 | `uIceWay` | 11 | a quarter of the ice's size, RGBA8, mipmapped, repeating | `ice` shader, from the ice and its age | R, G: the way the ice runs; B, A: the mean age of the ice, with its weight |
 | `uCiMap` | 13 | 256^2 over 256 km, RGBA8, mipmapped, repeating | `ice` shader | The cirrus's map: how much for each deck, and of what kinds |
 | `uRolls` | 25 | the level's `rolls`: 1024^2 over 128 km (`low`, `mid` 512^2 over 64 km; 256^2 without a GPU), RG16F, mipmapped, repeating; one texel of RG8 where the GPU draws into no half floats | `rolls` shader, 483 draws in batches, only on a page with middle clouds (at start, or when they are first shown) | The middle clouds' rolls (see [Middle clouds](#middle-clouds)). R: the pattern, -1 in a trough to 1 on a crest; G: its envelope |
-| `uRowsMap` | 24 (but while the tops are drawn) | 2048^2 over 64 km (31 m texels), R16F, mipmapped (levels made in the script), repeating (11 MB) | JS, `rowsBake`, at start, only with `?rows=1` (some 2 s in node, in parts, while the programs compile) | The probe of rows on a deck's top, km at `domed` 1, mean 0: a corrugation of unit sd (`rowsField`, 1024^2, taken up by Catmull-Rom) in a band of spacings round `rowskm` (sd 0.3 in ln k) and of directions (sd 12 degrees), the direction turning by 25 degrees over some 7 km, narrow troughs and broad crests (`1 - (1 - v)^3`); and lumps (`rowsLumps`) where its smoothstep from 0 to 1 sd has them |
+| `uRowsMap` | 24 (but while the tops are drawn) | 2048^2 over 64 km (31 m texels), R16F, mipmapped (levels made in the script), repeating (11 MB) | JS, `rowsBake`, at start, only with `?rows=1` (some 2 s in node, in parts of 0.2 s at most, while the programs compile) | The probe of rows on a deck's top, km at `domed` 1, mean 0: rows from a phasor noise cut into lumps by a second one, billows, swaths and a swell (see the low clouds); the phase sums on 1024^2, refined by Catmull-Rom before the phase is taken, the slow fields on 256^2; clipped at 3.5 sd |
 | `uDmap` | 9 (a level's depths first drawn into two textures of their own on unit 8, then kept beside the last ones in a 2D array of 16 layers: 36 MB more) | 4 levels of 512^2 round the eye, texels of 62.5 m, 250 m, 1 km and 4 km (32 to 2048 km), 2 layers each, RGBA16F, clamped (16 MB) | `fs` (`DMAP_PASS`), only with `?dmap=1`, one level at a time (of those due, the one drawn longest ago), 16, 8, 4 and 4 rows a frame by level, then its blur 128 rows a frame, and the level shown goes over to it in 32 frames: when the clouds change, the eye has flown 8 of its texels or the light has turned 0.1 degree; none under the low clouds' base | Layer 2k: level k's deck top, the depths along the light from it and 100 m under it, the column's deep term; layer 2k + 1: that term blurred over 150 m |
 | `uLand` | 31 | 1112 x 1112 x 40, SRGB8_ALPHA8, mipmapped, trilinear and anisotropic where available, clamped (264 MB with its mipmaps) | JS, from the tiles (`land/`, and the data site for level 2) after the first picture, a tile at a time, only with `?land=1` | The ground's colour and the share of land, three levels of tiles (see [Land](#land-a-probe)) |
 
