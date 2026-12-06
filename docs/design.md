@@ -2695,16 +2695,26 @@ each cloud, not on its surface; no normal of the field enters it.
   texel's is scaled so, by the same weight as its means below; a second
   layer holds that term blurred over 150 m, and the two depths and the
   deep term again, each gone over into its mean round the texel (a
-  Gaussian of 2.5 texels, over those that have a top; the depths' mean
-  that of `e^-0.5 tau`; at level 2 of 10 texels, over every fourth on a
-  lattice fixed to the map: with 2.5, the thin cloud round the holes, dark
-  along their rims at the finest level, came out from 100 to 200 km as
-  soft grey blotches kilometres wide round the clusters of holes, where
-  main's deck is evenly white) by `T^2 / (T^2 + 0.25^2)`, T the texel in km (0.06,
+  Gaussian of 2.5 texels over the places that have a top, each texel
+  weighed by how many of its four do: weighed whole, a coarse texel with
+  one place on the thin cloud by a hole counted as four, and the levels'
+  light went apart with the cover; the depths' mean that of `e^-0.5 tau`;
+  at levels 2 and 3 of 10 texels, over every fourth on a lattice fixed to
+  the map: with 2.5, the thin cloud round the holes, dark along their rims
+  at the finest level, came out from 100 to 400 km as soft grey blotches
+  kilometres wide round the clusters of holes, where main's deck is evenly
+  white) by `T^2 / (T^2 + 0.25^2)`, T the texel in km (0.06,
   0.5, 0.94, 1.0 by level; `dmapGo`): four places sample a texel of 1 or 4
   km as a few random draws of cloud some 250 m across, and the coarse
   levels' values were noise from one texel to the next (lag-1 correlation
-  0.15 to 0.5), blotches and speckle from 400 km. The line's run with the
+  0.15 to 0.5), blotches and speckle from 400 km. A texel none of whose
+  places has a top (thin cloud) goes over into that mean as well: the
+  march, which reads the field coarser from afar, draws cloud there, and
+  kept as noughts such texels came out from 100 and 200 km as pale rings
+  and blobs in the shape of holes on the smooth deck. (The depths' pass
+  writes full floats, the top with 16 times the count of the places that
+  have one; the blur pass writes the top alone into a layer of its own.)
+  The line's run with the
   point's height goes by the same weight (a coarse texel's top is the mean
   of four places too: light and dark polygons). At the light's point the
   march takes `tauS` from the line at the point's height, and the light per unit
@@ -2736,15 +2746,22 @@ each cloud, not on its surface; no normal of the field enters it.
   0.27; straight down from 11 km the finest level's is 0.29 to 0.35), so
   the texture fades with the distance. Each level's light is
   then scaled to the finest one's over the same ground (`dmapLevel`, a
-  line in the sine for each), as measured on renders of each level alone
-  straight down from 11, 40 and 150 km: the coarse levels came out at
-  0.89 to 1.03 of it (before these changes, at 0.76 to 0.99, bluer); so
-  they agree within 2 % straight down, and within about 4 % seen 30
-  degrees down from 11 km. Beyond the last, 1024 km off, the sheet keeps
-  main's light times `dmapFar`, two lines in the sine that match main's
-  level to the last level's straight down from 400 km (main's sun light
-  on the deck is 3 times the Monte Carlo's at 10 degrees, 0.4 times at
-  78). (At 250 m the terms from a
+  quadratic in the sine for each), as measured on renders of each level
+  alone straight down from 11, 40 and 150 km on four decks (cover 0.9 and
+  1, another place, `?rows=1`): the coarse levels came out at 0.92 to 1.0
+  of it, each deck within 2 % of the others but `?rows=1`'s level 3 (up
+  to 3.6 % under); what the factor makes up for is how the march draws a
+  level from its distance, not the deck (it went with the cover while a
+  coarse texel with one place on thin cloud counted as four in the
+  means). Beyond the last, 1024 km off, the sheet keeps main's light
+  times `dmapFar`, two lines in the sine that match main's level to the
+  last level's straight down from 400 km on those decks, within 2.5 %
+  but at full cover under a high sun (4 % under; main's sun light on the
+  deck is 3 times the Monte Carlo's at 10 degrees, 0.4 times at 78).
+  Main's light goes with the cover otherwise than the maps': at cover
+  0.6 it is 7 to 18 % off there. (At cover 0.6 no deck lay under the eye
+  at three places, only heaps, which keep main's light: the finer levels'
+  agreement there is not measured.) (At 250 m the terms from a
   coarser map lose up to 0.03 of the pattern seen at that scale, at 500 m
   up to 0.07: offline, with the check's emulation.) It takes the place of
   both the light scattered once and many times there (`one`, `many`), by
