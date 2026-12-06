@@ -2465,6 +2465,10 @@ void addSharp(vec3 p, vec3 od, vec4 dens, float scM, float extM, vec3 dir, float
 // (airIn): 0 from an eye inside the air. The air is marched, and its table
 // read, from there.
 float tAir = 0.0;
+// The pixel's view ray and its constants for the table's slices (lutRayOf),
+// where they count the heights the ray passes (see lutQ).
+vec3 lutD = vec3(0.0, -1.0, 0.0);
+vec4 lutRay = vec4(0.0);
 
 #if Q_AIR_LUT || defined(AIR_LUT)
 // ---------- The air's light as a table (Q_AIR_LUT) ----------
@@ -2571,6 +2575,58 @@ vec3 lutDir(vec2 uv, vec3 up, float alt) {
   }
   return cos(el) * (cos(phi) * sh + sin(phi) * side) + sin(el) * up;
 }
+// From high up, the slices lie by the heights the ray comes through, not
+// by its distance alone. Evenly in log t, counted from where the ray enters
+// the air, a ray straight down from 200 km spent 48 of its 64 slices on the
+// thin air above 7 km, and the next slice ran from there to the sea, where
+// most of the air is. Mixed linearly in t between two such slices, the
+// air's transmittance to a deck at 1.3 km was up to 6 % off in green, most
+// just before the next slice, and the slices' values changed fast from
+// one direction of the table to the next where they ended in the dense air:
+// round the nadir lay rings at fixed angles (about 24, 38 and 47 degrees),
+// the same from 40 to 400 km, 4 to 6 levels deep against a march of the air
+// (straight down at a sun of 10 degrees). The coordinate of the slices (lutQ)
+// mixes the old log t with the heights the ray has passed: the sum of the
+// changes of lutV, the log of the height plus LUT_H0 km, from where the slices
+// start to t (down to the ray's lowest point, then up again), as a share of
+// that from the eye's height (or the top of the air) to the sea. Straight
+// down from orbit a slice then spans 8 % of the height plus 1 km: 0.17 km
+// at the deck, where it spanned 16 km of the ray. The share of the heights
+// (lutHeightShare) rises from LUT_UP.x to LUT_UP.y km; below, the slices are
+// as before, where the air is densest near the eye: along the horizon, the
+// heights hardly change for hundreds of km.
+const vec2 LUT_UP = vec2(12.0, 40.0);
+const float LUT_H0 = 1.0;
+float lutHeightShare() { return smoothstep(LUT_UP.x, LUT_UP.y, uAlt); }
+float lutV(float h) { return -log(max(h, 0.0) + LUT_H0); }
+// Along the ray from o along d, the slices starting at t0 + LUT_T0: that
+// start, the ray's lowest point (its nearest to the Earth's centre, not
+// before the start), and lutV at both.
+vec4 lutRayOf(vec3 o, vec3 d, float t0) {
+  float ts = t0 + LUT_T0, tc = max(-dot(o, d), ts);
+  return vec4(ts, tc, lutV(length(o + d * ts) - RG), lutV(length(o + d * tc) - RG));
+}
+// The slice (0 to LUT_S - 1) at t along the ray (from o, not before ray.x),
+// with the heights' share beta.
+float lutQ(vec3 o, vec3 d, float t, vec4 ray, float beta) {
+  float ql = log(max(t - ray.x + LUT_T0, LUT_T0) / LUT_T0) / log(LUT_T1 / LUT_T0);
+  float vh = lutV(length(o + d * t) - RG), vm = t <= ray.y ? vh : ray.w;
+  float c = abs(vm - ray.z) + abs(vm - vh);
+  return clamp(mix(ql, c / log(min(uAlt, RT - RG) / LUT_H0 + 1.0), beta), 0.0, 1.0) * (LUT_S - 1.0);
+}
+// The distance from t0 at which slice k ends (lutQ turned back, by halving
+// in log t: where the heights count, they have no closed form together).
+float lutSliceT(vec3 o, vec3 d, float t0, float k) {
+  float beta = lutHeightShare();
+  if (beta <= 0.0) return LUT_T0 * pow(LUT_T1 / LUT_T0, k / (LUT_S - 1.0));
+  vec4 ray = lutRayOf(o, d, t0);
+  float lo = 0.0, hi = 1.0;
+  for (int i = 0; i < 26; i++) {
+    float m = 0.5 * (lo + hi);
+    if (lutQ(o, d, t0 + LUT_T0 * pow(LUT_T1 / LUT_T0, m), ray, beta) < k) lo = m; else hi = m;
+  }
+  return LUT_T0 * pow(LUT_T1 / LUT_T0, 0.5 * (lo + hi));
+}
 #endif
 #if Q_AIR_LUT
 uniform highp sampler3D uAirLut;
@@ -2596,11 +2652,14 @@ void airSlice(vec2 uv, float z, float f, bool once, vec2 sh, out vec4 La[3], out
 }
 // The slice and the factor that airSlice reads the air from the eye to t
 // km with: between the slices on either side, linearly in t (a little
-// nearer the march than mixed evenly in log t). (Each read of the table in
-// the scene is one airSlice: Direct3D 11 compiles every call apart, and
-// the scene took longer to compile.) The slices' distances count from where
-// the ray enters the air (tAir: 0 from an eye inside it).
+// nearer the march than mixed evenly in log t); from high up, linearly in
+// lutQ, which counts the heights too. (Each read of the table in the scene
+// is one airSlice: Direct3D 11 compiles every call apart, and the scene
+// took longer to compile.) The slices' distances count from where the ray
+// enters the air (tAir: 0 from an eye inside it).
 vec2 lutZ(float t) {
+  float beta = lutHeightShare();
+  if (beta > 0.0) return vec2(lutQ(vec3(0.0, RG + uAlt, 0.0), lutD, max(t, tAir + LUT_T0), lutRay, beta), clamp((t - tAir) / LUT_T0, 0.0, 1.0));
   t -= tAir;
   float f = 1.0;
   if (t < LUT_T0) { f = max(t, 0.0) / LUT_T0; t = LUT_T0; }
@@ -4514,12 +4573,13 @@ float hg(float mu, float g) {
 // reached the sunlit sea read the aerosol as before: a step in the veil where the shadow's span began.) (With f^2 from the top of the air, the last of 20 steps of a ray straight down to the sea was 10 km long and
 // read the air 5 km up: the aerosol, within 2 km of the sea, gave half its light, and the Earth by day was too
 // blue under too thin a veil: 0.016 of green against the reference's 0.034, straight down from 100 or 400 km alike: the eye above the air.)
-float airRun(float f, vec3 o, vec3 d, float t0, float t1) {
-  float orbit = orbitShare();
+// orbit: the share of the second way (orbitShare in the scene; the air's table has its own, see AIR_LUT).
+float airRunOf(float f, vec3 o, vec3 d, float t0, float t1, float orbit) {
   float c = clamp((-dot(o, d) - t0) / max(t1 - t0, 1e-6), 0.0, 1.0);
   float g = f < c ? c * (1.0 - (1.0 - f / c) * (1.0 - f / c)) : c + (1.0 - c) * ((f - c) / max(1.0 - c, 1e-6)) * ((f - c) / max(1.0 - c, 1e-6));
   return mix(f * f, g, orbit);
 }
+float airRun(float f, vec3 o, vec3 d, float t0, float t1) { return airRunOf(f, o, d, t0, t1, orbitShare()); }
 
 // How far from the eye a march through a layer of cloud whose top is at
 // height top (km) goes: near km, as tuned up to ORBIT_KM.x; from orbit, as
@@ -7979,7 +8039,7 @@ void main() {
   // From above the air, the ray is marched from where it enters it (t0; 0
   // from inside), and the slices' distances count from there (see lutZ).
   float t0 = min(max(top.x, 0.0), tmax);
-  if (uLutSlice < LUT_S - 0.5) tmax = min(tmax, t0 + LUT_T0 * pow(LUT_T1 / LUT_T0, uLutSlice / (LUT_S - 1.0)));
+  if (uLutSlice < LUT_S - 0.5) tmax = min(tmax, t0 + lutSliceT(o, d, t0, uLutSlice));   // (see lutQ)
   float betaM = BETA_M * uHaze, extM = betaM * MIE_EXT;
   vec3 phaseSun = phases(dot(d, sunD), true), phaseMoon = phases(dot(d, moonD), true);
   bool sharp = uLutPart > (Q_LUT_MRT > 4 ? 0.5 : 1.5);
@@ -8009,21 +8069,28 @@ void main() {
   }
   float gain = 1.0 / max(uLutScale, 1e-30);
   bool sunLight = dot(uLight, uSun) > 0.999;
+  // The samples spread as from orbit already where the slices count the
+  // heights (lutHeightShare): there many slices end in the dense air near
+  // the sea, far from the eye, where f^2 left the last steps longest. With
+  // f^2 up to 40 km, a deck straight down from 40 km came out 1.2 levels
+  // brighter than a march of six times the samples, heaps 25 to 30 degrees
+  // down 2.5 darker; with this, within 0.4 from 20 km up.
+  float runShare = max(orbitShare(), lutHeightShare());
   for (int i = 0; i < LONG_N(4 * (LUT_NV + LUT_NSHADE + LUT_NFAR)); i++) {
     if (j >= n) break;
     float t1;
     if (j < nv) {
       float f = (float(j) + 1.0) / float(nv);
       t1 = t0 + (sa - t0) * f * f;
-      if (uAlt > ORBIT_KM.x) t1 = t0 + (sa - t0) * airRun(f, o, d, t0, sa);
+      if (runShare > 0.0) t1 = t0 + (sa - t0) * airRunOf(f, o, d, t0, sa, runShare);
     } else if (j < nv + ns) {
       float f = (float(j - nv) + 1.0) / float(ns);
       t1 = sa + (sb - sa) * f * f;
-      if (uAlt > ORBIT_KM.x) t1 = sa + (sb - sa) * airRun(f, o, d, sa, sb);
+      if (runShare > 0.0) t1 = sa + (sb - sa) * airRunOf(f, o, d, sa, sb, runShare);
     } else {
       float f = (float(j - nv - ns) + 1.0) / float(nf);
       t1 = sb + (tmax - sb) * f * f;
-      if (uAlt > ORBIT_KM.x) t1 = sb + (tmax - sb) * airRun(f, o, d, sb, tmax);
+      if (runShare > 0.0) t1 = sb + (tmax - sb) * airRunOf(f, o, d, sb, tmax, runShare);
     }
     j++;
     float dt = t1 - prev;
@@ -8466,6 +8533,12 @@ void main() {
   bool ground;
   viewRay(1.0, 1.0, uJitter, o, d, tmax, ground);
   tAir = airIn(o, d, tmax);
+#if Q_AIR_LUT
+  if (lutHeightShare() > 0.0) {
+    lutD = d;
+    lutRay = lutRayOf(o, d, tAir);
+  }
+#endif
 
   float betaM = BETA_M * uHaze;
   float extM = betaM * MIE_EXT;
