@@ -2653,16 +2653,30 @@ each cloud, not on its surface; no normal of the field enters it.
   that reads the field is called at one place, in loops the compiler
   cannot unroll: with the 16 calls of the places written out, Microsoft's
   compiler took 60 s for it, 3 s so, and the page's first picture came
-  72 s after the navigation instead of 18; the places are read in the
-  same order as then, those without a top too, as the field keeps some of
-  what it last found): the deck's top (where the depth from above reaches 1, marched
+  72 s after the navigation instead of 18; before each read the three
+  globals that `cloudShape` leaves as they were (`sheetF`, `swirl`,
+  `knob`) are set as at the start, `DMAP_CLEAN`, so that a read depends
+  on its place alone: left as they were, a read over the heaps' highest
+  reach took `sheetF` from the read before and found cloud there, the
+  top's search stopped too high and the depths along the light from it
+  were nought: flat white patches 30 to 90 km off, white blobs from 400
+  km, and a map that changed with the order of the reads): the deck's top (where the depth from above reaches 1, marched
   down in steps of 12.5 m from the map of the tops), the optical depth
   along the light from there and from 100 m under it (steps of 50 m, each
   place a quarter of a step on from the last; steps of 200 m lost the high
   sun), and the column's deep term, the sum of `0.04 sig dz e^-0.04 (tauV
   + tauS)` down it, `tauS` from the line through the two depths; a second
-  layer holds that term blurred over 150 m. At the light's point the march
-  takes `tauS` from the line at the point's height, and the light per unit
+  layer holds that term blurred over 150 m, and the two depths and the
+  deep term again, each gone over into its mean round the texel (a
+  Gaussian of 2.5 texels, over those that have a top; the depths' mean
+  that of `e^-0.5 tau`) by `T^2 / (T^2 + 0.25^2)`, T the texel in km (0.06,
+  0.5, 0.94, 1.0 by level; `dmapGo`): four places sample a texel of 1 or 4
+  km as a few random draws of cloud some 250 m across, and the coarse
+  levels' values were noise from one texel to the next (lag-1 correlation
+  0.15 to 0.5), blotches and speckle from 400 km. The line's run with the
+  point's height goes by the same weight (a coarse texel's top is the mean
+  of four places too: light and dark polygons). At the light's point the
+  march takes `tauS` from the line at the point's height, and the light per unit
   of the sun's on a level surface is `a e^-0.5 tauS + b D + c Dblur + k`,
   each weight a line in the sine of the sun's height (the deep term's in
   its inverse, the sine at least that of 10 degrees), fitted once to the
