@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <!-- The Pages workflow replaces "dev" with the commit (and the pull request) it publishes: shown by ?debug=1. -->
-<meta name="build" content="e7eeb52 main">
+<meta name="build" content="4ae7547 main">
 <title>Sky — レイリー散乱の空</title>
 <style>
   :root {
@@ -3214,8 +3214,7 @@ float cloudShape(vec3 p, float lod, bool fine, out float y, out vec4 q, out floa
   heapAll = false;
   // (These too are set at every call, though cloudField reads them only where they are set below. Else the compiler
   // keeps each from the call before through every loop that reads the field: on Direct3D 11, under heaps at 0.3 km,
-  // the frame took a quarter longer. Not knob, swirl and sheetF: just over a top, the carving takes those of the
-  // read before. Nor heapGate: set here too, it moved a few pixels by a few levels on this machine's GL.)
+  // the frame took a quarter longer. Knob, swirl and sheetF are set below. Not heapGate: set here too, it moved a few pixels by a few levels on this machine's GL.)
   overBase = 0.0;
   formAt = 0.0;
   sheetGap = -1.0;
@@ -3223,6 +3222,11 @@ float cloudShape(vec3 p, float lod, bool fine, out float y, out vec4 q, out floa
   heapIn = 0.0;
   heapOut = CF_OUT;
   heapSmall = 1.0;
+  // (And the three that the note above leaves out, to "no sheet, no swirl, the neutral knob": the returns above the
+  // heaps' reach (t >= tTop) leave them unset, and cloudField then read those of the read before.)
+  sheetF = -9.0;
+  swirl = vec3(0.0);
+  knob = 0.5;
   y = (h - CB) / (CT - CB);
   if (y <= 0.0 || y >= 1.0) return -9.0;
 #ifdef TOPS_MAP
