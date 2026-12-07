@@ -2768,6 +2768,35 @@ each cloud, not on its surface; no normal of the field enters it.
   reads the field coarser and in longer steps, so the point sat deeper or
   higher under the top with the distance and the quality, and each level
   needed a gain of its own, fitted on a few decks: from 0.92 to 1.09.)
+  Levels 2 and 3 hold the mean light of a cloud the march does not draw
+  (the field read finely), so from 70 km and more their deck was a smooth
+  sheet, where the Monte Carlo's deck, brought to the pixel's size, has
+  lumps lit on one side and blue shade on the other. So their light is
+  the texel's times a pattern over its mean, q / <q>: q =
+  `e^-0.5 max(tauF + tauN - 0.95 cv / m, 0)`, from the depth towards the
+  light that the march already holds at the point it lights, less what an
+  even sheet has at the point's mean depth of view (0.95, the mean of
+  `tauStar`'s law; `DMAP_QDEPTH`), at the law's own rate. <q> is the
+  frame's: the low clouds' pass writes q and the coarse levels' share of
+  each point's light into a second target (RG16F), the exposure's meter
+  takes their means over its blocks at the same 16 points (a second
+  target of its own, read with the first in the same read), and the
+  frames take the ratio of the sums, followed over 0.5 s in its log
+  (`dmapQMean`; `uDmapAt[k].w`). Straight down at a sun of 10 degrees the
+  deck's fine contrast (the band of 1 to 4 pixels over the mean, the holes
+  left out) is then 0.14, 0.10 and 0.09 from 70, 100 and 150 km on a
+  picture of 720 rows (0.14, 0.11 and 0.11 on 1440 rows), against 0.023
+  to 0.035 for the sheet; the Monte Carlo's deck, through the page's air
+  and camera at those pixels and scaled by what the page shows of it from
+  11 to 40 km, where the finest levels draw it (0.50 to 0.63), gives 0.11
+  to 0.15; and through the hand-over, 45 to 65 km, the contrast stays
+  between 0.13 and 0.15, where it fell from 0.12 to 0.01. (On the sharp
+  term alone, the deck had a third of that contrast: the sharp term is a
+  small part of the deck's light at a sun of 10 degrees, and made
+  stronger it went below nought in the frames. With the point's own depth
+  of view, `tauAt`, in place of its mean, q was nought or one from frame
+  to frame, and its rate did nothing: the depths come from the first
+  stage, at another point.)
   The two finest levels, drawn near the eye only, keep that: the sharp
   term at the point's height under the texel's top, from their relief (a
   layer each: the top, the depth along the light there and its run with
@@ -7197,7 +7226,8 @@ ms each for the tops; measured drawing them every frame), which a moving
 slider pays on each frame, as it pays the shadow map.
 
 Units 6 to 9 hold the frame and the picture so far for `mean`; `show`,
-`enlarge` and `meter` read unit 6. Unit 15 holds the ice's age while the cirrus's
+`enlarge` and `meter` read unit 6 (and with `?dmap=1` the meter unit 7, the
+low clouds' pass's second target, while it draws). Unit 15 holds the ice's age while the cirrus's
 textures are built. Units 19, 21 and 26 hold the stages of the rolls' map
 while it is grown (R16F), unit 28 their Laplacian and unit 5 what steers
 it (RGBA16F): 17 MB at 1024 texels square, freed when the map is made. Units 16 and 17 hold the passes before the scene
