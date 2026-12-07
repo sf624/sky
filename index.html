@@ -1996,7 +1996,8 @@ uniform vec3 uRowsMean;
 // and 1, from which the march takes their sharp term (see dmapLit): the top (km), the depth along the light there and how fast it
 // grows with the depth under it (per km). uDmapAt[k]: level k's corner from the eye (km, along x and z), z
 // its weight by the eye's height (see dmapHigh in the script), nought where it may not be read; w: of level 0 one over
-// the coarse levels' pattern's mean, of level 1 its strength (see DMAP_QDEPTH).
+// the coarse levels' pattern's mean, of level 1 its strength (see DMAP_QDEPTH), of level 2 the low sun's law's
+// (DMAP_FLOOR, DMAP_SKY; dmapLowOn in the script).
 uniform highp sampler2DArray uDmap;
 uniform vec4 uDmapAt[DMAP_LEVELS];
 #endif
@@ -4630,9 +4631,14 @@ const float DMAP_LOW = 4.5;
 // - the sky's part on a deck seen from above goes with the column's deep term b.w, as light that went into the column
 //   and came back out (in the Monte Carlo, the sky's part followed the column's depth: correlation 0.85), over its mean
 //   on that deck, DMAP_SKY.y + DMAP_SKY.z m^2 (0.145 to 0.087 from 10 to 1 degrees, and the same seen 25 degrees
-//   aslant), to the power DMAP_SKY.x x^2, x = (DMAP_M20 - m) / DMAP_M20: nought at 20 degrees and above.
+//   aslant), to the power DMAP_SKY.x x^2, x = (DMAP_M20 - m) / DMAP_M20: nought at 20 degrees and above. That ratio
+//   is bound by DMAP_SKY.w, 1: the sky darkens the troughs and never lights the crests over the flat sky part. (Unbound,
+//   it gave the tops 1.2 to 1.5 times the Monte Carlo's sky light: at a sun of 5 degrees straight down the tops' red
+//   over blue was 1.16 against its 1.53, the tops white-grey where photographs have them salmon, and with the sun at 2
+//   and 1 degrees the crests had white specks. Bound at 1.25, the tops' red over blue still came out 16 % low.)
+// Both come in with the sun over the maps' cut (uDmapAt[2].w, dmapLowOn in the script).
 const float DMAP_FLOOR = 4.5, DMAP_M20 = 0.342;
-const vec3 DMAP_SKY = vec3(1.8, 0.0935, 2.2);
+const vec4 DMAP_SKY = vec4(1.8, 0.0935, 2.2, 1.0);
 const float DMAP_RATE = 0.5, DMAP_DEEPK = 0.04, DMAP_UNDER = 0.1, DMAP_MU = 0.1736;
 // The coarse levels' texture (#211, step 31). A texel of 1 or 4 km holds the mean light of a cloud that the march does
 // not draw (the field read finely, straight down from 11 km): from 70 km and more the deck was a smooth sheet. The
@@ -4736,7 +4742,7 @@ float dmapLit(int k, vec2 uv, vec3 ps, float m, vec2 f, out float deep) {
   float lit = f.x * (DMAP_SHARP.x + DMAP_SHARP.y * m) * b.y + f.y * ((DMAP_DEEP.x + DMAP_DEEP.y / max(m, DMAP_MU)) * b.w
             + (DMAP_SPREAD.x + DMAP_SPREAD.y * m) * b.x + DMAP_CONST.x + DMAP_CONST.y * m);
   float low = max(DMAP_MU - m, 0.0) / DMAP_MU;
-  float shade = DMAP_FLOOR * m * smoothstep(DMAP_M20, DMAP_MU, m) * f.y * (DMAP_SPREAD.x + DMAP_SPREAD.y * m) * b.x;
+  float shade = DMAP_FLOOR * m * smoothstep(DMAP_M20, DMAP_MU, m) * f.y * (DMAP_SPREAD.x + DMAP_SPREAD.y * m) * b.x * uDmapAt[2].w;
   return (g.x + g.y * m) * (1.0 + DMAP_LOW * low * low) * m * max(lit, shade);
 }
 #endif
@@ -4797,7 +4803,7 @@ float dmapTop(vec2 x) {
 }
 // The optical depth along the light from x at height h up to end km (off: where in its step the first read lies).
 float dmapSun(vec2 x, float h, float off, float end) {
-  if (uDmapSun.y < 0.005) return 0.0;
+  if (uDmapSun.y < DMAP_SUN_CUT) return 0.0;
   vec3 p = dmapPlace(x, h);
   float tau = 0.0;
   for (int i = 0; i < LONG_N(300); i++) {
@@ -6024,7 +6030,7 @@ void clouds(vec3 o, vec3 d, float ta, float tb, float jitter,
           float far = 1.0 - wMap + wMap * rest * dmapFar(m);
           // The sky's part by the column's deep term over its mean (see DMAP_SKY; beyond the last level, the mean).
           float mean = DMAP_SKY.y + DMAP_SKY.z * m * m, x = max(DMAP_M20 - m, 0.0) / DMAP_M20;
-          dmapSky = mix(1.0, pow(max(deep + rest * mean, 1e-6) / mean, DMAP_SKY.x * x * x), wMap);
+          dmapSky = mix(1.0, pow(clamp((deep + rest * mean) / mean, 1e-6, DMAP_SKY.w), DMAP_SKY.x * x * x * uDmapAt[2].w), wMap);
           // q and the coarse levels' share go out of the march in wIn and tsIn, which only a point still waiting for
           // its light reads, and the next cloud's entry sets anew: they are free once this point's light is worked
           // out. (Kept in a pair of their own, live through the march, the frame overcast took 1.15 times as long on
@@ -13611,6 +13617,19 @@ const SkySound = (() => {
     const x = Math.min(Math.max(((alt - DMAP_FROM) / (DMAP_NK[k] * DMAP_TK[k] / 2) - DMAP_HIGH[0]) / (DMAP_HIGH[1] - DMAP_HIGH[0]), 0), 1);
     return 1 - x * x * (3 - 2 * x);
   };
+  // The maps hold no depth towards the light while it stands lower than DMAP_SUN_CUT (its sine; dmapSun in fs): a
+  // column's deep term is then its whole depth's, some 4 times what it is with the sun just over the cut. The low sun's
+  // law (DMAP_FLOOR and DMAP_SKY in fs) comes in with the light the levels were drawn for, from that cut to a sun of 1
+  // degree (DMAP_SUN_FULL), as uDmapAt[2].w: at the cut and under it, after sunset, and under the moon, the deck is lit
+  // as before that law. (Read by the light's height at the point, the law's sky part jumped some 10 times there: from
+  // 11 km, 50 degrees off the sun, the frame's mean went from 92 to 156 between suns of 0.5 and 0.25 degrees, and the
+  // deck was white under the dusk sky (#211, step 33).)
+  const DMAP_SUN_CUT = 0.005, DMAP_SUN_FULL = 0.0175;
+  const dmapLowOn = levels => {
+    const y = Math.min(...levels.map(L => L.light ? L.light[1] : 1));
+    const x = Math.min(Math.max((y - DMAP_SUN_CUT) / (DMAP_SUN_FULL - DMAP_SUN_CUT), 0), 1);
+    return x * x * (3 - 2 * x);
+  };
   // The probe's map (uRowsMap in fs; #216 step 12's field M4): ROWS_BN^2 texels over ROWS_MAP_KM, repeating. Rows
   // from the phase of a phasor noise (after the idea of Tricard et al. 2019: a sum of Gabor kernels at random places,
   // each a wave of the spacing and direction there; the sum's phase makes stripes of even contrast that bend, fork and
@@ -14274,7 +14293,7 @@ const SkySound = (() => {
       // (A last newline: the last line, an #endif, is a directive.)
       let fsrc = document.getElementById(id).textContent.trim() + '\n';
       if (id === 'fs') fsrc = midLines(fsrc, mid);
-      if (id === 'fs') defs = Object.entries({ ...Q.fs, ORBIT_KM: `vec2(${ORBIT_KM.map(k => k.toFixed(1))})`, DECK_LIGHT: `vec2(${DECK_LIGHT.map(glslFloat)})`, SKY_UNIT: glslFloat(SKY_UNIT), ...(Q.pass > 1 ? { Q_PASS: Q.pass.toFixed(1) } : {}), ...(Q.ciPass > Q.pass ? { Q_CI_PASS: Q.ciPass.toFixed(1) } : {}), ...(Q.ciPass > 1 ? { Q_CI_JITTER: 1 } : {}), ...(Q.frame < 1 ? { Q_FRAME: Q.frame.toFixed(2) } : {}), ...(Q.airLut && fine ? { Q_AIR_LUT: 1, Q_LUT_AZ: Q.airLut[0], Q_LUT_EL: Q.airLut[1], Q_LUT_S: Q.airLut[2], Q_LUT_MRT: LUT_MRT } : {}), ...(mid && rollSize !== ROLLS ? { Q_ROLL_KM: (rollSize * ROLL_TEXEL).toFixed(1) } : {}), ...(LAND_ON ? { LAND: 1 } : {}), ...(GREYS_ON ? { WEAK_LOOK: weakLook } : {}), ...(DMAP ? { DMAP: 1, DMAP_N, DMAP_T: glslFloat(DMAP_T), DMAP_LEVELS, DMAP_STRIDE, 'DMAP_NK(k)': dmapOf(DMAP_NK), 'DMAP_TK(k)': dmapOf(DMAP_TK) } : {}), ...(ROWS ? { ROWS: 1, ROWS_FLAT: glslFloat(ROWS.flat), ROWS_CMAX: glslFloat(ROWS.amp * ROWS_CLIP + ROWS.lh * (1 - ROWS_HEAD_MEAN)), ROWS_LH: glslFloat(ROWS.lh), ROWS_HIN: glslFloat(ROWS.hin), ROWS_HEAD_MEAN: glslFloat(ROWS_HEAD_MEAN), ROWS_AMP: glslFloat(ROWS.amp), ROWS_KNOB: glslFloat(ROWS.knob), ROWS_IN: glslFloat(ROWS.inside), ROWS_MAP_KM: glslFloat(ROWS_MAP_KM), ROWS_BN: glslFloat(ROWS_BN), ROWS_SQUEEZE: `vec3(${[-Math.sin(ROWS_TH0 * Math.PI / 180), 0, Math.cos(ROWS_TH0 * Math.PI / 180)].map(c => glslFloat(c * (1 - 1 / ROWS_ALONG))).join(', ')})`, ROWS_CREST: `vec3(${[-Math.sin(ROWS_TH0 * Math.PI / 180), 0, Math.cos(ROWS_TH0 * Math.PI / 180)].map(glslFloat).join(', ')})`, ROWS_MIX: glslFloat(ROWS.mix < 0 ? -1 : ROWS.mix), ROWS_REGION: `vec2(${ROWS_REGION.map(glslFloat)})` } : {}) }).map(([k, v]) => `#define ${k} ${v}\n`).join('') + (defs || '');
+      if (id === 'fs') defs = Object.entries({ ...Q.fs, ORBIT_KM: `vec2(${ORBIT_KM.map(k => k.toFixed(1))})`, DECK_LIGHT: `vec2(${DECK_LIGHT.map(glslFloat)})`, SKY_UNIT: glslFloat(SKY_UNIT), ...(Q.pass > 1 ? { Q_PASS: Q.pass.toFixed(1) } : {}), ...(Q.ciPass > Q.pass ? { Q_CI_PASS: Q.ciPass.toFixed(1) } : {}), ...(Q.ciPass > 1 ? { Q_CI_JITTER: 1 } : {}), ...(Q.frame < 1 ? { Q_FRAME: Q.frame.toFixed(2) } : {}), ...(Q.airLut && fine ? { Q_AIR_LUT: 1, Q_LUT_AZ: Q.airLut[0], Q_LUT_EL: Q.airLut[1], Q_LUT_S: Q.airLut[2], Q_LUT_MRT: LUT_MRT } : {}), ...(mid && rollSize !== ROLLS ? { Q_ROLL_KM: (rollSize * ROLL_TEXEL).toFixed(1) } : {}), ...(LAND_ON ? { LAND: 1 } : {}), ...(GREYS_ON ? { WEAK_LOOK: weakLook } : {}), ...(DMAP ? { DMAP: 1, DMAP_N, DMAP_T: glslFloat(DMAP_T), DMAP_LEVELS, DMAP_STRIDE, DMAP_SUN_CUT: glslFloat(DMAP_SUN_CUT), 'DMAP_NK(k)': dmapOf(DMAP_NK), 'DMAP_TK(k)': dmapOf(DMAP_TK) } : {}), ...(ROWS ? { ROWS: 1, ROWS_FLAT: glslFloat(ROWS.flat), ROWS_CMAX: glslFloat(ROWS.amp * ROWS_CLIP + ROWS.lh * (1 - ROWS_HEAD_MEAN)), ROWS_LH: glslFloat(ROWS.lh), ROWS_HIN: glslFloat(ROWS.hin), ROWS_HEAD_MEAN: glslFloat(ROWS_HEAD_MEAN), ROWS_AMP: glslFloat(ROWS.amp), ROWS_KNOB: glslFloat(ROWS.knob), ROWS_IN: glslFloat(ROWS.inside), ROWS_MAP_KM: glslFloat(ROWS_MAP_KM), ROWS_BN: glslFloat(ROWS_BN), ROWS_SQUEEZE: `vec3(${[-Math.sin(ROWS_TH0 * Math.PI / 180), 0, Math.cos(ROWS_TH0 * Math.PI / 180)].map(c => glslFloat(c * (1 - 1 / ROWS_ALONG))).join(', ')})`, ROWS_CREST: `vec3(${[-Math.sin(ROWS_TH0 * Math.PI / 180), 0, Math.cos(ROWS_TH0 * Math.PI / 180)].map(glslFloat).join(', ')})`, ROWS_MIX: glslFloat(ROWS.mix < 0 ? -1 : ROWS.mix), ROWS_REGION: `vec2(${ROWS_REGION.map(glslFloat)})` } : {}) }).map(([k, v]) => `#define ${k} ${v}\n`).join('') + (defs || '');
       if (defs) fsrc = fsrc.replace('#version 300 es', '#version 300 es\n' + defs);
       return fsrc;
     };
@@ -16633,7 +16652,7 @@ const SkySound = (() => {
       }
       // (Where things were when each layer was drawn, for every program
       // that reads the maps; and the pattern's mean and strength.)
-      const frame = [...each, ...(dmap ? [['uniform4fv', 'uDmapAt', dmap.levels.flatMap((L, k) => { const s = L.at ? shiftOf(L.at) : [0, 0]; return [L.corner[0] - s[0], L.corner[1] - s[1], L.for && L.for === dmap.key ? dmapHigh(k, v.alt) : 0, k === 0 ? 1 / Math.max(dmapQ ?? 1, 1e-3) : k === 1 ? dmapP : 0]; })]] : []), ...(lut ? [['uniform1f', 'uLutScale', lutScale(v.alt)], ['uniform3fv', 'uLutLight', lutLight(v.alt)]] : []), ...maps.map(([m]) => ['uniform2fv', m.column ? 'uColumnShift' : 'uShadowShift', m.at.flatMap(shiftOf)]),
+      const frame = [...each, ...(dmap ? [['uniform4fv', 'uDmapAt', dmap.levels.flatMap((L, k) => { const s = L.at ? shiftOf(L.at) : [0, 0]; return [L.corner[0] - s[0], L.corner[1] - s[1], L.for && L.for === dmap.key ? dmapHigh(k, v.alt) : 0, k === 0 ? 1 / Math.max(dmapQ ?? 1, 1e-3) : k === 1 ? dmapP : k === 2 && state.light === state.sun ? dmapLowOn(dmap.levels) : 0]; })]] : []), ...(lut ? [['uniform1f', 'uLutScale', lutScale(v.alt)], ['uniform3fv', 'uLutLight', lutLight(v.alt)]] : []), ...maps.map(([m]) => ['uniform2fv', m.column ? 'uColumnShift' : 'uShadowShift', m.at.flatMap(shiftOf)]),
         ...(mid && mid.ready ? [['uniform2fv', 'uMidShift', shiftOf(mid.at)]] : [])];
       lap('maps');
       // The first stage of the clouds' light, then the frame, which reads it.
