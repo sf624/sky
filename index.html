@@ -2609,16 +2609,19 @@ vec4 lutRayOf(vec3 o, vec3 d, float t0) {
 // The slice (0 to LUT_S - 1) at t along the ray (from o, not before ray.x),
 // with the heights' share beta.
 float lutQ(vec3 o, vec3 d, float t, vec4 ray, float beta) {
-  float ql = log(max(t - ray.x + LUT_T0, LUT_T0) / LUT_T0) / log(LUT_T1 / LUT_T0);
+  float ql = beta < 1.0 ? log(max(t - ray.x + LUT_T0, LUT_T0) / LUT_T0) / log(LUT_T1 / LUT_T0) : 0.0;
   float vh = lutV(length(o + d * t) - RG), vm = t <= ray.y ? vh : ray.w;
   float c = abs(vm - ray.z) + abs(vm - vh);
   return clamp(mix(ql, c / log(min(uAlt, RT - RG) / LUT_H0 + 1.0), beta), 0.0, 1.0) * (LUT_S - 1.0);
 }
-// The distance from t0 at which slice k ends (lutQ turned back, by halving
-// in log t: where the heights count, they have no closed form together).
+// The distance from t0 at which slice k ends where the heights count (lutQ
+// turned back, by halving in log t: the log of the distance and the heights
+// have no closed form together). (A closed form for the heights alone, from
+// LUT_UP.y up, took no measurable time off the frame from 400 km, and it
+// changed how the compiler built AIR_LUT: the table below 12 km came out a
+// bit apart from before.)
 float lutSliceT(vec3 o, vec3 d, float t0, float k) {
   float beta = lutHeightShare();
-  if (beta <= 0.0) return LUT_T0 * pow(LUT_T1 / LUT_T0, k / (LUT_S - 1.0));
   vec4 ray = lutRayOf(o, d, t0);
   float lo = 0.0, hi = 1.0;
   for (int i = 0; i < 26; i++) {
@@ -8039,7 +8042,10 @@ void main() {
   // From above the air, the ray is marched from where it enters it (t0; 0
   // from inside), and the slices' distances count from there (see lutZ).
   float t0 = min(max(top.x, 0.0), tmax);
-  if (uLutSlice < LUT_S - 0.5) tmax = min(tmax, t0 + lutSliceT(o, d, t0, uLutSlice));   // (see lutQ)
+  // (From high up, by the heights too: see lutQ.)
+  float tk = LUT_T0 * pow(LUT_T1 / LUT_T0, uLutSlice / (LUT_S - 1.0));
+  if (lutHeightShare() > 0.0) tk = lutSliceT(o, d, t0, uLutSlice);
+  if (uLutSlice < LUT_S - 0.5) tmax = min(tmax, t0 + tk);
   float betaM = BETA_M * uHaze, extM = betaM * MIE_EXT;
   vec3 phaseSun = phases(dot(d, sunD), true), phaseMoon = phases(dot(d, moonD), true);
   bool sharp = uLutPart > (Q_LUT_MRT > 4 ? 0.5 : 1.5);
