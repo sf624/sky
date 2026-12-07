@@ -2778,21 +2778,26 @@ each cloud, not on its surface; no normal of the field enters it.
   even sheet has at the point's mean depth of view (0.95, the mean of
   `tauStar`'s law; `DMAP_QDEPTH`), at the law's own rate. <q> is the
   frame's: where the coarse levels light a point, the low clouds' pass
-  writes q and their share of its light as two halves in the last word
+  writes q and their share of its light (the last lit point's: the
+  march keeps them in two values only a point still waiting for its
+  light reads, `wIn` and `tsIn`, as a pair of their own carried through
+  the march cost some 15 % of the frame on Direct3D 11) as two halves in
+  the last word
   of its layer's bits (sAmb and sLean then as halves in the third, the
   sign of the second set to say so; one target, as on main: with a
   second, Direct3D 11 compiled the program again at its first frame and
   the page stood still some 8 s), the exposure's meter takes their means
-  over its blocks at the same 16 points (a second target in a
-  framebuffer of the meter's own, read with the first in the same read),
-  and the frames take the ratio of the sums (`dmapQMean`).
+  over its blocks at the same 16 points (in as many rows again over its
+  blocks', read with them in one read: in a second target, read with a
+  second read, they cost some 2 ms of each frame on Direct3D 11), and the
+  frames take the ratio of the sums (`dmapQMean`).
   The light is the texel's times `1 + p (b(q / <q>) - 1)`: b bounds the
   ratio (itself up to 2, then bending smoothly towards 3), and p, the
   pattern's strength, goes from 0 to 1 in 0.5 s once the mean has been
   read; its aim is the reading's weight (the coarse levels' mean share of
   the meter's points over 0.02, smoothly up to 1), and the mean follows
   the readings in its log at the pace of that weight (`dmapQFollow`;
-  `uDmapAt[0].w` and `uDmapAt[1].w`). Without a reading, after a reset
+  `uDmapAt[0].w`, one over the mean, and `uDmapAt[1].w`). Without a reading, after a reset
   and while the maps are off (without `EXT_color_buffer_float` they are
   never drawn), p is nought and the light the texel's. At rest, a
   move of the mean or of p by 1 % of the light starts the picture's mean

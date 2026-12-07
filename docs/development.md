@@ -814,6 +814,15 @@ The shaders must run on any WebGL2. The code keeps these rules:
     too: a pass with 16 such calls took 60 s to compile (12504
     instructions); with each function called at one place, inside a loop
     the compiler cannot unroll, 3.2 s (2637 instructions).
+  - A pair of values set at the point the march lights and read after
+    the march (the coarse levels' pattern for the meter) cost 1.15 times
+    the frame on `overcast`, where they were never set. Kept in two
+    values the march carries anyway and does not read at that time (a
+    waiting point's `wIn` and `tsIn`), 1.00.
+  - A second `readPixels` of the meter's blocks, from a second target
+    into the same pixel buffer, cost 1.10 times the frame on `tower`
+    (frames of some 6 ms more in turns); written as more rows of the one
+    target and read in one `readPixels`, 1.00.
   - These effects are neither additive nor monotonic: time each
     structural change with `node tools/sky.mjs d3dperf`, one at a time.
 - **Code that only the view from orbit needs stays out of the programs
