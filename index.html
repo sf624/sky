@@ -10788,6 +10788,8 @@ const SkySound = (() => {
   const TOPS_LIT = 1.3, TOPS_KM = 2;   // ...and sunlit cloud seen from above stands at most TOPS_LIT stops below such a surface in
                                  // the sun's light where the low clouds are (TOPS_KM): highlights dimmer than that are not
   const TOPS_DIM = 0.5;          // cloud (haze over the sea), and stand TOPS_DIM stops lower for each stop dimmer (white in exposureAt)
+  const TOPS_WARM = [0.05, 0.25];   // the tops' lift is for a white body (cloud, snow): in full while the light seen from above is
+                                 // no warmer than TOPS_WARM[0] (log of red over blue, over the sun's light), none from TOPS_WARM[1]
   const BAND = 0.1;              // each share is read as a mean over shares this far on either side (HIGH_BAND for HIGH_SHARE)
   const HIGH_BAND = 0.025;
   const SUN_NEAR = [10, 45];     // by day, blocks this near the sun (degrees) count for less in the highlights...
@@ -12615,7 +12617,7 @@ const SkySound = (() => {
   // alone (sunThrough): ISUN / pi times its luminance; -Infinity where the
   // planet hides the sun.
   const ISUN = 20;   // the bare sun's luminance, as in the shader (ISUN in fs)
-  const sunlit = new Float64Array(NW);
+  const sunlit = new Float64Array(NW), sunRgb = [0, 0, 0];
   function sunlitLevel(alt, e) {
     sunThrough(alt, Math.sin(e * RAD), sunlit);
     return Math.log2(ISUN / Math.PI * WY.reduce((a, y, w) => a + y * sunlit[w], 0));
@@ -12746,9 +12748,12 @@ const SkySound = (() => {
     // at the key's grey (none where the sun is hidden: sunlitLevel is
     // -Infinity there). It lifts the key by the share of the light seen
     // from above (st.below): a sheet seen from below keeps the key's grey.
+    // And only as far as that light is a white body's (st.whiteBody, from
+    // its colour: see exposureFor): a desert seen from above is a mid-tone,
+    // and the key's grey suits it.
     const tops = WHITE + SUNLIT_TOPS - sunlitLevel(state.alt, elev), grey = KEY - EYE * low;
     const from = st.below + (1 - st.below) * TOPS_BELOW;
-    const key = grey + from * (Number.isFinite(tops) ? Math.max(0, tops - grey) : 0);
+    const key = grey + from * st.whiteBody * (Number.isFinite(tops) ? Math.max(0, tops - grey) : 0);
     // By day, the highlights near the sun count for less (st.lit), and
     // as twilight's exposure takes over, in full again.
     const day = 1 - smooth01((DUSK[0] - elev) / (DUSK[0] - DUSK[1]));
@@ -12870,20 +12875,38 @@ const SkySound = (() => {
     return E;
   }
   // below: for each block, how far it looks down (0 to 1, see TOPS_SPAN).
-  function exposureFor(v, near, below) {
+  // The colour of the sun's light at TOPS_KM, the sun at elevation e
+  // (degrees), of luminance 1 (0 where the planet hides the sun).
+  const sunColour = e => {
+    sunThrough(TOPS_KM, Math.sin(e * RAD), sunlit);
+    const c = toRgb(sunlit, sunRgb), y = lumOf(c);
+    return y > 0 ? c.map(v => v / y) : [0, 0, 0];
+  };
+  // warm: for each block, how much warmer it is than a white body in the
+  // sun's light (see levelsOf); body: the share of its light that is not
+  // the air's in front of it.
+  function exposureFor(v, near, below, warm, body) {
     const q = Float64Array.from(v).sort(), share = k => bandOf(q, k, BAND);
     const lit = Float64Array.from(v, (x, i) => x + near[i]).sort();
     // The share of the light seen from above, each block weighed by its
-    // light as the highlights count it (lit): the bright parts decide.
-    let sum = 0, from = 0;
+    // light as the highlights count it (lit): the bright parts decide. And
+    // how warm that light is where it is a body's (warm, each block by the
+    // same weight and by the share of its light that is not the air's).
+    let sum = 0, from = 0, warmth = 0, bodies = 0;
     for (let i = 0; i < v.length; i++) {
       const w = 2 ** (v[i] + near[i]);
       sum += w;
       from += w * below[i];
+      warmth += w * below[i] * body[i] * warm[i];
+      bodies += w * below[i] * body[i];
     }
     const st = { low: share(LOW_SHARE), high: bandOf(q, 1 - HIGH_SHARE, HIGH_BAND), mid: share(0.5), sky: share(DUSK_SHARE),
                  peak: bandOf(q, 1 - PEAK_SHARE, 0), lit: bandOf(lit, 1 - HIGH_SHARE, HIGH_BAND), below: sum > 0 ? from / sum : 1,
                  cloud: sunlitLevel(TOPS_KM, state.elev) - TOPS_LIT, beam: beamOnSea() };
+    // Sunlit cloud and snow are white: no warmer than the sun's light, or
+    // bluer for the sky's. Sand and bare rock are much warmer (TOPS_WARM).
+    st.warm = bodies > 0 ? warmth / bodies : 0;
+    st.whiteBody = 1 - smooth01((st.warm - TOPS_WARM[0]) / (TOPS_WARM[1] - TOPS_WARM[0]));
     const E = exposureOf(st);
     // How far the view looks down, block by block alike (for dayEye).
     const down = below.reduce((a, b) => a + b, 0) / below.length;
@@ -14465,7 +14488,7 @@ const SkySound = (() => {
     gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, blocks.texture, 0);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     const meterBytes = new Uint8Array(METER[0] * METER[1] * 4);
-    const levels = new Float64Array(METER[0] * METER[1]);
+    const levels = new Float64Array(METER[0] * METER[1]), warmth = new Float64Array(METER[0] * METER[1]), bodies = new Float64Array(METER[0] * METER[1]);
     // The exposure the meter last asked for (log2); the frames since the
     // blocks were drawn (null: none waiting).
     let target = null, waiting = null;
@@ -14480,7 +14503,6 @@ const SkySound = (() => {
       for (let i = 0; i < levels.length; i++) {
         levels[i] = LOG_RANGE[0] + (LOG_RANGE[1] - LOG_RANGE[0]) * (meterBytes[4 * i] * 256 + meterBytes[4 * i + 1]) / 65535;
       }
-      target = exposureFor(levels, near, below);
       // The colour of the light the frame is lit by, relative to
       // daylight's: the mean of each block's (litBy's), weighed by the
       // block's light, as a camera's mean of the picture.
@@ -14493,7 +14515,7 @@ const SkySound = (() => {
       // them, each by its light as far as the picture shows it and less
       // its rods' share.
       const est = [0, 0, 0], eye = nightEyeFor(logE ?? firstE), grey = nightGreyFor(logE ?? firstE);
-      const seen = [0, 0, 0], white = PICTURE_WHITE / 2 ** metered;
+      const seen = [0, 0, 0], white = PICTURE_WHITE / 2 ** metered, sun = sunColour(state.elev);
       let light = 0, dim = 0;
       for (let i = 0; i < levels.length; i++) {
         const l = 2 ** levels[i], y = lumOf(litAir.subarray(3 * i, 3 * i + 3)), cd = CD * l;
@@ -14501,6 +14523,13 @@ const SkySound = (() => {
         const air = litHit[i] ? Math.min(1, ISUN * y / l) : 1, yl = litHit[i] ? lumOf(litLevel.subarray(3 * i, 3 * i + 3)) : 0;
         const red = meterBytes[4 * i + 2] / 255, blue = meterBytes[4 * i + 3] / 255, green = Math.max(0, 1 - red - blue);
         const ys = 0.2126 * red + 0.7152 * green + 0.0722 * blue, shown = Math.min(l, white);
+        // How much warmer the block is than a white body in the sun's light
+        // would be there (log of red over blue, for the tops: see
+        // exposureFor): the sun's colour (at TOPS_KM, as for the tops) and
+        // before it the air's, by the air's share of the block's light.
+        const r = (1 - air) * sun[0] + air * litAir[3 * i] / y, b = (1 - air) * sun[2] + air * litAir[3 * i + 2] / y;
+        warmth[i] = red > 0 && blue > 0 && r > 0 && b > 0 ? Math.log(red / blue * b / r) : 0;
+        bodies[i] = 1 - air;
         light += shown;
         dim += shown * rods;
         if (ys > 0) {
@@ -14514,6 +14543,7 @@ const SkySound = (() => {
           est[c] += l * ((1 - rods) * lit + rods);
         }
       }
+      target = exposureFor(levels, near, below, warmth, bodies);
       const share = light > 0 ? pictureShare(logE ?? target) * (1 - dim / light) : 0;
       const picture = share > 0 && Math.min(...seen) > 0 ? { along: placeOn(seen.map((v, c) => v * DAY_BALANCE[c])), share } : null;
       balTarget = lumOf(est) > 0 ? balanceFor(est, litDay, picture) : DAY_BALANCE;
