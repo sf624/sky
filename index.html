@@ -4616,8 +4616,23 @@ const vec3 DMAP_GAIN1 = vec3(0.9190, 0.0916, -0.0345);
 // 0.43, 0.22 and 0.17 of a Monte Carlo's of the same deck at suns of 8, 5, 3 and 1 degrees (seen straight down and
 // 20 to 65 degrees aslant, towards the sun, across it and away), while its pattern held (correlation 0.88 to 0.93 down
 // to 3 degrees). The factor was fitted on those ratios (1.27, 2.25, 3.8 and 5 against 10 degrees); it meets 1 at
-// DMAP_MU with no kink, and the light still goes to 0 with m.
-const float DMAP_LOW = 5.5;
+// DMAP_MU with no kink, and the light still goes to 0 with m. (5.5 then; 4.5 with the shade's floor below, step 33.)
+const float DMAP_LOW = 4.5;
+// Under a sun lower than 20 degrees (DMAP_M20, its sine), the shade (#211, step 33). The law above was fitted on a Monte
+// Carlo's light less the page's own sky part, and that sky part is flat: from above, the deck's troughs got 1.2 to 1.8
+// times the Monte Carlo's sky light, its tops about as much (troughs over crests 0.64 to 0.78 against 0.37 to 0.43 at
+// every sun of 1 to 10 degrees). The fit made up for it with a constant below nought, which outweighed the deep and
+// spread terms in the troughs, and the march's clamp took the sun's light there to nought: the shade was lit by the sky
+// alone, blue, and as the sun sank and the sky's part grew, the deck went flat. So, below 20 degrees, two things:
+// - the sun's light at a point is at least DMAP_FLOOR m times the spread term's (light that went in round the point and
+//   came out there), coming in smoothly from 20 to 10 degrees: in the Monte Carlo's troughs, the sun's light was some
+//   half of its mean at suns of 1 to 10 degrees, which is 4 to 5 m times the spread term's on the page;
+// - the sky's part on a deck seen from above goes with the column's deep term b.w, as light that went into the column
+//   and came back out (in the Monte Carlo, the sky's part followed the column's depth: correlation 0.85), over its mean
+//   on that deck, DMAP_SKY.y + DMAP_SKY.z m^2 (0.145 to 0.087 from 10 to 1 degrees, and the same seen 25 degrees
+//   aslant), to the power DMAP_SKY.x x^2, x = (DMAP_M20 - m) / DMAP_M20: nought at 20 degrees and above.
+const float DMAP_FLOOR = 4.5, DMAP_M20 = 0.342;
+const vec3 DMAP_SKY = vec3(1.8, 0.0935, 2.2);
 const float DMAP_RATE = 0.5, DMAP_DEEPK = 0.04, DMAP_UNDER = 0.1, DMAP_MU = 0.1736;
 // The coarse levels' texture (#211, step 31). A texel of 1 or 4 km holds the mean light of a cloud that the march does
 // not draw (the field read finely, straight down from 11 km): from 70 km and more the deck was a smooth sheet. The
@@ -4709,9 +4724,10 @@ vec2 dmapView(float cv, float cs, float m) {
 // and 8.5 % over level 2's at a sun of 10 degrees (1.4 % under and 4.7 % over at 45): the gain fitted again, on suns
 // of 10, 20, 45 and 78 degrees at covers of 0.9 and 1, so that both pairs of means (level 1 over 0 from 11 km, level 2
 // over 1 from 40 km) come within 5 % (step 30).
-float dmapLit(int k, vec2 uv, vec3 ps, float m, vec2 f) {
+float dmapLit(int k, vec2 uv, vec3 ps, float m, vec2 f, out float deep) {
   vec4 b = textureLod(uDmap, vec3(uv, float(k)), 0.0);
   vec2 g = DMAP_GAIN;
+  deep = b.w;
   if (k < 2) {
     vec3 a = textureLod(uDmap, vec3(uv, float(DMAP_LEVELS + k)), 0.0).xyz;
     b.y = exp(-DMAP_RATE * max(a.y + a.z * (a.x - heightAt(ps)) * (1.0 - dmapGo(DMAP_TK(k))), 0.0));
@@ -4720,7 +4736,8 @@ float dmapLit(int k, vec2 uv, vec3 ps, float m, vec2 f) {
   float lit = f.x * (DMAP_SHARP.x + DMAP_SHARP.y * m) * b.y + f.y * ((DMAP_DEEP.x + DMAP_DEEP.y / max(m, DMAP_MU)) * b.w
             + (DMAP_SPREAD.x + DMAP_SPREAD.y * m) * b.x + DMAP_CONST.x + DMAP_CONST.y * m);
   float low = max(DMAP_MU - m, 0.0) / DMAP_MU;
-  return (g.x + g.y * m) * (1.0 + DMAP_LOW * low * low) * m * max(lit, 0.0);
+  float shade = DMAP_FLOOR * m * smoothstep(DMAP_M20, DMAP_MU, m) * f.y * (DMAP_SPREAD.x + DMAP_SPREAD.y * m) * b.x;
+  return (g.x + g.y * m) * (1.0 + DMAP_LOW * low * low) * m * max(lit, shade);
 }
 #endif
 #ifdef DMAP_PASS
@@ -5959,6 +5976,7 @@ void clouds(vec3 o, vec3 d, float ta, float tb, float jitter,
       // matched to the maps'. Heaps keep their light: by the form, as
       // formSheet, and only seen from above (as the probe ?dsun=1 weighted
       // its own).
+      float dmapSky = 1.0;
       {
         float wMap = (fog ? 0.0 : formSheet) * (1.0 - smoothstep(0.0, 0.25, dot(d, upL)));
         tsIn = 0.0;
@@ -5980,14 +5998,15 @@ void clouds(vec3 o, vec3 d, float ta, float tb, float jitter,
           float foot = 0.8 * pix * tE;
           // (The coarse levels' light, litC, and their share of the point's light, wq, apart: their pattern multiplies
           // litC after the loop.)
-          float litC = 0.0, wq = 0.0;
+          float litC = 0.0, wq = 0.0, deep = 0.0, bw;
           for (int k = 0; k < LONG_N(DMAP_LEVELS); k++) {
             float nk = DMAP_NK(k), tk = DMAP_TK(k);
             vec2 uv = (ps.xz - uDmapAt[k].xy) / (nk * tk);
             float w = uDmapAt[k].z * (1.0 - smoothstep(DMAP_RIM.x, DMAP_RIM.y, 2.0 * length(uv - 0.5)));
             if (k < DMAP_LEVELS - 1) w *= 1.0 - smoothstep(0.8 * DMAP_FOOT.x, 0.8 * DMAP_FOOT.y, foot / (DMAP_T * exp2(2.0 * float(k))));
             if (w > 0.0) {
-              float l = rest * w * dmapLit(k, uv * (nk / float(DMAP_N)), ps, m, f);
+              float l = rest * w * dmapLit(k, uv * (nk / float(DMAP_N)), ps, m, f, bw);
+              deep += rest * w * bw;
               if (k < 2) lit += l;
               else {
                 litC += l;
@@ -6003,6 +6022,9 @@ void clouds(vec3 o, vec3 d, float ta, float tb, float jitter,
           float q = exp(-DMAP_RATE * max(tauF + tauN - DMAP_QDEPTH * (-dot(d, upL)) / max(m, DMAP_MU), 0.0));
           lit += litC * (1.0 + uDmapAt[1].w * (dmapQBound(q * uDmapAt[0].w) - 1.0));
           float far = 1.0 - wMap + wMap * rest * dmapFar(m);
+          // The sky's part by the column's deep term over its mean (see DMAP_SKY; beyond the last level, the mean).
+          float mean = DMAP_SKY.y + DMAP_SKY.z * m * m, x = max(DMAP_M20 - m, 0.0) / DMAP_M20;
+          dmapSky = mix(1.0, pow(max(deep + rest * mean, 1e-6) / mean, DMAP_SKY.x * x * x), wMap);
           // q and the coarse levels' share go out of the march in wIn and tsIn, which only a point still waiting for
           // its light reads, and the next cloud's entry sets anew: they are free once this point's light is worked
           // out. (Kept in a pair of their own, live through the march, the frame overcast took 1.15 times as long on
@@ -6018,6 +6040,9 @@ void clouds(vec3 o, vec3 d, float ta, float tb, float jitter,
       // less cloud surrounds the point, as the sun's light scattered many
       // times.
       float skyDark = mix(SKYV.z, 1.0, P);
+#ifdef DMAP
+      skyDark *= dmapSky;
+#endif
       // The sky's light through a deck, seen from under it or from inside
       // it (fog: below is 1 there), is in the unit of the rest, the white
       // surface's light under the sky as drawn (main scales all of this by
