@@ -6892,6 +6892,7 @@ const vec2 CI_FIB_LONG = vec2(12.0, 32.0);     // the cells' length over their w
 const float CI_FIB_FINE = 0.3;                 // the fine read's weight
 const vec3 CI_FIB_W = vec3(1.0, 0.7, 0.45);    // the weights of the noise's G, B and A
 const vec3 CI_FIB_B = vec3(1.0, 0.35, 0.32);   // how strongly the fibres shape thin ice, dense ice and the veil
+const float CI_FIB_SHIFT = 0.3;                // how far the ice is read moved along the fibres (km, at a spread of 1)
 // The mean and the spread of the noise's G, B and A (measured: read back
 // from uNoise, each level of its mipmaps), and how much of the spread a
 // level keeps.
@@ -6929,7 +6930,7 @@ float ciFibrous(vec2 tc, int k, float fp) {
 // The fibres of deck k at tc (its tile; J: tc over km on the map, see
 // ciPlace), seen over the pixel's footprint h1, h2 (km on the map); st: how
 // fibrous the cirrus is there (ciFibrous).
-vec2 ciFibre(vec2 tc, mat2 J, int k, vec2 h1, vec2 h2, float st) {
+vec4 ciFibre(vec2 tc, mat2 J, int k, vec2 h1, vec2 h2, float st) {
 #if Q_FIBRES
   vec2 g1 = J * h1, g2 = J * h2;
   vec2 pc = tc * CI_FIB_P, pi = floor(pc), pf = pc - pi;
@@ -6995,9 +6996,20 @@ vec2 ciFibre(vec2 tc, mat2 J, int k, vec2 h1, vec2 h2, float st) {
     sum += w * (n.x + n.y + n.z);
     sw2 += w * w;
   }
-  return vec2(st * sum / sqrt(sw2 * full), st * st * var / full);
+  // Each strand starts and ends at a place of its own: the ice is read
+  // moved along the fibres by their own noise (CI_FIB_SHIFT km at a spread
+  // of 1: the dense strands one way, the thin places the other), so that
+  // at a head and at the end of a tail the strands stick out one by one.
+  // (Moved by noise of its own, the edge of a dense plume broke into teeth
+  // with hard sides, a comb; by 0.5 km, into blades.) (Shaped by the fibres alone, every strand
+  // stopped where the ice stopped: a short tail seen along its length stood
+  // as a brush mark, its strands ending on one curve, issue #234.) The move
+  // is along the fibres' axis times its share of the deck's flow (x in the
+  // tile): no sign to choose, so nothing jumps where the axis turns.
+  vec2 al = vec2(-np.y, np.x) * np.y;
+  return vec4(st * sum / sqrt(sw2 * full), st * st * var / full, al * (CI_FIB_SHIFT / ICE_KM * sum / sqrt(sw2 * full)));
 #else
-  return vec2(0.0);
+  return vec4(0.0);
 #endif
 }
 
@@ -7118,7 +7130,7 @@ vec4 ciIceWide(vec2 tc, vec2 g1, vec2 g2) {
   return 0.125 * s;
 }
 
-float ciDensityAll(vec2 x, int k, vec2 f1, vec2 f2, bool fibres, bool lite, vec4 fieldsIn, vec2 fibIn) {
+float ciDensityAll(vec2 x, int k, vec2 f1, vec2 f2, bool fibres, bool lite, vec4 fieldsIn, vec4 fibIn) {
   ciBody = 0.0;
   ciVeil = 0.0;
   ciWide = 0.0;
@@ -7163,7 +7175,7 @@ float ciDensityAll(vec2 x, int k, vec2 f1, vec2 f2, bool fibres, bool lite, vec4
   // The ice in the deck's frame. The footprint's axes go along, through
   // the mipmaps and the anisotropic filter.
   mat2 J;
-  vec2 tc = ciPlace(x, k, J), g1 = J * f1, g2 = J * f2;
+  vec2 tc = ciPlace(x, k, J) + fibIn.zw, g1 = J * f1, g2 = J * f2;
   vec4 si = textureGrad(uIce, tc, g1, g2);
   // A tuft of a flock is crisp: its thin edge is cut off and its core
   // made denser, so that it stands as a small, bright, ragged cell. Only
@@ -7298,7 +7310,7 @@ float ciDensityAll(vec2 x, int k, vec2 f1, vec2 f2, bool fibres, bool lite, vec4
 // may be thinned, uBigOn.x 0). The depth and the reads beside it (ciBody, ciVeil, ciPlain, ciWide) by the same
 // share: thinned in the depth alone, a sky the weather at large had cleared of cirrus still drew its glow round the
 // sun, its shading and the halo's veil at full strength.
-float ciDensity(vec2 x, int k, vec2 f1, vec2 f2, bool fibres, bool lite, vec4 fieldsIn, vec2 fibIn) {
+float ciDensity(vec2 x, int k, vec2 f1, vec2 f2, bool fibres, bool lite, vec4 fieldsIn, vec4 fibIn) {
   float d = ciDensityAll(x, k, f1, f2, fibres, lite, fieldsIn, fibIn);
   if (uBigOn.x > 0.0 && d + ciBody + ciVeil + ciWide > 0.0) {
     float s = bigShare(x - uDrift, BIG_CI.xy, BIG_CI.zw);
@@ -7353,7 +7365,7 @@ float ciAge(vec2 x, int k, float foot) {
 // the decks: each call of ciDensity is a copy for the compiler.)
 float cirrusDepth(vec2 x, vec2 f1, vec2 f2) {
   float s = 0.0;
-  for (int k = 0; k < CI_N(CI_LAYERS); k++) s += ciDensity(x, k, f1, f2, false, true, vec4(-1.0), vec2(0.0));
+  for (int k = 0; k < CI_N(CI_LAYERS); k++) s += ciDensity(x, k, f1, f2, false, true, vec4(-1.0), vec4(0.0));
   return 0.5 * s;
 }
 float cirrusDepth(vec2 x, float foot) {
@@ -7525,7 +7537,7 @@ void highCloud(vec3 o, vec3 d, float tmax, out float Th, out float tHigh, out fl
     // the fibres, and this read's are not seen.)
     // (How fibrous the deck is here is read once, and serves its sheets.)
     float fst = ciFibrous(tcp, k, length(Jp[0]) * pix * t / max(cv, 1e-3));
-    vec2 hr = wn >= 1.0 && s1 <= tE ? vec2(0.0) : ciFibre(tcp, Jp, k, dn * (pix * t / max(cv, 1e-3)), vec2(-dn.y, dn.x) * (pix * t), fst);
+    vec4 hr = wn >= 1.0 && s1 <= tE ? vec4(0.0) : ciFibre(tcp, Jp, k, dn * (pix * t / max(cv, 1e-3)), vec2(-dn.y, dn.x) * (pix * t), fst);
     float rho = ciDensity(p.xz + uDrift, k, f1, f2, true, false, vec4(-1.0), hr), way = (s1 - s0) / th;
     float cBody = ciBody, cVeil = ciVeil, cWide = ciWide, plain = ciPlain / max(rho, 1e-6);
     if (k == 0) { fieldsK0 = ciFieldsOut; tcK0 = vec4(tcp, p.xz); JK0 = Jp; stK.x = fst; }
@@ -7555,7 +7567,7 @@ void highCloud(vec3 o, vec3 d, float tmax, out float Th, out float tHigh, out fl
     if (many > 0.0) {
       float tj = clamp(t + 0.25 * (s1 - s0), ra, s1);
       tj = tj - t < 0.1 * (s1 - s0) ? mix(ra, s1, 0.25) : tj;
-      rho = mix(rho, 0.5 * (rho + ciDensity((o + d * tj).xz + uDrift, k, dn * max(length(f1) * (tj / t), abs(tj - t) * lh), f2 * (tj / t), true, true, ciFieldsOut, vec2(0.0))), many);
+      rho = mix(rho, 0.5 * (rho + ciDensity((o + d * tj).xz + uDrift, k, dn * max(length(f1) * (tj / t), abs(tj - t) * lh), f2 * (tj / t), true, true, ciFieldsOut, vec4(0.0))), many);
     }
     tau += rho * way;
     tauV += rho;
@@ -7604,6 +7616,7 @@ void highCloud(vec3 o, vec3 d, float tmax, out float Th, out float tHigh, out fl
     // (One vector a deck, a sheet a component, the noise and its variance:
     // CI_SHEETS is at most 4.)
     vec4 fibS0 = vec4(0.0), fibS1 = vec4(0.0), varS0 = vec4(0.0), varS1 = vec4(0.0);
+    vec4 offX0 = vec4(0.0), offX1 = vec4(0.0), offY0 = vec4(0.0), offY1 = vec4(0.0);
 #if Q_FIBRES
     for (int n = 0; n < CI_N(CI_LAYERS * CI_SHEETS); n++) {
       int k = n / CI_SHEETS;
@@ -7622,9 +7635,9 @@ void highCloud(vec3 o, vec3 d, float tmax, out float Th, out float tHigh, out fl
       vec4 tk = k == 0 ? tcK0 : tcK1;
       if (Js[0] == vec2(0.0)) continue;
       vec2 tcs = tk.xy + Js * (ps.xz - tk.zw);
-      vec2 hn = ciFibre(tcs, Js, k, dns * (pix * tsh / max(abs(cs), 1e-3)), vec2(-dns.y, dns.x) * (pix * tsh), stK[k]);
-      if (k == 0) { fibS0[n] = hn.x; varS0[n] = hn.y; }
-      else { fibS1[n - CI_SHEETS] = hn.x; varS1[n - CI_SHEETS] = hn.y; }
+      vec4 hn = ciFibre(tcs, Js, k, dns * (pix * tsh / max(abs(cs), 1e-3)), vec2(-dns.y, dns.x) * (pix * tsh), stK[k]);
+      if (k == 0) { fibS0[n] = hn.x; varS0[n] = hn.y; offX0[n] = hn.z; offY0[n] = hn.w; }
+      else { fibS1[n - CI_SHEETS] = hn.x; varS1[n - CI_SHEETS] = hn.y; offX1[n - CI_SHEETS] = hn.z; offY1[n - CI_SHEETS] = hn.w; }
     }
 #endif
     for (int i = 0; i <= CI_N(CI_STEPS); i++) {
@@ -7662,7 +7675,7 @@ void highCloud(vec3 o, vec3 d, float tmax, out float Th, out float tHigh, out fl
         // steps move from frame to frame, the sheets do not, so that the
         // fibres stay crisp.
         int ns = clamp(int(floor((hmid - lo) / (hi - lo) * float(CI_SHEETS))), 0, CI_SHEETS - 1);
-        vec2 hr = vec2((k == 0 ? fibS0 : fibS1)[ns], (k == 0 ? varS0 : varS1)[ns]);
+        vec4 hr = vec4((k == 0 ? fibS0 : fibS1)[ns], (k == 0 ? varS0 : varS1)[ns], (k == 0 ? offX0 : offX1)[ns], (k == 0 ? offY0 : offY1)[ns]);
         float col = ciDensity(x, k, f1, f2, true, true, k == 0 ? fieldsK0 : fieldsK1, hr);
         if (col <= 0.0) continue;
         float age = ciAge(x, k, max(pix * tmid, CI_AGEF));
