@@ -71,6 +71,8 @@ See "Realism" in `docs/development.md`.
 
 - `README.md`: for users, in English. `README.ja.md`: its Japanese
   version. Keep both in step.
+- `docs/manual.md`: each control in full, for users. `docs/manual.ja.md`:
+  its Japanese version. Keep both in step, and with the READMEs.
 - `docs/design.md`: how a frame is made.
 - `docs/development.md`: running, URL parameters, judging a change, GLSL
   rules, GPU time, publishing, licences.
