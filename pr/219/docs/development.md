@@ -77,6 +77,7 @@ These are read directly.
 | `clock` | `solar` | `utc`: `time`, `date` and `year` are a moment in UTC, `lon` places the observer, and the moon is the real moon of that moment (see [design.md](design.md#sun-moon-and-sky-in-the-js)). Anything else: local solar time |
 | `year` | this year | The year of the date, a whole number from 1900 to 2100 (anything else is this year). On the UTC clock it makes the moment, and the debug overlay's address gives it there (and on the solar clock when the address gave one) |
 | `land` | none | `1`: a probe of land (see [design.md](design.md#land-a-probe)): the coasts and the ground's colour from tiles (levels 0 and 1 beside the page, `land/`; level 2 from the data site, see [Publishing](#publishing)), fetched after the first picture, the nearest to the eye first, each drawn as it comes. The start is at `lat` and `lon` (`lon` places the land on either clock). The panel gets a read-only line under the longitude with the place under the eye and its local solar time (the sliders stay the start's). Without it the page compiles, draws and loads what it did before |
+| `greys` | none | `1`: a probe of the camera (issue #226; see [design.md](design.md#exposure-and-the-tone-curve)): the saturation and the look's per-channel power act by the pixel's own colourfulness, its spread in log after the saturation (`WEAK_CHROMA`): none for colours near grey, in full for strong ones, by degrees between, and the power from a lower spread for warm hues. A low deck under a low sun comes out grey-white with grey shade instead of cream crests and blue troughs; the sky and the sea keep their colour. Without it the page compiles and draws what it did before |
 | `now` | none | `1` does what the now button does: today's date, the present time and the moon's age for the date, playing in real time (on the UTC clock, the date and the time in UTC). It wins over `time`, `date` and `moon`; a `rate` given with it wins over real time |
 | `rows` | none | `1`: a probe of rows on a low deck's top ([#216](https://github.com/sf624/sky/issues/216); see [design.md](design.md#low-clouds)): rows of lumps on a sheet, from a map made in the script at start (rows from a phase field, cut into lumps), in some regions and not in others. Without it the page compiles, draws and loads what it did before |
 | `rowsflat` | 0.25 | With `rows=1`: the share of a sheet's relief (its large domes and swells) kept about its mean, 0 to 1 (1: as without the probe) |
@@ -793,6 +794,28 @@ The shaders must run on any WebGL2. The code keeps these rules:
   without the ceiling; written `max(1.0 - (1.0 - DECK_TOP) * w, 1.0 - w +
   uCloud * w)`, the same value with 15 instructions more and nothing
   taken out of the loop, 1.01 times.
+- **Mind what the clouds' march keeps live (Direct3D 11).** Measured on
+  a probe (issue #211; ANGLE, RTX 3090), not on main:
+  - A value set inside the first stage's branch of the march and read
+    only after the light loop cost 2.0 ms a frame on `overcast`, with the
+    same instruction count (a float and a bool alike): the cost arose in
+    the driver's compile, not in the translated shader. Where such a
+    value can be made at the read from quantities the march already
+    carries, make it there.
+  - A value made only of the ray's direction and uniforms (such as
+    `dot(d, uLight)`), written inside the march, is lifted out of the
+    loop and kept live through it: 15 to 20 % of the frame on `overcast`,
+    also where its branch was never taken. Built from what the march
+    carries (`dot(ps, uLight) / tE`) it cost nothing.
+  - One more read of the cloud density inside the light loop cost 1.4 ms
+    a frame.
+  - Every call of a function that reads the cloud field is compiled as a
+    copy of the whole field, inside a short loop the compiler unrolls
+    too: a pass with 16 such calls took 60 s to compile (12504
+    instructions); with each function called at one place, inside a loop
+    the compiler cannot unroll, 3.2 s (2637 instructions).
+  - These effects are neither additive nor monotonic: time each
+    structural change with `node tools/sky.mjs d3dperf`, one at a time.
 - **Code that only the view from orbit needs stays out of the programs
   that draw below 40 km.** It goes inside `#ifdef CELLS`: the page draws
   with the programs compiled with it only over `ORBIT_KM[0]`, and links

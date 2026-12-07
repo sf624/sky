@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <!-- The Pages workflow replaces "dev" with the commit (and the pull request) it publishes: shown by ?debug=1. -->
-<meta name="build" content="d2ebd5d PR #219">
+<meta name="build" content="d6d685f PR #219">
 <title>Sky — レイリー散乱の空</title>
 <style>
   :root {
@@ -2490,6 +2490,10 @@ void addSharp(vec3 p, vec3 od, vec4 dens, float scM, float extM, vec3 dir, float
 // (airIn): 0 from an eye inside the air. The air is marched, and its table
 // read, from there.
 float tAir = 0.0;
+// The pixel's view ray and its constants for the table's slices (lutRayOf),
+// where they count the heights the ray passes (see lutQ).
+vec3 lutD = vec3(0.0, -1.0, 0.0);
+vec4 lutRay = vec4(0.0);
 
 #if Q_AIR_LUT || defined(AIR_LUT)
 // ---------- The air's light as a table (Q_AIR_LUT) ----------
@@ -2502,7 +2506,8 @@ float tAir = 0.0;
 // each layer and the end of its ray lie. Directions: the azimuth from the
 // sun's, squeezed towards it (the glow), and the elevation from the
 // horizon, squeezed towards it (the horizon at v = LUT_VH). Distances: from
-// LUT_T0 to LUT_T1, evenly in their log. Five more slices hold the sky as
+// LUT_T0 to LUT_T1, evenly in their log (from 12 km up the slices also
+// count the heights the ray passes: lutQ). Five more slices hold the sky as
 // the sea sees it (from its surface, the whole way: skyAt), round LUT_SEA,
 // and one the whole ray, to the sea or out of the air (LUT_END). The sea's
 // five are for places on the sea where the light stands higher or lower
@@ -2596,6 +2601,71 @@ vec3 lutDir(vec2 uv, vec3 up, float alt) {
   }
   return cos(el) * (cos(phi) * sh + sin(phi) * side) + sin(el) * up;
 }
+// From high up, the slices lie by the heights the ray comes through, not
+// by its distance alone. Evenly in log t, counted from where the ray enters
+// the air, a ray straight down from 200 km spent 48 of its 64 slices on the
+// thin air above 7 km, and the next slice ran from there to the sea, where
+// most of the air is. Mixed linearly in t between two such slices, the
+// air's transmittance to a deck at 1.3 km was up to 6 % off in green, most
+// just before the next slice, and the slices' values changed fast from
+// one direction of the table to the next where they ended in the dense air:
+// round the nadir lay rings at fixed angles (about 24, 38 and 47 degrees),
+// the same from 40 to 400 km, 4 to 6 levels deep against a march of the air
+// (straight down at a sun of 10 degrees). The coordinate of the slices (lutQ)
+// mixes the old log t with the heights the ray has passed: the sum of the
+// changes of lutV, the log of the height plus LUT_H0 km, from where the slices
+// start to t (down to the ray's lowest point, then up again), as a share of
+// that from the eye's height (or the top of the air) to the sea. Straight
+// down from orbit a slice then spans 8 % of the height plus 1 km: 0.17 km
+// at the deck, where it spanned 16 km of the ray. The share of the heights
+// (lutHeightShare) rises from LUT_UP.x to LUT_UP.y km; below, the slices are
+// as before, where the air is densest near the eye: along the horizon, the
+// heights hardly change for hundreds of km.
+const vec2 LUT_UP = vec2(12.0, 40.0);
+const float LUT_H0 = 1.0;
+float lutHeightShare() { return smoothstep(LUT_UP.x, LUT_UP.y, uAlt); }
+float lutV(float h) { return -log(max(h, 0.0) + LUT_H0); }
+// Along the ray from o along d, the slices starting at t0 + LUT_T0: that
+// start, the ray's lowest point (its nearest to the Earth's centre, not
+// before the start), and lutV at both.
+vec4 lutRayOf(vec3 o, vec3 d, float t0) {
+  float ts = t0 + LUT_T0, tc = max(-dot(o, d), ts);
+  return vec4(ts, tc, lutV(length(o + d * ts) - RG), lutV(length(o + d * tc) - RG));
+}
+// The slice (0 to LUT_S - 1) at t along the ray (from o, not before ray.x),
+// with the heights' share beta. The distance's part runs linearly in t
+// between two slices of the log, exactly as lutZ reads the table below
+// LUT_UP.x: with the log itself, a point between two slices sat up to 0.02
+// of a slice elsewhere just above 12 km than just below, a step as the eye
+// climbed past it.
+float lutQ(vec3 o, vec3 d, float t, vec4 ray, float beta) {
+  float ql = 0.0;
+  if (beta < 1.0) {
+    float s = max(t - ray.x + LUT_T0, LUT_T0);
+    float i = min(floor(clamp(log(s / LUT_T0) / log(LUT_T1 / LUT_T0), 0.0, 1.0) * (LUT_S - 1.0)), LUT_S - 2.0);
+    float ti = LUT_T0 * pow(LUT_T1 / LUT_T0, i / (LUT_S - 1.0)), tj = LUT_T0 * pow(LUT_T1 / LUT_T0, (i + 1.0) / (LUT_S - 1.0));
+    ql = (i + clamp((s - ti) / (tj - ti), 0.0, 1.0)) / (LUT_S - 1.0);
+  }
+  float vh = lutV(length(o + d * t) - RG), vm = t <= ray.y ? vh : ray.w;
+  float c = abs(vm - ray.z) + abs(vm - vh);
+  return clamp(mix(ql, c / log(min(uAlt, RT - RG) / LUT_H0 + 1.0), beta), 0.0, 1.0) * (LUT_S - 1.0);
+}
+// The distance from t0 at which slice k ends where the heights count (lutQ
+// turned back, by halving in log t: the log of the distance and the heights
+// have no closed form together). (A closed form for the heights alone, from
+// LUT_UP.y up, took no measurable time off the frame from 400 km, and it
+// changed how the compiler built AIR_LUT: the table below 12 km came out a
+// bit apart from before.)
+float lutSliceT(vec3 o, vec3 d, float t0, float k) {
+  float beta = lutHeightShare();
+  vec4 ray = lutRayOf(o, d, t0);
+  float lo = 0.0, hi = 1.0;
+  for (int i = 0; i < 26; i++) {
+    float m = 0.5 * (lo + hi);
+    if (lutQ(o, d, t0 + LUT_T0 * pow(LUT_T1 / LUT_T0, m), ray, beta) < k) lo = m; else hi = m;
+  }
+  return LUT_T0 * pow(LUT_T1 / LUT_T0, 0.5 * (lo + hi));
+}
 #endif
 #if Q_AIR_LUT
 uniform highp sampler3D uAirLut;
@@ -2621,11 +2691,14 @@ void airSlice(vec2 uv, float z, float f, bool once, vec2 sh, out vec4 La[3], out
 }
 // The slice and the factor that airSlice reads the air from the eye to t
 // km with: between the slices on either side, linearly in t (a little
-// nearer the march than mixed evenly in log t). (Each read of the table in
-// the scene is one airSlice: Direct3D 11 compiles every call apart, and
-// the scene took longer to compile.) The slices' distances count from where
-// the ray enters the air (tAir: 0 from an eye inside it).
+// nearer the march than mixed evenly in log t); from high up, linearly in
+// lutQ, which counts the heights too. (Each read of the table in the scene
+// is one airSlice: Direct3D 11 compiles every call apart, and the scene
+// took longer to compile.) The slices' distances count from where the ray
+// enters the air (tAir: 0 from an eye inside it).
 vec2 lutZ(float t) {
+  float beta = lutHeightShare();
+  if (beta > 0.0) return vec2(lutQ(vec3(0.0, RG + uAlt, 0.0), lutD, max(t, tAir + LUT_T0), lutRay, beta), clamp((t - tAir) / LUT_T0, 0.0, 1.0));
   t -= tAir;
   float f = 1.0;
   if (t < LUT_T0) { f = max(t, 0.0) / LUT_T0; t = LUT_T0; }
@@ -3246,8 +3319,7 @@ float cloudShape(vec3 p, float lod, bool fine, out float y, out vec4 q, out floa
 #endif
   // (These too are set at every call, though cloudField reads them only where they are set below. Else the compiler
   // keeps each from the call before through every loop that reads the field: on Direct3D 11, under heaps at 0.3 km,
-  // the frame took a quarter longer. Not knob, swirl and sheetF: just over a top, the carving takes those of the
-  // read before. Nor heapGate: set here too, it moved a few pixels by a few levels on this machine's GL.)
+  // the frame took a quarter longer. Knob, swirl and sheetF are set below. Not heapGate: set here too, it moved a few pixels by a few levels on this machine's GL.)
   overBase = 0.0;
   formAt = 0.0;
   sheetGap = -1.0;
@@ -3255,6 +3327,11 @@ float cloudShape(vec3 p, float lod, bool fine, out float y, out vec4 q, out floa
   heapIn = 0.0;
   heapOut = CF_OUT;
   heapSmall = 1.0;
+  // (And the three that the note above leaves out, to "no sheet, no swirl, the neutral knob": the returns above the
+  // heaps' reach (t >= tTop) leave them unset, and cloudField then read those of the read before.)
+  sheetF = -9.0;
+  swirl = vec3(0.0);
+  knob = 0.5;
   y = (h - CB) / (CT - CB);
   if (y <= 0.0 || y >= 1.0) return -9.0;
 #ifdef TOPS_MAP
@@ -4651,12 +4728,6 @@ uniform float uDmapT;
 // dmapTexel's relief).
 const vec2 DMAP_ONE = vec2(0.6, 0.26);
 const float DMAP_LOD = -2.32, DMAP_DZ = 0.0125, DMAP_DS = 0.05, DMAP_DZD = 0.025, DMAP_BLUR = 0.15, DMAP_MEAN = 2.5;
-// Before each read of the field: the globals that cloudShape does not set at every call (sheetF, swirl, knob; see
-// there) set as at the program's start, so that a read depends on its place alone, not on the read before it. Left
-// as they were, a read over the heaps' highest reach (cloudShape's early return) took sheetF from the read before:
-// a path along the light out of a heap's top went on through cloud of the density last met, up to the layer's top,
-// and the depths along the light at heaps and towers went with the order of the reads (up to 4 times as deep).
-#define DMAP_CLEAN sheetF = -9.0; swirl = vec3(0.0); knob = 0.5
 // A place x km from the eye along x and z, h km high, as the march's places are (p less eye(); see heightAt).
 vec3 dmapPlace(vec2 x, float h) {
   float r2 = dot(x, x), r = RG + h;
@@ -4672,7 +4743,6 @@ float dmapTop(vec2 x) {
   float h = dmapTops(x, 0), tau = 0.0;
   for (int i = 0; i < LONG_N(400); i++) {
     if (h < CB) break;
-    DMAP_CLEAN;
     float s = cloudDensity(dmapPlace(x, h - 0.5 * DMAP_DZ), DMAP_LOD, true) * DMAP_DZ;
     if (tau + s >= 1.0) return h - DMAP_DZ * (1.0 - tau) / s;
     tau += s;
@@ -4688,7 +4758,6 @@ float dmapSun(vec2 x, float h, float off, float end) {
   for (int i = 0; i < LONG_N(300); i++) {
     vec3 q = p + uDmapSun * ((float(i) + off) * DMAP_DS);
     if (heightAt(q) > end || tau > 40.0) break;
-    DMAP_CLEAN;
     tau += cloudDensity(q, DMAP_LOD, true) * DMAP_DS;
   }
   return tau;
@@ -4702,7 +4771,6 @@ vec2 dmapDeep(vec2 x, float start, float top, float t0, float g, float off) {
   for (int i = 0; i < LONG_N(300); i++) {
     float h = start - (float(i) + off) * DMAP_DZD;
     if (h < CB) break;
-    DMAP_CLEAN;
     float s = cloudDensity(dmapPlace(x, h), DMAP_LOD, true) * DMAP_DZD, tS = max(t0 + g * (top - h), 0.0);
     sum += DMAP_DEEPK * s * exp(-DMAP_DEEPK * (tauV + 0.5 * s + tS));
     float w = max(exp(-tauV) - max(exp(-tauV - s), exp(-LIGHT_TAU)), 0.0);
@@ -4727,7 +4795,8 @@ vec2 dmapAt(vec2 x, int k) {
 vec4 dmapTexel(vec2 x, out vec4 relief) {
   // (The means over the places that have a top: a hole among them would lower the top, and the light of the deck
   // round it, seen at its own top, would be lit as if above the deck: at texels of 250 m and more, bright patches.)
-  // (Every place is read, also those without a top. The order of the reads no longer matters: see DMAP_CLEAN.)
+  // (Every place is read, also those without a top. The order of the reads does not matter: cloudShape sets the
+  // globals it may leave unset (sheetF, swirl, knob) at its start.)
   float h[4], c[4];
   float n = 0.0, top = 0.0, e = 0.0, e0 = 0.0, e1 = 0.0, deep = 0.0, t[8];
   for (int k = 0; k < LONG_N(4); k++) {
@@ -4888,12 +4957,13 @@ float hg(float mu, float g) {
 // reached the sunlit sea read the aerosol as before: a step in the veil where the shadow's span began.) (With f^2 from the top of the air, the last of 20 steps of a ray straight down to the sea was 10 km long and
 // read the air 5 km up: the aerosol, within 2 km of the sea, gave half its light, and the Earth by day was too
 // blue under too thin a veil: 0.016 of green against the reference's 0.034, straight down from 100 or 400 km alike: the eye above the air.)
-float airRun(float f, vec3 o, vec3 d, float t0, float t1) {
-  float orbit = orbitShare();
+// orbit: the share of the second way (orbitShare in the scene; the air's table has its own, see AIR_LUT).
+float airRunOf(float f, vec3 o, vec3 d, float t0, float t1, float orbit) {
   float c = clamp((-dot(o, d) - t0) / max(t1 - t0, 1e-6), 0.0, 1.0);
   float g = f < c ? c * (1.0 - (1.0 - f / c) * (1.0 - f / c)) : c + (1.0 - c) * ((f - c) / max(1.0 - c, 1e-6)) * ((f - c) / max(1.0 - c, 1e-6));
   return mix(f * f, g, orbit);
 }
+float airRun(float f, vec3 o, vec3 d, float t0, float t1) { return airRunOf(f, o, d, t0, t1, orbitShare()); }
 
 // How far from the eye a march through a layer of cloud whose top is at
 // height top (km) goes: near km, as tuned up to ORBIT_KM.x; from orbit, as
@@ -8495,7 +8565,10 @@ void main() {
   // From above the air, the ray is marched from where it enters it (t0; 0
   // from inside), and the slices' distances count from there (see lutZ).
   float t0 = min(max(top.x, 0.0), tmax);
-  if (uLutSlice < LUT_S - 0.5) tmax = min(tmax, t0 + LUT_T0 * pow(LUT_T1 / LUT_T0, uLutSlice / (LUT_S - 1.0)));
+  // (From high up, by the heights too: see lutQ.)
+  float tk = LUT_T0 * pow(LUT_T1 / LUT_T0, uLutSlice / (LUT_S - 1.0));
+  if (lutHeightShare() > 0.0) tk = lutSliceT(o, d, t0, uLutSlice);
+  if (uLutSlice < LUT_S - 0.5) tmax = min(tmax, t0 + tk);
   float betaM = BETA_M * uHaze, extM = betaM * MIE_EXT;
   vec3 phaseSun = phases(dot(d, sunD), true), phaseMoon = phases(dot(d, moonD), true);
   bool sharp = uLutPart > (Q_LUT_MRT > 4 ? 0.5 : 1.5);
@@ -8525,21 +8598,28 @@ void main() {
   }
   float gain = 1.0 / max(uLutScale, 1e-30);
   bool sunLight = dot(uLight, uSun) > 0.999;
+  // The samples spread as from orbit already where the slices count the
+  // heights (lutHeightShare): there many slices end in the dense air near
+  // the sea, far from the eye, where f^2 left the last steps longest. With
+  // f^2 up to 40 km, a deck straight down from 40 km came out 1.2 levels
+  // brighter than a march of six times the samples, heaps 25 to 30 degrees
+  // down 2.5 darker; with this, within 0.4 from 20 km up.
+  float runShare = max(orbitShare(), lutHeightShare());
   for (int i = 0; i < LONG_N(4 * (LUT_NV + LUT_NSHADE + LUT_NFAR)); i++) {
     if (j >= n) break;
     float t1;
     if (j < nv) {
       float f = (float(j) + 1.0) / float(nv);
       t1 = t0 + (sa - t0) * f * f;
-      if (uAlt > ORBIT_KM.x) t1 = t0 + (sa - t0) * airRun(f, o, d, t0, sa);
+      if (runShare > 0.0) t1 = t0 + (sa - t0) * airRunOf(f, o, d, t0, sa, runShare);
     } else if (j < nv + ns) {
       float f = (float(j - nv) + 1.0) / float(ns);
       t1 = sa + (sb - sa) * f * f;
-      if (uAlt > ORBIT_KM.x) t1 = sa + (sb - sa) * airRun(f, o, d, sa, sb);
+      if (runShare > 0.0) t1 = sa + (sb - sa) * airRunOf(f, o, d, sa, sb, runShare);
     } else {
       float f = (float(j - nv - ns) + 1.0) / float(nf);
       t1 = sb + (tmax - sb) * f * f;
-      if (uAlt > ORBIT_KM.x) t1 = sb + (tmax - sb) * airRun(f, o, d, sb, tmax);
+      if (runShare > 0.0) t1 = sb + (tmax - sb) * airRunOf(f, o, d, sb, tmax, runShare);
     }
     j++;
     float dt = t1 - prev;
@@ -8982,6 +9062,12 @@ void main() {
   bool ground;
   viewRay(1.0, 1.0, uJitter, o, d, tmax, ground);
   tAir = airIn(o, d, tmax);
+#if Q_AIR_LUT
+  if (lutHeightShare() > 0.0) {
+    lutD = d;
+    lutRay = lutRayOf(o, d, tAir);
+  }
+#endif
 
   float betaM = BETA_M * uHaze;
   float extM = betaM * MIE_EXT;
@@ -9821,6 +9907,9 @@ void main() {
   // blue or less), where the light of the sky gives a quarter. Channels
   // pushed below zero are cut.
   float y0 = dot(col, vec3(0.2126, 0.7152, 0.0722));
+#ifdef WEAK_LOOK
+  vec3 plain = col;
+#endif
   col = max(y0 + uSaturation * (col - y0), 0.0);
   // Light far too strong for the screen turns white, as on film, instead
   // of a flat saturated colour (the glitter of a low sun would be yellow).
@@ -9834,6 +9923,26 @@ void main() {
   // clouds): the night eye's view has black in it, the dark sea and the
   // sky away from the moon, where the gentler curve left a grey veil.
   vec3 looked = pow(col, vec3(uLook));
+#ifdef WEAK_LOOK
+  // A probe (?greys=1): the saturation and the per-channel power deepen
+  // strong colours only. A colour near grey (a low deck under a low sun,
+  // cream in the sun and blue in its shade by a few per cent) keeps the
+  // light's own colour and takes the power on its luminance alone; between,
+  // by degrees of its spread in log after the saturation. The saturation
+  // goes from none to all over WEAK_LOOK.xy; the per-channel power too for
+  // blue and grey hues, and over the lower WEAK_LOOK.zw as the hue goes
+  // towards warm (red over blue). The lit cloud of a sunset, with no
+  // saturation left, is as weak in linear light as the deck's blue shade:
+  // its colour is the power's, and it keeps it.
+  vec3 spread = log(max(col, 1e-9));
+  spread -= (spread.r + spread.g + spread.b) / 3.0;
+  float spreadL = length(spread);
+  vec2 range = mix(WEAK_LOOK.xy, WEAK_LOOK.zw, clamp((spread.r - spread.b) * 0.7071 / max(spreadL, 1e-9), 0.0, 1.0));
+  col = max(y0 + mix(1.0, uSaturation, smoothstep(WEAK_LOOK.x, WEAK_LOOK.y, spreadL)) * (plain - y0), 0.0);
+  lum = dot(col, vec3(0.2126, 0.7152, 0.0722));
+  col = mix(col, vec3(lum), 0.85 * smoothstep(1.0, 6.0, lum));
+  looked = mix(col * pow(max(lum, 1e-30), uLook - 1.0), pow(col, vec3(uLook)), smoothstep(range.x, range.y, spreadL));
+#endif
   if (rodShare > 0.0) {
     float yl = max(dot(col, vec3(0.2126, 0.7152, 0.0722)), 1e-30);
     // As the eye adapts to a darker night it is steeper still, about a
@@ -10433,7 +10542,23 @@ vec3 sensed(vec3 shown) {
   vec3 x = min(mix(lo, hi, step(1.0 - exp(-k), 1.0 - left)), PICTURE_CLIP);
   vec3 c = pow(x, vec3(1.0 / uLook));
   float y = dot(c, vec3(0.2126, 0.7152, 0.0722));
+#ifdef WEAK_LOOK
+  // The probe's camera (?greys=1, see fs): the power on the luminance and
+  // the per-channel power undone, mixed, and the saturation undone, by the
+  // weights fs gave as far as they can be told from the looked value (its
+  // spread in log is the power's times the saturated colour's where the
+  // power is per channel; less where it is not, so the weights are low
+  // there, by up to the power).
+  vec3 spread = log(max(x, 1e-9));
+  spread -= (spread.r + spread.g + spread.b) / 3.0;
+  float spreadL = length(spread) / uLook;
+  vec2 range = mix(WEAK_LOOK.xy, WEAK_LOOK.zw, clamp((spread.r - spread.b) * 0.7071 / max(length(spread), 1e-9), 0.0, 1.0));
+  c = mix(x * pow(max(dot(x, vec3(0.2126, 0.7152, 0.0722)), 1e-30), (1.0 - uLook) / uLook), c, smoothstep(range.x, range.y, spreadL));
+  y = dot(c, vec3(0.2126, 0.7152, 0.0722));
+  return max(y + (c - y) / mix(1.0, uSaturation, smoothstep(WEAK_LOOK.x, WEAK_LOOK.y, spreadL)), 0.0) / uBalance;
+#else
   return max(y + (c - y) / uSaturation, 0.0) / uBalance;
+#endif
 }
 
 void main() {
@@ -13533,6 +13658,18 @@ const SkySound = (() => {
     for (let i = 0; i < N * N; i++) { out[i] = Math.min(Math.max((out[i] - mean) * k, -ROWS_CLIP * R.amp), ROWS_CLIP * R.amp); most = Math.max(most, out[i]); }
     return { map: out, most };
   };
+  // ?greys=1: a probe of the camera (see WEAK_LOOK in fs): the saturation and
+  // the look's per-channel power act by the pixel's own colourfulness, none
+  // for colours near grey, in full for strong ones, by degrees between: a
+  // low deck under a low sun stays grey-white, as in photographs, instead of
+  // cream on its crests and blue in its troughs. WEAK_CHROMA: the colour's
+  // spread in log (the length of its log-RGB less their mean, after the
+  // saturation) over which a weight goes from 0 to 1: the saturation's and,
+  // for blue and grey hues, the power's (the first two); the power's for
+  // warm hues (the last two; between, by the share of the spread along red
+  // over blue). Without it the page compiles and draws what it did before.
+  const GREYS_ON = new URLSearchParams(location.search).get('greys') === '1';
+  const WEAK_CHROMA = [0.3, 0.8, 0.1, 0.4];
   // Three smooth reflectance spectra (blue, green and red bands that sum to
   // 1), mixed so that each, in the sun, has the linear sRGB of one channel
   // of a white surface: a colour c of the map is the spectrum
@@ -14020,12 +14157,13 @@ const SkySound = (() => {
     };
     // (A level's number from DMAP_NK or DMAP_TK, as a GLSL expression in k.)
     const dmapOf = a => '(' + a.map((x, k) => (k < a.length - 1 ? `(k) == ${k} ? ` : '') + glslFloat(x)).join(' : ') + ')';
+    const weakLook = `vec4(${WEAK_CHROMA.map(glslFloat).join(', ')})`;
     const VS = '#version 300 es\nlayout(location = 0) in vec2 p;\nvoid main() { gl_Position = vec4(p, 0.0, 1.0); }';
     const fragment = (id, defs, mid) => {
       // (A last newline: the last line, an #endif, is a directive.)
       let fsrc = document.getElementById(id).textContent.trim() + '\n';
       if (id === 'fs') fsrc = midLines(fsrc, mid);
-      if (id === 'fs') defs = Object.entries({ ...Q.fs, ORBIT_KM: `vec2(${ORBIT_KM.map(k => k.toFixed(1))})`, DECK_LIGHT: `vec2(${DECK_LIGHT.map(glslFloat)})`, SKY_UNIT: glslFloat(SKY_UNIT), ...(Q.pass > 1 ? { Q_PASS: Q.pass.toFixed(1) } : {}), ...(Q.ciPass > Q.pass ? { Q_CI_PASS: Q.ciPass.toFixed(1) } : {}), ...(Q.ciPass > 1 ? { Q_CI_JITTER: 1 } : {}), ...(Q.frame < 1 ? { Q_FRAME: Q.frame.toFixed(2) } : {}), ...(Q.airLut && fine ? { Q_AIR_LUT: 1, Q_LUT_AZ: Q.airLut[0], Q_LUT_EL: Q.airLut[1], Q_LUT_S: Q.airLut[2], Q_LUT_MRT: LUT_MRT } : {}), ...(mid && rollSize !== ROLLS ? { Q_ROLL_KM: (rollSize * ROLL_TEXEL).toFixed(1) } : {}), ...(LAND_ON ? { LAND: 1 } : {}), ...(DMAP ? { DMAP: 1, DMAP_N, DMAP_T: glslFloat(DMAP_T), DMAP_LEVELS, DMAP_STRIDE, 'DMAP_NK(k)': dmapOf(DMAP_NK), 'DMAP_TK(k)': dmapOf(DMAP_TK) } : {}), ...(ROWS ? { ROWS: 1, ROWS_FLAT: glslFloat(ROWS.flat), ROWS_CMAX: glslFloat(ROWS.amp * ROWS_CLIP + ROWS.lh * (1 - ROWS_HEAD_MEAN)), ROWS_LH: glslFloat(ROWS.lh), ROWS_HIN: glslFloat(ROWS.hin), ROWS_HEAD_MEAN: glslFloat(ROWS_HEAD_MEAN), ROWS_AMP: glslFloat(ROWS.amp), ROWS_KNOB: glslFloat(ROWS.knob), ROWS_IN: glslFloat(ROWS.inside), ROWS_MAP_KM: glslFloat(ROWS_MAP_KM), ROWS_BN: glslFloat(ROWS_BN), ROWS_SQUEEZE: `vec3(${[-Math.sin(ROWS_TH0 * Math.PI / 180), 0, Math.cos(ROWS_TH0 * Math.PI / 180)].map(c => glslFloat(c * (1 - 1 / ROWS_ALONG))).join(', ')})`, ROWS_CREST: `vec3(${[-Math.sin(ROWS_TH0 * Math.PI / 180), 0, Math.cos(ROWS_TH0 * Math.PI / 180)].map(glslFloat).join(', ')})`, ROWS_MIX: glslFloat(ROWS.mix < 0 ? -1 : ROWS.mix), ROWS_REGION: `vec2(${ROWS_REGION.map(glslFloat)})` } : {}) }).map(([k, v]) => `#define ${k} ${v}\n`).join('') + (defs || '');
+      if (id === 'fs') defs = Object.entries({ ...Q.fs, ORBIT_KM: `vec2(${ORBIT_KM.map(k => k.toFixed(1))})`, DECK_LIGHT: `vec2(${DECK_LIGHT.map(glslFloat)})`, SKY_UNIT: glslFloat(SKY_UNIT), ...(Q.pass > 1 ? { Q_PASS: Q.pass.toFixed(1) } : {}), ...(Q.ciPass > Q.pass ? { Q_CI_PASS: Q.ciPass.toFixed(1) } : {}), ...(Q.ciPass > 1 ? { Q_CI_JITTER: 1 } : {}), ...(Q.frame < 1 ? { Q_FRAME: Q.frame.toFixed(2) } : {}), ...(Q.airLut && fine ? { Q_AIR_LUT: 1, Q_LUT_AZ: Q.airLut[0], Q_LUT_EL: Q.airLut[1], Q_LUT_S: Q.airLut[2], Q_LUT_MRT: LUT_MRT } : {}), ...(mid && rollSize !== ROLLS ? { Q_ROLL_KM: (rollSize * ROLL_TEXEL).toFixed(1) } : {}), ...(LAND_ON ? { LAND: 1 } : {}), ...(GREYS_ON ? { WEAK_LOOK: weakLook } : {}), ...(DMAP ? { DMAP: 1, DMAP_N, DMAP_T: glslFloat(DMAP_T), DMAP_LEVELS, DMAP_STRIDE, 'DMAP_NK(k)': dmapOf(DMAP_NK), 'DMAP_TK(k)': dmapOf(DMAP_TK) } : {}), ...(ROWS ? { ROWS: 1, ROWS_FLAT: glslFloat(ROWS.flat), ROWS_CMAX: glslFloat(ROWS.amp * ROWS_CLIP + ROWS.lh * (1 - ROWS_HEAD_MEAN)), ROWS_LH: glslFloat(ROWS.lh), ROWS_HIN: glslFloat(ROWS.hin), ROWS_HEAD_MEAN: glslFloat(ROWS_HEAD_MEAN), ROWS_AMP: glslFloat(ROWS.amp), ROWS_KNOB: glslFloat(ROWS.knob), ROWS_IN: glslFloat(ROWS.inside), ROWS_MAP_KM: glslFloat(ROWS_MAP_KM), ROWS_BN: glslFloat(ROWS_BN), ROWS_SQUEEZE: `vec3(${[-Math.sin(ROWS_TH0 * Math.PI / 180), 0, Math.cos(ROWS_TH0 * Math.PI / 180)].map(c => glslFloat(c * (1 - 1 / ROWS_ALONG))).join(', ')})`, ROWS_CREST: `vec3(${[-Math.sin(ROWS_TH0 * Math.PI / 180), 0, Math.cos(ROWS_TH0 * Math.PI / 180)].map(glslFloat).join(', ')})`, ROWS_MIX: glslFloat(ROWS.mix < 0 ? -1 : ROWS.mix), ROWS_REGION: `vec2(${ROWS_REGION.map(glslFloat)})` } : {}) }).map(([k, v]) => `#define ${k} ${v}\n`).join('') + (defs || '');
       if (defs) fsrc = fsrc.replace('#version 300 es', '#version 300 es\n' + defs);
       return fsrc;
     };
@@ -14088,7 +14226,7 @@ const SkySound = (() => {
     const rollLink = () => ({ progs: canRoll() ? Object.fromEntries(ROLL_DRAWS.map(k => [k, link('rolls', '#define ROLL_' + k)])) : null, more: null });
     const iceProgram = state.cirrus > 0 ? link('ice') : null;
     const noiseProgram = link('noise'), wavesProgram = link('waves'), farProgram = link('far');
-    const mean = link('mean', [Q.frame < 1 ? '#define UPSCALE' : '', Q.keys ? '#define KEYS' : ''].filter(Boolean).join('\n')), show = link('show'), meter = link('meter');
+    const mean = link('mean', [Q.frame < 1 ? '#define UPSCALE' : '', Q.keys ? '#define KEYS' : ''].filter(Boolean).join('\n')), show = link('show'), meter = link('meter', GREYS_ON ? `#define WEAK_LOOK ${weakLook}` : '');
     // fs again, as the map of the clouds' shadow (see cloudShadow).
     const shadowProg = link('fs', '#define SHADOW_MAP');
     // And as the probe ?dmap=1's map (see DMAP_PASS).

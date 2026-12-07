@@ -723,7 +723,8 @@ beyond the shadow) is denser where its air is densest, where it comes
 nearest the ground: at its end on a ray to the sea, about its lowest point
 along the limb, a share of its samples on each side as long as it is
 (`airRun`, going over from 40 to 100 km; the air's table marches its runs
-alike). With the first run alone, a ray that crossed the shadow and
+alike, and already from 12 km up, where its slices count the heights: see
+the air's table below). With the first run alone, a ray that crossed the shadow and
 reached the sunlit sea read the aerosol as before, and the veil had a step
 where the shadow's span began. Denser at its start from
 the top of the air, the last of 20 steps of a ray straight down was 10 km
@@ -1294,7 +1295,31 @@ evenly in their log, counted from where the ray enters the air (from an
 eye above 100 km; from inside it, the eye: see
 [From above the air](#the-air); `lutZ` takes `tAir` off the distance it
 is given); a ray that ends sooner (at the sea) keeps its end's
-values beyond. The directions are the azimuth from the stronger light's (the sun's,
+values beyond. From high up the slices also count the heights the ray
+passes (`lutQ`): their coordinate mixes the log of the distance (running
+linearly in the distance between two slices, as the read below 12 km does,
+so that nothing steps as the eye climbs past 12 km) with the
+sum of the changes of the log of the height plus 1 km (`lutV`) along the
+ray, down to its lowest point and up again, as a share of that from the
+eye (or the top of the air) to the sea; the heights' share
+(`lutHeightShare`) rises from 0 at 12 km to 1 at 40 km (`LUT_UP`). `AIR_LUT`
+finds each slice's distance by halving (`lutSliceT`). Evenly in log t
+alone, a ray straight down from 200 km spent 48 of its 64 slices on the
+thin air above 7 km, and one slice ran from there to the sea; mixed
+linearly between the two, the air to a deck at 1.3 km was up to 6 % off in
+its transmittance, and those slices changed fast from one direction of the
+table to the next. Round the nadir lay rings at fixed angles (about 24, 38
+and 47 degrees), the same from 40 to 400 km, 4 to 6 levels deep against a
+march of the air at a sun of 10 degrees. With the heights, a slice there
+spans some 0.17 km of height. Where the heights count, `AIR_LUT` also
+spreads its samples as from orbit (`airRunOf` with the larger of
+`orbitShare` and `lutHeightShare`): many slices then end in the dense air
+far from the eye, where `f^2` left the last steps longest (heaps 25 to 30
+degrees down from 40 km came out 2.5 levels darker than a march of six
+times the samples). The views straight down and 20 to 30 degrees down from
+20 to 400 km now come within 0.4 levels of such a march. Below 12 km the slices are as before: there the air is
+densest near the eye, and along the horizon the heights hardly change for
+hundreds of km. The directions are the azimuth from the stronger light's (the sun's,
 or the moon's at night: `uLutLight`; from the sun's, the moonlit sky
 stepped at the table's seam behind it), squeezed towards it (a square
 root: its glow), and the elevation from the horizon,
@@ -1393,7 +1418,8 @@ The scene then takes, for each segment of its ray (the eye to the first
 layer, to the second, to the end), the table's light at its end less at
 its start, through the layers before it, and the layers' light through the
 table's depth at them (`airSlice`), as the march adds them. Between two
-slices of distance it mixes them linearly in the distance. The end of the
+slices of distance it mixes them linearly in the distance (from high up,
+linearly in `lutQ`, which counts the heights too). The end of the
 ray is read from its own slice: mixed from the slices on either side, a
 ray that met the sea between them lost the light of the dense air near
 its end, and the sea seen from above came out darker (down from 40 km, 10
@@ -2680,14 +2706,13 @@ each cloud, not on its surface; no normal of the field enters it.
   that reads the field is called at one place, in loops the compiler
   cannot unroll: with the 16 calls of the places written out, Microsoft's
   compiler took 60 s for it, 3 s so, and the page's first picture came
-  72 s after the navigation instead of 18; before each read the three
-  globals that `cloudShape` leaves as they were (`sheetF`, `swirl`,
-  `knob`) are set as at the start, `DMAP_CLEAN`, so that a read depends
-  on its place alone: left as they were, a read over the heaps' highest
-  reach took `sheetF` from the read before and found cloud there, the
-  top's search stopped too high and the depths along the light from it
-  were nought: flat white patches 30 to 90 km off, white blobs from 400
-  km, and a map that changed with the order of the reads). At each place:
+  72 s after the navigation instead of 18; a read depends on its place
+  alone, since `cloudShape` sets `sheetF`, `swirl` and `knob` at its
+  start: before it did, a read over the heaps' highest reach took
+  `sheetF` from the read before and found cloud there, the top's search
+  stopped too high and the depths along the light from it were nought:
+  flat white patches 30 to 90 km off, white blobs from 400 km, and a map
+  that changed with the order of the reads). At each place:
   the deck's top (where the depth from above reaches 1, marched down in
   steps of 12.5 m from the map of the tops), the optical depth along the
   light from it and from 100 m under it (steps of 50 m, each place a
@@ -6428,6 +6453,23 @@ At the end of `main`:
    its strongest channel first, now more slowly. Steps 2, 4, 5 and 6 are
    those of `main`.
 7. Rounding at random to the storage steps (next section).
+
+A probe, `?greys=1` (`GREYS_ON`, `WEAK_LOOK` in `fs`; issue #226): steps 3
+and 5 act by the pixel's own colourfulness, its spread in log after step 3
+(the length of its log-RGB less their mean). The saturation goes from none
+to all as that spread goes from 0.3 to 0.8 (`WEAK_CHROMA`); the per-channel
+power too for blue and grey hues, and from 0.1 to 0.4 for warm ones (by the
+share of the spread along red over blue); where it is not per channel it
+is taken on the luminance. A low deck under a low sun is weak in linear
+light (red over blue 1.36 on its crests and 0.67 in its troughs after the
+saturation, with the light of PR #219): the camera made it cream and blue
+(1.26 and 0.62 as shown), where photographs show grey-white with grey
+shade (1.09 to 1.18 and 0.76 to 0.79); with the probe, 1.19 and 0.74. The
+sky and the sea, strong colours, do not move. The lit cloud of a sunset is
+as weak (no saturation is left there; its colour is the power's), hence
+the lower range for warm hues: it keeps most of it (1.73 to 1.66). The
+meter's undoing (see above) follows the probe as far as the weights can
+be told from the picture.
 
 ## The hero's mean over frames
 
