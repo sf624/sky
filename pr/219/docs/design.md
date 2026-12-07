@@ -2851,7 +2851,35 @@ each cloud, not on its surface; no normal of the field enters it.
   (correlation 0.88 to 0.93 down to 3 degrees; 0.45 to 0.78 at 1, where
   the sun gives 1 % of the deck's light). With it the sun's share across
   the sun is 0.46, 0.33, 0.15 and 0.01 (the Monte Carlo's 0.53, 0.35,
-  0.17, 0.01). Seen aslant, the sharp term
+  0.17, 0.01). (`1 + 4.5 x^2` since the shade's floor below.)
+  Under a sun lower than 20 degrees, the shade (`DMAP_FLOOR`, `DMAP_SKY`):
+  the law was fitted on the Monte Carlo less the page's own sky part,
+  which is flat (from above, the troughs got 1.2 to 1.8 times the Monte
+  Carlo's sky light), and made up for it with a constant below nought
+  that took the sun's light in the troughs to nought: the shade was lit
+  by the sky alone, too blue, and as the sun sank the deck went flat. So
+  the sun's light at a point is at least `DMAP_FLOOR` m times the spread
+  term's (coming in from 20 to 10 degrees), and the sky's part on a deck
+  seen from above goes with the column's deep term over its mean on the
+  deck, to a power that grows from nought at 20 degrees. That ratio is
+  bound at 1: the sky darkens the troughs and never lights the crests
+  over the flat sky part (unbound, the tops took 1.2 to 1.5 times the
+  Monte Carlo's sky light and came out white-grey, red over blue 1.16
+  against 1.53 at 5 degrees, with white specks on the crests at 2 and 1).
+  Both come in with the light the maps were drawn for, from their cut
+  (`DMAP_SUN_CUT`, a sun of 0.29 degrees, under which the maps hold no
+  depth towards the light) to a sun of 1 degree (`dmapLowOn`, in
+  `uDmapAt[2].w`), and only while the light is the sun: from sunset on,
+  and under the moon, the deck is lit as before. (Read by the light's
+  height at the point alone, the sky part went up some 10 times at the
+  cut, and the deck turned white under the dusk sky.) Against the Monte
+  Carlo (straight down, 25 degrees down across the sun), the sun's share
+  of the troughs' light went from 0.27, 0.16, 0.06 and 0.01 to 0.44,
+  0.35, 0.22 and 0.09 at 10, 8, 5 and 3 degrees straight down (the Monte
+  Carlo's 0.51, 0.41, 0.25, 0.11), the tops' red over blue is within 10 %
+  of the Monte Carlo's there and across the sun, and the troughs over the
+  crests at 1 degree went from 0.73 to 0.47 (0.43).
+  Seen aslant, the sharp term
   moves from that law towards a phase function (Henyey-Greenstein, g 0.97,
   at most 20 times) by 1.015 (1 - cv), cv the cosine of the view's angle
   from the zenith, and the rest is scaled by `(1 + (-0.083 + 0.835 (0.5 -
