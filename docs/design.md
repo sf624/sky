@@ -2777,11 +2777,15 @@ each cloud, not on its surface; no normal of the field enters it.
   light that the march already holds at the point it lights, less what an
   even sheet has at the point's mean depth of view (0.95, the mean of
   `tauStar`'s law; `DMAP_QDEPTH`), at the law's own rate. <q> is the
-  frame's: the low clouds' pass writes q and the coarse levels' share of
-  each point's light into a second target (RG16F), the exposure's meter
-  takes their means over its blocks at the same 16 points (a second
-  target of its own, read with the first in the same read), and the
-  frames take the ratio of the sums, followed over 0.5 s in its log
+  frame's: where the coarse levels light a point, the low clouds' pass
+  writes q and their share of its light as two halves in the last word
+  of its layer's bits (sAmb and sLean then as halves in the third, the
+  sign of the second set to say so; one target, as on main: with a
+  second, Direct3D 11 compiled the program again at its first frame and
+  the page stood still some 8 s), the exposure's meter takes their means
+  over its blocks at the same 16 points (a second target in a
+  framebuffer of the meter's own, read with the first in the same read),
+  and the frames take the ratio of the sums, followed over 0.5 s in its log
   (`dmapQMean`; `uDmapAt[k].w`). Straight down at a sun of 10 degrees the
   deck's fine contrast (the band of 1 to 4 pixels over the mean, the holes
   left out) is then 0.14, 0.10 and 0.09 from 70, 100 and 150 km on a
@@ -7227,7 +7231,7 @@ slider pays on each frame, as it pays the shadow map.
 
 Units 6 to 9 hold the frame and the picture so far for `mean`; `show`,
 `enlarge` and `meter` read unit 6 (and with `?dmap=1` the meter unit 7, the
-low clouds' pass's second target, while it draws). Unit 15 holds the ice's age while the cirrus's
+passes' layers, as unit 16 holds them, while it draws). Unit 15 holds the ice's age while the cirrus's
 textures are built. Units 19, 21 and 26 hold the stages of the rolls' map
 while it is grown (R16F), unit 28 their Laplacian and unit 5 what steers
 it (RGBA16F): 17 MB at 1024 texels square, freed when the map is made. Units 16 and 17 hold the passes before the scene

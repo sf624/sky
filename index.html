@@ -2038,11 +2038,6 @@ layout(location = 6) out vec4 outLut6;
 // their light as seven half floats; in the second, tBar, sOne + sMany, sAmb
 // and sLean as their bits, and Tc as the depth.
 layout(location = 0) out uvec4 outClouds;
-#ifdef DMAP
-// (The probe ?dmap=1: the coarse levels' pattern q and their share of the point's light, for its mean: see
-// DMAP_QDEPTH.)
-layout(location = 1) out vec2 outDmapQ;
-#endif
 //[ middle clouds
 #elif defined(MID_PASS)
 // The middle clouds' pass (see midClouds): tMid, the sun's light, the sky's
@@ -8779,7 +8774,11 @@ void main() {
     gl_FragDepth = Tc;
   }
 #ifdef DMAP
-  outDmapQ = dmapQ;
+  // (The probe ?dmap=1: where the coarse levels light the point, their pattern q and share, for its mean (see
+  // DMAP_QDEPTH), in the last half of the bits, sAmb and sLean then as halves, the sign of sOne + sMany set to say so.
+  // One target, as main has: with a second, Direct3D 11 compiled the program again at its first frame, and the page
+  // stood still some 8 s.)
+  if (uStage != 0.0 && dmapQ.y > 0.0) outClouds.yzw = uvec3(floatBitsToUint(max(sOne + sMany, 0.0)) | 0x80000000u, halfPair(vec2(sAmb, sLean)), halfPair(dmapQ));
 #endif
 }
 //[ middle clouds
@@ -9124,6 +9123,15 @@ void main() {
     Tc = texelFetch(uPassDepth, here, 0).r;
     tBar = uintBitsToFloat(cl.x);
     float sAmb = uintBitsToFloat(cl.z), sLean = uintBitsToFloat(cl.w);
+#ifdef DMAP
+    // (The probe ?dmap=1: sAmb and sLean as halves where the coarse levels light the point: see the low clouds' pass.)
+    if (cl.y >= 0x80000000u) {
+      vec2 al = unpackHalf2x16(cl.z);
+      sAmb = al.x;
+      sLean = al.y;
+      cl.y &= 0x7fffffffu;
+    }
+#endif
 //[ middle clouds
     cloudAmb = sAmb;
 //]
@@ -10562,9 +10570,10 @@ uniform float uLook;          // the power of its look
 uniform float uSaturation;    // its saturation
 #ifdef DMAP
 // The probe ?dmap=1 (#211): a second target, of the coarse levels' pattern q weighed by their share w of a point's
-// light (see DMAP_QDEPTH in fs), read from the low clouds' pass's second target at the same 4 x 4 points of each block:
-// the means of w q and of w, in 16 bits each (dmapQMean in the JS takes their sums' ratio).
-uniform sampler2D uDmapQ;
+// light (see DMAP_QDEPTH in fs), read from the low clouds' layer of the passes (their last half, where the sign of y
+// says so) at the same 4 x 4 points of each block: the means of w q and of w, in 16 bits each (dmapQMean in the JS
+// takes their sums' ratio).
+uniform highp usampler2DArray uDmapQ;
 uniform vec2 uDmapQSize;      // the part of it the last frame drew
 layout(location = 0) out vec4 outColor;
 layout(location = 1) out vec4 outQ;
@@ -10613,7 +10622,8 @@ void main() {
 #ifdef DMAP
   vec2 wq = vec2(0.0);
   for (int k = 0; k < 16; k++) {
-    vec2 qw = texelFetch(uDmapQ, ivec2((floor(gl_FragCoord.xy) + (vec2(k & 3, k >> 2) + 0.5) / 4.0) / uBlocks * uDmapQSize), 0).xy;
+    uvec4 cl = texelFetch(uDmapQ, ivec3((floor(gl_FragCoord.xy) + (vec2(k & 3, k >> 2) + 0.5) / 4.0) / uBlocks * uDmapQSize, 1), 0);
+    vec2 qw = cl.y >= 0x80000000u ? unpackHalf2x16(cl.w) : vec2(0.0);
     wq += vec2(qw.x * qw.y, qw.y);
   }
   vec2 cq = floor(clamp(wq / 16.0, 0.0, 1.0) * 65535.0 + 0.5), hq = floor(cq / 256.0);
@@ -15138,7 +15148,6 @@ const SkySound = (() => {
         old.targets.forEach(t => gl.deleteFramebuffer(t));
         gl.deleteTexture(old.bits);
         gl.deleteTexture(old.depth);
-        if (old.q) gl.deleteTexture(old.q);
       }
       const c = { w, h, targets: Array.from({ length: layers }, () => gl.createFramebuffer()), bits: gl.createTexture(), depth: gl.createTexture() };
       for (const [unit, texture, format] of [[16, c.bits, gl.RGBA32UI], [17, c.depth, gl.DEPTH_COMPONENT32F]]) {
@@ -15148,26 +15157,11 @@ const SkySound = (() => {
         gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
         gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
       }
-      // (The probe ?dmap=1: the low clouds' layer has a second target for the coarse levels' pattern and their share,
-      // which the meter reads, on unit 7 while it draws: see DMAP_QDEPTH in fs and dmapQMean.)
-      if (DMAP && gl.getExtension('EXT_color_buffer_float')) {
-        c.q = gl.createTexture();
-        gl.activeTexture(gl.TEXTURE7);
-        gl.bindTexture(gl.TEXTURE_2D, c.q);
-        gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RG16F, w, h);
-        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
-        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
-        gl.bindTexture(gl.TEXTURE_2D, null);
-      }
       gl.activeTexture(gl.TEXTURE0);
       c.targets.forEach((t, layer) => {
         gl.bindFramebuffer(gl.FRAMEBUFFER, t);
         gl.framebufferTextureLayer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, c.bits, 0, layer);
         gl.framebufferTextureLayer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, c.depth, 0, layer);
-        if (c.q && layer === 1) {
-          gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT1, gl.TEXTURE_2D, c.q, 0);
-          gl.drawBuffers([gl.COLOR_ATTACHMENT0, gl.COLOR_ATTACHMENT1]);
-        }
         complete('the passes before the scene (RGBA32UI and DEPTH_COMPONENT32F layers)');
       });
       return c;
@@ -15252,7 +15246,7 @@ const SkySound = (() => {
     const meterDrawn = ['uBalance', 'uLook', 'uSaturation'].map(name => gl.getUniformLocation(meter, name));
     const meterDrawnQ = DMAP ? gl.getUniformLocation(meter, 'uDmapQSize') : null;
     gl.useProgram(prog);
-    const blocks = { target: gl.createFramebuffer(), texture: gl.createTexture() };
+    const blocks = { target: gl.createFramebuffer(), texture: gl.createTexture(), meter: null };
     gl.activeTexture(gl.TEXTURE6);
     gl.bindTexture(gl.TEXTURE_2D, blocks.texture);
     gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA8, METER[0], METER[1]);
@@ -15268,6 +15262,11 @@ const SkySound = (() => {
       gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA8, METER[0], METER[1]);
       gl.bindTexture(gl.TEXTURE_2D, null);
       gl.activeTexture(gl.TEXTURE0);
+      // (In a framebuffer of the meter's own: the other programs drawn into the blocks, show and enlarge while the
+      // page starts, keep one target, as they have on the canvas; Direct3D 11 compiles a program again for another.)
+      blocks.meter = gl.createFramebuffer();
+      gl.bindFramebuffer(gl.FRAMEBUFFER, blocks.meter);
+      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, blocks.texture, 0);
       gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT1, gl.TEXTURE_2D, blocks.q, 0);
       gl.drawBuffers([gl.COLOR_ATTACHMENT0, gl.COLOR_ATTACHMENT1]);
       gl.useProgram(meter);
@@ -15302,7 +15301,7 @@ const SkySound = (() => {
     // The exposure the metered picture was drawn at (log2: see shownWith).
     let metered = 0;
     const readMeter = () => {
-      gl.bindFramebuffer(gl.FRAMEBUFFER, blocks.target);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, blocks.meter || blocks.target);
       gl.readPixels(0, 0, METER[0], METER[1], gl.RGBA, gl.UNSIGNED_BYTE, meterBytes);
       if (DMAP) {
         gl.readBuffer(gl.COLOR_ATTACHMENT1);
@@ -15427,7 +15426,7 @@ const SkySound = (() => {
       // (With ?land=1, weighed for the sky as last placed: for the sky of each frame in flight, weighed again at each
       // reading, some 4 ms.)
       placed(() => weigh(p));
-      gl.bindFramebuffer(gl.FRAMEBUFFER, blocks.target);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, blocks.meter || blocks.target);
       gl.viewport(0, 0, METER[0], METER[1]);
       gl.useProgram(meter);
       gl.uniform3fv(meterDrawn[0], shownWith.balance);
@@ -15436,13 +15435,15 @@ const SkySound = (() => {
       metered = shownWith.shown;
       if (DMAP) {
         gl.uniform2fv(meterDrawnQ, passes && passes.drawn ? passes.drawn : [1, 1]);
-        bind(7, passes && passes.q ? passes.q : null);
+        gl.activeTexture(gl.TEXTURE7);
+        gl.bindTexture(gl.TEXTURE_2D_ARRAY, passes ? passes.bits : null);
       }
       bind(6, p.colour);
       gl.activeTexture(gl.TEXTURE0);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
       if (DMAP) {
-        bind(7, null);
+        gl.activeTexture(gl.TEXTURE7);
+        gl.bindTexture(gl.TEXTURE_2D_ARRAY, null);
         gl.activeTexture(gl.TEXTURE0);
       }
       gl.useProgram(prog);
@@ -15494,7 +15495,7 @@ const SkySound = (() => {
         return;
       }
       if (waiting === null || ++waiting < METER_LAG) return;
-      gl.bindFramebuffer(gl.FRAMEBUFFER, blocks.target);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, blocks.meter || blocks.target);
       gl.bindBuffer(gl.PIXEL_PACK_BUFFER, pack.buffer);
       gl.readPixels(0, 0, METER[0], METER[1], gl.RGBA, gl.UNSIGNED_BYTE, 0);
       if (DMAP) {
