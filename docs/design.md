@@ -207,7 +207,11 @@ The JS then runs once, at load, and does little:
      and the air's
      table's program, which draws into several (`LUT_MRT`), is drawn once
      into a pixel of as many as soon as it is linked (`warm`), while the others still
-     compile. Once a
+     compile; so is the probe `?dmap=1`'s map, which draws levels 0 and 1
+     into two (the light and the relief), each of its samplers on a unit of
+     its own for that draw: as linked, all are on unit 0, samplers of two
+     types then share a unit, and WebGL refuses the draw (nothing was
+     compiled, and its first frame waited 5 s more). Once a
      fence says the GPU is done, that frame is metered, and once another
      says the meter is drawn, it is read: the read does not wait. (Metered
      right after its draws, the meter sometimes read the picture before it
@@ -2762,23 +2766,21 @@ each cloud, not on its surface; no normal of the field enters it.
   level, a line in the sine (`DMAP_GAIN`), fitted again when the map came
   to hold light (a fit of all the weights then matched the level as well
   but lost some of the pattern). Straight down from 11 km over main's
-  top, against the Monte Carlo, the pattern's correlation is 0.957, 0.959,
-  0.917 and 0.915 at suns of 10, 20, 45 and 78 degrees, the level 0.98,
-  0.96, 1.02 and 0.98, and the troughs over the crests (50 m) 0.355,
-  0.375, 0.723 and 0.833 against the Monte Carlo's 0.299, 0.364, 0.624
-  and 0.793: the relief finer than a texel of 62.5 m, which the point's
-  height gave near the eye, is lost (0.314, 0.334, 0.684 and 0.830
-  before).
-  Under a sun lower than 10
-  degrees that level grows by `1 + 5.5 x^2`, x = (sin 10 - m) / sin 10
-  (`DMAP_LOW`): the depths along the sun grow as 1 / m and the terms die,
-  and the sun's part had fallen to 0.72, 0.43, 0.22 and 0.17 of a Monte
-  Carlo's of the same deck (the page's sun and sky) at 8, 5, 3 and 1
-  degrees, its pattern held (correlation 0.88 to 0.93 down to 3 degrees;
-  0.45 to 0.78 at 1, where the sun gives 1 % of the deck's light). With
-  it the sun's share across the sun is 0.46, 0.33, 0.15 and 0.01 (the
-  Monte Carlo's 0.53, 0.35, 0.17, 0.01).
-  Seen aslant, the sharp term
+  top, against the Monte Carlo, the pattern's correlation is 0.960, 0.970,
+  0.931 and 0.915 at suns of 10, 20, 45 and 78 degrees, the level 1.02,
+  0.99, 1.03 and 1.00, and the troughs over the crests (50 m) 0.315,
+  0.332, 0.681 and 0.829 against the Monte Carlo's 0.299, 0.364, 0.624
+  and 0.793 (0.355, 0.375, 0.723 and 0.833 with the finest level's light
+  taken as it is: the relief finer than its texel of 62.5 m was lost).
+  Under a sun lower than 10 degrees every level's light grows by
+  `1 + 5.5 x^2`, x = (sin 10 - m) / sin 10 (`DMAP_LOW`): the depths along
+  the sun grow as 1 / m and the terms die, and the sun's part had fallen
+  to 0.72, 0.43, 0.22 and 0.17 of a Monte Carlo's of the same deck (the
+  page's sun and sky) at 8, 5, 3 and 1 degrees, its pattern held
+  (correlation 0.88 to 0.93 down to 3 degrees; 0.45 to 0.78 at 1, where
+  the sun gives 1 % of the deck's light). With it the sun's share across
+  the sun is 0.46, 0.33, 0.15 and 0.01 (the Monte Carlo's 0.53, 0.35,
+  0.17, 0.01). Seen aslant, the sharp term
   moves from that law towards a phase function (Henyey-Greenstein, g 0.97,
   at most 20 times) by 1.015 (1 - cv), cv the cosine of the view's angle
   from the zenith, and the rest is scaled by `(1 + (-0.083 + 0.835 (0.5 -
@@ -7150,7 +7152,7 @@ later if the page starts without cirrus: when cirrus is first shown):
 | `uCiMap` | 13 | 256^2 over 256 km, RGBA8, mipmapped, repeating | `ice` shader | The cirrus's map: how much for each deck, and of what kinds |
 | `uRolls` | 25 | the level's `rolls`: 1024^2 over 128 km (`low`, `mid` 512^2 over 64 km; 256^2 without a GPU), RG16F, mipmapped, repeating; one texel of RG8 where the GPU draws into no half floats | `rolls` shader, 483 draws in batches, only on a page with middle clouds (at start, or when they are first shown) | The middle clouds' rolls (see [Middle clouds](#middle-clouds)). R: the pattern, -1 in a trough to 1 on a crest; G: its envelope |
 | `uRowsMap` | 24 (but while the tops are drawn) | 2048^2 over 64 km (31 m texels), R16F, mipmapped (levels made in the script), repeating (11 MB) | JS, `rowsBake`, at start, only with `?rows=1` (some 2 s in node, in parts of 0.2 s at most, while the programs compile) | The probe of rows on a deck's top, km at `domed` 1, mean 0: rows from a phasor noise cut into lumps by a second one, billows, swaths and a swell (see the low clouds); the phase sums on 1024^2, refined by Catmull-Rom before the phase is taken, the slow fields on 256^2; clipped at 3.5 sd |
-| `uDmap` | 9 (a level's light first drawn into two textures of their own on unit 8, then kept beside the last one in a 2D array of 8 layers: 20 MB more) | 4 levels of 512^2 round the eye, texels of 62.5 m, 250 m, 1 km and 4 km (32 to 2048 km), 1 layer each, RGBA16F, clamped (8 MB) | `fs` (`DMAP_PASS`), only with `?dmap=1`, one level at a time (of those due, the one drawn longest ago), 16, 8, 4 and 4 rows a frame by level, then its blur 128 rows a frame, and the level shown goes over to it in 32 frames: when the clouds change, the eye has flown 8 of its texels or the light has turned 0.1 degree; none under the low clouds' base | Layer k: level k's light, as light: the column's deep term blurred over 150 m, its sharp term over the depth of view, nought, its deep term |
+| `uDmap` | 9 (a level's light first drawn into three textures of their own on unit 8, then kept beside the last one in a 2D array of 12 layers: 32 MB more) | 4 levels of 512^2 round the eye, texels of 62.5 m, 250 m, 1 km and 4 km (32 to 2048 km), 1 layer each, and a layer of relief for each of the two finest, RGBA16F, clamped (12 MB) | `fs` (`DMAP_PASS`), only with `?dmap=1`, one level at a time (of those due, the one drawn longest ago), 16, 8, 4 and 4 rows a frame by level, then its blur 128 rows a frame, and the level shown goes over to it in 32 frames: when the clouds change, the eye has flown 8 of its texels or the light has turned 0.1 degree; none under the low clouds' base | Layer k: level k's light, as light: the column's deep term blurred over 150 m, its sharp term over the depth of view, the share of its places that have a top, its deep term; layers 4 and 5: the relief of levels 0 and 1, the top, the depth along the light there and its run with the depth |
 | `uLand` | 31 | 1112 x 1112 x 40, SRGB8_ALPHA8, mipmapped, trilinear and anisotropic where available, clamped (264 MB with its mipmaps) | JS, from the tiles (`land/`, and the data site for level 2) after the first picture, a tile at a time, only with `?land=1` | The ground's colour and the share of land, three levels of tiles (see [Land](#land-a-probe)) |
 
 Made with the clouds' amount (at the first frame, and again when `cloud`

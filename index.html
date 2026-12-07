@@ -14423,9 +14423,31 @@ const SkySound = (() => {
     // programs, 2026-11-30; see docs/development.md). (The ice program, which took 4.5 to 8 s, draws into one
     // target a draw.) Drawn into a pixel of as many targets (n) as soon as it
     // is done, it is compiled again while the scene's program still
-    // compiles, instead of after it.
-    const warm = (p, n) => {
-      const frame = gl.createFramebuffer(), pixels = [];
+    // compiles, instead of after it. (own: each of its samplers on a unit of its own that holds nothing, and back on
+    // unit 0, as linked, after: with samplers of two types on one unit, as a program is linked, the draw is refused
+    // and nothing is compiled. The probe ?dmap=1's map took 5.4 s more before the first picture so (#211, step 27).)
+    const warm = (p, n, own = false) => {
+      const pixels = [], samplers = [];
+      if (own) {
+        const samplerTypes = [gl.SAMPLER_2D, gl.SAMPLER_3D, gl.SAMPLER_CUBE, gl.SAMPLER_2D_SHADOW, gl.SAMPLER_2D_ARRAY,
+          gl.SAMPLER_2D_ARRAY_SHADOW, gl.SAMPLER_CUBE_SHADOW, gl.INT_SAMPLER_2D, gl.INT_SAMPLER_3D, gl.INT_SAMPLER_CUBE,
+          gl.INT_SAMPLER_2D_ARRAY, gl.UNSIGNED_INT_SAMPLER_2D, gl.UNSIGNED_INT_SAMPLER_3D, gl.UNSIGNED_INT_SAMPLER_CUBE,
+          gl.UNSIGNED_INT_SAMPLER_2D_ARRAY];
+        const unit = gl.getParameter(gl.ACTIVE_TEXTURE), free = [];
+        for (let u = gl.getParameter(gl.MAX_COMBINED_TEXTURE_IMAGE_UNITS) - 1; u >= 0; u--) {
+          gl.activeTexture(gl.TEXTURE0 + u);
+          if ([gl.TEXTURE_BINDING_2D, gl.TEXTURE_BINDING_2D_ARRAY, gl.TEXTURE_BINDING_3D, gl.TEXTURE_BINDING_CUBE_MAP].every(b => !gl.getParameter(b))) free.push(u);
+        }
+        gl.activeTexture(unit);
+        for (let i = 0; i < gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS); i++) {
+          const u = gl.getActiveUniform(p, i);
+          if (samplerTypes.includes(u.type)) samplers.push([gl.getUniformLocation(p, u.name), u.size]);
+        }
+        if (samplers.reduce((a, [, size]) => a + size, 0) > free.length) return;
+        gl.useProgram(p);
+        for (const [at, size] of samplers) gl.uniform1iv(at, free.splice(0, size));
+      }
+      const frame = gl.createFramebuffer();
       gl.bindFramebuffer(gl.FRAMEBUFFER, frame);
       for (let i = 0; i < n; i++) {
         pixels.push(gl.createTexture());
@@ -14438,6 +14460,7 @@ const SkySound = (() => {
       gl.viewport(0, 0, 1, 1);
       gl.useProgram(p);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
+      for (const [at, size] of samplers) gl.uniform1iv(at, new Int32Array(size));
       gl.useProgram(null);
       gl.bindFramebuffer(gl.FRAMEBUFFER, null);
       gl.deleteFramebuffer(frame);
@@ -14455,6 +14478,8 @@ const SkySound = (() => {
         if (!gl.getProgramParameter(p, parallel.COMPLETION_STATUS_KHR)) return true;
         mark(`program ${names.get(p)} compiled`);
         if (p === airProg && gl.getProgramParameter(p, gl.LINK_STATUS)) warm(p, LUT_MRT);
+        // (The probe ?dmap=1's map draws levels 0 and 1 into two targets, the light and the relief: see dmap.)
+        if (p === dmapProg && gl.getProgramParameter(p, gl.LINK_STATUS)) warm(p, 2, true);
         return false;
       });
       done(0.3 + 0.3 * (1 - left.length / programs.length));
