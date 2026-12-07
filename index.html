@@ -7525,17 +7525,20 @@ void highCloud(vec3 o, vec3 d, float tmax, out float Th, out float tHigh, out fl
     float cv = abs(dot(d, up));
     // The footprint on the deck: a pixel, drawn out along the ray's way over
     // the map; and aslant, the way through the deck blurs the ice along it:
-    // the ray crosses the height over which this ice is spread (ciSpread,
-    // its full width at half the peak) over that much of the map. Never
-    // under CI_MINF. (At 0.08 of the whole crossing, half a head's spread,
-    // a small dense form some 10 km off and 9 degrees up was a flat sheet
-    // seen edge on: a lens a few pixels high, its whole column on it, with
-    // an outline as hard as the pixel; by the sun, two white flecks,
-    // issue #234.)
+    // the ray crosses the deck over that much of the map. Never under
+    // CI_MINF. A form's ice spans more height than the march's spread
+    // (fall streaks hang over km), and a ray that grazes a form narrower
+    // than its crossing leaves it through its side: over the whole
+    // crossing, such a form has the depth of that share of it. (Over the
+    // height of the ice's spread alone, ciSpread's full width at half the
+    // peak, a tail some 8 to 30 km off and 3 to 10 degrees up from 11 km
+    // was a flat sheet seen edge on: an opaque white plate with pointed
+    // ends, issue #234. At 0.08 of the crossing, before, a small dense form
+    // by the sun was two white flecks a few pixels high.)
     vec2 dh = d.xz - up.xz * dot(d, up);
     float lh = length(dh);
     vec2 dn = lh > 1e-6 ? dh / lh : vec2(1.0, 0.0);
-    vec2 f1 = dn * max(pix * t / max(cv, 1e-3) + 2.35 * ciSpread(k, ag) * (s1 - s0) * lh / th, CI_MINF);
+    vec2 f1 = dn * max(pix * t / max(cv, 1e-3) + (s1 - s0) * lh, CI_MINF);
     vec2 f2 = vec2(-dn.y, dn.x) * max(pix * t, CI_MINF);
     mat2 Jp;
     vec2 tcp = ciPlace(p.xz + uDrift, k, Jp);
