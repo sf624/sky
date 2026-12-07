@@ -6201,6 +6201,23 @@ At the end of `main`:
    those of `main`.
 7. Rounding at random to the storage steps (next section).
 
+A probe, `?greys=1` (`GREYS_ON`, `WEAK_LOOK` in `fs`; issue #226): steps 3
+and 5 act by the pixel's own colourfulness, its spread in log after step 3
+(the length of its log-RGB less their mean). The saturation goes from none
+to all as that spread goes from 0.3 to 0.8 (`WEAK_CHROMA`); the per-channel
+power too for blue and grey hues, and from 0.1 to 0.4 for warm ones (by the
+share of the spread along red over blue); where it is not per channel it
+is taken on the luminance. A low deck under a low sun is weak in linear
+light (red over blue 1.36 on its crests and 0.67 in its troughs after the
+saturation, with the light of PR #219): the camera made it cream and blue
+(1.26 and 0.62 as shown), where photographs show grey-white with grey
+shade (1.09 to 1.18 and 0.76 to 0.79); with the probe, 1.19 and 0.74. The
+sky and the sea, strong colours, do not move. The lit cloud of a sunset is
+as weak (no saturation is left there; its colour is the power's), hence
+the lower range for warm hues: it keeps most of it (1.73 to 1.66). The
+meter's undoing (see above) follows the probe as far as the weights can
+be told from the picture.
+
 ## The hero's mean over frames
 
 One frame of the hero is noisy: each frame shifts the rays within the
