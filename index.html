@@ -7162,9 +7162,12 @@ float ciDensityAll(vec2 x, int k, vec2 f1, vec2 f2, bool fibres, bool lite, vec4
   vec2 tc = ciPlace(x, k, J), g1 = J * f1, g2 = J * f2;
   vec4 si = textureGrad(uIce, tc, g1, g2);
   // A tuft of a flock is crisp: its thin edge is cut off and its core
-  // made denser, so that it stands as a small, bright, ragged cell.
+  // made denser, so that it stands as a small, bright, ragged cell. Only
+  // where the footprint is finer than the tufts (some 0.1 km): over a wider
+  // one the cut fell on their mean, which it either erased or cut into a
+  // hard-edged lump, issue #234.
   vec4 q = si * si;
-  q.b *= 2.0 * smoothstep(0.01, 0.08, q.b);
+  q.b *= mix(2.0 * smoothstep(0.01, 0.08, q.b), 1.0, smoothstep(0.05, 0.3, max(length(f1), length(f2))));
   // The faint trace under the sheets (a streaky veil) shows only near the
   // top of the slider.
   q.g = max(q.g - 0.035 * (1.0 - smoothstep(0.6, 0.95, uCirrus)), 0.0);
@@ -7488,18 +7491,29 @@ void highCloud(vec3 o, vec3 d, float tmax, out float Th, out float tHigh, out fl
     vec2 em = eyeSphere(o, d, hm);
     float tm = uAlt < hm ? em.y : em.x;
     if (tm < s0 || tm > s1) tm = 0.5 * (s0 + s1);
-    float hc = ciHeight(k, ciAge((o + d * tm).xz + uDrift, k, max(pix * tm, CI_AGEF)));
+    // (The age, and so the height read, over the way the ray crosses a
+    // head's spread at least (below): read finer, the place read jumped at
+    // the edge of a small dense form, a few km along a grazing ray, and cut
+    // it into hard pieces, issue #234.)
+    float ag = ciAge((o + d * tm).xz + uDrift, k, max(max(pix * tm, CI_AGEF), 2.35 * ciSpread(k, 0.0) * (s1 - s0) * length(d.xz) / th));
+    float hc = ciHeight(k, ag);
     vec2 ec = eyeSphere(o, d, hc);
     float t = ec.x > 1e8 ? tm : clamp(uAlt < hc ? ec.y : ec.x, s0, s1);
     vec3 p = o + d * t, up = normalize(p);
     float cv = abs(dot(d, up));
     // The footprint on the deck: a pixel, drawn out along the ray's way over
-    // the map; and aslant, the way through the deck blurs the ice along it.
-    // Never under CI_MINF.
+    // the map; and aslant, the way through the deck blurs the ice along it:
+    // the ray crosses the height over which this ice is spread (ciSpread,
+    // its full width at half the peak) over that much of the map. Never
+    // under CI_MINF. (At 0.08 of the whole crossing, half a head's spread,
+    // a small dense form some 10 km off and 9 degrees up was a flat sheet
+    // seen edge on: a lens a few pixels high, its whole column on it, with
+    // an outline as hard as the pixel; by the sun, two white flecks,
+    // issue #234.)
     vec2 dh = d.xz - up.xz * dot(d, up);
     float lh = length(dh);
     vec2 dn = lh > 1e-6 ? dh / lh : vec2(1.0, 0.0);
-    vec2 f1 = dn * max(pix * t / max(cv, 1e-3) + 0.08 * (s1 - s0) * lh, CI_MINF);
+    vec2 f1 = dn * max(pix * t / max(cv, 1e-3) + 2.35 * ciSpread(k, ag) * (s1 - s0) * lh / th, CI_MINF);
     vec2 f2 = vec2(-dn.y, dn.x) * max(pix * t, CI_MINF);
     mat2 Jp;
     vec2 tcp = ciPlace(p.xz + uDrift, k, Jp);
@@ -7527,6 +7541,9 @@ void highCloud(vec3 o, vec3 d, float tmax, out float Th, out float tHigh, out fl
     // the part left up to wn = 0, the second read jumped to the whole deck
     // there: a line across the sky where the march ends, some 20 degrees up
     // from 11 km, through the sun of a November afternoon, issue #54.)
+    // It is read over the stretch from the first read on, at least: it
+    // stands for that stretch, and read over a pixel alone, it was a second
+    // copy of a small form under the first, issue #234.
     float ra = s0 + wn * max(tE - s0, 0.0), many = smoothstep(2.0, 4.0, way) * smoothstep(0.01, 0.3, s1 - ra);
 #ifdef Q_BENCH_CI_ONCE
     many = 0.0;                                      // (?stats=bench3: one read of each deck)
@@ -7534,7 +7551,7 @@ void highCloud(vec3 o, vec3 d, float tmax, out float Th, out float tHigh, out fl
     if (many > 0.0) {
       float tj = clamp(t + 0.25 * (s1 - s0), ra, s1);
       tj = tj - t < 0.1 * (s1 - s0) ? mix(ra, s1, 0.25) : tj;
-      rho = mix(rho, 0.5 * (rho + ciDensity((o + d * tj).xz + uDrift, k, f1 * (tj / t), f2 * (tj / t), true, true, ciFieldsOut, vec2(0.0))), many);
+      rho = mix(rho, 0.5 * (rho + ciDensity((o + d * tj).xz + uDrift, k, dn * max(length(f1) * (tj / t), abs(tj - t) * lh), f2 * (tj / t), true, true, ciFieldsOut, vec2(0.0))), many);
     }
     tau += rho * way;
     tauV += rho;
