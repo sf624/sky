@@ -207,11 +207,9 @@ The JS then runs once, at load, and does little:
      and the air's
      table's program, which draws into several (`LUT_MRT`), is drawn once
      into a pixel of as many as soon as it is linked (`warm`), while the others still
-     compile; so is the probe `?dmap=1`'s map, which draws levels 0 and 1
-     into two (the light and the relief), each of its samplers on a unit of
-     its own for that draw: as linked, all are on unit 0, samplers of two
-     types then share a unit, and WebGL refuses the draw (nothing was
-     compiled, and its first frame waited 5 s more). Once a
+     compile. (The probe `?dmap=1`'s map draws into one target at every
+     level: drawn into two, the light and the relief, it was compiled again
+     too, and the browser stood still for 5 to 6.5 s during the load.) Once a
      fence says the GPU is done, that frame is metered, and once another
      says the meter is drawn, it is read: the read does not wait. (Metered
      right after its draws, the meter sometimes read the picture before it
@@ -2656,24 +2654,45 @@ each cloud, not on its surface; no normal of the field enters it.
 - *The probe `?dmap=1`* (#211; `DMAP` in `fs`) gives a sheet seen from
   above the sun's light of a Monte Carlo of the page's own deck (suns 10,
   20, 45 and 78 degrees up, main's top and `?rows=1`'s), from maps round
-  the eye (`uDmap`, unit 9): four levels of 512 by 512 texels, of 62.5 m,
-  250 m, 1 km and 4 km (32 to 2048 km across), each fixed to the world
-  (its corner a whole number of its texels of the way flown) and drawn by
-  `fs` itself (`DMAP_PASS`) when the clouds change, the eye has flown 8 of
-  its texels or the light has turned by 0.1 degree: one level at a time
-  (of those due, the one drawn longest ago, so that in a time-lapse each
-  comes in turn), 16, 8, 4 and 4 rows a frame by level and then the blur
-  128 rows a frame, for the clouds, place and light of its first frame;
-  none while the eye is under the low clouds' base. (On Direct3D 11, an
-  RTX 3090, 32 rows took 1.5, 3.5, 5.0 and 5.3 ms at the median and up to
-  2.8, 5.0, 8.3 and 9.4 ms: in the coarser levels the places lie far
-  apart in the noise. So no frame pays more than some 1.4 ms, and the
-  four levels take some 370 frames.) The level shown then goes over to
+  the eye (`uDmap`, unit 9): four levels, of 512 by 512 texels of 62.5 m,
+  1024 by 1024 of 125 m, and 512 by 512 of 1 km and of 4 km (32, 128, 512
+  and 2048 km across), each fixed to the world (its corner a whole number
+  of its texels of the way flown; at levels 2 and 3 of four texels, the
+  blur's lattice) and drawn by `fs` itself (`DMAP_PASS`) when the clouds
+  change, the eye has flown 8 of its texels or the light has turned by
+  0.1 degree: one level at a time (of those due, the one drawn longest
+  ago, so that in a time-lapse each comes in turn), 16, 8, 4 and 4 rows
+  of its width a frame by level and then the blur 128 rows a frame, for
+  the clouds, place and light of its first frame; none while the eye is
+  under the low clouds' base. (With 512 texels of 250 m at level 1, two
+  to a row of `?rows=1`'s rows 0.5 km apart, the rows seen from 11 km went
+  to grain from 17 km, where photographs from aircraft keep them to 38 km;
+  with 125 m, the band-passed contrast at 16, 20, 26, 33 and 42 km is
+  0.26, 0.23, 0.20, 0.17 and 0.13, against 0.20, 0.18, 0.16, 0.14 and
+  0.11.) The level shown then goes over to
   the new map in 32 frames, each texel a mix of the old map's at the same
   place (the grids are fixed to the world: whole texels apart) and the
   new one's, so that nothing pops (a level shown for the first time
   starts the picture's mean again, and the frames go on: when the last
-  level came so, the picture stopped without it). Each texel is the mean of 2 by 2 places in it
+  level came so, the picture stopped without it). Drawn again for the
+  way flown only (the same clouds and light), a level keeps its places'
+  light (full floats, a texture per level) and takes it moved by whole
+  texels; only the texels it had not are drawn, and those within the
+  blur's reach of them (7 texels, 28 at levels 2 and 3) blurred again,
+  over the last map moved; and the map shown is the new one at once: the
+  two differ only at the border, where the level is not drawn. (Drawn
+  whole every 1 km flown, level 1 took half the frames in flight at 900
+  km/h, 339 ms of Direct3D's GPU time each time, and the finest level
+  waited behind it. Now, measured in flight from 11 km on Direct3D 12
+  under WSL, the maps take 0.06 ms of a frame on average at 900 km/h,
+  against 1.2 ms with level 1 of 250 m drawn whole, and 1.5 ms at 20 000
+  km/h, against 3.8 ms, where the finest level was drawn again 3 times in
+  21 s and is now drawn 92 times, as often as it is due. The copies are
+  draws: copied by `blitFramebuffer`, frames took up to 160 ms there.) (On Direct3D 11, an
+  RTX 3090, 32 rows took 1.5, 3.5, 5.0 and 5.3 ms at the median and up to
+  2.8, 5.0, 8.3 and 9.4 ms with levels of 512: in the coarser levels the
+  places lie far apart in the noise. So no frame pays more than some 1.4
+  ms.) Each texel is the mean of 2 by 2 places in it
   (those that have a deck top), each somewhere in its quarter of the
   texel, drawn by a hash of the texel's place in the world (at fixed
   offsets, a level's places all fell on a few points of the noise's tile,
@@ -2730,10 +2749,13 @@ each cloud, not on its surface; no normal of the field enters it.
   noughts such texels came out from 100 and 200 km as pale rings and
   blobs in the shape of holes on the smooth deck. (The places' pass
   writes full floats, with the count of the places that have a top, for
-  the blur's weights; the blur pass writes the map in half floats.)
+  the blur's weights, into one target: at levels 0 and 1 the relief goes
+  with them, as pairs of half floats in two of the four (`dmapPack`), and
+  a draw of its own takes it out into its layer; the blur pass writes the
+  map in half floats.)
   Levels 2 and 3 take, over the next finer level's ground (where it is
-  drawn for these clouds and this light), the mean of its 4 by 4 texels
-  there, each weighed by its share of places with a top, in place of
+  drawn for these clouds and this light), the mean of its texels there
+  (8 by 8 of level 1 under level 2, 4 by 4 of level 2 under level 3), each weighed by its share of places with a top, in place of
   their own places, and blur that as they blur their own texels: so the
   levels agree there by construction (drawn from their own places, level
   3 came out 5 to 8 % over level 2 at a sun of 10 degrees), and the
@@ -2803,7 +2825,9 @@ each cloud, not on its surface; no normal of the field enters it.
   picture size. Towards its map's border a level goes over into the next
   by the distance from the map's middle, round, from 0.7 to 1.0 of the
   half-width (`DMAP_RIM`), and as the pixel there grows from 0.4 to 0.6
-  of its texel (`DMAP_FOOT`). (Drawn wherever its map reached, cut in a
+  of its texel (`DMAP_FOOT`; for level 1, of 250 m, twice its own: against
+  its own 125 m it handed over at half the distance, and from 11 km on a
+  picture of 720 rows the deck went smooth from 35 km). (Drawn wherever its map reached, cut in a
   band of 32 texels at its square, as long as the pixel was small against
   its texel, a finer level came out from 100 and 200 km on large pictures
   as a square of another texture inside the frame.) Nothing is fitted per
@@ -7152,7 +7176,7 @@ later if the page starts without cirrus: when cirrus is first shown):
 | `uCiMap` | 13 | 256^2 over 256 km, RGBA8, mipmapped, repeating | `ice` shader | The cirrus's map: how much for each deck, and of what kinds |
 | `uRolls` | 25 | the level's `rolls`: 1024^2 over 128 km (`low`, `mid` 512^2 over 64 km; 256^2 without a GPU), RG16F, mipmapped, repeating; one texel of RG8 where the GPU draws into no half floats | `rolls` shader, 483 draws in batches, only on a page with middle clouds (at start, or when they are first shown) | The middle clouds' rolls (see [Middle clouds](#middle-clouds)). R: the pattern, -1 in a trough to 1 on a crest; G: its envelope |
 | `uRowsMap` | 24 (but while the tops are drawn) | 2048^2 over 64 km (31 m texels), R16F, mipmapped (levels made in the script), repeating (11 MB) | JS, `rowsBake`, at start, only with `?rows=1` (some 2 s in node, in parts of 0.2 s at most, while the programs compile) | The probe of rows on a deck's top, km at `domed` 1, mean 0: rows from a phasor noise cut into lumps by a second one, billows, swaths and a swell (see the low clouds); the phase sums on 1024^2, refined by Catmull-Rom before the phase is taken, the slow fields on 256^2; clipped at 3.5 sd |
-| `uDmap` | 9 (a level's light first drawn into three textures of their own on unit 8, then kept beside the last one in a 2D array of 12 layers: 32 MB more) | 4 levels of 512^2 round the eye, texels of 62.5 m, 250 m, 1 km and 4 km (32 to 2048 km), 1 layer each, and a layer of relief for each of the two finest, RGBA16F, clamped (12 MB) | `fs` (`DMAP_PASS`), only with `?dmap=1`, one level at a time (of those due, the one drawn longest ago), 16, 8, 4 and 4 rows a frame by level, then its blur 128 rows a frame, and the level shown goes over to it in 32 frames: when the clouds change, the eye has flown 8 of its texels or the light has turned 0.1 degree; none under the low clouds' base | Layer k: level k's light, as light: the column's deep term blurred over 150 m, its sharp term over the depth of view, the share of its places that have a top, its deep term; layers 4 and 5: the relief of levels 0 and 1, the top, the depth along the light there and its run with the depth |
+| `uDmap` | 9 (a level's places' light first drawn into a texture of its own on unit 8 (RGBA32F, 1024^2) and blurred into another, then kept beside the last one in a 2D array of 12 layers; the places' light kept, a texture per level, RGBA32F at its size: 148 MB more) | 4 levels round the eye in a 2D array of 1024^2: 512^2 of 62.5 m, 1024^2 of 125 m, 512^2 of 1 km and of 4 km (32, 128, 512 and 2048 km; a level of 512 in its corner), 1 layer each, and a layer of relief for each of the two finest, RGBA16F, clamped (48 MB; 196 MB in all, against 44 MB with 512^2 of 250 m at level 1) | `fs` (`DMAP_PASS`), only with `?dmap=1`, one level at a time (of those due, the one drawn longest ago), 16, 8, 4 and 4 rows of its width a frame by level, then its blur 128 rows a frame, and the level shown goes over to it in 32 frames: when the clouds change, or the light has turned 0.1 degree; when the eye has flown 8 of its texels, only the texels it had not, and the new map shown at once; none under the low clouds' base | Layer k: level k's light, as light: the column's deep term blurred over 150 m, its sharp term over the depth of view, the share of its places that have a top, its deep term; layers 4 and 5: the relief of levels 0 and 1, the top, the depth along the light there and its run with the depth |
 | `uLand` | 31 | 1112 x 1112 x 40, SRGB8_ALPHA8, mipmapped, trilinear and anisotropic where available, clamped (264 MB with its mipmaps) | JS, from the tiles (`land/`, and the data site for level 2) after the first picture, a tile at a time, only with `?land=1` | The ground's colour and the share of land, three levels of tiles (see [Land](#land-a-probe)) |
 
 Made with the clouds' amount (at the first frame, and again when `cloud`
