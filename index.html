@@ -9412,7 +9412,7 @@ void main() {
   // sky away from the moon, where the gentler curve left a grey veil.
   vec3 looked = pow(col, vec3(uLook));
 #ifdef WEAK_LOOK
-  // A probe (?greys=1): by day the camera's push of colour (the saturation
+  // The weak-colour law (on by default; ?greys=0 turns it off): by day the camera's push of colour (the saturation
   // and the per-channel power) deepens strong colours only. A colour near
   // grey (a low deck under a low sun, cream in the sun and blue in its
   // shade by a few per cent) keeps the light's own colour; between, by
@@ -10030,7 +10030,7 @@ vec3 sensed(vec3 shown) {
   vec3 c = pow(x, vec3(1.0 / uLook));
   float y = dot(c, vec3(0.2126, 0.7152, 0.0722));
 #ifdef WEAK_LOOK
-  // The probe's camera (?greys=1, see fs): the power on the luminance and
+  // The camera's weak-colour law (see fs): the power on the luminance and
   // the per-channel power undone, mixed, and the saturation undone, by the
   // weight fs gave as far as it can be told from the looked value (its
   // spread in log is the power's times the saturated colour's where the
@@ -12934,7 +12934,7 @@ const SkySound = (() => {
   // after the first picture. Without it the page
   // compiles, draws and loads what it did before.
   const LAND_ON = new URLSearchParams(location.search).get('land') === '1';
-  // ?greys=1: a probe of the camera (see WEAK_LOOK in fs): by day the
+  // The camera's weak-colour law, on by default (?greys=0 gives the page as it was; see WEAK_LOOK in fs): by day the
   // saturation and the look's per-channel power act by the pixel's own
   // colourfulness, none for colours near grey, in full for strong ones, by
   // degrees between: a low deck under a low sun stays grey-white, as in
@@ -12942,8 +12942,8 @@ const SkySound = (() => {
   // Twilight and night, with no saturation, are left as they were.
   // WEAK_CHROMA: the colour's spread in log (the length of its log-RGB less
   // their mean, after the saturation) over which the weight goes from 0 to
-  // 1. Without it the page compiles and draws what it did before.
-  const GREYS_ON = new URLSearchParams(location.search).get('greys') === '1';
+  // 1. With ?greys=0 the page compiles and draws what it did before.
+  const GREYS_ON = new URLSearchParams(location.search).get('greys') !== '0';
   const WEAK_CHROMA = [0.3, 0.8];
   // Three smooth reflectance spectra (blue, green and red bands that sum to
   // 1), mixed so that each, in the sun, has the linear sRGB of one channel

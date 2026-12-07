@@ -6201,7 +6201,7 @@ At the end of `main`:
    those of `main`.
 7. Rounding at random to the storage steps (next section).
 
-A probe, `?greys=1` (`GREYS_ON`, `WEAK_LOOK` in `fs`; issue #226): by
+The weak-colour law, on by default (`?greys=0` turns it off; `GREYS_ON`, `WEAK_LOOK` in `fs`; issue #226): by
 day, steps 3 and 5 act by the pixel's own colourfulness, its spread in log
 after step 3 (the length of its log-RGB less their mean). One weight goes
 from 0 to 1 as that spread goes from 0.3 to 0.8 (`WEAK_CHROMA`). The
@@ -6214,11 +6214,11 @@ with it, against photographs. A low deck under a low sun is weak in linear
 light (red over blue 1.27 on its crests and 0.73 in its troughs after the
 balance, with the light of PR #219): the camera made it cream and blue
 (1.26 and 0.62 as shown), where photographs show grey-white with grey
-shade (1.09 to 1.18 and 0.76 to 0.79); with the probe, about 1.14 and 0.74.
+shade (1.09 to 1.18 and 0.76 to 0.79); with the law, about 1.14 and 0.74.
 The sky and the sea from high up, strong colours, do not move. The lit
 cloud of a sunset keeps its colour: the saturation is gone by then, and
-with it the probe's effect. The meter's undoing (see above) follows the
-probe as far as the weight can be told from the picture.
+with it the law's effect. The meter's undoing (see above) follows the
+law as far as the weight can be told from the picture.
 
 ## The hero's mean over frames
 
