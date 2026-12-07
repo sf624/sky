@@ -2706,14 +2706,13 @@ each cloud, not on its surface; no normal of the field enters it.
   that reads the field is called at one place, in loops the compiler
   cannot unroll: with the 16 calls of the places written out, Microsoft's
   compiler took 60 s for it, 3 s so, and the page's first picture came
-  72 s after the navigation instead of 18; before each read the three
-  globals that `cloudShape` leaves as they were (`sheetF`, `swirl`,
-  `knob`) are set as at the start, `DMAP_CLEAN`, so that a read depends
-  on its place alone: left as they were, a read over the heaps' highest
-  reach took `sheetF` from the read before and found cloud there, the
-  top's search stopped too high and the depths along the light from it
-  were nought: flat white patches 30 to 90 km off, white blobs from 400
-  km, and a map that changed with the order of the reads). At each place:
+  72 s after the navigation instead of 18; a read depends on its place
+  alone, since `cloudShape` sets `sheetF`, `swirl` and `knob` at its
+  start: before it did, a read over the heaps' highest reach took
+  `sheetF` from the read before and found cloud there, the top's search
+  stopped too high and the depths along the light from it were nought:
+  flat white patches 30 to 90 km off, white blobs from 400 km, and a map
+  that changed with the order of the reads). At each place:
   the deck's top (where the depth from above reaches 1, marched down in
   steps of 12.5 m from the map of the tops), the optical depth along the
   light from it and from 100 m under it (steps of 50 m, each place a

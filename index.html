@@ -4728,12 +4728,6 @@ uniform float uDmapT;
 // dmapTexel's relief).
 const vec2 DMAP_ONE = vec2(0.6, 0.26);
 const float DMAP_LOD = -2.32, DMAP_DZ = 0.0125, DMAP_DS = 0.05, DMAP_DZD = 0.025, DMAP_BLUR = 0.15, DMAP_MEAN = 2.5;
-// Before each read of the field: the globals that cloudShape does not set at every call (sheetF, swirl, knob; see
-// there) set as at the program's start, so that a read depends on its place alone, not on the read before it. Left
-// as they were, a read over the heaps' highest reach (cloudShape's early return) took sheetF from the read before:
-// a path along the light out of a heap's top went on through cloud of the density last met, up to the layer's top,
-// and the depths along the light at heaps and towers went with the order of the reads (up to 4 times as deep).
-#define DMAP_CLEAN sheetF = -9.0; swirl = vec3(0.0); knob = 0.5
 // A place x km from the eye along x and z, h km high, as the march's places are (p less eye(); see heightAt).
 vec3 dmapPlace(vec2 x, float h) {
   float r2 = dot(x, x), r = RG + h;
@@ -4749,7 +4743,6 @@ float dmapTop(vec2 x) {
   float h = dmapTops(x, 0), tau = 0.0;
   for (int i = 0; i < LONG_N(400); i++) {
     if (h < CB) break;
-    DMAP_CLEAN;
     float s = cloudDensity(dmapPlace(x, h - 0.5 * DMAP_DZ), DMAP_LOD, true) * DMAP_DZ;
     if (tau + s >= 1.0) return h - DMAP_DZ * (1.0 - tau) / s;
     tau += s;
@@ -4765,7 +4758,6 @@ float dmapSun(vec2 x, float h, float off, float end) {
   for (int i = 0; i < LONG_N(300); i++) {
     vec3 q = p + uDmapSun * ((float(i) + off) * DMAP_DS);
     if (heightAt(q) > end || tau > 40.0) break;
-    DMAP_CLEAN;
     tau += cloudDensity(q, DMAP_LOD, true) * DMAP_DS;
   }
   return tau;
@@ -4779,7 +4771,6 @@ vec2 dmapDeep(vec2 x, float start, float top, float t0, float g, float off) {
   for (int i = 0; i < LONG_N(300); i++) {
     float h = start - (float(i) + off) * DMAP_DZD;
     if (h < CB) break;
-    DMAP_CLEAN;
     float s = cloudDensity(dmapPlace(x, h), DMAP_LOD, true) * DMAP_DZD, tS = max(t0 + g * (top - h), 0.0);
     sum += DMAP_DEEPK * s * exp(-DMAP_DEEPK * (tauV + 0.5 * s + tS));
     float w = max(exp(-tauV) - max(exp(-tauV - s), exp(-LIGHT_TAU)), 0.0);
@@ -4804,7 +4795,8 @@ vec2 dmapAt(vec2 x, int k) {
 vec4 dmapTexel(vec2 x, out vec4 relief) {
   // (The means over the places that have a top: a hole among them would lower the top, and the light of the deck
   // round it, seen at its own top, would be lit as if above the deck: at texels of 250 m and more, bright patches.)
-  // (Every place is read, also those without a top. The order of the reads no longer matters: see DMAP_CLEAN.)
+  // (Every place is read, also those without a top. The order of the reads does not matter: cloudShape sets the
+  // globals it may leave unset (sheetF, swirl, knob) at its start.)
   float h[4], c[4];
   float n = 0.0, top = 0.0, e = 0.0, e0 = 0.0, e1 = 0.0, deep = 0.0, t[8];
   for (int k = 0; k < LONG_N(4); k++) {
