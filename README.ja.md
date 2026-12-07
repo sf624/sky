@@ -14,6 +14,8 @@ English: [README.md](README.md)
 <a href="https://sf624.github.io/sky/?date=319&time=10&alt=1.9&cloud=0.7&pitch=-3&at=150,90"><img src="docs/images/cloud-tops.jpg" width="49%" alt="高度 1900 m。すぐ下の雲の頂"></a>
 <a href="https://sf624.github.io/sky/?date=319&time=13&yaw=17&pitch=-25&cloud=0.25"><img src="docs/images/sea.jpg" width="49%" alt="太陽の方の海。波のきらめきと雲の影"></a>
 <a href="https://sf624.github.io/sky/?date=200&time=22&moon=10&yaw=34&pitch=10&cloud=0.3&cirrus=0"><img src="docs/images/night.jpg" width="49%" alt="夜。月と星、月明かりの海"></a>
+<a href="https://sf624.github.io/sky/?date=172&lat=35&time=19.5&yaw=121&pitch=-3"><img src="docs/images/twilight.jpg" width="49%" alt="薄明。日没後の光と、まだ日の当たる薄雲"></a>
+<a href="https://sf624.github.io/sky/?date=172&lat=35&time=18.5&alt=400&yaw=111.7&pitch=-18&cloud=0.5"><img src="docs/images/orbit.jpg" width="49%" alt="高度 400 km。地球の丸み、薄く青い大気の層、海に映る太陽"></a>
 </p>
 
 絵をクリックすると、その景色でページが開きます。
