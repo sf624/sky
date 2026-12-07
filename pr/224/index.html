@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <!-- The Pages workflow replaces "dev" with the commit (and the pull request) it publishes: shown by ?debug=1. -->
-<meta name="build" content="f58faac PR #224">
+<meta name="build" content="ddbb039 PR #224">
 <title>Sky — レイリー散乱の空</title>
 <style>
   :root {
@@ -2481,7 +2481,8 @@ vec4 lutRay = vec4(0.0);
 // each layer and the end of its ray lie. Directions: the azimuth from the
 // sun's, squeezed towards it (the glow), and the elevation from the
 // horizon, squeezed towards it (the horizon at v = LUT_VH). Distances: from
-// LUT_T0 to LUT_T1, evenly in their log. Five more slices hold the sky as
+// LUT_T0 to LUT_T1, evenly in their log (from 12 km up the slices also
+// count the heights the ray passes: lutQ). Five more slices hold the sky as
 // the sea sees it (from its surface, the whole way: skyAt), round LUT_SEA,
 // and one the whole ray, to the sea or out of the air (LUT_END). The sea's
 // five are for places on the sea where the light stands higher or lower
@@ -2607,9 +2608,19 @@ vec4 lutRayOf(vec3 o, vec3 d, float t0) {
   return vec4(ts, tc, lutV(length(o + d * ts) - RG), lutV(length(o + d * tc) - RG));
 }
 // The slice (0 to LUT_S - 1) at t along the ray (from o, not before ray.x),
-// with the heights' share beta.
+// with the heights' share beta. The distance's part runs linearly in t
+// between two slices of the log, exactly as lutZ reads the table below
+// LUT_UP.x: with the log itself, a point between two slices sat up to 0.02
+// of a slice elsewhere just above 12 km than just below, a step as the eye
+// climbed past it.
 float lutQ(vec3 o, vec3 d, float t, vec4 ray, float beta) {
-  float ql = beta < 1.0 ? log(max(t - ray.x + LUT_T0, LUT_T0) / LUT_T0) / log(LUT_T1 / LUT_T0) : 0.0;
+  float ql = 0.0;
+  if (beta < 1.0) {
+    float s = max(t - ray.x + LUT_T0, LUT_T0);
+    float i = min(floor(clamp(log(s / LUT_T0) / log(LUT_T1 / LUT_T0), 0.0, 1.0) * (LUT_S - 1.0)), LUT_S - 2.0);
+    float ti = LUT_T0 * pow(LUT_T1 / LUT_T0, i / (LUT_S - 1.0)), tj = LUT_T0 * pow(LUT_T1 / LUT_T0, (i + 1.0) / (LUT_S - 1.0));
+    ql = (i + clamp((s - ti) / (tj - ti), 0.0, 1.0)) / (LUT_S - 1.0);
+  }
   float vh = lutV(length(o + d * t) - RG), vm = t <= ray.y ? vh : ray.w;
   float c = abs(vm - ray.z) + abs(vm - vh);
   return clamp(mix(ql, c / log(min(uAlt, RT - RG) / LUT_H0 + 1.0), beta), 0.0, 1.0) * (LUT_S - 1.0);

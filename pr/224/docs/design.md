@@ -721,7 +721,8 @@ beyond the shadow) is denser where its air is densest, where it comes
 nearest the ground: at its end on a ray to the sea, about its lowest point
 along the limb, a share of its samples on each side as long as it is
 (`airRun`, going over from 40 to 100 km; the air's table marches its runs
-alike). With the first run alone, a ray that crossed the shadow and
+alike, and already from 12 km up, where its slices count the heights: see
+the air's table below). With the first run alone, a ray that crossed the shadow and
 reached the sunlit sea read the aerosol as before, and the veil had a step
 where the shadow's span began. Denser at its start from
 the top of the air, the last of 20 steps of a ray straight down was 10 km
@@ -1293,7 +1294,9 @@ eye above 100 km; from inside it, the eye: see
 [From above the air](#the-air); `lutZ` takes `tAir` off the distance it
 is given); a ray that ends sooner (at the sea) keeps its end's
 values beyond. From high up the slices also count the heights the ray
-passes (`lutQ`): their coordinate mixes the log of the distance with the
+passes (`lutQ`): their coordinate mixes the log of the distance (running
+linearly in the distance between two slices, as the read below 12 km does,
+so that nothing steps as the eye climbs past 12 km) with the
 sum of the changes of the log of the height plus 1 km (`lutV`) along the
 ray, down to its lowest point and up again, as a share of that from the
 eye (or the top of the air) to the sea; the heights' share
