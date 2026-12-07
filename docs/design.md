@@ -3904,7 +3904,11 @@ cover seen from below is the same as with flat decks.
 read once: where the ray crosses the deck's middle the age is read, and
 the deck is read again where the ray crosses the height of that ice (one
 step of parallax mapping), its depth counting as many times as the ray's
-way through the deck is longer than the deck is thick.
+way through the deck is longer than the deck is thick. The age is read
+over the stretch of map in which the ray crosses a head's spread, at
+least: read finer, the height read jumped at the edge of a small dense
+form, and the place read with it, a few km along a grazing ray, which
+cut the form into hard pieces (issue #234).
 
 **Near the eye** (where the ray enters the shell within `CI_NEAR` = 2 km,
 fading to the far read by 3.5 km) the shell is marched over 3 km of the
@@ -3937,7 +3941,9 @@ the shell, a soft glow where photographs show thin lit bands; round 11's
 s5). The blend goes by the ray's slope, which flight does not change.
 A ray that crosses a deck over a long way (two to four times its
 thickness) gets a second read of the depth, a quarter of the way on, in
-the part the march leaves; where the march fades out, that part grows
+the part the march leaves, over the stretch from the first read at least
+(over a pixel alone, it drew a small form a second time under the first,
+issue #234); where the march fades out, that part grows
 with the fade to the whole deck, as a ray read flat reads it. (Taken from
 the part left up to the end of the march, the second read jumped to the
 whole deck there: a line across the sky some 20 degrees up from 11 km,
@@ -4086,7 +4092,9 @@ channel, which the scene mixes by the cirrus's map (below):
   flocks with wide gaps (cirrus floccus): spread more widely, their heads
   stood all over the sky as small white dabs. The scene cuts the thin edge of a flock off
   and makes its core denser (`q.b`), so that a tuft stands as a small,
-  bright cell.
+  bright cell; only where the footprint is finer than the tufts (fading
+  out from 0.05 to 0.3 km): over a wider one the cut fell on their mean,
+  which it either erased or cut into a hard-edged lump (issue #234).
 - **Large systems** (A): the tails' code with cells of 20 by 13.5 km (2 by
   3 to the tile), up to four heads of some 1.2 km, tails 10 to 36 km
   long and 0.07 to 0.2 of that wide, at 0.8 of the ice, without
@@ -4496,10 +4504,17 @@ on the map.
   filter, which read finer than the footprint.
 - **The depth of a deck far off.** A ray crosses a deck aslant over
   hundreds of metres or more, and the ice it meets at different heights
-  does not line up: the footprint grows by 0.08 of the way through the
-  deck along the ray (not across it: blurred across too, the strands of
-  distant plumes averaged out to smooth patches); from the ground the
-  blur is about a pixel. Near the eye the march takes its place.
+  does not line up: the footprint grows along the ray by the stretch of
+  map over which the ray crosses the height this ice is spread over
+  (`ciSpread` at its age, its full width at half the peak: 0.19 of the
+  way through the deck for a head, up to 0.52 for old ice; not across
+  it: blurred across too, the strands of distant plumes averaged out to
+  smooth patches); from the ground the blur is about a pixel. (At 0.08
+  of the way, half a head's spread, a small dense tuft some 10 km off
+  and 9 degrees up from 11 km was a flat sheet seen edge on: a lens a few
+  pixels high with its whole column on it, opaque, its outline as hard as
+  the pixel; beside a low sun, two white flecks, issue #234.) Near the
+  eye the march takes its place.
 - Light: forward scattering by ice. A narrow diffraction peak within a
   degree or two of the sun, `CI_FWD` = 0.4 of the light scattered once,
   so that the glow round the sun stays small; it is a round aureole: it
