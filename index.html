@@ -4609,7 +4609,7 @@ float seaThrough(vec3 p, float jitter) {
 const vec2 DMAP_SHARP = vec2(0.2797, -0.2689), DMAP_DEEP = vec2(-0.1677, 0.2451), DMAP_SPREAD = vec2(0.7706, -0.2457);
 const vec2 DMAP_CONST = vec2(-0.1756, 0.1421);
 const vec2 DMAP_GAIN = vec2(0.727, 0.260), DMAP_GAIN0 = vec2(0.871, 0.136);
-const vec3 DMAP_GAIN1 = vec3(1.0401, -0.1523, 0.1015);
+const vec3 DMAP_GAIN1 = vec3(0.9190, 0.0916, -0.0345);
 // Under a sun lower than DMAP_MU the level grows by 1 + DMAP_LOW x^2, x = (DMAP_MU - m) / DMAP_MU (#211, step 21):
 // the terms' depths along the sun grow as 1 / m, the terms die, and the sun's part of the deck's light fell to 0.72,
 // 0.43, 0.22 and 0.17 of a Monte Carlo's of the same deck at suns of 8, 5, 3 and 1 degrees (seen straight down and
@@ -4677,7 +4677,10 @@ vec2 dmapView(float cv, float cs, float m) {
 // times DMAP_GAIN1 (a quadratic in m): with its light held, the lit crests 20 to 60 km off lost their sparkle, and
 // level 0's relief ended at its rim. Its relief's mean goes with the distance (5 to 7 % lighter, against the light
 // held, straight down from 40 km than from 11 km at suns of 10 and 20 degrees): the gain halves that between level 0
-// from 11 km and level 2 from 40 km (step 27).
+// from 11 km and level 2 from 40 km (step 27). With its texels of 125 m its relief's light came out 1.2 % over level 0's
+// and 8.5 % over level 2's at a sun of 10 degrees (1.4 % under and 4.7 % over at 45): the gain fitted again, on suns
+// of 10, 20, 45 and 78 degrees at covers of 0.9 and 1, so that both pairs of means (level 1 over 0 from 11 km, level 2
+// over 1 from 40 km) come within 5 % (step 30).
 float dmapLit(int k, vec2 uv, vec3 ps, float m, vec2 f) {
   vec4 b = textureLod(uDmap, vec3(uv, float(k)), 0.0);
   vec2 g = DMAP_GAIN;

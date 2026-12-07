@@ -2775,7 +2775,8 @@ each cloud, not on its surface; no normal of the field enters it.
   the depth, from the means of what the places let through), with gains
   of their own (`DMAP_GAIN0`; level 1 times `DMAP_GAIN1`, a quadratic in
   the sine, set so that it lies between level 0 straight down from 11 km
-  and level 2 from 40 km: the relief's mean moves with the distance).
+  and level 2 from 40 km, within 5 % of each at suns of 10 to 78
+  degrees: the relief's mean moves with the distance).
   Without it, from 3 km the deck was a smooth blur and from 11 km towards
   the sun the lit crests lost their sparkle, near and some 20 to 60 km
   off. The light per unit of the
