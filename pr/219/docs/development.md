@@ -352,13 +352,13 @@ these rules, and new work at start should too:
   and the page's frames stop for 1.1 to 1.3 s at about 2 s into the load
   then (most likely this draw: inference from the time). Every draw of the air's table binds the
   same count of targets (spare layers fill the draws that write fewer):
-  another count is another compile. The probe `?dmap=1`'s map draws its
-  two finest levels into two targets and is warmed so too, each of its
-  samplers on a free unit for that draw (as linked, samplers of two types
-  share unit 0 and WebGL refuses the draw, `INVALID_OPERATION`): it stops
-  the browser 6.2 to 6.3 s at about 9 s into the load, while the scene
-  still compiles (`d3d page`, 2026-12-07); before, its first frame came
-  5 s later. `?timing` prints where the time goes;
+  another count is another compile. Better, draw into one target: the
+  probe `?dmap=1`'s map drew its two finest levels into two, and its
+  first frame came 5 s later; warmed so (each of its samplers on a free
+  unit for that draw: as linked, samplers of two types share unit 0 and
+  WebGL refuses the draw), it stopped the browser 6.2 to 6.3 s during
+  the load (`d3d page`, 2026-12-07); with one target (the relief packed
+  with the light), neither. `?timing` prints where the time goes;
   `node tools/sky.mjs d3d` measures it on Windows from WSL (see
   [tools/README.md](../tools/README.md#direct3d-11-on-windows)).
 
