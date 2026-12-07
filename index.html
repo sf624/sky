@@ -6914,8 +6914,13 @@ vec2 ciHalf(vec2 d) {
 // whatever the footprint leaves. (The exponent on both sides, as at first:
 // its long tail drew a few thin bright threads on a dark sky from just
 // under a sheet. 1 + x on both sides, cut at 0: dark pits in the forms.)
-float ciFibShape(float x, float s) {
-  return (x > 0.0 ? 1.0 + x : exp(x)) / (1.0 + s * s * (0.2 - 0.04 * s));
+// In a dense core (core, 0 to 1) the fibres are bright strands alone: 1 +
+// x above the mean, 1 below it, over its mean 1 + 0.399 s. (With thin
+// places there too, a dense plume seen from just under the deck showed
+// the grey shaded layer under it through them, as dark threads, issue
+// #234.)
+float ciFibShape(float x, float s, float core) {
+  return mix((x > 0.0 ? 1.0 + x : exp(x)) / (1.0 + s * s * (0.2 - 0.04 * s)), (1.0 + max(x, 0.0)) / (1.0 + 0.3989 * s), core);
 }
 // How fibrous the cirrus of deck k is at tc (its tile), seen over a
 // footprint of fp (tile units), 0.45 to 1.4 of the strength: the noise
@@ -7197,8 +7202,9 @@ float ciDensityAll(vec2 x, int k, vec2 f1, vec2 f2, bool fibres, bool lite, vec4
   // Thin ice by CI_FIB_B.x (a rim frays into filaments with gaps between,
   // and thin ice is fibres all through), dense cores by CI_FIB_B.y (soft
   // and milky, with strands and thin places), from 0.015 to 0.23 of ice.
+  // In the densest cores (from 0.05 to 0.33 of ice) bright strands alone.
   float fb = mix(CI_FIB_B.x, CI_FIB_B.y, smoothstep(0.1, 0.8, dense));
-  F = ciFibShape(fb * fibIn.x, fb * sqrt(fibIn.y));
+  F = ciFibShape(fb * fibIn.x, fb * sqrt(fibIn.y), smoothstep(0.3, 0.9, dense));
   // The optical depth follows the ice: thin almost everywhere (some 0.05
   // to 0.5 seen straight up), the cores 1 to 2. Little cirrus is the same
   // ice less a floor: the weak tails and the thin edges go first, and
@@ -7260,7 +7266,7 @@ float ciDensityAll(vec2 x, int k, vec2 f1, vec2 f2, bool fibres, bool lite, vec4
   // CI_FIB_B.z (less as the veil evens out): a milky body with fine
   // streaks. As strongly as the ice, a deck seen from just under it was all
   // hair, where photographs show soft streaks.
-  float fv = CI_FIB_B.z * (1.0 - 0.35 * even), Fv = ciFibShape(fv * fibIn.x, fv * sqrt(fibIn.y));
+  float fv = CI_FIB_B.z * (1.0 - 0.35 * even), Fv = ciFibShape(fv * fibIn.x, fv * sqrt(fibIn.y), 0.0);
   // The veil is thicker and thinner over tens of km (0.55 to 1.45 of its
   // depth, by the noise of where the tails are: thicker round the
   // generating cells): even all over, a deck seen from just under it was a
