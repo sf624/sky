@@ -2785,8 +2785,19 @@ each cloud, not on its surface; no normal of the field enters it.
   the page stood still some 8 s), the exposure's meter takes their means
   over its blocks at the same 16 points (a second target in a
   framebuffer of the meter's own, read with the first in the same read),
-  and the frames take the ratio of the sums, followed over 0.5 s in its log
-  (`dmapQMean`; `uDmapAt[k].w`). Straight down at a sun of 10 degrees the
+  and the frames take the ratio of the sums (`dmapQMean`).
+  The light is the texel's times `1 + p (b(q / <q>) - 1)`: b bounds the
+  ratio (itself up to 2, then bending smoothly towards 3), and p, the
+  pattern's strength, goes from 0 to 1 in 0.5 s once the mean has been
+  read; its aim is the reading's weight (the coarse levels' mean share of
+  the meter's points over 0.02, smoothly up to 1), and the mean follows
+  the readings in its log at the pace of that weight (`dmapQFollow`;
+  `uDmapAt[0].w` and `uDmapAt[1].w`). Without a reading, after a reset
+  and while the maps are off (without `EXT_color_buffer_float` they are
+  never drawn), p is nought and the light the texel's. At rest, a
+  move of the mean or of p by 1 % of the light starts the picture's mean
+  again, as a turn of the light does, and the frames go on while they
+  follow. Straight down at a sun of 10 degrees the
   deck's fine contrast (the band of 1 to 4 pixels over the mean, the holes
   left out) is then 0.14, 0.10 and 0.09 from 70, 100 and 150 km on a
   picture of 720 rows (0.14, 0.11 and 0.11 on 1440 rows), against 0.023
