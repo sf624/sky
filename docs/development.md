@@ -172,6 +172,11 @@ same commands to WebGL. For example
 with `?land=1` they serve the land's level 2 from a folder, not from the
 data site (`SKY_LAND_TILES`).
 
+The unit tests of `tools/` (`node --test tools/test/*.test.mjs`; no GPU, no
+browser) run on every pull request and on each push to main, in the
+`test` workflow. The Python test of `make-land-tiles.py` needs numpy and
+Pillow and is not run there.
+
 **The look invariants.** `node tools/sky.mjs look` renders the views of
 the flaws the owner reported (`tools/look.json`), one still each, and
 measures each against absolute limits. No base is needed, so a flaw
