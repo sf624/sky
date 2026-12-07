@@ -12,9 +12,11 @@ and the stars, from the way light scatters.
 
 <p>
 <a href="https://sf624.github.io/sky/?date=319&time=16.75&yaw=60&pitch=-6&at=200,150"><img src="docs/images/sunset.jpg" width="49%" alt="Late afternoon: a low sun and its glare on the sea"></a>
-<a href="https://sf624.github.io/sky/?date=319&time=10&alt=2.5&cloud=0.7&pitch=-3&at=150,90"><img src="docs/images/cloud-tops.jpg" width="49%" alt="At 2,500 m: the tops of the clouds just below"></a>
+<a href="https://sf624.github.io/sky/?date=319&time=10&alt=1.9&cloud=0.7&pitch=-3&at=150,90"><img src="docs/images/cloud-tops.jpg" width="49%" alt="At 1,900 m: the tops of the clouds just below"></a>
 <a href="https://sf624.github.io/sky/?date=319&time=13&yaw=17&pitch=-25&cloud=0.25"><img src="docs/images/sea.jpg" width="49%" alt="The sea towards the sun: glitter on the waves, and the shadows of clouds"></a>
 <a href="https://sf624.github.io/sky/?date=200&time=22&moon=10&yaw=34&pitch=10&cloud=0.3&cirrus=0"><img src="docs/images/night.jpg" width="49%" alt="Night: the moon, stars, and moonlight on the sea"></a>
+<a href="https://sf624.github.io/sky/?date=172&lat=35&time=19.5&yaw=121&pitch=-3"><img src="docs/images/twilight.jpg" width="49%" alt="Twilight: the glow after sunset, and thin clouds still in the sun's light"></a>
+<a href="https://sf624.github.io/sky/?date=172&lat=35&time=18.5&alt=400&yaw=111.7&pitch=-18&cloud=0.5"><img src="docs/images/orbit.jpg" width="49%" alt="From 400 km: the curve of the Earth, the thin blue line of the air, and the sun's glitter on the sea"></a>
 </p>
 
 Click a picture to open the page with that view.

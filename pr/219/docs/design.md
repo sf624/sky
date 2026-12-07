@@ -2768,6 +2768,55 @@ each cloud, not on its surface; no normal of the field enters it.
   reads the field coarser and in longer steps, so the point sat deeper or
   higher under the top with the distance and the quality, and each level
   needed a gain of its own, fitted on a few decks: from 0.92 to 1.09.)
+  Levels 2 and 3 hold the mean light of a cloud the march does not draw
+  (the field read finely), so from 70 km and more their deck was a smooth
+  sheet, where the Monte Carlo's deck, brought to the pixel's size, has
+  lumps lit on one side and blue shade on the other. So their light is
+  the texel's times a pattern over its mean, q / <q>: q =
+  `e^-0.5 max(tauF + tauN - 0.95 cv / m, 0)`, from the depth towards the
+  light that the march already holds at the point it lights, less what an
+  even sheet has at the point's mean depth of view (0.95, the mean of
+  `tauStar`'s law; `DMAP_QDEPTH`), at the law's own rate. <q> is the
+  frame's: where the coarse levels light a point, the low clouds' pass
+  writes q and their share of its light (the last lit point's: the
+  march keeps them in two values only a point still waiting for its
+  light reads, `wIn` and `tsIn`, as a pair of their own carried through
+  the march cost some 15 % of the frame on Direct3D 11) as two halves in
+  the last word
+  of its layer's bits (sAmb and sLean then as halves in the third, the
+  sign of the second set to say so; one target, as on main: with a
+  second, Direct3D 11 compiled the program again at its first frame and
+  the page stood still some 8 s), the exposure's meter takes their means
+  over its blocks at the same 16 points (in as many rows again over its
+  blocks', read with them in one read: in a second target, read with a
+  second read, they cost some 2 ms of each frame on Direct3D 11), and the
+  frames take the ratio of the sums (`dmapQMean`).
+  The light is the texel's times `1 + p (b(q / <q>) - 1)`: b bounds the
+  ratio (itself up to 2, then bending smoothly towards 3), and p, the
+  pattern's strength, goes from 0 to 1 in 0.5 s once the mean has been
+  read; its aim is the reading's weight (the coarse levels' mean share of
+  the meter's points over 0.02, smoothly up to 1), and the mean follows
+  the readings in its log at the pace of that weight (`dmapQFollow`;
+  `uDmapAt[0].w`, one over the mean, and `uDmapAt[1].w`). Without a reading, after a reset
+  and while the maps are off (without `EXT_color_buffer_float` they are
+  never drawn), p is nought and the light the texel's. At rest, a
+  move of the mean or of p by 1 % of the light starts the picture's mean
+  again, as a turn of the light does, and the frames go on while they
+  follow. Straight down at a sun of 10 degrees the
+  deck's fine contrast (the band of 1 to 4 pixels over the mean, the holes
+  left out) is then 0.14, 0.10 and 0.09 from 70, 100 and 150 km on a
+  picture of 720 rows (0.14, 0.11 and 0.11 on 1440 rows), against 0.023
+  to 0.035 for the sheet; the Monte Carlo's deck, through the page's air
+  and camera at those pixels and scaled by what the page shows of it from
+  11 to 40 km, where the finest levels draw it (0.50 to 0.63), gives 0.11
+  to 0.15; and through the hand-over, 45 to 65 km, the contrast stays
+  between 0.13 and 0.15, where it fell from 0.12 to 0.01. (On the sharp
+  term alone, the deck had a third of that contrast: the sharp term is a
+  small part of the deck's light at a sun of 10 degrees, and made
+  stronger it went below nought in the frames. With the point's own depth
+  of view, `tauAt`, in place of its mean, q was nought or one from frame
+  to frame, and its rate did nothing: the depths come from the first
+  stage, at another point.)
   The two finest levels, drawn near the eye only, keep that: the sharp
   term at the point's height under the texel's top, from their relief (a
   layer each: the top, the depth along the light there and its run with
@@ -6454,22 +6503,24 @@ At the end of `main`:
    those of `main`.
 7. Rounding at random to the storage steps (next section).
 
-A probe, `?greys=1` (`GREYS_ON`, `WEAK_LOOK` in `fs`; issue #226): steps 3
-and 5 act by the pixel's own colourfulness, its spread in log after step 3
-(the length of its log-RGB less their mean). The saturation goes from none
-to all as that spread goes from 0.3 to 0.8 (`WEAK_CHROMA`); the per-channel
-power too for blue and grey hues, and from 0.1 to 0.4 for warm ones (by the
-share of the spread along red over blue); where it is not per channel it
-is taken on the luminance. A low deck under a low sun is weak in linear
-light (red over blue 1.36 on its crests and 0.67 in its troughs after the
-saturation, with the light of PR #219): the camera made it cream and blue
+The weak-colour law, on by default (`?greys=0` turns it off; `GREYS_ON`, `WEAK_LOOK` in `fs`; issue #226): by
+day, steps 3 and 5 act by the pixel's own colourfulness, its spread in log
+after step 3 (the length of its log-RGB less their mean). One weight goes
+from 0 to 1 as that spread goes from 0.3 to 0.8 (`WEAK_CHROMA`). The
+saturation goes from none to all by it. The power is per channel by the
+share of the day's push the pixel keeps (1 less the saturation it was not
+given, over `DAY_SATURATION` less 1), and else taken on the luminance. In
+twilight and at night there is no saturation, so the power stays per
+channel for every colour: the weak lavenders and pinks of twilight were set
+with it, against photographs. A low deck under a low sun is weak in linear
+light (red over blue 1.27 on its crests and 0.73 in its troughs after the
+balance, with the light of PR #219): the camera made it cream and blue
 (1.26 and 0.62 as shown), where photographs show grey-white with grey
-shade (1.09 to 1.18 and 0.76 to 0.79); with the probe, 1.19 and 0.74. The
-sky and the sea, strong colours, do not move. The lit cloud of a sunset is
-as weak (no saturation is left there; its colour is the power's), hence
-the lower range for warm hues: it keeps most of it (1.73 to 1.66). The
-meter's undoing (see above) follows the probe as far as the weights can
-be told from the picture.
+shade (1.09 to 1.18 and 0.76 to 0.79); with the law, about 1.14 and 0.74.
+The sky and the sea from high up, strong colours, do not move. The lit
+cloud of a sunset keeps its colour: the saturation is gone by then, and
+with it the law's effect. The meter's undoing (see above) follows the
+law as far as the weight can be told from the picture.
 
 ## The hero's mean over frames
 
@@ -7195,7 +7246,8 @@ ms each for the tops; measured drawing them every frame), which a moving
 slider pays on each frame, as it pays the shadow map.
 
 Units 6 to 9 hold the frame and the picture so far for `mean`; `show`,
-`enlarge` and `meter` read unit 6. Unit 15 holds the ice's age while the cirrus's
+`enlarge` and `meter` read unit 6 (and with `?dmap=1` the meter unit 7, the
+passes' layers, as unit 16 holds them, while it draws). Unit 15 holds the ice's age while the cirrus's
 textures are built. Units 19, 21 and 26 hold the stages of the rolls' map
 while it is grown (R16F), unit 28 their Laplacian and unit 5 what steers
 it (RGBA16F): 17 MB at 1024 texels square, freed when the map is made. Units 16 and 17 hold the passes before the scene

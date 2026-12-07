@@ -77,7 +77,7 @@ These are read directly.
 | `clock` | `solar` | `utc`: `time`, `date` and `year` are a moment in UTC, `lon` places the observer, and the moon is the real moon of that moment (see [design.md](design.md#sun-moon-and-sky-in-the-js)). Anything else: local solar time |
 | `year` | this year | The year of the date, a whole number from 1900 to 2100 (anything else is this year). On the UTC clock it makes the moment, and the debug overlay's address gives it there (and on the solar clock when the address gave one) |
 | `land` | none | `1`: a probe of land (see [design.md](design.md#land-a-probe)): the coasts and the ground's colour from tiles (levels 0 and 1 beside the page, `land/`; level 2 from the data site, see [Publishing](#publishing)), fetched after the first picture, the nearest to the eye first, each drawn as it comes. The start is at `lat` and `lon` (`lon` places the land on either clock). The panel gets a read-only line under the longitude with the place under the eye and its local solar time (the sliders stay the start's). Without it the page compiles, draws and loads what it did before |
-| `greys` | none | `1`: a probe of the camera (issue #226; see [design.md](design.md#exposure-and-the-tone-curve)): the saturation and the look's per-channel power act by the pixel's own colourfulness, its spread in log after the saturation (`WEAK_CHROMA`): none for colours near grey, in full for strong ones, by degrees between, and the power from a lower spread for warm hues. A low deck under a low sun comes out grey-white with grey shade instead of cream crests and blue troughs; the sky and the sea keep their colour. Without it the page compiles and draws what it did before |
+| `greys` | `1` | `0`: turns off the camera's weak-colour law (issue #226; see [design.md](design.md#exposure-and-the-tone-curve)): with it on, by day the saturation and the look's per-channel power act by the pixel's own colourfulness, its spread in log after the saturation (`WEAK_CHROMA`): none for colours near grey, in full for strong ones, by degrees between. A low deck under a low sun comes out grey-white with grey shade instead of cream crests and blue troughs; the sky and the sea keep their colour. Twilight and night, which have no saturation, do not change. With `0` the page compiles and draws what it did before |
 | `now` | none | `1` does what the now button does: today's date, the present time and the moon's age for the date, playing in real time (on the UTC clock, the date and the time in UTC). It wins over `time`, `date` and `moon`; a `rate` given with it wins over real time |
 | `rows` | none | `1`: a probe of rows on a low deck's top ([#216](https://github.com/sf624/sky/issues/216); see [design.md](design.md#low-clouds)): rows of lumps on a sheet, from a map made in the script at start (rows from a phase field, cut into lumps), in some regions and not in others. Without it the page compiles, draws and loads what it did before |
 | `rowsflat` | 0.25 | With `rows=1`: the share of a sheet's relief (its large domes and swells) kept about its mean, 0 to 1 (1: as without the probe) |
@@ -814,6 +814,15 @@ The shaders must run on any WebGL2. The code keeps these rules:
     too: a pass with 16 such calls took 60 s to compile (12504
     instructions); with each function called at one place, inside a loop
     the compiler cannot unroll, 3.2 s (2637 instructions).
+  - A pair of values set at the point the march lights and read after
+    the march (the coarse levels' pattern for the meter) cost 1.15 times
+    the frame on `overcast`, where they were never set. Kept in two
+    values the march carries anyway and does not read at that time (a
+    waiting point's `wIn` and `tsIn`), 1.00.
+  - A second `readPixels` of the meter's blocks, from a second target
+    into the same pixel buffer, cost 1.10 times the frame on `tower`
+    (frames of some 6 ms more in turns); written as more rows of the one
+    target and read in one `readPixels`, 1.00.
   - These effects are neither additive nor monotonic: time each
     structural change with `node tools/sky.mjs d3dperf`, one at a time.
 - **Code that only the view from orbit needs stays out of the programs
