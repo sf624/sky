@@ -6934,13 +6934,17 @@ vec2 ciFibre(vec2 tc, mat2 J, int k, vec2 h1, vec2 h2, float st) {
   vec2 g1 = J * h1, g2 = J * h2;
   vec2 pc = tc * CI_FIB_P, pi = floor(pc), pf = pc - pi;
   int lodA = int(log2(float(textureSize(uIceWay, 0).x) / CI_FIB_P) + 0.5);
-  // The way the fibres run at the place, over some 0.45 km (at twice the
+  // The way the fibres run at the place, over some 1.3 km (at twice the
   // angle of the ice's gradient, as uIceWay holds it). Where the ice has no
   // clear way, both decks' fibres run one way, 13 degrees from each deck's
   // flow: along each deck's own, the veils' fibres of two decks crossed as
-  // a weave seen from just under them.
+  // a weave seen from just under them. (Over some 0.45 km, the way wrapped
+  // round the lumps of a head, and the fibres with it: the edge of a plume
+  // stood as marbled swirls, and a dense plume seen from below had dark
+  // wavy threads, issue #234. There the ways of the lumps cancel over 1.3
+  // km, and the way of the plume, or the flow, leads.)
   vec2 flow = vec2(-0.894, k == 0 ? 0.447 : -0.447);
-  vec2 wp = textureLod(uIceWay, tc, float(lodA) - 2.5).rg * 2.0 - 1.0;
+  vec2 wp = textureLod(uIceWay, tc, float(lodA) - 1.0).rg * 2.0 - 1.0;
   wp += 0.6 * (1.0 - min(length(wp) * 2.0, 1.0)) * flow;
   wp /= max(length(wp), 1e-4);
   // The pixel's footprint across and along the fibres (km), and the levels
