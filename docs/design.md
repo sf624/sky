@@ -1957,28 +1957,42 @@ seen from far above.)
   talks, 2022 and 2023; the models here are made at start, not drawn by
   hand).
   - *The models* (`towerLobes` in the JS, `uTower`, see [Textures made at
-    start](#textures-made-at-start)): `TW_N` = 6, each a union of 60 to
-    80 balls from a seeded generator: three piles of unlike heights side
-    by side (the tower and two shoulders), each a core along an axis that
+    start](#textures-made-at-start)): `TW_N` = 6, each a union of 140 to
+    180 balls from a seeded generator: a broad mass that narrows upwards.
+    The tower's own pile (half as wide as the tower is high at its foot,
+    0.7 to 0.85 of that at its top), three shoulders round it that reach
+    0.55 to 0.85 of its height, and four or five lower piles round those,
+    of 0.22 to 0.48 of its height. Each pile is a core along an axis that
     bends, lobes of a third to a half of its width standing out of its
-    sides in a spiral, and a crown of a few domes of unlike heights; one
-    lobe joins their feet, and a skirt of 6 to 9 low domes round them makes
-    the foot wider than the piles. The texture holds how far inside the
-    nearest lobe a place is (-0.25 to 0.07 of the box's side as 0 to 1):
-    where two lobes meet, a sharp cleft. A lobe whose middle is in the
-    lowest tenth of the box goes straight down from its middle, so the
-    foot is as wide at the base as just over it. The top is at `TW_TOP` =
-    0.7 of the box at most, the widest reach 0.4 of the side from the
-    middle axis: a model may be wider than high.
+    sides in a spiral, and a crown of a few domes of unlike heights; each
+    overlaps the tower's or a shoulder's, so the mass is one, with clefts
+    (set apart, they stood as a row of columns). One lobe joins their
+    feet, and a skirt of 6 to 9 low domes round them makes the foot wider
+    still. So the whole is about as wide as high at half its height (0.8
+    to 1.2, by the way it is seen) and keeps its lobes at every height.
+    (With two shoulders and a skirt of a third of its height the mass was
+    half as wide as high, a column among the heaps from 11 km; with low
+    shoulders and a top as wide as its foot, a stalk with a head.) The
+    texture holds how far inside the nearest lobe a place is (-0.25 to
+    0.07 of the box's side as 0 to 1): where two lobes meet, a sharp
+    cleft. A lobe whose middle is in the lowest seventh of the tower goes
+    straight down from its middle, so the foot is as wide at the base as
+    just over it. The top is at `TW_TOP` = 0.45 of the box, the widest
+    reach 0.4 of the side from the middle axis at most (a model that
+    reaches farther is drawn again).
   - *Where*: one tower at most in each cell of `TW_CELL` = 16 km of the
     weather map. The cell's hash gives its place (anywhere in the middle
-    half of the cell), its turn and its height (2.1 to 3.7 km); the model
+    half of the cell), its turn and its height (`TW_HEIGHT`: 1.2 to 3.7 km,
+    by the square of a hash, so many low and few tall); the model
     follows from the cell's place (`(x + 3 z) mod 6`: no two cells that
     touch hold the same one). Every third cell along x and along z holds
     none (`(x + 2 z) mod 3 = 1`), so that no three stand in a row. The others
     hold one as far as the air rises at the tower's place (A at mip 4 over
-    `TW_RISE` = 0.03 to 0.16) and the layer lets it (`tower`): it grows
-    out of the layer from its top down. (In cells of 8 km with the tower
+    `TW_RISE` = 0.03 to 0.16, with a share of the hash, `TW_CHANCE` =
+    0.36) and the layer lets it (`tower`): a tower that grows less is a
+    smaller whole tower, foot and shoulders and all. (With a share of
+    0.12 one stood in nearly every cell where the air rose, all of one
+    build: on the horizon at dusk, a row of teeth. In cells of 8 km with the tower
     within 0.8 km of the middle, towers in neighbouring cells stood in a
     row, 8 km apart.)
   - *In the field*: the tower leans as the heaps do, and its distance
@@ -6913,7 +6927,7 @@ later if the page starts without cirrus: when cirrus is first shown):
 | `uStars` | 1 | 1024 x 128, RGBA32F, nearest | JS, `buildStars` | Star catalogue |
 | `uNoise` | 2 | 128^3, RGBA8, mipmapped, repeating | `noise` shader | R: Perlin-Worley; G, B, A: Worley at 4, 8 and 16 cells per tile (G and B rounded at their points), each with half and a quarter of that size on it. The cirrus's fibres read G, B and A in a plane (see [Cirrus](#cirrus)) |
 | `uHeads` | 22 | 128^3, RGBA8, mipmapped, repeating (9.6 MB with its mipmaps) | `noise` shader, each slice with the noise's | The heads of heaps, and (R, G, B) the domes of a sheet's top (see [Low clouds](#low-clouds)): R, G, B, A: round heads on jittered lattices of 4, 8, 16 and 32 cells per tile (each point kept 0.15 of a cell off the cell's sides; a ball of a radius of 0.4 to 0.64 of a cell, a little flatter than wide; the eight cells round the nearest corner hold every ball that reaches a place). The height of the ball's surface, 0.5 at its rim; where two meet the higher wins |
-| `uTower` | 30 | 384 x 64 x 64, R8, three levels, clamped (2 MB) | `noise` shader, a slice of each model with the noise's first 64 slices | The towers' models (see [Low clouds](#low-clouds)), six side by side along x, a slice a height: how far inside the model's surface a place is. |
+| `uTower` | 30 | 576 x 96 x 96, R8, three levels, clamped (6 MB) | `noise` shader, a slice of each model with the noise's first 96 slices (128 lobes to a draw, the draws after the first blended by `MAX`) | The towers' models (see [Low clouds](#low-clouds)), six side by side along x, a slice a height: how far inside the model's surface a place is. |
 | `uWeather` | 3 | 1024^2 over 256 km, RGBA8, mipmapped, repeating | `noise` shader | The layer of low cloud (see `cloudLayer`). R: its amount; G: its depth; B: gusts on the sea (and the level of the bases); A: where the air rises (towers) |
 | `uFar` | 12 | `FAR_MAP` = 128^2 over 256 km, RGBA32F (RGBA16F where the GPU cannot draw or filter full floats, RGBA8 where it draws no half floats), linear, repeating (256 kB) | `far` shader, one draw after the weather map's mipmaps | `far` (see `cloudLayer`): the weather map's levels 5 and 6 in equal parts, texel (i, j) at the place (i, j) / `FAR_MAP`, where both levels have their kinks, so that the filter between texels gives the field the levels give. Its texels are 2 km: the filter steps every 7.8 m (1 / 256 of a texel) and moves the noise by 4 m at most, where a read of the weather map's level 5.5 moved it by up to 25 m every 31 m. A finer map falls out of the GPU's cache and costs frame time (1024^2: 1.04 to 1.08x on Direct3D 11). Half floats come out of the filter rounded to 1 / 2048, which moves the noise by up to 10 m. A: the weather at large (see `bigCloud`), over `BIG_KM` |
 | `uWaves` | 4 | 512^2, RGBA8, mipmapped, anisotropic where available | `waves` shader | R, G: wave slopes; B: slope squared; A: streaks |

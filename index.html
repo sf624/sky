@@ -3013,9 +3013,9 @@ const float CF_OUT = 0.28;           // how far heads may stand out of a dome at
 const float CF_EDGE = 0.25;         // a heap's density per km inside its surface is 1 over this (times CF_SHARP)
 const float CF_SWIRL = 0.3;         // how far the base shape's noise moves the fine noise's place, in its tiles (low in a cloud)
 // Towers (towering cumulus): one may stand in each cell of TW_CELL km of the weather map (a whole share of it), a model
-// of stacked turrets (uTower, TW_N of them in boxes of 64 texels, TW_BOX km a side at full size), where the air rises
+// of stacked turrets (uTower, TW_N of them in boxes of 96 texels, the tower's height over TW_TOP a side), where the air rises
 // (the weather map's A about the cell, over TW_RISE.x; whole from TW_RISE.y).
-const float TW_CELL = 16.0, TW_BOX = 4.2, TW_N = 6.0;
+const float TW_CELL = 16.0, TW_N = 6.0;
 const vec2 TW_RISE = vec2(0.03, 0.16);
 // How much of whether a tower grows is chance (the cell's hash), against the air's rising: so they stand in groups
 // with gaps, not one in every cell where the air rises. (At 0.12 one stood in nearly every cell, all of one height:
@@ -10661,9 +10661,9 @@ const SkySound = (() => {
   const TOWER = 96, TOWERS = 6, TOWER_TOP = 0.45;   // the towers' models: the side of one's box in texels, how many (TW_N
   // in fs), and the top's height in the box (TW_TOP in fs)
   // The towers' models (towering cumulus), each a list of lobes for the noise shader (x, y, z, radius, of the box's
-  // side; y up from the base, the top at TW_TOP of fs): a pile of lobes about half as wide as high, and
-  // a lower one beside it (young turrets beside and on older ones). Within 0.4 of the box's middle axis: the heads
-  // stand out farther.
+  // side; y up from the base, the top at TW_TOP of fs): a mass about as wide as high at half its height, of piles of
+  // lobes that overlap, narrowing upwards to the tower's own (young turrets beside and on older ones). Within 0.4 of
+  // the box's middle axis: the heads stand out farther.
   function towerLobes() {
     const models = [];
     for (let v = 0, tries = 0; v < TOWERS; tries++) {
