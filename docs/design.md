@@ -6201,22 +6201,24 @@ At the end of `main`:
    those of `main`.
 7. Rounding at random to the storage steps (next section).
 
-A probe, `?greys=1` (`GREYS_ON`, `WEAK_LOOK` in `fs`; issue #226): steps 3
-and 5 act by the pixel's own colourfulness, its spread in log after step 3
-(the length of its log-RGB less their mean). The saturation goes from none
-to all as that spread goes from 0.3 to 0.8 (`WEAK_CHROMA`); the per-channel
-power too for blue and grey hues, and from 0.1 to 0.4 for warm ones (by the
-share of the spread along red over blue); where it is not per channel it
-is taken on the luminance. A low deck under a low sun is weak in linear
-light (red over blue 1.36 on its crests and 0.67 in its troughs after the
-saturation, with the light of PR #219): the camera made it cream and blue
+A probe, `?greys=1` (`GREYS_ON`, `WEAK_LOOK` in `fs`; issue #226): by
+day, steps 3 and 5 act by the pixel's own colourfulness, its spread in log
+after step 3 (the length of its log-RGB less their mean). One weight goes
+from 0 to 1 as that spread goes from 0.3 to 0.8 (`WEAK_CHROMA`). The
+saturation goes from none to all by it. The power is per channel by the
+share of the day's push the pixel keeps (1 less the saturation it was not
+given, over `DAY_SATURATION` less 1), and else taken on the luminance. In
+twilight and at night there is no saturation, so the power stays per
+channel for every colour: the weak lavenders and pinks of twilight were set
+with it, against photographs. A low deck under a low sun is weak in linear
+light (red over blue 1.27 on its crests and 0.73 in its troughs after the
+balance, with the light of PR #219): the camera made it cream and blue
 (1.26 and 0.62 as shown), where photographs show grey-white with grey
-shade (1.09 to 1.18 and 0.76 to 0.79); with the probe, 1.19 and 0.74. The
-sky and the sea, strong colours, do not move. The lit cloud of a sunset is
-as weak (no saturation is left there; its colour is the power's), hence
-the lower range for warm hues: it keeps most of it (1.73 to 1.66). The
-meter's undoing (see above) follows the probe as far as the weights can
-be told from the picture.
+shade (1.09 to 1.18 and 0.76 to 0.79); with the probe, about 1.14 and 0.74.
+The sky and the sea from high up, strong colours, do not move. The lit
+cloud of a sunset keeps its colour: the saturation is gone by then, and
+with it the probe's effect. The meter's undoing (see above) follows the
+probe as far as the weight can be told from the picture.
 
 ## The hero's mean over frames
 
