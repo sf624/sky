@@ -4198,10 +4198,29 @@ of Nubis, Schneider 2023: it erodes the base shape, wispy at thin rims):
   prototype's detail showed from 11.5 km only once both were taken out).
   `ciFibKeep` says how much of each channel's spread a level keeps (fitted to the
   spread measured at each level), which gives the variance that is left.
-- **The way** is the ice's (`uIceWay`, below, over some 0.45 km). Where
+- **The way** is the ice's (`uIceWay`, below, over some 1.3 km). Where
   the ice has no clear way (a veil, a round head), both decks' fibres run
   one way, 13 degrees from each deck's flow: along each deck's own flow,
   the fibres of two veils crossed as a weave seen from just under them.
+  (Over some 0.45 km, the way wrapped round the lumps of a head, and the
+  fibres with it: the edge of a plume stood as marbled swirls, and a
+  dense plume seen from just under the deck had dark wavy threads, issue
+  #234. Over 1.3 km the ways of the lumps cancel, and the plume's way, or
+  the flow, leads. Taking the finer way only where it agrees with the
+  coarser one kept most of the swirls. A hook tighter than some 1 km
+  loses its fibres along the hook.)
+- **Strands start and end one by one.** The ice is read moved along the
+  fibres by their own noise (`CI_FIB_SHIFT` = 0.3 km at a spread of 1:
+  the dense strands one way, the thin places the other), so that at a
+  head and at the end of a tail the strands stick out one by one, and the
+  edge of a plume frays into strands. The move is along the fibres' axis
+  times its share of the deck's flow (the tile's x), which needs no sign
+  and so jumps nowhere. Near the eye each sheet keeps its move with its
+  fibres. (Shaped by the fibres alone, every strand stopped where the ice
+  stopped: a short tail seen along its length stood as a brush mark, its
+  strands ending on one curve, issue #234. Moved by noise of its own,
+  the edge of a dense plume broke into teeth with hard sides, a comb; by
+  0.5 km, into blades.)
 - **Patches.** A direction that changes from place to place gives no
   frame to draw noise in. The tile is cut into patches (`CI_FIB_P` = 16 to
   a side, some 2.5 km), each with a frame of its own round its anchor: the
@@ -4245,7 +4264,11 @@ of Nubis, Schneider 2023: it erodes the base shape, wispy at thin rims):
   thin ice (a rim frays into filaments with gaps between them; thin ice
   is fibres all through) and falls to `CI_FIB_B.y` = 0.35 in dense cores
   (from 0.015 to 0.23 of ice: soft and milky, with strands and thin
-  places). The veil, the bands' body and the thin veil take `CI_FIB_B.z`
+  places). In the densest cores (from 0.05 to 0.33 of ice) the fibres
+  are bright strands alone: `1 + x` above the mean and 1 below it, over
+  its mean `1 + 0.399 s`. (With thin places there too, a dense plume seen
+  from just under the deck showed the grey, shaded layer under it
+  through them as dark threads, issue #234.) The veil, the bands' body and the thin veil take `CI_FIB_B.z`
   = 0.32 (0.21 at the top of the slider, where the veil evens out): a
   milky body with fine streaks. (The exponent on both sides, a log-normal
   depth, as at first: its long tail drew a few thin bright threads on a
@@ -4505,16 +4528,20 @@ on the map.
 - **The depth of a deck far off.** A ray crosses a deck aslant over
   hundreds of metres or more, and the ice it meets at different heights
   does not line up: the footprint grows along the ray by the stretch of
-  map over which the ray crosses the height this ice is spread over
-  (`ciSpread` at its age, its full width at half the peak: 0.19 of the
-  way through the deck for a head, up to 0.52 for old ice; not across
-  it: blurred across too, the strands of distant plumes averaged out to
-  smooth patches); from the ground the blur is about a pixel. (At 0.08
-  of the way, half a head's spread, a small dense tuft some 10 km off
-  and 9 degrees up from 11 km was a flat sheet seen edge on: a lens a few
-  pixels high with its whole column on it, opaque, its outline as hard as
-  the pixel; beside a low sun, two white flecks, issue #234.) Near the
-  eye the march takes its place.
+  map over which the ray crosses the whole deck (not across it: blurred
+  across too, the strands of distant plumes averaged out to smooth
+  patches); from the ground the blur is about a pixel. A form's ice spans
+  more height than the march's spread (fall streaks hang over km), and a
+  ray that grazes a form narrower than its crossing leaves it through its
+  side: over the whole crossing, such a form has the depth of its share of
+  it. (Over the height of the ice's spread alone, `ciSpread`'s full width
+  at half the peak, 0.19 to 0.52 of the way, a tail some 8 to 30 km off
+  and 3 to 10 degrees up from 11 km was a flat sheet seen edge on: an
+  opaque white plate with pointed ends, issue #234. At 0.08 of the way,
+  half a head's spread, a small dense tuft some 10 km off and 9 degrees
+  up was a lens a few pixels high, its outline as hard as the pixel;
+  beside a low sun, two white flecks.) Near the eye the march takes its
+  place.
 - Light: forward scattering by ice. A narrow diffraction peak within a
   degree or two of the sun, `CI_FWD` = 0.4 of the light scattered once,
   so that the glow round the sun stays small; it is a round aureole: it
