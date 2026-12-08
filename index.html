@@ -6637,10 +6637,25 @@ const int CI_STEPS = Q_CI_STEPS;
 // The sheets of a deck near the eye, at fixed heights, where its fibres
 // are read (see highCloud).
 const int CI_SHEETS = 3;
-// The ice is never read over less than this (km): a finer read magnified
-// the texels of the ice into rows of beads. (The fibres, ciFibre, are the
-// detail finer than that.)
-const float CI_MINF = 0.02;
+// The smallest size of the thin clouds' detail in the world (km). Seen
+// from near the layer (an aircraft at it, or just under it), photographs
+// of cirrus show smooth, soft ice: their narrowest streaks are some 30 to
+// 100 m across on the cloud, where a window resolves the roads below at
+// 2 or 3 pixels; the page drew crisp strokes of 3 to 20 m there, hairs
+// on a smooth body (issue #9). Every term that draws detail on the cloud
+// keeps the spread it would keep over a footprint of at least half of
+// this (about half its strength at a wavelength of CI_SMIN, smooth below):
+// the ice's read (CI_MINF) and the fibres' noise (ciFibre). Far off,
+// where a pixel is wider, nothing changes. (At 0.12 km, the finest
+// strands seen from the ground, some 50 m across, blurred, where
+// photographs of cirrus uncinus from the ground show them crisp; at 0.25,
+// the heads of a tail seen from just under the deck turned to cotton
+// puffs; at 0.06, strokes of 40 to 60 m stayed near the eye.)
+const float CI_SMIN = 0.09;
+// The ice is never read over less than this (km): half the smallest size,
+// and never less than 20 m (a finer read magnified the texels of the ice
+// into rows of beads).
+const float CI_MINF = max(0.02, 0.5 * CI_SMIN);
 const float CI_ROLL = 1.8;                 // the light scattered forward rolls off towards it
 const float CI_METER = 12.0;               // ...and for the meter, towards this many times the light of the sky at the sheet
 // The share of the ice's extinction that is diffraction by its crystals
@@ -6956,7 +6971,10 @@ vec4 ciFibre(vec2 tc, mat2 J, int k, vec2 h1, vec2 h2, float st) {
   // The pixel's footprint across and along the fibres (km), and the levels
   // of the noise for it.
   vec2 np = ciHalf(wp);
-  float fa = ICE_KM * length(vec2(dot(g1, np), dot(g2, np))), fl = ICE_KM * length(vec2(np.x * g1.y - np.y * g1.x, np.x * g2.y - np.y * g2.x));
+  // Both at least half the smallest size (CI_SMIN): from near, the noise's
+  // finer sizes fade into their mean, as they do over a wider pixel.
+  float fa = max(ICE_KM * length(vec2(dot(g1, np), dot(g2, np))), 0.5 * CI_SMIN);
+  float fl = max(ICE_KM * length(vec2(np.x * g1.y - np.y * g1.x, np.x * g2.y - np.y * g2.x)), 0.5 * CI_SMIN);
   float l1 = log2(128.0 * max(max(fa, fl / CI_FIB_LONG.x) / CI_FIB_KM, 1e-6)) + 0.3;
   float l2 = log2(128.0 * max(8.0 * max(fa, fl / CI_FIB_LONG.y) / CI_FIB_KM, 1e-6)) + 0.3;
   vec3 w2 = CI_FIB_W * CI_FIB_W, k1 = ciFibKeep(l1), k2 = ciFibKeep(l2), wn = CI_FIB_W / CI_FIB_STD;

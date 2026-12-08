@@ -3961,12 +3961,40 @@ from an eye at a sphere's own height `raySphere` puts the near crossing
 a hair ahead or behind, ray by ray (see
 [development.md](development.md#glsl-rules)).
 
-**The finest read.** The ice is never read over less than `CI_MINF` =
-20 m: read over less, the texels of the ice, magnified some ten times
-from just under the shell, stood as rows of beads along every thin
-streak (round 10: a debug build that read the ice over three times the
-footprint lost them). The detail finer than that comes from the fibres
-(below), which are drawn from noise, not read from the ice.
+**The smallest size.** The thin clouds draw no detail finer than
+`CI_SMIN` = 90 m on the cloud: every term that draws detail keeps the
+spread it would keep over a footprint of at least half of that (about
+half its strength at a wavelength of 90 m, smooth below), however near
+the eye is. One length in the world, with no switch on the eye's height:
+far off, where a pixel is wider than 45 m, nothing changes. Photographs
+of cirrus and of anvils taken from an aircraft at or just under the
+layer show smooth, soft ice: their narrowest streaks are some 30 to 100
+m across on the cloud, where the same picture resolves roads on the
+ground at 2 or 3 pixels; the page drew crisp strokes of 3 to 20 m there,
+hairs combed over a smooth body (issue #9, round 5). At 120 m the
+finest strands seen from the ground (some 50 m across, at 14 km) blurred
+where photographs of cirrus uncinus show them crisp; at 250 m the heads
+of a tail seen from just under the deck turned to cotton puffs; at 60 m
+strokes of 40 to 60 m stayed near the eye. The terms:
+
+- The ice is never read over less than `CI_MINF` = half the smallest
+  size, 45 m (and never less than 20 m: read over less, the texels of
+  the ice, magnified some ten times from just under the shell, stood as
+  rows of beads along every thin streak; round 10: a debug build that
+  read the ice over three times the footprint lost them).
+- The fibres' noise (below) is read for a footprint of at least 45 m,
+  across and along the fibres, so its sizes under that fade into their
+  mean as they do over a wider pixel, and the fibres' shape keeps the
+  depth's mean (`ciFibShape`, by the spread that is left).
+- The tufts of a flock (some 0.1 km, above the smallest size) keep their
+  crisp cut.
+
+The mean of the thin clouds' light in a frame, with the smallest size
+against without it, stays within 1 % in 25 of 33 views; it grows by 4 %
+from 11 km looking up 40 degrees and by 5 % from within the deck towards
+the sun, and moves by up to 7 % where that light is small (smoother ice
+covers a little more of the sky for the same mean depth: the light
+grows less than linearly with the depth).
 
 ![Cirrus seen from 11 km: ?date=319&pitch=28&cirrus=0.6&cloud=0.3](images/cirrus.jpg)
 
@@ -4196,6 +4224,7 @@ of Nubis, Schneider 2023: it erodes the base shape, wispy at thin rims):
   step's length along the ray or the way through the deck: those faded
   every fine term from just under a deck (the audit of issue #9: a
   prototype's detail showed from 11.5 km only once both were taken out).
+  It is never less than half the smallest size (`CI_SMIN`, above).
   `ciFibKeep` says how much of each channel's spread a level keeps (fitted to the
   spread measured at each level), which gives the variance that is left.
 - **The way** is the ice's (`uIceWay`, below, over some 1.3 km). Where
@@ -4834,7 +4863,7 @@ waits, and for the ice program that stopped the whole browser for 4.5 to
 8 s during the loading (issue #147); a draw into one target does not
 wait. The second pass draws the field once more, during the loading: the
 time from the noise to the cirrus built stayed within its spread there
-(0.3 to 0.5 s, against 0.3 to 0.8 s). Nothing reads the ice over less than 20 m
+(0.3 to 0.5 s, against 0.3 to 0.8 s). Nothing reads the ice over less than 45 m
 (`CI_MINF`), so its finest level is read only through the mipmaps; built
 at 2048 (20 m) instead, it took a quarter of the time, but its texels,
 point-sampled where 4096's mipmap averages four, stood as rows of soft
