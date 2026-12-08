@@ -2663,7 +2663,8 @@ each cloud, not on its surface; no normal of the field enters it.
   0.1 degree: one level at a time (of those due, the one drawn longest
   ago, so that in a time-lapse each comes in turn), 16, 8, 4 and 4 rows
   of its width a frame by level and then the blur 128 rows a frame, for
-  the clouds, place and light of its first frame; none while the eye is
+  the clouds, place and light of its first frame, and 8 times as many
+  rows of places when it is drawn whole (`DMAP_FAST`; see below); none while the eye is
   under the low clouds' base. (With 512 texels of 250 m at level 1, two
   to a row of `?rows=1`'s rows 0.5 km apart, the rows seen from 11 km went
   to grain from 17 km, where photographs from aircraft keep them to 38 km;
@@ -2672,9 +2673,41 @@ each cloud, not on its surface; no normal of the field enters it.
   0.11.) The level shown then goes over to
   the new map in 32 frames, each texel a mix of the old map's at the same
   place (the grids are fixed to the world: whole texels apart) and the
-  new one's, so that nothing pops (a level shown for the first time
-  starts the picture's mean again, and the frames go on: when the last
-  level came so, the picture stopped without it). Drawn again for the
+  new one's, so that nothing pops. The maps are shown only while they are
+  whole for what is drawn: every level drawn for these clouds and for a
+  light within 1 degree of the present one (`DMAP_HOLD`); else the deck
+  has main's light, the maps' weight nought (`dmap.show`,
+  `uDmapAt[3].w`). Other clouds, or a turn of the light by more than 1
+  degree from one frame to the next (the time, the date, the place, a
+  weather chosen in the panel), take them off with the change itself, so
+  that what is drawn is always one light; a slower turn (the page's
+  clock, a hand on the time slider) lets them go over 2 s (`DMAP_SHOW`):
+  taken off at once there, they made the picture jump by 20 % 1 s after
+  a time-lapse at 10 minutes a second began, at a sun of 8 degrees. A
+  level being drawn for a light 1 degree off the present one is begun
+  again (it would come too late); a level that comes while the maps are
+  off takes the place of the old one at once; and once the four are
+  whole again the maps come back over the same 2 s, the picture
+  following as it follows a level going over (without starting its mean
+  again for a move of the pattern's mean meanwhile: started again, it
+  jumped by 1 to 2 % at once). Over 1.5 s, the steepest 0.1 s of the
+  lower half of the picture took 2.6 to 2.8 % after the time slider
+  moved from a sun of 45 degrees to one of 10, where the deck's light
+  falls by 21 %; over 2 s, 1.5 %. Drawn whole, a level goes 8 times as
+  many rows of places a frame (`DMAP_FAST`; its blur at its own pace: 8
+  times as many rows of it made frames of up to 460 ms of Direct3D 11's
+  GPU time, where the slowest frame of the page before was 140 to 175
+  ms in the same runs), so that the four are whole
+  1.2 s after a change at 60 frames a second; while they are drawn so, a
+  frame takes some 1 ms more at the median and 4 ms at the 90th
+  percentile on Direct3D 11. (Before, the old maps stayed under the
+  new light while the levels were drawn again one after the other, 7 s at
+  60 frames a second: after the time slider moved from a sun of 45
+  degrees to one of 10, from 11 km over a deck of 0.9, for 3 s a deck lit
+  as at 45 degrees in the colour of 10, then its light fell by 22 % in
+  0.4 s.) Levels 2 and 3 read the next finer level's new map (in the
+  store), also while the map shown goes over to it: read from the map
+  shown, the rows drawn meanwhile took their own places' light. Drawn again for the
   way flown only (the same clouds and light), a level keeps its places'
   light (full floats, a texture per level) and takes it moved by whole
   texels; only the texels it had not are drawn, and those within the
