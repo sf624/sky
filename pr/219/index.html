@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <!-- The Pages workflow replaces "dev" with the commit (and the pull request) it publishes: shown by ?debug=1. -->
-<meta name="build" content="b0bc817 PR #219">
+<meta name="build" content="22a560f PR #219">
 <title>Sky — レイリー散乱の空</title>
 <style>
   :root {
@@ -2000,6 +2000,7 @@ uniform vec3 uRowsMean;
 // (DMAP_FLOOR, DMAP_SKY; dmapLowOn in the script).
 uniform highp sampler2DArray uDmap;
 uniform vec4 uDmapAt[DMAP_LEVELS];
+uniform vec2 uDmapDetail;
 #endif
 // The towers' models, side by side along x (see cloudShape): how far inside the model's surface a place is.
 uniform sampler3D uTower;
@@ -2117,6 +2118,14 @@ uint halfBits(float v) {
 uint halfPair(vec2 v) {
   return halfBits(v.x) | (halfBits(v.y) << 16);
 }
+#ifdef DMAP
+// The probe ?dmap=1's pattern q and the coarse and fine levels' shares (packed as wc + 2 round(255 wf); see DMAP in
+// the march) for the meter: q as a half, each share in 8 bits.
+uint dmapQBits(vec2 v) {
+  float nf = floor(0.5 * v.y);
+  return halfBits(v.x) | (uint(255.0 * (v.y - 2.0 * nf) + 0.5) << 16) | (uint(min(nf, 255.0)) << 24);
+}
+#endif
 // The first stage's values at a texel of layer l: tIn, tauCM, above, sky
 // (a), and skyLean, tauF, tauN, tauNn (b).
 void lightMapAt(ivec2 ij, int l, out vec4 a, out vec4 b) {
@@ -4639,6 +4648,19 @@ const float DMAP_LOW = 4.5;
 // Both come in with the sun over the maps' cut (uDmapAt[2].w, dmapLowOn in the script).
 const float DMAP_FLOOR = 4.5, DMAP_M20 = 0.342;
 const vec4 DMAP_SKY = vec4(1.8, 0.0935, 2.2, 1.0);
+// The two finest levels' detail (#211, step 37): under a high sun their law is soft (at 78 degrees the spread term,
+// blurred over 150 m, carries 99 % of the light), and from 11 km a deck was a felt, its lumps' outlines and the dark
+// hollows between them gone, where photographs of decks under a sun of 50 degrees have main's fine contrast (real
+// decks have lanes, thin edges, deep relief and billows that the field lacks). So their light gets the coarse
+// levels' pattern too (see DMAP_QDEPTH), over a mean of its own, the meter's over the fine levels' share (over the
+// coarse levels' mean, the fine points' q came out at 0.70 to 0.90 of it, by the view, and the deck as much darker):
+// the fine light times w (1 + mu) (b(q / <q>) - 1): w the script's (DMAP_DETAIL_K: 1.5 m^4 of the sun's sine at the
+// eye, so that decks under a low sun, which the sharp term shapes, stay as they were; nought under the moon) times the
+// pattern's strength, and 1 + mu, mu the cosine of the turn from the light (the hollows hide behind the lumps they
+// shade as the eye nears the light's own way: straight down under a sun of 78 degrees, 0.02; at full weight there,
+// the deck straight down from 11 km came apart from the Monte Carlo's, its correlation 0.81 where the step 16 gate
+// asks 0.90); bound to DMAP_DETAIL.x of the fine light below it and DMAP_DETAIL.y above (a tanh).
+const vec2 DMAP_DETAIL = vec2(0.5, 0.5);
 const float DMAP_RATE = 0.5, DMAP_DEEPK = 0.04, DMAP_UNDER = 0.1, DMAP_MU = 0.1736;
 // The coarse levels' texture (#211, step 31). A texel of 1 or 4 km holds the mean light of a cloud that the march does
 // not draw (the field read finely, straight down from 11 km): from 70 km and more the deck was a smooth sheet. The
@@ -6004,7 +6026,7 @@ void clouds(vec3 o, vec3 d, float ta, float tb, float jitter,
           float foot = 0.8 * pix * tE;
           // (The coarse levels' light, litC, and their share of the point's light, wq, apart: their pattern multiplies
           // litC after the loop.)
-          float litC = 0.0, wq = 0.0, deep = 0.0, bw;
+          float litC = 0.0, wq = 0.0, ws = 0.0, deep = 0.0, bw;
           for (int k = 0; k < LONG_N(DMAP_LEVELS); k++) {
             float nk = DMAP_NK(k), tk = DMAP_TK(k);
             vec2 uv = (ps.xz - uDmapAt[k].xy) / (nk * tk);
@@ -6013,7 +6035,10 @@ void clouds(vec3 o, vec3 d, float ta, float tb, float jitter,
             if (w > 0.0) {
               float l = rest * w * dmapLit(k, uv * (nk / float(DMAP_N)), ps, m, f, bw);
               deep += rest * w * bw;
-              if (k < 2) lit += l;
+              if (k < 2) {
+                lit += l;
+                ws += rest * w;
+              }
               else {
                 litC += l;
                 wq += rest * w;
@@ -6026,6 +6051,10 @@ void clouds(vec3 o, vec3 d, float ta, float tb, float jitter,
           // holds one over it, so that no term of uniforms alone stands in the march: see the GLSL rules), bound, at its
           // strength (uDmapAt[1].w).
           float q = exp(-DMAP_RATE * max(tauF + tauN - DMAP_QDEPTH * (-dot(d, upL)) / max(m, DMAP_MU), 0.0));
+          // The fine levels' detail (see DMAP_DETAIL).
+          float det = uDmapDetail.y * (1.0 + mu) * lit * (dmapQBound(q * uDmapDetail.x) - 1.0);
+          float bound = (det > 0.0 ? DMAP_DETAIL.y : DMAP_DETAIL.x) * lit;
+          det = bound > 0.0 ? bound * tanh(det / bound) : 0.0;
           lit += litC * (1.0 + uDmapAt[1].w * (dmapQBound(q * uDmapAt[0].w) - 1.0));
           float far = 1.0 - wMap + wMap * rest * dmapFar(m);
           // The sky's part by the column's deep term over its mean (see DMAP_SKY; beyond the last level, the mean).
@@ -6036,9 +6065,10 @@ void clouds(vec3 o, vec3 d, float ta, float tb, float jitter,
           // out. (Kept in a pair of their own, live through the march, the frame overcast took 1.15 times as long on
           // Direct3D 11, also where no coarse level lights a point; so, 1.00.)
           wIn = q;
-          tsIn = wMap * wq;
+          // (The fine levels' share, for the detail's mean, rides in tsIn in steps of 1 / 255: wc + 2 round(255 wf).)
+          tsIn = wMap * wq + 2.0 * floor(255.0 * wMap * ws + 0.5);
           one *= far;
-          many = many * far + wMap * lit;
+          many = many * far + wMap * (lit + det);
         }
       }
 #endif
@@ -8838,7 +8868,7 @@ void main() {
   // DMAP_QDEPTH), in the last half of the bits, sAmb and sLean then as halves, the sign of sOne + sMany set to say so.
   // One target, as main has: with a second, Direct3D 11 compiled the program again at its first frame, and the page
   // stood still some 8 s.)
-  if (uStage != 0.0 && dmapQ.y > 0.0) outClouds.yzw = uvec3(floatBitsToUint(max(sOne + sMany, 0.0)) | 0x80000000u, halfPair(vec2(sAmb, sLean)), halfPair(dmapQ));
+  if (uStage != 0.0 && dmapQ.y > 0.0) outClouds.yzw = uvec3(floatBitsToUint(max(sOne + sMany, 0.0)) | 0x80000000u, halfPair(vec2(sAmb, sLean)), dmapQBits(dmapQ));
 #endif
 }
 //[ middle clouds
@@ -10629,10 +10659,10 @@ uniform vec3 uBalance;        // the white balance the picture was drawn with
 uniform float uLook;          // the power of its look
 uniform float uSaturation;    // its saturation
 #ifdef DMAP
-// The probe ?dmap=1 (#211): in the rows over the blocks' (as many again), the coarse levels' pattern q weighed by their
-// share w of a point's light (see DMAP_QDEPTH in fs), read from the low clouds' layer of the passes (their last half,
-// where the sign of y says so) at the same 4 x 4 points of each block: the means of w q and of w, in 16 bits each
-// (dmapQMean in the JS takes their sums' ratio).
+// The probe ?dmap=1 (#211): in the rows over the blocks' (as many again, twice), the pattern q weighed by the coarse
+// levels' share w of a point's light (see DMAP_QDEPTH in fs), then by the fine levels' (see DMAP_DETAIL), read from the
+// low clouds' layer of the passes (their last half, where the sign of y says so; see dmapQBits) at the same 4 x 4
+// points of each block: the means of w q and of w, in 16 bits each (dmapQMean in the JS takes their sums' ratio).
 uniform highp usampler2DArray uDmapQ;
 uniform vec2 uDmapQSize;      // the part of it the last frame drew
 #endif
@@ -10670,9 +10700,11 @@ void main() {
 #ifdef DMAP
   if (gl_FragCoord.y > uBlocks.y) {
     vec2 wq = vec2(0.0);
+    float row = gl_FragCoord.y > 2.0 * uBlocks.y ? 2.0 : 1.0;
+    uint at = row > 1.5 ? 24u : 16u;
     for (int k = 0; k < 16; k++) {
-      uvec4 cl = texelFetch(uDmapQ, ivec3((floor(gl_FragCoord.xy) - vec2(0.0, uBlocks.y) + (vec2(k & 3, k >> 2) + 0.5) / 4.0) / uBlocks * uDmapQSize, 1), 0);
-      vec2 qw = cl.y >= 0x80000000u ? unpackHalf2x16(cl.w) : vec2(0.0);
+      uvec4 cl = texelFetch(uDmapQ, ivec3((floor(gl_FragCoord.xy) - vec2(0.0, row * uBlocks.y) + (vec2(k & 3, k >> 2) + 0.5) / 4.0) / uBlocks * uDmapQSize, 1), 0);
+      vec2 qw = cl.y >= 0x80000000u ? vec2(unpackHalf2x16(cl.w).x, float((cl.w >> at) & 0xffu) / 255.0) : vec2(0.0);
       wq += vec2(qw.x * qw.y, qw.y);
     }
     vec2 cq = floor(clamp(wq / 16.0, 0.0, 1.0) * 65535.0 + 0.5), hq = floor(cq / 256.0);
@@ -15322,7 +15354,7 @@ const SkySound = (() => {
     const blocks = { target: gl.createFramebuffer(), texture: gl.createTexture() };
     // (The probe ?dmap=1: as many rows again over the blocks, for the coarse levels' pattern; see dmapQMean. Its own
     // target, read with a second read, cost some 2 ms of each frame on Direct3D 11.)
-    const meterRows = METER[1] * (DMAP ? 2 : 1);
+    const meterRows = METER[1] * (DMAP ? 3 : 1);
     gl.activeTexture(gl.TEXTURE6);
     gl.bindTexture(gl.TEXTURE_2D, blocks.texture);
     gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA8, METER[0], meterRows);
@@ -15337,55 +15369,70 @@ const SkySound = (() => {
     }
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     const meterAll = new Uint8Array(METER[0] * meterRows * 4), meterBytes = meterAll.subarray(0, METER[0] * METER[1] * 4);
-    // The probe ?dmap=1's pattern (see DMAP_QDEPTH in fs): its blocks as read; the mean the meter last read (dmapQAim)
-    // and the trust in it (dmapPAim, from its weight); the mean the frames use (dmapQ) and the pattern's strength
-    // (dmapP), which follow them over DMAP_Q_TIME, so that neither the level nor the texture jumps with a reading (the
-    // mean in log, at the pace of the trust: a reading of little weight barely moves it). The strength is nought, the
-    // light the texel's, until the first reading (and without EXT_color_buffer_float, which the maps need), and
-    // after the maps go off or the scene is reset, which forget the mean (dmapQForget). dmapLitWith: the mean and
-    // strength the picture's past was lit with; a move of the two by DMAP_Q_STEP of the light starts its mean again,
-    // as a turn of the light does (dmapQMoved), and the frames go on while they follow (dmapQFollow).
-    const qBytes = DMAP ? meterAll.subarray(meterBytes.length) : null, DMAP_Q_TIME = 0.5, DMAP_Q_WEIGHT = 0.02, DMAP_Q_STEP = 0.01;
-    let dmapQ = null, dmapQAim = null;
-    let dmapP = 0, dmapPAim = 0, dmapLitWith = [1, 0];
-    // The coarse levels' pattern's mean over the picture, weighed by their share of each point's light: the blocks'
-    // sums of w q over those of w. Its trust: the blocks' mean of w over DMAP_Q_WEIGHT (the coarse levels lighting
-    // all of a fiftieth of the picture), smoothly up to 1.
-    const dmapQMean = () => {
+    // The probe ?dmap=1's patterns (see DMAP_QDEPTH and DMAP_DETAIL in fs), two, each in rows of blocks of its own over
+    // the picture's: [0] the coarse levels' pattern, [1] the fine levels' detail, each weighed by those levels' share of
+    // a point's light. For each: the mean the meter last read (aim) and the trust in it (pAim, from its weight); the
+    // mean the frames use (q) and the pattern's strength (p), which follow them over DMAP_Q_TIME, so that neither the
+    // level nor the texture jumps with a reading (the mean in log, at the pace of the trust: a reading of little weight
+    // barely moves it). The strength is nought, the light the texel's, until the first reading (and without
+    // EXT_color_buffer_float, which the maps need), and after the maps go off or the scene is reset, which forget the
+    // mean (dmapQForget). litWith: the mean and strength the picture's past was lit with; a move of the two by
+    // DMAP_Q_STEP of the light starts its mean again, as a turn of the light does (dmapQMoved), and the frames go on
+    // while they follow (dmapQFollow).
+    const qBytes = DMAP ? [1, 2].map(i => meterAll.subarray(i * meterBytes.length, (i + 1) * meterBytes.length)) : null;
+    const DMAP_Q_TIME = 0.5, DMAP_Q_WEIGHT = 0.02, DMAP_Q_STEP = 0.01;
+    const dmapPattern = () => ({ q: null, aim: null, p: 0, pAim: 0, litWith: [1, 0] });
+    // The weight of each pattern's light: the coarse levels' 1, the detail's DMAP_DETAIL_K.x m^DMAP_DETAIL_K.y (m the
+    // sine of the sun's height; see DMAP_DETAIL in fs), nought under the moon.
+    const DMAP_DETAIL_K = [1.5, 4];
+    const dmapWeight = k => k === 0 ? 1 : state.light === state.sun ? DMAP_DETAIL_K[0] * Math.max(state.light[1], 0) ** DMAP_DETAIL_K[1] : 0;
+    let dmapQs = [dmapPattern(), dmapPattern()];
+    // A pattern's mean over the picture, weighed by its levels' share of each point's light: the blocks' sums of w q
+    // over those of w. Its trust: the blocks' mean of w over DMAP_Q_WEIGHT (the levels lighting all of a fiftieth of
+    // the picture), smoothly up to 1.
+    const dmapQMean = () => dmapQs.forEach((P, k) => {
+      const bytes = qBytes[k];
       let wq = 0, ww = 0;
-      for (let i = 0; i < qBytes.length; i += 4) {
-        wq += qBytes[i] * 256 + qBytes[i + 1];
-        ww += qBytes[i + 2] * 256 + qBytes[i + 3];
+      for (let i = 0; i < bytes.length; i += 4) {
+        wq += bytes[i] * 256 + bytes[i + 1];
+        ww += bytes[i + 2] * 256 + bytes[i + 3];
       }
-      const t = passes ? Math.min(1, ww / (65535 * qBytes.length / 4) / DMAP_Q_WEIGHT) : 0;
-      dmapPAim = t * t * (3 - 2 * t);
-      if (dmapPAim > 0) {
-        dmapQAim = wq / ww;
-        if (dmapQ === null) dmapQ = dmapQAim;
+      const t = passes ? Math.min(1, ww / (65535 * bytes.length / 4) / DMAP_Q_WEIGHT) : 0;
+      P.pAim = t * t * (3 - 2 * t);
+      if (P.pAim > 0) {
+        P.aim = wq / ww;
+        if (P.q === null) P.q = P.aim;
       }
-    };
+    });
     // (The strength goes at a steady pace, 1 in DMAP_Q_TIME; the mean, in log, by a share of its way, and at least by
     // DMAP_Q_STEP in DMAP_Q_TIME, so that both arrive and the frames stop.)
     const dmapQFollow = dt => {
       const f = dt / DMAP_Q_TIME;
-      if (dmapQ !== null && dmapQAim !== null) {
-        const e = Math.log(dmapQAim / dmapQ);
-        const s = Math.min(Math.abs(e), Math.abs(e) * (1 - Math.exp(-f)) + DMAP_Q_STEP * f) * dmapPAim;
-        dmapQ = s >= Math.abs(e) ? dmapQAim : dmapQ * Math.exp(Math.sign(e) * s);
+      let going = false;
+      for (const [k, P] of dmapQs.entries()) {
+        if (P.q !== null && P.aim !== null) {
+          const e = Math.log(P.aim / P.q);
+          const s = Math.min(Math.abs(e), Math.abs(e) * (1 - Math.exp(-f)) + DMAP_Q_STEP * f) * P.pAim;
+          P.q = s >= Math.abs(e) ? P.aim : P.q * Math.exp(Math.sign(e) * s);
+        }
+        P.p = Math.abs(P.pAim - P.p) <= f ? P.pAim : P.p + Math.sign(P.pAim - P.p) * f;
+        const w = dmapWeight(k);
+        going = going || w * Math.abs(P.p - P.pAim) > 0 || (P.q !== null && w * P.pAim * Math.abs(Math.log(P.aim / P.q)) > DMAP_Q_STEP / 4);
       }
-      dmapP = Math.abs(dmapPAim - dmapP) <= f ? dmapPAim : dmapP + Math.sign(dmapPAim - dmapP) * f;
-      return dmapP !== dmapPAim || (dmapQ !== null && dmapPAim * Math.abs(Math.log(dmapQAim / dmapQ)) > DMAP_Q_STEP / 4);
+      return going;
     };
     const dmapQMoved = () => {
-      const [q, p] = dmapLitWith;
-      if (Math.abs(dmapP - p) + dmapP * Math.abs(Math.log((dmapQ ?? q) / q)) <= DMAP_Q_STEP) return false;
-      dmapLitWith = [dmapQ ?? 1, dmapP];
-      return true;
+      let moved = false;
+      for (const [k, P] of dmapQs.entries()) {
+        const [q, p] = P.litWith;
+        if (dmapWeight(k) * (Math.abs(P.p - p) + P.p * Math.abs(Math.log((P.q ?? q) / q))) <= DMAP_Q_STEP) continue;
+        P.litWith = [P.q ?? 1, P.p];
+        moved = true;
+      }
+      return moved;
     };
     const dmapQForget = () => {
-      dmapQ = dmapQAim = null;
-      dmapP = dmapPAim = 0;
-      dmapLitWith = [1, 0];
+      dmapQs = [dmapPattern(), dmapPattern()];
     };
     const levels = new Float64Array(METER[0] * METER[1]);
     // The exposure the meter last asked for (log2); the frames since the
@@ -16652,7 +16699,7 @@ const SkySound = (() => {
       }
       // (Where things were when each layer was drawn, for every program
       // that reads the maps; and the pattern's mean and strength.)
-      const frame = [...each, ...(dmap ? [['uniform4fv', 'uDmapAt', dmap.levels.flatMap((L, k) => { const s = L.at ? shiftOf(L.at) : [0, 0]; return [L.corner[0] - s[0], L.corner[1] - s[1], L.for && L.for === dmap.key ? dmapHigh(k, v.alt) : 0, k === 0 ? 1 / Math.max(dmapQ ?? 1, 1e-3) : k === 1 ? dmapP : k === 2 && state.light === state.sun ? dmapLowOn(dmap.levels) : 0]; })]] : []), ...(lut ? [['uniform1f', 'uLutScale', lutScale(v.alt)], ['uniform3fv', 'uLutLight', lutLight(v.alt)]] : []), ...maps.map(([m]) => ['uniform2fv', m.column ? 'uColumnShift' : 'uShadowShift', m.at.flatMap(shiftOf)]),
+      const frame = [...each, ...(dmap ? [['uniform4fv', 'uDmapAt', dmap.levels.flatMap((L, k) => { const s = L.at ? shiftOf(L.at) : [0, 0]; return [L.corner[0] - s[0], L.corner[1] - s[1], L.for && L.for === dmap.key ? dmapHigh(k, v.alt) : 0, k === 0 ? 1 / Math.max(dmapQs[0].q ?? 1, 1e-3) : k === 1 ? dmapQs[0].p : k === 2 && state.light === state.sun ? dmapLowOn(dmap.levels) : 0]; })], ['uniform2fv', 'uDmapDetail', [1 / Math.max(dmapQs[1].q ?? 1, 1e-3), dmapWeight(1) * dmapQs[1].p]]] : []), ...(lut ? [['uniform1f', 'uLutScale', lutScale(v.alt)], ['uniform3fv', 'uLutLight', lutLight(v.alt)]] : []), ...maps.map(([m]) => ['uniform2fv', m.column ? 'uColumnShift' : 'uShadowShift', m.at.flatMap(shiftOf)]),
         ...(mid && mid.ready ? [['uniform2fv', 'uMidShift', shiftOf(mid.at)]] : [])];
       lap('maps');
       // The first stage of the clouds' light, then the frame, which reads it.
