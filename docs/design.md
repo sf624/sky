@@ -2781,14 +2781,15 @@ each cloud, not on its surface; no normal of the field enters it.
   writes q and their share of its light (the last lit point's: the
   march keeps them in two values only a point still waiting for its
   light reads, `wIn` and `tsIn`, as a pair of their own carried through
-  the march cost some 15 % of the frame on Direct3D 11) as two halves in
-  the last word
-  of its layer's bits (sAmb and sLean then as halves in the third, the
+  the march cost some 15 % of the frame on Direct3D 11; `tsIn` holds the
+  fine levels' share too, see below) in the last word of its layer's bits
+  (q as a half, each share in 8 bits: `dmapQBits` (sAmb and sLean then as halves in the third, the
   sign of the second set to say so; one target, as on main: with a
   second, Direct3D 11 compiled the program again at its first frame and
   the page stood still some 8 s), the exposure's meter takes their means
-  over its blocks at the same 16 points (in as many rows again over its
-  blocks', read with them in one read: in a second target, read with a
+  over its blocks at the same 16 points (in twice as many rows again over
+  its blocks', the coarse share's and the fine share's, read with them in
+  one read: in a second target, read with a
   second read, they cost some 2 ms of each frame on Direct3D 11), and the
   frames take the ratio of the sums (`dmapQMean`).
   The light is the texel's times `1 + p (b(q / <q>) - 1)`: b bounds the
@@ -2825,6 +2826,39 @@ each cloud, not on its surface; no normal of the field enters it.
   the sine, set so that it lies between level 0 straight down from 11 km
   and level 2 from 40 km, within 5 % of each at suns of 10 to 78
   degrees: the relief's mean moves with the distance).
+  Under a high sun that law is soft: at 78 degrees the spread term
+  (blurred over 150 m) carries 99 % of the light, and from 11 km the deck
+  was a felt, its lumps' outlines and the dark hollows between them gone
+  (contrast by octave, the band-pass of 1, 2, 4 and 8 pixels over the
+  mean: 0.005 to 0.023, where photographs of closed decks under a sun of
+  about 50 degrees show 0.018 to 0.040, and main 0.020 to 0.038). At lump
+  scale that soft deck matches a Monte Carlo of the page's own field; real
+  decks have lanes, thin edges, deep relief and billows that the field
+  lacks. So the two finest levels' light gets a detail term (#211, step
+  37), the same pattern as the coarse levels': the fine light times
+  `w p_f (b(q / <q>_f) - 1)`, its mean <q>_f the meter's over the fine
+  levels' share (a pattern of mean nought over the frame; with the coarse
+  levels' mean, the fine points' q came out at 0.70 to 0.90 of it, by
+  the view, and the deck darker by as much), its strength p_f and its
+  following as the coarse pattern's (`dmapQs[1]`, `uDmapDetail`). It is
+  bound by `DMAP_DETAIL`, half the fine light on either side (a tanh).
+  Its weight is `w (1 + mu)`: w = 1.5 m^4 (`DMAP_DETAIL_K`; m the sine
+  of the sun's height at the eye, nought under the moon), 1.4 at 78
+  degrees, 0.38 at 45, 0.02 at 20 and 0.001 at 10, so the decks under a
+  low sun, whose light the sharp term already shapes, stay as they were
+  (from 10 degrees down, at most 1 level of 255); and 1 + mu, mu the
+  cosine of the turn from the light: the hollows hide behind the lumps
+  they shade as the eye nears the light's own way (straight down under a
+  sun of 78 degrees, 0.02; from 11 km at 45 degrees down across the sun,
+  0.31). At full weight straight down, the deck from 11 km came apart
+  from the Monte Carlo's (correlation 0.81 at 78 degrees, where step 16's
+  gate asks 0.90). A move of the mean or strength counts by w when the
+  picture is lit anew. (Main's light
+  scattered once, kept as a pattern of mean nought over the relief's own,
+  `one - p0 e^-tauRel`, darkened the deck in soft blotches at lump scale
+  rather than outlining its lumps, and its mean was not nought; the same
+  pattern over the relief's sharp term, `q / b.y`, came out 9 to 38 %
+  brighter and too strong at lump scale.)
   Without it, from 3 km the deck was a smooth blur and from 11 km towards
   the sun the lit crests lost their sparkle, near and some 20 to 60 km
   off. The light per unit of the
