@@ -1,0 +1,98 @@
+# Sky
+
+日本語: [README.ja.md](README.ja.md)
+
+A web page that draws the sky as seen from the window of an aircraft.
+It draws the air, low clouds, the sea, high thin cloud, the sun, the moon
+and the stars, from the way light scatters.
+
+**The page: https://sf624.github.io/sky/**
+
+[![Clouds, sea and thin cloud, seen from 11 km](docs/images/cruise.jpg)](https://sf624.github.io/sky/?date=319&at=150,90)
+
+<p>
+<a href="https://sf624.github.io/sky/?date=319&time=16.75&yaw=60&pitch=-6&at=200,150"><img src="docs/images/sunset.jpg" width="49%" alt="Late afternoon: a low sun and its glare on the sea"></a>
+<a href="https://sf624.github.io/sky/?date=319&time=10&alt=1.9&cloud=0.7&pitch=-3&at=150,90"><img src="docs/images/cloud-tops.jpg" width="49%" alt="At 1,900 m: the tops of the clouds just below"></a>
+<a href="https://sf624.github.io/sky/?date=319&time=13&yaw=17&pitch=-25&cloud=0.25"><img src="docs/images/sea.jpg" width="49%" alt="The sea towards the sun: glitter on the waves, and the shadows of clouds"></a>
+<a href="https://sf624.github.io/sky/?date=200&time=22&moon=10&yaw=34&pitch=10&cloud=0.3&cirrus=0"><img src="docs/images/night.jpg" width="49%" alt="Night: the moon, stars, and moonlight on the sea"></a>
+<a href="https://sf624.github.io/sky/?date=172&lat=35&time=19.5&yaw=121&pitch=-3"><img src="docs/images/twilight.jpg" width="49%" alt="Twilight: the glow after sunset, and thin clouds still in the sun's light"></a>
+<a href="https://sf624.github.io/sky/?date=172&lat=35&time=18.5&alt=400&yaw=111.7&pitch=-18&cloud=0.5"><img src="docs/images/orbit.jpg" width="49%" alt="From 400 km: the curve of the Earth, the thin blue line of the air, and the sun's glitter on the sea"></a>
+</p>
+
+Click a picture to open the page with that view.
+
+## How to use it
+
+Drag the view to look around, with the mouse or a finger. The page starts
+looking out of a window to the right: drag to the right to look ahead.
+
+You can also fly the aircraft, with these keys (while no control of the
+panel has the focus) or with the stick at the bottom left of a touch screen:
+
+| Key | What it does |
+|---|---|
+| **← →** or **A D** | Bank to the left or right. A banked aircraft turns. |
+| **↑ ↓** or **W S** | Lower or raise the nose (↑ pushes it down). The aircraft descends or climbs. |
+| **Q E** | Turn with the rudder, without banking. |
+| **L**, or **Level** in the panel | Back to straight and level flight. |
+| **H**, or **HUD** in the panel | Show or hide the HUD: the speed, the altitude and the heading, in green. |
+| **I** | Show or hide a debug box, with the address that draws this view again. |
+
+The panel at the bottom changes the time, the place, the weather and the flight:
+
+| Control | What it does |
+|---|---|
+| **Play (▶)**, **Speed of time** | Runs the time, from real time to an hour a second. |
+| **Now (clock)** | Today's date and the present time, in real time. |
+| **Here and now (pin)** | The sky where you are, now. The browser asks first; the place is sent nowhere. |
+| **Time**, **Date**, **Clock** | The time of day and the day of the year, in local solar time or UTC. |
+| **Latitude**, **Longitude** | Where you are. The longitude counts only on the UTC clock. |
+| **Moon** | The age of the moon, 0 to 29.5 days. |
+| **Weather** | Eight weathers, or a random one (the die). The address keeps it, to share the sky. |
+| **Haze**, **Wind at sea** | A whiter horizon; a wider glare of the sun on the sea, and whitecaps. |
+| **Altitude**, **Speed** | 300 m to 400 km (type an exact height beside the slider); 0 to 30,000 km/h. |
+| **Clouds**, **Middle clouds**, **Thin clouds** | The amount of low cloud, middle cloud and high thin cloud. |
+| **Sound**, **Volume** | Background sound: off, airliner, near engines or wind. |
+| **Resolution**, **Quality** | The most pixels drawn, and the level of detail. Lower them on a phone or laptop. |
+| **Language / 言語** | English or Japanese. At first, as the browser prefers. |
+
+The panel and the full-screen button fade when nothing moves; move the mouse,
+touch the screen or press a key to bring them back. The browser remembers
+the language, the HUD, the sound and its volume, the resolution and the quality.
+
+A view can also be given in the address, for example `?time=16.75&yaw=60&pitch=-6`.
+All the parameters are listed in [docs/development.md](docs/development.md#url-parameters).
+
+Details of each control, its range and its limits, and how the picture is made:
+[docs/manual.md](docs/manual.md).
+
+## What it needs
+
+- A browser with WebGL2. Without it, the page says so.
+- A fast GPU. On an RTX 3090 a frame takes about 9 ms at 2560×1440. Laptops
+  and phones are slower: lower the Quality or the Resolution, or set the
+  Speed to 0.
+- A few seconds at the first start, while the page prepares the picture.
+
+Details, with the times measured: [docs/manual.md](docs/manual.md#what-it-needs).
+
+## What is unfinished
+
+- From orbit, how the Earth itself looks, its clouds and its night side, is
+  still to come.
+- Land is only a probe, shown with `?land=1`.
+- Known flaws and plans are in the
+  [issues](https://github.com/sf624/sky/issues).
+
+## Licence
+
+MIT licence ([LICENSE](LICENSE)).
+A few small pieces of code and data by others are under their own terms (MIT, BSD and others); [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) lists them, with the star data from Wikidata (CC0).
+The land of the probe (`?land=1`) is made from Blue Marble: Next Generation, credit "NASA Earth Observatory"; from the Copernicus Global Land Service's Land Cover 100 m (CC BY 4.0), modified; and from Natural Earth (public domain).
+
+## For developers
+
+How the page works and how to work on it is in [docs/](docs/).
+
+- [docs/design.md](docs/design.md): how a frame is made
+- [docs/development.md](docs/development.md): running the page, judging a change, the rules
