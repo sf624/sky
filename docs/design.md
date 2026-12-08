@@ -1917,7 +1917,10 @@ seen from far above.)
 - **A dome over each disc**: half an ellipsoid as wide as the disc and as
   high as the layer lets a whole cell's be (`CF_DOME` = 1 of the layer's
   depth for the 4 km cells, `CF_SIZES` = 0.65 and 0.4 of that for the
-  smaller), as a distance in km to first order (`heapKm`: `(1 - E) E` over
+  smaller), and never lower than `CF_TALL` = 0.3 of the widest the disc may
+  be (so a heap of 4 to 7 km is up to some 1 km high wherever the layer is
+  shallow; the layer's bound over the heaps, `tHeap`, and their sinking
+  into a forming sheet, `sink`, count that height), as a distance in km to first order (`heapKm`: `(1 - E) E` over
   the gradient's length, `E` the ellipsoid's own measure). So a small disc
   is a low dome and a large one a high one, and discs that overlap keep
   their domes, with a cleft between; the nearest of the three sizes counts.
@@ -1927,18 +1930,33 @@ seen from far above.)
   with the field without the fine noise (the light sees them), of 285 to
   36 m with it (within mip 1.5), and of 38 to 5 m near the eye. Each moves
   the dome's surface out by `CF_HEAD` km per unit of its height over
-  `CF_HEAD0` = 0.36 (about the mean). Each size carves the crowns of the
+  `CF_HEAD0` = 0.36 (about the mean): 0.3, 0.5, 0.45 and 0.3 km for the
+  heads of 2 km to 250 m, the largest weighed by how well they fit the
+  cloud there (below). Each size carves the crowns of the
   size above it fully and its seams `CF_GATE` = 0.6 as much. A seam goes no
   deeper than `CF_SEAM` = 0.3: it has a floor, which bears the smaller
   heads. The two largest sizes' seams go in by half the dome's height here
   at most (no pit through a heap), and all the seams together, eased in,
-  by no more than `CF_SEAMS` = 0.1 km and 0.3 of the dome's height over
-  the place: the heads are relief, tens to a few hundred metres deep, on
-  one cloud, and cut only its rim and its thinnest parts, so its outline
-  stays ragged. (With no such floor the seams of the heads of 1 km to
+  by no more than `CF_SEAMS` = 0.25 km and 0.45 of the dome's height over
+  the place: the heads are relief, a few hundred metres deep, on one
+  cloud, deepest in its middle, and cut only its rim and its thinnest
+  parts, so its outline stays ragged. (With no such floor the seams of the heads of 1 km to
   250 m went in up to 0.9 km together and cut every dome into lumps of
-  0.3 to 0.6 km: from 11 km, grains of one size.) They grow in over the lowest 0.4 of the
-  heap's height, the smaller ones are smaller on a low dome (`heapSmall`),
+  0.3 to 0.6 km: from 11 km, grains of one size. With 0.1 km and 0.3 of
+  the height, a large heap's rim and its low parts were smooth: a raft
+  with a soft rounded rim from 3 km, a lens from below.) They grow in over
+  the lowest 0.4 of the heap's height. Each size of the heads of 2 km to
+  250 m is as large as the dome there lets it fit: whole where the dome
+  stands at least `CF_FIT` = 0.35 of the head's size over the base, smaller
+  in step below that, to `CF_FIT_MIN` = 0.4 (the heads of 285 m and less,
+  `heapSmall`, by the same law, `CF_FIT_FINE` = 0.125 km). So the rim of a
+  large heap and a small heap keep heads of their own size, hard and
+  knobbly, and the largest heads stand on the middle of a large one. (The
+  dome's height here makes it: the field of the 4 km cells stands just over
+  its threshold over most of a large disc, so the dome there is low and
+  flat. With all the heads of 500 m and less smaller there as on a small
+  dome, as before, a large heap was smooth over most of its top and its
+  whole rim.)
   and no head stands out farther than `CF_OUT` = 0.28 km nor than it is high
   over the base (a heap widens upwards from its base; no head hangs free
   beside it). (As cones, the Worley cells of the noise, heads were soft
