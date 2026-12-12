@@ -5273,7 +5273,34 @@ to 0.011 stops over 20 frames from place to place. The band of glow
   mostly from below the horizontal (the deck from above, cumulus seen
   from 3 to 11 km), level views whose dark sea or sky lets `white`
   decide, and views up at a clear or fair sky are as before (within 0.01
-  stops in 53 views at 0.3 to 11 km);
+  stops in 53 views at 0.3 to 11 km).
+  The limit is also for a white body: cloud, snow and ice. A desert seen
+  from above fills the view as a deck does, its darker quarter close to
+  its highlights, and the limit lifted it as if it were sunlit tops: with
+  `?land=1` the Sahara from 100 km straight down came out at 198 of
+  luma, cream to pink, where a photograph from the ISS has a solid tan
+  at 126. Its brightness does not tell it from cloud: the page's sand
+  stands 0.13 stops under a deck from 11 km, and the ice of Greenland
+  with the sun 20 degrees up stands lower still against the sun's light
+  than the sand does at 45. Its colour does. So the lift is taken by
+  `whiteBody`, from how warm the light seen from above is (`warm`, the
+  log of red over blue): each block's colour as the meter reads it
+  (before the white balance) against a white body's there, the sun's
+  light at `TOPS_KM` and before it the air's (as the white balance takes
+  it: `litBy`, by the air's share of the block's light), its blocks
+  weighed as for `below` and by the share of their light that is not the
+  air's. The lift is whole while `warm` is `TOPS_WARM` = 0.05 or less
+  and gone from 0.25. Cloud and snow stand at -0.2 to -0.5 (bluer than
+  the sun for the sky's light), the sea, forest and fields lower; the
+  Sahara at 0.2 to 0.9 (0.45 from 100 km straight down, 0.31 from 11
+  km). Sand now takes the key's grey: from 100 km 139 of luma, from 11
+  km 139, from 4 km 138. Without the land nothing moves (all views of
+  the checks the same), and with it decks, half cover from 11 km,
+  Greenland's ice and the forest, the Gulf's shallow water and the Po's
+  fields are as before. Clouds over the desert are darker where the
+  sand gives the frame most of its light (few clouds from 11 km, half
+  cover from 100 km: about 0.9 to 1.1 stops): the page's cloud stands
+  only some 0.5 stops over its sand, and the frame is metered as sand;
 - `white` brings `lit` to `WHITE` (2^0.3 before the tone curve: at the
   start of its shoulder, about 218 of 255) in daylight (`lit` at
   `DAY_HIGH` = 0.5 or more), and `DIM` = 0.6 stops lower for each stop
