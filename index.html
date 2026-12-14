@@ -2611,8 +2611,8 @@ vec3 swirl = vec3(0.0);
 // how far its heads of 1 km to 125 m move its surface out, km; and how much the smallest of them lets finer ones do.
 float heapKm = -9.0, heapMix = 0.0, heapHeads = 0.0, heapGate = 1.0, heapIn = 0.0, heapDeep = 9.0, heapSmall = 1.0, heapOut = 0.28, sheetF = -9.0;
 // For the light (see CAV): on a heap's surface, whether the place is on a crown (towards 1) or in a seam (towards -1)
-// between its heads, 0 elsewhere; and how much coarser than the place's level the heads are read for it.
-float heapCav = 0.0, heapCavLod = 0.0;
+// between its heads, 0 elsewhere. And how far out of the domes the heads are read (heapOut and the fine heads' share).
+float heapCav = 0.0, heapReach = 0.6;
 bool heapAll = false;
 // Whether the field is read for the column map (see columnDepth): there it holds the sheet's alone, no heaps.
 float columnOnly = 0.0;
@@ -2730,16 +2730,18 @@ const vec3 CF_SLOPE = vec3(0.15625, 0.3125, 1.25);
 // size, and a heap of 4 km bears the heads of 2 km. (Fitted by the dome's height over the place instead, the large heads
 // shrank on a large heap's flat rim, and a tall heap needed them larger again by its height: soft walls with small lumps.)
 const float CF_FIT_W = 0.667;
-// How far the heads may stand out of a dome, km: the reach of the march's reads of them (CF_OUT), and of it what the
-// fine heads add (CF_FINE_OUT). The large heads together are eased outwards to the rest, CF_OUT - CF_FINE_OUT, and the
-// fine heads are added after that, never cut: so the fine heads stay on every crown. (The sum of the large heads cut at
+// How far the heads may stand out of a dome, km: the reach of the march's reads of them at most (CF_OUT), and of it what
+// the fine heads add (CF_FINE_OUT). The large heads together are eased outwards to the rest (heapOut: less on a low
+// heap, see cloudShape), and the fine heads are added after that, never cut: so the fine heads stay on every crown.
+// (The sum of the large heads cut at
 // 0.28 km out of a dome 2 km tall: the dome's own shell moved out, its facets kept and the fine heads erased, a smooth
 // waxen mass from 4 km.)
 const float CF_OUT = 0.6, CF_FINE_OUT = 0.2;
 // The light scattered many times on a heap: in a seam between its heads CAV.x of that on a crown, by the fine heads'
-// height (CAV.y of the term, in 0.7 of their reach) and the large heads' (CAV.z, in theirs), the heads read CAV.w levels
-// coarser than the place's (so that the term has no edges where two heads meet); over its mean, 1 on a flat surface.
-const vec4 CAV = vec4(0.62, 1.2, 0.8, 1.0);
+// height (CAV.y of the term, in 0.7 of their reach) and the large heads' (CAV.z, in theirs); over its mean (CAV_MEAN,
+// so that a heap's light is about what it was without it). (Steeper, 1.8 and 1.2, crowns were bright patches with
+// straight edges, where two heads meet.)
+const vec3 CAV = vec3(0.62, 1.2, 0.8);
 const float CAV_MEAN = 0.77;
 const float CF_EDGE = 0.25;         // a heap's density per km inside its surface is 1 over this (times CF_SHARP)
 const float CF_SWIRL = 0.3;         // how far the base shape's noise moves the fine noise's place, in its tiles (low in a cloud)
@@ -3025,9 +3027,11 @@ float cloudShape(vec3 p, float lod, bool fine, out float y, out vec4 q, out floa
   formAt = 0.0;
   sheetGap = -1.0;
   heapHeads = 0.0;
+  heapCav = 0.0;
   heapIn = 0.0;
   heapDeep = 9.0;
-  heapOut = CF_OUT;
+  heapOut = CF_OUT - CF_FINE_OUT;
+  heapReach = CF_OUT;
   heapSmall = 1.0;
   // (And the three that the note above leaves out, to "no sheet, no swirl, the neutral knob": the returns above the
   // heaps' reach (t >= tTop) leave them unset, and cloudField then read those of the read before.)
@@ -3344,25 +3348,29 @@ float cloudShape(vec3 p, float lod, bool fine, out float y, out vec4 q, out floa
     vec4 hd = CF_HEAD * mix(vec4(1.0), TW_HEAD, tw);
     heapDeep = mix(CF_SEAMS.x + CF_SEAMS.y * near.y, 9.0, tw);
     near = vec2(max(near.x, towerKm + sink), mix(near.y, TW_SEAM, tw));
-    heapOut = mix(CF_OUT, TW_OUT, tw);
+    // (How far the large heads stand out, by the tallest dome here: 0.28 km on a heap under 0.8 km, as before the tall
+    // heaps, to CF_OUT - CF_FINE_OUT on one of 2 km. The march reads the heads within that and the fine heads' share:
+    // over low heaps it steps through a thinner shell.)
+    heapOut = mix(clamp(0.2 + 0.1 * max(top.x, max(top.y, top.z)), 0.28, CF_OUT - CF_FINE_OUT), TW_OUT * (1.0 - CF_FINE_OUT / CF_OUT), tw);
+    heapReach = heapOut + CF_FINE_OUT;
     heapKm = near.x - sink;
     // (Deep enough that the march reads the heads wherever their seams may reach, heapDeep on a heap.)
-    heapIn = max(min(CF_OUT, 0.5 * near.y), (1.0 - tw) * (heapDeep - CF_OUT));
+    heapIn = max(min(heapReach, 0.5 * near.y), (1.0 - tw) * (heapDeep - heapReach));
     // The heads of 1 km to 125 m, in 3D, where they may reach the surface.
     heapHeads = 0.0;
     heapGate = 1.0;
     // (The seams of the large heads go in by a share of the dome's height at most, and the smaller heads stand on
     // their floor: clamped all together, that floor was the dome itself, smooth, wherever two large seams met.)
     // (Not from so far that a texel of the read is a head and more: they are smoothed away there, and fade out before.)
-    if (heapKm > -CF_OUT && heapKm < heapIn + CF_OUT && lodH < 3.5) {
-      vec4 hk = (1.0 - smoothstep(2.5, 3.5, lodH)) * headsEach(textureLod(uHeads, q.xyz + shake * (shaken / 128.0), max(lodH + heapCavLod, 0.0)), hd * vec4(vec2(smoothstep(0.0, 0.4, heapUp)), vec2(smoothstep(0.0, 0.2, heapUp))), heapGate);
+    if (heapKm > -heapReach && heapKm < heapIn + heapReach && lodH < 3.5) {
+      vec4 hk = (1.0 - smoothstep(2.5, 3.5, lodH)) * headsEach(textureLod(uHeads, q.xyz + shake * (shaken / 128.0), max(lodH, 0.0)), hd * vec4(vec2(smoothstep(0.0, 0.4, heapUp)), vec2(smoothstep(0.0, 0.2, heapUp))), heapGate);
       vec4 fit = mix(smoothstep(0.5, 1.0, nearW / vec4(2.0, 1.0, 0.5, 0.25)), vec4(1.0, 1.0, TW_SMALL, TW_SMALL), tw);
       heapSmall = mix(smoothstep(0.5, 1.0, nearW / 0.285), TW_SMALL, tw);
       heapHeads = max(dot(hk.rg, fit.rg), -heapIn) + dot(hk.ba, fit.ba);
     }
     sheetF = f;
     // (Outside the heads' reach the march may stride farther: the field falls faster there.)
-    f = max(f, CF_K * (heapKm > 0.0 ? min(heapKm / CF_EDGE, 1.0) : min(heapKm, 2.0 * heapKm + CF_OUT)));
+    f = max(f, CF_K * (heapKm > 0.0 ? min(heapKm / CF_EDGE, 1.0) : min(heapKm, 2.0 * heapKm + heapReach)));
   }
   return f;
 }
@@ -3391,7 +3399,7 @@ float cloudField(vec3 p, float lod, bool fine, out float y, out float bump, out 
   float under = min(CF_K * veil, base);
   edge = CF_K * CF_FULL;
   bump = 0.0;
-  bool heap = heapMix > 0.0 && heapKm > -CF_OUT && base > -0.05;
+  bool heap = heapMix > 0.0 && heapKm > -heapReach && base > -0.05;
   if (co > -0.2 * CF_KNOB * CF_K * formAt || heap) {
     // How much the fine noise takes, of the most it may (e). A read without
     // it (the light's long steps, the depth maps) takes its mean: with none
@@ -3421,15 +3429,15 @@ float cloudField(vec3 p, float lod, bool fine, out float y, out float bump, out 
       }
 #endif
     }
-    if (fine && heap && heapKm < heapIn + CF_OUT && lodH < 1.5) {
+    if (fine && heap && heapKm < heapIn + heapReach && lodH < 1.5) {
       // A heap's heads of 143 to 18 m, and near the eye of 20 to 2.5 m.
       float gate = heapGate;
-      heads += heapSmall * (1.0 - smoothstep(0.5, 1.5, lodH)) * headsKm(textureLod(uHeads, q.xyz * DETAIL, lodH + 2.8 + heapCavLod), CF_HEAD1, gate);
+      heads += heapSmall * (1.0 - smoothstep(0.5, 1.5, lodH)) * headsKm(textureLod(uHeads, q.xyz * DETAIL, lodH + 2.8), CF_HEAD1, gate);
 #if Q_MICRO
       float l1 = lod + 4.7;
       if (l1 < 1.5) {
         vec3 u = vec3(fract(q.x), q.y, fract(q.z));
-        heads += (1.0 - smoothstep(0.5, 1.5, l1)) * headsKm(textureLod(uHeads, vec3(50.0 * u.x + 25.0 * u.z, 56.0 * u.y, 50.0 * u.z - 25.0 * u.x), l1 + heapCavLod), CF_HEAD2, gate);
+        heads += (1.0 - smoothstep(0.5, 1.5, l1)) * headsKm(textureLod(uHeads, vec3(50.0 * u.x + 25.0 * u.z, 56.0 * u.y, 50.0 * u.z - 25.0 * u.x), l1), CF_HEAD2, gate);
       }
 #endif
     }
@@ -3457,7 +3465,7 @@ float cloudField(vec3 p, float lod, bool fine, out float y, out float bump, out 
       // the hollows had flat roofs with hard edges, angular patches from below.)
       // The large heads eased outwards to the reach less the fine heads' share, and inwards to heapDeep; the fine heads
       // (heads, so far) added after that, uncut.
-      float outL = heapOut * (1.0 - CF_FINE_OUT / CF_OUT);
+      float outL = heapOut;
       float big = heapHeads >= 0.0 ? outL * (1.0 - exp(-heapHeads / outL)) : -heapDeep * (1.0 - exp(heapHeads / heapDeep));
       heapCav = CAV.y * heads / (0.7 * CF_FINE_OUT) + CAV.z * big / (CF_OUT - CF_FINE_OUT);
       heads += big;
@@ -4536,7 +4544,7 @@ void clouds(vec3 o, vec3 d, float ta, float tb, float jitter,
   // the heaps.)
   float one = 0.0, many = 0.0, amb = 0.0, lean = 0.0, pend = 0.0;
   bool lit = false, fog = true, waiting = false;
-  float under = 0.0, TcLit = 1.0, TcIn = 1.0, tIn = 0.0, tauStar = 0.0, TcStar = 0.0, tE = 0.0, tauAt = 0.0, wIn = 0.0, tsIn = 0.0;
+  float under = 0.0, TcLit = 1.0, TcIn = 1.0, tIn = 0.0, tauStar = 0.0, TcStar = 0.0, tE = 0.0, cavE = 0.0, tauAt = 0.0, wIn = 0.0, tsIn = 0.0;
   float above = 0.0;
   // The march stops at each point that needs the light worked out, and
   // works it out after its loop: the pixels that the GPU runs together
@@ -4563,6 +4571,7 @@ void clouds(vec3 o, vec3 d, float ta, float tb, float jitter,
       lod = log2(max(0.8 * pix * t, 0.2 * ds) / TEXEL_KM);
       p = d * t;
       f = cloudField(p, lod, true, y, bump, body, edge, lump, q, fb);
+      if (f > 0.0) cavE = heapCav;
       if (f > 0.0 && came > 1.5 * ds) {
         // Strode into a cloud: go back and walk, though not to before the
         // start (with the eye in a cloud, that would put the cloud behind
@@ -5269,19 +5278,13 @@ void clouds(vec3 o, vec3 d, float ta, float tb, float jitter,
       ms *= crease;
       diffuse *= crease;
       // On a heap, less in the seams between its heads and more on their crowns (CAV), by the heads' heights at the
-      // place: one more read of the field, its heads read CAV.w levels coarser.
-      {
-        float fa = formAt, y2, b2, o2, e2;
-        heapCav = 0.0;
-        heapCavLod = CAV.w;
-        cloudField(ps, lod, true, y2, b2, o2, e2);
-        heapCavLod = 0.0;
-        formAt = fa;
-        if (heapCav != 0.0) {
-          float cavK = mix(CAV.x, 1.0, smoothstep(-1.0, 1.0, heapCav)) / CAV_MEAN;
-          ms *= cavK;
-          diffuse *= cavK;
-        }
+      // march's last read in the cloud (cavE; 0 where no heap is), some metres from the place. (The depth towards the
+      // light cannot tell a crown from a seam on a mass 2 km thick: a tall heap was lit evenly, a waxen mass. Read
+      // again at the place itself, the same picture, a field's read more per pixel.)
+      if (cavE != 0.0) {
+        float cavK = mix(CAV.x, 1.0, smoothstep(-1.0, 1.0, cavE)) / CAV_MEAN;
+        ms *= cavK;
+        diffuse *= cavK;
       }
       // The level of the sun's light scattered many times, where the cloud
       // has depth overhead, goes by the layer's form alone (formSheet: 1 up
