@@ -182,6 +182,11 @@ same commands to WebGL. For example
 with `?land=1` they serve the land's level 2 from a folder, not from the
 data site (`SKY_LAND_TILES`).
 
+The unit tests of `tools/` (`node --test tools/test/*.test.mjs`; no GPU, no
+browser) run on every pull request and on each push to main, in the
+`test` workflow. The Python test of `make-land-tiles.py` needs numpy and
+Pillow and is not run there.
+
 **The look invariants.** `node tools/sky.mjs look` renders the views of
 the flaws the owner reported (`tools/look.json`), one still each, and
 measures each against absolute limits. No base is needed, so a flaw
@@ -1075,6 +1080,29 @@ at https://sf624.github.io/sky-land/v1/, on the page's own host, and
 [design.md](design.md#land-a-probe)). The tools never fetch it: they
 serve level 2 from a folder of their own (`SKY_LAND_TILES`, see
 `tools/README.md`).
+
+### Pictures in a pull request's description
+
+A pull request that changes the picture shows it in its description, so
+that it can be judged there without opening the previews: a section
+"Before and after" near the top, and in it, per scene, one line that says
+what to look at, a table of two pictures (before: main at the pull
+request's base; after: its head) and the scene's two preview links. The
+scenes that change most come first, small changes get an enlarged crop
+under their scene, and the views that must not get worse come last.
+
+The pictures are renders of the page (1280x720, JPEG at quality 88,
+taken at rest with `speed=0` and the panel hidden). They live on the
+branch `pr-shots`, which has no history in common with `main` and is
+never merged: one folder per pull request number, for example
+`241/cruise-before.jpg`. A description names a picture by the commit it
+was added in, so that a later change of the branch does not change it:
+
+    https://raw.githubusercontent.com/sf624/sky/<commit>/241/cruise-before.jpg
+
+Only renders of the page go there. A photograph, or a sheet that holds
+one, never does: photographs are named in the description by their
+source.
 
 ## Licences
 

@@ -2004,28 +2004,42 @@ seen from far above.)
   talks, 2022 and 2023; the models here are made at start, not drawn by
   hand).
   - *The models* (`towerLobes` in the JS, `uTower`, see [Textures made at
-    start](#textures-made-at-start)): `TW_N` = 6, each a union of 60 to
-    80 balls from a seeded generator: three piles of unlike heights side
-    by side (the tower and two shoulders), each a core along an axis that
+    start](#textures-made-at-start)): `TW_N` = 6, each a union of 140 to
+    180 balls from a seeded generator: a broad mass that narrows upwards.
+    The tower's own pile (half as wide as the tower is high at its foot,
+    0.7 to 0.85 of that at its top), three shoulders round it that reach
+    0.55 to 0.85 of its height, and four or five lower piles round those,
+    of 0.22 to 0.48 of its height. Each pile is a core along an axis that
     bends, lobes of a third to a half of its width standing out of its
-    sides in a spiral, and a crown of a few domes of unlike heights; one
-    lobe joins their feet, and a skirt of 6 to 9 low domes round them makes
-    the foot wider than the piles. The texture holds how far inside the
-    nearest lobe a place is (-0.25 to 0.07 of the box's side as 0 to 1):
-    where two lobes meet, a sharp cleft. A lobe whose middle is in the
-    lowest tenth of the box goes straight down from its middle, so the
-    foot is as wide at the base as just over it. The top is at `TW_TOP` =
-    0.7 of the box at most, the widest reach 0.4 of the side from the
-    middle axis: a model may be wider than high.
+    sides in a spiral, and a crown of a few domes of unlike heights; each
+    overlaps the tower's or a shoulder's, so the mass is one, with clefts
+    (set apart, they stood as a row of columns). One lobe joins their
+    feet, and a skirt of 6 to 9 low domes round them makes the foot wider
+    still. So the whole is about as wide as high at half its height (0.8
+    to 1.2, by the way it is seen) and keeps its lobes at every height.
+    (With two shoulders and a skirt of a third of its height the mass was
+    half as wide as high, a column among the heaps from 11 km; with low
+    shoulders and a top as wide as its foot, a stalk with a head.) The
+    texture holds how far inside the nearest lobe a place is (-0.25 to
+    0.07 of the box's side as 0 to 1): where two lobes meet, a sharp
+    cleft. A lobe whose middle is in the lowest seventh of the tower goes
+    straight down from its middle, so the foot is as wide at the base as
+    just over it. The top is at `TW_TOP` = 0.45 of the box, the widest
+    reach 0.4 of the side from the middle axis at most (a model that
+    reaches farther is drawn again).
   - *Where*: one tower at most in each cell of `TW_CELL` = 16 km of the
     weather map. The cell's hash gives its place (anywhere in the middle
-    half of the cell), its turn and its height (2.1 to 3.7 km); the model
+    half of the cell), its turn and its height (`TW_HEIGHT`: 1.2 to 3.7 km,
+    by the square of a hash, so many low and few tall); the model
     follows from the cell's place (`(x + 3 z) mod 6`: no two cells that
     touch hold the same one). Every third cell along x and along z holds
     none (`(x + 2 z) mod 3 = 1`), so that no three stand in a row. The others
     hold one as far as the air rises at the tower's place (A at mip 4 over
-    `TW_RISE` = 0.03 to 0.16) and the layer lets it (`tower`): it grows
-    out of the layer from its top down. (In cells of 8 km with the tower
+    `TW_RISE` = 0.03 to 0.16, with a share of the hash, `TW_CHANCE` =
+    0.36) and the layer lets it (`tower`): a tower that grows less is a
+    smaller whole tower, foot and shoulders and all. (With a share of
+    0.12 one stood in nearly every cell where the air rose, all of one
+    build: on the horizon at dusk, a row of teeth. In cells of 8 km with the tower
     within 0.8 km of the middle, towers in neighbouring cells stood in a
     row, 8 km apart.)
   - *In the field*: the tower leans as the heaps do, and its distance
@@ -4301,7 +4315,11 @@ cover seen from below is the same as with flat decks.
 read once: where the ray crosses the deck's middle the age is read, and
 the deck is read again where the ray crosses the height of that ice (one
 step of parallax mapping), its depth counting as many times as the ray's
-way through the deck is longer than the deck is thick.
+way through the deck is longer than the deck is thick. The age is read
+over the stretch of map in which the ray crosses a head's spread, at
+least: read finer, the height read jumped at the edge of a small dense
+form, and the place read with it, a few km along a grazing ray, which
+cut the form into hard pieces (issue #234).
 
 **Near the eye** (where the ray enters the shell within `CI_NEAR` = 2 km,
 fading to the far read by 3.5 km) the shell is marched over 3 km of the
@@ -4334,7 +4352,9 @@ the shell, a soft glow where photographs show thin lit bands; round 11's
 s5). The blend goes by the ray's slope, which flight does not change.
 A ray that crosses a deck over a long way (two to four times its
 thickness) gets a second read of the depth, a quarter of the way on, in
-the part the march leaves; where the march fades out, that part grows
+the part the march leaves, over the stretch from the first read at least
+(over a pixel alone, it drew a small form a second time under the first,
+issue #234); where the march fades out, that part grows
 with the fade to the whole deck, as a ray read flat reads it. (Taken from
 the part left up to the end of the march, the second read jumped to the
 whole deck there: a line across the sky some 20 degrees up from 11 km,
@@ -4483,7 +4503,9 @@ channel, which the scene mixes by the cirrus's map (below):
   flocks with wide gaps (cirrus floccus): spread more widely, their heads
   stood all over the sky as small white dabs. The scene cuts the thin edge of a flock off
   and makes its core denser (`q.b`), so that a tuft stands as a small,
-  bright cell.
+  bright cell; only where the footprint is finer than the tufts (fading
+  out from 0.05 to 0.3 km): over a wider one the cut fell on their mean,
+  which it either erased or cut into a hard-edged lump (issue #234).
 - **Large systems** (A): the tails' code with cells of 20 by 13.5 km (2 by
   3 to the tile), up to four heads of some 1.2 km, tails 10 to 36 km
   long and 0.07 to 0.2 of that wide, at 0.8 of the ice, without
@@ -4587,10 +4609,29 @@ of Nubis, Schneider 2023: it erodes the base shape, wispy at thin rims):
   prototype's detail showed from 11.5 km only once both were taken out).
   `ciFibKeep` says how much of each channel's spread a level keeps (fitted to the
   spread measured at each level), which gives the variance that is left.
-- **The way** is the ice's (`uIceWay`, below, over some 0.45 km). Where
+- **The way** is the ice's (`uIceWay`, below, over some 1.3 km). Where
   the ice has no clear way (a veil, a round head), both decks' fibres run
   one way, 13 degrees from each deck's flow: along each deck's own flow,
   the fibres of two veils crossed as a weave seen from just under them.
+  (Over some 0.45 km, the way wrapped round the lumps of a head, and the
+  fibres with it: the edge of a plume stood as marbled swirls, and a
+  dense plume seen from just under the deck had dark wavy threads, issue
+  #234. Over 1.3 km the ways of the lumps cancel, and the plume's way, or
+  the flow, leads. Taking the finer way only where it agrees with the
+  coarser one kept most of the swirls. A hook tighter than some 1 km
+  loses its fibres along the hook.)
+- **Strands start and end one by one.** The ice is read moved along the
+  fibres by their own noise (`CI_FIB_SHIFT` = 0.3 km at a spread of 1:
+  the dense strands one way, the thin places the other), so that at a
+  head and at the end of a tail the strands stick out one by one, and the
+  edge of a plume frays into strands. The move is along the fibres' axis
+  times its share of the deck's flow (the tile's x), which needs no sign
+  and so jumps nowhere. Near the eye each sheet keeps its move with its
+  fibres. (Shaped by the fibres alone, every strand stopped where the ice
+  stopped: a short tail seen along its length stood as a brush mark, its
+  strands ending on one curve, issue #234. Moved by noise of its own,
+  the edge of a dense plume broke into teeth with hard sides, a comb; by
+  0.5 km, into blades.)
 - **Patches.** A direction that changes from place to place gives no
   frame to draw noise in. The tile is cut into patches (`CI_FIB_P` = 16 to
   a side, some 2.5 km), each with a frame of its own round its anchor: the
@@ -4634,7 +4675,11 @@ of Nubis, Schneider 2023: it erodes the base shape, wispy at thin rims):
   thin ice (a rim frays into filaments with gaps between them; thin ice
   is fibres all through) and falls to `CI_FIB_B.y` = 0.35 in dense cores
   (from 0.015 to 0.23 of ice: soft and milky, with strands and thin
-  places). The veil, the bands' body and the thin veil take `CI_FIB_B.z`
+  places). In the densest cores (from 0.05 to 0.33 of ice) the fibres
+  are bright strands alone: `1 + x` above the mean and 1 below it, over
+  its mean `1 + 0.399 s`. (With thin places there too, a dense plume seen
+  from just under the deck showed the grey, shaded layer under it
+  through them as dark threads, issue #234.) The veil, the bands' body and the thin veil take `CI_FIB_B.z`
   = 0.32 (0.21 at the top of the slider, where the veil evens out): a
   milky body with fine streaks. (The exponent on both sides, a log-normal
   depth, as at first: its long tail drew a few thin bright threads on a
@@ -4893,10 +4938,21 @@ on the map.
   filter, which read finer than the footprint.
 - **The depth of a deck far off.** A ray crosses a deck aslant over
   hundreds of metres or more, and the ice it meets at different heights
-  does not line up: the footprint grows by 0.08 of the way through the
-  deck along the ray (not across it: blurred across too, the strands of
-  distant plumes averaged out to smooth patches); from the ground the
-  blur is about a pixel. Near the eye the march takes its place.
+  does not line up: the footprint grows along the ray by the stretch of
+  map over which the ray crosses the whole deck (not across it: blurred
+  across too, the strands of distant plumes averaged out to smooth
+  patches); from the ground the blur is about a pixel. A form's ice spans
+  more height than the march's spread (fall streaks hang over km), and a
+  ray that grazes a form narrower than its crossing leaves it through its
+  side: over the whole crossing, such a form has the depth of its share of
+  it. (Over the height of the ice's spread alone, `ciSpread`'s full width
+  at half the peak, 0.19 to 0.52 of the way, a tail some 8 to 30 km off
+  and 3 to 10 degrees up from 11 km was a flat sheet seen edge on: an
+  opaque white plate with pointed ends, issue #234. At 0.08 of the way,
+  half a head's spread, a small dense tuft some 10 km off and 9 degrees
+  up was a lens a few pixels high, its outline as hard as the pixel;
+  beside a low sun, two white flecks.) Near the eye the march takes its
+  place.
 - Light: forward scattering by ice. A narrow diffraction peak within a
   degree or two of the sun, `CI_FWD` = 0.4 of the light scattered once,
   so that the glow round the sun stays small; it is a round aureole: it
@@ -7310,7 +7366,7 @@ later if the page starts without cirrus: when cirrus is first shown):
 | `uStars` | 1 | 1024 x 128, RGBA32F, nearest | JS, `buildStars` | Star catalogue |
 | `uNoise` | 2 | 128^3, RGBA8, mipmapped, repeating | `noise` shader | R: Perlin-Worley; G, B, A: Worley at 4, 8 and 16 cells per tile (G and B rounded at their points), each with half and a quarter of that size on it. The cirrus's fibres read G, B and A in a plane (see [Cirrus](#cirrus)) |
 | `uHeads` | 22 | 128^3, RGBA8, mipmapped, repeating (9.6 MB with its mipmaps) | `noise` shader, each slice with the noise's | The heads of heaps, and (R, G, B) the domes of a sheet's top (see [Low clouds](#low-clouds)): R, G, B, A: round heads on jittered lattices of 4, 8, 16 and 32 cells per tile (each point kept 0.15 of a cell off the cell's sides; a ball of a radius of 0.4 to 0.64 of a cell, a little flatter than wide; the eight cells round the nearest corner hold every ball that reaches a place). The height of the ball's surface, 0.5 at its rim; where two meet the higher wins |
-| `uTower` | 30 | 384 x 64 x 64, R8, three levels, clamped (2 MB) | `noise` shader, a slice of each model with the noise's first 64 slices | The towers' models (see [Low clouds](#low-clouds)), six side by side along x, a slice a height: how far inside the model's surface a place is. |
+| `uTower` | 30 | 576 x 96 x 96, R8, three levels, clamped (6 MB) | `noise` shader, a slice of each model with the noise's first 96 slices (128 lobes to a draw, the draws after the first blended by `MAX`) | The towers' models (see [Low clouds](#low-clouds)), six side by side along x, a slice a height: how far inside the model's surface a place is. |
 | `uWeather` | 3 | 1024^2 over 256 km, RGBA8, mipmapped, repeating | `noise` shader | The layer of low cloud (see `cloudLayer`). R: its amount; G: its depth; B: gusts on the sea (and the level of the bases); A: where the air rises (towers) |
 | `uFar` | 12 | `FAR_MAP` = 128^2 over 256 km, RGBA32F (RGBA16F where the GPU cannot draw or filter full floats, RGBA8 where it draws no half floats), linear, repeating (256 kB) | `far` shader, one draw after the weather map's mipmaps | `far` (see `cloudLayer`): the weather map's levels 5 and 6 in equal parts, texel (i, j) at the place (i, j) / `FAR_MAP`, where both levels have their kinks, so that the filter between texels gives the field the levels give. Its texels are 2 km: the filter steps every 7.8 m (1 / 256 of a texel) and moves the noise by 4 m at most, where a read of the weather map's level 5.5 moved it by up to 25 m every 31 m. A finer map falls out of the GPU's cache and costs frame time (1024^2: 1.04 to 1.08x on Direct3D 11). Half floats come out of the filter rounded to 1 / 2048, which moves the noise by up to 10 m. A: the weather at large (see `bigCloud`), over `BIG_KM` |
 | `uWaves` | 4 | 512^2, RGBA8, mipmapped, anisotropic where available | `waves` shader | R, G: wave slopes; B: slope squared; A: streaks |

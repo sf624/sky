@@ -37,6 +37,12 @@ shown to the owner. Before and after pictures alone are not enough.
   with their source noted). They never go into the repository.
 - Put the photo-against-render sheets and the list of differences in the
   pull request's description, and show them to the owner.
+- The owner decides from the description alone. Embed pictures before |
+  after of the scenes that change and of the scenes he must check, each
+  with a line that says what to look at; preview links alone are not
+  enough. The pictures are renders of the page only and live on the
+  branch `pr-shots` (see "Pictures in a pull request's description" in
+  `docs/development.md`).
 - Run `node tools/sky.mjs look` before pushing any change of `index.html`
   (`check` runs it first), and put its lines in the pull request's
   description. Add the contact sheet of its views, before | after
@@ -71,6 +77,8 @@ See "Realism" in `docs/development.md`.
 
 - `README.md`: for users, in English. `README.ja.md`: its Japanese
   version. Keep both in step.
+- `docs/manual.md`: each control in full, for users. `docs/manual.ja.md`:
+  its Japanese version. Keep both in step, and with the READMEs.
 - `docs/design.md`: how a frame is made.
 - `docs/development.md`: running, URL parameters, judging a change, GLSL
   rules, GPU time, publishing, licences.
