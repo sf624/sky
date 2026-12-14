@@ -841,12 +841,25 @@
      ],
      "cloudLuma": 150,
      "max": 0.063
+    },
+    {
+     "measure": "blobRelief",
+     "label": "relief inside each blob at its own scale (0.9 of #107)",
+     "region": [
+      0,
+      0,
+      1,
+      1
+     ],
+     "cloudLuma": 150,
+     "min": 1.94
     }
    ],
    "reference": {
     "#107": {
      "relief": 0.0351,
-     "blobSize": 0.0503
+     "blobSize": 0.0503,
+     "blobRelief": 2.16
     },
     "#111": {
      "relief": 0.025,
@@ -882,12 +895,25 @@
      ],
      "cloudLuma": 150,
      "max": 0.154
+    },
+    {
+     "measure": "blobRelief",
+     "label": "relief inside each blob at its own scale (0.9 of #107)",
+     "region": [
+      0,
+      0,
+      1,
+      1
+     ],
+     "cloudLuma": 150,
+     "min": 2.3
     }
    ],
    "reference": {
     "#107": {
      "relief": 0.037,
-     "blobSize": 0.1232
+     "blobSize": 0.1232,
+     "blobRelief": 2.554
     },
     "#111": {
      "relief": 0.0278,
