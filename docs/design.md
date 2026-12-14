@@ -1921,7 +1921,9 @@ seen from far above.)
   field reaches `CF_PEAK` = 0.8 at most, and its first octave, `CF_FBM` =
   0.625 of it, falls by `CF_SLOPE` per km from the middle), and `CF_TALL`
   = 1.2 of that high, less where `rmax` is under 1.5 km (in step with it)
-  and 2.3 km at most; never lower than the layer lets a whole cell's be
+  and 2.3 km at most (`hcap`: less where a lifted base leaves less room
+  under the shell's top, `CT`, for the dome and its heads; else the shell
+  cut the tallest flat); never lower than the layer lets a whole cell's be
   (`CF_DOME` = 1 of the layer's depth for the 4 km cells, `CF_SIZES` =
   0.65 and 0.4 of that for the smaller). A disc that is a cut through the
   side of its cell's ball is a lower dome on the same ellipsoid, so a heap
@@ -2695,7 +2697,12 @@ Neumann (2001). The air, the sea and the glare read the light's map, and
 so does the clouds' own light: past its own steps towards the light (the
 long shadows of heaps on one another) and away from it (`tauB`). The
 clouds' light from below and inside reads the column's (see the light,
-above).
+above). The column holds the sheet alone, not the heaps (`columnOnly`,
+set from `uColumnMap`): it is the depth of a deck, which the light from
+below goes by. (With the heaps in it, a heap of 2 km spread its column
+over the map's texels round it, and the sheet's base beside it took the
+light of a deck that deep: dark blocks with straight edges in front of
+the heap, from 0.3 km a straight cut across it.)
 
 - **The plane.** A map lies on a plane across its lines, through the
   eye, with axes from `mapAxes` (the light's are `shX` and `shY`,

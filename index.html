@@ -2611,6 +2611,8 @@ vec3 swirl = vec3(0.0);
 // how far its heads of 1 km to 125 m move its surface out, km; and how much the smallest of them lets finer ones do.
 float heapKm = -9.0, heapMix = 0.0, heapHeads = 0.0, heapGate = 1.0, heapIn = 0.0, heapDeep = 9.0, heapSmall = 1.0, heapOut = 0.28, sheetF = -9.0;
 bool heapAll = false;
+// Whether the field is read for the column map (see columnDepth): there it holds the sheet's alone, no heaps.
+float columnOnly = 0.0;
 
 // The field at p without the fine noise. lod: how much to smooth, as a mip
 // level of the noise (negative: finer than its texels). Also gives the
@@ -3083,8 +3085,9 @@ float cloudShape(vec3 p, float lod, bool fine, out float y, out vec4 q, out floa
   // follows the region, and from 40 km some places at 0.5 have a form of 0.8.) (heapMix: 1 where there are heaps at
   // all; all: nothing but heaps.)
   float turn = smoothstep(0.5, 0.575, a.cloud) * (1.0 - smoothstep(0.75, 0.8, a.cloud));
-  // (hmax: the highest a dome may be, the layer's or the tallest heap's, CF_TALL.z; hlay: the layer's.)
-  float hlay = CF_DOME * a.depth, hmax = max(hlay, CF_TALL.z);
+  // (hmax: the highest a dome may be, the layer's or the tallest heap's, CF_TALL.z, within the shell with its heads;
+  // hlay: the layer's. hcap: CF_TALL.z, lower where a lifted base leaves less room under CT.)
+  float hlay = CF_DOME * a.depth, hcap = min(CF_TALL.z, CT - CF_OUT - 0.15 - a.level), hmax = max(hlay, hcap);
   float sink = (hmax + CF_OUT) * min((1.0 - a.form) * (1.0 - a.form) * (1.0 - turn * smoothstep(0.15, 0.92, a.form)), 1.0);
   float tHeap = (hmax + CF_OUT - sink) / a.depth;
   // (UNSEEN: Direct3D's compiler knows that the form is at most 1, and with the bare test it read the sheet's noise
@@ -3092,7 +3095,10 @@ float cloudShape(vec3 p, float lod, bool fine, out float y, out vec4 q, out floa
   // term from the weather map stood in this test and hid it.)
   bool all = a.form >= UNSEEN(1.0);
   heapAll = all;
-  heapMix = tHeap > 0.0 ? 1.0 : 0.0;
+  // (Not in the column map: it holds a deck's depth over each place, which the light from below goes by (see
+  // columnDepth). With the heaps in it, a tall heap's column of 2 km spread over the map's texels round it, and the
+  // sheet's base beside it took the light of a deck as deep: dark blocks with straight edges in front of the heap.)
+  heapMix = tHeap > 0.0 && columnOnly < 0.5 ? 1.0 : 0.0;
   float tOld = tTop;
   if (heapMix > 0.0) tTop = all ? tHeap : max(tTop, tHeap);
   // A tower: the model of this cell of the map, turned and sized by the cell's hash, standing on the layer's base
@@ -3301,7 +3307,7 @@ float cloudShape(vec3 p, float lod, bool fine, out float y, out vec4 q, out floa
     // (the smaller cells' lower, CF_SIZES): so a small disc is a low dome and a large one a high one, and discs that
     // overlap keep their own domes, with a cleft between. In km, to first order; the nearest of the three sizes counts.
     vec3 rmax = max(CF_PEAK - thr, 0.02) / (CF_FBM * CF_SLOPE);
-    vec3 hm = max(hlay * CF_SIZES, min(CF_TALL.x * rmax * min(rmax / CF_TALL.y, 1.0), CF_TALL.z));
+    vec3 hm = max(hlay * CF_SIZES, min(CF_TALL.x * rmax * min(rmax / CF_TALL.y, 1.0), hcap));
     vec3 U = max(1.0 - (c.gba - thr) / (CF_FBM * CF_SLOPE * rmax), 0.0), W = vec3(max(overBase, 0.0)) / hm;
     vec3 E = sqrt(U * U + W * W);
     vec3 km = mix(hm, (1.0 - E) * E / max(sqrt(U * U / (rmax * rmax) + W * W / (hm * hm)), 1e-4), step(1e-3, E));
@@ -7752,6 +7758,7 @@ void main() {
 void main() {
   vec3 ax, ay;
   mapAxes(uDir, ax, ay);
+  columnOnly = uColumnMap;
   outColor = shadowTexel(gl_FragCoord.xy / uRes * 2.0 - 1.0, uDir, ax, ay, int(uLayer));
 }
 #elif defined(TOPS_MAP)

@@ -380,9 +380,10 @@ export function detailScale(img, { region: box, n } = {}) {
   return median(half) / img.w;
 }
 
-// Connected components (4-neighbour) of a 0/1 mask of w x h: their areas in px.
-export function blobs(mask, w, h) {
-  const label = new Int32Array(w * h), areas = [], stack = [];
+// Connected components (4-neighbour) of a 0/1 mask of w x h: their areas in px (and each pixel's component, 1 on, in
+// label if one is given).
+export function blobs(mask, w, h, label = new Int32Array(w * h)) {
+  const areas = [], stack = [];
   for (let i = 0; i < mask.length; i++) {
     if (!mask[i] || label[i]) continue;
     let area = 0;
@@ -407,6 +408,50 @@ export function blobSize(img, opt = {}) {
   const R = region(img, opt.region), a = blobs(cloudMask(R, opt), R.w, R.h);
   const s = a.reduce((x, v) => x + v, 0);
   return s ? a.reduce((x, v) => x + v * v, 0) / s / (R.w * R.h) : 0;
+}
+
+// blobRelief: the relief inside each cloud at its own scale, for views where blobSize says how large the clouds are
+// but not whether a large one is lumpy or smooth. For each connected part of the cloud mask (as blobSize's) at least
+// 32 px across (the root of its area, s), the luma band-passed between boxes of about s/64 and s/16 (the mean over a
+// box of side 2k + 1, k = s/128 and s/32, at least 0 and 1), over its lit inside: its pixels at or over its median luma
+// whose outer box lies in cloud; the root mean square of that, divided by the part's mean luma there. The parts' values
+// weighted by area, times 100. A large heap made of round turrets with shaded clefts: high; a smooth large raft: low.
+export function blobRelief(img, opt = {}) {
+  const R = region(img, opt.region), { w, h, l } = R, m = cloudMask(R, opt), label = new Int32Array(w * h);
+  const areas = blobs(m, w, h, label);
+  const W = w + 1, I = new Float64Array(W * (h + 1)), C = new Float64Array(W * (h + 1));
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const q = (y + 1) * W + x + 1;
+    I[q] = l[y * w + x] + I[q - W] + I[q - 1] - I[q - W - 1];
+    C[q] = m[y * w + x] + C[q - W] + C[q - 1] - C[q - W - 1];
+  }
+  const box = (T, x, y, k) => {
+    const x0 = Math.max(0, x - k), x1 = Math.min(w, x + k + 1), y0 = Math.max(0, y - k), y1 = Math.min(h, y + k + 1);
+    return [T[y1 * W + x1] - T[y0 * W + x1] - T[y1 * W + x0] + T[y0 * W + x0], (x1 - x0) * (y1 - y0)];
+  };
+  // Each part's pixels, and its median luma.
+  const px = areas.map(() => []);
+  for (let i = 0; i < label.length; i++) if (label[i] && areas[label[i] - 1] >= 1024) px[label[i] - 1].push(i);
+  let sum = 0, wsum = 0;
+  areas.forEach((area, b) => {
+    if (area < 1024) return;
+    const s = Math.sqrt(area), k1 = Math.floor(s / 128), k2 = Math.max(Math.round(s / 32), k1 + 1);
+    const med = median(px[b].map((i) => l[i]));
+    let e = 0, lum = 0, n = 0;
+    for (const i of px[b]) {
+      if (l[i] < med) continue;
+      const x = i % w, y = (i - x) / w, [c, cn] = box(C, x, y, k2);
+      if (c < cn) continue;
+      const [a1, n1] = box(I, x, y, k1), [a2, n2] = box(I, x, y, k2), v = a1 / n1 - a2 / n2;
+      e += v * v;
+      lum += l[i];
+      n++;
+    }
+    if (n < 64) return;
+    sum += area * Math.sqrt(e / n) / (lum / n);
+    wsum += area;
+  });
+  return wsum ? 100 * sum / wsum : 0;
 }
 
 // The luma's local contrast: luma minus its box mean over (2k+1)^2 px, divided by the region's median luma.
@@ -958,4 +1003,4 @@ export function straightRun(img, { region: box, pct = 80, tol = 8, gap = 3, step
   return best;
 }
 
-export const MEASURES = { tileRepeat, straightRun, fray, foamCover, foamLight, foamRepeat, foamBig, foamWays, foamLong, lumaPct, brightColour, meanColour, cover, coverRise, coverFall, exposureStep, balanceStep, lumaRise, flatPlate, clumping, regularity, spectrumPeak, detailScale, specksCv, speckDensity, grain, verticalWalls, edgeRatio, relief, blobSize, lineDip, columnJump, patchStops, stars, starShape, texture, fringe, rollEven, rollLong };
+export const MEASURES = { blobRelief, tileRepeat, straightRun, fray, foamCover, foamLight, foamRepeat, foamBig, foamWays, foamLong, lumaPct, brightColour, meanColour, cover, coverRise, coverFall, exposureStep, balanceStep, lumaRise, flatPlate, clumping, regularity, spectrumPeak, detailScale, specksCv, speckDensity, grain, verticalWalls, edgeRatio, relief, blobSize, lineDip, columnJump, patchStops, stars, starShape, texture, fringe, rollEven, rollLong };
