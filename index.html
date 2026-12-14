@@ -2610,6 +2610,9 @@ vec3 swirl = vec3(0.0);
 // A heap (cloudShape): how far inside its dome the place is, km (negative outside); how much of the layer there is such heaps;
 // how far its heads of 1 km to 125 m move its surface out, km; and how much the smallest of them lets finer ones do.
 float heapKm = -9.0, heapMix = 0.0, heapHeads = 0.0, heapGate = 1.0, heapIn = 0.0, heapDeep = 9.0, heapSmall = 1.0, heapOut = 0.28, sheetF = -9.0;
+// For the light (see CAV): on a heap's surface, whether the place is on a crown (towards 1) or in a seam (towards -1)
+// between its heads, 0 elsewhere; and how much coarser than the place's level the heads are read for it.
+float heapCav = 0.0, heapCavLod = 0.0;
 bool heapAll = false;
 // Whether the field is read for the column map (see columnDepth): there it holds the sheet's alone, no heaps.
 float columnOnly = 0.0;
@@ -2731,6 +2734,11 @@ const float CF_FIT_W = 0.667;
 // 0.28 km out of a dome 2 km tall: the dome's own shell moved out, its facets kept and the fine heads erased, a smooth
 // waxen mass from 4 km.)
 const float CF_OUT = 0.6, CF_FINE_OUT = 0.2;
+// The light scattered many times on a heap: in a seam between its heads CAV.x of that on a crown, by the fine heads'
+// height (CAV.y of the term, in 0.7 of their reach) and the large heads' (CAV.z, in theirs), the heads read CAV.w levels
+// coarser than the place's (so that the term has no edges where two heads meet); over its mean, 1 on a flat surface.
+const vec4 CAV = vec4(0.62, 1.2, 0.8, 1.0);
+const float CAV_MEAN = 0.77;
 const float CF_EDGE = 0.25;         // a heap's density per km inside its surface is 1 over this (times CF_SHARP)
 const float CF_SWIRL = 0.3;         // how far the base shape's noise moves the fine noise's place, in its tiles (low in a cloud)
 // Towers (towering cumulus): one may stand in each cell of TW_CELL km of the weather map (a whole share of it), a model
@@ -3345,7 +3353,7 @@ float cloudShape(vec3 p, float lod, bool fine, out float y, out vec4 q, out floa
     // their floor: clamped all together, that floor was the dome itself, smooth, wherever two large seams met.)
     // (Not from so far that a texel of the read is a head and more: they are smoothed away there, and fade out before.)
     if (heapKm > -CF_OUT && heapKm < heapIn + CF_OUT && lodH < 3.5) {
-      vec4 hk = (1.0 - smoothstep(2.5, 3.5, lodH)) * headsEach(textureLod(uHeads, q.xyz + shake * (shaken / 128.0), max(lodH, 0.0)), hd * vec4(vec2(smoothstep(0.0, 0.4, heapUp)), vec2(smoothstep(0.0, 0.2, heapUp))), heapGate);
+      vec4 hk = (1.0 - smoothstep(2.5, 3.5, lodH)) * headsEach(textureLod(uHeads, q.xyz + shake * (shaken / 128.0), max(lodH + heapCavLod, 0.0)), hd * vec4(vec2(smoothstep(0.0, 0.4, heapUp)), vec2(smoothstep(0.0, 0.2, heapUp))), heapGate);
       vec4 fit = mix(smoothstep(0.5, 1.0, nearW / vec4(2.0, 1.0, 0.5, 0.25)), vec4(1.0, 1.0, TW_SMALL, TW_SMALL), tw);
       heapSmall = mix(smoothstep(0.5, 1.0, nearW / 0.285), TW_SMALL, tw);
       heapHeads = max(dot(hk.rg, fit.rg), -heapIn) + dot(hk.ba, fit.ba);
@@ -3414,12 +3422,12 @@ float cloudField(vec3 p, float lod, bool fine, out float y, out float bump, out 
     if (fine && heap && heapKm < heapIn + CF_OUT && lodH < 1.5) {
       // A heap's heads of 143 to 18 m, and near the eye of 20 to 2.5 m.
       float gate = heapGate;
-      heads += heapSmall * (1.0 - smoothstep(0.5, 1.5, lodH)) * headsKm(textureLod(uHeads, q.xyz * DETAIL, lodH + 2.8), CF_HEAD1, gate);
+      heads += heapSmall * (1.0 - smoothstep(0.5, 1.5, lodH)) * headsKm(textureLod(uHeads, q.xyz * DETAIL, lodH + 2.8 + heapCavLod), CF_HEAD1, gate);
 #if Q_MICRO
       float l1 = lod + 4.7;
       if (l1 < 1.5) {
         vec3 u = vec3(fract(q.x), q.y, fract(q.z));
-        heads += (1.0 - smoothstep(0.5, 1.5, l1)) * headsKm(textureLod(uHeads, vec3(50.0 * u.x + 25.0 * u.z, 56.0 * u.y, 50.0 * u.z - 25.0 * u.x), l1), CF_HEAD2, gate);
+        heads += (1.0 - smoothstep(0.5, 1.5, l1)) * headsKm(textureLod(uHeads, vec3(50.0 * u.x + 25.0 * u.z, 56.0 * u.y, 50.0 * u.z - 25.0 * u.x), l1 + heapCavLod), CF_HEAD2, gate);
       }
 #endif
     }
@@ -3448,7 +3456,9 @@ float cloudField(vec3 p, float lod, bool fine, out float y, out float bump, out 
       // The large heads eased outwards to the reach less the fine heads' share, and inwards to heapDeep; the fine heads
       // (heads, so far) added after that, uncut.
       float outL = heapOut * (1.0 - CF_FINE_OUT / CF_OUT);
-      heads += heapHeads >= 0.0 ? outL * (1.0 - exp(-heapHeads / outL)) : -heapDeep * (1.0 - exp(heapHeads / heapDeep));
+      float big = heapHeads >= 0.0 ? outL * (1.0 - exp(-heapHeads / outL)) : -heapDeep * (1.0 - exp(heapHeads / heapDeep));
+      heapCav = CAV.y * heads / (0.7 * CF_FINE_OUT) + CAV.z * big / (CF_OUT - CF_FINE_OUT);
+      heads += big;
       float km = min(heapKm + min(heads, max(overBase, 0.0)), overBase - CF_RAG * (1.0 - exp(-min(heads, 0.0) * min(heads, 0.0) / (CF_RAG * CF_RAG)))) / CF_EDGE;
       dn = max(dn, km < 0.0 ? 0.8 * km : km);
     }
@@ -5256,6 +5266,21 @@ void clouds(vec3 o, vec3 d, float ta, float tb, float jitter,
       float crease = 1.0 - CREASE.x * smoothstep(CREASE.z, CREASE.w, tauBn / (tauBn + tauLoc + 1e-3)) * (1.0 - exp(-tauLoc / CREASE.y));
       ms *= crease;
       diffuse *= crease;
+      // On a heap, less in the seams between its heads and more on their crowns (CAV), by the heads' heights at the
+      // place: one more read of the field, its heads read CAV.w levels coarser.
+      {
+        float fa = formAt, y2, b2, o2, e2;
+        heapCav = 0.0;
+        heapCavLod = CAV.w;
+        cloudField(ps, lod, true, y2, b2, o2, e2);
+        heapCavLod = 0.0;
+        formAt = fa;
+        if (heapCav != 0.0) {
+          float cavK = mix(CAV.x, 1.0, smoothstep(-1.0, 1.0, heapCav)) / CAV_MEAN;
+          ms *= cavK;
+          diffuse *= cavK;
+        }
+      }
       // The level of the sun's light scattered many times, where the cloud
       // has depth overhead, goes by the layer's form alone (formSheet: 1 up
       // to a form of 0.5, 0 from 0.7, the range over which basal fades),
