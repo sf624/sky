@@ -2661,9 +2661,11 @@ const vec2 CF_LEAN = vec2(0.22, 0.11); // how far a cloud leans with the wind's 
 // map's amount does (it gathers the large heaps most); and the least (clear air stays between heaps). The large discs'
 // least sits over the field's saddles between two cells, so that each large heap stays one cell's, some 4 km wide at
 // most. (At 0.46 to 0.56, under the saddles' level, the large discs of a place ran together into masses of 5 to 16 km:
-// from 0.3 km one flat dark base over half the sky.)
-const vec3 CF_DISC = vec3(1.04, 1.05, 1.05), CF_DISC_AM = vec3(0.62, 0.62, 0.5), CF_GATHER = vec3(1.0, 0.8, 0.6);
-const vec3 CF_DISC_MIN = vec3(0.54, 0.58, 0.52);
+// from 0.3 km one flat dark base over half the sky.) (The large discs are read at level 2, see cloudShape: smoother,
+// they cover less, and their thresholds are lower by 0.02 to keep the cover within a twentieth of what it was: straight
+// down from 11 km at half, over nine places, the longest chord 4.3 km, no masses.)
+const vec3 CF_DISC = vec3(1.02, 1.05, 1.05), CF_DISC_AM = vec3(0.62, 0.62, 0.5), CF_GATHER = vec3(1.0, 0.8, 0.6);
+const vec3 CF_DISC_MIN = vec3(0.52, 0.58, 0.52);
 // Seen from far above, the view's reads of a heap's shape (its heads large and small, the sharpness of its edge) are
 // made at this level of detail at most: as finely as from 11 km at 720 lines, however wide the pixel is. The mean over
 // the frames then takes a pixel's share of each heap, as a camera does. (Read at the pixel's own level, a heap's heads
