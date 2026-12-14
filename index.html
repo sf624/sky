@@ -2698,9 +2698,9 @@ const vec3 CF_MESO = vec3(0.54, 0.52, 0.05);
 const float CF_LANE = 0.4, CF_CORE = 0.03;
 const float CF_DOME = 1.0;         // a dome's height at most, of the layer's depth
 const vec3 CF_SIZES = vec3(1.0, 0.65, 0.4); // and that of the domes of the 1 km and the 500 m cells, of the largest's
-// How far the heads stand out of what bears them, km: those of 2 km, 1 km, 500 and 250 m; of 285, 143, 71 and 36 m; and
-// near the eye of 38, 19, 9 and 5 m.
-const vec4 CF_HEAD = vec4(0.3, 0.5, 0.45, 0.3), CF_HEAD1 = vec4(0.16, 0.12, 0.08, 0.05), CF_HEAD2 = vec4(0.02, 0.011, 0.006, 0.003);
+// How far the heads stand out of what bears them, km: those of 2 km, 1 km, 500 and 250 m (the large heads, broad
+// masses); of 285, 143, 71 and 36 m (the fine heads, each half its cell deep); and near the eye of 38, 19, 9 and 5 m.
+const vec4 CF_HEAD = vec4(0.6, 0.45, 0.28, 0.15), CF_HEAD1 = vec4(0.14, 0.085, 0.05, 0.03), CF_HEAD2 = vec4(0.02, 0.011, 0.006, 0.003);
 const float CF_SEAM = 0.3;
 const float CF_RAG = 0.08;          // how far the seams between heads reach up into a heap's base, km
 const float CF_HEAD0 = 0.36;         // the heads' height that moves nothing (about their mean)
@@ -2720,17 +2720,17 @@ const vec2 CF_SEAMS = vec2(0.25, 0.45);
 const vec3 CF_TALL = vec3(1.2, 1.5, 2.3);
 const float CF_PEAK = 0.8, CF_FBM = 0.625;
 const vec3 CF_SLOPE = vec3(0.15625, 0.3125, 1.25);
-// Each size of a heap's heads, 2 km to 250 m, is as large as the dome lets it fit: whole where the dome stands CF_FIT of
-// the head's size over the base, smaller in step below that, to CF_FIT_MIN; the heads of 285 m and less, whole from
-// CF_FIT_FINE km. So a large heap's rim and a small heap keep hard knobbly heads of their own size, and the largest
-// heads stand on a large heap's middle. (The field of the 4 km cells stands just over its threshold over most of a
-// large disc, so the dome there is low and flat. With all the heads of 500 m and less smaller there, as on a small
-// dome, a large heap was smooth over most of its top and its whole rim: a raft from 3 km, a lens from below.)
-// On a dome taller than CF_FIT_TALL km the heads grow by the root of its height over that: a tall heap is a stack of
-// large domes, not a smooth wall with small lumps.
-const float CF_FIT = 0.35, CF_FIT_MIN = 0.4, CF_FIT_FINE = 0.125, CF_FIT_TALL = 0.8;
-
-const float CF_OUT = 0.28;           // how far heads may stand out of a dome at most, km
+// Each size of a heap's heads is as large as the heap lets it fit: whole where CF_FIT_W of the widest disc its cell may
+// have (rmax) is at least the head's size, none where under half that. So a small heap keeps knobbly heads of its own
+// size, and a heap of 4 km bears the heads of 2 km. (Fitted by the dome's height over the place instead, the large heads
+// shrank on a large heap's flat rim, and a tall heap needed them larger again by its height: soft walls with small lumps.)
+const float CF_FIT_W = 0.667;
+// How far the heads may stand out of a dome, km: the reach of the march's reads of them (CF_OUT), and of it what the
+// fine heads add (CF_FINE_OUT). The large heads together are eased outwards to the rest, CF_OUT - CF_FINE_OUT, and the
+// fine heads are added after that, never cut: so the fine heads stay on every crown. (The sum of the large heads cut at
+// 0.28 km out of a dome 2 km tall: the dome's own shell moved out, its facets kept and the fine heads erased, a smooth
+// waxen mass from 4 km.)
+const float CF_OUT = 0.6, CF_FINE_OUT = 0.2;
 const float CF_EDGE = 0.25;         // a heap's density per km inside its surface is 1 over this (times CF_SHARP)
 const float CF_SWIRL = 0.3;         // how far the base shape's noise moves the fine noise's place, in its tiles (low in a cloud)
 // Towers (towering cumulus): one may stand in each cell of TW_CELL km of the weather map (a whole share of it), a model
@@ -3300,7 +3300,10 @@ float cloudShape(vec3 p, float lod, bool fine, out float y, out vec4 q, out floa
     // (Never smoother than that by much: read from afar or for the depth maps, the discs would melt away.)
     // (With the cells of 2 km, 1 km and 500 m alone, the largest heaps were some 2 km wide, half the photographs' from
     // orbit: area-weighted chords straight down from 11 km of 0.9 km at the median and 1.6 km at nine tenths.)
-    vec4 c = textureLod(uNoise, vec3(0.5 * q.x, off.y + 0.11, 0.5 * q.z), clamp(lodH - 1.0, 0.5, 1.5));
+    // The cells of 4 km and 2 km are read at level 2 at least (texels of 500 m): the GPU's linear filter makes each
+    // texel a sloped flat face of the dome, and each thin fringe of the field over its threshold a wall; on a dome 2 km
+    // tall, read at level 0.5 (texels of 180 m), those were slabs and blades under the heads.
+    vec4 c = textureLod(uNoise, vec3(0.5 * q.x, off.y + 0.11, 0.5 * q.z), clamp(lodH - 1.0, 2.0, 2.5));
     c.a = textureLod(uNoise, vec3(q.x, off.y + 0.11, q.z), clamp(lodH, 1.5, 2.5)).a;
     vec3 thr = max(CF_DISC - CF_DISC_AM * a.fair - CF_GATHER * a.gather - vec3(CF_CORE * a.core, 0.0, 0.0) - TW_FOOT.z * towerFoot * vec3(1.0, 1.0, 0.0), CF_DISC_MIN) + CF_LANE * a.lane * (1.0 - towerFoot);
     // A dome over each disc, half an ellipsoid: as wide as the disc, and as high as the layer lets a whole cell's be
@@ -3323,6 +3326,7 @@ float cloudShape(vec3 p, float lod, bool fine, out float y, out vec4 q, out floa
     // (The nearest dome and its height here, picked without indexing: Direct3D compiles an index into a vector as a
     // loop.)
     vec2 near = km.x >= km.y && km.x >= km.z ? vec2(km.x, top.x) : km.y >= km.z ? vec2(km.y, top.y) : vec2(km.z, top.z);
+    float nearW = CF_FIT_W * (km.x >= km.y && km.x >= km.z ? rmax.x : km.y >= km.z ? rmax.y : rmax.z);
     // (A tower is a heap of its own shape: its heads are the heaps', at their full size.)
     // (Its heads go over into the heaps' where a heap's dome stands out of it, within 150 m either way: switched at
     // the line where the two meet, the heads' sizes jumped there, and the dome ended in a flat face.)
@@ -3342,8 +3346,8 @@ float cloudShape(vec3 p, float lod, bool fine, out float y, out vec4 q, out floa
     // (Not from so far that a texel of the read is a head and more: they are smoothed away there, and fade out before.)
     if (heapKm > -CF_OUT && heapKm < heapIn + CF_OUT && lodH < 3.5) {
       vec4 hk = (1.0 - smoothstep(2.5, 3.5, lodH)) * headsEach(textureLod(uHeads, q.xyz + shake * (shaken / 128.0), max(lodH, 0.0)), hd * vec4(vec2(smoothstep(0.0, 0.4, heapUp)), vec2(smoothstep(0.0, 0.2, heapUp))), heapGate);
-      vec4 fit = mix(clamp(near.y / (CF_FIT * vec4(2.0, 1.0, 0.5, 0.25)), CF_FIT_MIN, max(1.0, sqrt(near.y / CF_FIT_TALL))), vec4(1.0, 1.0, TW_SMALL, TW_SMALL), tw);
-      heapSmall = mix(clamp(near.y / CF_FIT_FINE, CF_FIT_MIN, 1.0), TW_SMALL, tw);
+      vec4 fit = mix(smoothstep(0.5, 1.0, nearW / vec4(2.0, 1.0, 0.5, 0.25)), vec4(1.0, 1.0, TW_SMALL, TW_SMALL), tw);
+      heapSmall = mix(smoothstep(0.5, 1.0, nearW / 0.285), TW_SMALL, tw);
       heapHeads = max(dot(hk.rg, fit.rg), -heapIn) + dot(hk.ba, fit.ba);
     }
     sheetF = f;
@@ -3387,7 +3391,7 @@ float cloudField(vec3 p, float lod, bool fine, out float y, out float bump, out 
     // takes (it was half the cost of the clouds' pass).
     float e = 0.45;
     bool carve = fine && co < CF_K * mix(0.6, 1.0, formAt) && !heapAll;
-    float heads = heapHeads;
+    float heads = 0.0;
     if (carve) {
       vec3 qd = q.xyz * DETAIL + swirl;
       vec4 d = textureLod(uNoise, qd, lod + 2.8);
@@ -3441,8 +3445,11 @@ float cloudField(vec3 p, float lod, bool fine, out float y, out float bump, out 
       // (The base is level but not smooth: the heads' seams reach up into it by up to CF_RAG, lighter ragged gaps
       // under a large heap; as a plane it was a featureless slab from below. Eased in and out: cut off at CF_RAG,
       // the hollows had flat roofs with hard edges, angular patches from below.)
-      heads = heads >= 0.0 ? heads : -heapDeep * (1.0 - exp(heads / heapDeep));
-      float km = min(heapKm + min(heads, min(heapOut, max(overBase, 0.0))), overBase - CF_RAG * (1.0 - exp(-min(heads, 0.0) * min(heads, 0.0) / (CF_RAG * CF_RAG)))) / CF_EDGE;
+      // The large heads eased outwards to the reach less the fine heads' share, and inwards to heapDeep; the fine heads
+      // (heads, so far) added after that, uncut.
+      float outL = heapOut * (1.0 - CF_FINE_OUT / CF_OUT);
+      heads += heapHeads >= 0.0 ? outL * (1.0 - exp(-heapHeads / outL)) : -heapDeep * (1.0 - exp(heapHeads / heapDeep));
+      float km = min(heapKm + min(heads, max(overBase, 0.0)), overBase - CF_RAG * (1.0 - exp(-min(heads, 0.0) * min(heads, 0.0) / (CF_RAG * CF_RAG)))) / CF_EDGE;
       dn = max(dn, km < 0.0 ? 0.8 * km : km);
     }
     // (Where a pixel is wider than that edge, only as sharp as a pixel and
