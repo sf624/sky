@@ -1432,7 +1432,8 @@ cleared the sea the pieces below gave back up to 6.7 times their light, a
 piece at a time: rings round the glint from orbit.) So the part of each
 segment below the tops is cut into `Q_LUT_SHADE` pieces (16; 4 at `low`),
 shorter near the eye, and each takes the shadow at a place in it, new each
-frame (`shaftJitter`, as the march's shafts), over that mean: the piece's
+frame (`shaftJitter`, as the march's shafts; and across the light, over
+`lightSpread`, see [The clouds' shadow](#the-clouds-shadow)), over that mean: the piece's
 light scattered once, for each wavelength, times the light let through
 there over the table's mean. (One shadow, the mean of its places,
 over the whole part: at sunset the shafts of light and shadow under the
@@ -2713,7 +2714,11 @@ above).
 
 What reads the light's map:
 
-- the air: `direct` in the march (see [Shafts](#the-air)). The cirrus is
+- the air: `direct` in the march (see [Shafts](#the-air)), and the pieces
+  below the tops where the air is read from the table, each at a place of
+  its own across the light within `lightSpread` (`acrossLight`; below):
+  read at one line, the map's needles of texels drew the shaded air over
+  the sea from orbit as straight streaks along the light. The cirrus is
   not in the map: as before, its shadow where the ray meets the sea
   (`ciShade`) dims the air below 2 km;
 - the sea: the shadow passed to `addSea`, with the cirrus's
@@ -2732,13 +2737,25 @@ What reads the light's map:
   was cut out along it, hard, and with a low sun into blocks (one texel is
   drawn out along the light on the sea). Points spaced evenly over a disc
   left round blots; spaced evenly out from the middle, they weigh it more.
-  From orbit (`orbitShare`) the radius is at least the map's texel where
-  the sea is read: a texel is some 14 km wide 500 km from the eye, where
-  the clouds are 1 to 3 km, and read over less, the glitter there was a
-  field of blocks drawn out along the light. The glint is now one patch,
-  the far clouds' shadows only a soft dimming in it (photographs show the
-  clouds and their sharp shadows standing in it). Below 40 km the same
-  stills differ by one level in 5 to 51 pixels of 921 600 (the compiler).
+  Far from the eye a texel is drawn out along one axis of the plane: from
+  400 km, on the sea 1300 km off towards a sun 7 degrees high, some 0.1 km
+  across the light and 24 km along the plane (about 100 km on the sea,
+  along the light). So the taps also cover, evenly (the root of the
+  share), a disc as wide as the texel is longer one way than the other
+  (`lightSpread`; nil where a texel is square, as near the eye), and each
+  reads the line it lies on at the sea's height (`cloudShadow(p, off)`,
+  an offset on the plane). Until #208 the taps had the radius of the
+  map's texel from orbit (`orbitShare`), spaced as the penumbra's: the
+  middle kept the map's sharp outlines across the light, and the glint from
+  100 to 400 km was hatched with straight streaks a pixel or two wide
+  along the view; and a tap moved across the light up the plane rose over
+  the clouds' tops and was lit, half of the shadow. The glint from orbit is
+  now a patch with the far clouds' shadows as soft dimmings in it
+  (photographs show the clouds and their sharp, darker shadows standing in
+  it); from 11 and 40 km under a high sun, the shadows in the glint lost
+  the square steps of the texels. Below 40 km the other stills are as
+  before but for one to five levels in a few hundred pixels (the
+  compiler).
   And `seaThrough` reads it for the light that the clouds let down onto
   the water diffusely (see [The sea](#the-sea));
 - the glare: the clouds towards the sun dim it (`cloudShadow(o)`);
