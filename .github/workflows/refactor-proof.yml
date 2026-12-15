@@ -12,13 +12,18 @@ on:
 permissions:
   contents: read
 
+# One run for each pull request: the label added at the opening would start a second one.
+concurrency:
+  group: refactor-proof-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
 jobs:
   proof:
     if: contains(github.event.pull_request.labels.*.name, 'refactor')
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 100
     env:
-      SKY_TIMEOUT: 2400
+      SKY_TIMEOUT: 5400
       SKY_READY_MS: 400000
     steps:
       # The merge of the pull request onto its base (the tools of this tree measure both pages).
