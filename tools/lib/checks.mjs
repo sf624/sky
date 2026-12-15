@@ -169,7 +169,7 @@ export const CHECKS = {
     const ignore = new Set(ctx.ignore.split(',').filter(Boolean));
     const lines = [], skipped = [];
     let ok = true, n = 0;
-    for (const name of run.viewNames()) {
+    for (const name of ctx.views) {
       const b = await viewRun(ctx, 'base', name), p = await viewRun(ctx, 'page', name);
       if (b.skip || p.skip) { skipped.push(`${name} (${b.skip || p.skip})`); continue; }
       const errors = [...b.errors.map((e) => 'base: ' + e), ...p.errors];
@@ -187,7 +187,7 @@ export const CHECKS = {
     if (!ctx.base) return { skip: 'needs --base' };
     const bad = [], errors = [], skipped = [];
     let n = 0;
-    for (const name of run.viewNames()) {
+    for (const name of ctx.views) {
       const b = await viewRun(ctx, 'base', name), p = await viewRun(ctx, 'page', name);
       if (b.skip || p.skip) { skipped.push(`${name} (${b.skip || p.skip})`); continue; }
       errors.push(...p.errors, ...b.errors.map((e) => 'base: ' + e));
@@ -808,7 +808,9 @@ const LIMITS = {
   turn: (level) => level * 1.15 + 0.1,
 };
 
-export async function runChecks(session, { names, page, base, size, gpu, dir, ignore }) {
+export async function runChecks(session, { names, page, base, size, gpu, dir, ignore, views }) {
+  views = views ? views.split(',') : run.viewNames();
+  for (const v of views) run.view(v); // throws on a name that is not in views.json
   const list = names.length ? names : Object.keys(CHECKS);
   for (const n of list) if (!CHECKS[n]) throw new Error(`no check ${n} (${Object.keys(CHECKS).join(', ')})`);
   const t0 = Date.now(), runs = new Map();
@@ -820,7 +822,7 @@ export async function runChecks(session, { names, page, base, size, gpu, dir, ig
     fs.mkdirSync(sub, { recursive: true });
     let r;
     try {
-      r = await CHECKS[name]({ session, page, base, size, dir: sub, out: dir, ignore, runs, renderer: gpu ? 'gpu' : 'swiftshader' });
+      r = await CHECKS[name]({ session, page, base, size, dir: sub, out: dir, ignore, views, runs, renderer: gpu ? 'gpu' : 'swiftshader' });
     } catch (err) {
       r = { ok: false, msg: err.stack || String(err) };
     }

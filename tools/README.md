@@ -28,7 +28,8 @@ Output goes to a folder of its own for each run, under `tools/out/` (ignored by 
 | `stills [--views a,b] [--base DIR\|REV] [--size WxH]` | Stills of the views in `tools/views.json`, and `index.html` to look at them. With `--base`, also the base's stills, the difference of each, and a difference picture (x8). |
 | `img-diff A.png B.png [--out D.png] [--gain G] [--box x,y,w,h]` | Mean and max difference of two pictures (8-bit levels), the share of pixels that differ by more than 2 and 8 levels, and the worst tile of an 8 x 8 grid. |
 | `look [--only a,b] [--page DIR\|REV] [--size WxH] [--from DIR] [--sheet [--base DIR\|REV]]` | The look invariants: a still of each view of `look.json`, measured against its limits. See [Look invariants](#look-invariants). |
-| `check [NAME...] [--base DIR\|REV] [--size WxH] [--ignore CLASSES]` | Runs `look` on the GPU (unless names are given without `look`; on SwiftShader it is skipped, with a line saying so), then the checks below, or those named. One line each, `PASS`, `FAIL` or `SKIP`, then a last line `PASS` or `FAIL` for the whole set. Exit status 0 only if none fails. |
+| `check [NAME...] [--base DIR\|REV] [--size WxH] [--ignore CLASSES] [--views a,b]` | Runs `look` on the GPU (unless names are given without `look`; on SwiftShader it is skipped, with a line saying so), then the checks below, or those named. One line each, `PASS`, `FAIL` or `SKIP`, then a last line `PASS` or `FAIL` for the whole set. Exit status 0 only if none fails. |
+| `proof --base DIR\|REV [--views a,b] [--size WxH]` | The refactor proof, for a change that only moves code: `check trace stills` with no ignored class, on a short list of views, page against base. See [The refactor proof](#the-refactor-proof). |
 | `smoke [--size WxH] [--frames N]` | The page starts: no shader that fails to compile or link, no console error or exception, no failed request, a first picture within `SKY_SMOKE_FIRST_MS` (default 360 s), not blank. 320x180, 4 frames. Prints `PASS` or one `FAIL` line for each cause; exit status 1 on failure. CI runs it (see [What CI checks](../docs/development.md#what-ci-checks)). A page that throws at start never becomes ready: the run ends after `SKY_READY_MS` (default 180 s) with the errors it logged. |
 | `drive SCRIPT.json` | A scripted capture, for anything else. See below. |
 | `d3d [page\|programs\|switch\|fxc] [--base DIR\|REV] [--runs N] [--q QUERY] [--size WxH] [--frames N] [--limit S] [--shot S --out PREFIX] [--weather W] [--at S] [--warm]` | On WSL only: the start on Windows Chrome's Direct3D 11 (with `--warm`, also a reload and a second visit), the wait for a weather chosen after it, or each program's compile alone (see [Direct3D 11 on Windows](#direct3d-11-on-windows)). Not one of the checks. |
@@ -83,6 +84,18 @@ The trace and the stills of a view come from one run of it, so the two checks to
 Without `--base`, the checks that need one are skipped (`SKIP`), and the others still run. A check that fails prints its numbers; its pictures are in its own folder of the run.
 
 **The trace and the stills prove different things.** Equal traces mean that the page sent WebGL the same commands with the same values, and got the same buffers back. Equal stills mean that the composited picture is the same, with the CSS around the canvas and the overlays. A CSS filter on the canvas changes the stills and not the trace; a frame drawn in another order may change the trace and not the stills.
+
+## The refactor proof
+
+`node tools/sky.mjs proof --base DIR|REV` is for a change that only moves code (splitting `index.html` into modules, renaming, reordering): the picture must not change at all. It runs the checks `trace` and `stills` (see [The checks](#the-checks)) with nothing ignored, on seven views, with the page of this tree against the base. Both pages are measured by the tools of this tree, so a change of the tools does not read as a change of the page. The default size is 480x270 on SwiftShader, as for `check`; `SKY_GPU=1` uses the GPU (traces and pictures of one renderer only).
+
+The views (`PROOF_VIEWS` in `lib/run.mjs`): `default` (day, low clouds), `dusk`, `night-dark` (stars), `cirrus1` (thin clouds), `up-cirrus-11.5km` (cruising height, clouds below and cirrus above), `stratosphere-20km` and `limb-40km` (the air thinning out, then the planet's limb). Together they build every program the page draws with in the common cases and read each part of the picture: sky, sun glare, stars, low clouds, cirrus, sea, exposure. `--views` takes another list from `views.json`.
+
+It passes when, for every view, the GL trace is identical (every call, argument, upload and read-back hash) and the still is the same pixel for pixel (max difference 0). On a difference it prints `FAIL trace` or `FAIL stills`, then for each view the first differing calls (canvas, frame, call, with a `-` and a `+` line) or the picture difference (mean, max, share of pixels, worst tile), and exits 1. The pictures of the run, with a difference picture of each view, are in its folder.
+
+What it does not prove: views and states the seven views do not reach (the land with `?land=1`, the HUD, other weathers and places, a drag or the play button, the interface text); anything that depends on the GPU's rounding (it runs on SwiftShader, where the same page gives the same pixels twice on one machine); the look in flight; the time it takes. For a change that is allowed to change the picture, use [the judging of a change](../docs/development.md#judging-a-change) instead. A change that moves code and also changes the picture shows up here as a difference: split it.
+
+CI runs it for pull requests with the label `refactor` (see [What CI checks](../docs/development.md#what-ci-checks)).
 
 ## Look invariants
 
@@ -510,6 +523,7 @@ Other copies broken on purpose, each caught: the loop stopping one frame early (
 | `lib/checks.mjs` | The checks and their limits. |
 | `look.json` | The look invariants: the flaws reported, their views, measures and limits. |
 | `lib/look.mjs`, `lib/measures.mjs`, `lib/sheet.mjs` | The command `look`; the measures of a still; the contact sheet. |
+| `test/proof.test.mjs` | Unit tests of the proof's list of views (they exist and cover day, dusk, night, thin clouds, cruising height, the stratosphere and orbit). |
 | `test/measures.test.mjs` | Unit tests of the measures on synthetic pictures, and of the registry: `node --test tools/test/*.test.mjs`. |
 | `lib/d3d.mjs` | The command `d3d`: Windows Chrome on Direct3D 11, its harness pages, its cleanup. |
 | `lib/d3dperf.mjs` | The command `d3dperf`: its views, the rounds in turns, the verdict. |
