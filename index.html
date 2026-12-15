@@ -5313,12 +5313,6 @@ void clouds(vec3 o, vec3 d, float ta, float tb, float jitter,
         ms *= cavK;
         diffuse *= cavK;
       }
-      // Under a heap, the light from below and from the sides is less under a tall dome than under a low one, within
-      // CF_BASE_DARK.w km over the base (baseE, from the march's last read in the cloud, as cavE): a base is darker
-      // in its middle, lighter where the heap over it is thin. (It had no term for the cloud's depth over a place
-      // seen from below: one even grey.)
-      ms *= baseE;
-      diffuse *= baseE;
       // The level of the sun's light scattered many times, where the cloud
       // has depth overhead, goes by the layer's form alone (formSheet: 1 up
       // to a form of 0.5, 0 from 0.7, the range over which basal fades),
@@ -5395,6 +5389,12 @@ void clouds(vec3 o, vec3 d, float ta, float tb, float jitter,
       // level goes with about its square between forms of 0.5 and 0.7.)
       float dSlab = MSD.x / (4.0 * PI) * dark * (MSD.z + kb) / (1.0 + MSD.y * above / max(sunUp, 0.05) + kb) * crease;
       many = ms + mix(diffuse * mix(1.0, cells * deck.x / dSlab, slabLevel), mix(diffuse, cells * deck.x, formSheet), below);
+      // Under a heap, the light from below and from the sides is less under a tall dome than under a low one, within
+      // CF_BASE_DARK.w km over the base (baseE, from the march's last read in the cloud, as cavE): a base is darker
+      // in its middle, lighter where the heap over it is thin. Not where the layer is a sheet (formSheet), in which
+      // heaps sink. (It had no term for the cloud's depth over a place seen from below: one even grey.)
+      float baseK = mix(baseE, 1.0, formSheet);
+      many *= baseK;
       // The sky's light, by how much of the sky the place sees; less where
       // less cloud surrounds the point, as the sun's light scattered many
       // times.
@@ -5409,7 +5409,7 @@ void clouds(vec3 o, vec3 d, float ta, float tb, float jitter,
       // heaps', the two lights drew pale ovals and arcs, most with the sun
       // low.) The moon's, the night sky's and the middle clouds' light on a
       // deck go through this share too (main: sAmb), and changed with it.
-      amb = mix(SKYV.x * sky * skyDark, cells * deck.y, below) * baseE;
+      amb = mix(SKYV.x * sky * skyDark, cells * deck.y, below) * baseK;
       // With the sun low, the sky's light comes more from the sun's side
       // (the glow) than from the other: what sees the sky on that side gets
       // more of it, warm, and what sees it on the other side less, the blue
@@ -5419,7 +5419,7 @@ void clouds(vec3 o, vec3 d, float ta, float tb, float jitter,
       // with the mean light alone. (3 pi / 4: a wall towards the sun's side
       // gets as much as it did by its normal.)
       float low = 1.0 - smoothstep(0.05, 0.35, uLight.y);
-      lean = (1.0 - below) * low * SKYV.x * skyDark * 2.356 * skyLean * baseE;
+      lean = (1.0 - below) * low * SKYV.x * skyDark * 2.356 * skyLean * baseK;
       // The samples that waited for this point take its light.
       sOne += pend * one;
       sMany += pend * many;
