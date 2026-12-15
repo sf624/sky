@@ -1,18 +1,23 @@
 # How Sky draws a frame
 
 This document follows one frame from the address bar to the pixel. It
-describes the code on `main` as it is. Names are those of `index.html`:
-functions, constants, uniforms and element ids. Plans and known flaws are
+describes the code on `main` as it is. Names are those of `index.html` and
+`js/main.js`: functions, constants, uniforms and element ids. Plans and known flaws are
 in the [issues](https://github.com/sf624/sky/issues), not here.
 
 ## The page
 
-`index.html` holds the markup and twelve `<script>` blocks; the CSS is in
-`sky.css` beside it. The page loads no other file but the land's tiles.
+`index.html` holds the markup and the `<script>` blocks below; the CSS is
+in `sky.css` beside it, and the page's main script in `js/main.js`, loaded
+as an ES module. The page loads no other file but these two and the land's
+tiles. A module does not load from a file (`file://`): the page must be
+served over HTTP (see "Running the page" in
+[development.md](development.md#running-the-page)).
 
 | Block | Kind | What it is |
 |---|---|---|
 | (no id) | JS | `TEXT`, the strings in Japanese and English, `WEATHERS` (the weathers of the panel's list, see [Weathers](#weathers)) and `applyLanguage`. It runs right after the panel. |
+| (no id) | JS | Opened from a file, turns the loading's word into a notice (`TEXT.fromFile`, both languages: serve the folder over HTTP) and hides its line: the module below does not load there. |
 | `stars` | data | The star catalogue, base64 (see [Stars](#sun-moon-stars)). One very long line: never print it. |
 | `noise` | fragment shader | Draws the cloud noise and the weather map once, at start. |
 | `rolls` | fragment shader | Grows the map of the middle clouds' rolls once, when middle clouds are first shown (see [Middle clouds](#middle-clouds)). Five programs, one for each of its draws. |
@@ -24,7 +29,7 @@ in the [issues](https://github.com/sf624/sky/issues), not here.
 | `enlarge` | fragment shader | Shows that picture on a canvas with more pixels, enlarged and sharpened, with dither (at `high` and `max`; see [The drawing size](#the-drawing-size)). |
 | `meter` | fragment shader | Meters the picture for the exposure, block by block. |
 | (no id) | JS | `SkySound`: the background sound (see [Sound](#sound)). |
-| (no id) | JS | Everything else, in one function that runs at load and starts the loading. |
+| `js/main.js` | JS module | Everything else, in one function that runs once the page is parsed and starts the loading. A `modulepreload` link in the head starts its fetch early. The classic scripts above define globals it reads (`TEXT`, `WEATHERS`, `LANG`, `applyLanguage`, `SkySound`). |
 
 There is one canvas, `#sky`, the hero: the view from an aircraft. Clouds,
 sea, cirrus, glare. It flies (900 km/h by default) and is drawn as a mean
