@@ -1,11 +1,12 @@
-// Unit tests that import the page's pure modules directly (js/*.js, step 3b of #4): each loads in Node, where there
-// is no window, document or location, and holds a few plain facts. node --test tools/test/
+// Unit tests that import the page's pure modules directly (js/*.js, steps 3b and 3c of #4): each loads in Node,
+// where there is no window, document or location, and holds a few plain facts. node --test tools/test/
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import { loadPage } from '../ref/air.mjs';
 import { loadSky } from '../ref/sky.mjs';
 
-const PURE = ['constants', 'sizes', 'atmosphere', 'state', 'astronomy', 'stars', 'exposure'];
+const PURE = ['constants', 'sizes', 'atmosphere', 'state', 'astronomy', 'stars', 'exposure', 'camera', 'slices', 'gl'];
 const M = {};
 for (const m of PURE) M[m] = await import(`../../js/${m}.js`);
 const { RAD } = M.constants;
@@ -104,4 +105,65 @@ test('exposure: smooth01 eases from 0 to 1, luminance of white is 1, NIGHT a sma
   for (let x = 0; x < 1; x += 0.05) assert.ok(E.smooth01(x + 0.05) >= E.smooth01(x));
   assert.ok(Math.abs(E.lumOf([1, 1, 1]) - 1) < 1e-12);
   assert.ok(E.NIGHT > 0 && E.NIGHT < 1e-6, E.NIGHT);
+});
+
+test("camera: level, the view's camera is the eye's own basis whatever the heading; banked and climbing, the aircraft's axes turn it", () => {
+  const { airframe, cameraOf } = M.camera;
+  const yaw = 0.7, pitch = 0.2, level = { yaw, pitch, heading: 0.3, climb: 0, bank: 0 };
+  const m = cameraOf(level);
+  assert.ok(m instanceof Float32Array && m.length === 9);
+  assert.deepEqual(cameraOf({ ...level, heading: -2 }), m); // level, to the last bit: the heading plays no part
+  const forward = new Float32Array([Math.cos(pitch) * Math.sin(yaw), Math.sin(pitch), Math.cos(pitch) * Math.cos(yaw)]);
+  assert.deepEqual(m.slice(6, 9), forward);
+  const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], col = (c) => m.slice(3 * c, 3 * c + 3);
+  for (let a = 0; a < 3; a++) for (let b = 0; b < 3; b++) assert.ok(Math.abs(dot(col(a), col(b)) - (a === b ? 1 : 0)) < 1e-6);
+  // A hair of bank takes the general path: it gives the level camera, to float precision.
+  const near = cameraOf({ ...level, bank: 1e-9 });
+  for (let i = 0; i < 9; i++) assert.ok(Math.abs(near[i] - m[i]) < 1e-6, `${i}: ${near[i]} ${m[i]}`);
+  // The aircraft's axes: level towards the heading; the right wing down when banked right, the nose up when climbing.
+  const [R, U, N] = airframe({ heading: 0.5, climb: 0, bank: 0 });
+  assert.deepEqual(U, [0, 1, 0]);
+  assert.ok(Math.abs(N[0] - Math.sin(0.5)) < 1e-15 && N[1] === 0 && Math.abs(N[2] - Math.cos(0.5)) < 1e-15);
+  assert.ok(Math.abs(dot(R, N)) < 1e-15);
+  assert.ok(airframe({ heading: 0.5, climb: 0, bank: 0.3 })[0][1] < 0);
+  assert.ok(airframe({ heading: 0.5, climb: 0.1, bank: 0 })[2][1] > 0);
+});
+
+test('slices: runs every job to its end, reports after each, and waits only between slices', async () => {
+  const { slices } = M.slices;
+  const steps = [0, 0], reports = [];
+  let waits = 0;
+  const job = function* (k, n, ms) { for (let i = 0; i < n; i++) { const t = performance.now(); while (performance.now() - t < ms); steps[k]++; yield; } };
+  await slices([job(0, 5, 0), job(1, 3, 0)], (share) => reports.push(share), async () => { waits++; });
+  assert.deepEqual(steps, [5, 3]);
+  assert.deepEqual(reports, [0.5, 1]);
+  assert.equal(waits, 0); // quick jobs: one slice
+  steps.fill(0); reports.length = 0;
+  await slices([job(0, 4, 5)], (share) => reports.push(share), async () => { waits++; });
+  assert.deepEqual(steps, [4, 0]);
+  assert.deepEqual(reports, [1]);
+  assert.ok(waits >= 1, `waits ${waits}`); // 20 ms of work: more than one slice
+});
+
+test("gl: midLines takes the middle clouds' lines of fs, or the lines without them, and leaves no marker", () => {
+  const { midLines, countDraws } = M.gl;
+  const html = fs.readFileSync(new URL('../../index.html', import.meta.url), 'utf8');
+  const open = '<script id="fs" type="x-shader/x-fragment">', at = html.indexOf(open) + open.length;
+  const fsText = html.slice(at, html.indexOf('</script>', at)).trim() + '\n';
+  const markers = (t) => t.split('\n').filter((l) => /^\/\/(\[ middle clouds|\| without|\])$/.test(l)).length;
+  assert.ok(markers(fsText) >= 3, 'fs has the middle clouds\' markers');
+  const on = midLines(fsText, true), off = midLines(fsText, false);
+  assert.equal(markers(on), 0);
+  assert.equal(markers(off), 0);
+  assert.ok(on.length > off.length && off.length > 0);
+  assert.ok(!off.includes('MID_PASS') && on.includes('MID_PASS'));
+  assert.equal(midLines('a\n//[ middle clouds\nm\n//| without\np\n//]\nb\n', true), 'a\nm\nb\n');
+  assert.equal(midLines('a\n//[ middle clouds\nm\n//| without\np\n//]\nb\n', false), 'a\np\nb\n');
+  // countDraws: the draws, and the pixels of the viewport or of the scissor box where it is on.
+  const gl = { SCISSOR_TEST: 3089, drawArrays() {}, viewport() {}, scissor() {}, enable() {}, disable() {} }, parts = {};
+  countDraws(gl, parts);
+  gl.viewport(0, 0, 100, 50); gl.drawArrays();
+  gl.scissor(0, 0, 10, 10); gl.enable(gl.SCISSOR_TEST); gl.drawArrays();
+  gl.disable(gl.SCISSOR_TEST); gl.drawArrays();
+  assert.deepEqual(parts, { draws: 3, pixels: 5000 + 100 + 5000 });
 });
