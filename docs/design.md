@@ -1884,87 +1884,75 @@ wide low rafts with frayed edges and nearly flat tops, in an even sprinkle
 seen from far above.)
 
 - **Where**: the slider says how many heaps there are (`fair`, 0.63 +
-  0.44 `uCloud`), and the weather map where. A mask of clusters
-  (`cloudLayer`: `lane`, `core`) is the map's amount read over 3 km and
-  more (mip 3.5), less 0.6 of its largest systems (mip 6.5), elsewhere on
-  the map (so that the place where the page opens has heaps about it): where
-  it is under a mark (`CF_MESO`: 0.55 with few clouds, 0.53 from half on,
-  eased over 0.05 either way) the discs' thresholds are `CF_LANE` = 0.4
-  higher and there are no heaps: clusters, streets and the walls of open
-  cells, with clear lanes between. The map's amount at 1 km (`gather`)
-  moves the thresholds too (`CF_GATHER`). Large heaps stand in the
-  clusters' cores (`core`: the same amount 0.05 to 0.2 over the mark):
-  outside them the 4 km discs' threshold is `CF_VIG.x` = 0.18 higher, and
-  the 2 km discs' `CF_VIG.y` = 0.10 lower (not in the lanes, and under their
-  least, below): groups of two to four large heaps with gaps between, and
-  middling heaps, some running together, elsewhere. (With every large
-  cell bearing a large heap, the heaps stood one per cell of the jittered
-  grid: from 3 km a row of heaps of one size and one spacing on the
-  horizon.)
-- **Discs**: Worley cells of 4 km and 2 km (the noise's G and B, cells
-  of 2 km and 1 km, read at half their frequency) and of 500 m (A, at its
-  own), read at one level (a cut through balls: discs of many sizes) and
-  smoothed: the large ones at mip 2 to 2.5 (texels of 500 m), the small
-  ones as much as the noise's 2 km cells at mip 1.5 to 2.5 (smoother,
-  their smaller cells stood as columns; smoother still, from afar or in
-  the depth maps, the discs melted away): two reads. (The large discs at
-  mip 0.5 to 1.5: the filter made each texel of 180 m a sloped flat face
-  of a dome 2 km tall, and each thin fringe of the field over its
-  threshold a wall, slabs and blades under the heads. At mip 2 the faces
-  are 500 m wide and the heads hide them.) A disc is where its
-  channel is over the threshold `CF_DISC` - `CF_DISC_AM` `fair` -
-  `CF_GATHER` `gather`, `CF_DISC` (1.02, 1.05, 1.05), at least
-  `CF_DISC_MIN` (0.52, 0.58, 0.52): discs
-  merge into one body only so far. The large discs' least lies over the
-  level of the field's saddles between two cells, so each large heap is
-  one cell's, some 4 km wide at most. So straight
-  down from 11 km at half cover (pooled over nine places) the heaps have
-  area-weighted chords of some 0.84 km at the median and 2.1 km at nine
-  tenths, the largest 3.2 km, and many small ones between them (by count about `D^-2.3`); the
-  photographs of trade cumulus from orbit show 0.84 and 1.6 km, 2.7 and
-  4.1 km. (With a large heap in every large cell, 1.26 and 2.9 km, the
-  largest 4.3 km: the long chords were those heaps, which the cores now
-  hold alone.) (With cells of 2 km, 1 km and 500 m, the largest heaps were
-  some 2 km wide: 0.54 and 1.4 km, cut by the heads, and 0.9 and 1.6 km
-  without them. With a least of 0.46 to 0.56, under the saddles, the large
-  discs ran together into masses of 5 to 16 km: from 0.3 km one flat dark
-  base over half the sky. At 0.42,
-  with a core that pulled the largest discs' threshold down by 0.12, the
-  heaps in a cluster's core merged into dark masses that filled half the
-  sky from 0.3 km.)
-- **A dome over each disc**: an ellipsoid's top round its cell's middle,
-  as wide as the widest disc the threshold lets the cell have (`rmax`: the
-  field reaches `CF_PEAK` = 0.8 at most, and its first octave, `CF_FBM` =
-  0.625 of it, falls by `CF_SLOPE` per km from the middle), and `CF_TALL`
-  = 1.2 of that high, less where `rmax` is under 1.5 km (in step with it)
-  and 2.3 km at most (`hcap`: less where a lifted base leaves less room
-  under the shell's top, `CT`, for the dome and its heads; else the shell
-  cut the tallest flat); never lower than the layer lets a whole cell's be
-  (`CF_DOME` = 1 of the layer's depth for the 4 km cells, `CF_SIZES` =
-  0.65 of that for the 2 km cells). The 500 m cells' domes have no such
-  floor: some 0.1 km high. (At 0.4 of the layer's depth, a cell whose
-  field just passed its threshold had a disc of some 70 m under a dome
-  sized for 0.7 km and 0.6 km high: a thin slice of the ellipsoid's wall,
-  a needle 0.3 km tall, dark against a low sun.) A disc that is a cut through the
-  side of its cell's ball is a lower dome. Over the 4 km and 2 km cells a
-  dome rises as the square of the way in from the rim, not as its root:
-  its top is `hm (1 - U^2)`, the ellipsoid's at `Uq`, where `1 - Uq^2 =
-  (1 - U^2)^2` (`U`: how far out of the middle, 1 at the rim, of `rmax`).
-  So a heap's height follows its width: on the field, the large domes
-  are 0.4, 1.0 and 1.9 km high at the 10th, 50th and 90th percentile
-  (cloud 0.3), some over 2 km, highest in the middle, and the rim is a
-  wedge. (As the root, every disc was a slice of the side of one
-  ellipsoid 2.3 km tall, wider than a cell: heaps of 1.5 km and of 4 km
-  stood alike, 1.7 to 2.2 km high, and from 3 km the far heaps' tops all
-  stood on the level line.) The tallest, 2 to 2.5 km with their heads,
-  are as tall as the low towers. (Measured against the full cell, which the field never
-  reaches, the domes were low flat caps: a heap of 4 km was a raft 0.35 as
-  high as wide from 0.3 km; photographs of cumulus show 0.5 to 0.7.) The
-  layer's bound over the heaps, `tHeap`, and their sinking into a forming
-  sheet, `sink`, count that height. As a distance in km to first order
-  (`heapKm`: `(1 - E) E` over the gradient's length, `E` the ellipsoid's
-  own measure). Discs that overlap keep their domes, with a cleft
-  between; the nearest of the three sizes counts.
+  0.44 `uCloud`, for the small discs; the slider's cloud itself for the
+  domes), and the weather map where. A mask of clusters (`cloudLayer`:
+  `lane`, `core`) is the map's amount read over 3 km and more (mip 3.5),
+  less 0.6 of its largest systems (mip 6.5), elsewhere on the map (so that
+  the place where the page opens has heaps about it): where it is under a
+  mark (`CF_MESO`: 0.55 with few clouds, 0.53 from half on, eased over
+  0.05 either way) there are no heaps (the small discs' threshold is
+  `CF_LANE` = 0.4 higher, and no dome's cell bears one): clusters, streets
+  and the walls of open cells, with clear lanes between. The map's amount
+  at 1 km (`gather`) moves the small discs' threshold too (`CF_GATHER`).
+  Large heaps stand in the clusters' cores (`core`: the same amount 0.05
+  to 0.2 over the mark): there every large cell may bear one, outside them
+  `CF_OCC.x` = 0.55 of them. (With every large cell bearing a large heap,
+  the heaps stood one per cell of the jittered grid: from 3 km a row of
+  heaps of one size and one spacing on the horizon.)
+- **Whole domes** (`wholeHeaps`): the large and the middling heaps. One may
+  stand in each cell of a jittered grid in the noise's frame: cells of 4 km
+  for the large ones (`CF_HEAP`), 2.5 km for the middling ones
+  (`CF_HEAP_MID`), each grid with a hash of its own; a heap's middle lies
+  0.15 to 0.85 across its cell, so only the four nearest cells are read
+  (a heap is no wider than 0.65 of a cell less the heads' reach). A heap
+  is a whole half ellipsoid round its middle, of a radius drawn by its
+  cell (0.5 to 2 km and 0.4 to 1 km, log-uniform with the draw bent
+  towards the large, `CF_HEAP_H.z` = 0.6) and of the height of the size
+  law: `CF_TALL` = 1.2 of the radius, less where it is under 1.5 km (as its
+  square), 2.3 km at most (`hcap`: less where a lifted base leaves less
+  room under the shell's top, `CT`), times the heap's own draw, 0.55 to
+  1.45 (`CF_HEAP_H`): heaps of one width unlike in height. The share of
+  the cells that bear one (`occ`: `CF_OCC.x` of the large ones' outside the
+  cores, all in them and at a tower's foot, `CF_OCC.z` = 0.5 of the
+  middling ones', none in the lanes) grows with the slider from nought to
+  whole at a cloud of `CF_OCC.y` = 0.4, and a cell's heap grows from
+  nought as that share passes the cell's own number. So each place knows
+  its own heap's size: a heap is solid to its rim and bears heads of its
+  own size, and the heights and spacing of the heaps are drawn. As a
+  distance in km to first order (`heapKm`: `(1 - E) E` over the
+  gradient's length, `E` the ellipsoid's own measure), no nearer than its
+  level distance from the rim. Heaps that overlap keep their domes, with a
+  cleft between; the nearest counts. (Until round 14 of #235 the large and
+  middling heaps were discs cut from the noise's cells of 4 km and 2 km by
+  a threshold, with a dome sized for the widest disc the cell could have.
+  A place knew only how far over the threshold it was: a thin slice of a
+  cell bore the dome and heads of a whole one, and the heads' seams cut it
+  into chains of balls; or, with the height by the slice's width, the far
+  heaps were cones of one height, a row on the horizon from 3 km.)
+  Straight down from 11 km at half cover (pooled over nine places) the
+  heaps cover 0.093, with area-weighted chords of 1.13 km at the median and
+  2.9 km at nine tenths, the largest 4.4 km, and many small ones between
+  them (by count about `D^-2.0`); the photographs of trade cumulus from
+  orbit show 0.84 and 1.6 km, 2.7 and 4.1 km. From 3 km level at cloud
+  0.3, the far heaps' tops vary by 0.59 of their mean and their spacing by
+  0.63 (left half of the view; round 10's discs 0.33 and 0.44). Seen from
+  above, each heap is round in plan: its heads break its outline, not its
+  shape. (Three overlapping domes per heap, one in the middle and two on
+  its sides, left the heaps about as round from 11 km and the far tops
+  more alike, 0.43.)
+- **Small discs**: Worley cells of 500 m (the noise's A), read at one level
+  (a cut through balls: discs of many sizes) and smoothed at mip 1.5 to
+  2.5 (sharper, they stood as columns; smoother still, from afar or in the
+  depth maps, they melted away): one read. A disc is where the channel is
+  over the threshold `CF_DISC` - `CF_DISC_AM` `fair` - `CF_GATHER`
+  `gather`, `CF_DISC` 1.05, at least `CF_DISC_MIN` 0.52. Over each a dome,
+  half an ellipsoid as wide as the disc and as high as the size law makes
+  the widest disc its cell may have (`rmax`: the field reaches `CF_PEAK` =
+  0.8 at most, and its first octave, `CF_FBM` = 0.625 of it, falls by
+  `CF_SLOPE` = 1.25 per km from the middle): some 0.1 km high, no nearer
+  than its level distance from the rim.
+- The layer's bound over the heaps, `tHeap`, and their sinking into a
+  forming sheet, `sink`, count the heaps' height.
 - **Heads** (`uHeads`, see [Textures made at start](#textures-made-at-start)):
   round heads on jittered lattices, the height of a ball's surface, meeting
   in sharp creases. Read three times: heads of 2 km, 1 km, 500 m and 250 m
@@ -1980,7 +1968,7 @@ seen from far above.)
   heads. The two largest sizes' seams go in by half the dome's height here
   at most (no pit through a heap), and all the seams together, eased in,
   by no more than `CF_SEAMS` = 0.25 km and 0.45 of the dome's height over
-  the place: the heads are relief, a few hundred metres deep, on one
+  the place, and on a whole dome no more than half its least half-axis: the heads are relief, a few hundred metres deep, on one
   cloud, deepest in its middle, and cut only its rim and its thinnest
   parts, so its outline stays ragged. (With no such floor the seams of the heads of 1 km to
   250 m went in up to 0.9 km together and cut every dome into lumps of
@@ -1988,9 +1976,9 @@ seen from far above.)
   the height, a large heap's rim and its low parts were smooth: a raft
   with a soft rounded rim from 3 km, a lens from below.) They grow in over
   the lowest 0.4 of the heap's height. Each size of heads is as large as
-  the heap lets it fit: whole where `CF_FIT_W` = 2/3 of the widest disc
-  its cell may have (`rmax`) is at least the head's size, none where under
-  half that. So a small heap keeps knobbly heads of its own size, and a
+  the heap lets it fit: whole where `CF_FIT_W` = 2/3 of its radius (of a
+  small disc, the widest its cell may have, `rmax`) is at least the head's
+  size, none where under half that. So a small heap keeps knobbly heads of its own size, and a
   heap of 4 km bears the heads of 2 km. (Fitted by the dome's height over
   the place, the large heads shrank on a large heap's flat rim, and a tall
   heap needed them larger again by its height: soft walls with small
@@ -2096,8 +2084,8 @@ seen from far above.)
     the layer's early way out is not taken, and the map of the tops holds
     the tower's top.
   - *Round its foot* the heaps gather: within `TW_FOOT` = 1.4 km of the
-    tower's middle the thresholds of the 4 km and 2 km discs are 0.14
-    lower, less and less out to 3.1 km, and no lane is clear there.
+    tower's middle every cell of the large heaps may bear one, fewer and
+    fewer out to 3.1 km, and no lane is clear there.
   - *Cost*: the cell's hash and the read of its air are made at every read
     of the field where the layer lets towers grow; the model is read
     inside its bounds only.
