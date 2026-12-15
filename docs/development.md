@@ -70,6 +70,7 @@ These are read directly.
 | `expo` | none: the meter | The exposure, log2, held fixed (for tests: the tools compare a flight with a still at the exposure the flight ended with). `window.__exposure` reads the exposure of the last frame, and `window.__balance` its white balance (the factors on linear red, green and blue; null until the first picture is metered), which `expo` does not hold |
 | `rate` | `960` | The speed of time while playing, a factor of real time: `1` (real time), `60`, `600`, `960` or `3600`. Other values are ignored |
 | `play` | none | `1` starts playing at load |
+| `dmap` | none | `1`: a probe of a deck's light from a map of its depths along the light round the eye ([#211](https://github.com/sf624/sky/issues/211); see [design.md](design.md#low-clouds)): on a sheet seen from above, from maps of four levels round the eye (texels of 62.5 m to 4 km, out to 1024 km; beyond, main's light at the maps' level), the sun's light follows the depth along the light at each point and the column's deep term there and round it, as a Monte Carlo of the deck has it, seen from above and aslant. Heaps keep their light. Without it the page compiles, draws and loads what it did before |
 | `debug` | stored choice, else off | `1`: shows the debug overlay, `0`: hides it (see [Reporting a flaw](#reporting-a-flaw-with-the-debug-overlay)). Not stored; the `I` key stores its choice |
 | `stats` | none | Present (`?stats`, or `stats=1`): a small overlay of what the hero costs on the device (frames a second, the GPU's time, the script's time by part of the frame, the level, the canvas and the sizes drawn, the first picture and when each part of the start ended, GPU memory, failures, the GPU's name), to read off a phone (see [design.md](design.md#quality-levels)). `stats=bench` also holds the drawing scale at 1, 0.71, 0.5 and 0.35 in turn and shows the frames a second at each; `stats=bench3` measures the frame with each part taken away and with each candidate cut, at full scale, by the frames a second (some 40 to 60 s after the first picture; touch nothing). `stats=0` is none |
 | `timing` | none | Present (`?timing`): the loading prints its parts to the console as each ends, and every 5 s the programs it still waits for (see [design.md](design.md#from-the-address-bar-to-the-first-frame)) |
@@ -78,6 +79,15 @@ These are read directly.
 | `land` | none | `1`: a probe of land (see [design.md](design.md#land-a-probe)): the coasts and the ground's colour from tiles (levels 0 and 1 beside the page, `land/`; level 2 from the data site, see [Publishing](#publishing)), fetched after the first picture, the nearest to the eye first, each drawn as it comes. The start is at `lat` and `lon` (`lon` places the land on either clock). The panel gets a read-only line under the longitude with the place under the eye and its local solar time (the sliders stay the start's). Without it the page compiles, draws and loads what it did before |
 | `greys` | `1` | `0`: turns off the camera's weak-colour law (issue #226; see [design.md](design.md#exposure-and-the-tone-curve)): with it on, by day the saturation and the look's per-channel power act by the pixel's own colourfulness, its spread in log after the saturation (`WEAK_CHROMA`): none for colours near grey, in full for strong ones, by degrees between. A low deck under a low sun comes out grey-white with grey shade instead of cream crests and blue troughs; the sky and the sea keep their colour. Twilight and night, which have no saturation, do not change. With `0` the page compiles and draws what it did before |
 | `now` | none | `1` does what the now button does: today's date, the present time and the moon's age for the date, playing in real time (on the UTC clock, the date and the time in UTC). It wins over `time`, `date` and `moon`; a `rate` given with it wins over real time |
+| `rows` | none | `1`: a probe of rows on a low deck's top ([#216](https://github.com/sf624/sky/issues/216); see [design.md](design.md#low-clouds)): rows of lumps on a sheet, from a map made in the script at start (rows from a phase field, cut into lumps), in some regions and not in others. Without it the page compiles, draws and loads what it did before |
+| `rowsflat` | 0.25 | With `rows=1`: the share of a sheet's relief (its large domes and swells) kept about its mean, 0 to 1 (1: as without the probe) |
+| `rowsamp` | 30 | With `rows=1`: the sd of the rows' map, m, 0 to 100 (the tops measured by Boers et al. 1988: 30 to 40 m) |
+| `rowskm` | 0.5 | With `rows=1`: the rows' spacing (of the phase field's waves), km, 0.2 to 2 |
+| `rowsknob` | 0.5 | With `rows=1`: how deep the fine noise erodes the sheet on a row's crest (its own lumps of 285 m to 70 m), of the depth it erodes elsewhere, 0 to 2 (1: as without the probe; at 1 its puffs hid the rows) |
+| `rowsin` | 1 | With `rows=1`: the share of `rowsknob`'s erosion left in a crease between rows, 0 to 1 |
+| `rowslh` | 40 | With `rows=1`: the height of `uHeads`' heads of 250 m on the rows, m, 0 to 200 |
+| `rowshin` | 1 | With `rows=1`: the share of `rowslh` left in a crease between rows, 0 to 1 |
+| `rowsmix` | -1 | With `rows=1`: how much of the probe, 0 (the deck as without it) to 1 (rows everywhere); under 0, taken from place to place from a slow field of the weather (tens of km): heaped decks in some regions, rows in others |
 
 With `date` and no `moon`, the moon's age follows the given date.
 
@@ -348,7 +358,13 @@ these rules, and new work at start should too:
   and the page's frames stop for 1.1 to 1.3 s at about 2 s into the load
   then (most likely this draw: inference from the time). Every draw of the air's table binds the
   same count of targets (spare layers fill the draws that write fewer):
-  another count is another compile. `?timing` prints where the time goes;
+  another count is another compile. Better, draw into one target: the
+  probe `?dmap=1`'s map drew its two finest levels into two, and its
+  first frame came 5 s later; warmed so (each of its samplers on a free
+  unit for that draw: as linked, samplers of two types share unit 0 and
+  WebGL refuses the draw), it stopped the browser 6.2 to 6.3 s during
+  the load (`d3d page`, 2026-12-07); with one target (the relief packed
+  with the light), neither. `?timing` prints where the time goes;
   `node tools/sky.mjs d3d` measures it on Windows from WSL (see
   [tools/README.md](../tools/README.md#direct3d-11-on-windows)).
 
@@ -803,6 +819,15 @@ The shaders must run on any WebGL2. The code keeps these rules:
     too: a pass with 16 such calls took 60 s to compile (12504
     instructions); with each function called at one place, inside a loop
     the compiler cannot unroll, 3.2 s (2637 instructions).
+  - A pair of values set at the point the march lights and read after
+    the march (the coarse levels' pattern for the meter) cost 1.15 times
+    the frame on `overcast`, where they were never set. Kept in two
+    values the march carries anyway and does not read at that time (a
+    waiting point's `wIn` and `tsIn`), 1.00.
+  - A second `readPixels` of the meter's blocks, from a second target
+    into the same pixel buffer, cost 1.10 times the frame on `tower`
+    (frames of some 6 ms more in turns); written as more rows of the one
+    target and read in one `readPixels`, 1.00.
   - These effects are neither additive nor monotonic: time each
     structural change with `node tools/sky.mjs d3dperf`, one at a time.
 - **Code that only the view from orbit needs stays out of the programs
