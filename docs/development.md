@@ -1083,6 +1083,26 @@ to `main`, in two jobs:
   `node tools/sky.mjs smoke [--page DIR]` (see `tools/README.md` for the
   environment); `--page` points it at any copy of the page.
 
+`.github/workflows/refactor-proof.yml` runs the refactor proof on a
+pull request that carries the label `refactor` (a change that only moves
+code, with the picture unchanged). It starts when the label is added or
+when the pull request is opened, pushed to or reopened with the label on
+it. Adding another label starts the workflow but not the job, and cancels
+no run in progress; `unit` and `smoke` do not run again. The job checks out
+the merge of the pull request onto its base (the checkout GitHub makes for
+this event, with its two parents), prints both commits, and runs
+`node tools/sky.mjs proof --base 'HEAD^1'`: the base is the first parent
+of the merge, exactly the commit the merge was made onto, even when `main`
+has moved since the pull request was opened. The GL trace and the SwiftShader
+stills of six views at 160x90, base against head, must be identical (see
+[The refactor proof](../tools/README.md#the-refactor-proof) for the views
+and what it does not prove). To read a failure, open the log of the step:
+`FAIL trace` or `FAIL stills` names the view and where the two differ
+(the first differing calls of the trace, the size and place of the
+picture difference); the same command with the same `--base` reproduces it
+here. On the runner (two cores) the job takes 25 to 34 minutes, about two
+minutes a view and page, so it has a bound of 50. It is not a required check: the owner decides what a failure means.
+
 ### Pictures in a pull request's description
 
 A pull request that changes the picture shows it in its description, so
