@@ -1888,44 +1888,111 @@ seen from far above.)
   (`cloudLayer`: `lane`, `core`) is the map's amount read over 3 km and
   more (mip 3.5), less 0.6 of its largest systems (mip 6.5), elsewhere on
   the map (so that the place where the page opens has heaps about it): where
-  it is under a mark (`CF_MESO`: 0.54 with few clouds, 0.52 from half on,
+  it is under a mark (`CF_MESO`: 0.55 with few clouds, 0.53 from half on,
   eased over 0.05 either way) the discs' thresholds are `CF_LANE` = 0.4
   higher and there are no heaps: clusters, streets and the walls of open
   cells, with clear lanes between. The map's amount at 1 km (`gather`)
   moves the thresholds too (`CF_GATHER`).
-- **Discs**: the noise's Worley cells of 2 km, 1 km and 500 m (G, B, A),
-  read at one level (a cut through balls: discs of many sizes) and at mip
-  1.5 to 2.5 (smoother, their smaller cells stood as columns; smoother
-  still, from afar or in the depth maps, the discs melted away). A disc is
-  where its channel is over the threshold `CF_DISC` - `CF_DISC_AM` `fair`
-  - `CF_GATHER` `gather`, at least `CF_DISC_MIN` = 0.52: discs do not merge
-  into one body. (At 0.42, with a core that pulled the largest discs'
-  threshold down by 0.12, the heaps in a cluster's core merged into dark
-  masses that filled half the sky from 0.3 km.)
-- **A dome over each disc**: half an ellipsoid as wide as the disc and as
-  high as the layer lets a whole cell's be (`CF_DOME` = 1 of the layer's
-  depth for the 2 km cells, `CF_SIZES` = 0.65 and 0.4 of that for the
-  smaller), as a distance in km to first order (`heapKm`: `(1 - E) E` over
-  the gradient's length, `E` the ellipsoid's own measure). So a small disc
-  is a low dome and a large one a high one, and discs that overlap keep
-  their domes, with a cleft between; the nearest of the three sizes counts.
+- **Discs**: Worley cells of 4 km and 2 km (the noise's G and B, cells
+  of 2 km and 1 km, read at half their frequency) and of 500 m (A, at its
+  own), read at one level (a cut through balls: discs of many sizes) and
+  smoothed: the large ones at mip 2 to 2.5 (texels of 500 m), the small
+  ones as much as the noise's 2 km cells at mip 1.5 to 2.5 (smoother,
+  their smaller cells stood as columns; smoother still, from afar or in
+  the depth maps, the discs melted away): two reads. (The large discs at
+  mip 0.5 to 1.5: the filter made each texel of 180 m a sloped flat face
+  of a dome 2 km tall, and each thin fringe of the field over its
+  threshold a wall, slabs and blades under the heads. At mip 2 the faces
+  are 500 m wide and the heads hide them.) A disc is where its
+  channel is over the threshold `CF_DISC` - `CF_DISC_AM` `fair` -
+  `CF_GATHER` `gather`, `CF_DISC` (1.02, 1.05, 1.05), at least
+  `CF_DISC_MIN` (0.52, 0.58, 0.52): discs
+  merge into one body only so far. The large discs' least lies over the
+  level of the field's saddles between two cells, so each large heap is
+  one cell's, some 4 km wide at most. So straight
+  down from 11 km at half cover (pooled over nine places) the heaps have
+  area-weighted chords of some 1.2 km at the median and 2.9 km at nine
+  tenths, the largest 4.3 km, and many small ones between them (by count about `D^-2`), as the
+  photographs of trade cumulus from orbit (0.84 and 1.6 km, 2.7 and
+  4.1 km). (With cells of 2 km, 1 km and 500 m, the largest heaps were
+  some 2 km wide: 0.54 and 1.4 km, cut by the heads, and 0.9 and 1.6 km
+  without them. With a least of 0.46 to 0.56, under the saddles, the large
+  discs ran together into masses of 5 to 16 km: from 0.3 km one flat dark
+  base over half the sky. At 0.42,
+  with a core that pulled the largest discs' threshold down by 0.12, the
+  heaps in a cluster's core merged into dark masses that filled half the
+  sky from 0.3 km.)
+- **A dome over each disc**: half an ellipsoid round its cell's middle,
+  as wide as the widest disc the threshold lets the cell have (`rmax`: the
+  field reaches `CF_PEAK` = 0.8 at most, and its first octave, `CF_FBM` =
+  0.625 of it, falls by `CF_SLOPE` per km from the middle), and `CF_TALL`
+  = 1.2 of that high, less where `rmax` is under 1.5 km (in step with it)
+  and 2.3 km at most (`hcap`: less where a lifted base leaves less room
+  under the shell's top, `CT`, for the dome and its heads; else the shell
+  cut the tallest flat); never lower than the layer lets a whole cell's be
+  (`CF_DOME` = 1 of the layer's depth for the 4 km cells, `CF_SIZES` =
+  0.65 of that for the 2 km cells). The 500 m cells' domes have no such
+  floor: some 0.1 km high. (At 0.4 of the layer's depth, a cell whose
+  field just passed its threshold had a disc of some 70 m under a dome
+  sized for 0.7 km and 0.6 km high: a thin slice of the ellipsoid's wall,
+  a needle 0.3 km tall, dark against a low sun.) A disc that is a cut through the
+  side of its cell's ball is a lower dome on the same ellipsoid, so a heap
+  of 1 km and one of 4 km stand alike, some half their width, highest in
+  the middle; the tallest, 2 to 2.5 km with their heads, are as tall as the
+  low towers. (Measured against the full cell, which the field never
+  reaches, the domes were low flat caps: a heap of 4 km was a raft 0.35 as
+  high as wide from 0.3 km; photographs of cumulus show 0.5 to 0.7.) The
+  layer's bound over the heaps, `tHeap`, and their sinking into a forming
+  sheet, `sink`, count that height. As a distance in km to first order
+  (`heapKm`: `(1 - E) E` over the gradient's length, `E` the ellipsoid's
+  own measure). Discs that overlap keep their domes, with a cleft
+  between; the nearest of the three sizes counts.
 - **Heads** (`uHeads`, see [Textures made at start](#textures-made-at-start)):
   round heads on jittered lattices, the height of a ball's surface, meeting
   in sharp creases. Read three times: heads of 2 km, 1 km, 500 m and 250 m
   with the field without the fine noise (the light sees them), of 285 to
   36 m with it (within mip 1.5), and of 38 to 5 m near the eye. Each moves
   the dome's surface out by `CF_HEAD` km per unit of its height over
-  `CF_HEAD0` = 0.36 (about the mean). Each size carves the crowns of the
+  `CF_HEAD0` = 0.36 (about the mean): the large heads, broad masses, 0.6,
+  0.45, 0.28 and 0.15 km for those of 2 km to 250 m; the fine heads, each
+  half its cell deep, 0.14, 0.085, 0.05 and 0.03 km for those of 285 to
+  36 m. Each size carves the crowns of the
   size above it fully and its seams `CF_GATE` = 0.6 as much. A seam goes no
   deeper than `CF_SEAM` = 0.3: it has a floor, which bears the smaller
   heads. The two largest sizes' seams go in by half the dome's height here
-  at most (no pit through a heap), they grow in over the lowest 0.4 of the
-  heap's height, the smaller ones are smaller on a low dome (`heapSmall`),
-  and no head stands out farther than `CF_OUT` = 0.28 km nor than it is high
-  over the base (a heap widens upwards from its base; no head hangs free
-  beside it). (As cones, the Worley cells of the noise, heads were soft
-  lobes. Clamped all together, the seams' floor was the dome itself, smooth
-  wherever two large seams met.)
+  at most (no pit through a heap), and all the seams together, eased in,
+  by no more than `CF_SEAMS` = 0.25 km and 0.45 of the dome's height over
+  the place: the heads are relief, a few hundred metres deep, on one
+  cloud, deepest in its middle, and cut only its rim and its thinnest
+  parts, so its outline stays ragged. (With no such floor the seams of the heads of 1 km to
+  250 m went in up to 0.9 km together and cut every dome into lumps of
+  0.3 to 0.6 km: from 11 km, grains of one size. With 0.1 km and 0.3 of
+  the height, a large heap's rim and its low parts were smooth: a raft
+  with a soft rounded rim from 3 km, a lens from below.) They grow in over
+  the lowest 0.4 of the heap's height. Each size of heads is as large as
+  the heap lets it fit: whole where `CF_FIT_W` = 2/3 of the widest disc
+  its cell may have (`rmax`) is at least the head's size, none where under
+  half that. So a small heap keeps knobbly heads of its own size, and a
+  heap of 4 km bears the heads of 2 km. (Fitted by the dome's height over
+  the place, the large heads shrank on a large heap's flat rim, and a tall
+  heap needed them larger again by its height: soft walls with small
+  lumps.)
+  Outwards, the large heads together are eased to `heapOut`, by the
+  tallest dome at the place: 0.28 km on a heap under 0.8 km (as before
+  the tall heaps), up to 0.4 km (`CF_OUT` - `CF_FINE_OUT`, 0.6 and 0.2 km)
+  on one of 2 km; the fine heads are added after that, never cut: they
+  stay on every crown. The march reads the heads within `heapOut` and the
+  fine heads' share (`heapReach`) of a dome: over low heaps a thinner
+  shell. No head
+  stands out farther than it is high over the base (a heap widens upwards
+  from its base; no head hangs free beside it). (The sum of the large
+  heads, cut 0.28 km out of a dome 2 km tall, left the dome's own shell
+  moved out, its facets kept and the fine heads erased: a smooth waxen
+  mass from 4 km, the share of smooth patches on it 0.27, against 0.01 on
+  heaps half as tall. Uneased, the large heads were marshmallows. As
+  cones, the Worley cells of the noise, heads were soft lobes. Clamped all
+  together, the seams' floor was the dome itself, smooth wherever two
+  large seams met.)
 - **The base** is level, at the layer's `level`, and not smooth: the seams
   reach up into it by up to `CF_RAG` = 80 m, eased in and out (cut off at
   that, the hollows had flat roofs with hard edges: angular patches from
@@ -2000,8 +2067,9 @@ seen from far above.)
     (`towerKm`) is joined to the nearest dome's by a `max`: so it has the
     heaps' flat base, their density at the surface and their light. Its
     heads are the heaps' but smaller (`TW_HEAD`: none of 2 km, 0.35, 0.6
-    and 0.8 of the next three; `TW_SMALL` = 0.4 of the finer ones), stand
-    out 0.13 km at most (`TW_OUT`; at the heaps' 0.28 km they were cut
+    and 0.8 of the next three; `TW_SMALL` = 0.4 of the finer ones), the
+    large ones eased out to two thirds of `TW_OUT` = 0.13 km and the fine
+    ones added after (out as far as the heaps' large heads, they were cut
     loose, crumbs beside the outline), and their seams go in 80 m at most
     (`TW_SEAM`): the model holds the forms of a km and of half a km.
     Within 150 m of where a dome and the tower meet the two kinds of
@@ -2010,7 +2078,7 @@ seen from far above.)
     the layer's early way out is not taken, and the map of the tops holds
     the tower's top.
   - *Round its foot* the heaps gather: within `TW_FOOT` = 1.4 km of the
-    tower's middle the thresholds of the 2 km and 1 km discs are 0.14
+    tower's middle the thresholds of the 4 km and 2 km discs are 0.14
     lower, less and less out to 3.1 km, and no lane is clear there.
   - *Cost*: the cell's hash and the read of its air are made at every read
     of the field where the layer lets towers grow; the model is read
@@ -2461,6 +2529,24 @@ each cloud, not on its surface; no normal of the field enters it.
   hundreds of metres apart, and with the sun low it drew bands across the
   towers. The shaded side keeps its light (more cloud towards the light
   than behind), and so do small heaps and thin cloud (little behind).
+- *On a heap, crowns and seams* (`heapCav`, `CAV`): the light scattered
+  many times goes from `CAV.x` = 0.62 in a seam between heads to 1 on a
+  crown, over its mean (`CAV_MEAN` = 0.77, set so that a heap's light is
+  about what it was without it), by the heads' own heights at the lit
+  place: 1.2 of the fine heads' height over 0.7 of their reach and 0.8 of
+  the large heads' over theirs, through `smoothstep(-1, 1, …)`. The
+  heights are those of the march's last read in the cloud (`cavE`), some
+  metres from the place: no read more (read again at the place itself,
+  the picture was the same, at a field's read more per pixel). Elsewhere
+  (sheets, decks, where no heap is) it is 1, and over a heap's lowest
+  50 to 300 m, its flat base, it fades out (there the crowns lit more
+  were pale flat plates on the base from below). The depth towards the light cannot tell a
+  crown from a seam on a mass 2 km thick (the multiple scattering
+  saturates with the cloud behind the place): without it a tall heap was
+  evenly lit, a waxen mass from 4 km. It knows no sun direction: it acts
+  as the heads' occlusion of the light that has gone round the heap, on
+  the shaded side and from below too. (Steeper, 1.8 and 1.2, crowns
+  became bright patches with straight edges.)
 - *The sky's light*: how much of the sky the place sees (`sky`): the light
   that comes through the cloud along directions drawn over the sky's
   hemisphere by the cosine to the up, new for each pixel and frame, two of
@@ -2646,7 +2732,12 @@ Neumann (2001). The air, the sea and the glare read the light's map, and
 so does the clouds' own light: past its own steps towards the light (the
 long shadows of heaps on one another) and away from it (`tauB`). The
 clouds' light from below and inside reads the column's (see the light,
-above).
+above). The column holds the sheet alone, not the heaps (`columnOnly`,
+set from `uColumnMap`): it is the depth of a deck, which the light from
+below goes by. (With the heaps in it, a heap of 2 km spread its column
+over the map's texels round it, and the sheet's base beside it took the
+light of a deck that deep: dark blocks with straight edges in front of
+the heap, from 0.3 km a straight cut across it.)
 
 - **The plane.** A map lies on a plane across its lines, through the
   eye, with axes from `mapAxes` (the light's are `shX` and `shY`,
