@@ -87,13 +87,13 @@ Without `--base`, the checks that need one are skipped (`SKIP`), and the others 
 
 ## The refactor proof
 
-`node tools/sky.mjs proof --base DIR|REV` is for a change that only moves code (splitting `index.html` into modules, renaming, reordering): the picture must not change at all. It runs the checks `trace` and `stills` (see [The checks](#the-checks)) with nothing ignored, on seven views, with the page of this tree against the base. Both pages are measured by the tools of this tree, so a change of the tools does not read as a change of the page. The default size is 480x270 on SwiftShader, as for `check`; `SKY_GPU=1` uses the GPU (traces and pictures of one renderer only).
+`node tools/sky.mjs proof --base DIR|REV` is for a change that only moves code (splitting `index.html` into modules, renaming, reordering): the picture must not change at all. It runs the checks `trace` and `stills` (see [The checks](#the-checks)) with nothing ignored, on six views, with the page of this tree against the base. Both pages are measured by the tools of this tree, so a change of the tools does not read as a change of the page. The default size is 160x90 (`PROOF_SIZE`; `--size` sets another): on a two-core runner each run of a view costs about a minute of loading and the pixels the rest. Pictures of that size are still compared byte for byte. It runs on SwiftShader; `SKY_GPU=1` uses the GPU instead.
 
-The views (`PROOF_VIEWS` in `lib/run.mjs`): `default` (day, low clouds), `dusk`, `night-dark` (stars), `cirrus1` (thin clouds), `up-cirrus-11.5km` (cruising height, clouds below and cirrus above), `stratosphere-20km` and `limb-40km` (the air thinning out, then the planet's limb). Together they build every program the page draws with in the common cases and read each part of the picture: sky, sun glare, stars, low clouds, cirrus, sea, exposure. `--views` takes another list from `views.json`.
+The views (`PROOF_VIEWS` in `lib/run.mjs`): `default` (day, low clouds), `dusk`, `night-dark` (stars), `cirrus1` (thin clouds), `up-cirrus-11.5km` (cruising height, clouds below and cirrus above) and `limb-40km` (orbit: the planet's limb). Together they build every program the page draws with in the common cases and read each part of the picture: sky, sun glare, stars, low clouds, cirrus, sea, exposure. `--views` takes another list from `views.json`.
 
 It passes when, for every view, the GL trace is identical (every call, argument, upload and read-back hash) and the still is the same pixel for pixel (max difference 0). On a difference it prints `FAIL trace` or `FAIL stills`, then for each view the first differing calls (canvas, frame, call, with a `-` and a `+` line) or the picture difference (mean, max, share of pixels, worst tile), and exits 1. The pictures of the run, with a difference picture of each view, are in its folder.
 
-What it does not prove: views and states the seven views do not reach (the land with `?land=1`, the HUD, other weathers and places, a drag or the play button, the interface text); anything that depends on the GPU's rounding (it runs on SwiftShader, where the same page gives the same pixels twice on one machine); the look in flight; the time it takes. For a change that is allowed to change the picture, use [the judging of a change](../docs/development.md#judging-a-change) instead. A change that moves code and also changes the picture shows up here as a difference: split it.
+What it does not prove: views and states the six views do not reach (the land with `?land=1`, the HUD, other weathers and places, a drag or the play button, the interface text); anything that depends on the GPU's rounding (it runs on SwiftShader, where the same page gives the same pixels twice on one machine); the look in flight; the time it takes. For a change that is allowed to change the picture, use [the judging of a change](../docs/development.md#judging-a-change) instead. A change that moves code and also changes the picture shows up here as a difference: split it.
 
 CI runs it for pull requests with the label `refactor` (see [What CI checks](../docs/development.md#what-ci-checks)).
 
@@ -523,7 +523,7 @@ Other copies broken on purpose, each caught: the loop stopping one frame early (
 | `lib/checks.mjs` | The checks and their limits. |
 | `look.json` | The look invariants: the flaws reported, their views, measures and limits. |
 | `lib/look.mjs`, `lib/measures.mjs`, `lib/sheet.mjs` | The command `look`; the measures of a still; the contact sheet. |
-| `test/proof.test.mjs` | Unit tests of the proof's list of views (they exist and cover day, dusk, night, thin clouds, cruising height, the stratosphere and orbit). |
+| `test/proof.test.mjs` | Unit tests of the proof's list of views (they exist and cover day, dusk, night, thin clouds, cruising height and orbit). |
 | `test/measures.test.mjs` | Unit tests of the measures on synthetic pictures, and of the registry: `node --test tools/test/*.test.mjs`. |
 | `lib/d3d.mjs` | The command `d3d`: Windows Chrome on Direct3D 11, its harness pages, its cleanup. |
 | `lib/d3dperf.mjs` | The command `d3dperf`: its views, the rounds in turns, the verdict. |

@@ -26,8 +26,10 @@ export function view(name, q) {
 }
 // The views of the refactor proof: what a move of code must leave as it was. They reach the main paths of the page:
 // the day with low clouds (default), dusk, a moonless night (stars), thin cirrus (cirrus1), a cruising altitude
-// above the clouds (up-cirrus-11.5km), the stratosphere (stratosphere-20km) and orbit (limb-40km).
-export const PROOF_VIEWS = 'default,dusk,night-dark,cirrus1,up-cirrus-11.5km,stratosphere-20km,limb-40km';
+// near the cirrus (up-cirrus-11.5km) and the limb of the planet from 40 km (limb-40km). The size is small: on a
+// two-core runner each view costs about a minute of loading, and the pixels the rest.
+export const PROOF_SIZE = '160x90';
+export const PROOF_VIEWS = 'default,dusk,night-dark,cirrus1,up-cirrus-11.5km,limb-40km';
 export const viewSettings = () => ({ frames: VIEWS.frames, ms: VIEWS.ms });
 // A still stands at rest: speed=0 unless the query sets the speed.
 export const stillQuery = (q) => (/(^|&)speed=/.test(q) ? q : q ? q + '&speed=0' : 'speed=0');

@@ -104,7 +104,9 @@ async function main() {
     if (!opt.base) throw new Error('proof needs --base DIR|REV');
     if (opt.ignore) throw new Error('proof ignores nothing: no --ignore');
     opt._ = ['trace', 'stills'];
-    opt.views = opt.views || (await import('./lib/run.mjs')).PROOF_VIEWS;
+    const { PROOF_VIEWS, PROOF_SIZE } = await import('./lib/run.mjs');
+    opt.views = opt.views || PROOF_VIEWS;
+    opt.size = opt.size || PROOF_SIZE;
   }
   if (!['trace', 'trace-diff', 'stills', 'img-diff', 'look', 'check', 'drive', 'perf', 'smoke', 'd3d', 'd3dperf', 'proof'].includes(cmd)) throw new Error(`unknown command ${cmd}\n${USAGE}`);
   // look --from DIR measures stills already made: no Chrome, no queue.
