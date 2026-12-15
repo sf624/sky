@@ -3330,11 +3330,20 @@ float cloudShape(vec3 p, float lod, bool fine, out float y, out vec4 q, out floa
     vec3 rmax = max(CF_PEAK - thr, 0.02) / (CF_FBM * CF_SLOPE);
     vec3 hm = max(hlay * CF_SIZES, min(CF_TALL.x * rmax * min(rmax / CF_TALL.y, 1.0), hcap));
     vec3 U = max(1.0 - (c.gba - thr) / (CF_FBM * CF_SLOPE * rmax), 0.0), W = vec3(max(overBase, 0.0)) / hm;
-    vec3 E = sqrt(U * U + W * W);
-    vec3 km = mix(hm, (1.0 - E) * E / max(sqrt(U * U / (rmax * rmax) + W * W / (hm * hm)), 1e-4), step(1e-3, E));
+    // The domes of the cells of 4 km and 2 km rise as the square of the way in, not as its root: a dome's top is
+    // hm (1 - U^2), the ellipsoid's at Uq, where 1 - Uq^2 = (1 - U^2)^2 inside the disc (dU: dUq / dU, for the
+    // distance's bound). So a heap's height follows its width (a disc of 0.7 km some 0.4 km high, one of 3.8 km some
+    // 2 km), and its rim is a wedge. (As the ellipsoid's root, every disc was a slice of the side of one ellipsoid
+    // 2.3 km tall, wider than a cell: heaps of 1.5 km and of 4 km stood alike, 1.7 to 2.2 km high, and from 3 km the
+    // far heaps' tops all stood on the level line, a row of one size.)
+    vec3 Um = min(U, 1.0), Us = sqrt(2.0 - Um * Um), PF = vec3(1.0, 1.0, 0.0);
+    vec3 Uq = mix(U, Um * Us + (U - Um), PF);
+    vec3 dU = mix(vec3(1.0), mix((2.0 - 2.0 * Um * Um) / Us, vec3(1.0), step(1.0, U)), PF);
+    vec3 E = sqrt(Uq * Uq + W * W);
+    vec3 km = mix(hm, (1.0 - E) * E / max(sqrt(Uq * Uq * dU * dU / (rmax * rmax) + W * W / (hm * hm)), 1e-4), step(1e-3, E));
     // (The seams between heads go in by a share of the dome's height here at most: its core is whole, no pit goes
     // through it.)
-    vec3 top = hm * sqrt(max(1.0 - U * U, 0.0));
+    vec3 top = hm * sqrt(max(1.0 - Uq * Uq, 0.0));
 #ifdef TOPS_MAP
     // (The map of the tops: as high as the domes within the heads' reach of the place, and the heads on them.)
     vec3 Uo = max(U - CF_OUT / rmax, 0.0), to = hm * sqrt(max(1.0 - Uo * Uo, 0.0));
