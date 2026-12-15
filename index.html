@@ -4668,7 +4668,12 @@ const vec4 DMAP_SKY = vec4(1.8, 0.0935, 2.2, 1.0);
 // shade as the eye nears the light's own way: straight down under a sun of 78 degrees, 0.02; at full weight there,
 // the deck straight down from 11 km came apart from the Monte Carlo's, its correlation 0.81 where the step 16 gate
 // asks 0.90); bound to DMAP_DETAIL.x of the fine light below it and DMAP_DETAIL.y above (a tanh).
+// It stands for relief the field lacks seen from far; near the deck the march's own field and the relief's point
+// depth carry that relief. So it fades with the pixel's width on the deck, foot^2 / (foot^2 + DMAP_DETAIL_FOOT^2):
+// half where the pixel is 3 m wide, 0.93 to 0.95 straight down from 11 km, 0.2 at 15 degrees down from 0.3 km over
+// the deck (there, at full weight, the crests came out 1.6 times the Monte Carlo's contrast; #211, step 45).
 const vec2 DMAP_DETAIL = vec2(0.5, 0.5);
+const float DMAP_DETAIL_FOOT = 0.003;
 const float DMAP_RATE = 0.5, DMAP_DEEPK = 0.04, DMAP_UNDER = 0.1, DMAP_MU = 0.1736;
 // The coarse levels' texture (#211, step 31). A texel of 1 or 4 km holds the mean light of a cloud that the march does
 // not draw (the field read finely, straight down from 11 km): from 70 km and more the deck was a smooth sheet. The
@@ -6060,7 +6065,8 @@ void clouds(vec3 o, vec3 d, float ta, float tb, float jitter,
           // strength (uDmapAt[1].w).
           float q = exp(-DMAP_RATE * max(tauF + tauN - DMAP_QDEPTH * (-dot(d, upL)) / max(m, DMAP_MU), 0.0));
           // The fine levels' detail (see DMAP_DETAIL).
-          float det = uDmapDetail.y * (1.0 + mu) * lit * (dmapQBound(q * uDmapDetail.x) - 1.0);
+          float det = uDmapDetail.y * (1.0 + mu) * lit * (dmapQBound(q * uDmapDetail.x) - 1.0)
+                    * foot * foot / (foot * foot + DMAP_DETAIL_FOOT * DMAP_DETAIL_FOOT);
           float bound = (det > 0.0 ? DMAP_DETAIL.y : DMAP_DETAIL.x) * lit;
           det = bound > 0.0 ? bound * tanh(det / bound) : 0.0;
           lit += litC * (1.0 + uDmapAt[1].w * (dmapQBound(q * uDmapAt[0].w) - 1.0));
