@@ -2701,6 +2701,11 @@ const float TURN_W = 0.06, TURN_KM = 128.0;
 // lower the largest discs' is deep in a cluster.
 const vec3 CF_MESO = vec3(0.54, 0.52, 0.05);
 const float CF_LANE = 0.4, CF_CORE = 0.03;
+// Outside the clusters' cores, how much higher the 4 km discs' threshold is, and how much lower the 2 km discs' (not in
+// the lanes): large heaps stand in the cores, in groups of two to four with gaps between, and middling heaps, some
+// running together, fill the rest. (With every large cell bearing a large heap, the heaps stood one per cell of the
+// jittered grid: from 3 km a row of heaps of one size and one spacing on the horizon.)
+const vec2 CF_VIG = vec2(0.18, 0.10);
 const float CF_DOME = 1.0;         // a dome's height at most, of the layer's depth
 // The least height of the domes of the cells of 4 km, 2 km and 500 m, of the layer's depth. The 500 m cells' domes
 // have none: they keep the size law (CF_TALL), some 0.1 km high. (At 0.4 of the layer's, 0.6 km on a disc 0.7 km
@@ -3323,7 +3328,8 @@ float cloudShape(vec3 p, float lod, bool fine, out float y, out vec4 q, out floa
     // tall, read at level 0.5 (texels of 180 m), those were slabs and blades under the heads.
     vec4 c = textureLod(uNoise, vec3(0.5 * q.x, off.y + 0.11, 0.5 * q.z), clamp(lodH - 1.0, 2.0, 2.5));
     c.a = textureLod(uNoise, vec3(q.x, off.y + 0.11, q.z), clamp(lodH, 1.5, 2.5)).a;
-    vec3 thr = max(CF_DISC - CF_DISC_AM * a.fair - CF_GATHER * a.gather - vec3(CF_CORE * a.core, 0.0, 0.0) - TW_FOOT.z * towerFoot * vec3(1.0, 1.0, 0.0), CF_DISC_MIN) + CF_LANE * a.lane * (1.0 - towerFoot);
+    vec3 thr = max(CF_DISC - CF_DISC_AM * a.fair - CF_GATHER * a.gather - vec3(CF_CORE * a.core, 0.0, 0.0) - TW_FOOT.z * towerFoot * vec3(1.0, 1.0, 0.0), CF_DISC_MIN) + CF_LANE * a.lane * (1.0 - towerFoot)
+      + vec3(CF_VIG.x * (1.0 - towerFoot), -CF_VIG.y * (1.0 - a.lane), 0.0) * (1.0 - a.core);
     // A dome over each disc, half an ellipsoid: as wide as the disc, and as high as the layer lets a whole cell's be
     // (the smaller cells' lower, CF_SIZES): so a small disc is a low dome and a large one a high one, and discs that
     // overlap keep their own domes, with a cleft between. In km, to first order; the nearest of the three sizes counts.
