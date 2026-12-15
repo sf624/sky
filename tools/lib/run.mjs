@@ -24,6 +24,10 @@ export function view(name, q) {
   }
   return { name: 'query', frames: VIEWS.frames, ms: VIEWS.ms, q: q || '' };
 }
+// The views of the refactor proof: what a move of code must leave as it was. They reach the main paths of the page:
+// the day with low clouds (default), dusk, a moonless night (stars), thin cirrus (cirrus1), a cruising altitude
+// above the clouds (up-cirrus-11.5km), the stratosphere (stratosphere-20km) and orbit (limb-40km).
+export const PROOF_VIEWS = 'default,dusk,night-dark,cirrus1,up-cirrus-11.5km,stratosphere-20km,limb-40km';
 export const viewSettings = () => ({ frames: VIEWS.frames, ms: VIEWS.ms });
 // A still stands at rest: speed=0 unless the query sets the speed.
 export const stillQuery = (q) => (/(^|&)speed=/.test(q) ? q : q ? q + '&speed=0' : 'speed=0');

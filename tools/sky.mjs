@@ -20,8 +20,11 @@ const USAGE = `usage: node tools/sky.mjs <command> [options]
               differences of two pictures
   look        [--only a,b] [--size WxH] [--out DIR] [--from DIR] [--sheet [--base DIR|REV]]
               the views of the reported flaws (tools/look.json), measured against absolute limits
-  check       [NAME...] [--base DIR|REV] [--size WxH] [--out DIR] [--ignore CLASSES]
-              runs look, then the checks (all of: trace stills wrap loop res flight steer); one line each
+  check       [NAME...] [--base DIR|REV] [--size WxH] [--out DIR] [--ignore CLASSES] [--views a,b]
+              runs look, then the checks (all of: trace stills wrap loop res flight steer); one line each;
+              --views limits trace and stills to those views
+  proof       --base DIR|REV [--views a,b] [--size WxH] [--out DIR]
+              the refactor proof: the GL trace and the stills of a few views, page against base, must be identical
   smoke       [--size WxH] [--frames N]
               the page starts: no shader or console error, no failed request, a first picture in time, not blank (CI runs it)
   drive       SCRIPT.json      a scripted capture (steps, eval, shot, size, mouse; see README)
@@ -37,7 +40,7 @@ environment:  SKY_GPU=1 (the GPU; default SwiftShader), SKY_CHROME, SKY_CHROME_L
 // Commands that start Chrome, and their time limits (s).
 // look: 64 entries took 519 s alone at 1280x720 on the GPU (e18ddb1); 83 entries, some of them sweeps of a dozen
 // views, ran past 1200 s beside another GPU run. The list grows with every flaw fixed.
-const LIMITS = { trace: 900, stills: 2400, look: 3600, check: 5400, drive: 900, perf: 300, smoke: 300 };
+const LIMITS = { trace: 900, stills: 2400, look: 3600, check: 5400, proof: 5400, drive: 900, perf: 300, smoke: 300 };
 
 // The options that take no value: `--mobile --dpr 2.6` took '--dpr' as the value of --mobile, and the DPR stayed 1.
 const FLAGS = new Set(['mobile', 'no-gpu', 'sheet', 'warm']);
@@ -92,10 +95,18 @@ const lookOptions = (opt) => ({ only: opt.only });
 const limit = (cmd) => +(process.env.SKY_TIMEOUT || LIMITS[cmd]);
 
 async function main() {
-  const [cmd, ...rest] = process.argv.slice(2);
+  let [cmd, ...rest] = process.argv.slice(2);
   if (!cmd || cmd === 'help' || cmd === '--help') { console.log(USAGE); return 0; }
   const opt = parseArgs(rest);
-  if (!['trace', 'trace-diff', 'stills', 'img-diff', 'look', 'check', 'drive', 'perf', 'smoke', 'd3d', 'd3dperf'].includes(cmd)) throw new Error(`unknown command ${cmd}\n${USAGE}`);
+  // proof: check trace and stills, no ignored class, a short list of views; the tools of this tree measure both pages.
+  const proof = cmd === 'proof';
+  if (proof) {
+    if (!opt.base) throw new Error('proof needs --base DIR|REV');
+    if (opt.ignore) throw new Error('proof ignores nothing: no --ignore');
+    opt._ = ['trace', 'stills'];
+    opt.views = opt.views || (await import('./lib/run.mjs')).PROOF_VIEWS;
+  }
+  if (!['trace', 'trace-diff', 'stills', 'img-diff', 'look', 'check', 'drive', 'perf', 'smoke', 'd3d', 'd3dperf', 'proof'].includes(cmd)) throw new Error(`unknown command ${cmd}\n${USAGE}`);
   // look --from DIR measures stills already made: no Chrome, no queue.
   if (cmd === 'look' && opt.from && !('sheet' in opt)) {
     const { look } = await import('./lib/look.mjs');
@@ -201,7 +212,7 @@ async function main() {
     const base = opt.base && run.resolveBase(opt.base, REPO);
     // check runs look first (unless names are given without look): the flaws reported stay fixed. Its limits
     // were set on the GPU, and its stills take minutes each on SwiftShader: there check skips it.
-    const wantLook = cmd === 'check' && (!opt._.length || opt._.includes('look'));
+    const wantLook = cmd === 'check' && !proof && (!opt._.length || opt._.includes('look'));
     const onlyLook = opt._.length > 0 && opt._.every((n) => n === 'look');
     if (wantLook && !gpu) console.log('SKIP look: it needs the GPU (SKY_GPU=1)');
     if (cmd === 'look' || (wantLook && gpu)) {
@@ -214,11 +225,11 @@ async function main() {
     }
     if (onlyLook) return lookOk ? 0 : 1;
     opt._ = opt._.filter((n) => n !== 'look');
-    if (cmd === 'check') {
+    if (cmd === 'check' || proof) {
       const { runChecks } = await import('./lib/checks.mjs');
       const ok = await runChecks(session, {
         names: opt._, page, base, size, gpu, dir: out('check'),
-        ignore: opt.ignore || '',
+        ignore: opt.ignore || '', views: opt.views,
       });
       return ok && lookOk ? 0 : 1;
     }
