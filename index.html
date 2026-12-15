@@ -4,12 +4,24 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <!-- The Pages workflow replaces "dev" with the commit (and the pull request) it publishes: shown by ?debug=1. -->
-<meta name="build" content="232770e main">
+<meta name="build" content="e3ca952 main">
 <title>Sky — レイリー散乱の空</title>
-<link rel="stylesheet" href="sky.css?v=232770e66bc4120e4a4fd50bd25f157103a04d65">
-<!-- The page's script is a module, js/main.js (its tag ends the body): its fetch starts here. -->
-<link rel="modulepreload" href="js/main.js?v=232770e66bc4120e4a4fd50bd25f157103a04d65">
-<meta name="sky-version" content="232770e66bc4120e4a4fd50bd25f157103a04d65">
+<link rel="stylesheet" href="sky.css?v=e3ca95264f296957f88abafa9bee7147f48f6318">
+<!-- The page's script is a module, js/main.js (its tag ends the body), with the modules it imports, a
+     file each in js/: their fetches start here, all at once, so that none waits for the one that imports it. -->
+<script type="importmap">{"imports":{"./js/astronomy.js":"./js/astronomy.js?v=e3ca95264f296957f88abafa9bee7147f48f6318","./js/atmosphere.js":"./js/atmosphere.js?v=e3ca95264f296957f88abafa9bee7147f48f6318","./js/celestial.js":"./js/celestial.js?v=e3ca95264f296957f88abafa9bee7147f48f6318","./js/constants.js":"./js/constants.js?v=e3ca95264f296957f88abafa9bee7147f48f6318","./js/exposure.js":"./js/exposure.js?v=e3ca95264f296957f88abafa9bee7147f48f6318","./js/flags.js":"./js/flags.js?v=e3ca95264f296957f88abafa9bee7147f48f6318","./js/main.js":"./js/main.js?v=e3ca95264f296957f88abafa9bee7147f48f6318","./js/sizes.js":"./js/sizes.js?v=e3ca95264f296957f88abafa9bee7147f48f6318","./js/stars.js":"./js/stars.js?v=e3ca95264f296957f88abafa9bee7147f48f6318","./js/state.js":"./js/state.js?v=e3ca95264f296957f88abafa9bee7147f48f6318","./js/world.js":"./js/world.js?v=e3ca95264f296957f88abafa9bee7147f48f6318"}}</script>
+<link rel="modulepreload" href="js/main.js?v=e3ca95264f296957f88abafa9bee7147f48f6318">
+<link rel="modulepreload" href="js/constants.js?v=e3ca95264f296957f88abafa9bee7147f48f6318">
+<link rel="modulepreload" href="js/sizes.js?v=e3ca95264f296957f88abafa9bee7147f48f6318">
+<link rel="modulepreload" href="js/atmosphere.js?v=e3ca95264f296957f88abafa9bee7147f48f6318">
+<link rel="modulepreload" href="js/state.js?v=e3ca95264f296957f88abafa9bee7147f48f6318">
+<link rel="modulepreload" href="js/astronomy.js?v=e3ca95264f296957f88abafa9bee7147f48f6318">
+<link rel="modulepreload" href="js/stars.js?v=e3ca95264f296957f88abafa9bee7147f48f6318">
+<link rel="modulepreload" href="js/exposure.js?v=e3ca95264f296957f88abafa9bee7147f48f6318">
+<link rel="modulepreload" href="js/flags.js?v=e3ca95264f296957f88abafa9bee7147f48f6318">
+<link rel="modulepreload" href="js/world.js?v=e3ca95264f296957f88abafa9bee7147f48f6318">
+<link rel="modulepreload" href="js/celestial.js?v=e3ca95264f296957f88abafa9bee7147f48f6318">
+<meta name="sky-version" content="e3ca95264f296957f88abafa9bee7147f48f6318">
 </head>
 <body>
 
@@ -10434,6 +10446,6 @@ const SkySound = (() => {
 
 <!-- Everything else: a module, so it runs once the page is parsed. Opened from a file (file://), a
      browser does not load it, and the hero says so (the script after the panel). -->
-<script type="module" src="js/main.js?v=232770e66bc4120e4a4fd50bd25f157103a04d65"></script>
+<script type="module" src="js/main.js?v=e3ca95264f296957f88abafa9bee7147f48f6318"></script>
 </body>
 </html>
