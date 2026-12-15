@@ -2,15 +2,15 @@
 
 This document follows one frame from the address bar to the pixel. It
 describes the code on `main` as it is. Names are those of `index.html` and
-`js/main.js`: functions, constants, uniforms and element ids. Plans and known flaws are
+the modules in `js/`: functions, constants, uniforms and element ids. Plans and known flaws are
 in the [issues](https://github.com/sf624/sky/issues), not here.
 
 ## The page
 
 `index.html` holds the markup and the `<script>` blocks below; the CSS is
-in `sky.css` beside it, and the page's main script in `js/main.js`, loaded
-as an ES module. The page loads no other file but these two and the land's
-tiles. A module does not load from a file (`file://`): the page must be
+in `sky.css` beside it, and the page's main script in `js/`, ES modules:
+`js/main.js` and the modules it imports (the table below). The page loads
+no other file but these and the land's tiles. A module does not load from a file (`file://`): the page must be
 served over HTTP (see "Running the page" in
 [development.md](development.md#running-the-page)).
 
@@ -29,7 +29,29 @@ served over HTTP (see "Running the page" in
 | `enlarge` | fragment shader | Shows that picture on a canvas with more pixels, enlarged and sharpened, with dither (at `high` and `max`; see [The drawing size](#the-drawing-size)). |
 | `meter` | fragment shader | Meters the picture for the exposure, block by block. |
 | (no id) | JS | `SkySound`: the background sound (see [Sound](#sound)). |
-| `js/main.js` | JS module | Everything else, in one function that runs once the page is parsed and starts the loading. A `modulepreload` link in the head starts its fetch early. The classic scripts above define globals it reads (`TEXT`, `WEATHERS`, `LANG`, `applyLanguage`, `SkySound`). |
+| `js/*.js` | JS modules | Everything else: `js/main.js` and the modules it imports (below). They run once the page is parsed, and `main.js` starts the loading. A `modulepreload` link in the head for each file starts every fetch at once. The classic scripts above define globals they read (`TEXT`, `WEATHERS`, `LANG`, `applyLanguage`, `SkySound`). |
+
+The modules, in the order they run (each after the modules it imports;
+`main.js` imports them in this order). Each is a set of whole statements
+of the script as it was in one file, with their text and indentation; one
+`export { … };` list ends each. A `let` that another module assigns has a
+setter beside it (`setHeroPixels`, `setBuiltHaze`, `setYEAR`): an import
+cannot be assigned. The split goes on in steps (issue #4); until it ends,
+`main.js` holds the rest.
+
+| Module | What it holds |
+|---|---|
+| `constants.js` | Geometry, flight, texture, meter and exposure constants; the quality levels (`QUALITY`, `LEVELS`); `towerLobes`. |
+| `sizes.js` | The drawing limit (`heroPixels`), the drawn and shown sizes of a canvas. |
+| `atmosphere.js` | The model of the air and its tables: depths, multiple scattering, haze (see [The air](#the-air)). |
+| `state.js` | The low and middle layers' records, `state` (the view, the light, the weather), `builtHaze`. |
+| `astronomy.js` | Directions, the sun, sidereal time, the clocks, the moon's place, `horizonDip`. |
+| `stars.js` | The star texture, built from the `stars` block. |
+| `exposure.js` | Exposure, white balance, saturation, the eye. |
+| `flags.js` | What the address asks for at load: `?res`, `?enlarge=0`, `?land=1`, `?greys=0`. |
+| `world.js` | The share of orbit, the weather at large, the land's place and axes, `farElev`. |
+| `celestial.js` | `celestial()`: the sun, the moon and the lights in `state`; the year asked for (`?year=`). |
+| `main.js` | The rest: the camera, the renderer (`makeSky`), the frame loop, the panel, steering, the HUD, the sound's link, quality, `?stats`, `?debug`, and the start. |
 
 There is one canvas, `#sky`, the hero: the view from an aircraft. Clouds,
 sea, cirrus, glare. It flies (900 km/h by default) and is drawn as a mean

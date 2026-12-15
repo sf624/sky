@@ -76,8 +76,10 @@ See "Realism" in `docs/development.md`.
 ## Where things are
 
 - The page: `index.html` (the markup, the shaders, the star data and
-  small scripts), `sky.css`, and `js/main.js`, the main script, an ES
-  module. It runs only over HTTP, not from a file: serve the folder
+  small scripts), `sky.css`, and the main script in `js/`, ES modules:
+  `js/main.js` and the modules it imports (`constants`, `atmosphere`,
+  `astronomy`, `exposure` and others; the table is in `docs/design.md`).
+  It runs only over HTTP, not from a file: serve the folder
   (`python3 -m http.server`); the tools serve it themselves.
 - `README.md`: for users, in English. `README.ja.md`: its Japanese
   version. Keep both in step.
