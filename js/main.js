@@ -1,5 +1,3 @@
-(() => {
-  'use strict';
   const RAD = Math.PI / 180;
   const OBLIQUITY = 23.44 * RAD;     // tilt of the earth's axis
   const LIGHT_SWAP = [-3, -4.5, -6]; // sun's elevation: the clouds' light from the sun to the moon (see celestial)
@@ -7192,4 +7190,3 @@
       showIntro();
       wake();
     });
-})();
