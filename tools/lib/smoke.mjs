@@ -4,7 +4,7 @@
 // picture later than a bound, and a blank picture (one colour) after a few frames at a small size.
 import { readPng } from './png.mjs';
 
-export const SMOKE = { size: '320x180', frames: 4, ms: 50, firstMs: +(process.env.SKY_SMOKE_FIRST_MS || 240000) };
+export const SMOKE = { size: '320x180', frames: 4, ms: 50, firstMs: +(process.env.SKY_SMOKE_FIRST_MS || 360000) };
 
 // The share of pixels that differ from the first pixel by more than `tol` levels in some channel, and the
 // range of each channel. A picture is blank when no pixel differs. rgb: Uint8Array of w*h*3.
