@@ -182,7 +182,7 @@ data site (`SKY_LAND_TILES`).
 The unit tests of `tools/` (`node --test tools/test/*.test.mjs`; no GPU, no
 browser) run on every pull request and on each push to main, in the
 `test` workflow. Some import the page's pure modules (`js/constants.js`,
-`js/atmosphere.js`, `js/astronomy.js` and others) directly; others check the
+`js/atmosphere.js`, `js/astronomy.js`, `js/camera.js` and others) directly; others check the
 modules as files: the import graph, a `modulepreload` link for each, and
 that each module declares or imports every name of another module it uses
 (a forgotten import of a name that is also an element id, such as `level`,
@@ -475,8 +475,8 @@ amount changes draws it, so a time-lapse or a moving slider pays it on
 every frame. Its cost follows `SHADOW` squared and its steps (24 to 96,
 more for a low light); the scene's share is the `SHAFTS` samples.
 
-The numbers to tune, in `index.html` (the shaders) and `js/main.js` (JS,
-inside `makeSky`):
+The numbers to tune, in `index.html` (the shaders) and `js/renderer.js`
+(JS, inside `makeSky`):
 
 | Name | Value | What it sets |
 |---|---|---|
