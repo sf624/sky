@@ -1892,7 +1892,15 @@ seen from far above.)
   eased over 0.05 either way) the discs' thresholds are `CF_LANE` = 0.4
   higher and there are no heaps: clusters, streets and the walls of open
   cells, with clear lanes between. The map's amount at 1 km (`gather`)
-  moves the thresholds too (`CF_GATHER`).
+  moves the thresholds too (`CF_GATHER`). Large heaps stand in the
+  clusters' cores (`core`: the same amount 0.05 to 0.2 over the mark):
+  outside them the 4 km discs' threshold is `CF_VIG.x` = 0.18 higher, and
+  the 2 km discs' `CF_VIG.y` = 0.10 lower (not in the lanes, and under their
+  least, below): groups of two to four large heaps with gaps between, and
+  middling heaps, some running together, elsewhere. (With every large
+  cell bearing a large heap, the heaps stood one per cell of the jittered
+  grid: from 3 km a row of heaps of one size and one spacing on the
+  horizon.)
 - **Discs**: Worley cells of 4 km and 2 km (the noise's G and B, cells
   of 2 km and 1 km, read at half their frequency) and of 500 m (A, at its
   own), read at one level (a cut through balls: discs of many sizes) and
@@ -1911,10 +1919,12 @@ seen from far above.)
   level of the field's saddles between two cells, so each large heap is
   one cell's, some 4 km wide at most. So straight
   down from 11 km at half cover (pooled over nine places) the heaps have
-  area-weighted chords of some 1.2 km at the median and 2.9 km at nine
-  tenths, the largest 4.3 km, and many small ones between them (by count about `D^-2`), as the
-  photographs of trade cumulus from orbit (0.84 and 1.6 km, 2.7 and
-  4.1 km). (With cells of 2 km, 1 km and 500 m, the largest heaps were
+  area-weighted chords of some 0.84 km at the median and 2.1 km at nine
+  tenths, the largest 3.2 km, and many small ones between them (by count about `D^-2.3`); the
+  photographs of trade cumulus from orbit show 0.84 and 1.6 km, 2.7 and
+  4.1 km. (With a large heap in every large cell, 1.26 and 2.9 km, the
+  largest 4.3 km: the long chords were those heaps, which the cores now
+  hold alone.) (With cells of 2 km, 1 km and 500 m, the largest heaps were
   some 2 km wide: 0.54 and 1.4 km, cut by the heads, and 0.9 and 1.6 km
   without them. With a least of 0.46 to 0.56, under the saddles, the large
   discs ran together into masses of 5 to 16 km: from 0.3 km one flat dark
@@ -1922,7 +1932,7 @@ seen from far above.)
   with a core that pulled the largest discs' threshold down by 0.12, the
   heaps in a cluster's core merged into dark masses that filled half the
   sky from 0.3 km.)
-- **A dome over each disc**: half an ellipsoid round its cell's middle,
+- **A dome over each disc**: an ellipsoid's top round its cell's middle,
   as wide as the widest disc the threshold lets the cell have (`rmax`: the
   field reaches `CF_PEAK` = 0.8 at most, and its first octave, `CF_FBM` =
   0.625 of it, falls by `CF_SLOPE` per km from the middle), and `CF_TALL`
@@ -1936,10 +1946,18 @@ seen from far above.)
   field just passed its threshold had a disc of some 70 m under a dome
   sized for 0.7 km and 0.6 km high: a thin slice of the ellipsoid's wall,
   a needle 0.3 km tall, dark against a low sun.) A disc that is a cut through the
-  side of its cell's ball is a lower dome on the same ellipsoid, so a heap
-  of 1 km and one of 4 km stand alike, some half their width, highest in
-  the middle; the tallest, 2 to 2.5 km with their heads, are as tall as the
-  low towers. (Measured against the full cell, which the field never
+  side of its cell's ball is a lower dome. Over the 4 km and 2 km cells a
+  dome rises as the square of the way in from the rim, not as its root:
+  its top is `hm (1 - U^2)`, the ellipsoid's at `Uq`, where `1 - Uq^2 =
+  (1 - U^2)^2` (`U`: how far out of the middle, 1 at the rim, of `rmax`).
+  So a heap's height follows its width: on the field, the large domes
+  are 0.4, 1.0 and 1.9 km high at the 10th, 50th and 90th percentile
+  (cloud 0.3), some over 2 km, highest in the middle, and the rim is a
+  wedge. (As the root, every disc was a slice of the side of one
+  ellipsoid 2.3 km tall, wider than a cell: heaps of 1.5 km and of 4 km
+  stood alike, 1.7 to 2.2 km high, and from 3 km the far heaps' tops all
+  stood on the level line.) The tallest, 2 to 2.5 km with their heads,
+  are as tall as the low towers. (Measured against the full cell, which the field never
   reaches, the domes were low flat caps: a heap of 4 km was a raft 0.35 as
   high as wide from 0.3 km; photographs of cumulus show 0.5 to 0.7.) The
   layer's bound over the heaps, `tHeap`, and their sinking into a forming
@@ -2547,6 +2565,13 @@ each cloud, not on its surface; no normal of the field enters it.
   as the heads' occlusion of the light that has gone round the heap, on
   the shaded side and from below too. (Steeper, 1.8 and 1.2, crowns
   became bright patches with straight edges.)
+- *A heap's base*: within `CF_BASE_DARK.w` = 0.3 km over it, the light
+  scattered many times, the sky's light and its lean are `CF_BASE_DARK.x`
+  = 0.5 of their own under a dome of 2 km and more, none less under one
+  of 0.5 km and less (`heapBaseK`, taken at the march's last read in the
+  cloud as the crowns' term, `baseE`). So a large heap's base is darker
+  in its middle and lighter towards its rim, by day and at dusk. (With
+  no term for the cloud over a place of the base, it was one even grey.)
 - *The sky's light*: how much of the sky the place sees (`sky`): the light
   that comes through the cloud along directions drawn over the sky's
   hemisphere by the cosine to the up, new for each pixel and frame, two of
