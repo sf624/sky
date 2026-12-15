@@ -2612,7 +2612,7 @@ vec3 swirl = vec3(0.0);
 float heapKm = -9.0, heapMix = 0.0, heapHeads = 0.0, heapGate = 1.0, heapIn = 0.0, heapDeep = 9.0, heapSmall = 1.0, heapOut = 0.28, sheetF = -9.0;
 // For the light (see CAV): on a heap's surface, whether the place is on a crown (towards 1) or in a seam (towards -1)
 // between its heads, 0 elsewhere. And how far out of the domes the heads are read (heapOut and the fine heads' share).
-float heapCav = 0.0, heapReach = 0.6;
+float heapCav = 0.0, heapReach = 0.6, heapBaseK = 1.0;
 bool heapAll = false;
 // Whether the field is read for the column map (see columnDepth): there it holds the sheet's alone, no heaps.
 float columnOnly = 0.0;
@@ -2716,6 +2716,10 @@ const vec3 CF_SIZES = vec3(1.0, 0.65, 0.0);
 // masses); of 285, 143, 71 and 36 m (the fine heads, each half its cell deep); and near the eye of 38, 19, 9 and 5 m.
 const vec4 CF_HEAD = vec4(0.6, 0.45, 0.28, 0.15), CF_HEAD1 = vec4(0.14, 0.085, 0.05, 0.03), CF_HEAD2 = vec4(0.02, 0.011, 0.006, 0.003);
 const float CF_SEAM = 0.3;
+// Under a heap: the light from below and from the sides at the base is CF_BASE_DARK.x of its own under a dome of
+// CF_BASE_DARK.z km and more, none less under one of CF_BASE_DARK.y km and less, and it is so within CF_BASE_DARK.w km
+// over the base.
+const vec4 CF_BASE_DARK = vec4(0.5, 0.5, 2.0, 0.3);
 const float CF_RAG = 0.08;          // how far the seams between heads reach up into a heap's base, km
 const float CF_HEAD0 = 0.36;         // the heads' height that moves nothing (about their mean)
 const float CF_GATE = 0.6;          // how much a head carves in the seams of the size above it
@@ -3037,6 +3041,7 @@ float cloudShape(vec3 p, float lod, bool fine, out float y, out vec4 q, out floa
   sheetGap = -1.0;
   heapHeads = 0.0;
   heapCav = 0.0;
+  heapBaseK = 1.0;
   heapIn = 0.0;
   heapDeep = 9.0;
   heapOut = CF_OUT - CF_FINE_OUT;
@@ -3366,6 +3371,7 @@ float cloudShape(vec3 p, float lod, bool fine, out float y, out vec4 q, out floa
     float tw = smoothstep(-0.15, 0.15, towerKm - near.x + sink);
     vec4 hd = CF_HEAD * mix(vec4(1.0), TW_HEAD, tw);
     heapDeep = mix(CF_SEAMS.x + CF_SEAMS.y * near.y, 9.0, tw);
+    heapBaseK = mix(mix(1.0, CF_BASE_DARK.x, smoothstep(CF_BASE_DARK.y, CF_BASE_DARK.z, near.y)), 1.0, max(smoothstep(0.0, CF_BASE_DARK.w, overBase), tw));
     near = vec2(max(near.x, towerKm + sink), mix(near.y, TW_SEAM, tw));
     // (How far the large heads stand out, by the tallest dome here: 0.28 km on a heap under 0.8 km, as before the tall
     // heaps, to CF_OUT - CF_FINE_OUT on one of 2 km. The march reads the heads within that and the fine heads' share:
@@ -4565,7 +4571,7 @@ void clouds(vec3 o, vec3 d, float ta, float tb, float jitter,
   // the heaps.)
   float one = 0.0, many = 0.0, amb = 0.0, lean = 0.0, pend = 0.0;
   bool lit = false, fog = true, waiting = false;
-  float under = 0.0, TcLit = 1.0, TcIn = 1.0, tIn = 0.0, tauStar = 0.0, TcStar = 0.0, tE = 0.0, cavE = 0.0, tauAt = 0.0, wIn = 0.0, tsIn = 0.0;
+  float under = 0.0, TcLit = 1.0, TcIn = 1.0, tIn = 0.0, tauStar = 0.0, TcStar = 0.0, tE = 0.0, cavE = 0.0, baseE = 1.0, tauAt = 0.0, wIn = 0.0, tsIn = 0.0;
   float above = 0.0;
   // The march stops at each point that needs the light worked out, and
   // works it out after its loop: the pixels that the GPU runs together
@@ -4592,7 +4598,7 @@ void clouds(vec3 o, vec3 d, float ta, float tb, float jitter,
       lod = log2(max(0.8 * pix * t, 0.2 * ds) / TEXEL_KM);
       p = d * t;
       f = cloudField(p, lod, true, y, bump, body, edge, lump, q, fb);
-      if (f > 0.0) cavE = heapCav;
+      if (f > 0.0) { cavE = heapCav; baseE = heapBaseK; }
       if (f > 0.0 && came > 1.5 * ds) {
         // Strode into a cloud: go back and walk, though not to before the
         // start (with the eye in a cloud, that would put the cloud behind
@@ -5307,6 +5313,12 @@ void clouds(vec3 o, vec3 d, float ta, float tb, float jitter,
         ms *= cavK;
         diffuse *= cavK;
       }
+      // Under a heap, the light from below and from the sides is less under a tall dome than under a low one, within
+      // CF_BASE_DARK.w km over the base (baseE, from the march's last read in the cloud, as cavE): a base is darker
+      // in its middle, lighter where the heap over it is thin. (It had no term for the cloud's depth over a place
+      // seen from below: one even grey.)
+      ms *= baseE;
+      diffuse *= baseE;
       // The level of the sun's light scattered many times, where the cloud
       // has depth overhead, goes by the layer's form alone (formSheet: 1 up
       // to a form of 0.5, 0 from 0.7, the range over which basal fades),
@@ -5397,7 +5409,7 @@ void clouds(vec3 o, vec3 d, float ta, float tb, float jitter,
       // heaps', the two lights drew pale ovals and arcs, most with the sun
       // low.) The moon's, the night sky's and the middle clouds' light on a
       // deck go through this share too (main: sAmb), and changed with it.
-      amb = mix(SKYV.x * sky * skyDark, cells * deck.y, below);
+      amb = mix(SKYV.x * sky * skyDark, cells * deck.y, below) * baseE;
       // With the sun low, the sky's light comes more from the sun's side
       // (the glow) than from the other: what sees the sky on that side gets
       // more of it, warm, and what sees it on the other side less, the blue
@@ -5407,7 +5419,7 @@ void clouds(vec3 o, vec3 d, float ta, float tb, float jitter,
       // with the mean light alone. (3 pi / 4: a wall towards the sun's side
       // gets as much as it did by its normal.)
       float low = 1.0 - smoothstep(0.05, 0.35, uLight.y);
-      lean = (1.0 - below) * low * SKYV.x * skyDark * 2.356 * skyLean;
+      lean = (1.0 - below) * low * SKYV.x * skyDark * 2.356 * skyLean * baseE;
       // The samples that waited for this point take its light.
       sOne += pend * one;
       sMany += pend * many;
