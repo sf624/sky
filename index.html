@@ -2702,7 +2702,11 @@ const float TURN_W = 0.06, TURN_KM = 128.0;
 const vec3 CF_MESO = vec3(0.54, 0.52, 0.05);
 const float CF_LANE = 0.4, CF_CORE = 0.03;
 const float CF_DOME = 1.0;         // a dome's height at most, of the layer's depth
-const vec3 CF_SIZES = vec3(1.0, 0.65, 0.4); // and that of the domes of the 1 km and the 500 m cells, of the largest's
+// The least height of the domes of the cells of 4 km, 2 km and 500 m, of the layer's depth. The 500 m cells' domes
+// have none: they keep the size law (CF_TALL), some 0.1 km high. (At 0.4 of the layer's, 0.6 km on a disc 0.7 km
+// wide, a cell whose field just passed its threshold was a thin slice of that tall ellipsoid's wall: a needle 70 m
+// wide and 0.3 km tall, too thin for heads, dark against a low sun from 0.3 km.)
+const vec3 CF_SIZES = vec3(1.0, 0.65, 0.0);
 // How far the heads stand out of what bears them, km: those of 2 km, 1 km, 500 and 250 m (the large heads, broad
 // masses); of 285, 143, 71 and 36 m (the fine heads, each half its cell deep); and near the eye of 38, 19, 9 and 5 m.
 const vec4 CF_HEAD = vec4(0.6, 0.45, 0.28, 0.15), CF_HEAD1 = vec4(0.14, 0.085, 0.05, 0.03), CF_HEAD2 = vec4(0.02, 0.011, 0.006, 0.003);

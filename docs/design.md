@@ -1931,7 +1931,11 @@ seen from far above.)
   under the shell's top, `CT`, for the dome and its heads; else the shell
   cut the tallest flat); never lower than the layer lets a whole cell's be
   (`CF_DOME` = 1 of the layer's depth for the 4 km cells, `CF_SIZES` =
-  0.65 and 0.4 of that for the smaller). A disc that is a cut through the
+  0.65 of that for the 2 km cells). The 500 m cells' domes have no such
+  floor: some 0.1 km high. (At 0.4 of the layer's depth, a cell whose
+  field just passed its threshold had a disc of some 70 m under a dome
+  sized for 0.7 km and 0.6 km high: a thin slice of the ellipsoid's wall,
+  a needle 0.3 km tall, dark against a low sun.) A disc that is a cut through the
   side of its cell's ball is a lower dome on the same ellipsoid, so a heap
   of 1 km and one of 4 km stand alike, some half their width, highest in
   the middle; the tallest, 2 to 2.5 km with their heads, are as tall as the
