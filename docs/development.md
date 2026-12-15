@@ -8,8 +8,8 @@ alters what they describe updates them in the same pull request.
 
 ## Running the page
 
-`index.html`, `sky.css` and `js/main.js` beside it are the whole program
-(with the land's tiles in `land/`). There is no build step and nothing to
+`index.html`, `sky.css` and the modules in `js/` beside it are the whole
+program (with the land's tiles in `land/`). There is no build step and nothing to
 install. The page's main script is an ES module, and a browser does not
 load a module from a file (`file://`): opened from a file, the page shows
 a notice that says so, in both languages. Serve the directory with any
@@ -181,7 +181,12 @@ data site (`SKY_LAND_TILES`).
 
 The unit tests of `tools/` (`node --test tools/test/*.test.mjs`; no GPU, no
 browser) run on every pull request and on each push to main, in the
-`test` workflow. The Python test of `make-land-tiles.py` needs numpy and
+`test` workflow. Some import the page's pure modules (`js/constants.js`,
+`js/atmosphere.js`, `js/astronomy.js` and others) directly; others check the
+modules as files: the import graph, a `modulepreload` link for each, and
+that each module declares or imports every name of another module it uses
+(a forgotten import of a name that is also an element id, such as `level`,
+would give the element, with no error). The Python test of `make-land-tiles.py` needs numpy and
 Pillow and is not run there.
 
 **The look invariants.** `node tools/sky.mjs look` renders the views of
@@ -470,7 +475,8 @@ amount changes draws it, so a time-lapse or a moving slider pays it on
 every frame. Its cost follows `SHADOW` squared and its steps (24 to 96,
 more for a low light); the scene's share is the `SHAFTS` samples.
 
-The numbers to tune, in `index.html` (the shaders) and `js/main.js` (JS):
+The numbers to tune, in `index.html` (the shaders) and `js/main.js` (JS,
+inside `makeSky`):
 
 | Name | Value | What it sets |
 |---|---|---|
@@ -1060,13 +1066,23 @@ by the workflow with `tools/stamp.mjs`: a `<meta name="sky-version">` with
 the commit that is published (a preview: the pull request's head) at the end
 of the head, and `?v=` and the commit on the address of every file of the
 page's own that a `<link>` or `<script>` tag names: the `sky.css` link, the
-`modulepreload` link and the module `js/main.js`. GitHub Pages lets
-browsers cache files for about ten minutes; the stamp makes a new
-`index.html` ask for its own `sky.css` and `js/main.js`, never old cached
-ones. The sources in the repository carry no stamp and run as they are.
-The script is safe to run twice and exits non-zero when the page has no
-`sky.css` link. (Modules that a module imports are named by no tag: when
-there are more, the stamp adds an import map that gives each its `?v=`.)
+`modulepreload` links and the module `js/main.js`. The modules that a
+module imports are named by no tag, so the stamp also writes an import map,
+`<script type="importmap">`, that maps every file of `js/` to itself with
+the same `?v=` (`"./js/state.js": "./js/state.js?v=SHA"`). It stands before
+the first `modulepreload` link and the module tag: older engines take one
+map only, before any module load, and newer ones drop a later map's rules
+for addresses already resolved. The keys are resolved against the page,
+and a module's `./state.js` against the module's own address, so they hold
+at the root and under `pr/N/` alike; each preload's address is the one the
+map gives, so no module is fetched twice. GitHub Pages lets browsers cache
+files for about ten minutes; the stamp makes a new `index.html` ask for
+its own `sky.css` and modules, never old cached ones. (A browser without
+import maps, such as Safari before 16.4, takes the map for data and fetches
+the imported modules without `?v=`.) The sources in the repository carry no
+stamp and run as they are. The script is safe to run twice and exits
+non-zero when the page has no `sky.css` link, when a file of `js/` is
+missing from the map, or when a tag names a module that is not in `js/`.
 
 The finest level of the land's tiles (level 2: 1831 tiles, 236 MB) is not
 in this repository. It is published from the repository `sf624/sky-land`
@@ -1090,7 +1106,7 @@ to `main`, in two jobs:
   picture later than a bound (`SKY_SMOKE_FIRST_MS`), and a blank picture
   (one colour). Then it opens the page as a file (`file://`) and fails
   unless the hero shows the notice, in both languages, with no console
-  error but the module's failed load. It uses the runner's own Google Chrome, found on PATH; the
+  error but the failed loads of its modules (`js/*.js`). It uses the runner's own Google Chrome, found on PATH; the
   log prints its version. Run the same test here with
   `node tools/sky.mjs smoke [--page DIR]` (see `tools/README.md` for the
   environment); `--page` points it at any copy of the page.
