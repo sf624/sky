@@ -8,8 +8,8 @@ alters what they describe updates them in the same pull request.
 
 ## Running the page
 
-`index.html` is the whole program. There is no build step and nothing to
-install. Open it from a file (`file://`), or serve the directory with any
+`index.html` and `sky.css` beside it are the whole program. There is no build
+step and nothing to install. Open it from a file (`file://`), or serve the directory with any
 static web server, for example `python3 -m http.server`.
 
 The published page:
@@ -1045,7 +1045,7 @@ Every change goes through a pull request. The workflow
   closes. Pull requests from forks get no preview.
 
 The whole tree is published except `.git`, `.github` and `tools/`, so
-`README.md`, `docs/` and the files beside `index.html` (`land/`, read
+`README.md`, `docs/` and the files beside `index.html` (`sky.css`, `land/`, read
 with `?land=1`) are on the site too.
 
 The finest level of the land's tiles (level 2: 1831 tiles, 236 MB) is not
