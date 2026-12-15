@@ -51,7 +51,8 @@ today: there is no stratus (`low.smooth`) in it, and no `low.*` field.
   Middle clouds raised from 0 are built as when their slider is raised
   (`midWanted`, see [Middle clouds](#middle-clouds)): the frames go on
   without the layer until its programs are ready (on Direct3D 11 they are
-  compiled ahead, from the first picture on).
+  compiled ahead, from the panel's first fade on, or from the choice
+  when it comes before).
   A weather with another haze also rebuilds `msData` (see the frame loop
   in [From the address bar to the first frame](#from-the-address-bar-to-the-first-frame)):
   in slices between the frames, while the frames draw the old table.
@@ -3510,10 +3511,15 @@ half; 0 none; 1 all.
     `MID_MAP`, the five programs of the rolls and `AIR_LUT` while the page loads, and draws the table's
     program into a pixel of seven targets (the GPU process waits for it
     while the long programs of the page still compile); the scene once the
-    first picture is shown (with the others it held the first picture back
-    by 3 s). Then the worker loses its context and ends. A slider raised
-    before it is done waits for it (`midWanted`; at most a minute), then
-    links. The page's own context makes the same calls as without the
+    first picture is shown and the panel's first fade is over (`afterFade`:
+    the end of the fade, or 5 s after the first picture where none comes).
+    With the others it held the first picture back by 3 s; started with the
+    first picture, its compile of 18 to 25 s held back the pipelines the
+    browser builds for the fade, and with a busy processor the picture
+    stood still for up to 2.3 s, 4 s after it was shown (#244). Then the
+    worker loses its context and ends. A slider raised before the scene is
+    started starts it at once; raised before the worker is done, it waits
+    for it (`midWanted`; at most a minute), then links. The page's own context makes the same calls as without the
     worker, call for call. Elsewhere (Linux, macOS, Firefox, software
     renderers) nothing is done ahead: the programs compile in a second or
     two, or into no store that the contexts share.

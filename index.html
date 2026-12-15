@@ -13125,7 +13125,7 @@ const SkySound = (() => {
   // it was before there were middle clouds, so a page that never shows any
   // compiles the same programs as then (see `mid` in makeSky).
   const midLines = (src, on) => src.replace(/^\/\/\[ middle clouds\n([^]*?)(?:^\/\/\| without\n([^]*?))?^\/\/\]\n/gm, (all, mid, plain) => on ? mid : plain || '');
-  async function makeSky(canvas, view, { done, shown, level, timed, gpuTimed, memory, pictured, parts, marks, wake }) {
+  async function makeSky(canvas, view, { done, shown, level, timed, gpuTimed, memory, pictured, parts, marks, wake, afterFade }) {
     const gl = canvas.getContext('webgl2', { antialias: false, alpha: false, preserveDrawingBuffer: true });
     if (!gl) return null;
     if (memory) countMemory(gl, memory);
@@ -13619,8 +13619,11 @@ const SkySound = (() => {
     // This context makes the same calls as without it, call for call. The
     // three small programs, and the table's draw, while the page loads
     // (the GPU process waits for the draw while the long programs still
-    // compile); the scene once the first picture is shown (compiled while
-    // the page loads, it held the first picture back by 3 s). Elsewhere a
+    // compile); the scene once the first picture is shown and the panel's
+    // first fade is over (compiled while the page loads, it held the first
+    // picture back by 3 s; started with the first picture, it held back the
+    // browser's pipelines for the fade, see afterFade), or at once when the
+    // middle clouds are wanted before (see midWanted). Elsewhere a
     // program compiles in a second or two (or not into a store that the
     // contexts share), and nothing is done ahead.
     // (ahead: the worker, and whether it is done; see midWanted.)
@@ -15035,7 +15038,9 @@ const SkySound = (() => {
         gl.useProgram(prog);
         if (!mid) {
           // (While the worker compiles them, this context waits for it; for a
-          // minute at most.)
+          // minute at most. Its scene, where it waits for the panel's first
+          // fade still, starts now.)
+          if (ahead && ahead.scene) ahead.scene();
           if (ahead && !ahead.done && (!ahead.at || performance.now() - ahead.at < 60000)) return true;
           mid = midLink();
           // (With theirs with CELLS, where the page has those: see cells.)
@@ -15630,7 +15635,7 @@ const SkySound = (() => {
         shown();
         shown = null;
         if (LAND_ON) landFetch();
-        if (ahead && ahead.scene) setTimeout(ahead.scene, 0);
+        if (ahead && ahead.scene) afterFade(() => ahead.scene && ahead.scene());
       }
 
       lap('show');
@@ -16965,6 +16970,29 @@ const SkySound = (() => {
     clearTimeout(idleTimer);
     idleTimer = setTimeout(rest, IDLE_MS);
   }
+  // Work that waits for the panel's first fade (afterFade: the scene
+  // compiled ahead, see `ahead` in makeSky). The fade's start makes the
+  // browser build the pipelines it draws the fading panel with; on Direct3D
+  // 11 these waited behind that compile of 18 to 25 s, and with a busy
+  // processor the picture stood still for up to 2.3 s, 4 s after it was
+  // first shown (#244). The work starts at the end of the first fade, or
+  // IDLE_MS and a second after it was asked for where no fade comes by then
+  // (the pointer kept moving, a hidden tab).
+  let faded = false;
+  const fadeWaits = [];
+  const fadeOver = () => {
+    if (faded) return;
+    faded = true;
+    for (const f of fadeWaits.splice(0)) f();
+  };
+  panel.addEventListener('transitionend', e => {
+    if (e.target === panel && e.propertyName === 'opacity' && hero.classList.contains('still')) fadeOver();
+  });
+  const afterFade = f => {
+    if (faded) return void setTimeout(f, 0);
+    fadeWaits.push(f);
+    setTimeout(fadeOver, IDLE_MS + 1000);
+  };
   for (const c of controls) {
     c.addEventListener('pointerenter', () => { over++; });
     c.addEventListener('pointerleave', () => { over = Math.max(0, over - 1); });
@@ -17549,7 +17577,7 @@ const SkySound = (() => {
       try {
         await freshContext();
         const made = await makeSky(heroCanvas, view, {
-          done, timed, wake: kick,
+          done, timed, wake: kick, afterFade,
           // (The GPU's times only where they are used: the tools' pages
           // name a level, and their GL traces stay those of before.)
           gpuTimed: choice === 'auto' || stats ? gpuTimed : null,
