@@ -2569,9 +2569,11 @@ each cloud, not on its surface; no normal of the field enters it.
   scattered many times, the sky's light and its lean are `CF_BASE_DARK.x`
   = 0.5 of their own under a dome of 2 km and more, none less under one
   of 0.5 km and less (`heapBaseK`, taken at the march's last read in the
-  cloud as the crowns' term, `baseE`). So a large heap's base is darker
-  in its middle and lighter towards its rim, by day and at dusk. (With
-  no term for the cloud over a place of the base, it was one even grey.)
+  cloud as the crowns' term, `baseE`), none of it where the layer is a
+  sheet (`formSheet`: heaps sinking into a forming deck do not change the
+  deck). So a large heap's base is darker in its middle and lighter
+  towards its rim, by day and at dusk. (With no term for the cloud over a
+  place of the base, it was one even grey.)
 - *The sky's light*: how much of the sky the place sees (`sky`): the light
   that comes through the cloud along directions drawn over the sky's
   hemisphere by the cosine to the up, new for each pixel and frame, two of
