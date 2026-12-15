@@ -1,47 +1,5 @@
 import { RAD, OBLIQUITY, LIGHT_SWAP, ORBIT_KM, BIG_KM, BIG_NEAR, BIG_REACH, CELLS_KM, CELLS_EASE, MOON_AIR, FOV, AIR_LOOK, HERO_PIXELS, QUALITY, LEVELS, CRUISE, ALT_MIN, ALT_LINEAR, ALT_MAX, ALT_STEP, ALT_LOG_STEPS, NOISE, WEATHER, FAR_MAP, TOWER, TOWERS, towerLobes, ICE, ICE_SOFT, ICE_PIECE, ROLLS, ROLLS_SOFT, ROLL_TEXEL, ROLL, ROLL_STAGES, ROLL_STEPS, ROLL_DRAWS, CI_MAP, WEATHER_KM, SETTLE, IN_MOTION, RELIGHT, wayHeld, MIN_SCALE, SCALE_AIM, SCALE_SLOW, SCALE_ROOM, SCALE_FULL, SCALE_GROW, SCALE_SOON, SCALE_BELOW, SCALE_HOLD, SCALE_HOLD_MAX, METER, LOG_RANGE, METER_MS, METER_LAG, LOW_SHARE, KEY, EYE, NIGHT_LEVEL, HIGH_SHARE, WHITE, DAY_HIGH, DIM, SUNLIT_TOPS, TOPS_SPAN, TOPS_BELOW, TOPS_LIT, TOPS_KM, TOPS_DIM, BAND, HIGH_BAND, SUN_NEAR, SUN_SHARE, DEEP, MID_GAP, FLOOR_OVER, DUSK, DUSK_SHARE, DUSK_MID, DUSK_SHOWN, DUSK_POW, SKY_LIGHT, DUSK_HELD, DUSK_HOLD, ABOVE, ABOVE_SPAN, PEAK_SHARE, PEAK_ABOVE, DIM_BAND, DROP, GLOW_FREE, GLOW_HOLD, NIGHT_OPEN, NIGHT_SKY, NIGHT_RATE, MOON_OPEN, MOON_LIT, NIGHT_LUX, STAR_MOON, STAR_EXPO, DAY_OPEN, DAY_KM, WORLD, WORLD_SHARE, MONO_RATE, MONO_STEP, MONO_DEEP, ADAPT_FAST, ADAPT_SLOW, ADAPT_STOP, ADAPT_START, ADAPT_TRACK } from './constants.js';
-  let heroPixels = HERO_PIXELS.wqhd;
-  // The size in pixels the picture is drawn at, for a place of cw by ch CSS
-  // pixels at the level Q: its device pixels, but at most Q.dpr per CSS
-  // pixel, and no more than the drawing limit (heroPixels) or the level's
-  // (Q.pixels) allow.
-  const drawnSize = (cw, ch, Q) => {
-    let scale = Math.min(window.devicePixelRatio || 1, Q.dpr);
-    scale = Math.min(scale, Math.sqrt(Math.min(heroPixels, Q.pixels) / (cw * ch)));
-    return [Math.max(1, Math.round(cw * scale)), Math.max(1, Math.round(ch * scale))];
-  };
-  // The canvas's own size for that place, where the level enlarges the
-  // picture itself (`enlarge`, see the shader "enlarge"): the device pixels
-  // it covers (device: as the browser counts them, else its CSS size times
-  // the ratio), at most SHOWN_MAX of them, and never fewer than the
-  // picture's (drawn). Elsewhere the picture's: the browser stretches the
-  // canvas to the screen, with its plain filter.
-  const SHOWN_MAX = 5120 * 2880;
-  // The device pixels a canvas covers, as the browser last counted them
-  // (size; null until it has, or where it does not count them): one
-  // observer for each canvas, however many renderers it has.
-  const observed = new WeakMap();
-  const devicePixels = canvas => {
-    if (observed.has(canvas)) return observed.get(canvas);
-    const d = { size: null };
-    observed.set(canvas, d);
-    try {
-      new ResizeObserver(es => {
-        const s = es[es.length - 1].devicePixelContentBoxSize;
-        if (s && s[0]) d.size = [s[0].inlineSize, s[0].blockSize];
-      }).observe(canvas, { box: 'device-pixel-content-box' });
-    } catch (err) {}   // (a browser without that box: the ratio serves)
-    return d;
-  };
-  const shownSize = (cw, ch, Q, drawn, device) => {
-    const r = window.devicePixelRatio || 1;
-    let [w, h] = device && Math.abs(device[0] - cw * r) <= 2 && Math.abs(device[1] - ch * r) <= 2 ? device : [Math.round(cw * r), Math.round(ch * r)];
-    if (!Q.enlarge || w * h <= drawn[0] * drawn[1]) return drawn;
-    if (w * h > SHOWN_MAX) {
-      const s = Math.sqrt(SHOWN_MAX / (w * h));
-      [w, h] = [Math.round(w * s), Math.round(h * s)];
-    }
-    return [Math.max(w, drawn[0]), Math.max(h, drawn[1])];
-  };
+import { setHeroPixels, drawnSize, devicePixels, shownSize } from './sizes.js';
 
   // ---------- The atmosphere (the same model as the shader) ----------
   // The parameters of the air follow Bruneton's demo (2017, BSD): see THIRD_PARTY_NOTICES.md.
@@ -5343,10 +5301,10 @@ import { RAD, OBLIQUITY, LIGHT_SWAP, ORBIT_KM, BIG_KM, BIG_NEAR, BIG_REACH, CELL
   try { storedPixels = localStorage.getItem('sky.pixels'); } catch (err) {}
   const pixelsKey = [params.get('pixels'), storedPixels].find(k => typeof HERO_PIXELS[k] === 'number') || 'wqhd';
   pixels.value = pixelsKey;
-  heroPixels = HERO_PIXELS[pixelsKey];
+  setHeroPixels(HERO_PIXELS[pixelsKey]);
   // The next frame fits the canvas again, as after a resize.
   pixels.addEventListener('change', () => {
-    heroPixels = HERO_PIXELS[pixels.value];
+    setHeroPixels(HERO_PIXELS[pixels.value]);
     try { localStorage.setItem('sky.pixels', pixels.value); } catch (err) {}
     update();
   });
