@@ -1097,7 +1097,8 @@ and what it does not prove). To read a failure, open the log of the step:
 `FAIL trace` or `FAIL stills` names the view and where the two differ
 (the first differing calls of the trace, the size and place of the
 picture difference); the same command with the same `--base` reproduces it
-here. It is not a required check: the owner decides what a failure means.
+here. On the runner (two cores) the job takes 25 to 34 minutes, about two
+minutes a view and page, so it has a bound of 50. It is not a required check: the owner decides what a failure means.
 
 ### Pictures in a pull request's description
 
