@@ -2,8 +2,7 @@
 // index.html: node --test tools/test/
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import fs from 'node:fs';
-import { PAGE } from '../ref/air.mjs';
+import { PAGE, pageText } from '../ref/air.mjs';
 
 const fract = (x) => x - Math.floor(x);
 // The page's hash (fs), in doubles: the draws differ from the GPU's floats, not their spread.
@@ -16,7 +15,7 @@ function hash(x, y) {
 
 // The line that sets the shake, run in JS: shake(x, y, frame) for the pixel whose gl_FragCoord is (x, y).
 function load() {
-  const text = fs.readFileSync(PAGE, 'utf8');
+  const text = pageText(PAGE);
   const m = text.match(/\n {2}shake = ([^;]*);\n/);
   assert.ok(m, 'the shake not found');
   const line = m[1].replace(/\s+/g, ' ');

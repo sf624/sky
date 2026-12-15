@@ -2,6 +2,7 @@
 // (see inpage.mjs), loaded with a query string, stepped frame by frame.
 import fs from 'node:fs';
 import path from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { sleep, launchChrome, startServer, withQuality } from './browser.mjs';
 import { pageScript } from './inpage.mjs';
 
@@ -66,6 +67,28 @@ export class Session {
     const page = new Page(this, targetId, sessionId, opt);
     try {
       await this.load(page, root, query, opt);
+    } catch (err) {
+      await page.close();
+      throw err;
+    }
+    return page;
+  }
+
+  // Opens ROOT/index.html as a file (file://), as one who double-clicks it would: no server, no fake clock. Returns
+  // the page once its document has loaded (a module does not load from a file, so the page's own script may not run).
+  async openFile(root, opt = {}) {
+    const { targetId } = await this.chrome.send('Target.createTarget', { url: 'about:blank' });
+    const { sessionId } = await this.chrome.send('Target.attachToTarget', { targetId, flatten: true });
+    const page = new Page(this, targetId, sessionId, opt);
+    try {
+      for (const domain of ['Runtime', 'Page', 'Log', 'Inspector']) await page.send(`${domain}.enable`);
+      await page.size(opt.w || 1280, opt.h || 720, false);
+      page.url = pathToFileURL(path.join(path.resolve(root), 'index.html')).href;
+      await page.send('Page.navigate', { url: page.url });
+      for (const t0 = Date.now(); !(await page.eval("location.protocol === 'file:' && document.readyState === 'complete'").catch(() => false));) {
+        if (Date.now() - t0 > READY_MS) throw new Error(`${page.url}: not loaded after ${READY_MS} ms`);
+        await sleep(50);
+      }
     } catch (err) {
       await page.close();
       throw err;

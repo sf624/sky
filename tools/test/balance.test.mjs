@@ -5,9 +5,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { PAGE } from '../ref/air.mjs';
+import { PAGE, pageText } from '../ref/air.mjs';
 
-const TEXT = fs.readFileSync(PAGE, 'utf8');
+const TEXT = pageText(PAGE);
 const TABLE = new URL('./balance-before.json', import.meta.url);
 const slice = (text, from, to) => {
   const a = text.indexOf(from), b = text.indexOf(to, a);
@@ -70,7 +70,7 @@ const BEFORE_CASES = (() => {
 })();
 const key = c => JSON.stringify([c.sun, c.moon ?? null, c.cloud, c.form ?? 0, c.alt, c.mid ?? 0]);
 if (process.env.BALANCE_BEFORE) {
-  const B = load(fs.readFileSync(process.env.BALANCE_BEFORE, 'utf8'));
+  const B = load(pageText(process.env.BALANCE_BEFORE));
   fs.writeFileSync(TABLE, JSON.stringify({ about: 'balanceFor of main before #205 on BEFORE_CASES of balance.test.mjs (gains RGB)',
     gains: BEFORE_CASES.map(c => B.at(c)) }) + '\n');
 }

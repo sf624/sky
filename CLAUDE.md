@@ -43,9 +43,9 @@ shown to the owner. Before and after pictures alone are not enough.
   enough. The pictures are renders of the page only and live on the
   branch `pr-shots` (see "Pictures in a pull request's description" in
   `docs/development.md`).
-- Run `node tools/sky.mjs look` before pushing any change of `index.html`
-  (`check` runs it first), and put its lines in the pull request's
-  description. Add the contact sheet of its views, before | after
+- Run `node tools/sky.mjs look` before pushing any change of the page
+  (`index.html`, `sky.css`, `js/`; `check` runs it first), and put its
+  lines in the pull request's description. Add the contact sheet of its views, before | after
   (`look --sheet --base origin/main`), described in words. A flaw the owner
   reports gets an entry in `tools/look.json` in the pull request that
   fixes it, with a measure shown to fail before the fix and pass after
@@ -75,6 +75,10 @@ See "Realism" in `docs/development.md`.
 
 ## Where things are
 
+- The page: `index.html` (the markup, the shaders, the star data and
+  small scripts), `sky.css`, and `js/main.js`, the main script, an ES
+  module. It runs only over HTTP, not from a file: serve the folder
+  (`python3 -m http.server`); the tools serve it themselves.
 - `README.md`: for users, in English. `README.ja.md`: its Japanese
   version. Keep both in step.
 - `docs/manual.md`: each control in full, for users. `docs/manual.ja.md`:

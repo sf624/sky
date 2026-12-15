@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { PAGE } from '../ref/air.mjs';
+import { PAGE, pageText } from '../ref/air.mjs';
 import { waitLand } from '../lib/page.mjs';
 import { landIndex, landMissing, startServer } from '../lib/browser.mjs';
 import { loadRegistry } from '../lib/look.mjs';
@@ -12,7 +12,7 @@ import path from 'node:path';
 
 // landSay of the page, on a land object and a hero of our own.
 function landSay(land, hero) {
-  const text = fs.readFileSync(PAGE, 'utf8'), head = '    const landSay = eased => {';
+  const text = pageText(PAGE), head = '    const landSay = eased => {';
   const a = text.indexOf(head);
   assert.ok(a >= 0, 'landSay not found');
   const b = text.indexOf('\n    };\n', a);
@@ -63,7 +63,7 @@ test('the tools wait for the land: none without the mark, frames until ready, a 
 
 // landWant of the page, on a land object of our own.
 function landWant(land) {
-  const text = fs.readFileSync(PAGE, 'utf8'), head = '    const landWant = (k, ix, iy, layer) => {';
+  const text = pageText(PAGE), head = '    const landWant = (k, ix, iy, layer) => {';
   const a = text.indexOf(head);
   assert.ok(a >= 0, 'landWant not found');
   const b = text.indexOf('\n    };\n', a);

@@ -8,9 +8,16 @@ alters what they describe updates them in the same pull request.
 
 ## Running the page
 
-`index.html` and `sky.css` beside it are the whole program. There is no build
-step and nothing to install. Open it from a file (`file://`), or serve the directory with any
-static web server, for example `python3 -m http.server`.
+`index.html`, `sky.css` and `js/main.js` beside it are the whole program
+(with the land's tiles in `land/`). There is no build step and nothing to
+install. The page's main script is an ES module, and a browser does not
+load a module from a file (`file://`): opened from a file, the page shows
+a notice that says so, in both languages. Serve the directory with any
+static web server that gives `.js` files a JavaScript type, for example
+`python3 -m http.server` in the repository, then open
+http://localhost:8000/. That server lets the browser cache the files: after
+an edit, reload without the cache (Ctrl+Shift+R). The tools in `tools/`
+serve the page with a server of their own, without a cache.
 
 The published page:
 
@@ -181,8 +188,8 @@ Pillow and is not run there.
 the flaws the owner reported (`tools/look.json`), one still each, and
 measures each against absolute limits. No base is needed, so a flaw
 that was merged once is still flagged afterwards. It takes some 20
-minutes on the GPU. Run it before pushing any change of
-`index.html`, and put its lines (`PASS`, `FAIL`, `KNOWN`) and its last
+minutes on the GPU. Run it before pushing any change of the page
+(`index.html`, `sky.css`, `js/`), and put its lines (`PASS`, `FAIL`, `KNOWN`) and its last
 line (`look: 9 PASS, 5 KNOWN, 0 FAIL at <commit>`) in the pull
 request's description. `check` runs it first. A pull request that
 changes the picture also carries the contact sheet of the registry,
@@ -463,7 +470,7 @@ amount changes draws it, so a time-lapse or a moving slider pays it on
 every frame. Its cost follows `SHADOW` squared and its steps (24 to 96,
 more for a low light); the scene's share is the `SHAFTS` samples.
 
-The numbers to tune, all in `index.html`:
+The numbers to tune, in `index.html` (the shaders) and `js/main.js` (JS):
 
 | Name | Value | What it sets |
 |---|---|---|
@@ -1045,18 +1052,21 @@ Every change goes through a pull request. The workflow
   closes. Pull requests from forks get no preview.
 
 The whole tree is published except `.git`, `.github` and `tools/`, so
-`README.md`, `docs/` and the files beside `index.html` (`sky.css`, `land/`, read
+`README.md`, `docs/` and the files beside `index.html` (`sky.css`, `js/`, `land/`, read
 with `?land=1`) are on the site too.
 
 The published copy of `index.html` (the root and each preview) is stamped
 by the workflow with `tools/stamp.mjs`: a `<meta name="sky-version">` with
 the commit that is published (a preview: the pull request's head) at the end
-of the head, and `?v=` and the commit on the `sky.css` link. GitHub Pages
-lets browsers cache files for about ten minutes; the stamp makes a new
-`index.html` ask for its own `sky.css`, never an old cached one. The sources
-in the repository carry no stamp and run as they are. The script is safe to
-run twice and exits non-zero when the page has no `sky.css` link. (Modules,
-when they come, extend it with an import map and `modulepreload` links.)
+of the head, and `?v=` and the commit on the address of every file of the
+page's own that a `<link>` or `<script>` tag names: the `sky.css` link, the
+`modulepreload` link and the module `js/main.js`. GitHub Pages lets
+browsers cache files for about ten minutes; the stamp makes a new
+`index.html` ask for its own `sky.css` and `js/main.js`, never old cached
+ones. The sources in the repository carry no stamp and run as they are.
+The script is safe to run twice and exits non-zero when the page has no
+`sky.css` link. (Modules that a module imports are named by no tag: when
+there are more, the stamp adds an import map that gives each its `?v=`.)
 
 The finest level of the land's tiles (level 2: 1831 tiles, 236 MB) is not
 in this repository. It is published from the repository `sf624/sky-land`
@@ -1078,7 +1088,9 @@ to `main`, in two jobs:
   `data-sky="failed"`), a console error or an uncaught exception, a failed
   request for a file beside the page (a 404 is a console error), a first
   picture later than a bound (`SKY_SMOKE_FIRST_MS`), and a blank picture
-  (one colour). It uses the runner's own Google Chrome, found on PATH; the
+  (one colour). Then it opens the page as a file (`file://`) and fails
+  unless the hero shows the notice, in both languages, with no console
+  error but the module's failed load. It uses the runner's own Google Chrome, found on PATH; the
   log prints its version. Run the same test here with
   `node tools/sky.mjs smoke [--page DIR]` (see `tools/README.md` for the
   environment); `--page` points it at any copy of the page.
