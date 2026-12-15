@@ -2899,7 +2899,15 @@ each cloud, not on its surface; no normal of the field enters it.
   sun of 78 degrees, 0.02; from 11 km at 45 degrees down across the sun,
   0.31). At full weight straight down, the deck from 11 km came apart
   from the Monte Carlo's (correlation 0.81 at 78 degrees, where step 16's
-  gate asks 0.90). A move of the mean or strength counts by w when the
+  gate asks 0.90). It fades with the pixel's width on the deck, foot, by
+  foot^2 / (foot^2 + F^2), F = 3 m (`DMAP_DETAIL_FOOT`; step 45): it
+  stands for relief the field lacks seen from far, and near the deck the
+  march's own field carries that relief. Straight down from 11 km its
+  weight is 0.93 to 0.95; 15 degrees down from 0.3 km over the deck 0.2,
+  where at full weight the crests came out 1.6 times the Monte Carlo's
+  contrast. Its mean <q>_f is left as it was: weighed by the same fade,
+  the deck 15 degrees down towards a sun of 45 degrees came out darker
+  still. A move of the mean or strength counts by w when the
   picture is lit anew. (Main's light
   scattered once, kept as a pattern of mean nought over the relief's own,
   `one - p0 e^-tauRel`, darkened the deck in soft blotches at lump scale
