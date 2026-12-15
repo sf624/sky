@@ -155,7 +155,9 @@ async function viewRun(ctx, who, name) {
   if (!ctx.runs.has(key)) {
     const dir = path.join(ctx.out, 'views');
     const files = { png: path.join(dir, `${name}.${who}.png`), traceFile: path.join(dir, `${name}.${who}.trace`) };
+    const t0 = Date.now();
     const r = await run.runView(ctx.session, who === 'base' ? ctx.base : ctx.page, run.view(name), ctx.size, files);
+    console.log(`  ${name} (${who}): ${((Date.now() - t0) / 1000).toFixed(0)} s`);
     ctx.runs.set(key, { ...r, ...files });
   }
   return ctx.runs.get(key);
