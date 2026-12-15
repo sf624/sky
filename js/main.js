@@ -1,65 +1,7 @@
 import { RAD, OBLIQUITY, LIGHT_SWAP, ORBIT_KM, BIG_KM, BIG_NEAR, BIG_REACH, CELLS_KM, CELLS_EASE, MOON_AIR, FOV, AIR_LOOK, HERO_PIXELS, QUALITY, LEVELS, CRUISE, ALT_MIN, ALT_LINEAR, ALT_MAX, ALT_STEP, ALT_LOG_STEPS, NOISE, WEATHER, FAR_MAP, TOWER, TOWERS, towerLobes, ICE, ICE_SOFT, ICE_PIECE, ROLLS, ROLLS_SOFT, ROLL_TEXEL, ROLL, ROLL_STAGES, ROLL_STEPS, ROLL_DRAWS, CI_MAP, WEATHER_KM, SETTLE, IN_MOTION, RELIGHT, wayHeld, MIN_SCALE, SCALE_AIM, SCALE_SLOW, SCALE_ROOM, SCALE_FULL, SCALE_GROW, SCALE_SOON, SCALE_BELOW, SCALE_HOLD, SCALE_HOLD_MAX, METER, LOG_RANGE, METER_MS, METER_LAG, LOW_SHARE, KEY, EYE, NIGHT_LEVEL, HIGH_SHARE, WHITE, DAY_HIGH, DIM, SUNLIT_TOPS, TOPS_SPAN, TOPS_BELOW, TOPS_LIT, TOPS_KM, TOPS_DIM, BAND, HIGH_BAND, SUN_NEAR, SUN_SHARE, DEEP, MID_GAP, FLOOR_OVER, DUSK, DUSK_SHARE, DUSK_MID, DUSK_SHOWN, DUSK_POW, SKY_LIGHT, DUSK_HELD, DUSK_HOLD, ABOVE, ABOVE_SPAN, PEAK_SHARE, PEAK_ABOVE, DIM_BAND, DROP, GLOW_FREE, GLOW_HOLD, NIGHT_OPEN, NIGHT_SKY, NIGHT_RATE, MOON_OPEN, MOON_LIT, NIGHT_LUX, STAR_MOON, STAR_EXPO, DAY_OPEN, DAY_KM, WORLD, WORLD_SHARE, MONO_RATE, MONO_STEP, MONO_DEEP, ADAPT_FAST, ADAPT_SLOW, ADAPT_STOP, ADAPT_START, ADAPT_TRACK } from './constants.js';
 import { setHeroPixels, drawnSize, devicePixels, shownSize } from './sizes.js';
 import { RG, RT, HR, BETA_M, MIE_EXT, phaseR, phaseM, phaseUp, boundaryLayer, mieUp, NW, WL, BR, MA, BO, W, WY, WS, DEPTH_MU, DEPTH_R, depths, buildDepths, sunDepth, NMU, NH, msMu, msColumn, msFall, msFallAt, MS_GROUPS, msData, upData, msIndex, cloudIndex, HZ_NA, HZ_NE, hazeData, buildMultiScatter } from './atmosphere.js';
-  // Axes: x west, y up, z south. The view starts towards the south-west.
-  // The low layer's record within its bounds (setLow; LOW_RANGE: the least and the most of each field). The shell
-  // of the low clouds ends at CT = 5 km in fs, and what stands higher is cut off flat: so a lifted base takes from
-  // the depth (the highest heap's dome and its heads, 1.8 km times the depth and 0.28 km over a base 0.3 km above
-  // the level), and it has no towers (2.1 to 3.7 km over the base, whose height is not a field yet).
-  const LOW_RANGE = { base: [0, 2.25], depth: [0.4, 1.5], form: [-1, 1], smooth: [0, 1], towers: [0, 1] };
-  const LOW_TOP = 5 - 0.6 - 0.3 - 0.28 - 0.02, LOW_TOWER_BASE = 0.1;
-  const setLow = low => {
-    for (const k in LOW_RANGE) if (k in low) state.low[k] = Math.min(LOW_RANGE[k][1], Math.max(LOW_RANGE[k][0], low[k]));
-    state.low.depth = Math.min(state.low.depth, (LOW_TOP - state.low.base) / 1.8);
-    if (state.low.base > LOW_TOWER_BASE) state.low.towers = 0;
-  };
-  // The record as fs takes it (uLow), and as a key for what is built from the layer (the map of the tops, the
-  // depth maps, the look of the frame).
-  const lowUniform = () => [state.low.base, state.low.depth, state.low.form, state.low.smooth];
-  const lowKey = () => [...lowUniform(), state.low.towers].join();
-  // The middle layer's record within its bounds (setMid), as the low layer's. Its base is at least the low shell's
-  // top (CT in fs), so that the two never share a place.
-  const MID_RANGE = { form: [0, 1], base: [5, 9], depth: [0.1, 2.5], rolls: [0, 1] };
-  const setMid = mid => {
-    for (const k in MID_RANGE) if (k in mid) state.midLayer[k] = Math.min(MID_RANGE[k][1], Math.max(MID_RANGE[k][0], mid[k]));
-  };
-  // The record as fs takes it (uMid, with the amount), and as a key for what is built from the layer.
-  // (A depth not given goes with the form: a sheet's 1.2 km, the cells' 0.4.)
-  const midUniform = () => [state.mid, state.midLayer.form, state.midLayer.base, state.midLayer.depth ?? 1.2 - 0.8 * state.midLayer.form];
-  const midKey = () => [...midUniform(), state.midLayer.rolls].join();
-  const state = {
-    time: 15, day: 80, moonAge: 13, haze: 1, yaw: 45 * RAD, pitch: -8 * RAD,
-    elev: 0, sun: [0, 1, 0], sunOn: 1, moon: [0, 1, 0], moonI: 0, sky: new Float32Array(9),
-    alt: CRUISE, cloud: 0.5, wind: 6, light: [0, 1, 0], lightI: 1, lightShare: 1,
-    // Flight: speed in km/h, heading like yaw, and the way made (km, wrapped to the weather map).
-    // The aircraft's climb (the nose up) and bank (the right wing down), radians (see fly);
-    // climbed: the height the flight itself has climbed (km, a running sum), which
-    // tells the picture a climb from a jump of the altitude.
-    speed: 900, heading: 0, climb: 0, bank: 0, drift: [0, 0], place: [0, 0], climbed: 0, cirrus: 0.4,
-    // (With ?land=1: the turn of the page's axes by the way flown from the start, and the turn the sky was last
-    // placed by for the tables, and the lights as placed then: see landStep, landSky, placed.)
-    placed: null,
-    landTurn: new Float64Array([1, 0, 0, 0, 1, 0, 0, 0, 1]), landSkyTurn: new Float64Array([1, 0, 0, 0, 1, 0, 0, 0, 1]),
-    // The low layer's record, beside its amount (cloud): what cloudLayer in fs makes a layer of (uLow, uLowTowers).
-    // base: km added to the level of the bases; depth: a factor on the depth; form: a bias on the amount that turns
-    // heaps into a sheet (-1: heaps at every amount, 1: a sheet); smooth: how even a sheet is; towers: the share of
-    // the towers that grow. These values are the page's: with them the picture is as it was before the record.
-    low: { base: 0, depth: 1, form: 0, smooth: 0, towers: 1 },
-    // The middle clouds: their amount (the panel's slider; 0: none, and nothing of them is built until it is raised),
-    // and the layer's record beside it, what midDensity in fs makes the layer of (uMid, uMidRolls). form: 0 a sheet
-    // (altostratus) to 1 cells (altocumulus); base, km; depth, km (null: by the form, see midUniform); rolls: how
-    // many of the map's regions stand in rolls (0 none, 0.5 about half, 1 all; see MID_ROLL_IN in fs).
-    mid: 0, midLayer: { form: 1, base: 5.2, depth: null, rolls: 0.5 },
-    // Days the sun has moved on beyond state.day while the time ran (see
-    // tick): playing past midnight then turns the sky on smoothly. 0 once the
-    // date or the time is set.
-    dayShift: 0,
-    // The place, in degrees (north and east), and the clock the date and the
-    // time are read on: 'solar' (local solar time; the longitude does not
-    // matter) or 'utc' (see celestial).
-    lat: 35, lon: 135, clock: 'solar',
-  };
-  let builtHaze = null;
+import { setLow, lowUniform, lowKey, MID_RANGE, setMid, midUniform, midKey, state, setBuiltHaze, builtHaze } from './state.js';
 
   // Local direction of a point at declination dec and hour angle H, seen
   // from latitude lat (radians).
@@ -2714,7 +2656,7 @@ import { RG, RT, HR, BETA_M, MIE_EXT, phaseR, phaseM, phaseUp, boundaryLayer, mi
     }
     await settle();
     await scattered;
-    builtHaze = forHaze;
+    setBuiltHaze(forHaze);
     mark('waves built');
     done(0.88);
 
@@ -4340,7 +4282,7 @@ import { RG, RT, HR, BETA_M, MIE_EXT, phaseR, phaseM, phaseUp, boundaryLayer, mi
     slices([job], () => {}, soon).then(() => {
       if (hazeJob !== job) return;
       hazeJob = null;
-      builtHaze = haze;
+      setBuiltHaze(haze);
       update();
     });
   };
