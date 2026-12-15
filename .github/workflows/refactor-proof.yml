@@ -1,8 +1,9 @@
 # The refactor proof: a pull request that carries the label `refactor` only moves code, so the picture must not
-# change. The GL trace and the SwiftShader stills of a few views, the page of the pull request against the page
-# it would be merged onto, must be identical (`node tools/sky.mjs proof`, see tools/README.md). Runs when the
-# label is on the pull request, and again at each push; adding another label starts nothing here. It is not a
-# required check. The runner's own Google Chrome is used (found on PATH by tools/lib/browser.mjs): nothing is installed.
+# change. The GL trace and the SwiftShader stills of a few views, the page of the pull request merged onto its
+# base against the base itself, must be identical (`node tools/sky.mjs proof`, see tools/README.md). Runs when the
+# label is on the pull request, and again at each push. Adding another label starts the workflow but not the job
+# (its condition), and cancels no run in progress. It is not a required check. The runner's own Google Chrome is
+# used (found on PATH by tools/lib/browser.mjs): nothing is installed.
 name: refactor-proof
 
 on:
@@ -12,31 +13,37 @@ on:
 permissions:
   contents: read
 
-# One run for each pull request: the label added at the opening would start a second one.
-concurrency:
-  group: refactor-proof-${{ github.event.pull_request.number }}
-  cancel-in-progress: true
-
 jobs:
   proof:
-    if: contains(github.event.pull_request.labels.*.name, 'refactor')
+    # The label is on the pull request, and the event is not another label being added.
+    if: >-
+      contains(github.event.pull_request.labels.*.name, 'refactor') &&
+      (github.event.action != 'labeled' || github.event.label.name == 'refactor')
     runs-on: ubuntu-latest
     timeout-minutes: 50
+    # One run for each pull request (the label added at the opening would start a second one). Set on the job, so
+    # that a job skipped by its condition cancels nothing.
+    concurrency:
+      group: refactor-proof-${{ github.event.pull_request.number }}
+      cancel-in-progress: true
     env:
       SKY_TIMEOUT: 2900
       SKY_READY_MS: 400000
     steps:
-      # The merge of the pull request onto its base (the tools of this tree measure both pages).
+      # The merge of the pull request onto its base, with its two parents (the base is the first one).
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          persist-credentials: false
-      # The base the pull request would be merged onto.
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ github.event.pull_request.base.sha }}
-          path: base
+          fetch-depth: 2
           persist-credentials: false
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
-      - run: node tools/sky.mjs proof --base base
+      - name: The commits compared
+        run: |
+          if [ "$(git rev-list --parents -n 1 HEAD | wc -w)" -lt 3 ]; then
+            echo "HEAD is not a merge commit: the proof compares a merge with its first parent" >&2
+            exit 1
+          fi
+          git log --oneline -2
+          echo "base (first parent): $(git rev-parse --short 'HEAD^1')"
+      - run: node tools/sky.mjs proof --base 'HEAD^1'
