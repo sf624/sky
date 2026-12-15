@@ -3486,6 +3486,11 @@ uniform vec2 uShadowShift[4], uColumnShift[4];
 const float SHADOW_K = 40.0;
 const int SHADOW_N = 16;
 const float SHADOW_ENC = 4.0;
+// The width of a map's texel along each axis of its plane (km), at v on the
+// plane, in a map of n texels.
+vec2 mapTexel(vec2 v, vec2 n) {
+  return (SHADOW_K + abs(v)) * (SHADOW_K + abs(v)) / SHADOW_K * 2.0 / n;
+}
 // The axes of a map's plane, across its lines (dir).
 void mapAxes(vec3 dir, out vec3 ax, out vec3 ay) {
   ax = normalize(cross(dir, abs(dir.y) < 0.99 ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0)));
@@ -3498,29 +3503,37 @@ void shadowAxes() {
 }
 
 // Where p lies in a layer of a map (plane axes ax, ay; shift: how far the
-// aircraft has flown since the layer was drawn).
-vec3 mapAt(vec3 p, vec3 ax, vec3 ay, vec2 shift, int layer) {
+// aircraft has flown since the layer was drawn), moved by off (km) on the
+// plane: the line off from p's.
+vec3 mapAt(vec3 p, vec3 ax, vec3 ay, vec2 shift, int layer, vec2 off) {
   vec3 x = p + vec3(shift.x, -RG - uAlt, shift.y);
-  vec2 v = vec2(dot(x, ax), dot(x, ay));
+  vec2 v = vec2(dot(x, ax), dot(x, ay)) + off;
   return vec3(0.5 + 0.5 * v / (SHADOW_K + abs(v)), float(layer));
+}
+vec3 mapAt(vec3 p, vec3 ax, vec3 ay, vec2 shift, int layer) {
+  return mapAt(p, ax, ay, shift, layer, vec2(0.0));
 }
 
 // The optical depth from p up to the tops along the lines of a map (map,
 // its axes ax and ay, and its layers' shifts), between its heights, or by
-// up (0 to 1) from the height above p alone. (The map as an argument: a
+// up (0 to 1) from the height above p alone; along the line off (km) on
+// the map's plane from p's, at p's height. (The map as an argument: a
 // program reads only the maps it names, and Direct3D 11 gives a program 16
 // textures.)
-float mapDepth(highp sampler2DArray map, vec3 ax, vec3 ay, vec2 shift[4], vec3 p, float up) {
+float mapDepth(highp sampler2DArray map, vec3 ax, vec3 ay, vec2 shift[4], vec3 p, float up, vec2 off) {
   if (uCloud <= 0.0) return 0.0;
   float z = clamp((length(p) - RG - CB) / (CT - CB), 0.0, 1.0) * float(SHADOW_N);
   int k = min(int(z), SHADOW_N - 1), l = k / 4, c = k % 4;
-  vec4 u = textureLod(map, mapAt(p, ax, ay, shift[l], l), 0.0);
+  vec4 u = textureLod(map, mapAt(p, ax, ay, shift[l], l, off), 0.0);
   // (The height above: in this layer, the next one, or the tops.)
   float e1 = u[min(c + 1, 3)];
-  if (c == 3) e1 = k == SHADOW_N - 1 ? 0.0 : textureLod(map, mapAt(p, ax, ay, shift[l + 1], l + 1), 0.0).x;
+  if (c == 3) e1 = k == SHADOW_N - 1 ? 0.0 : textureLod(map, mapAt(p, ax, ay, shift[l + 1], l + 1, off), 0.0).x;
   vec2 e = vec2(u[c], e1);
   vec2 tau = SHADOW_ENC * e / max(1.0 - e, 1e-4);
   return mix(tau.x, tau.y, mix(z - float(k), 1.0, up));
+}
+float mapDepth(highp sampler2DArray map, vec3 ax, vec3 ay, vec2 shift[4], vec3 p, float up) {
+  return mapDepth(map, ax, ay, shift, p, up, vec2(0.0));
 }
 
 //[ middle clouds
@@ -4116,6 +4129,31 @@ float midMirror(vec3 ps, vec3 uk, float ck, float c, out vec3 base) {
 float cloudShadow(vec3 p) {
   return mapDepth(uShadow, shX, shY, uShadowShift, p, 0.0);
 }
+// The same along the line off (km) across the light from p's, at p's height.
+float cloudShadow(vec3 p, vec2 off) {
+  return mapDepth(uShadow, shX, shY, uShadowShift, p, 0.0, off);
+}
+
+// How far a read of the light's map at p is spread across the light (km),
+// over a disc: by how much the map's texel there is longer one way than the
+// other. Far from the eye a texel is drawn out along one axis of the plane:
+// from 400 km, on the sea 1300 km off towards a low sun, some 0.1 km across
+// the light and 24 km along the plane (about 100 km on the sea, along the
+// light). Read at one line, the map showed the clouds' sharp outlines
+// across it drawn out along the light: straight streaks a pixel or two
+// wide, along the view, in the sun's glitter and in the air over the sea.
+// Spread as wide as the texel is long, a read is as coarse both ways. Near
+// the eye a texel is square, and the spread nil.
+float lightSpread(vec3 p) {
+  vec3 x = p - vec3(0.0, RG + uAlt, 0.0);
+  vec2 t = mapTexel(vec2(dot(x, shX), dot(x, shY)), vec2(textureSize(uShadow, 0).xy));
+  return abs(t.x - t.y);
+}
+// A line across the light from p's, for a read of the light's map: at the
+// share u of the disc of lightSpread (evenly: the root), at the angle a.
+vec2 acrossLight(vec3 p, float u, float a) {
+  return lightSpread(p) * sqrt(u) * vec2(cos(a), sin(a));
+}
 
 // The optical depth of the clouds straight up from p, times the sheet's
 // relief where it lies (see shadowTexel).
@@ -4138,6 +4176,13 @@ float columnDepth(vec3 p) {
 // The light is averaged across the light instead, SHADOW_TAPS reads at new
 // places each frame (jitter), spaced evenly out from the middle (denser
 // there: a uniform disc left round blots), and only then made a depth.
+// Where the map's texel is drawn out (lightSpread, from orbit), the taps
+// also cover a disc as wide as that, evenly (the root of the share: denser
+// in the middle, the map's sharp outlines across the light stood in the
+// glitter as streaks along it). Each tap reads the line it lies on at the
+// sea, so that a tap far up the plane does not leave the clouds' shell
+// (as points moved across the light, those that rose over the tops were
+// lit: half of the shadow from orbit).
 // (The taps run to a bound the compiler cannot know: unrolled, they made
 // the scene some 570 instructions longer in Microsoft's compiler and the
 // first picture on Direct3D 11 some 1 s later, and the frame no faster.)
@@ -4145,19 +4190,12 @@ const float SHADOW_PEN = 0.035, SHADOW_OCC = 1.5;
 const int SHADOW_TAPS = Q_SHADOW_TAPS;
 float seaShadow(vec3 p, float jitter) {
   if (uCloud <= 0.0) return 0.0;
-  float r = min(SHADOW_PEN * SHADOW_OCC / max(uLight.y, 0.05), 0.75);
-  // (From orbit, no less than the map's texel there: a texel of the far map
-  // is some 14 km wide 500 km off, where the clouds are 1 to 3 km; read at a
-  // point, the glitter was cut into blocks drawn out along the light.)
-  vec3 x = p - vec3(0.0, RG + uAlt, 0.0);
-  vec2 v = abs(vec2(dot(x, shX), dot(x, shY)));
-  float texel = 2.0 * (SHADOW_K + max(v.x, v.y)) * (SHADOW_K + max(v.x, v.y)) / (SHADOW_K * float(textureSize(uShadow, 0).x));
-  r = mix(r, max(r, texel), orbitShare());
+  float r = min(SHADOW_PEN * SHADOW_OCC / max(uLight.y, 0.05), 0.75), spread = lightSpread(p);
   float lit = 0.0;
   for (int i = 0; i < LONG_N(SHADOW_TAPS); i++) {
     float a = 6.2832 * jitter + 2.39996 * float(i);   // the golden angle
-    float ri = r * (float(i) + jitter) / float(SHADOW_TAPS);
-    lit += exp(-cloudShadow(p + ri * (cos(a) * shX + sin(a) * shY)));
+    float u = (float(i) + jitter) / float(SHADOW_TAPS), ri = max(r * u, spread * sqrt(u));
+    lit += exp(-cloudShadow(p, ri * vec2(cos(a), sin(a))));
   }
   return -log(max(lit / float(SHADOW_TAPS), 1e-6));
 }
@@ -4229,7 +4267,7 @@ vec4 shadowTexel(vec2 w, vec3 dir, vec3 ax, vec3 ay, int layer) {
     s[k] = c.y > c.x ? c.y : -dot(q, dir);
   }
   if (top <= s.x) return vec4(0.0);
-  vec2 texel = (SHADOW_K + abs(v)) * (SHADOW_K + abs(v)) / SHADOW_K * 2.0 / uRes;
+  vec2 texel = mapTexel(v, uRes);
   int steps = int(clamp((CT - CB) / max(dir.y, 0.01) / SHADOW_DS, 24.0, 96.0));
   float ds = (top - start) / float(steps);
   float lod = max(log2(0.5 * max(0.5 * ds, max(texel.x, texel.y)) / TEXEL_KM), 0.0);
@@ -7988,7 +8026,7 @@ void main() {
 // over some 300 m (y) and over a kilometre (z).
 void main() {
   vec2 w = gl_FragCoord.xy / uRes * 2.0 - 1.0, v = SHADOW_K * w / (1.0 - abs(w));
-  vec2 texel = (SHADOW_K + abs(v)) * (SHADOW_K + abs(v)) / SHADOW_K * 2.0 / uRes;
+  vec2 texel = mapTexel(v, uRes);
   // (v along the axes of midColumns: -z and -x; the plane lies level at the eye, each sample on the sphere of its
   // own height, as midColumns looks a place up by its place across. On a parabola of RG, the map was marched too
   // high far off: 0.45 km at 1000 km from under the eye, 2.3 km at 1500, and from some 1000 to 1200 km on it read
@@ -8620,6 +8658,9 @@ void main() {
     vec4 Sc[3], Sd[3];
     vec3 odb, odx;
     La[0] = vec4(0.0); La[1] = vec4(0.0); La[2] = vec4(0.0);
+    // (Each piece reads the light's map at a place of its own across the
+    // light, over lightSpread: see acrossLight.)
+    float acrossJit = fract(ign2(gl_FragCoord.xy + 23.0) + 0.618034 * mod(uPass, 4096.0));
     // The table has the clouds' shadows only by their mean: the air between
     // the eye and a cloud towards the sun, which lies in that cloud's shadow,
     // shone there with the sun's glow, and the cloud looked thin enough to see
@@ -8676,9 +8717,9 @@ void main() {
           float h = length(o + d * ts) - RG;
           // (The thin cloud's shade on the low air too, as the march takes it.)
 //[ middle clouds
-          float lit = mix(1.0, exp(-cloudShadow(o + d * ts) - midLight(o + d * ts, MID_AIR, 1, 0.5)) * mix(1.0, ciShade, 1.0 - smoothstep(0.6, 2.0, h)), uLightShare);
+          float lit = mix(1.0, exp(-cloudShadow(o + d * ts, acrossLight(o + d * ts, (float(m) + acrossJit) / float(Q_LUT_SHADE), 6.2832 * acrossJit + 2.39996 * float(m))) - midLight(o + d * ts, MID_AIR, 1, 0.5)) * mix(1.0, ciShade, 1.0 - smoothstep(0.6, 2.0, h)), uLightShare);
 //| without
-          float lit = mix(1.0, exp(-cloudShadow(o + d * ts)) * mix(1.0, ciShade, 1.0 - smoothstep(0.6, 2.0, h)), uLightShare);
+          float lit = mix(1.0, exp(-cloudShadow(o + d * ts, acrossLight(o + d * ts, (float(m) + acrossJit) / float(Q_LUT_SHADE), 6.2832 * acrossJit + 2.39996 * float(m)))) * mix(1.0, ciShade, 1.0 - smoothstep(0.6, 2.0, h)), uLightShare);
 //]
           float mean = shadeMean(o + d * ts, h);
           f = float(m + 1) / float(Q_LUT_SHADE);
