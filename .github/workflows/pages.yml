@@ -74,6 +74,17 @@ jobs:
               sed -i "s|<meta name=\"build\" content=\"dev\">|<meta name=\"build\" content=\"$stamp\">|" "$page"
             fi
           fi
+          # Stamp the commit into the published page and its sky.css link, so that a
+          # browser never mixes a new index.html with an old cached sky.css (tools/stamp.mjs).
+          # A pull request from before the script existed is published as it is.
+          if [ "$ACTION" != closed ]; then
+            if [ -z "$PR" ]; then full="$GITHUB_SHA"; else full="$HEAD_SHA"; fi
+            if [ -f src/tools/stamp.mjs ]; then
+              node src/tools/stamp.mjs "$page" "$full"
+            else
+              echo 'No tools/stamp.mjs in this branch: the page is not stamped.'
+            fi
+          fi
           cd site
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
