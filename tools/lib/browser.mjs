@@ -53,7 +53,8 @@ export function renderer() {
 // A static server for page directories: one port, each directory under its own prefix (/0/, /1/, ...), so that a
 // page and its base can be served together. Caching is off, so every load reads the files on disk.
 // `handle(req, res, url)`, if given, answers a request first when it returns true (see d3d.mjs).
-const TYPES = {
+// The content types by extension (also d3d.mjs's): a module script loads only with a JavaScript type.
+export const TYPES = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8',
   '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.glsl': 'text/plain; charset=utf-8',
   '.txt': 'text/plain; charset=utf-8', '.md': 'text/plain; charset=utf-8', '.bin': 'application/octet-stream',

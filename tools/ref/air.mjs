@@ -1,15 +1,27 @@
-// The page's model of the air, taken from index.html itself (its constants,
+// The page's model of the air, taken from the page itself (pageText: its constants,
 // density profiles and phase functions, and its own tables to compare), for
 // the reference solver (mc.mjs). The reference uses none of the page's
 // approximations: only the constants and the profiles.
 import fs from 'node:fs';
+import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 // This repository's page.
 export const PAGE = fileURLToPath(new URL('../../index.html', import.meta.url));
 
+// The text of a page (the path of its index.html) as one string, as the page was when it was one file: each module
+// script it loads from beside it (<script type="module" src="js/main.js">, step 3a of #4) put back in its place as
+// the inline <script> it was. The tools read the JS and the shaders out of this, on a page of either kind.
+export function pageText(indexPath = PAGE) {
+  return fs.readFileSync(indexPath, 'utf8').replace(/<script type="module" src="([^"?#]+)(?:\?[^"]*)?"><\/script>/g, (tag, src) => {
+    const file = path.join(path.dirname(indexPath), src);
+    if (!fs.existsSync(file)) throw new Error(`${indexPath}: its module ${src} is not there`);
+    return `<script>\n${fs.readFileSync(file, 'utf8')}</script>`;
+  });
+}
+
 export function loadPage(indexPath = PAGE) {
-  const text = fs.readFileSync(indexPath, 'utf8');
+  const text = pageText(indexPath);
   const a = text.indexOf('// ---------- The atmosphere (the same model as the shader) ----------');
   const b = text.indexOf('// Axes: x west, y up, z south.');
   if (a < 0 || b < 0) throw new Error('atmosphere block not found in ' + indexPath);

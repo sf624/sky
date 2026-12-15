@@ -1,7 +1,11 @@
 // The smoke test: the page starts in headless Chrome (on SwiftShader in CI) and draws a first picture.
 // It fails on: a page that does not become ready (a shader that did not compile or link makes the page say
 // data-sky="failed"), a console error or an uncaught exception, a request for a file that fails (404), a first
-// picture later than a bound, and a blank picture (one colour) after a few frames at a small size.
+// picture later than a bound, and a blank picture (one colour) after a few frames at a small size. Then the page
+// opened as a file (fromFile): its hero must say that it does not run so.
+import fs from 'node:fs';
+import path from 'node:path';
+import { sleep } from './browser.mjs';
 import { readPng } from './png.mjs';
 
 export const SMOKE = { size: '320x180', frames: 4, ms: 50, firstMs: +(process.env.SKY_SMOKE_FIRST_MS || 360000) };
@@ -45,6 +49,44 @@ export async function smoke(session, root, { size, frames = SMOKE.frames, ms = S
     if (b.blank) problems.push(`the picture is blank (one colour) after ${frames} frames at ${img.w}x${img.h}`);
     problems.push(...problemsOf(p.errors));
     return { problems, readyMs: p.readyMs, differing: b.differing, range: b.range, warnings: p.warnings };
+  } finally {
+    await p.close();
+  }
+}
+
+// The page opened as a file (file://), where a browser does not load its module (js/main.js): the hero's loading
+// must turn into the notice (index.html, the script after the panel), in both languages, with its line of progress
+// gone, within `ms`; and the console may hold only the failed load of the module, no other error. A page without a
+// module (before step 3a of #4) runs from a file and has no notice: skipped. Returns { problems, skipped, errors }.
+const NOTICE = `(() => {
+  const p = document.querySelector('.hero .loading .from-file'), line = document.querySelector('.hero .loading .line');
+  if (!p) return null;
+  const s = getComputedStyle(p), r = p.getBoundingClientRect();
+  return { text: p.textContent, opacity: +s.opacity, seen: s.visibility === 'visible' && r.width > 0 && r.height > 0,
+    line: line ? getComputedStyle(line).visibility : 'none' };
+})()`;
+export async function fromFile(session, root, { size, ms = 5000, shot = null }) {
+  const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+  const module = /<script type="module" src="([^"?]+)/.exec(html)?.[1];
+  if (!module) return { problems: [], skipped: true, errors: [] };
+  const p = await session.openFile(root, { w: size.w, h: size.h });
+  try {
+    let n = null;
+    for (const t0 = Date.now(); Date.now() - t0 < ms; await sleep(100)) {
+      n = await p.eval(NOTICE);
+      if (n && n.seen && n.opacity === 1) break;
+    }
+    const problems = [];
+    if (!n) problems.push('from a file: no notice (.loading .from-file) in the hero');
+    else {
+      if (!(n.seen && n.opacity === 1)) problems.push(`from a file: the notice is not shown after ${ms} ms (opacity ${n.opacity})`);
+      if ((n.text.match(/http\.server/g) || []).length !== 2) problems.push(`from a file: the notice does not give the way to serve the page in both languages: ${JSON.stringify(n.text)}`);
+      if (n.line !== 'hidden') problems.push('from a file: the line of progress still shows');
+    }
+    const other = p.errors.filter((e) => !e.includes(module));
+    problems.push(...other.map((e) => `from a file: a console error other than the module's load: ${String(e).split('\n')[0]}`));
+    if (shot) await p.shot(shot);
+    return { problems, skipped: false, errors: p.errors };
   } finally {
     await p.close();
   }

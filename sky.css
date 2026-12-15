@@ -249,6 +249,11 @@
     font: 12px/1.4 ui-monospace, monospace; white-space: pre-wrap; overflow-wrap: anywhere;
     text-align: left; opacity: .7; user-select: text; -webkit-user-select: text;
   }
+  /* Opened from a file: what to do instead (the script after the panel), in two languages, to read and to copy. */
+  .loading .from-file {
+    max-width: min(90vw, 34em); white-space: pre-line; text-align: center;
+    letter-spacing: normal; line-height: 1.6; user-select: text; -webkit-user-select: text;
+  }
   /* ?debug=1 (or the I key): the build and the address that reproduces the view, over everything, to read off a screenshot. */
   .debug {
     position: fixed; z-index: 101; top: max(8px, env(safe-area-inset-top)); left: max(8px, env(safe-area-inset-left));

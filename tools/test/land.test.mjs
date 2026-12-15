@@ -1,8 +1,7 @@
 // Unit tests of the land probe's JS (?land=1), read out of index.html: node --test tools/test/
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import fs from 'node:fs';
-import { PAGE, loadPage } from '../ref/air.mjs';
+import { PAGE, pageText, loadPage } from '../ref/air.mjs';
 
 // A function of the page's script, by its first line, to the first line that closes it at the same indent.
 function piece(text, head) {
@@ -13,7 +12,7 @@ function piece(text, head) {
 }
 
 test('the land\'s three spectra: each has its channel\'s colour in the sun, and white is flat', () => {
-  const P = loadPage(PAGE), text = fs.readFileSync(PAGE, 'utf8');
+  const P = loadPage(PAGE), text = pageText(PAGE);
   const landBasis = new Function('W', 'WL', piece(text, 'const landBasis = () => {') + 'return landBasis;')(P.W, P.WL);
   const B = landBasis();
   assert.equal(B.length, 36);
@@ -27,7 +26,7 @@ test('the land\'s three spectra: each has its channel\'s colour in the sun, and 
 
 // The page's land place (landStep, landSky, landAxes, landPlace, landFrame) on a state of our own.
 function landPlaceOf(lat, lon) {
-  const text = fs.readFileSync(PAGE, 'utf8'), RAD = Math.PI / 180, RG = 6360;
+  const text = pageText(PAGE), RAD = Math.PI / 180, RG = 6360;
   const state = { lat, lon, landTurn: new Float64Array([1, 0, 0, 0, 1, 0, 0, 0, 1]), landSkyTurn: new Float64Array([1, 0, 0, 0, 1, 0, 0, 0, 1]) };
   const heads = ['const landStep = (west, south) => {', 'const landSky = v => {', 'const landAxes = () => {', 'const landPlace = () => {', 'const landBearing = h => {', 'const landFrame = () =>'];
   const body = heads.slice(0, 5).map((h) => piece(text, h)).join('') + text.slice(text.indexOf(heads[5])).split('\n')[0];
@@ -127,7 +126,7 @@ test('the land\'s place over a pole and across 180 degrees: no jump; the sky tur
 });
 
 test('the land\'s windows: 16 tiles in 16 slots, round the eye, across 180 degrees and at the poles', () => {
-  const text = fs.readFileSync(PAGE, 'utf8');
+  const text = pageText(PAGE);
   const landWindow = new Function(piece(text, 'const landWindow = (x, y, cols, rows, was) => {') + 'return landWindow;')();
   for (const [cols, rows] of [[20, 10], [80, 40]]) {
     for (let x = 0; x < cols; x += 0.37) for (const y of [0.1, 1.2, rows / 2 + 0.3, rows - 0.2]) {
@@ -149,7 +148,7 @@ test('the land\'s windows: 16 tiles in 16 slots, round the eye, across 180 degre
 });
 
 test('the land\'s windows keep their tiles while the eye goes back and forth over a tile\'s middle', () => {
-  const text = fs.readFileSync(PAGE, 'utf8');
+  const text = pageText(PAGE);
   const landWindow = new Function(piece(text, 'const landWindow = (x, y, cols, rows, was) => {') + 'return landWindow;')();
   const key = (w) => w.map((t) => `${t[0]}_${t[1]}`).sort().join();
   for (const [cols, rows] of [[20, 10], [80, 40]]) {

@@ -1,10 +1,9 @@
 // The page's places of the sun, the moon and the stars, taken from index.html
 // itself (from onSky to moonOnSky, before celestial: the clocks too), for the unit tests.
-import fs from 'node:fs';
-import { PAGE } from './air.mjs';
+import { PAGE, pageText } from './air.mjs';
 
 export function loadSky(indexPath = PAGE) {
-  const text = fs.readFileSync(indexPath, 'utf8');
+  const text = pageText(indexPath);
   const a = text.indexOf('  // Local direction of a point at declination dec');
   const b = text.indexOf('  // Where the sun, the moon and the stars are on state.day');
   const rad = /^ {2}const RAD = .*$/m.exec(text), obl = /^ {2}const OBLIQUITY = .*$/m.exec(text);

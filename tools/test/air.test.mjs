@@ -1,13 +1,12 @@
 // Unit tests of the page's tables of the air, read out of index.html, and of the reference solver: node --test tools/test/
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import fs from 'node:fs';
-import { PAGE, loadPage, makeAir, hazeShare } from '../ref/air.mjs';
+import { PAGE, pageText, loadPage, makeAir, hazeShare } from '../ref/air.mjs';
 import { makeSolver, rng, dirOf, NORD } from '../ref/mc.mjs';
 
 // The table of multiple scattering with `columns` columns of the sun's cosine (the page's own build).
 function table(columns) {
-  const text = fs.readFileSync(PAGE, 'utf8');
+  const text = pageText(PAGE);
   const a = text.indexOf('// ---------- The atmosphere (the same model as the shader) ----------'), b = text.indexOf('// Axes: x west, y up, z south.');
   assert.ok(a >= 0 && b > a && text.slice(a, b).includes('const NMU = 40,'), 'the table\'s columns (const NMU = 40) not found');
   const src = text.slice(a, b).replace('const NMU = 40,', `const NMU = ${columns},`);

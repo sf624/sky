@@ -2,11 +2,10 @@
 // a fake document and fake timers: when it plays, when it is hushed and suspended. node --test tools/test/
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import fs from 'node:fs';
-import { PAGE } from '../ref/air.mjs';
+import { PAGE, pageText } from '../ref/air.mjs';
 
 // The script block that defines SkySound.
-const text = fs.readFileSync(PAGE, 'utf8');
+const text = pageText(PAGE);
 const a = text.indexOf('const SkySound = (() => {'), b = text.indexOf('})();\n</script>', a);
 assert.ok(a >= 0 && b > a, 'SkySound not found in ' + PAGE);
 const SOURCE = text.slice(a, b + 5);
