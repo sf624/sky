@@ -1,114 +1,13 @@
-import { RAD, OBLIQUITY, LIGHT_SWAP, ORBIT_KM, CELLS_KM, CELLS_EASE, FOV, AIR_LOOK, HERO_PIXELS, QUALITY, LEVELS, CRUISE, ALT_MIN, ALT_LINEAR, ALT_MAX, ALT_STEP, ALT_LOG_STEPS, NOISE, WEATHER, FAR_MAP, TOWER, TOWERS, towerLobes, ICE, ICE_SOFT, ICE_PIECE, ROLLS, ROLLS_SOFT, ROLL_TEXEL, ROLL, ROLL_STAGES, ROLL_STEPS, ROLL_DRAWS, CI_MAP, WEATHER_KM, SETTLE, IN_MOTION, RELIGHT, wayHeld, MIN_SCALE, SCALE_AIM, SCALE_SLOW, SCALE_ROOM, SCALE_FULL, SCALE_GROW, SCALE_SOON, SCALE_BELOW, SCALE_HOLD, SCALE_HOLD_MAX, METER, LOG_RANGE, METER_MS, METER_LAG, TOPS_SPAN, SUN_NEAR, SUN_SHARE, ADAPT_FAST, ADAPT_SLOW, ADAPT_STOP, ADAPT_START, ADAPT_TRACK } from './constants.js';
+import { RAD, OBLIQUITY, ORBIT_KM, CELLS_KM, CELLS_EASE, FOV, AIR_LOOK, HERO_PIXELS, QUALITY, LEVELS, CRUISE, ALT_MIN, ALT_LINEAR, ALT_MAX, ALT_STEP, ALT_LOG_STEPS, NOISE, WEATHER, FAR_MAP, TOWER, TOWERS, towerLobes, ICE, ICE_SOFT, ICE_PIECE, ROLLS, ROLLS_SOFT, ROLL_TEXEL, ROLL, ROLL_STAGES, ROLL_STEPS, ROLL_DRAWS, CI_MAP, WEATHER_KM, SETTLE, IN_MOTION, RELIGHT, wayHeld, MIN_SCALE, SCALE_AIM, SCALE_SLOW, SCALE_ROOM, SCALE_FULL, SCALE_GROW, SCALE_SOON, SCALE_BELOW, SCALE_HOLD, SCALE_HOLD_MAX, METER, LOG_RANGE, METER_MS, METER_LAG, TOPS_SPAN, SUN_NEAR, SUN_SHARE, ADAPT_FAST, ADAPT_SLOW, ADAPT_STOP, ADAPT_START, ADAPT_TRACK } from './constants.js';
 import { setHeroPixels, drawnSize, devicePixels, shownSize } from './sizes.js';
 import { RG, WL, BR, MA, BO, W, WS, DEPTH_MU, DEPTH_R, depths, buildDepths, NMU, NH, MS_GROUPS, msData, HZ_NA, HZ_NE, hazeData, buildMultiScatter } from './atmosphere.js';
 import { setLow, lowUniform, lowKey, MID_RANGE, setMid, midUniform, midKey, state, setBuiltHaze, builtHaze } from './state.js';
-import { onSky, fromEcliptic, sunAndSidereal, onClock, LUNATION, moonOnSky, horizonDip } from './astronomy.js';
+import { onClock, LUNATION } from './astronomy.js';
 import { GRID, SLOTS, starData, buildStars } from './stars.js';
 import { NIGHT, smooth01, ciLightsFor, DAY_BALANCE, alongLine, PICTURE_WHITE, pictureShare, placeOn, BALANCE_TIME, BALANCE_STILL, lumOf, DECK_LIGHT, SKY_UNIT, meets, litHaze, litBy, dayLights, balanceFor, DAY_SATURATION, saturationFor, nightEyeFor, nightGreyFor, nightDarkFor, shownFor, ISUN, CD, ROD_HALF, MESOPIC, moonLux, starMoonFor, starLiftFor, airLevel, moonAirFor, exposureFor } from './exposure.js';
 import { fixedScale, NO_ENLARGE, LAND_ON, GREYS_ON } from './flags.js';
-import { orbitShare, bigWrap, landStep, landSkyDue, landSky, PLACED, placed, landAxes, landPlace, landBearing, landWindow, landFrame, bigOn, farElev } from './world.js';
-  // Where the sun, the moon and the stars are on state.day (and dayShift) at
-  // state.time, seen from state.lat. On the solar clock (at first) the time
-  // is local solar time, the sun due north or south at 12:00, and the sun
-  // runs evenly along the ecliptic, at longitude 0 on day 80: the longitude
-  // does not matter. On the UTC clock the date and the time are UTC (of
-  // YEAR, the date slider's): the sun and the sidereal time come from the
-  // moment (sunAndSidereal), and state.lon places the observer; the moon is
-  // the moon of the moment, and state.moonAge is set from it.
-  // (With ?land=1 the sky is placed for the tables (state.placed) when what
-  // makes it but the way flown has changed, or the axes have turned by
-  // LAND_SKY_STEP since (flown: the flight's placing, see LUT_SPREAD).)
-  let landBase = null;
-  function celestial() {
-    const lat = state.lat * RAD;
-    // (With ?land=1, as seen from the place the way flown has reached: landSky.)
-    const turn = v => LAND_ON ? landSky(v) : v;
-    let lon, H, siderealTime, sunRA, sunDec;
-    if (state.clock === 'utc') {
-      [lon, siderealTime] = sunAndSidereal(YEAR, state.day, state.time, state.lon);
-      [sunRA, sunDec] = fromEcliptic(lon);
-      H = siderealTime - sunRA;
-    } else {
-      lon = (state.day + state.dayShift - 80) / 365.25 * 2 * Math.PI;   // the sun on the ecliptic; 0 in March
-      [sunRA, sunDec] = fromEcliptic(lon);
-      H = (state.time - 12) * 15 * RAD;                // hour angle of the sun
-      siderealTime = H + sunRA;
-    }
-    state.sun = turn(onSky(sunDec, H, lat));
-    state.elev = Math.asin(state.sun[1]) / RAD;
-    // A light below the horizon still lights air in view: seen from the
-    // ground, until it is some 18 degrees down. From a height, all in view
-    // (the ground and the air up to its top) lies up to horizonDip(alt)
-    // further round the planet towards the light, and there the light
-    // stands that much higher: air at height z beyond the limb, at
-    // horizonDip(alt) + horizonDip(z) from under the eye, is lit while
-    // e + horizonDip(alt) > -2 horizonDip(z), the ground's rule for e at
-    // every z. So the light's height is counted from the eye's horizon,
-    // e + horizonDip(alt): on the ground the light's own height, from
-    // 400 km 19.8 degrees more (with the sun 21 degrees down there, the
-    // limb towards it is in daylight). It fades out between 18 and 21
-    // degrees under that horizon, where nothing in view is lit by more
-    // than the airglow, rather than stopping at once: no step shows. The
-    // fade only saves work (the shader skips the light's march where
-    // uSunI is 0), where its light cannot be seen. The same for the sun
-    // and the moon. (state.alt moves in a climb: each fresh frame comes
-    // here, a frame after the altitude moved.)
-    const lit = e => { const f = Math.min(1, Math.max(0, (e + horizonDip(state.alt) + 21) / 3)); return f * f * (3 - 2 * f); };
-    state.sunOn = lit(state.elev);
-    // On the solar clock the moon runs ahead of the sun along the ecliptic
-    // by its age (the slider's). On the UTC clock it is the moon of the
-    // moment (moonOnSky), and its age is what the panel shows.
-    let alpha;
-    if (state.clock === 'utc') {
-      const m = moonOnSky(YEAR, state.day, state.time, lat, siderealTime, lon);
-      state.moon = turn(m.dir);
-      state.moonAge = m.age;
-      alpha = 180 - m.elong;
-    } else {
-      const elong = state.moonAge / 29.53 * 360;
-      const [moonRA, moonDec] = fromEcliptic(lon + elong * RAD);
-      state.moon = turn(onSky(moonDec, siderealTime - moonRA, lat));
-      alpha = Math.abs(180 - elong);
-    }
-    // Moonlight: 2.5e-6 of sunlight at full moon, falling off steeply with the phase
-    // angle alpha, 180 degrees less the moon's elongation (the phase law in
-    // Krisciunas and Schaefer, 1991).
-    const moonI = 2.5e-6 * 10 ** (-0.4 * (0.026 * alpha + 4e-9 * alpha ** 4));
-    // It is there at every hour, by day too: the day's sky hides it.
-    state.moonI = moonI * lit(Math.asin(state.moon[1]) / RAD);
-    // One light for the clouds and the sea (one shadow map, one march
-    // towards it): the sun, then the moon. Neither steps: the sun's share
-    // fades out as it goes from LIGHT_SWAP[0] to LIGHT_SWAP[1] degrees, the
-    // light turns to the moon there, and the moon's share comes in by
-    // LIGHT_SWAP[2], and so do the shadows the clouds cast (uLightShare).
-    // In between both are faint beside the light of the twilight's sky: the
-    // sun lights only the farthest clouds towards it, and the moon's light
-    // is weak beside the sky's (a full moon's 0.25 lux against some 10 to
-    // 30 lux at -4.5 degrees).
-    // (By the sun's height over the farthest place in view, farElev: from
-    // orbit the clouds towards the sun are in its light long after it has
-    // set under the eye, and the light turned to the moon with the sun 4.5
-    // degrees down at the eye took the sun off the clouds along the limb.)
-    const far = farElev(state.elev, state.alt), swap = far > LIGHT_SWAP[1];
-    const share = swap ? (far - LIGHT_SWAP[1]) / (LIGHT_SWAP[0] - LIGHT_SWAP[1])
-                       : (LIGHT_SWAP[1] - far) / (LIGHT_SWAP[1] - LIGHT_SWAP[2]);
-    const f = Math.min(1, Math.max(0, share));
-    state.light = swap ? state.sun : state.moon;
-    state.lightShare = f * f * (3 - 2 * f);
-    state.lightI = state.lightShare * (swap ? 1 : state.moonI);
-    // Equatorial (J2000) to local axes, column-major: where the three
-    // equatorial axes point now.
-    state.sky.set(turn(onSky(0, siderealTime, lat)), 0);
-    state.sky.set(turn(onSky(0, siderealTime - Math.PI / 2, lat)), 3);
-    state.sky.set(turn([0, Math.sin(lat), -Math.cos(lat)]), 6);
-    const base = LAND_ON && [state.clock, YEAR, state.day, state.time, state.dayShift, state.moonAge, state.lat, state.lon, state.alt].join();
-    if (LAND_ON && (base !== landBase || landSkyDue())) {
-      state.placed = Object.fromEntries(PLACED.map(k => [k, state[k]]));
-      state.placed.flown = base === landBase;
-      state.landSkyTurn.set(state.landTurn);
-      landBase = base;
-    }
-  }
+import { orbitShare, bigWrap, landStep, placed, landAxes, landPlace, landBearing, landWindow, landFrame, bigOn } from './world.js';
+import { celestial, YEAR_MIN, YEAR_MAX, yearGiven, YEAR, setYEAR } from './celestial.js';
 
   // ---------- Drawing ----------
   // Camera basis as a column-major mat3: right, up, forward.
@@ -3138,21 +3037,13 @@ import { orbitShare, bigWrap, landStep, landSkyDue, landSky, PLACED, placed, lan
     cirrusOut.textContent = T.cirri[state.cirrus < 0.02 ? 0 : state.cirrus < 0.35 ? 1 : state.cirrus < 0.7 ? 2 : 3];
     midOut.textContent = T.cirri[state.mid < 0.02 ? 0 : state.mid < 0.35 ? 1 : state.mid < 0.7 ? 2 : 3];
   }
-  // The date slider covers a year: ?year= (a whole number from YEAR_MIN to
-  // YEAR_MAX), else this one. On the UTC clock it is the year of the moment.
-  // The moon's age follows the date (mean lunation, counted from the new
-  // moon of 6 January 2000), until it is moved.
-  const YEAR_MIN = 1900, YEAR_MAX = 2100;
-  const yearAsked = +(new URLSearchParams(location.search).get('year') || NaN);
-  const yearGiven = Number.isInteger(yearAsked) && yearAsked >= YEAR_MIN && yearAsked <= YEAR_MAX;
-  let YEAR = yearGiven ? yearAsked : new Date().getFullYear();
   const moonAgeOn = day => {
     const jd = Date.UTC(YEAR, 0, day, 3) / 864e5 + 2440587.5;       // noon in Japan
     return ((jd - 2451550.26) % LUNATION + LUNATION) % LUNATION;
   };
   // A leap year has 366 days. The sun's declination takes the day number as it is.
   const setYear = y => {
-    YEAR = Math.min(YEAR_MAX, Math.max(YEAR_MIN, y));
+    setYEAR(Math.min(YEAR_MAX, Math.max(YEAR_MIN, y)));
     date.max = Math.round((new Date(YEAR + 1, 0, 1) - new Date(YEAR, 0, 1)) / 864e5);
   };
   setYear(YEAR);
