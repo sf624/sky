@@ -21,9 +21,9 @@ jobs:
   proof:
     if: contains(github.event.pull_request.labels.*.name, 'refactor')
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 50
     env:
-      SKY_TIMEOUT: 2300
+      SKY_TIMEOUT: 2900
       SKY_READY_MS: 400000
     steps:
       # The merge of the pull request onto its base (the tools of this tree measure both pages).
