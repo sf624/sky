@@ -2534,7 +2534,9 @@ each cloud, not on its surface; no normal of the field enters it.
   heights are those of the march's last read in the cloud (`cavE`), some
   metres from the place: no read more (read again at the place itself,
   the picture was the same, at a field's read more per pixel). Elsewhere
-  (sheets, decks, where no heap is) it is 1. The depth towards the light cannot tell a
+  (sheets, decks, where no heap is) it is 1, and over a heap's lowest
+  50 to 300 m, its flat base, it fades out (there the crowns lit more
+  were pale flat plates on the base from below). The depth towards the light cannot tell a
   crown from a seam on a mass 2 km thick (the multiple scattering
   saturates with the cloud behind the place): without it a tall heap was
   evenly lit, a waxen mass from 4 km. It knows no sun direction: it acts
