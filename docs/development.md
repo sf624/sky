@@ -1048,6 +1048,16 @@ The whole tree is published except `.git`, `.github` and `tools/`, so
 `README.md`, `docs/` and the files beside `index.html` (`sky.css`, `land/`, read
 with `?land=1`) are on the site too.
 
+The published copy of `index.html` (the root and each preview) is stamped
+by the workflow with `tools/stamp.mjs`: a `<meta name="sky-version">` with
+the commit that is published (a preview: the pull request's head) at the end
+of the head, and `?v=` and the commit on the `sky.css` link. GitHub Pages
+lets browsers cache files for about ten minutes; the stamp makes a new
+`index.html` ask for its own `sky.css`, never an old cached one. The sources
+in the repository carry no stamp and run as they are. The script is safe to
+run twice and exits non-zero when the page has no `sky.css` link. (Modules,
+when they come, extend it with an import map and `modulepreload` links.)
+
 The finest level of the land's tiles (level 2: 1831 tiles, 236 MB) is not
 in this repository. It is published from the repository `sf624/sky-land`
 at https://sf624.github.io/sky-land/v1/, on the page's own host, and
