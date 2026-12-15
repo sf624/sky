@@ -210,7 +210,7 @@ async function main() {
       for (const l of [...r.problems, ...f.problems]) console.log(`FAIL smoke: ${l}`);
       if (r.problems.length + f.problems.length) return 1;
       console.log(`PASS smoke: first picture after ${r.readyMs} ms, ${(r.differing * 100).toFixed(0)}% of the pixels differ from the first (range ${r.range.join('/')}), ${r.warnings.length} warnings`);
-      console.log(f.skipped ? 'SKIP smoke from a file: the page has no module' : `PASS smoke from a file: the hero shows the notice (${f.errors.length} console errors, all of the module's load)`);
+      console.log(f.skipped ? 'SKIP smoke from a file: the page has no module' : `PASS smoke from a file: the hero shows the notice (${f.errors.length} console errors, all failed loads of its modules)`);
       return 0;
     }
     if (cmd === 'perf') return await run.perf(session, page, { q: opt.q || '', size, seconds: +(opt.seconds || 5), dpr: +(opt.dpr || 1), mobile: 'mobile' in opt, cpu: +(opt.cpu || 1), noGpu: 'no-gpu' in opt });

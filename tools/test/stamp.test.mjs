@@ -1,37 +1,82 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, mkdtempSync, writeFileSync, rmSync, existsSync } from 'node:fs';
+import { readFileSync, mkdtempSync, mkdirSync, writeFileSync, copyFileSync, rmSync, existsSync } from 'node:fs';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { stampPage, versioned, OWN } from '../stamp.mjs';
+import { fileURLToPath } from 'node:url';
+import { stampPage, stampProblems, pageModules, importMap, versioned, OWN } from '../stamp.mjs';
 
-const page = readFileSync(new URL('../../index.html', import.meta.url), 'utf8');
+const ROOT = fileURLToPath(new URL('../../', import.meta.url));
+const page = readFileSync(join(ROOT, 'index.html'), 'utf8');
+const files = pageModules(ROOT);
 const sha = '0123456789abcdef0123456789abcdef01234567';
 const META = `<meta name="sky-version" content="${sha}">\n`;
+const MAP = `${importMap(files, sha)}\n`;
+// A module other than main.js when there is one (step 3b of #4 on), for the cases of a file left out.
+const one = files.find((f) => f !== 'js/main.js') || files[0];
+const oneRe = one.replace(/[./]/g, (c) => `\\${c}`);
 
 test('the sources carry no stamp', () => {
   assert.ok(!page.includes('sky-version'));
   assert.ok(!page.includes('?v='));
+  assert.ok(!page.includes('importmap'));
   assert.ok(page.includes('<link rel="stylesheet" href="sky.css">'));
 });
 
-// The page's own files that its tags name: sky.css, and js/main.js twice (the modulepreload link and the module).
-const OWNED = ['href="sky.css"', 'href="js/main.js"', 'src="js/main.js"'];
+// The page's own files that its tags name: sky.css, a modulepreload link for every file of js/, and js/main.js
+// once more (the module tag).
+const OWNED = ['href="sky.css"', ...files.map((f) => `href="${f}"`), 'src="js/main.js"'];
 
-test('stamps the real page in the head and on each of its own files, and nothing else', () => {
-  const out = stampPage(page, sha);
-  assert.equal(out.split(`?v=${sha}"`).length - 1, OWNED.length);
-  for (const at of OWNED) assert.ok(out.includes(at.replace(/"$/, `?v=${sha}"`)), at);
-  const back = out.replace(META, '').replaceAll(`?v=${sha}"`, '"');
-  assert.equal(back, page); // byte for byte outside those places
-  assert.ok(out.indexOf(META) < out.indexOf('</head>'));
+test('the files of js/ are the modules of the page, main.js among them', () => {
+  assert.ok(files.includes('js/main.js'));
+  assert.ok(files.every((f) => /^js\/[\w-]+\.js$/.test(f)));
 });
 
-test('every file the stamp names is there beside the page', () => {
+test('stamps the real page in the head, on each of its own files, and with the import map, and nothing else', () => {
+  const out = stampPage(page, sha, files);
+  assert.equal(out.replace(MAP, '').split(`?v=${sha}"`).length - 1, OWNED.length);
+  for (const at of OWNED) assert.ok(out.includes(at.replace(/"$/, `?v=${sha}"`)), at);
+  const back = out.replace(META, '').replace(MAP, '').replaceAll(`?v=${sha}"`, '"');
+  assert.equal(back, page); // byte for byte outside those places
+  assert.ok(out.indexOf(META) < out.indexOf('</head>'));
+  assert.deepEqual(stampProblems(out, sha, files), []);
+});
+
+test('the import map: every file of js/ mapped to itself at the commit, before the first module link and tag', () => {
+  const out = stampPage(page, sha, files);
+  const at = out.indexOf('<script type="importmap">');
+  assert.equal(out.indexOf('<script type="importmap">', at + 1), -1); // one map
+  assert.ok(at >= 0 && at < out.indexOf('<link rel="modulepreload"') && at < out.indexOf('<script type="module"'));
+  assert.ok(at < out.indexOf('</head>'));
+  const map = JSON.parse(out.slice(at).match(/^<script type="importmap">([^<]*)<\/script>/)[1]);
+  assert.deepEqual(Object.keys(map), ['imports']);
+  assert.deepEqual(Object.keys(map.imports), files.map((f) => `./${f}`));
+  for (const f of files) assert.equal(map.imports[`./${f}`], `./${f}?v=${sha}`);
+  // Each preload's address is the one the map gives a module's import (no module fetched twice).
+  for (const m of out.matchAll(/<link rel="modulepreload" href="([^"]+)">/g)) assert.ok(Object.values(map.imports).includes(`./${m[1]}`), m[1]);
+});
+
+test("the map's keys resolve at the root and under pr/N/: a module's ./a.js imported from js/main.js?v= is the key's URL", () => {
+  const out = stampPage(page, sha, files);
+  const map = JSON.parse(out.match(/<script type="importmap">([^<]*)<\/script>/)[1]).imports;
+  for (const base of ['https://sf624.github.io/sky/', 'https://sf624.github.io/sky/pr/256/']) {
+    const main = new URL(versioned('js/main.js', sha), base);
+    for (const f of files) {
+      const asked = new URL(`./${f.slice(3)}`, main).href; // as js/main.js imports it
+      const key = Object.keys(map).find((k) => new URL(k, base).href === asked);
+      assert.ok(key, `${f} at ${base}`);
+      assert.equal(new URL(map[key], base).href, new URL(versioned(f, sha), base).href);
+    }
+  }
+});
+
+test('every file the stamp names is there beside the page, and every file of js/ has a preload link', () => {
   const named = [...page.matchAll(OWN)].map((m) => m[2]);
-  assert.deepEqual(named, ['sky.css', 'js/main.js', 'js/main.js']);
-  for (const f of named) assert.ok(existsSync(new URL(`../../${f}`, import.meta.url)), f);
+  assert.equal(named[0], 'sky.css');
+  assert.equal(named.at(-1), 'js/main.js'); // the module tag
+  assert.deepEqual(named.slice(1, -1).sort(), files); // one preload link each
+  for (const f of named) assert.ok(existsSync(join(ROOT, f)), f);
 });
 
 test('stamps only relative addresses of CSS and JS in link and script tags', () => {
@@ -44,39 +89,62 @@ test('stamps only relative addresses of CSS and JS in link and script tags', () 
   const out = stampPage(head + keep, 'abcdef1');
   assert.ok(out.endsWith('</head>' + keep));
   const take = '<link rel="modulepreload" href="js/a.js"><script type="module" src="js/b.js"></script><link href="x/y.css" rel="stylesheet">';
-  assert.ok(stampPage(head + take, 'abcdef1').endsWith('</head>'
+  assert.ok(stampPage(head + take, 'abcdef1', ['js/a.js', 'js/b.js']).endsWith('</head>'
+    + `${importMap(['js/a.js', 'js/b.js'], 'abcdef1')}\n`
     + '<link rel="modulepreload" href="js/a.js?v=abcdef1"><script type="module" src="js/b.js?v=abcdef1"></script><link href="x/y.css?v=abcdef1" rel="stylesheet">'));
   assert.equal(versioned('./js/state.js', 'abcdef1'), './js/state.js?v=abcdef1');
 });
 
-test('stamping twice, or over another stamp, gives one stamp', () => {
-  const once = stampPage(page, sha);
-  assert.equal(stampPage(once, sha), once);
-  const other = stampPage(once, 'abcdef1');
-  assert.equal(other, stampPage(page, 'abcdef1'));
+test('stamping twice, or over another stamp, gives one stamp and one map', () => {
+  const once = stampPage(page, sha, files);
+  assert.equal(stampPage(once, sha, files), once);
+  const other = stampPage(once, 'abcdef1', files);
+  assert.equal(other, stampPage(page, 'abcdef1', files));
   assert.equal(other.split('sky-version').length, 2);
+  assert.equal(other.split('<script type="importmap">').length, 2);
+  assert.ok(!other.includes(sha));
 });
 
 test('fails on a page without the link, without </head>, or with a bad commit', () => {
   assert.throws(() => stampPage('<html><head></head></html>', sha), /sky\.css/);
   assert.throws(() => stampPage('<link rel="stylesheet" href="sky.css">', sha), /<\/head>/);
-  assert.throws(() => stampPage(page, 'main'), /not a commit/);
+  assert.throws(() => stampPage(page, 'main', files), /not a commit/);
 });
 
-test('the command line stamps a file, and exits non-zero on a page without the link', () => {
+test('fails when a file of js/ is missing from the map, or a tag names a module not in js/', () => {
+  // A tag names a module that the folder lacks (or the folder is not given).
+  assert.throws(() => stampPage(page, sha, files.filter((f) => f !== one)), new RegExp(`${oneRe}, not a file of js/`));
+  assert.throws(() => stampPage(page, sha, []), /js\/main\.js, not a file of js\//);
+  // Stamped pages made wrong by hand: a file left out of the map, the map after the module links, a second map.
+  const out = stampPage(page, sha, files);
+  const less = out.replace(importMap(files, sha), importMap(files.filter((f) => f !== one), sha));
+  assert.match(stampProblems(less, sha, files).join('\n'), new RegExp(`${oneRe} is not in the import map`));
+  const late = out.replace(MAP, '').replace('</head>', `${MAP}</head>`);
+  assert.match(stampProblems(late, sha, files).join('\n'), /after a module link/);
+  assert.match(stampProblems(out.replace(MAP, MAP + MAP), sha, files).join('\n'), /2 import maps/);
+  assert.match(stampProblems(out.replace(`"${one}?v=${sha}"`, `"${one}"`), sha, files).join('\n'), new RegExp(`${oneRe} is not stamped`));
+});
+
+test('the command line stamps a file with the modules beside it, and exits non-zero on a page without the link', () => {
   const dir = mkdtempSync(join(tmpdir(), 'stamp-'));
   const file = join(dir, 'index.html');
-  const script = new URL('../stamp.mjs', import.meta.url).pathname;
+  const script = fileURLToPath(new URL('../stamp.mjs', import.meta.url));
   try {
     writeFileSync(file, page);
+    // Without js/ beside it, the page's module tag names a file that is not there.
+    assert.notEqual(spawnSync('node', [script, file, sha]).status, 0);
+    assert.equal(readFileSync(file, 'utf8'), page);
+    mkdirSync(join(dir, 'js'));
+    for (const f of files) copyFileSync(join(ROOT, f), join(dir, f));
     execFileSync('node', [script, file, sha]);
-    assert.equal(readFileSync(file, 'utf8'), stampPage(page, sha));
+    assert.equal(readFileSync(file, 'utf8'), stampPage(page, sha, files));
+    execFileSync('node', [script, file, sha]);
+    assert.equal(readFileSync(file, 'utf8'), stampPage(page, sha, files)); // twice: the same
     writeFileSync(file, '<html><head></head></html>');
     const r = spawnSync('node', [script, file, sha]);
     assert.notEqual(r.status, 0);
     assert.equal(readFileSync(file, 'utf8'), '<html><head></head></html>');
   } finally {
-    rmSync(file, { force: true });
     rmSync(dir, { recursive: true });
   }
 });

@@ -1,19 +1,34 @@
-// Unit tests of pageText (tools/ref/air.mjs): the page's text as one string, its module put back in its place, as
-// the tools read the JS and the shaders out of it: node --test tools/test/
+// Unit tests of pageText (tools/ref/air.mjs): the page's text as one string, its modules joined and put back in the
+// module tag's place, as the tools read the JS and the shaders out of it: node --test tools/test/
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { PAGE, pageText } from '../ref/air.mjs';
+import { PAGE, pageText, joinModules } from '../ref/air.mjs';
 
-test("this repository's page: js/main.js put back as the inline script it was", () => {
-  const html = fs.readFileSync(PAGE, 'utf8'), main = fs.readFileSync(path.join(path.dirname(PAGE), 'js/main.js'), 'utf8');
+const JS = path.join(path.dirname(PAGE), 'js');
+const IMPORT = /^import (?:\{[^}]*\} from )?'\.\/[^']+';$/, EXPORT = /^export \{[^}]*\};$/;
+
+test("this repository's page: every module of js/ put back once, in place of the module tag, without import and export lines", () => {
+  const html = fs.readFileSync(PAGE, 'utf8');
+  const tag = '<script type="module" src="js/main.js"></script>';
   const text = pageText(PAGE);
-  assert.ok(html.includes('<script type="module" src="js/main.js"></script>'));
+  assert.ok(html.includes(tag));
   assert.ok(!text.includes('<script type="module"'));
-  assert.ok(text.includes(`<script>\n${main}</script>`));
-  assert.equal(text.length, html.length - '<script type="module" src="js/main.js"></script>'.length + `<script>\n${main}</script>`.length);
+  const at = html.indexOf(tag);
+  assert.equal(text.slice(0, at), html.slice(0, at));
+  assert.equal(text.slice(text.length - (html.length - at - tag.length)), html.slice(at + tag.length));
+  const joined = text.slice(at, text.length - (html.length - at - tag.length));
+  assert.ok(joined.startsWith('<script>\n') && joined.endsWith('</script>'));
+  // Its lines are those of the files of js/, each file once, less the import and export lines.
+  const lines = joined.slice('<script>\n'.length, -'</script>'.length).split('\n');
+  const own = fs.readdirSync(JS).filter((f) => f.endsWith('.js')).flatMap((f) => fs.readFileSync(path.join(JS, f), 'utf8').split('\n').slice(0, -1));
+  assert.deepEqual([...lines.slice(0, -1)].sort(), own.filter((l) => !IMPORT.test(l) && !EXPORT.test(l)).sort());
+  assert.ok(!lines.some((l) => IMPORT.test(l) || EXPORT.test(l)));
+  // js/main.js comes last: every module it imports runs before it.
+  const main = fs.readFileSync(path.join(JS, 'main.js'), 'utf8').split('\n').filter((l) => !IMPORT.test(l));
+  assert.equal(joined.slice(-'</script>'.length - main.join('\n').length, -'</script>'.length), main.join('\n'));
 });
 
 test('a page of one file is read as it is; a module stamped, or missing', () => {
@@ -29,6 +44,30 @@ test('a page of one file is read as it is; a module stamped, or missing', () => 
     assert.equal(pageText(file), one);
     fs.writeFileSync(file, '<body>\n<script type="module" src="js/gone.js"></script>\n</body>\n');
     assert.throws(() => pageText(file), /js\/gone\.js/);
+  } finally {
+    fs.rmSync(dir, { recursive: true });
+  }
+});
+
+test('a split page: the modules joined depth first in the order of their imports, each once; a missing import fails', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'page-text-'));
+  const file = path.join(dir, 'index.html'), js = (f, t) => fs.writeFileSync(path.join(dir, 'js', f), t);
+  try {
+    fs.mkdirSync(path.join(dir, 'js'));
+    js('a.js', '  const A = 1;\nexport { A };\n');
+    js('b.js', "import { A } from './a.js';\n  const B = A + 1;\nexport { B };\n");
+    js('c.js', "import { A } from './a.js';\nimport { B } from './b.js';\n  const C = A + B;\nexport { C };\n");
+    js('d.js', '  // d has no exports\n');
+    js('main.js', "import { A } from './a.js';\nimport { C } from './c.js';\nimport './d.js';\n  console.log(A, C);\n");
+    const page = '<body>\n<script>const T = 1;</script>\n<script type="module" src="js/main.js?v=abcdef1"></script>\n</body>\n';
+    fs.writeFileSync(file, page);
+    const body = '  const A = 1;\n  const B = A + 1;\n  const C = A + B;\n  // d has no exports\n  console.log(A, C);\n';
+    assert.equal(pageText(file), page.replace(/<script type="module"[^>]*><\/script>/, `<script>\n${body}</script>`));
+    assert.equal(joinModules(path.join(dir, 'js', 'main.js')), body);
+    // a module imported twice (a.js by main, b and c) is joined once, where it runs first
+    assert.equal(pageText(file).split('const A = 1;').length, 2);
+    js('c.js', "import { A } from './a.js';\nimport { E } from './e.js';\n  const C = A + E;\nexport { C };\n");
+    assert.throws(() => pageText(file), /e\.js/);
   } finally {
     fs.rmSync(dir, { recursive: true });
   }

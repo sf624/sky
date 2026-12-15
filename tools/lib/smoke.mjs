@@ -54,10 +54,18 @@ export async function smoke(session, root, { size, frames = SMOKE.frames, ms = S
   }
 }
 
-// The page opened as a file (file://), where a browser does not load its module (js/main.js): the hero's loading
-// must turn into the notice (index.html, the script after the panel), in both languages, with its line of progress
-// gone, within `ms`; and the console may hold only the failed load of the module, no other error. A page without a
-// module (before step 3a of #4) runs from a file and has no notice: skipped. Returns { problems, skipped, errors }.
+// The page opened as a file (file://), where a browser does not load its modules (js/main.js and the modules it
+// imports, each also named by a modulepreload link): the hero's loading must turn into the notice (index.html, the
+// script after the panel), in both languages, with its line of progress gone, within `ms`; and the console may hold
+// only failed loads of the page's modules (lines naming a file of its js/), no other error. A page without a module
+// (before step 3a of #4) runs from a file and has no notice: skipped. Returns { problems, skipped, errors }.
+// (Served, the smoke test above fails on any module that does not load: a 404 or a type other than JavaScript
+// stops the module graph, so the page never becomes ready, and the console says why.)
+export const moduleLoad = (root) => {
+  const js = path.join(root, 'js');
+  const files = fs.existsSync(js) ? fs.readdirSync(js).filter((f) => f.endsWith('.js')).map((f) => `js/${f}`) : [];
+  return (e) => files.some((f) => String(e).includes(f));
+};
 const NOTICE = `(() => {
   const p = document.querySelector('.hero .loading .from-file'), line = document.querySelector('.hero .loading .line');
   if (!p) return null;
@@ -83,7 +91,8 @@ export async function fromFile(session, root, { size, ms = 5000, shot = null }) 
       if ((n.text.match(/http\.server/g) || []).length !== 2) problems.push(`from a file: the notice does not give the way to serve the page in both languages: ${JSON.stringify(n.text)}`);
       if (n.line !== 'hidden') problems.push('from a file: the line of progress still shows');
     }
-    const other = p.errors.filter((e) => !e.includes(module));
+    const isLoad = moduleLoad(root);
+    const other = p.errors.filter((e) => !isLoad(e));
     problems.push(...other.map((e) => `from a file: a console error other than the module's load: ${String(e).split('\n')[0]}`));
     if (shot) await p.shot(shot);
     return { problems, skipped: false, errors: p.errors };

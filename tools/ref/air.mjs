@@ -10,13 +10,27 @@ import { fileURLToPath } from 'node:url';
 export const PAGE = fileURLToPath(new URL('../../index.html', import.meta.url));
 
 // The text of a page (the path of its index.html) as one string, as the page was when it was one file: each module
-// script it loads from beside it (<script type="module" src="js/main.js">, step 3a of #4) put back in its place as
-// the inline <script> it was. The tools read the JS and the shaders out of this, on a page of either kind.
+// script it loads from beside it (<script type="module" src="js/main.js">, steps 3a and 3b of #4) put back in its place
+// as an inline <script>, with the modules it imports joined in before it: depth first through each module's `import`
+// lines, each module once, in the order the browser runs them; the `import` lines and the `export { … };` lists left
+// out. So the text of a module stands as it stood in the one script (the setter lines of the split aside), and the
+// tools read the JS and the shaders out of this, on a page of any kind: one file, one module, or many. The joined text
+// is for reading, not for running as one script: later steps of the split may declare a name in two modules.
+const IMPORT = /^import (?:\{[^}]*\} from )?'(\.\/[^']+)';\n/gm, EXPORT = /^export \{[^}]*\};\n/gm;
+export function joinModules(file, done = new Set()) {
+  if (done.has(file)) return '';
+  done.add(file);
+  if (!fs.existsSync(file)) throw new Error(`module ${file} is not there`);
+  const text = fs.readFileSync(file, 'utf8');
+  let out = '';
+  for (const m of text.matchAll(IMPORT)) out += joinModules(path.join(path.dirname(file), m[1]), done);
+  return out + text.replace(IMPORT, '').replace(EXPORT, '');
+}
 export function pageText(indexPath = PAGE) {
   return fs.readFileSync(indexPath, 'utf8').replace(/<script type="module" src="([^"?#]+)(?:\?[^"]*)?"><\/script>/g, (tag, src) => {
     const file = path.join(path.dirname(indexPath), src);
     if (!fs.existsSync(file)) throw new Error(`${indexPath}: its module ${src} is not there`);
-    return `<script>\n${fs.readFileSync(file, 'utf8')}</script>`;
+    return `<script>\n${joinModules(file)}</script>`;
   });
 }
 
