@@ -7,8 +7,10 @@
 <meta name="build" content="dev">
 <title>Sky — レイリー散乱の空</title>
 <link rel="stylesheet" href="sky.css">
-<!-- The page's script is a module, js/main.js (its tag ends the body): its fetch starts here. -->
+<!-- The page's script is a module, js/main.js (its tag ends the body), with the modules it imports, a
+     file each in js/: their fetches start here, all at once, so that none waits for the one that imports it. -->
 <link rel="modulepreload" href="js/main.js">
+<link rel="modulepreload" href="js/constants.js">
 </head>
 <body>
 
