@@ -282,16 +282,16 @@ export const CHROME_PATH = CHROME;
 
 // The local server of a d3d run: the pages and harness files (files: path -> text), the reports each run posts
 // (reports: id -> list), the next view of a chain (next: id -> URL), and the directory each page came from (dirs:
-// key -> directory), whose other files beside index.html (land/) are served under the page's path.
+// key -> directory), whose other files beside index.html (sky.css, land/) are served under the page's path.
 export async function d3dServer() {
   const reports = new Map(), files = new Map(), next = new Map(), dirs = new Map();
   const server = await startServer({
     handle(req, res, url) {
-      const beside = /^\/d3d\/page\/(\w+)\/((?:[\w-]+\/)*[\w-]+\.(webp|png|jpg|json|bin))$/.exec(url.pathname);
+      const beside = /^\/d3d\/page\/(\w+)\/((?:[\w-]+\/)*[\w-]+\.(webp|png|jpg|json|bin|css))$/.exec(url.pathname);
       const dir = beside && dirs.get(beside[1]), file = dir && path.join(dir, beside[2]);
       if (file && beside[2] === 'land/tiles.json' && serveLandIndex(file, res)) return true;
       if (file && fs.existsSync(file)) {
-        res.writeHead(200, { 'content-type': { webp: 'image/webp', png: 'image/png', jpg: 'image/jpeg', json: 'application/json' }[beside[3]] || 'application/octet-stream', 'cache-control': 'no-store' });
+        res.writeHead(200, { 'content-type': { webp: 'image/webp', png: 'image/png', jpg: 'image/jpeg', json: 'application/json', css: 'text/css; charset=utf-8' }[beside[3]] || 'application/octet-stream', 'cache-control': 'no-store' });
         fs.createReadStream(file).pipe(res);
         return true;
       }

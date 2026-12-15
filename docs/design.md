@@ -7,8 +7,8 @@ in the [issues](https://github.com/sf624/sky/issues), not here.
 
 ## The page
 
-`index.html` holds everything: the markup, the CSS and twelve `<script>`
-blocks. It loads no other file.
+`index.html` holds the markup and twelve `<script>` blocks; the CSS is in
+`sky.css` beside it. The page loads no other file but the land's tiles.
 
 | Block | Kind | What it is |
 |---|---|---|
