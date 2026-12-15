@@ -3375,23 +3375,20 @@ float cloudShape(vec3 p, float lod, bool fine, out float y, out vec4 q, out floa
     return max(topsOld, tall > 0.0 ? a.level + tall + CF_OUT - sink + 0.03 + 0.06 * a.depth - h : -9.0);
 #endif
     // The nearest heap here, picked without indexing (Direct3D compiles an index into a vector as a loop): how far
-    // inside it the place is and its top over the place (near), its width (nearW, of which the heads may be, CF_FIT_W
-    // of it), and how thick it is here (nearT: the heads stand out and their seams go in no more than that). A dome is
-    // whole; a small disc is thick by its dome's height here, beside and just inside its rim by that 0.1 km inside it.
-    // (Fitted by the width alone, a disc 0.3 km wide on a tall dome bore heads 0.3 km high, whose seams cut it into a
-    // chain of balls.) The seams go in no deeper than half a dome's least half-axis: its core stays whole.
+    // inside it the place is and its top over the place (near), and its width (nearW, of which the heads may be,
+    // CF_FIT_W of it). The seams go in no deeper than half a dome's least half-axis: its core stays whole. (The small
+    // discs' heads fitted to their hull's thickness as well, some 70 m: smooth flat pills from 4 km and at night.)
     bool dome = max(km.x, km.y) >= km.z, big = km.x >= km.y;
     float Rn = dome ? (big ? bh.z : bm.z) : rmax, Hn = big ? hb : hmid;
-    float Ut = min(U, max(U - 0.1 / rmax, 1.0 - 0.1 / rmax));
     vec2 near = dome ? (big ? km.xx : km.yy) : km.zz;
     near.y = dome ? (big ? top.x : top.y) : top.z;
-    float nearW = CF_FIT_W * Rn, nearT = dome ? 9.0 : hm * sqrt(max(1.0 - Ut * Ut, 0.0)), inr = dome ? 0.5 * min(Rn, Hn) : 9.0;
+    float nearW = CF_FIT_W * Rn, inr = dome ? 0.5 * min(Rn, Hn) : 9.0;
     // (A tower is a heap of its own shape: its heads are the heaps', at their full size.)
     // (Its heads go over into the heaps' where a heap's dome stands out of it, within 150 m either way: switched at
     // the line where the two meet, the heads' sizes jumped there, and the dome ended in a flat face.)
     float tw = smoothstep(-0.15, 0.15, towerKm - near.x + sink);
     vec4 hd = CF_HEAD * mix(vec4(1.0), TW_HEAD, tw);
-    heapDeep = mix(min(CF_SEAMS.y * near.y + CF_SEAMS.x * near.y / (near.y + 0.4), inr), 9.0, tw);
+    heapDeep = mix(min(CF_SEAMS.x + CF_SEAMS.y * near.y, inr), 9.0, tw);
     heapBaseK = mix(mix(1.0, CF_BASE_DARK.x, smoothstep(CF_BASE_DARK.y, CF_BASE_DARK.z, near.y)), 1.0, max(smoothstep(0.0, CF_BASE_DARK.w, overBase), tw));
     near = vec2(max(near.x, towerKm + sink), mix(near.y, TW_SEAM, tw));
     // (How far the large heads stand out, by the tallest dome here: 0.28 km on a heap under 0.8 km, as before the tall
@@ -3410,8 +3407,8 @@ float cloudShape(vec3 p, float lod, bool fine, out float y, out vec4 q, out floa
     // (Not from so far that a texel of the read is a head and more: they are smoothed away there, and fade out before.)
     if (heapKm > -heapReach && heapKm < heapIn + heapReach && lodH < 3.5) {
       vec4 hk = (1.0 - smoothstep(2.5, 3.5, lodH)) * headsEach(textureLod(uHeads, q.xyz + shake * (shaken / 128.0), max(lodH, 0.0)), hd * vec4(vec2(smoothstep(0.0, 0.4, heapUp)), vec2(smoothstep(0.0, 0.2, heapUp))), heapGate);
-      vec4 fit = mix(smoothstep(0.5, 1.0, nearW / vec4(2.0, 1.0, 0.5, 0.25)) * smoothstep(0.5, 1.0, nearT / (0.6 * vec4(2.0, 1.0, 0.5, 0.25))), vec4(1.0, 1.0, TW_SMALL, TW_SMALL), tw);
-      heapSmall = mix(smoothstep(0.5, 1.0, nearW / 0.285) * smoothstep(0.05, 0.25, nearT), TW_SMALL, tw);
+      vec4 fit = mix(smoothstep(0.5, 1.0, nearW / vec4(2.0, 1.0, 0.5, 0.25)), vec4(1.0, 1.0, TW_SMALL, TW_SMALL), tw);
+      heapSmall = mix(smoothstep(0.5, 1.0, nearW / 0.285), TW_SMALL, tw);
       heapHeads = max(dot(hk.rg, fit.rg), -heapIn) + dot(hk.ba, fit.ba);
     }
     sheetF = f;
