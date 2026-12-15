@@ -22,6 +22,8 @@ const USAGE = `usage: node tools/sky.mjs <command> [options]
               the views of the reported flaws (tools/look.json), measured against absolute limits
   check       [NAME...] [--base DIR|REV] [--size WxH] [--out DIR] [--ignore CLASSES]
               runs look, then the checks (all of: trace stills wrap loop res flight steer); one line each
+  smoke       [--size WxH] [--frames N]
+              the page starts: no shader or console error, no failed request, a first picture in time, not blank (CI runs it)
   drive       SCRIPT.json      a scripted capture (steps, eval, shot, size, mouse; see README)
   perf        [--q QUERY] [--size WxH] [--dpr R] [--mobile] [--cpu N] [--no-gpu] [--seconds S]
               real time: time to the first draw, frame rate, GPU time per draw
@@ -35,7 +37,7 @@ environment:  SKY_GPU=1 (the GPU; default SwiftShader), SKY_CHROME, SKY_CHROME_L
 // Commands that start Chrome, and their time limits (s).
 // look: 64 entries took 519 s alone at 1280x720 on the GPU (e18ddb1); 83 entries, some of them sweeps of a dozen
 // views, ran past 1200 s beside another GPU run. The list grows with every flaw fixed.
-const LIMITS = { trace: 900, stills: 2400, look: 3600, check: 5400, drive: 900, perf: 300 };
+const LIMITS = { trace: 900, stills: 2400, look: 3600, check: 5400, drive: 900, perf: 300, smoke: 300 };
 
 // The options that take no value: `--mobile --dpr 2.6` took '--dpr' as the value of --mobile, and the DPR stayed 1.
 const FLAGS = new Set(['mobile', 'no-gpu', 'sheet', 'warm']);
@@ -93,7 +95,7 @@ async function main() {
   const [cmd, ...rest] = process.argv.slice(2);
   if (!cmd || cmd === 'help' || cmd === '--help') { console.log(USAGE); return 0; }
   const opt = parseArgs(rest);
-  if (!['trace', 'trace-diff', 'stills', 'img-diff', 'look', 'check', 'drive', 'perf', 'd3d', 'd3dperf'].includes(cmd)) throw new Error(`unknown command ${cmd}\n${USAGE}`);
+  if (!['trace', 'trace-diff', 'stills', 'img-diff', 'look', 'check', 'drive', 'perf', 'smoke', 'd3d', 'd3dperf'].includes(cmd)) throw new Error(`unknown command ${cmd}\n${USAGE}`);
   // look --from DIR measures stills already made: no Chrome, no queue.
   if (cmd === 'look' && opt.from && !('sheet' in opt)) {
     const { look } = await import('./lib/look.mjs');
@@ -187,6 +189,13 @@ async function main() {
         status = Math.max(status, await run.drive(session, script.page ? path.resolve(script.page) : page, script, size));
       }
       return status;
+    }
+    if (cmd === 'smoke') {
+      const { smoke, SMOKE } = await import('./lib/smoke.mjs');
+      const r = await smoke(session, page, { size: run.parseSize(opt.size || SMOKE.size), frames: +(opt.frames || SMOKE.frames) });
+      if (r.problems.length) { for (const l of r.problems) console.log(`FAIL smoke: ${l}`); return 1; }
+      console.log(`PASS smoke: first picture after ${r.readyMs} ms, ${(r.differing * 100).toFixed(0)}% of the pixels differ from the first (range ${r.range.join('/')}), ${r.warnings.length} warnings`);
+      return 0;
     }
     if (cmd === 'perf') return await run.perf(session, page, { q: opt.q || '', size, seconds: +(opt.seconds || 5), dpr: +(opt.dpr || 1), mobile: 'mobile' in opt, cpu: +(opt.cpu || 1), noGpu: 'no-gpu' in opt });
     const base = opt.base && run.resolveBase(opt.base, REPO);

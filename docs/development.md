@@ -1066,6 +1066,23 @@ at https://sf624.github.io/sky-land/v1/, on the page's own host, and
 serve level 2 from a folder of their own (`SKY_LAND_TILES`, see
 `tools/README.md`).
 
+### What CI checks
+
+`.github/workflows/test.yml` runs on every pull request and on each push
+to `main`, in two jobs:
+
+- `unit`: the unit tests of `tools/` (`node --test tools/test/*.test.mjs`).
+- `smoke`: the page starts. Headless Chrome on SwiftShader (the runners
+  have no GPU) opens it at 320x180, steps 4 frames and takes a picture.
+  It fails on a shader that does not compile or link (the page then says
+  `data-sky="failed"`), a console error or an uncaught exception, a failed
+  request for a file beside the page (a 404 is a console error), a first
+  picture later than a bound (`SKY_SMOKE_FIRST_MS`), and a blank picture
+  (one colour). It uses the runner's own Google Chrome, found on PATH; the
+  log prints its version. Run the same test here with
+  `node tools/sky.mjs smoke [--page DIR]` (see `tools/README.md` for the
+  environment); `--page` points it at any copy of the page.
+
 ### Pictures in a pull request's description
 
 A pull request that changes the picture shows it in its description, so

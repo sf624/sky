@@ -1,4 +1,4 @@
-# Runs the unit tests of tools/ (no GPU, no browser, no network) on every pull request
+# Runs the unit tests of tools/ (no GPU, no browser, no network), and the smoke test of the page on every pull request
 # and on each push to main. The Python test of tools/make-land-tiles.py is left out:
 # it needs numpy and Pillow.
 name: test
@@ -23,3 +23,22 @@ jobs:
         with:
           node-version: 22
       - run: node --test tools/test/*.test.mjs
+
+  # The page starts: headless Chrome on SwiftShader (the runner has no GPU) opens it at 320x180. Fails on a
+  # shader that does not compile or link, a console error or exception, a failed request for a file beside
+  # the page, a first picture later than the bound, a blank picture. The runner's own Google Chrome is used
+  # (found on PATH by tools/lib/browser.mjs; its version is printed in the log): nothing is installed.
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      SKY_TIMEOUT: 600
+      SKY_READY_MS: 300000
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - run: node tools/sky.mjs smoke
