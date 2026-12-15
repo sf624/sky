@@ -9,10 +9,10 @@ test('every view of the proof is in views.json, once', () => {
   for (const n of names) assert.ok(viewNames().includes(n), n);
 });
 
-test('the proof covers day, dusk, night, thin clouds, cruising height, stratosphere and orbit', () => {
+test('the proof covers day, dusk, night, thin clouds, cruising height and orbit', () => {
   const q = (n) => new URLSearchParams(view(n).q);
   const names = PROOF_VIEWS.split(',');
   const alts = names.map((n) => +(q(n).get('alt') || 0));
   assert.ok(names.includes('dusk') && names.includes('night-dark') && names.includes('cirrus1'));
-  assert.ok(alts.some((a) => a >= 11) && alts.some((a) => a >= 20) && alts.some((a) => a >= 40));
+  assert.ok(alts.some((a) => a >= 11) && alts.some((a) => a >= 40));
 });

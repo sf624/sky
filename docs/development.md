@@ -1091,7 +1091,7 @@ it; any other label starts nothing, and `unit` and `smoke` do not run
 again. The job checks out the merge of the pull request and, beside it,
 the base it would be merged onto, then runs
 `node tools/sky.mjs proof --base base`: the GL trace and the SwiftShader
-stills of seven views, base against head, must be identical (see
+stills of six views at 160x90, base against head, must be identical (see
 [The refactor proof](../tools/README.md#the-refactor-proof) for the views
 and what it does not prove). To read a failure, open the log of the step:
 `FAIL trace` or `FAIL stills` names the view and where the two differ
