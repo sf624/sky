@@ -59,6 +59,14 @@ test('the texture: no cell over SLOTS stars, each cell filled from its first slo
   }
   assert.equal(used, 17569);
   assert.equal(full, 36);
+  // Sirius, the brightest, first in the cell of its direction: the direction, its colour (B-V 0.00: the whole part
+  // of the fourth float, (tilt + 4) / 8 * 63 rounded) and its brightness as drawn (V -1.47: the fraction).
+  const sirius = [Math.cos(-16.7173 * RAD) * Math.cos(101.2885 * RAD), Math.cos(-16.7173 * RAD) * Math.sin(101.2885 * RAD), Math.sin(-16.7173 * RAD)];
+  const home = [...Array(GRID * GRID).keys()].find((c) => sirius.every((q, j) => Math.abs(starData[c * SLOTS * 4 + j] - q) < 1e-4));
+  assert.ok(home !== undefined, 'Sirius is in no cell');
+  const w = starData[home * SLOTS * 4 + 3];
+  assert.equal(Math.floor(w), 18);
+  assert.ok(Math.abs(w - 18 - 0.4 * 0.7 * (6.5 + 1.4686) * Math.LN10 / Math.log(400)) < 1e-3, `Sirius ${w}`);
   // Every star in the cell of its own direction, but for some faint ones in full cells.
   const cellOf = (v) => {
     const n = Math.abs(v[0]) + Math.abs(v[1]) + Math.abs(v[2]), px = v[0] / n, py = v[1] / n;
