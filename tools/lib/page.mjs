@@ -59,7 +59,8 @@ export class Session {
   }
 
   // Opens ROOT/index.html + query in a new tab and waits until it is ready.
-  // opt: { w, h, dpr, hide (default true), seed, epoch (null: the real Date), trace: frames or 0 }
+  // opt: { w, h, dpr, hide (default true), seed, epoch (null: the real Date), trace: frames or 0, script: a script
+  // to run before the page's own, after the driver's (glsl.mjs records the shaders' texts with one) }
   async open(root, query = '', opt = {}) {
     query = '?' + withQuality(query);
     const { targetId } = await this.chrome.send('Target.createTarget', { url: 'about:blank' });
@@ -108,6 +109,7 @@ export class Session {
     await page.send('Page.addScriptToEvaluateOnNewDocument', { source: pageScript({
       seed: opt.seed ?? 1, epoch: opt.epoch === undefined ? EPOCH : opt.epoch,
       hideCss: opt.hide === false ? '' : HIDE_CSS, trace: opt.trace ? { frames: opt.trace } : null }) });
+    if (opt.script) await page.send('Page.addScriptToEvaluateOnNewDocument', { source: opt.script });
     page.url = this.server.url(root) + query;
     await page.send('Page.navigate', { url: page.url });
     const t0 = Date.now();

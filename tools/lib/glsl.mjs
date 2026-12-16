@@ -1,0 +1,188 @@
+// The shaders through glslang (the Khronos reference compiler, glslangValidator, run as a separate program): every
+// text the page hands to WebGL's compiler, validated as GLSL ES 3.00 outside the browser. The texts come from the
+// page itself: it starts in headless Chrome at each quality level and in a few states (GLSL_STATES), and a script
+// that runs before the page's own records each shaderSource call, then answers getShaderSource with the text it was
+// given (so window.__programs() names each program and gives its text). The browser's compiler gets a small stand-in
+// for each fragment shader instead, so that a start takes seconds on SwiftShader, not minutes: only the texts matter
+// here. Each distinct text is written to a file and validated alone (-S frag, or -S vert for the vertex shader).
+// glslang's places (`ERROR: S:L:`) are named as the page names them (nameLog in js/glsl.js): `scene/sea.glsl:45`.
+import fs from 'node:fs';
+import path from 'node:path';
+import { spawnSync } from 'node:child_process';
+import { pathToFileURL } from 'node:url';
+import { which } from './browser.mjs';
+
+// The states the page starts in, at every level of QUALITY (js/constants.js). Together they make it link each
+// program it can link at its start: the scene without and with the middle clouds; the cirrus's pass and ice; the
+// middle clouds' pass, map, air table and the rolls' draws; the programs over CELLS_KM (orbit, 30 km) with and
+// without the middle clouds; the land (LAND in every program of the scene); the camera's weak-colour law off
+// (greys=0: no WEAK_LOOK). coverage() checks that each name a root asks for is on in some program and off in another.
+export const GLSL_STATES = [
+  { name: 'plain', q: 'cloud=0.5&mid=0&cirrus=0&alt=11&greys=0' },
+  { name: 'all', q: 'cloud=0.5&mid=0.5&cirrus=0.5&alt=40' },
+  { name: 'land', q: 'cloud=0.5&mid=0.5&cirrus=0.5&alt=40&land=1' },
+  { name: 'land-plain', q: 'cloud=0.5&mid=0&cirrus=0&alt=40&land=1' },
+];
+
+// The size the page is opened at: the picture does not matter here.
+export const GLSL_SIZE = '160x90';
+
+// glslang's findings that are known and kept, each exactly as the check prints it (file:line named), with the reason.
+// The check passes over these lines only; a new message fails it, and so does an entry that no longer comes.
+export const GLSL_KNOWN = [];
+
+// The stand-in a fragment shader gets in the browser (the texts are recorded first).
+const STAND_IN = '#version 300 es\nprecision highp float;\nout vec4 o;\nvoid main() { o = vec4(0.0); }\n';
+// Runs before the page's own scripts (Page.addScriptToEvaluateOnNewDocument): records the texts, hands the stand-in
+// on, and answers getShaderSource with the text recorded.
+export const RECORD = `(() => {
+  const P = WebGL2RenderingContext.prototype, create = P.createShader, put = P.shaderSource, get = P.getShaderSource;
+  const kinds = new WeakMap(), texts = new WeakMap(), vertex = new Set();
+  P.createShader = function (type) { const s = create.call(this, type); if (s) kinds.set(s, type); return s; };
+  P.shaderSource = function (s, src) {
+    texts.set(s, src);
+    if (kinds.get(s) === this.VERTEX_SHADER) { vertex.add(src); return put.call(this, s, src); }
+    return put.call(this, s, ${JSON.stringify(STAND_IN)});
+  };
+  P.getShaderSource = function (s) { return texts.has(s) ? texts.get(s) : get.call(this, s); };
+  window.__vertexTexts = () => [...vertex];
+})();`;
+
+// The page's own modules, from its folder: the levels, the shaders' files and their joins (for the files of each
+// program, by source number).
+async function pageCode(root) {
+  const mod = (f) => import(pathToFileURL(path.join(root, 'js', f)).href);
+  const [{ LEVELS }, shaders] = await Promise.all([mod('constants.js'), mod('shaders.js')]);
+  const files = new Map(shaders.SHADER_FILES.map((f) => [f, fs.readFileSync(path.join(root, 'glsl', f), 'utf8')]));
+  return { LEVELS, SHADERS: shaders.SHADERS, joined: shaders.joinShaders(files), files };
+}
+
+// Every program the page links at its start, at each level, in each state: { id, name, level, state, text } for the
+// fragment shaders, and the vertex shaders' texts.
+export async function collect(session, root, { size, levels, states = GLSL_STATES, log = () => {} }) {
+  const programs = [], vertex = new Set();
+  for (const level of levels) for (const st of states) {
+    const t0 = Date.now();
+    const p = await session.open(root, `${st.q}&quality=${level}&speed=0`, { w: size.w, h: size.h, script: RECORD });
+    try {
+      const got = await p.eval('({ programs: window.__programs ? window.__programs() : null, vertex: window.__vertexTexts() })');
+      if (!got.programs) throw new Error('the page has no window.__programs');
+      // (A level that does not start falls back to the one below, and says so: its programs would not be its own.)
+      if (p.errors.length) throw new Error(`${level} ${st.name}: the page logged errors:\n  ${p.errors.slice(0, 5).join('\n  ')}`);
+      for (const v of got.vertex) vertex.add(v);
+      for (const { name, source } of got.programs) programs.push({ id: name.split(' ')[0], name, level, state: st.name, text: source });
+      log(`${level} ${st.name}: ${got.programs.length} programs, ${((Date.now() - t0) / 1000).toFixed(1)} s`);
+    } finally {
+      await p.close();
+    }
+  }
+  return { programs, vertex: [...vertex] };
+}
+
+// The names each root file asks about (#ifdef X, #ifndef X, defined(X) in an #if or #elif), by shader id.
+export function asked(SHADERS, files) {
+  const out = {};
+  for (const [id, file] of Object.entries(SHADERS)) {
+    const text = files.get(file);
+    const names = new Set();
+    for (const m of text.matchAll(/^\s*#\s*(?:ifn?def\s+(\w+)|(?:el)?if\b(.*))$/gm)) {
+      if (m[1]) names.add(m[1]);
+      else for (const d of m[2].matchAll(/defined\s*\(\s*(\w+)\s*\)/g)) names.add(d[1]);
+    }
+    out[id] = [...names].sort();
+  }
+  return out;
+}
+
+// What the programs collected leave out: a shader never linked, a level never seen, the scene never with or never
+// without the middle clouds, a name its root asks for never defined, or always defined, in that shader's programs.
+export function coverage(programs, { SHADERS, LEVELS, asks }) {
+  const missing = [];
+  for (const id of Object.keys(SHADERS)) if (!programs.some((p) => p.id === id)) missing.push(`shader ${id}: never linked`);
+  for (const l of LEVELS) if (!programs.some((p) => p.level === l)) missing.push(`level ${l}: no program`);
+  const fs_ = programs.filter((p) => p.id === 'fs');
+  for (const mid of [true, false]) if (!fs_.some((p) => p.name.endsWith(' with middle clouds') === mid)) missing.push(`fs: never ${mid ? 'with' : 'without'} the middle clouds`);
+  for (const [id, names] of Object.entries(asks)) {
+    const mine = programs.filter((p) => p.id === id);
+    if (!mine.length) continue;
+    for (const n of names) {
+      const on = mine.filter((p) => new RegExp(`^#define ${n}\\b`, 'm').test(p.text)).length;
+      if (!on) missing.push(`${id}: ${n} never defined`);
+      else if (on === mine.length) missing.push(`${id}: ${n} always defined`);
+    }
+  }
+  return missing;
+}
+
+// glslangValidator: SKY_GLSLANG, else on PATH; null if neither.
+export const glslangPath = () => process.env.SKY_GLSLANG || which('glslangValidator') || null;
+
+// The findings in glslang's output for one text: its ERROR and WARNING lines, places named with `files`
+// (nameLog). The other lines (the file's name, "No code generated" is an ERROR line too) are dropped.
+export function findings(output, files, nameLog) {
+  return nameLog(output, files).split('\n').map((l) => l.trimEnd()).filter((l) => /^(ERROR|WARNING):/.test(l));
+}
+
+// The findings that are not known, and the known lines that did not come.
+export function judge(found, known = GLSL_KNOWN) {
+  const lines = new Set(known.map((k) => k.message));
+  return { fresh: [...new Set(found)].filter((l) => !lines.has(l)), stale: [...lines].filter((l) => !found.includes(l)) };
+}
+
+// Validates every distinct text: writes each to dir (NNN.frag / NNN.vert, and index.txt: the programs of each),
+// runs glslang on each alone. Returns { texts, found: [{ file, line, programs }], ... }.
+export function validate(glslang, dir, { programs, vertex }, { joined, nameLog }) {
+  fs.mkdirSync(dir, { recursive: true });
+  const texts = new Map();
+  for (const v of vertex) texts.set(v, { kind: 'vert', files: ['VS of js/renderer.js'], programs: ['the vertex shader'] });
+  for (const p of programs) {
+    if (!texts.has(p.text)) texts.set(p.text, { kind: 'frag', files: joined.get(p.id).files, programs: [] });
+    texts.get(p.text).programs.push(`${p.name} at ${p.level} (${p.state})`);
+  }
+  const index = [], found = [];
+  let n = 0;
+  for (const [text, t] of texts) {
+    const file = path.join(dir, `${String(n++).padStart(3, '0')}.${t.kind}`);
+    fs.writeFileSync(file, text);
+    index.push(`${path.basename(file)}: ${t.programs.join('; ')}`);
+    const r = spawnSync(glslang, ['-S', t.kind, file], { encoding: 'utf8' });
+    if (r.error) throw r.error;
+    const lines = findings(r.stdout + r.stderr, t.files, nameLog);
+    // (A text that fails with no line of its own: the status alone.)
+    if (r.status !== 0 && !lines.some((l) => l.startsWith('ERROR:'))) lines.push(`ERROR: glslang exited with status ${r.status} on ${path.basename(file)}`);
+    for (const l of lines) found.push({ line: l, file: path.basename(file), programs: t.programs });
+  }
+  fs.writeFileSync(path.join(dir, 'index.txt'), index.join('\n') + '\n');
+  return { texts: texts.size, found };
+}
+
+// `node tools/sky.mjs glsl`: collects, checks the coverage, validates, judges. Returns the exit status.
+export async function glslCheck(session, root, { size, dir, levels }) {
+  const glslang = glslangPath();
+  if (!glslang) {
+    console.log('FAIL glsl: no glslangValidator on PATH (set SKY_GLSLANG to its path; on Debian or Ubuntu, apt-get install glslang-tools)');
+    return 1;
+  }
+  const version = spawnSync(glslang, ['--version'], { encoding: 'utf8' }).stdout.split('\n')[0];
+  console.log(`glslang: ${version}`);
+  const code = await pageCode(root);
+  const { nameLog } = await import(pathToFileURL(path.join(root, 'js', 'glsl.js')).href);
+  const got = await collect(session, root, { size, levels: levels || code.LEVELS, log: (l) => console.log(`  ${l}`) });
+  const missing = levels ? [] : coverage(got.programs, { SHADERS: code.SHADERS, LEVELS: code.LEVELS, asks: asked(code.SHADERS, code.files) });
+  const r = validate(glslang, dir, got, { joined: code.joined, nameLog });
+  const { fresh, stale } = judge(r.found.map((f) => f.line));
+  for (const m of missing) console.log(`FAIL glsl coverage: ${m}`);
+  for (const l of fresh) {
+    const where = r.found.filter((f) => f.line === l);
+    console.log(`FAIL ${l}\n  in ${where.length} text(s), first ${where[0].file}: ${where[0].programs.slice(0, 3).join('; ')}${where[0].programs.length > 3 ? '; …' : ''}`);
+  }
+  // (With some levels only, a known finding of another level does not come: not counted.)
+  const gone = levels ? [] : stale;
+  for (const l of gone) console.log(`FAIL glsl: a known finding no longer comes (remove it from GLSL_KNOWN): ${l}`);
+  const passed = GLSL_KNOWN.length - stale.length;
+  const summary = `${got.programs.length} programs at ${(levels || code.LEVELS).join(', ')} in ${GLSL_STATES.length} states, ${r.texts} distinct texts (${dir})`
+    + (passed ? `, ${passed} known finding(s) passed over` : '');
+  const ok = !missing.length && !fresh.length && !gone.length;
+  console.log(`${ok ? 'PASS' : 'FAIL'} glsl: ${summary}`);
+  return ok ? 0 : 1;
+}

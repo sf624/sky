@@ -1,4 +1,4 @@
-# Runs the unit tests of tools/ (no GPU, no browser, no network), ESLint, and the smoke test of the
+# Runs the unit tests of tools/ (no GPU, no browser, no network), ESLint, glslang over the shaders, and the smoke test of the
 # page on every pull request and on each push to main. The Python test of tools/make-stars.py runs on the runner's own
 # Python (standard library only); the one of tools/make-land-tiles.py is left out: it needs numpy and Pillow.
 name: test
@@ -64,3 +64,23 @@ jobs:
       - run: npm ci --ignore-scripts
       - run: npx --no-install eslint --max-warnings 0
 
+  # Every shader text the page hands to WebGL's compiler, at each quality level and in a few states, through
+  # glslangValidator (the Khronos reference compiler, run as a separate program, from the runner's own packages):
+  # `node tools/sky.mjs glsl` (tools/lib/glsl.mjs). The texts come from the page itself, started in the runner's
+  # Google Chrome with a stand-in for each fragment shader (no compile there); an error names the file of glsl/ and
+  # its line. Fails on any error or warning not listed with its reason in GLSL_KNOWN, and when the states leave out a
+  # shader, a level, or a name a root asks for.
+  glsl:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - run: sudo apt-get update -q && sudo apt-get install -y -q --no-install-recommends glslang-tools
+      - run: node tools/sky.mjs glsl

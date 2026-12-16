@@ -1,0 +1,73 @@
+// Unit tests of the glslang check's parts (tools/lib/glsl.mjs; `node tools/sky.mjs glsl` runs it on the page), and the
+// house rule on blending that glslang does not know. No browser, no glslang. node --test tools/test/
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { findings, judge, asked, coverage, GLSL_STATES, GLSL_KNOWN } from '../lib/glsl.mjs';
+import { classicScripts } from '../lib/modules.mjs';
+
+const ROOT = fileURLToPath(new URL('../../', import.meta.url));
+const { nameLog } = await import('../../js/glsl.js');
+const { SHADERS, SHADER_FILES } = await import('../../js/shaders.js');
+const { LEVELS } = await import('../../js/constants.js');
+const FILES = new Map(SHADER_FILES.map((f) => [f, fs.readFileSync(path.join(ROOT, 'glsl', f), 'utf8')]));
+
+test("findings: glslang's ERROR and WARNING lines, each place named as the page names it; nothing else", () => {
+  const out = "/tmp/x/012.frag\nERROR: 2:43: 'u' : undeclared identifier \nWARNING: 0:7: 'x' : y\nERROR: 2 compilation errors.  No code generated.\n\n";
+  assert.deepEqual(findings(out, ['scene.glsl', 'scene/head.glsl', 'scene/sea.glsl'], nameLog),
+    ["ERROR: scene/sea.glsl:43: 'u' : undeclared identifier", "WARNING: scene.glsl:7: 'x' : y", 'ERROR: 2 compilation errors.  No code generated.']);
+  assert.deepEqual(findings('/tmp/x/001.frag\n', ['noise.glsl'], nameLog), []);
+});
+
+test('judge: a known line passes, a new one fails, a known line that no longer comes fails', () => {
+  const known = [{ message: 'WARNING: a.glsl:1: x', reason: 'r' }];
+  assert.deepEqual(judge(['WARNING: a.glsl:1: x'], known), { fresh: [], stale: [] });
+  assert.deepEqual(judge(['WARNING: a.glsl:1: x', 'WARNING: a.glsl:2: x', 'WARNING: a.glsl:2: x'], known), { fresh: ['WARNING: a.glsl:2: x'], stale: [] });
+  assert.deepEqual(judge([], known), { fresh: [], stale: ['WARNING: a.glsl:1: x'] });
+  // Each known finding says why it is kept.
+  for (const k of GLSL_KNOWN) assert.ok(k.message && k.reason, JSON.stringify(k));
+});
+
+test('asked: the names each root asks about, from the files on disk', () => {
+  const a = asked(SHADERS, FILES);
+  assert.deepEqual(Object.keys(a).sort(), Object.keys(SHADERS).sort());
+  for (const n of ['CIRRUS_PASS', 'CLOUD_PASS', 'SHADOW_MAP', 'TOPS_MAP', 'SKY_LIGHT', 'AIR_LUT', 'MID_PASS', 'MID_MAP', 'LAND']) assert.ok(a.fs.includes(n), n);
+  assert.deepEqual(a.mean, ['KEYS', 'UPSCALE']);
+  assert.deepEqual(asked({ x: 'x.glsl' }, new Map([['x.glsl', '#ifdef A\n#elif defined(B) || defined( C )\n#endif\n#if Q_X > 1\n#endif\n  #  ifndef D\n#endif\n']])), { x: ['A', 'B', 'C', 'D'] });
+});
+
+test('coverage: a shader never linked, a level without programs, a name always or never defined, the middle clouds', () => {
+  const p = (id, name, level, text) => ({ id, name, level, text });
+  const S = { fs: 'scene.glsl', show: 'show.glsl' };
+  const all = [p('fs', 'fs', 'low', '#define A\n'), p('fs', 'fs (B) with middle clouds', 'low', '#define B\n#define A\n'), p('show', 'show', 'max', '')];
+  assert.deepEqual(coverage(all, { SHADERS: S, LEVELS: ['low', 'max'], asks: { fs: ['B'], show: [] } }), []);
+  assert.deepEqual(coverage(all.slice(0, 2), { SHADERS: S, LEVELS: ['low', 'max'], asks: { fs: ['A', 'B', 'C'] } }),
+    ['shader show: never linked', 'level max: no program', 'fs: A always defined', 'fs: C never defined']);
+  assert.deepEqual(coverage([all[0], all[2]], { SHADERS: S, LEVELS: ['low', 'max'], asks: {} }), ['fs: never with the middle clouds']);
+  // (A #define in the text, not a word of a comment or of another name.)
+  assert.deepEqual(coverage([p('fs', 'fs', 'low', '// #define B\n#define BB\n'), all[1], all[2]], { SHADERS: S, LEVELS: ['low', 'max'], asks: { fs: ['B'] } }), []);
+});
+
+test('the states: each a query of the page, none names a level (every level of QUALITY is crossed with each)', () => {
+  assert.ok(LEVELS.length >= 4);
+  assert.equal(new Set(GLSL_STATES.map((s) => s.name)).size, GLSL_STATES.length);
+  for (const s of GLSL_STATES) assert.ok(!/(^|&)quality=/.test(s.q), s.name);
+});
+
+// The house rule that glslang does not know (docs/development.md, "GLSL rules"): no constant-alpha blending. Some
+// drivers ignore the alpha of blendColor. The page's code is js/ and the classic scripts of index.html.
+const CONSTANT_ALPHA = /\b(?:ONE_MINUS_)?CONSTANT_ALPHA\b|\b0x800[34]\b|\b3277[12]\b/;
+test('no blend factor CONSTANT_ALPHA or ONE_MINUS_CONSTANT_ALPHA in the page (by name or by number)', () => {
+  const code = (t) => t.replace(/\/\*[^]*?\*\//g, '').replace(/\/\/.*$/gm, '');
+  const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
+  const texts = [...fs.readdirSync(path.join(ROOT, 'js')).filter((f) => f.endsWith('.js')).map((f) => [`js/${f}`, fs.readFileSync(path.join(ROOT, 'js', f), 'utf8')]),
+    ...classicScripts(html).map((s) => [`index.html:${s.line}`, s.text])];
+  assert.ok(texts.length > 20);
+  for (const [name, t] of texts) assert.doesNotMatch(code(t), CONSTANT_ALPHA, name);
+  // The rule sees a use, by name or by number, and not a comment.
+  assert.match(code('gl.blendFunc(gl.CONSTANT_ALPHA, gl.ONE);'), CONSTANT_ALPHA);
+  assert.match(code('gl.blendFuncSeparate(1, 0x8004, 1, 0);'), CONSTANT_ALPHA);
+  assert.doesNotMatch(code('// not gl.CONSTANT_ALPHA\ngl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);'), CONSTANT_ALPHA);
+});
