@@ -10,7 +10,7 @@ import { pageShaders } from '../ref/air.mjs';
 
 const ROOT = fileURLToPath(new URL('../../', import.meta.url));
 const S = await import('../../js/shaders.js');
-const { SHADERS, SHADER_FILES, shaderUrl, joinShaders, loadShaders, shadersLoaded, shaderText } = S;
+const { SHADERS, SHADER_PARTS, SHADER_FILES, shaderUrl, joinShaders, loadShaders, shadersLoaded, shaderText, shaderFiles } = S;
 
 test('every file of glsl/ is in the loader\'s list, and every file it lists is there', () => {
   assert.deepEqual([...SHADER_FILES].sort(), shaderFilesOnDisk(ROOT));
@@ -53,6 +53,7 @@ const quiet = async (f) => {
 
 test('the loader fetches each file once, all at once, beside js/ and at the commit asked; each shader is then its file', async () => {
   assert.throws(() => shaderText('fs'), /not loaded/);
+  assert.throws(() => shaderFiles('fs'), /not loaded/);
   const asked = [];
   let pending = 0, most = 0;
   const get = fakeFetch(asked);
@@ -66,6 +67,8 @@ test('the loader fetches each file once, all at once, beside js/ and at the comm
   assert.equal(shaderUrl('scene.glsl', ''), new URL('glsl/scene.glsl', page).href);
   const onDisk = pageShaders(path.join(ROOT, 'index.html'));
   for (const id of Object.keys(SHADERS)) assert.equal(shaderText(id), onDisk.get(id), id);
+  // Each shader's files by their source numbers (for nameLog): its own file, then the files it includes.
+  for (const [id, file] of Object.entries(SHADERS)) assert.deepEqual(shaderFiles(id), [file, ...(SHADER_PARTS[file] || [])], id);
   // Without a version (the repository's own copy), no query.
   asked.length = 0;
   await loadShaders(fakeFetch(asked), '');
@@ -113,11 +116,13 @@ test('a failed loading is never an unhandled rejection, though the start waits f
   assert.deepEqual(unhandled, []);
 });
 
-test("joinShaders: the texts of the files as the shaders' texts, by name, once; a missing file throws", () => {
+test("joinShaders: the texts of the files as the shaders, by name, once, with their files; a missing file throws", () => {
   const files = new Map(SHADER_FILES.map((f) => [f, `text of ${f}`]));
-  const texts = joinShaders(files);
-  assert.deepEqual([...texts.keys()], Object.keys(SHADERS));
-  assert.equal(texts.get('fs'), 'text of scene.glsl\n'); // joined: one newline at its end
+  const joined = joinShaders(files);
+  assert.deepEqual([...joined.keys()], Object.keys(SHADERS));
+  assert.deepEqual(joined.get('fs'), { text: 'text of scene.glsl\n', files: ['scene.glsl'] }); // joined: one newline at its end
+  files.set('scene.glsl', '#version 300 es\n#include "scene/head.glsl"\nx\n');
+  assert.deepEqual(joinShaders(files).get('fs'), { text: '#version 300 es\n#line 1 1\ntext of scene/head.glsl\n#line 3 0\nx\n', files: ['scene.glsl', 'scene/head.glsl'] });
   files.delete('meter.glsl');
   assert.throws(() => joinShaders(files), /glsl\/meter\.glsl is not loaded/);
 });

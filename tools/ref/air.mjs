@@ -67,7 +67,8 @@ export function pageShaders(indexPath = PAGE) {
     if (!fs.existsSync(file)) throw new Error(`${indexPath}: its shader file glsl/${f} is not there`);
     return [f, fs.readFileSync(file, 'utf8')];
   }));
-  return S.joinShaders(texts);
+  // (From step 6 on, joinShaders gives each shader as { text, files }.)
+  return new Map([...S.joinShaders(texts)].map(([id, j]) => [id, typeof j === 'string' ? j : j.text]));
 }
 // Shaders (a map from name to text, as pageShaders gives) as the blocks of a page from before step 4.
 export const shaderBlocks = (shaders) =>

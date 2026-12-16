@@ -192,7 +192,7 @@ On one renderer, the same page gives the same trace byte for byte, run after run
 | Class | Ignores |
 |---|---|
 | `shader` | the text of shaders (the calls that pass a text still count) |
-| `line` | `#line` directives in shader texts |
+| `line` | the lines `#line L S` (exactly that form, as the joiner writes them) and the empty lines in shader texts: what step 6 of #4 added (`#line` directives) and left in place of the lines `midLines` takes out. Nothing else; never on by default, and `proof` takes no `--ignore` |
 | `comments` | comments, blank lines and spacing in shader texts (for moves of shader code) |
 | `readback` | the hashes of what the frames drew |
 | `query` | calls that only ask (`get…`, `is…`, `checkFramebufferStatus`), for example a different order of `getUniformLocation` |
