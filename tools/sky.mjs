@@ -27,6 +27,8 @@ const USAGE = `usage: node tools/sky.mjs <command> [options]
               the refactor proof: the GL trace and the stills of a few views, page against base, must be identical
   smoke       [--size WxH] [--frames N]
               the page starts: no shader or console error, no failed request, a first picture in time, not blank (CI runs it)
+  glsl        [--levels a,b] [--out DIR]
+              every shader text the page hands to the compiler, at each level, through glslangValidator (CI runs it)
   drive       SCRIPT.json      a scripted capture (steps, eval, shot, size, mouse; see README)
   perf        [--q QUERY] [--size WxH] [--dpr R] [--mobile] [--cpu N] [--no-gpu] [--seconds S]
               real time: time to the first draw, frame rate, GPU time per draw
@@ -40,7 +42,7 @@ environment:  SKY_GPU=1 (the GPU; default SwiftShader), SKY_CHROME, SKY_CHROME_L
 // Commands that start Chrome, and their time limits (s).
 // look: 64 entries took 519 s alone at 1280x720 on the GPU (e18ddb1); 83 entries, some of them sweeps of a dozen
 // views, ran past 1200 s beside another GPU run. The list grows with every flaw fixed.
-const LIMITS = { trace: 900, stills: 2400, look: 3600, check: 5400, proof: 5400, drive: 900, perf: 300, smoke: 300 };
+const LIMITS = { trace: 900, stills: 2400, look: 3600, check: 5400, proof: 5400, drive: 900, perf: 300, smoke: 300, glsl: 900 };
 
 // The options that take no value: `--mobile --dpr 2.6` took '--dpr' as the value of --mobile, and the DPR stayed 1.
 const FLAGS = new Set(['mobile', 'no-gpu', 'sheet', 'warm']);
@@ -108,7 +110,7 @@ async function main() {
     opt.views = opt.views || PROOF_VIEWS;
     opt.size = opt.size || PROOF_SIZE;
   }
-  if (!['trace', 'trace-diff', 'stills', 'img-diff', 'look', 'check', 'drive', 'perf', 'smoke', 'd3d', 'd3dperf', 'proof'].includes(cmd)) throw new Error(`unknown command ${cmd}\n${USAGE}`);
+  if (!['trace', 'trace-diff', 'stills', 'img-diff', 'look', 'check', 'drive', 'perf', 'smoke', 'glsl', 'd3d', 'd3dperf', 'proof'].includes(cmd)) throw new Error(`unknown command ${cmd}\n${USAGE}`);
   // look --from DIR measures stills already made: no Chrome, no queue.
   if (cmd === 'look' && opt.from && !('sheet' in opt)) {
     const { look } = await import('./lib/look.mjs');
@@ -212,6 +214,10 @@ async function main() {
       console.log(`PASS smoke: first picture after ${r.readyMs} ms, ${(r.differing * 100).toFixed(0)}% of the pixels differ from the first (range ${r.range.join('/')}), ${r.warnings.length} warnings`);
       console.log(f.skipped ? 'SKIP smoke from a file: the page has no module' : `PASS smoke from a file: the hero shows the notice (${f.errors.length} console errors, all failed loads of its modules, shaders' files or data files)`);
       return 0;
+    }
+    if (cmd === 'glsl') {
+      const { glslCheck, GLSL_SIZE } = await import('./lib/glsl.mjs');
+      return await glslCheck(session, page, { size: run.parseSize(opt.size || GLSL_SIZE), dir: out('glsl'), levels: opt.levels && opt.levels.split(',') });
     }
     if (cmd === 'perf') return await run.perf(session, page, { q: opt.q || '', size, seconds: +(opt.seconds || 5), dpr: +(opt.dpr || 1), mobile: 'mobile' in opt, cpu: +(opt.cpu || 1), noGpu: 'no-gpu' in opt });
     const base = opt.base && run.resolveBase(opt.base, REPO);
