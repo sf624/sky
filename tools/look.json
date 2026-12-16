@@ -986,8 +986,7 @@
      "min": 0.729
     }
    ],
-   "expected": "fail",
-   "note": "Limit: 0.9 times the value of #107, the page before #104. Fails on main at #115 (the even field that #104 brought). Known open flaw of #235 (2026-12-15, clumping 0.710): the larger heaps from 40 km spread a little more evenly than main's (0.761).",
+   "note": "Limit: 0.9 times the value of #107, the page before #104. Fails on main at #115 (the even field that #104 brought). Known open flaw of #235 (2026-12-15, clumping 0.710): the larger heaps from 40 km spread a little more evenly than main's (0.761). Passes with the low clouds' field (#208, 0.947): beyond 20 km of the start the heaps stand in dense fields and clear regions.",
    "reference": {
     "#107": {
      "clumping": 0.81
@@ -996,7 +995,8 @@
      "clumping": 0.425
     }
    },
-   "bad": "#115"
+   "bad": "#115",
+   "fixed": "#208"
   },
   {
    "name": "heaps-clustered-40km-few",
@@ -4339,10 +4339,10 @@
     {
      "measure": "lumaPct",
      "region": [
-      0.6,
-      0.45,
+      0.28,
       0.35,
-      0.3
+      0.15,
+      0.18
      ],
      "p": 50,
      "against": "orbit-clear-sea-cloud-0.4-400km",
@@ -4352,7 +4352,7 @@
    ],
    "bad": "#194",
    "fixed": "#194",
-   "note": "The clear sea at cloud 0.9 over the same at 0.4, at a fixed exposure: 0.963 at #194 (the sea got some 0.35 of its sky's light; the air's veil over it is the most of what is seen), 1.001 fixed. Restated for the two-sided weather at large (#208): at 3000,1000 a deck now crosses the view at 0.9, so the view looks straight down on a region that is clear at 0.9 as at 0.4 (3600,-500, 3650 km from the start): what it guards is the same, the light under the low clouds by the cloud at the place, not by the slider (1.002 there)."
+   "note": "The clear sea at cloud 0.9 over the same at 0.4, at a fixed exposure: 0.963 at #194 (the sea got some 0.35 of its sky's light; the air's veil over it is the most of what is seen), 1.001 fixed. Restated for the two-sided weather at large (#208): at 3000,1000 a deck now crosses the view at 0.9, so the view looks straight down on a region that is clear at 0.9 as at 0.4 (3600,-500, 3650 km from the start): what it guards is the same, the light under the low clouds by the cloud at the place, not by the slider (1.002 there). Restated again for the low clouds' field (#208): at 0.9 the form of the low clouds goes by the slider where the field lowers the cloud, so the old region [0.6, 0.45, 0.35, 0.3] now holds broken sheet and a patch of cloud (1.050, by the cloud's light, not the sea's); the region [0.28, 0.35, 0.15, 0.18] is clear at both amounts (1.000)."
   },
   {
    "name": "orbit-far-deck-400km",
@@ -5142,6 +5142,115 @@
      "max": 1.005
     }
    ]
+  },
+  {
+   "name": "low-clouds-organised-400km",
+   "q": "date=172&lat=35&time=12&alt=400&pitch=-90&yaw=111.7&cloud=0.5&cirrus=0",
+   "reported": "2026-12-16",
+   "wrong": "issue #208: straight down from 400 km the low clouds near the start were an even sprinkle of heaps of one size: none of their cover lay in clouds of tens of km, no clusters and no clear regions, where photographs from the station hold most of it in large clouds",
+   "measures": [
+    {
+     "measure": "clumping",
+     "region": [
+      0.55,
+      0,
+      0.45,
+      1
+     ],
+     "min": 0.5
+    },
+    {
+     "measure": "bigCover",
+     "region": [
+      0.55,
+      0,
+      0.45,
+      1
+     ],
+     "d": 30,
+     "min": 0.15
+    }
+   ],
+   "bad": "#213",
+   "fixed": "#208",
+   "note": "Cloud 0.5, the start below, the glint left of the region. clumping (the cover's spread over 8 by 5 windows over its mean): 0.35 on main, 0.62 with the low clouds' field. bigCover with d 30 px (clouds of some 11 km and more, as connected in the mask): 0.00 on main, 0.28 with the field (0.83 with the first form's ceiling of 0.8, whose decks read as flat white plates)."
+  },
+  {
+   "name": "low-clouds-no-plate-flight-11km",
+   "q": "date=172&lat=35&time=12&alt=11&yaw=90&heading=90&pitch=-10&cloud=0.5&cirrus=0&at=100,0",
+   "reported": "2026-12-17",
+   "wrong": "issue #208, the first form of the low clouds' field (a ceiling of 0.8): 100 km into a flight at 11 km the dense regions were decks, smooth white plates of tens of km between the heaps",
+   "measures": [
+    {
+     "measure": "flatPlate",
+     "region": [
+      0,
+      0.5,
+      1,
+      0.5
+     ],
+     "max": 0.012
+    }
+   ],
+   "fixed": "#208",
+   "note": "Cloud 0.5, 100 km east of the start, 10 degrees down: the largest smooth bright part of the lower half. 0.006 on main (heaps only), 0.019 with the ceiling of 0.8 (a deck; the first form of #208, never merged), 0.006 with the ceiling of 0.62 (dense heaps with small bits of sheet)."
+  },
+  {
+   "name": "low-clouds-start-unchanged-3km",
+   "q": "date=172&lat=35&time=12&alt=3&yaw=111.7&pitch=-15&cloud=0.5&cirrus=0",
+   "reported": "2026-12-17",
+   "wrong": "a guard (#208): the low clouds' field leaves the sky at the start as the slider makes it: the heaps within 20 km of the start, which fill the lower part of the picture from 3 km",
+   "measures": [
+    {
+     "measure": "cover",
+     "region": [
+      0,
+      0.6,
+      1,
+      0.4
+     ],
+     "min": 0.347,
+     "max": 0.387
+    }
+   ],
+   "note": "Cloud 0.5 at the start from 3 km, 15 degrees down: the heaps within some 20 km fill the lower 0.4 of the picture. Its cover is 0.367 on main and with the low clouds' field, which leaves the cloud as the slider's within LOW_NEAR.x = 20 km of the start; a field that reached in would move it."
+  },
+  {
+   "name": "low-clouds-no-repeat-flight-11km",
+   "q": "date=172&lat=35&time=12&alt=11&yaw=90&heading=90&pitch=-10&cloud=0.5&cirrus=0",
+   "sweep": {
+    "param": "at",
+    "values": [
+     "256,0",
+     "512,0",
+     "768,0",
+     "1024,0",
+     "1280,0",
+     "1536,0",
+     "1792,0",
+     "2048,0",
+     "2304,0",
+     "2560,0",
+     "2816,0"
+    ]
+   },
+   "reported": "2026-12-17",
+   "wrong": "issue #208: along a flight at 11 km the weather map (256 km) brought back the same heaps every 256 km, and from 1250 km on the weather at large alone moved them",
+   "measures": [
+    {
+     "measure": "sweepRepeat",
+     "region": [
+      0,
+      0.45,
+      1,
+      0.55
+     ],
+     "max": 0.97
+    }
+   ],
+   "bad": "#213",
+   "fixed": "#208",
+   "note": "Cloud 0.5, 10 degrees down from 11 km, every 256 km (the weather map's size) to 2816 km east of the start. The largest correlation of two stills: 1.000 on main (within 1250 km the same heaps every 256 km), 0.934 with the low clouds' field (the sea's gradient towards the horizon is common to all)."
   }
  ]
 }
