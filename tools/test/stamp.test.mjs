@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, mkdtempSync, mkdirSync, writeFileSync, copyFileSync, rmSync, existsSync } from 'node:fs';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
-import { join, dirname } from 'node:path';
+import { join, dirname, basename } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { stampPage, stampProblems, pageModules, importMap, versioned, OWN, shaderFilesOnDisk, shaderListProblems, listedShaders } from '../stamp.mjs';
 
@@ -200,7 +200,8 @@ test("the command line fails when the loader's list and the files of glsl/ diffe
     assert.equal(readFileSync(file, 'utf8'), html);
     rmSync(join(dir, 'glsl', 'c.glsl'));
     writeFileSync(join(dir, 'glsl', 'b.glsl'), '');
-    execFileSync('node', [script, file, sha]);
+    // (The page's path relative to the working directory, as the pages workflow gives it.)
+    execFileSync('node', [script, join(basename(dir), 'index.html'), sha], { cwd: dirname(dir) });
     assert.ok(readFileSync(file, 'utf8').includes(`<meta name="sky-version" content="${sha}">`));
   } finally {
     rmSync(dir, { recursive: true });

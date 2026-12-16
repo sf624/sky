@@ -49,7 +49,7 @@ const BLOCK = /<script id="(\w+)" type="x-shader\/x-fragment">\n?([\s\S]*?)<\/sc
 // The page's loader of its shaders (its js/shaders.js, loaded as Node loads a module: SHADERS, SHADER_FILES,
 // shaderOf), or null before step 4. The stamp reads the list of files from it too.
 export function shaderLoader(indexPath = PAGE) {
-  const list = path.join(path.dirname(indexPath), 'js', 'shaders.js');
+  const list = path.resolve(path.dirname(indexPath), 'js', 'shaders.js');
   return fs.existsSync(list) ? require(list) : null;
 }
 export function pageShaders(indexPath = PAGE) {
