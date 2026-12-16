@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { loadPage, pageShaders } from '../ref/air.mjs';
 import { loadSky } from '../ref/sky.mjs';
 
-const PURE = ['constants', 'sizes', 'atmosphere', 'state', 'astronomy', 'stars', 'exposure', 'camera', 'slices', 'gl'];
+const PURE = ['constants', 'sizes', 'atmosphere', 'state', 'astronomy', 'stars', 'exposure', 'camera', 'slices', 'gl', 'shaders'];
 const M = {};
 for (const m of PURE) M[m] = await import(`../../js/${m}.js`);
 const { RAD } = M.constants;

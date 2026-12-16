@@ -10,6 +10,7 @@ import { stampPage, stampProblems, pageModules, importMap, versioned, OWN, shade
 const ROOT = fileURLToPath(new URL('../../', import.meta.url));
 const page = readFileSync(join(ROOT, 'index.html'), 'utf8');
 const files = pageModules(ROOT);
+const shaders = shaderFilesOnDisk(ROOT);
 const sha = '0123456789abcdef0123456789abcdef01234567';
 const META = `<meta name="sky-version" content="${sha}">\n`;
 const MAP = `${importMap(files, sha)}\n`;
@@ -24,9 +25,9 @@ test('the sources carry no stamp', () => {
   assert.ok(page.includes('<link rel="stylesheet" href="sky.css">'));
 });
 
-// The page's own files that its tags name: sky.css, a modulepreload link for every file of js/, and js/main.js
-// once more (the module tag).
-const OWNED = ['href="sky.css"', ...files.map((f) => `href="${f}"`), 'src="js/main.js"'];
+// The page's own files that its tags name: sky.css, a modulepreload link for every file of js/, a preload link for
+// every file of glsl/, and js/main.js once more (the module tag).
+const OWNED = ['href="sky.css"', ...files.map((f) => `href="${f}"`), ...shaders.map((f) => `href="glsl/${f}"`), 'src="js/main.js"'];
 
 test('the files of js/ are the modules of the page, main.js among them', () => {
   assert.ok(files.includes('js/main.js'));
@@ -34,17 +35,17 @@ test('the files of js/ are the modules of the page, main.js among them', () => {
 });
 
 test('stamps the real page in the head, on each of its own files, and with the import map, and nothing else', () => {
-  const out = stampPage(page, sha, files);
+  const out = stampPage(page, sha, files, shaders);
   assert.equal(out.replace(MAP, '').split(`?v=${sha}"`).length - 1, OWNED.length);
   for (const at of OWNED) assert.ok(out.includes(at.replace(/"$/, `?v=${sha}"`)), at);
   const back = out.replace(META, '').replace(MAP, '').replaceAll(`?v=${sha}"`, '"');
   assert.equal(back, page); // byte for byte outside those places
   assert.ok(out.indexOf(META) < out.indexOf('</head>'));
-  assert.deepEqual(stampProblems(out, sha, files), []);
+  assert.deepEqual(stampProblems(out, sha, files, shaders), []);
 });
 
 test('the import map: every file of js/ mapped to itself at the commit, before the first module link and tag', () => {
-  const out = stampPage(page, sha, files);
+  const out = stampPage(page, sha, files, shaders);
   const at = out.indexOf('<script type="importmap">');
   assert.equal(out.indexOf('<script type="importmap">', at + 1), -1); // one map
   assert.ok(at >= 0 && at < out.indexOf('<link rel="modulepreload"') && at < out.indexOf('<script type="module"'));
@@ -58,7 +59,7 @@ test('the import map: every file of js/ mapped to itself at the commit, before t
 });
 
 test("the map's keys resolve at the root and under pr/N/: a module's ./a.js imported from js/main.js?v= is the key's URL", () => {
-  const out = stampPage(page, sha, files);
+  const out = stampPage(page, sha, files, shaders);
   const map = JSON.parse(out.match(/<script type="importmap">([^<]*)<\/script>/)[1]).imports;
   for (const base of ['https://sf624.github.io/sky/', 'https://sf624.github.io/sky/pr/256/']) {
     const main = new URL(versioned('js/main.js', sha), base);
@@ -71,11 +72,12 @@ test("the map's keys resolve at the root and under pr/N/: a module's ./a.js impo
   }
 });
 
-test('every file the stamp names is there beside the page, and every file of js/ has a preload link', () => {
+test('every file the stamp names is there beside the page, and every file of js/ and of glsl/ has a preload link', () => {
   const named = [...page.matchAll(OWN)].map((m) => m[2]);
   assert.equal(named[0], 'sky.css');
   assert.equal(named.at(-1), 'js/main.js'); // the module tag
-  assert.deepEqual(named.slice(1, -1).sort(), files); // one preload link each
+  assert.deepEqual(named.slice(1, -1).filter((f) => f.endsWith('.js')).sort(), files); // one preload link each
+  assert.deepEqual(named.slice(1, -1).filter((f) => f.endsWith('.glsl')).sort(), shaders.map((f) => `glsl/${f}`));
   for (const f of named) assert.ok(existsSync(join(ROOT, f)), f);
 });
 
@@ -96,10 +98,10 @@ test('stamps only relative addresses of CSS and JS in link and script tags', () 
 });
 
 test('stamping twice, or over another stamp, gives one stamp and one map', () => {
-  const once = stampPage(page, sha, files);
-  assert.equal(stampPage(once, sha, files), once);
-  const other = stampPage(once, 'abcdef1', files);
-  assert.equal(other, stampPage(page, 'abcdef1', files));
+  const once = stampPage(page, sha, files, shaders);
+  assert.equal(stampPage(once, sha, files, shaders), once);
+  const other = stampPage(once, 'abcdef1', files, shaders);
+  assert.equal(other, stampPage(page, 'abcdef1', files, shaders));
   assert.equal(other.split('sky-version').length, 2);
   assert.equal(other.split('<script type="importmap">').length, 2);
   assert.ok(!other.includes(sha));
@@ -116,13 +118,13 @@ test('fails when a file of js/ is missing from the map, or a tag names a module 
   assert.throws(() => stampPage(page, sha, files.filter((f) => f !== one)), new RegExp(`${oneRe}, not a file of js/`));
   assert.throws(() => stampPage(page, sha, []), /js\/main\.js, not a file of js\//);
   // Stamped pages made wrong by hand: a file left out of the map, the map after the module links, a second map.
-  const out = stampPage(page, sha, files);
+  const out = stampPage(page, sha, files, shaders);
   const less = out.replace(importMap(files, sha), importMap(files.filter((f) => f !== one), sha));
-  assert.match(stampProblems(less, sha, files).join('\n'), new RegExp(`${oneRe} is not in the import map`));
+  assert.match(stampProblems(less, sha, files, shaders).join('\n'), new RegExp(`${oneRe} is not in the import map`));
   const late = out.replace(MAP, '').replace('</head>', `${MAP}</head>`);
-  assert.match(stampProblems(late, sha, files).join('\n'), /after a module link/);
-  assert.match(stampProblems(out.replace(MAP, MAP + MAP), sha, files).join('\n'), /2 import maps/);
-  assert.match(stampProblems(out.replace(`"${one}?v=${sha}"`, `"${one}"`), sha, files).join('\n'), new RegExp(`${oneRe} is not stamped`));
+  assert.match(stampProblems(late, sha, files, shaders).join('\n'), /after a module link/);
+  assert.match(stampProblems(out.replace(MAP, MAP + MAP), sha, files, shaders).join('\n'), /2 import maps/);
+  assert.match(stampProblems(out.replace(`"${one}?v=${sha}"`, `"${one}"`), sha, files, shaders).join('\n'), new RegExp(`${oneRe} is not stamped`));
 });
 
 test('the command line stamps a file with the modules beside it, and exits non-zero on a page without the link', () => {
@@ -137,7 +139,6 @@ test('the command line stamps a file with the modules beside it, and exits non-z
     mkdirSync(join(dir, 'js'));
     for (const f of files) copyFileSync(join(ROOT, f), join(dir, f));
     // (The shaders' files too, which the loader lists, from step 4 of #4.)
-    const shaders = shaderFilesOnDisk(ROOT);
     for (const f of shaders) {
       mkdirSync(dirname(join(dir, 'glsl', f)), { recursive: true });
       copyFileSync(join(ROOT, 'glsl', f), join(dir, 'glsl', f));
