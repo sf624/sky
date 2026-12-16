@@ -59,26 +59,27 @@ import { assemble } from './glsl.js';
     const meta = document.querySelector('meta[name="sky-version"]');
     return meta ? meta.content : '';
   };
-  // The texts of the files (a Map from file to text) as the shaders' texts,
-  // by name: once, right after the fetch. Each shader is its file's text
-  // with the files it includes joined in (assemble; one without includes
-  // is its file's text, ending in one newline), so that a failed join fails
-  // the loading as a failed fetch does. (The tools read a page's shaders
-  // from its files on disk through this too.)
+  // The texts of the files (a Map from file to text) as the shaders, by
+  // name: once, right after the fetch. Each shader is what assemble gives
+  // for its file: { text, files }, its file's text with the files it
+  // includes joined in, with #line directives (one without includes is its
+  // file's text, ending in one newline), and the files by their source
+  // numbers. A failed join fails the loading as a failed fetch does. (The
+  // tools read a page's shaders from its files on disk through this too.)
   function joinShaders(files) {
-    const texts = new Map();
+    const joined = new Map();
     for (const [id, file] of Object.entries(SHADERS)) {
       if (files.get(file) === undefined) throw new Error(`The shader file glsl/${file} is not loaded.`);
       try {
-        texts.set(id, assemble(file, files).text);
+        joined.set(id, assemble(file, files));
       } catch (err) {
         throw new Error(`The shader ${id} (glsl/${file}) does not join: ${err.message}`);
       }
     }
-    return texts;
+    return joined;
   }
-  // The shaders' texts, by name, once they are in; and the loading.
-  let shaderTexts = new Map(), loading = null;
+  // The shaders, by name, once they are in; and the loading.
+  let shaders = new Map(), loading = null;
   // Fetches every file at once, then joins them. The promise fails, with the
   // file's name, if one does not load (a status other than 200 to 299, or no
   // network); the start then fails as any failed start does. (A handler is
@@ -97,7 +98,7 @@ import { assemble } from './glsl.js';
       })))
       .then(() => {
         try {
-          shaderTexts = joinShaders(files);
+          shaders = joinShaders(files);
         } catch (err) {
           console.error(err);
           throw err;
@@ -111,10 +112,13 @@ import { assemble } from './glsl.js';
   // and waited for by every loading of the renderer (load() in quality.js).
   // One that failed stays failed for this visit: nothing asks again.
   const shadersLoaded = () => loading || loadShaders();
-  // The text of a shader, by its name.
-  function shaderText(id) {
-    const text = shaderTexts.get(id);
-    if (text === undefined) throw new Error(`The shader ${id} is not loaded.`);
-    return text;
+  // A shader, by its name: its text, and its files by their source numbers
+  // (for nameLog in glsl.js).
+  function shader(id) {
+    const joined = shaders.get(id);
+    if (joined === undefined) throw new Error(`The shader ${id} is not loaded.`);
+    return joined;
   }
-export { SHADERS, SHADER_PARTS, SHADER_FILES, shaderUrl, joinShaders, loadShaders, shadersLoaded, shaderText };
+  const shaderText = id => shader(id).text;
+  const shaderFiles = id => shader(id).files;
+export { SHADERS, SHADER_PARTS, SHADER_FILES, shaderUrl, joinShaders, loadShaders, shadersLoaded, shaderText, shaderFiles };

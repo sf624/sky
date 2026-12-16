@@ -741,7 +741,9 @@ The fragment shaders are the files of `glsl/`, one a shader (the table of
 names and files is in [design.md](design.md#the-page)); edit a shader there.
 Each file holds the shader's text from its `#version` line and ends in a
 newline; the renderer hands on the text without its first and last
-whitespace (`trim()`), then the defines after the `#version` line. A new
+whitespace (`trim()`), then the defines after the `#version` line and
+`#line 2 0` after them (`withDefines`), so that the file's lines keep their
+numbers. A new
 shader is a new file, a line in `SHADERS` of `js/shaders.js`, which
 fetches every file it lists at once before the renderer is made, and a
 `<link rel="preload" as="fetch" href="glsl/….glsl" crossorigin>` in the head
@@ -776,8 +778,25 @@ that the root includes before every part that uses it.
   the root's includes, and a `preload` link in the head of `index.html`
   after the others of the scene. A unit test (`tools/test/glsl.test.mjs`)
   checks that the list, the root's includes, the files under
-  `glsl/scene/` and the links agree, that each file's frames balance, and
-  that `midLines` gives the same text on the parts as on the joined text.
+  `glsl/scene/` and the links agree, that each file's frames balance, that
+  `midLines` gives the same lines on the parts as on the joined text, and
+  that every line of every program's text keeps its file and its line
+  number for the compiler.
+- **No `#line` in a file.** The joiner writes the `#line` directives (see
+  [design.md](design.md#the-page)); one in a file would move the numbers
+  of the lines after it.
+- **Reading a shader error.** The page's message and the console give the
+  program, then the compiler's log, each place as a file of `glsl/` and
+  its line: `fs (CIRRUS_PASS) did not compile: ERROR:
+  scene/clouds/shadows.glsl:9: 'x' : undeclared identifier`. The line is
+  the file's own, in every program and with or without the middle
+  clouds. One exception: an error on an `#elif`, `#else` or `#endif` line
+  of `glsl/scene.glsl` that ends a branch the program skips gives a number
+  past the root's end: look at those frame lines. A
+  log in another form than `ERROR: source:line:` (a link's, another
+  browser's) is shown as the driver gave it. A program that a level
+  needs and that does not compile fails that level: the message lists
+  each level tried.
 
 The shaders must run on any WebGL2. The code keeps these rules:
 

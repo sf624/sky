@@ -70,6 +70,26 @@ gets the same joined text, and `fragment()` applies `midLines` and the
 defines to it, as it did to the one file. The other nine shaders include
 nothing; the joiner gives a file's own text.
 
+The joined text keeps each file's own line numbers for the compiler's
+messages. `assemble` returns the files in the order they were included
+(the root first): a file's place in that list is its source number.
+It puts `#line 1 k` before the text of part `k` and, after it, `#line n 0`
+for the root's next line `n`. A skipped branch (`#ifdef LAND` without the
+land, every pass but the program's own) skips the `#line` that follows its
+part too, while its lines still count, so the root's line is given again
+after each of its `#elif`, `#else` and `#endif` lines. A directive right
+before another is left out. `withDefines` puts the defines after the
+`#version` line and `#line 2 0` after them (in the one-file shaders as
+well), and `midLines` leaves an empty line in place of each line it takes
+out, keeping the joiner's directives. So `ERROR: 13:45:` from the
+compiler is line 45 of `files[13]`, and `nameLog` writes it
+`ERROR: scene/land.glsl:45:` (`WARNING:` too) in the message that the
+page shows and logs (`check` in the renderer passes each compiler's log
+through it; a link's log and a log of another form are left as they are).
+One kind of line is out of reach: an `#elif`, `#else` or `#endif` of the
+root that ends a skipped branch holding a part is counted after that
+part's lines, so an error on it names a line past the root's end.
+
 | Part (in `glsl/scene/`) | What it holds |
 |---|---|
 | `head.glsl` | Precision, the quality knobs (`Q_*`) and their defaults, the passes' macros (`CLOUD_FRAME`, `CI_JIT`, `PASS_PIX`), the uniforms, the outputs of each program, the light map's bits (`halfBits`, `halfPair`, `lightMapAt`). |
@@ -135,9 +155,9 @@ select).
 | `celestial.js` | `celestial()`: the sun, the moon and the lights in `state`; the year asked for (`?year=`). |
 | `camera.js` | The camera of a view from the aircraft (`cameraOf`), the aircraft's own axes (`airframe`), and the view of the moment (`view`). |
 | `slices.js` | Work done a slice at a time between frames (`slices`, `nextFrame`, `soon`). |
-| `gl.js` | The counts for `?stats` (`countMemory`, `countDraws`), and `fs` with or without the middle clouds' lines (`midLines`). |
-| `glsl.js` | The shaders' joiner: `assemble` puts a root file and the files it includes together into one text. |
-| `shaders.js` | The shaders' files: the file of each shader (`SHADERS`), the files each root includes (`SHADER_PARTS`), every file to fetch (`SHADER_FILES`), the fetch (`loadShaders`), the files' texts made the shaders' texts once, right after it, each root joined with its parts (`joinShaders`), the page's one loading of them that every loading of the renderer waits for (`shadersLoaded`), and each shader's text once it is in (`shaderText`). |
+| `gl.js` | The counts for `?stats` (`countMemory`, `countDraws`), and `fs` with or without the middle clouds' lines (`midLines`, an empty line for each line taken out). |
+| `glsl.js` | The shaders' joiner: `assemble` puts a root file and the files it includes together into one text, with `#line` directives; `withDefines` puts the defines after the `#version` line; `nameLog` names the file and line of each place in a compiler's log. |
+| `shaders.js` | The shaders' files: the file of each shader (`SHADERS`), the files each root includes (`SHADER_PARTS`), every file to fetch (`SHADER_FILES`), the fetch (`loadShaders`), the files' texts made the shaders' texts once, right after it, each root joined with its parts (`joinShaders`), the page's one loading of them that every loading of the renderer waits for (`shadersLoaded`), and each shader's text and files once it is in (`shaderText`, `shaderFiles`). |
 | `labels.js` | The panel's elements and the hero's (`hero`, `panel`, `fsButton`, `langSelect`), their labels (`showLabels`, `altText`, `speedText`), the land's line of place names (`landSayPlace`). |
 | `renderer.js` | `makeSky`, whole: the renderer (see the next sections), and the land's colours before it (`landBasis`). Its parts share some 45 `let`s across their closures; it cannot be cut without rewriting. |
 | `loop.js` | The frame loop: a frame asked for (`kick`, `update`), the frame itself, the haze rebuilt in slices; the renderer in use (`render`), `loaded`, and the `debug` record of the last frame. |
@@ -3721,7 +3741,8 @@ half; 0 none; 1 all.
   the text of `fs`, their lines stand between a line `//[ middle clouds`
   and a line `//]`; lines after `//| without` in such a block are those of
   a program without them. `midLines` in the JS gives `link` the one text or
-  the other, so the text without them is the old one, byte for byte. Their
+  the other, so the text without them is the old one, line for line (each
+  line taken out leaves an empty line, so that the line numbers hold). Their
   programs are `fs` with their lines: the scene (which joins the layer
   in), `MID_PASS` (the layer along each ray), `MID_MAP` (its depth
   straight up) and, where the level has the air's table, `AIR_LUT`; and
