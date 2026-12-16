@@ -1,0 +1,14 @@
+{
+  "name": "sky",
+  "private": true,
+  "description": "The checks of the page's code: ESLint over js/ and tools/ (see docs/development.md). The page itself has no dependency.",
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "lint": "eslint"
+  },
+  "devDependencies": {
+    "eslint": "10.17.0",
+    "globals": "17.15.0"
+  }
+}
