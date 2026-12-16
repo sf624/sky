@@ -86,9 +86,15 @@ export function serveLandIndex(file, res) {
   res.end(JSON.stringify(landIndex(JSON.parse(fs.readFileSync(file, 'utf8')), landHas)));
   return true;
 }
+// The server's delay(pathname) gives the ms to hold back the answer to a request (a slow network for some files), or 0.
 export async function startServer({ handle } = {}) {
   const roots = [];
   const server = http.createServer((req, res) => {
+    const ms = api.delay ? api.delay(new URL(req.url, 'http://x').pathname) : 0;
+    if (ms > 0) setTimeout(() => answer(req, res), ms);
+    else answer(req, res);
+  });
+  const answer = (req, res) => {
     const url = new URL(req.url, 'http://x');
     if (handle && handle(req, res, url)) return;
     const pathname = decodeURIComponent(url.pathname);
@@ -106,10 +112,11 @@ export async function startServer({ handle } = {}) {
     }
     res.writeHead(200, { 'content-type': TYPES[path.extname(file)] || 'application/octet-stream', 'cache-control': 'no-store' });
     fs.createReadStream(file).pipe(res);
-  });
+  };
   await new Promise((r) => server.listen(0, '127.0.0.1', r));
   const port = server.address().port;
-  return {
+  const api = {
+    delay: null,
     // The URL of a directory's index.html.
     url(root) {
       root = path.resolve(root);
@@ -119,6 +126,7 @@ export async function startServer({ handle } = {}) {
     },
     close: () => server.close(),
   };
+  return api;
 }
 
 // Starts Chrome with a fresh profile in a short temporary directory (Chrome puts sockets there; a long path makes
