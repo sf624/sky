@@ -6,7 +6,7 @@ What to look at in a change, and why (stills, flight, the wrap, GPU time), is in
 
 `make-stars.py`, which builds the star catalogue, is described in [The star catalogue](../docs/development.md#the-star-catalogue). Everything else here is about testing.
 
-They need Node 22 and a Chrome or Chromium. There is no npm dependency; Python only for the two data builders.
+They need Node 22 and a Chrome or Chromium. The unit tests that import the page's modules (`js/*.js`, ES modules with no `package.json` beside them) need Node 22.7 or later, where Node tells an ES module by its syntax; the stamp and the tools read the page on any Node 22. There is no npm dependency; Python only for the two data builders.
 
 ```sh
 node tools/sky.mjs check --base origin/main     # every check, this tree against main
