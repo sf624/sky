@@ -27,6 +27,14 @@ test('every shader the renderer links or hands to the worker has a file, and eve
   assert.equal(fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8').match(/x-shader/g), null);
 });
 
+test("every loading of the renderer waits for the shaders' files first, outside the levels it tries", () => {
+  // (The smoke test answers the files a second late, so a start without the wait fails there too; a wait inside the
+  // loop of levels would try every level again after a failed fetch, each with the same error.)
+  const src = fs.readFileSync(path.join(ROOT, 'js', 'quality.js'), 'utf8');
+  assert.match(src, /\n  async function load\(\) \{\n    await shadersLoaded\(\);\n    for \(;;\) \{\n/);
+  assert.equal(src.match(/shadersLoaded\(\)/g).length, 1);
+});
+
 // A fetch that answers from glsl/ on disk, or as told; it keeps the addresses asked for.
 const fakeFetch = (asked, answer = () => null) => async (url) => {
   asked.push(url);
