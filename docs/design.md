@@ -35,9 +35,13 @@ The modules, in the order they run (each after the modules it imports;
 `main.js` imports them in this order). Each is a set of whole statements
 of the script as it was in one file, with their text and indentation; one
 `export { … };` list ends each. A `let` that another module assigns has a
-setter beside it (`setHeroPixels`, `setBuiltHaze`, `setYEAR`): an import
-cannot be assigned. The split goes on in steps (issue #4); until it ends,
-`main.js` holds the rest.
+setter beside it (`setHeroPixels`, `setBuiltHaze`, `setYEAR`, `setRender`,
+`setLoaded`, `setLast`): an import cannot be assigned. The imports form no
+cycle: three modules call functions of modules that run after them, through
+a hook that `main.js` fills before anything can call it (`connectLoop` hands
+`fly`, `fall` and `drawHud` to the frame loop, `connectSteering` hands
+`setDebug` to the I key, `connectPanel` hands `showQuality` to the language
+select).
 
 | Module | What it holds |
 |---|---|
@@ -48,15 +52,24 @@ cannot be assigned. The split goes on in steps (issue #4); until it ends,
 | `astronomy.js` | Directions, the sun, sidereal time, the clocks, the moon's place, `horizonDip`. |
 | `stars.js` | The star texture, built from the `stars` block. |
 | `exposure.js` | Exposure, white balance, saturation, the eye. |
-| `flags.js` | What the address asks for at load: `?res`, `?enlarge=0`, `?land=1`, `?greys=0`. |
+| `flags.js` | What the address asks for at load: `?res`, `?enlarge=0`, `?land=1`, `?greys=0`; the address's parameters (`params`) and the record of `?stats` (`stats`). |
 | `world.js` | The share of orbit, the weather at large, the land's place and axes, `farElev`. |
 | `celestial.js` | `celestial()`: the sun, the moon and the lights in `state`; the year asked for (`?year=`). |
-| `camera.js` | The camera of a view from the aircraft (`cameraOf`), and the aircraft's own axes (`airframe`). |
+| `camera.js` | The camera of a view from the aircraft (`cameraOf`), the aircraft's own axes (`airframe`), and the view of the moment (`view`). |
 | `slices.js` | Work done a slice at a time between frames (`slices`, `nextFrame`, `soon`). |
 | `gl.js` | The counts for `?stats` (`countMemory`, `countDraws`), and `fs` with or without the middle clouds' lines (`midLines`). |
-| `labels.js` | The panel's elements, their labels (`showLabels`, `altText`, `speedText`), the land's line of place names (`landSayPlace`). |
+| `labels.js` | The panel's elements and the hero's (`hero`, `panel`, `fsButton`, `langSelect`), their labels (`showLabels`, `altText`, `speedText`), the land's line of place names (`landSayPlace`). |
 | `renderer.js` | `makeSky`, whole: the renderer (see the next sections), and the land's colours before it (`landBasis`). Its parts share some 45 `let`s across their closures; it cannot be cut without rewriting. |
-| `main.js` | The rest: the frame loop, the panel's controls, steering, the HUD, the sound's link, quality, `?stats`, `?debug`, and the start. |
+| `loop.js` | The frame loop: a frame asked for (`kick`, `update`), the frame itself, the haze rebuilt in slices; the renderer in use (`render`), `loaded`, and the `debug` record of the last frame. |
+| `controls.js` | The panel's sliders and selects: the date and the moon, the weather (`?weather=`), the drawing limit, the altitude, the speed, the time-lapse (`playing`, `pace`, `schedule`), the clock, "here". |
+| `hud.js` | The head-up display (`?hud=1`, the H key), on its own 2D canvas, and `window.__hud`, `window.__flight` for the tools. |
+| `sound.js` | The page's link to `SkySound` (the sound select, the volume, the air following the altitude and the speed), and `showPicture`. |
+| `steering.js` | Steering by keys and by the stick: turning, climbing, banking, levelling off (`fly`, `steers`). |
+| `panel.js` | Dragging to look around, the overlays that get out of the sky's way (`showIntro`, `wake`), the language, full screen. |
+| `startview.js` | The first view from the address (`?time`, `?moon`, `?now`, `?rate`, `?play`, the place and the attitude), run once. |
+| `quality.js` | The loading bar, `?stats` (its overlay and the bench), the quality levels and their automatic choice, `load`, `fail`, `fall` and `restart`. |
+| `debug.js` | `?debug=1` and the I key: the build, the address that draws this view again, the renderer, the canvas and the frame time, in a corner (`setDebug`). |
+| `main.js` | The entry: it imports every module in the order in which they run, fills the three hooks, and starts the loading after the first paint (`load`, then the first frame). |
 
 There is one canvas, `#sky`, the hero: the view from an aircraft. Clouds,
 sea, cirrus, glare. It flies (900 km/h by default) and is drawn as a mean
