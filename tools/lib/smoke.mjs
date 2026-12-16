@@ -1,7 +1,8 @@
 // The smoke test: the page starts in headless Chrome (on SwiftShader in CI) and draws a first picture.
 // It fails on: a page that does not become ready (a shader that did not compile or link makes the page say
 // data-sky="failed"), a console error or an uncaught exception, a request for a file that fails (404), a first
-// picture later than a bound, and a blank picture (one colour) after a few frames at a small size. Then the page
+// picture later than a bound, and a blank picture (one colour) after a few frames at a small size. The shaders'
+// files of glsl/ are answered glslMs late, as over a slow network: a start that does not wait for them fails. Then the page
 // opened as a file (fromFile): its hero must say that it does not run so.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -9,7 +10,7 @@ import { sleep } from './browser.mjs';
 import { readPng } from './png.mjs';
 import { pageModules, shaderFilesOnDisk } from '../stamp.mjs';
 
-export const SMOKE = { size: '320x180', frames: 4, ms: 50, firstMs: +(process.env.SKY_SMOKE_FIRST_MS || 360000) };
+export const SMOKE = { size: '320x180', frames: 4, ms: 50, firstMs: +(process.env.SKY_SMOKE_FIRST_MS || 360000), glslMs: 1000 };
 
 // The share of pixels that differ from the first pixel by more than `tol` levels in some channel, and the
 // range of each channel. A picture is blank when no pixel differs. rgb: Uint8Array of w*h*3.
@@ -34,13 +35,16 @@ export function blankness(rgb, tol = 2) {
 export const problemsOf = (errors) => errors.map((e) => `console error or exception: ${String(e).split('\n')[0]}`);
 
 // Opens the page, steps the frames, looks at the picture. Returns { problems, readyMs, differing }.
-export async function smoke(session, root, { size, frames = SMOKE.frames, ms = SMOKE.ms, firstMs = SMOKE.firstMs, query = '' }) {
+export async function smoke(session, root, { size, frames = SMOKE.frames, ms = SMOKE.ms, firstMs = SMOKE.firstMs, glslMs = SMOKE.glslMs, query = '' }) {
   const problems = [];
   let p;
   try {
+    session.server.delay = (pathname) => (pathname.endsWith('.glsl') ? glslMs : 0);
     p = await session.open(root, query, { w: size.w, h: size.h, hide: false });
   } catch (err) {
     return { problems: [`the page did not start: ${String(err.message).split('\n').slice(0, 6).join(' | ')}`], readyMs: null };
+  } finally {
+    session.server.delay = null;
   }
   try {
     if (p.readyMs > firstMs) problems.push(`the first picture came after ${p.readyMs} ms, bound ${firstMs} ms (SKY_SMOKE_FIRST_MS)`);
