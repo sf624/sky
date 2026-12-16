@@ -83,7 +83,7 @@ jobs:
           fi
           # Stamp the commit into the published page and its sky.css link, so that a
           # browser never mixes a new index.html with an old cached sky.css (tools/stamp.mjs).
-          # It also fails when the shaders' files (glsl/) and the loader's list differ.
+          # It also fails when the shaders' files (glsl/) or the data files (data/) and the loader's lists differ.
           # A pull request from before the script existed is published as it is.
           if [ "$ACTION" != closed ]; then
             if [ -z "$PR" ]; then full="$GITHUB_SHA"; else full="$HEAD_SHA"; fi

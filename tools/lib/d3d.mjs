@@ -283,7 +283,7 @@ export const CHROME_PATH = CHROME;
 
 // The local server of a d3d run: the pages and harness files (files: path -> text), the reports each run posts
 // (reports: id -> list), the next view of a chain (next: id -> URL), and the directory each page came from (dirs:
-// key -> directory), whose other files beside index.html (sky.css, js/, glsl/, land/) are served under the page's path.
+// key -> directory), whose other files beside index.html (sky.css, js/, glsl/, data/, land/) are served under the page's path.
 export async function d3dServer() {
   const reports = new Map(), files = new Map(), next = new Map(), dirs = new Map();
   const server = await startServer({
