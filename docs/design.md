@@ -1835,15 +1835,18 @@ the joins between its kinds drew flat-topped blocks, walls and rims.)
     elsewhere. Its steps show from orbit: the weather map's look is steep
     in the amount (heaps up to about 0.5, a deck from about 0.7), so with
     `G` 2 a higher slider gives more and larger decks, a lower one lanes of
-    heaps and fewer decks (cover straight down from 400 km 0.11, 0.34 and
-    0.48 at 0.3, 0.5 and 0.7). (With `G` 4 and more the field was nearly
+    heaps and fewer decks (cover straight down from 400 km 0.06, 0.17 and
+    0.42 at 0.3, 0.5 and 0.7). (With `G` 4 and more the field was nearly
     two-valued, decks or none, and the slider barely changed the
     picture: the same decks at 0.3 and 0.7.)
-  - **The ceiling**: no more than `LOW_TOP` = 0.8, and no more than the
-    slider plus `LOW_RISE` = 0.3 (at 0.3, dense lanes of heaps, no deck),
-    nor less than the slider. Inside a deck the field's fine octaves (80 km
-    and less, B of its tiles) lower it by up to `LOW_HOLE` = 0.3 where
-    they are low: holes and lanes of heaps in the decks. Beyond
+  - **The ceiling**: no more than `LOW_TOP` = 0.62, and no more than the
+    slider plus `LOW_RISE` = 0.232, nor less than the slider. 0.62 is
+    where the heaps begin to join (the form falls from 0.5 to 0.85 of
+    the cloud, `cloudLayer`): dense fields of heaps, not decks. (With 0.8
+    and 0.3, the dense regions were decks, which read as flat white
+    plates.) The field's fine octaves (80 km and less, B of its tiles)
+    lower it by up to `LOW_HOLE` = 0.232 where they are low: holes and
+    lanes in the dense fields. Beyond
     `BIG_NEAR.x` it goes over to `DECK_TOP`.
   - **Where it acts**: the move grows from none at `LOW_NEAR.x` = 20 km of
     the place 0,0 to whole at `LOW_NEAR.y` = 100 km (a smoothstep), the

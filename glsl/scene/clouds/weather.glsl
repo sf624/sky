@@ -313,9 +313,9 @@ float bigField(vec2 a) {
 #define EXP_DEF
 const vec2 LOW_NEAR = vec2(20.0, 100.0);
 const float LOW_G = 2.0;
-const float LOW_TOP = 0.8;
-const float LOW_RISE = 0.3;
-const float LOW_HOLE = 0.3;
+const float LOW_TOP = 0.62;
+const float LOW_RISE = 0.232;
+const float LOW_HOLE = 0.232;
 const vec2 LOW_HOLES = vec2(0.5, 1.5);
 #endif
 // The low clouds' field at the place a on the weather at large (the shader far draws it once, into tiles of the
