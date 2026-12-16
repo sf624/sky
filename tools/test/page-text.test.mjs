@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { spawnSync } from 'node:child_process';
 import { PAGE, pageText, joinModules, pageShaders, shaderLoader, shaderBlocks } from '../ref/air.mjs';
 
 const JS = path.join(path.dirname(PAGE), 'js');
@@ -121,4 +122,18 @@ test("the shaders of a page: its blocks before step 4 of #4, its files of glsl/ 
   } finally {
     fs.rmSync(dir, { recursive: true });
   }
+});
+
+test("the page's shader loader is read at once, as the page's own module would give it, on a Node without require() of an ES module", async () => {
+  const S = shaderLoader(PAGE), M = await import('../../js/shaders.js');
+  assert.deepEqual(S.SHADERS, M.SHADERS);
+  assert.deepEqual(S.SHADER_FILES, M.SHADER_FILES);
+  assert.equal(S.shaderUrl('scene.glsl', 'abc'), M.shaderUrl('scene.glsl', 'abc'));
+  // Node 22.0 to 22.11 load no ES module with require(), nor a .js file of ES syntax without "type": "module".
+  const air = new URL('../ref/air.mjs', import.meta.url).href, stamp = new URL('../stamp.mjs', import.meta.url).href;
+  const r = spawnSync(process.execPath, ['--no-experimental-require-module', '--no-experimental-detect-module', '--input-type=module', '-e',
+    `import { pageShaders } from '${air}'; import { listedShaders } from '${stamp}';\n`
+      + `const p = ${JSON.stringify(PAGE)}; console.log(pageShaders(p).size, listedShaders(p).length);`], { encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr);
+  assert.equal(r.stdout.trim(), `${Object.keys(S.SHADERS).length} ${S.SHADER_FILES.length}`);
 });

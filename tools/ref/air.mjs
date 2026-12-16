@@ -4,8 +4,7 @@
 // approximations: only the constants and the profiles.
 import fs from 'node:fs';
 import path from 'node:path';
-import { createRequire } from 'node:module';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 // This repository's page.
 export const PAGE = fileURLToPath(new URL('../../index.html', import.meta.url));
@@ -44,13 +43,18 @@ export function pageText(indexPath = PAGE) {
 // type="x-shader/x-fragment"> block, less the newline after its opening tag; from step 4 on, the text of its file in
 // glsl/, as the page's js/shaders.js lists and joins them (SHADER_FILES, joinShaders). Either way the text as
 // the page reads it: fragment() takes text.trim() + '\n' of it.
-const require = createRequire(import.meta.url);
 const BLOCK = /<script id="(\w+)" type="x-shader\/x-fragment">\n?([\s\S]*?)<\/script>/g;
-// The page's loader of its shaders (its js/shaders.js, loaded as Node loads a module: SHADERS, SHADER_FILES,
-// joinShaders), or null before step 4. The stamp reads the list of files from it too.
+// The page's loader of its shaders (what its js/shaders.js exports: SHADERS, SHADER_FILES, joinShaders), or null
+// before step 4. The stamp reads the list of files from it too. The module, with the modules it imports joined in
+// (joinModules), runs as the body of a function, its import.meta.url the file's address: so it is read at once, on
+// any Node 22 (an import() is asynchronous, and require() of an ES module needs Node 22.12).
 export function shaderLoader(indexPath = PAGE) {
-  const list = path.resolve(path.dirname(indexPath), 'js', 'shaders.js');
-  return fs.existsSync(list) ? require(list) : null;
+  const file = path.resolve(path.dirname(indexPath), 'js', 'shaders.js');
+  if (!fs.existsSync(file)) return null;
+  const names = /^export \{([^}]*)\};$/m.exec(fs.readFileSync(file, 'utf8'));
+  if (!names) throw new Error(`${file}: no export { … }; line`);
+  const body = joinModules(file).replace(/\bimport\.meta\.url\b/g, JSON.stringify(pathToFileURL(file).href));
+  return new Function(`'use strict';\n${body}\nreturn { ${names[1]} };`)();
 }
 export function pageShaders(indexPath = PAGE) {
   const out = new Map();
