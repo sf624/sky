@@ -7,6 +7,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { spawn, execFileSync } from 'node:child_process';
 import { startServer, serveLandIndex, sleep, withQuality, TYPES } from './browser.mjs';
+import { pageShaders } from '../ref/air.mjs';
 
 const CHROME = process.env.SKY_WIN_CHROME || '/mnt/c/Program Files/Google/Chrome/Application/chrome.exe';
 // Windows programs want a Windows working directory.
@@ -282,12 +283,12 @@ export const CHROME_PATH = CHROME;
 
 // The local server of a d3d run: the pages and harness files (files: path -> text), the reports each run posts
 // (reports: id -> list), the next view of a chain (next: id -> URL), and the directory each page came from (dirs:
-// key -> directory), whose other files beside index.html (sky.css, js/, land/) are served under the page's path.
+// key -> directory), whose other files beside index.html (sky.css, js/, glsl/, land/) are served under the page's path.
 export async function d3dServer() {
   const reports = new Map(), files = new Map(), next = new Map(), dirs = new Map();
   const server = await startServer({
     handle(req, res, url) {
-      const beside = /^\/d3d\/page\/(\w+)\/((?:[\w-]+\/)*[\w-]+\.(webp|png|jpg|json|bin|css|js))$/.exec(url.pathname);
+      const beside = /^\/d3d\/page\/(\w+)\/((?:[\w-]+\/)*[\w-]+\.(webp|png|jpg|json|bin|css|js|glsl))$/.exec(url.pathname);
       const dir = beside && dirs.get(beside[1]), file = dir && path.join(dir, beside[2]);
       if (file && beside[2] === 'land/tiles.json' && serveLandIndex(file, res)) return true;
       if (file && fs.existsSync(file)) {
@@ -342,15 +343,16 @@ async function sourcesOf(srv, page, key, { q, limit, size }) {
   srv.reports.set(id, []);
   await runChrome(pageUrl(srv, id, id, q, 0) + '&d3dSources', () => srv.reports.get(id).some((g) => g.ev === 'done'), id, { limit, size });
   const got = srv.reports.get(id).find((g) => g.ev === 'sources');
-  const list = got?.list || (got?.linked?.length ? named(got.linked, fs.readFileSync(path.join(page.dir, 'index.html'), 'utf8')) : null);
+  const list = got?.list || (got?.linked?.length ? named(got.linked, pageShaders(path.join(page.dir, 'index.html'))) : null);
   if (!list?.length) throw new Error(`d3d: ${page.name} posted no programs`);
   return withOutputs(list);
 }
 
-// The names of a page's programs from before window.__programs, as makeSky gives them: the shader's script (the one
-// whose last lines the source ends with), and the defines without a value after its #version line (the link's).
-function named(linked, html) {
-  const scripts = [...html.matchAll(/<script id="(\w+)" type="x-shader\/x-fragment">([\s\S]*?)<\/script>/g)].map((m) => [m[1], m[2].trim().slice(-300)]);
+// The names of a page's programs from before window.__programs, as makeSky gives them: the shader (the one whose last
+// lines the source ends with; shaders: pageShaders of the page), and the defines without a value after its #version
+// line (the link's).
+function named(linked, shaders) {
+  const scripts = [...shaders].map(([id, text]) => [id, text.trim().slice(-300)]);
   const seen = new Set();
   return linked.map((source, i) => {
     const id = scripts.find(([, tail]) => source.trim().endsWith(tail))?.[0] || `program ${i + 1}`;

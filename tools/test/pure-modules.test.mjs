@@ -2,8 +2,7 @@
 // where there is no window, document or location, and holds a few plain facts. node --test tools/test/
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import fs from 'node:fs';
-import { loadPage } from '../ref/air.mjs';
+import { loadPage, pageShaders } from '../ref/air.mjs';
 import { loadSky } from '../ref/sky.mjs';
 
 const PURE = ['constants', 'sizes', 'atmosphere', 'state', 'astronomy', 'stars', 'exposure', 'camera', 'slices', 'gl'];
@@ -147,9 +146,7 @@ test('slices: runs every job to its end, reports after each, and waits only betw
 
 test("gl: midLines takes the middle clouds' lines of fs, or the lines without them, and leaves no marker", () => {
   const { midLines, countDraws } = M.gl;
-  const html = fs.readFileSync(new URL('../../index.html', import.meta.url), 'utf8');
-  const open = '<script id="fs" type="x-shader/x-fragment">', at = html.indexOf(open) + open.length;
-  const fsText = html.slice(at, html.indexOf('</script>', at)).trim() + '\n';
+  const fsText = pageShaders().get('fs').trim() + '\n';
   const markers = (t) => t.split('\n').filter((l) => /^\/\/(\[ middle clouds|\| without|\])$/.test(l)).length;
   assert.ok(markers(fsText) >= 3, 'fs has the middle clouds\' markers');
   const on = midLines(fsText, true), off = midLines(fsText, false);

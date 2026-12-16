@@ -4,6 +4,7 @@
 // approximations: only the constants and the profiles.
 import fs from 'node:fs';
 import path from 'node:path';
+import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 
 // This repository's page.
@@ -27,13 +28,47 @@ export function joinModules(file, done = new Set()) {
   for (const m of text.matchAll(IMPORT)) out += joinModules(path.join(path.dirname(file), m[1]), done);
   return out + text.replace(IMPORT, '').replace(EXPORT, '');
 }
+// The shaders' files (step 4 of #4) go back in too, as the blocks they were (<script id="fs"
+// type="x-shader/x-fragment">, …), before the module's script, in the order of the page's list.
 export function pageText(indexPath = PAGE) {
-  return fs.readFileSync(indexPath, 'utf8').replace(/<script type="module" src="([^"?#]+)(?:\?[^"]*)?"><\/script>/g, (tag, src) => {
+  const html = fs.readFileSync(indexPath, 'utf8'), blocks = shaderLoader(indexPath) ? shaderBlocks(pageShaders(indexPath)) : '';
+  return html.replace(/<script type="module" src="([^"?#]+)(?:\?[^"]*)?"><\/script>/g, (tag, src) => {
     const file = path.join(path.dirname(indexPath), src);
     if (!fs.existsSync(file)) throw new Error(`${indexPath}: its module ${src} is not there`);
-    return `<script>\n${joinModules(file)}</script>`;
+    return `${blocks}<script>\n${joinModules(file)}</script>`;
   });
 }
+
+// The fragment shaders of a page (the path of its index.html), by the names the renderer links them by (noise, fs,
+// …), in the page's order: on a page from before step 4 of #4, the text of each <script id="…"
+// type="x-shader/x-fragment"> block, less the newline after its opening tag; from step 4 on, the text of its file in
+// glsl/, as the page's js/shaders.js lists and joins them (SHADERS, SHADER_FILES, shaderOf). Either way the text as
+// the page reads it: fragment() takes text.trim() + '\n' of it.
+const require = createRequire(import.meta.url);
+const BLOCK = /<script id="(\w+)" type="x-shader\/x-fragment">\n?([\s\S]*?)<\/script>/g;
+// The page's loader of its shaders (its js/shaders.js, loaded as Node loads a module: SHADERS, SHADER_FILES,
+// shaderOf), or null before step 4. The stamp reads the list of files from it too.
+export function shaderLoader(indexPath = PAGE) {
+  const list = path.join(path.dirname(indexPath), 'js', 'shaders.js');
+  return fs.existsSync(list) ? require(list) : null;
+}
+export function pageShaders(indexPath = PAGE) {
+  const out = new Map();
+  for (const m of fs.readFileSync(indexPath, 'utf8').matchAll(BLOCK)) out.set(m[1], m[2]);
+  const S = shaderLoader(indexPath);
+  if (!S) return out;
+  if (out.size) throw new Error(`${indexPath}: shader blocks (${[...out.keys()]}) beside js/shaders.js`);
+  const texts = new Map(S.SHADER_FILES.map((f) => {
+    const file = path.join(path.dirname(indexPath), 'glsl', f);
+    if (!fs.existsSync(file)) throw new Error(`${indexPath}: its shader file glsl/${f} is not there`);
+    return [f, fs.readFileSync(file, 'utf8')];
+  }));
+  for (const id of Object.keys(S.SHADERS)) out.set(id, S.shaderOf(id, texts));
+  return out;
+}
+// Shaders (a map from name to text, as pageShaders gives) as the blocks of a page from before step 4.
+export const shaderBlocks = (shaders) =>
+  [...shaders].map(([id, text]) => `<script id="${id}" type="x-shader/x-fragment">\n${text}</script>\n\n`).join('');
 
 export function loadPage(indexPath = PAGE) {
   const text = pageText(indexPath);

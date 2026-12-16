@@ -42,6 +42,13 @@ jobs:
           ref: gh-pages
           path: site
 
+      # The stamp (tools/stamp.mjs) imports the page's js/shaders.js, a module: a known Node, as the tests use.
+      - name: Set up Node
+        if: github.event.action != 'closed'
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+
       - name: Update the site
         env:
           PR: ${{ github.event.pull_request.number }}
@@ -76,6 +83,7 @@ jobs:
           fi
           # Stamp the commit into the published page and its sky.css link, so that a
           # browser never mixes a new index.html with an old cached sky.css (tools/stamp.mjs).
+          # It also fails when the shaders' files (glsl/) and the loader's list differ.
           # A pull request from before the script existed is published as it is.
           if [ "$ACTION" != closed ]; then
             if [ -z "$PR" ]; then full="$GITHUB_SHA"; else full="$HEAD_SHA"; fi

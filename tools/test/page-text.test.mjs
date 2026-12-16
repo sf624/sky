@@ -5,12 +5,12 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { PAGE, pageText, joinModules } from '../ref/air.mjs';
+import { PAGE, pageText, joinModules, pageShaders, shaderLoader, shaderBlocks } from '../ref/air.mjs';
 
 const JS = path.join(path.dirname(PAGE), 'js');
 const IMPORT = /^import (?:\{[^}]*\} from )?'\.\/[^']+';$/, EXPORT = /^export \{[^}]*\};$/;
 
-test("this repository's page: every module of js/ put back once, in place of the module tag, without import and export lines", () => {
+test("this repository's page: every module of js/ put back once, in place of the module tag, without import and export lines; the shaders' files before it", () => {
   const html = fs.readFileSync(PAGE, 'utf8');
   const tag = '<script type="module" src="js/main.js"></script>';
   const text = pageText(PAGE);
@@ -19,7 +19,10 @@ test("this repository's page: every module of js/ put back once, in place of the
   const at = html.indexOf(tag);
   assert.equal(text.slice(0, at), html.slice(0, at));
   assert.equal(text.slice(text.length - (html.length - at - tag.length)), html.slice(at + tag.length));
-  const joined = text.slice(at, text.length - (html.length - at - tag.length));
+  // The shaders' files (step 4 of #4) as the blocks they were, before the modules' script.
+  const blocks = shaderLoader(PAGE) ? shaderBlocks(pageShaders(PAGE)) : '';
+  assert.equal(text.slice(at, at + blocks.length), blocks);
+  const joined = text.slice(at + blocks.length, text.length - (html.length - at - tag.length));
   assert.ok(joined.startsWith('<script>\n') && joined.endsWith('</script>'));
   // Its lines are those of the files of js/, each file once, less the import and export lines.
   const lines = joined.slice('<script>\n'.length, -'</script>'.length).split('\n');
@@ -68,6 +71,52 @@ test('a split page: the modules joined depth first in the order of their imports
     assert.equal(pageText(file).split('const A = 1;').length, 2);
     js('c.js', "import { A } from './a.js';\nimport { E } from './e.js';\n  const C = A + E;\nexport { C };\n");
     assert.throws(() => pageText(file), /e\.js/);
+  } finally {
+    fs.rmSync(dir, { recursive: true });
+  }
+});
+
+test("this repository's page: its ten fragment shaders, in the page's order, each from its #version line", () => {
+  const shaders = pageShaders(PAGE);
+  assert.deepEqual([...shaders.keys()], ['noise', 'rolls', 'ice', 'waves', 'far', 'fs', 'mean', 'show', 'enlarge', 'meter']);
+  for (const [id, text] of shaders) {
+    assert.ok(text.startsWith('#version 300 es\n'), id);
+    assert.ok(text.endsWith('\n') && !text.endsWith('\n\n'), id);
+  }
+  // pageText holds each once, as a block
+  const text = pageText(PAGE);
+  for (const [id, t] of shaders) assert.equal(text.split(`<script id="${id}" type="x-shader/x-fragment">\n${t}</script>`).length, 2, id);
+});
+
+test("the shaders of a page: its blocks before step 4 of #4, its files of glsl/ after; pageText the same for both", () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'page-text-'));
+  const file = path.join(dir, 'index.html');
+  try {
+    fs.mkdirSync(path.join(dir, 'js'));
+    fs.writeFileSync(path.join(dir, 'js', 'main.js'), '  const M = 1;\n');
+    const a = '#version 300 es\nvoid main() {}\n', b = '#version 300 es\n// b\n';
+    const blocks = `<script id="a" type="x-shader/x-fragment">\n${a}</script>\n\n<script id="b" type="x-shader/x-fragment">\n${b}</script>\n\n`;
+    const tag = '<script type="module" src="js/main.js"></script>\n</body>\n';
+    fs.writeFileSync(file, `<body>\n${blocks}${tag}`);
+    const before = pageText(file);
+    assert.deepEqual([...pageShaders(file)], [['a', a], ['b', b]]);
+    assert.equal(shaderLoader(file), null);
+    // The same shaders as files, listed by js/shaders.js as the page's is (SHADERS, SHADER_FILES, shaderOf).
+    fs.mkdirSync(path.join(dir, 'glsl', 'sub'), { recursive: true });
+    fs.writeFileSync(path.join(dir, 'glsl', 'a.glsl'), a);
+    fs.writeFileSync(path.join(dir, 'glsl', 'sub', 'b.glsl'), b);
+    fs.writeFileSync(path.join(dir, 'js', 'shaders.js'), "  const SHADERS = { a: 'a.glsl', b: 'sub/b.glsl' };\n"
+      + '  const SHADER_FILES = Object.values(SHADERS);\n  const shaderOf = (id, texts) => texts.get(SHADERS[id]);\n'
+      + 'export { SHADERS, SHADER_FILES, shaderOf };\n');
+    fs.writeFileSync(file, `<body>\n${tag}`);
+    assert.deepEqual([...pageShaders(file)], [['a', a], ['b', b]]);
+    assert.equal(pageText(file), before);
+    // A file the list names that is not there; blocks beside the list.
+    fs.rmSync(path.join(dir, 'glsl', 'sub', 'b.glsl'));
+    assert.throws(() => pageShaders(file), /glsl\/sub\/b\.glsl/);
+    fs.writeFileSync(path.join(dir, 'glsl', 'sub', 'b.glsl'), b);
+    fs.writeFileSync(file, `<body>\n${blocks}${tag}`);
+    assert.throws(() => pageShaders(file), /beside js\/shaders\.js/);
   } finally {
     fs.rmSync(dir, { recursive: true });
   }
