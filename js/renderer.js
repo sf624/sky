@@ -9,7 +9,7 @@ import { orbitShare, placed, landPlace, landBearing, landWindow, landFrame, bigO
 import { cameraOf } from './camera.js';
 import { nextFrame, soon, slices } from './slices.js';
 import { countMemory, countDraws, midLines } from './gl.js';
-import { shaderText, shaderFiles } from './shaders.js';
+import { shaderText, shaderFiles, starBytes } from './shaders.js';
 import { withDefines, nameLog } from './glsl.js';
 import { landSayPlace } from './labels.js';
   const WEAK_CHROMA = [0.3, 0.8];
@@ -701,7 +701,7 @@ import { landSayPlace } from './labels.js';
     // first frame waits for it. Run after the others, in slices a frame, it
     // held the first picture back by 0.4 s.
     const scattered = slices([buildMultiScatter(forHaze)], () => {}, soon);
-    await slices([buildStars()], share => done(0.13 + 0.17 * share), soon);
+    await slices([buildStars(starBytes())], share => done(0.13 + 0.17 * share), soon);
     mark('tables built');
 
     // The triangle that covers the view, for every program.

@@ -70,6 +70,22 @@ export function pageShaders(indexPath = PAGE) {
   // (From step 6 on, joinShaders gives each shader as { text, files }.)
   return new Map([...S.joinShaders(texts)].map(([id, j]) => [id, typeof j === 'string' ? j : j.text]));
 }
+// The star catalogue of a page (the path of its index.html), as its bytes (a Uint8Array; data/stars.md gives the
+// record's layout): on a page from before step 7 of #4, the base64 of its <script id="stars"> block; from step 7 on,
+// its file of data/ that the page's js/shaders.js names (STARS).
+const STAR_BLOCK = /<script id="stars" type="application\/octet-stream">([^<]*)<\/script>/;
+export function pageStars(indexPath = PAGE) {
+  const block = STAR_BLOCK.exec(fs.readFileSync(indexPath, 'utf8')), stars = shaderLoader(indexPath)?.STARS;
+  if (stars) {
+    if (block) throw new Error(`${indexPath}: a stars block beside data/${stars}`);
+    const file = path.join(path.dirname(indexPath), 'data', stars);
+    if (!fs.existsSync(file)) throw new Error(`${indexPath}: its star file data/${stars} is not there`);
+    return new Uint8Array(fs.readFileSync(file));
+  }
+  if (!block) throw new Error(`${indexPath}: no star catalogue (no stars block, no star file)`);
+  return new Uint8Array(Buffer.from(block[1].trim(), 'base64'));
+}
+
 // Shaders (a map from name to text, as pageShaders gives) as the blocks of a page from before step 4.
 export const shaderBlocks = (shaders) =>
   [...shaders].map(([id, text]) => `<script id="${id}" type="x-shader/x-fragment">\n${text}</script>\n\n`).join('');

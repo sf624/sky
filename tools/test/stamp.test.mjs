@@ -168,6 +168,8 @@ test("the shaders' files: the loader's list (js/shaders.js) and the files of gls
 });
 
 test("the data files: the loader's list (DATA_FILES of js/shaders.js) and the files of data/ are the same", () => {
+  assert.deepEqual(listedData(join(ROOT, 'index.html')), ['stars.bin']);
+  assert.deepEqual(data, ['stars.bin']);
   assert.deepEqual(listProblems(listedData(join(ROOT, 'index.html')), data, 'data'), []);
   assert.deepEqual(listProblems(['stars.bin'], ['moon.bin', 'stars.bin'], 'data'), ["data/moon.bin is not in the loader's list (js/shaders.js)"]);
   assert.deepEqual(listProblems(['stars.bin'], [], 'data'), ['the loader lists data/stars.bin, not a file of data/']);

@@ -1,6 +1,6 @@
 # Runs the unit tests of tools/ (no GPU, no browser, no network), and the smoke test of the page on every pull request
-# and on each push to main. The Python test of tools/make-land-tiles.py is left out:
-# it needs numpy and Pillow.
+# and on each push to main. The Python test of tools/make-stars.py runs on the runner's own Python (standard library
+# only); the one of tools/make-land-tiles.py is left out: it needs numpy and Pillow.
 name: test
 
 on:
@@ -23,6 +23,7 @@ jobs:
         with:
           node-version: 22
       - run: node --test tools/test/*.test.mjs
+      - run: python3 -m unittest discover -s tools/test -p 'make_stars_test.py'
 
   # The page starts: headless Chrome on SwiftShader (the runner has no GPU) opens it at 320x180. Fails on a
   # shader that does not compile or link, a console error or exception, a failed request for a file beside
