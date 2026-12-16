@@ -996,7 +996,7 @@
     }
    },
    "bad": "#115",
-   "fixed": "#208"
+   "fixed": "#266"
   },
   {
    "name": "heaps-clustered-40km-few",
@@ -5172,7 +5172,7 @@
     }
    ],
    "bad": "#213",
-   "fixed": "#208",
+   "fixed": "#266",
    "note": "Cloud 0.5, the start below, the glint left of the region. clumping (the cover's spread over 8 by 5 windows over its mean): 0.35 on main, 0.62 with the low clouds' field. bigCover with d 30 px (clouds of some 11 km and more, as connected in the mask): 0.00 on main, 0.28 with the field (0.83 with the first form's ceiling of 0.8, whose decks read as flat white plates)."
   },
   {
@@ -5192,7 +5192,7 @@
      "max": 0.012
     }
    ],
-   "fixed": "#208",
+   "fixed": "#266",
    "note": "Cloud 0.5, 100 km east of the start, 10 degrees down: the largest smooth bright part of the lower half. 0.006 on main (heaps only), 0.019 with the ceiling of 0.8 (a deck; the first form of #208, never merged), 0.006 with the ceiling of 0.62 (dense heaps with small bits of sheet)."
   },
   {
@@ -5249,7 +5249,7 @@
     }
    ],
    "bad": "#213",
-   "fixed": "#208",
+   "fixed": "#266",
    "note": "Cloud 0.5, 10 degrees down from 11 km, every 256 km (the weather map's size) to 2816 km east of the start. The largest correlation of two stills: 1.000 on main (within 1250 km the same heaps every 256 km), 0.934 with the low clouds' field (the sea's gradient towards the horizon is common to all)."
   }
  ]
