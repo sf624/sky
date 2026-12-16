@@ -72,7 +72,7 @@ select).
 | `camera.js` | The camera of a view from the aircraft (`cameraOf`), the aircraft's own axes (`airframe`), and the view of the moment (`view`). |
 | `slices.js` | Work done a slice at a time between frames (`slices`, `nextFrame`, `soon`). |
 | `gl.js` | The counts for `?stats` (`countMemory`, `countDraws`), and `fs` with or without the middle clouds' lines (`midLines`). |
-| `shaders.js` | The shaders' files: the file of each shader (`SHADERS`), every file to fetch (`SHADER_FILES`), the fetch (`loadShaders`) and each shader's text once it is in (`shaderText`). |
+| `shaders.js` | The shaders' files: the file of each shader (`SHADERS`), every file to fetch (`SHADER_FILES`), the fetch (`loadShaders`), the files' texts made the shaders' texts once, right after it (`joinShaders`), the page's one loading of them that every loading of the renderer waits for (`shadersLoaded`), and each shader's text once it is in (`shaderText`). |
 | `labels.js` | The panel's elements and the hero's (`hero`, `panel`, `fsButton`, `langSelect`), their labels (`showLabels`, `altText`, `speedText`), the land's line of place names (`landSayPlace`). |
 | `renderer.js` | `makeSky`, whole: the renderer (see the next sections), and the land's colours before it (`landBasis`). Its parts share some 45 `let`s across their closures; it cannot be cut without rewriting. |
 | `loop.js` | The frame loop: a frame asked for (`kick`, `update`), the frame itself, the haze rebuilt in slices; the renderer in use (`render`), `loaded`, and the `debug` record of the last frame. |
@@ -82,9 +82,9 @@ select).
 | `steering.js` | Steering by keys and by the stick: turning, climbing, banking, levelling off (`fly`, `steers`). |
 | `panel.js` | Dragging to look around, the overlays that get out of the sky's way (`showIntro`, `wake`), the language, full screen. |
 | `startview.js` | The first view from the address (`?time`, `?moon`, `?now`, `?rate`, `?play`, the place and the attitude), run once. |
-| `quality.js` | The loading bar, `?stats` (its overlay and the bench), the quality levels and their automatic choice, `load`, `fail`, `fall` and `restart`. |
+| `quality.js` | The loading bar, `?stats` (its overlay and the bench), the quality levels and their automatic choice, `load` (it waits for the shaders' files first), `fail`, `fall` and `restart`. |
 | `debug.js` | `?debug=1` and the I key: the build, the address that draws this view again, the renderer, the canvas and the frame time, in a corner (`setDebug`). |
-| `main.js` | The entry: it imports every module in the order in which they run, fills the three hooks, asks for the shaders' files (`loadShaders`), and starts the loading after the first paint, once they are in (`load`, then the first frame). |
+| `main.js` | The entry: it imports every module in the order in which they run, fills the three hooks, asks for the shaders' files (`shadersLoaded`), and starts the loading after the first paint (`load`, which waits for the files, then the first frame). |
 
 There is one canvas, `#sky`, the hero: the view from an aircraft. Clouds,
 sea, cirrus, glare. It flies (900 km/h by default) and is drawn as a mean
@@ -210,9 +210,10 @@ The JS then runs once, at load, and does little:
    starts 65 degrees to the side of the sun; without `heading`, the
    aircraft flies 60 degrees to the left of the view.
 2. **The loading.** The shaders' files of `glsl/` are asked for as soon as
-   the modules have run, all at once (`loadShaders`). After the first paint
-   (an animation frame, then a message), and once every file is in,
-   `makeSky` for `#sky` makes the renderer. It is an `async`
+   the modules have run, all at once, once a visit (`shadersLoaded`); when
+   every file is in, their texts become the shaders' texts (`joinShaders`).
+   After the first paint (an animation frame, then a message), `load` waits
+   for that, and `makeSky` for `#sky` makes the renderer. It is an `async`
    function: it waits a frame (`nextFrame`) wherever it would otherwise
    hold the main thread or wait for the GPU. Its steps:
    - `getContext`, and the extensions.
@@ -291,7 +292,9 @@ The JS then runs once, at load, and does little:
    without WebGL2 or if the loading failed). A shader's file that does not
    load (a status other than 2xx, or no network) fails the start at once,
    the same way, with the file's name in the message: no level is tried
-   and nothing asks again. A loading that fails (a
+   and nothing asks for the file again. A later loading (a level chosen in
+   the panel) waits for the same failed fetch and fails at once with the
+   same message. A loading that fails (a
    program did not compile, or the context was lost) is tried again a
    quality level lower (see [Quality levels](#quality-levels)). If it
    fails at every level, or there is no WebGL2, the error goes to the

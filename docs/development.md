@@ -1121,6 +1121,9 @@ to `main`, in two jobs:
 - `unit`: the unit tests of `tools/` (`node --test tools/test/*.test.mjs`).
 - `smoke`: the page starts. Headless Chrome on SwiftShader (the runners
   have no GPU) opens it at 320x180, steps 4 frames and takes a picture.
+  The test's server answers the shaders' files of `glsl/` a second late,
+  as a slow network would, so that a start that does not wait for them
+  fails.
   It fails on a shader that does not compile or link, or whose file in
   `glsl/` does not load (the page then says `data-sky="failed"`), a console error or an uncaught exception, a failed
   request for a file beside the page (a 404 is a console error), a first
