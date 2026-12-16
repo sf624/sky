@@ -1,127 +1,20 @@
 import { RAD, FOV, AIR_LOOK, HERO_PIXELS, QUALITY, LEVELS, CRUISE, ALT_MIN, ALT_LINEAR, ALT_MAX, ALT_STEP, ALT_LOG_STEPS, WEATHER_KM, SCALE_AIM } from './constants.js';
 import { setHeroPixels, drawnSize } from './sizes.js';
-import { buildMultiScatter } from './atmosphere.js';
-import { setLow, MID_RANGE, setMid, state, setBuiltHaze, builtHaze } from './state.js';
+import './atmosphere.js';
+import { setLow, MID_RANGE, setMid, state } from './state.js';
 import { onClock, LUNATION } from './astronomy.js';
 import './stars.js';
 import './exposure.js';
-import { LAND_ON } from './flags.js';
+import { LAND_ON, params, stats } from './flags.js';
 import { bigWrap, landStep, landBearing } from './world.js';
 import { celestial, YEAR_MIN, YEAR_MAX, yearGiven, YEAR, setYEAR } from './celestial.js';
 import { airframe, cameraOf } from './camera.js';
-import { nextFrame, soon, slices } from './slices.js';
+import { nextFrame } from './slices.js';
 import './gl.js';
 import { time, moon, date, haze, play, alt, altOut, wind, speed, lat, lon, clockSelect, showLabels, altText, speedText } from './labels.js';
 import { makeSky } from './renderer.js';
-
-  // ---------- Wiring ----------
-  // The way made stays within the weather map (the shader computes in single precision).
-  const wrap = x => ((x % WEATHER_KM) + WEATHER_KM) % WEATHER_KM;
-  const heroCanvas = document.getElementById('sky');
-  // The view from the aircraft, once it is made (see Loading). Without
-  // WebGL2 the canvas keeps its CSS gradient.
-  let render = null, loaded = false;
-
-  // A change draws everything afresh. Frames follow one another while the
-  // view needs them: the aircraft flies, or its picture is not yet clean.
-  // Then the drawing stops; and nothing is drawn in a hidden tab, nor
-  // before the loading has ended.
-  let queued = false, changed = false, running = false, lastFrame = 0;
-  // ?debug=1: the smoothed time between frames (ms) while they run, and when it was last updated.
-  const debug = { on: false, ms: 0, at: 0 };
-  // The table of multiple scattering takes some 1.05 to 1.25 s of script to build again (node).
-  // While the haze slider moves it waits; HAZE_WAIT ms after the last move
-  // (on the first frame, at once) it is built as a job, run by `slices`
-  // between the frames (hazeJob), and the frames draw the old table until
-  // it is done: built in one go, in a frame, it held the picture for 0.32
-  // to 0.47 s on Direct3D 11 at each change of the weather. The job writes
-  // the tables (msData, upData) only in its last slice; then builtHaze
-  // takes its haze, which draws the picture, the air's table and the sky's
-  // light on the clouds again (see `look` in render). A change of the haze
-  // while it runs ends it (return), and the wait begins again.
-  const HAZE_WAIT = 250;
-  let seenHaze = null, hazeAt = -Infinity, hazeJob = null;
-  const buildHaze = haze => {
-    const job = hazeJob = buildMultiScatter(haze);
-    job.haze = haze;
-    slices([job], () => {}, soon).then(() => {
-      if (hazeJob !== job) return;
-      hazeJob = null;
-      setBuiltHaze(haze);
-      update();
-    });
-  };
-  const dropHaze = () => {
-    if (hazeJob) hazeJob.return();
-    hazeJob = null;
-  };
-  function frame(now) {
-    queued = false;
-    if (document.hidden) {
-      running = false;
-      return;
-    }
-    const fresh = changed;
-    changed = false;
-    if (fresh) {
-      if (state.haze !== seenHaze) {
-        if (seenHaze !== null) hazeAt = now;
-        seenHaze = state.haze;
-      }
-      if (render && builtHaze !== state.haze) {
-        if (now - hazeAt >= HAZE_WAIT) {
-          if (!hazeJob || hazeJob.haze !== state.haze) {
-            dropHaze();
-            buildHaze(state.haze);
-          }
-        } else {
-          dropHaze();
-          setTimeout(update, HAZE_WAIT - (now - hazeAt));
-        }
-      } else dropHaze();
-      celestial();
-      showLabels();
-    }
-    // The aircraft flies on, in real time: the clouds and the sea come
-    // towards it. After a pause it does not jump.
-    const dt = running ? Math.min(Math.max(now - lastFrame, 0) / 1000, 0.1) : 0;
-    if (debug.on && running && now > lastFrame) {
-      debug.ms = debug.at && now - debug.at < 1000 ? debug.ms + (now - lastFrame - debug.ms) * 0.1 : now - lastFrame;
-      debug.at = now;
-    }
-    lastFrame = now;
-    const steering = fly(dt);
-    // (With ?land=1, the sun, the moon and the stars over the place reached: see landStep and landSky.)
-    if (LAND_ON && dt && state.speed) celestial();
-    let more = false;
-    const began = stats ? performance.now() : 0;
-    if (stats) stats.parts.draws = stats.parts.pixels = 0;
-    try {
-      more = !!render && render(fresh, now);
-      if (stats && render && stats.parts.draws) {
-        stats.js.push([began, performance.now() - began]);
-        stats.drawn = [stats.parts.draws, stats.parts.pixels];
-      }
-    } catch (err) {
-      // (A level that fails while it draws: see fall.)
-      fall(err);
-    }
-    // (While a control is held the frames go on, even at rest, where the
-    // picture may have settled before the view begins to turn.)
-    running = more || steering && !!render;
-    drawHud();
-    if (running) kick();
-  }
-  function kick() {
-    if (queued || !loaded) return;
-    queued = true;
-    requestAnimationFrame(frame);
-  }
-  function update() {
-    changed = true;
-    kick();
-  }
-  document.addEventListener('visibilitychange', () => { if (!document.hidden) kick(); });
+import { wrap, heroCanvas, render, setRender, loaded, setLoaded, debug, kick, update, connectLoop } from './loop.js';
+connectLoop({ fly, fall, drawHud });
   const moonAgeOn = day => {
     const jd = Date.UTC(YEAR, 0, day, 3) / 864e5 + 2440587.5;       // noon in Japan
     return ((jd - 2451550.26) % LUNATION + LUNATION) % LUNATION;
@@ -158,8 +51,6 @@ import { makeSky } from './renderer.js';
       update();
     });
   }
-  // A view can be given in the address: ?time=17.5&cloud=0.7&yaw=120&pitch=-10
-  const params = new URLSearchParams(location.search);
   // ---------- Weather ----------
   // A weather of WEATHERS sets the sliders of WEATHER_SLIDERS, the middle
   // layer's record and the place: chosen from the list, its usual values;
@@ -1223,11 +1114,6 @@ import { makeSky } from './renderer.js';
   // lost and the levels that failed, and the GPU's name. Without it,
   // nothing of this runs.
   const STATS_SPAN = 3000;
-  const stats = params.has('stats') && params.get('stats') !== '0'
-    ? { frames: [], shown: 0, shownAt: 0, gpu: [], js: [], memory: { bytes: 0 }, first: null, lost: 0, element: null, bench: params.get('stats') === 'bench' ? [] : null, bench3: params.get('stats') === 'bench3' ? { lines: ['bench3: waiting'] } : null,
-        // The parts of a frame: the script's time in each (a mean over the
-        // last few dozen frames), and the draws and pixels of the last frame.
-        parts: { mean: new Map(), lap(name, ms) { this.mean.set(name, (this.mean.get(name) ?? ms) * 0.95 + ms * 0.05); }, draws: 0, pixels: 0 } } : null;
   function showStats() {
     stats.shownAt = performance.now();
     if (!stats.element) {
@@ -1696,7 +1582,7 @@ import { makeSky } from './renderer.js';
       gpu = g ? String(g.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : g.RENDERER)) : 'no WebGL2';
     } catch (e) {}
     why.textContent = (String(err && err.message || err).trim().slice(0, 1600) + '\n' + gpu).trim();
-    render = null;
+    setRender(null);
     hero.dataset.sky = 'failed';
   }
   // A failure once the page draws: a level lower, or the message. (At the
@@ -1723,7 +1609,7 @@ import { makeSky } from './renderer.js';
     restarting = true;
     const asked = choice;
     measure = null;
-    render = null;
+    setRender(null);
     level = to;
     if (choice === 'auto') remember();
     showQuality();
@@ -1735,7 +1621,7 @@ import { makeSky } from './renderer.js';
     share = 0;
     loadingLine.style.setProperty('--done', 0);
     try {
-      render = await load();
+      setRender(await load());
       hero.dataset.sky = 'ready';
       said.dataset.t = 'loading';
       said.textContent = TEXT[LANG].loading;
@@ -1861,8 +1747,8 @@ import { makeSky } from './renderer.js';
       return null;
     })
     .then(made => {
-      render = made;
-      loaded = true;
+      setRender(made);
+      setLoaded(true);
       hero.dataset.sky = made ? 'ready' : 'failed';
       if (choice === 'auto' && made) remember();
       kick();
