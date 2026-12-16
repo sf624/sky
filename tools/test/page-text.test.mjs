@@ -101,13 +101,14 @@ test("the shaders of a page: its blocks before step 4 of #4, its files of glsl/ 
     const before = pageText(file);
     assert.deepEqual([...pageShaders(file)], [['a', a], ['b', b]]);
     assert.equal(shaderLoader(file), null);
-    // The same shaders as files, listed by js/shaders.js as the page's is (SHADERS, SHADER_FILES, shaderOf).
+    // The same shaders as files, listed and joined by js/shaders.js as the page's are (SHADER_FILES, joinShaders).
     fs.mkdirSync(path.join(dir, 'glsl', 'sub'), { recursive: true });
     fs.writeFileSync(path.join(dir, 'glsl', 'a.glsl'), a);
     fs.writeFileSync(path.join(dir, 'glsl', 'sub', 'b.glsl'), b);
     fs.writeFileSync(path.join(dir, 'js', 'shaders.js'), "  const SHADERS = { a: 'a.glsl', b: 'sub/b.glsl' };\n"
-      + '  const SHADER_FILES = Object.values(SHADERS);\n  const shaderOf = (id, texts) => texts.get(SHADERS[id]);\n'
-      + 'export { SHADERS, SHADER_FILES, shaderOf };\n');
+      + '  const SHADER_FILES = Object.values(SHADERS);\n'
+      + '  const joinShaders = (files) => new Map(Object.entries(SHADERS).map(([id, f]) => [id, files.get(f)]));\n'
+      + 'export { SHADERS, SHADER_FILES, joinShaders };\n');
     fs.writeFileSync(file, `<body>\n${tag}`);
     assert.deepEqual([...pageShaders(file)], [['a', a], ['b', b]]);
     assert.equal(pageText(file), before);

@@ -10,7 +10,7 @@ import { pageShaders } from '../ref/air.mjs';
 
 const ROOT = fileURLToPath(new URL('../../', import.meta.url));
 const S = await import('../../js/shaders.js');
-const { SHADERS, SHADER_FILES, shaderUrl, loadShaders, shadersLoaded, shaderOf, shaderText } = S;
+const { SHADERS, SHADER_FILES, shaderUrl, joinShaders, loadShaders, shadersLoaded, shaderText } = S;
 
 test('every file of glsl/ is in the loader\'s list, and every file it lists is there', () => {
   assert.deepEqual([...SHADER_FILES].sort(), shaderFilesOnDisk(ROOT));
@@ -105,11 +105,27 @@ test('a failed loading is never an unhandled rejection, though the start waits f
   assert.deepEqual(unhandled, []);
 });
 
-test('shaderOf: a shader by name from the texts of the files; an unknown name or a missing text throws', () => {
-  const texts = new Map(SHADER_FILES.map((f) => [f, `text of ${f}`]));
-  assert.equal(shaderOf('fs', texts), 'text of scene.glsl');
-  assert.throws(() => shaderOf('nothing', texts), /not loaded/);
-  assert.throws(() => shaderOf('fs', new Map()), /not loaded/);
+test("joinShaders: the texts of the files as the shaders' texts, by name, once; a missing file throws", () => {
+  const files = new Map(SHADER_FILES.map((f) => [f, `text of ${f}`]));
+  const texts = joinShaders(files);
+  assert.deepEqual([...texts.keys()], Object.keys(SHADERS));
+  assert.equal(texts.get('fs'), 'text of scene.glsl');
+  files.delete('meter.glsl');
+  assert.throws(() => joinShaders(files), /glsl\/meter\.glsl is not loaded/);
+});
+
+test("a join that fails fails the loading, logged once, as a failed fetch does; the texts stay those of before", async () => {
+  await loadShaders(fakeFetch([]), '');
+  const before = shaderText('fs');
+  // A file the fetch answers, but which the join does not find: the join fails.
+  const [err, said] = await quiet(() => loadShaders(async (url) => {
+    const r = await fakeFetch([])(url);
+    return url.includes('/glsl/rolls.glsl') ? { ...r, text: async () => undefined } : r;
+  }, '').then(() => null, (e) => e));
+  assert.match(err && err.message, /glsl\/rolls\.glsl is not loaded/);
+  assert.equal(said.length, 1);
+  assert.equal(shaderText('fs'), before);
+  await assert.rejects(shadersLoaded(), /rolls/);
 });
 
 test("a preload link for each file the loader fetches, at the loader's address and in its mode, on the sources and stamped", () => {
