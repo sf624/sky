@@ -51,7 +51,12 @@ cannot be assigned. The split goes on in steps (issue #4); until it ends,
 | `flags.js` | What the address asks for at load: `?res`, `?enlarge=0`, `?land=1`, `?greys=0`. |
 | `world.js` | The share of orbit, the weather at large, the land's place and axes, `farElev`. |
 | `celestial.js` | `celestial()`: the sun, the moon and the lights in `state`; the year asked for (`?year=`). |
-| `main.js` | The rest: the camera, the renderer (`makeSky`), the frame loop, the panel, steering, the HUD, the sound's link, quality, `?stats`, `?debug`, and the start. |
+| `camera.js` | The camera of a view from the aircraft (`cameraOf`), and the aircraft's own axes (`airframe`). |
+| `slices.js` | Work done a slice at a time between frames (`slices`, `nextFrame`, `soon`). |
+| `gl.js` | The counts for `?stats` (`countMemory`, `countDraws`), and `fs` with or without the middle clouds' lines (`midLines`). |
+| `labels.js` | The panel's elements, their labels (`showLabels`, `altText`, `speedText`), the land's line of place names (`landSayPlace`). |
+| `renderer.js` | `makeSky`, whole: the renderer (see the next sections), and the land's colours before it (`landBasis`). Its parts share some 45 `let`s across their closures; it cannot be cut without rewriting. |
+| `main.js` | The rest: the frame loop, the panel's controls, steering, the HUD, the sound's link, quality, `?stats`, `?debug`, and the start. |
 
 There is one canvas, `#sky`, the hero: the view from an aircraft. Clouds,
 sea, cirrus, glare. It flies (900 km/h by default) and is drawn as a mean
