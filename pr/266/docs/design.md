@@ -1881,7 +1881,14 @@ the joins between its kinds drew flat-topped blocks, walls and rims.)
     the waves' maps are one of them already; the clouds' passes read 10.
     (The field drawn in the march, the noise's six octaves at each step,
     took the clouds' pass from 5.8 to 8.4 ms at 11 km on this machine's
-    GPU.)
+    GPU.) On Direct3D 11 the frame takes up to 1.30 times main's
+    (`d3dperf`, 1920 x 1080, 2026-12-17: altocumulus 1.30, default
+    1.20, cirrus 1.16, heaps at 3 km 1.12, overcast 1.04). Of the
+    default's fifth, some 5 % stays with the field's code in place but
+    never read, some 7 % are the reads, the rest the cloud it adds far
+    off. Read once per point of light, or twice per 2 km of the ray and
+    mixed between, or with the far branch as a loop the compiler cannot
+    flatten, it was no faster.
 - **The weather map turned from cell to cell** (`mapCells`, `cellPlace`):
   from orbit the 256 km map showed as a grid, and its systems (some 85 km,
   three to the map, on the lattice of their noise) as a lattice of blotches
