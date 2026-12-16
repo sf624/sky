@@ -6,9 +6,9 @@ The page includes the following code and data by others (BSD-3-Clause, CC0-1.0, 
 
 | Component | Version | License | Included as |
 | --- | --- | --- | --- |
-| [Hash without Sine](https://www.shadertoy.com/view/4djSRW), by David Hoskins | 2014 | MIT | `hash` (hash12) in the shaders `glsl/scene.glsl`, `mean.glsl`, `show.glsl` and `enlarge.glsl`, and `hash3` (hash13) in `glsl/scene.glsl` |
+| [Hash without Sine](https://www.shadertoy.com/view/4djSRW), by David Hoskins | 2014 | MIT | `hash` (hash12) in the shaders `glsl/scene/helpers.glsl` (a part of the scene's shader), `mean.glsl`, `show.glsl` and `enlarge.glsl`, and `hash3` (hash13) in `glsl/scene/night.glsl` |
 | [Tex2DCatmullRom.hlsl](https://gist.github.com/TheRealMJP/c83b8c0f46b63f3a88a5986f4fa982b1), by MJP | gist of 2016 | MIT | the weights and the nine bilinear reads of the Catmull-Rom filter in the shader `glsl/mean.glsl`, in GLSL |
-| [hash-prospector](https://github.com/skeeto/hash-prospector), by Chris Wellons: `lowbias32` | master branch, read 2026-11-16 | Unlicense | `ihash` in the shaders `glsl/noise.glsl`, `rolls.glsl`, `ice.glsl`, `waves.glsl`, `far.glsl` and `scene.glsl` |
+| [hash-prospector](https://github.com/skeeto/hash-prospector), by Chris Wellons: `lowbias32` | master branch, read 2026-11-16 | Unlicense | `ihash` in the shaders `glsl/noise.glsl`, `rolls.glsl`, `ice.glsl`, `waves.glsl`, `far.glsl` and `scene/helpers.glsl` (a part of the scene's shader) |
 | [Mulberry32](https://gist.github.com/tommyettinger/46a874533244883189143505d203312c), by Tommy Ettinger: `mulberry32.c` | 2017, read 2026-11-21 | CC0-1.0 | `rngOf` in the script `towers` of `index.html` (the worker of `?grid=1`), in JavaScript |
 | [FidelityFX Super Resolution 1](https://github.com/GPUOpen-Effects/FidelityFX-FSR), by AMD: `ffx_fsr1.h` (EASU and RCAS) | 1.0 (v1.20210629, read 2026-11-21) | MIT | the edge-adaptive enlargement and the contrast-adaptive sharpening of the shader `glsl/enlarge.glsl` (the kernel, the measure of an edge, the limits of the sharpening), in GLSL |
 
