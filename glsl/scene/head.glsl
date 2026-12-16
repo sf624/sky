@@ -190,10 +190,18 @@ uniform sampler2D uWeather;
 // (Finer maps cost frame time on Direct3D 11, as they fall out of the GPU's cache: 1024 texels, 1.04 to 1.08x. So
 // did the read shaken by a step from frame to frame, which would have smoothed the steps in the mean: overcast 1.15x.)
 uniform sampler2D uFar;
+// Maps of the waves, repeating (drawn at start). Layer 0: R, G: the slope
+// of a wind sea along x and z, in units of its rms; B: the slope squared;
+// A: streaks. Layer 1: fields of roughness and foam (see the waves shader).
+// From layer 2 the low clouds' field in tiles (see lowField): in this
+// texture, which the scene reads already, as the scene reads 16 textures.
+uniform sampler2DArray uWaves;
 // The tops (see clouds): for each texel of the weather map, how high the
 // march may meet cloud within 1, 2, 4 and 8 texels of it (R, G, B, A: 250
-// m to 2 km), as a share of CB to CT. Made with the clouds' amount.
-uniform sampler2D uTops;
+// m to 2 km), as a share of CB to CT. Made with the clouds' amount: layer
+// 0 for the slider's, layer 1 for every amount the low clouds' field makes
+// of it (lowCeiling).
+uniform highp sampler2DArray uTops;
 #ifdef CIRRUS_PASS
 // The cirrus's pass (see highCloud): tHigh and lk, as their bits, and Th as
 // the depth. One target: see below.

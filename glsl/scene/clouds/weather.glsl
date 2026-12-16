@@ -120,6 +120,7 @@ float columnOnly = 0.0;
 // The map of the tops reads the field at a place on the map and a height.
 vec2 topsX;
 float topsH;
+float topsCloud;
 #endif
 // ONE density for every low cloud, after Schneider (2015, 2017): a base
 // shape from the noise, times a profile over the height of the layer there,
@@ -290,32 +291,68 @@ float bigField(vec2 a) {
   float l = textureLod(uFar, a / BIG_KM + 0.5 / FAR_MAP, 0.0).a, m = textureLod(uFar, a * (BIG_FINE.x / BIG_KM) + 0.37, 0.0).a;
   return l * (1.0 - BIG_FINE.y * (1.0 - m));
 }
-// The low clouds' amount at xe. Within BIG_NEAR.x of the place 0,0 the slider's alone (and where no place in view
-// lies beyond, uBigOn.x 0); from BIG_NEAR.y the weather at large's: the slider's in logit, moved by BIG_TWO.x times
-// the field m less its median BIG_TWO.y, two-sided: decks where m is high, clear regions where it is low, as much of
-// each as of the other at any slider. m is the large read of far's map and the same read BIG_FINE.x times smaller
-// (140 to 430 km) added; in between the move grows with the distance, so that the slider's weather goes over to the
-// field's along the field's own shapes, not on a circle. So the slider says the weather of the start, and the weather
-// of the middle place elsewhere; beyond the start, no more than DECK_TOP or the slider's. (As s e / (1 - s + s e),
-// e = exp(the move): sigma(logit(s) + move) without a log, whole at s 1 and none at 0. By the slider times a field of at most 1, as before, no place was ever a deck unless the
-// slider was: from orbit the clouds were an even speckle, with no decks, no edges and no clear regions.)
+// The low clouds' amount at xe. Within LOW_NEAR.x of the place 0,0 (the start: the page opens there and the tools
+// look there) the slider's alone, exactly. Beyond, the low clouds' field (lowField) moves it in logit: sigma(logit(s)
+// + LOW_G f), f the field in units of its spread, its median 0: the slider says the cloud at the start and the median
+// cloud elsewhere. The move grows from LOW_NEAR.x to LOW_NEAR.y, so the field rises out of the slider's sky along its
+// own shapes, not on a circle; it is whole by 100 km, where the eye at 11 km sees the horizon's haze. Where f is high
+// the heaps stand denser, with bits of sheet among them, where it is low they thin to lanes and clear regions. A
+// ceiling holds the cloud to max(s, top), top LOW_TOP less LOW_HOLE where the field's fine octaves are low: just
+// past the point where the page begins to join heaps into a sheet (0.575 at a mean region: turn in cloudShape), so
+// that the field makes dense fields of heaps with bits of sheet and no decks (with a ceiling of 0.8, decks of tens
+// of km read as flat white plates), and over the slider's own sheet never more than the slider. From BIG_NEAR.x the
+// weather at large moves it too: BIG_TWO.x times its field m less the median BIG_TWO.y, two-sided, decks where m is high, clear regions
+// where it is low (m: the large read of far's map and the same read BIG_FINE.x times smaller, 140 to 430 km), its
+// move growing to BIG_NEAR.y and the ceiling going over to DECK_TOP. (As s e / (1 - s + s e), e = exp(the move):
+// sigma(logit(s) + move) without a log, whole at s 1 and none at 0. With the slider's cloud everywhere within
+// 1250 km, the view from orbit and a long flight were an even sprinkle of heaps of one size: #208.)
 // Every term that goes by how much low cloud there is reads it here: the clouds' record, their mean shade on the air
 // (shadeMean), what they leave of the sky's light under them (underAt) and what they send back up (groundAt). (By the
 // slider's alone, a clear region far from the start was lit as under the slider's deck: at cloud 0.9 the sea there
 // got some 0.35 of its sky's light.)
+// (The law's constants, between EXP_DEF and its #endif: tools' copies of the page replace them to try others.)
+#ifndef EXP_DEF
+#define EXP_DEF
+const vec2 LOW_NEAR = vec2(20.0, 100.0);
+const float LOW_G = 2.0;
+const float LOW_TOP = 0.62;
+const float LOW_HOLE = 0.232;
+const vec2 LOW_HOLES = vec2(0.5, 1.5);
+#endif
+// The low clouds' field at the place a on the weather at large (the shader far draws it once, into tiles of the
+// waves' maps from layer LOW_LAYER on: see lowField there): in units of its spread, its median 0.
+const float LOW_LAYER = 2.0, LOW_TILE = 510.0, LOW_TILES = 4.0, LOW_RANGE = 4.0;
+vec2 lowField(vec2 a) {
+  vec2 s = fract(a / BIG_KM) * (LOW_TILE * LOW_TILES) - 0.5, t = clamp(floor(s / LOW_TILE), 0.0, LOW_TILES - 1.0);
+  vec3 v = textureLod(uWaves, vec3((s - LOW_TILE * t + 1.5) / (LOW_TILE + 2.0), LOW_LAYER + t.x + LOW_TILES * t.y), 0.0).rgb;
+  return LOW_RANGE * (2.0 * vec2(dot(v.rg, vec2(65280.0, 255.0)) / 65535.0, v.b) - 1.0);
+}
+// The most cloud the low clouds' field makes of the slider's s anywhere within BIG_NEAR.x (bigCloud's ceiling where
+// the field is whole, before its holes): for the map of the tops.
+float lowCeiling(float s) {
+  return max(s, LOW_TOP);
+}
 float bigCloud(vec2 xe) {
   vec2 a = bigPlace(xe);
   float r = length(a);
-  if (r <= BIG_NEAR.x) return uCloud;
-  float l = textureLod(uFar, a / BIG_KM + 0.5 / FAR_MAP, 0.0).a, f = textureLod(uFar, a * (BIG_FINE.x / BIG_KM) + 0.37, 0.0).a;
-  float w = smoothstep(BIG_NEAR.x, BIG_NEAR.y, r), e = exp(BIG_TWO.x * (l + f - BIG_TWO.y) * w);
-  // (The ceiling, mix(1, max(DECK_TOP, uCloud), w), written without a term of uniforms alone: Microsoft's compiler
-  // took max(DECK_TOP, uCloud) out of the march's loop and kept it live through it, and on Direct3D 11 the overcast
-  // at the start, where this line never runs, took 1.13 to 1.16 times main's frame time; as here, 1.01.)
-  return min(uCloud * e / (1.0 - uCloud + uCloud * e), max(1.0 - (1.0 - DECK_TOP) * w, 1.0 - w + uCloud * w));
+  if (r <= LOW_NEAR.x) return uCloud;
+  vec2 f = lowField(a);
+  float w = smoothstep(LOW_NEAR.x, LOW_NEAR.y, r), mv = w * LOW_G * f.x, top = LOW_TOP - LOW_HOLE * smoothstep(LOW_HOLES.x, LOW_HOLES.y, -f.y);
+  if (r > BIG_NEAR.x) {
+    float l = textureLod(uFar, a / BIG_KM + 0.5 / FAR_MAP, 0.0).a, m = textureLod(uFar, a * (BIG_FINE.x / BIG_KM) + 0.37, 0.0).a;
+    float wb = smoothstep(BIG_NEAR.x, BIG_NEAR.y, r);
+    mv += wb * BIG_TWO.x * (l + m - BIG_TWO.y);
+    top = mix(top, DECK_TOP, wb);
+  }
+  float e = exp(mv);
+  // (The ceiling, going over from 1 to max(s, top) with w, written without a term of uniforms
+  // alone: Microsoft's compiler took such a term (max(DECK_TOP, uCloud)) out of the march's loop and kept it live
+  // through it, and on Direct3D 11 the overcast at the start, where this line never runs, took 1.13 to 1.16 times
+  // main's frame time.)
+  return min(uCloud * e / (1.0 - uCloud + uCloud * e), max(1.0 - (1.0 - top) * w, 1.0 - w + uCloud * w));
 }
 float cloudAt(vec2 xe) {
-  return uBigOn.x > 0.0 ? bigCloud(xe) : uCloud;
+  return bigCloud(xe);
 }
 // What the low clouds at xe leave of the sky's light in the air under them: UNDER under a full deck.
 float underAt(vec2 xe) {
@@ -454,7 +491,11 @@ Layer cloudLayer(vec2 x, float lod, float cloud) {
   a.level = CB + 0.15 + 0.15 * smoothstep(0.25, 0.75, a.far.b) + uLow.x;
   // (The record's form is a bias inside the smoothstep, not a form set in a branch: set so, Direct3D's compiler no
   // longer knew that the form lies from 0 to 1, and the frame over a deck took 5 % longer with the same picture.)
-  a.form = 1.0 - smoothstep(0.5, 0.85, cloud + 0.4 * (region - 0.5) + uLow.z);
+  // The form goes by the more of the cloud here and the slider's: where the low clouds' field (bigCloud) lowers the
+  // cloud, a sheet thins into lanes and holes and stays a sheet; where it raises it, heaps may turn to bits of sheet,
+  // up to its ceiling. (By the cloud here alone, at a slider of 0.7 the sheet turned to a sprinkle of heaps wherever
+  // the field lowered it: white plates with sharp edges among heaps, from 40 and 400 km.)
+  a.form = 1.0 - smoothstep(0.5, 0.85, max(cloud, uCloud) + 0.4 * (region - 0.5) + uLow.z);
   // Few clouds stand in fields (the map's clumps and streets), with clear
   // sea between: the map decides where, steeply; with more, it only thins
   // and thickens the cover. Heaps keep clear air between them inside a

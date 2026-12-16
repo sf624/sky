@@ -42,7 +42,7 @@ fetch while the page is parsed. The vertex shader of every program is a string i
 | `rolls.glsl` | `rolls` | Grows the map of the middle clouds' rolls once, when middle clouds are first shown (see [Middle clouds](#middle-clouds)). Five programs, one for each of its draws. |
 | `ice.glsl` | `ice` | Draws the cirrus's map, ice and way once, at start or when cirrus is first shown (see [Cirrus](#cirrus)). |
 | `waves.glsl` | `waves` | Draws the map of the waves on the sea once, at start. |
-| `far.glsl` | `far` | Draws the map of far (`uFar` in `fs`, see `cloudLayer`) once, when the weather map is made: the weather map smoothed over tens of km. |
+| `far.glsl` | `far` | Draws the map of far (`uFar` in `fs`, see `cloudLayer`) once, when the weather map is made: the weather map smoothed over tens of km, and the weather at large in A. Then, at start, the low clouds' field into tiles of the waves' maps (`uTile`; see `lowField` in [Low clouds](#low-clouds)). |
 | `scene.glsl` | `fs` | The scene: air, clouds, sea, cirrus, sun, moon, stars. Compiled five more times, each `main` a program of its own: with `CLOUD_PASS` defined, the low clouds along each ray and the first stage of their light, drawn before the scene (see [Low clouds](#low-clouds)); with `CIRRUS_PASS`, the cirrus along each ray, drawn before the scene (see [Cirrus](#cirrus)); with `SHADOW_MAP`, the clouds' depth maps; with `TOPS_MAP`, the map of the tops and the warped weather map; with `SKY_LIGHT`, the sky's light on the clouds. On a page with middle clouds, more programs with their lines in the text (see [Middle clouds](#middle-clouds)). |
 | `mean.glsl` | `mean` | Joins each new frame of the aircraft's view to the picture so far. |
 | `show.glsl` | `show` | Copies that picture to the canvas, with dither. |
@@ -1585,9 +1585,9 @@ levels of 255). The table holds
 the clouds' shadows only by their mean (the direct light below the tops
 times 1 to 0.15 as the amount of cloud goes from 0.4 to 1: without it, the
 air under a deck shone orange at its far edge at dusk), `shadeMean`: the
-amount at the place, the slider's moved by the weather at large (`bigCloud`;
-the table is drawn again when the place has moved 20 km where that field
-acts). (With the slider's amount alone, where the weather at large had
+amount at the place, the slider's moved by the low clouds' field and the
+weather at large (`bigCloud`; the table is drawn again when the place has
+moved 20 km). (With the slider's amount alone, where the weather at large had
 cleared the sea the pieces below gave back up to 6.7 times their light, a
 piece at a time: rings round the glint from orbit.) So the part of each
 segment below the tops is cut into `Q_LUT_SHADE` pieces (16; 4 at `low`),
@@ -1770,12 +1770,13 @@ the joins between its kinds drew flat-topped blocks, walls and rims.)
   - It is read at the place on the field (`uPlace`, `state.place`: the way
     flown, as `uDrift` but wrapped at `BIG_KM`). `?at=x,z` sets it
     unwrapped.
-  - **A rule of the place alone, the same at every height.** The cloud is
-    exactly the slider's within `BIG_NEAR.x` = 1250 km of the place 0,0
+  - **A rule of the place alone, the same at every height.** The weather
+    at large moves the cloud from `BIG_NEAR.x` = 1250 km of the place 0,0
     (where the page opens; the weathers' places and every view of the
     tools are within 256 km of it, and the clouds' marches reach 600 to
-    970 km below 40 km), and the field's own from `BIG_NEAR.y` = 2000 km.
-    In between the move in logit grows from none with the distance
+    970 km below 40 km), and its own from `BIG_NEAR.y` = 2000 km (nearer,
+    the low clouds' field alone moves it: below). In between its move in
+    logit grows from none with the distance
     (a smoothstep), so the start's weather goes over to the field's along
     the field's own shapes, not on a circle, and without a step. From orbit over
     the start it is a region of cloud among the others. A flight at 11 km
@@ -1798,16 +1799,89 @@ the joins between its kinds drew flat-topped blocks, walls and rims.)
     the clouds' mean shade on the air (`shadeMean`), what they leave of the
     sky's light in the air and on the water under them (`underAt`, see
     [The clouds' shadow](#the-clouds-shadow)), the light they send up to
-    the cirrus (`cloudAt` itself) and to the middle clouds (`groundAt`). Within 1250 km of the
+    the cirrus (`cloudAt` itself) and to the middle clouds (`groundAt`). Within `LOW_NEAR.x` = 20 km of the
     start it is the slider's, exactly. (By the slider's alone, a clear
     region at `cloud` 0.9 was lit as under the slider's deck: the sea got
-    some 0.35 of its sky's light.) The map of the tops holds the slider's
-    cloud; beyond `BIG_NEAR.x`, where the weather at large moves it, the
-    march does not stride by it (a deck thinned to heaps has towers above
-    its sheet, a thicker one a higher top). The test is of the place, not
-    of the cloud there: by `cloudAt` the cloud pass took 29 instructions
-    more on Direct3D 11, and the frame at the start, where nothing of it
-    runs, up to 1.09 times as long.
+    some 0.35 of its sky's light.) The map of the tops has two layers:
+    0 holds the slider's cloud, 1 the highest over every cloud the low
+    clouds' field makes of it (17 amounts from none to `lowCeiling`, the
+    field's ceiling; a deck thinned to heaps has towers above its sheet,
+    a thicker one a higher top). The march strides by layer 0 within
+    `LOW_NEAR.x` of the start and by layer 1 beyond; beyond `BIG_NEAR.x`,
+    where the weather at large moves the cloud too, it does not stride.
+    (Without the stride beyond 20 km, the frame at 11 km took 1.30 times
+    main's on Direct3D 11.) The test is of the place, not of the cloud
+    there: by `cloudAt` the cloud pass took 29 instructions more on
+    Direct3D 11, and the frame at the start up to 1.09 times as long.
+- **The low clouds' field** (`lowField`, near the start and everywhere):
+  from orbit the start's region was an even sprinkle of heaps of one size
+  (1 to 4 km), where photographs from the station hold most of their
+  cloud in decks of 30 km and more, with lanes of heaps and clear regions
+  between. So a field `F` of 10 to 300 km moves the slider's cloud in
+  logit: `σ(logit(slider) + w G F)`, `G` = `LOW_G` = 2.
+  - The field: gradient noise of whole cells to the torus of `BIG_KM`, six
+    octaves from 315 km down to 10 km, each 0.62 of the one before, drawn
+    out 2.5 times along a direction (rows and lanes). The direction turns
+    slowly from place to place (some 25 degrees over 100 km, all ways
+    over a few thousand): the noise is drawn on the torus' lattice turned
+    to each of eight whole directions, and each place mixes the two or
+    three next to its own, weighed so that the field's spread stays the
+    same; no domain is turned, so no swirl and no seam. In regions of a
+    few hundred km a share of it is round instead (`iso`). The place is
+    moved first by a noise of 315 and 630 km, so that no line of the
+    lattices shows. In units of its spread over the torus, its median 0;
+    the place 0,0 lies at a median place of it (`LOW_AT`).
+  - **The slider** is the cloud at the start, exactly, and the median
+    elsewhere. Its steps show from orbit: with `G` 2 a higher slider gives
+    more and larger fields of dense heaps, a lower one fewer, with wider
+    clear regions between. Straight down from 400 km at the start (on a
+    grid of 1 km, beside the glint), the cover is 0.12, 0.17 and 0.53 at
+    0.3, 0.5 and 0.7, against 0.06, 0.09 and 0.65 with the slider's cloud
+    everywhere; the share of it in clouds of 30 km and more 0.19, 0.27
+    and 0.88, against 0, 0 and 0.95 (photographs from the station: 0.57
+    to 0.99). (With `G` 4 and more the
+    field was nearly two-valued, dense or none, and the slider barely
+    changed the picture.)
+  - **The ceiling**: no more than `max(slider, LOW_TOP)`, `LOW_TOP` =
+    0.62: just past the point where the page begins to join heaps into a
+    sheet (0.575 at a mean region, `turn` in `cloudShape`). So where the
+    field is high the heaps stand denser, with small bits of sheet among
+    them, and nowhere does it make a deck: no more cloud than the slider
+    where the slider's own cloud is a sheet. (With a ceiling of 0.8, the
+    dense regions were decks of tens of km, which read as flat white
+    plates; with the ceiling at the slider plus 0.232, a slider of 0.3
+    was an even sprinkle again.) The field's fine octaves (80 km and
+    less, B of its tiles) lower it by up to `LOW_HOLE` = 0.232 where
+    they are low: holes and lanes in the dense fields. Beyond
+    `BIG_NEAR.x` it goes over to `DECK_TOP`.
+  - **The form goes by the more of the two**, the cloud at the place and
+    the slider's (`cloudLayer`): where the field lowers the cloud, the
+    slider's sheet thins into lanes and holes and stays a sheet; where it
+    raises it, heaps may turn to bits of sheet, up to the ceiling. (By the
+    cloud at the place alone, at a slider of 0.7 the sheet turned to a
+    sprinkle of heaps wherever the field lowered it: white plates with
+    sharp edges among heaps, from 40 and 400 km.) The heaps themselves
+    take no more cloud than they had: their amount stops at `CF_CLOSE`,
+    which the slider's 0.5 reaches already, so the cover the field adds is
+    that of the bits of sheet.
+  - **Where it acts**: the move grows from none at `LOW_NEAR.x` = 20 km of
+    the place 0,0 to whole at `LOW_NEAR.y` = 100 km (a smoothstep), the
+    same at every height. The aircraft's sky at the start (the near heaps
+    from 0.3 to 11 km) is the slider's; what shows towards the horizon
+    is not. The weather at large adds its own move from `BIG_NEAR.x` on.
+    The middle and thin clouds keep `BIG_NEAR` (`uBigOn.x`).
+  - **Drawn once** by the shader `far` (`uTile`), at start, into layers 2
+    to 17 of the waves' maps (`uWaves`): 4 x 4 tiles of 512 texels, each
+    510 of the field and a border of one texel of its neighbours' all
+    round, so that the GPU's filter mixes across the tiles' edges as
+    across any texel: 4.02 km a texel over the torus. R and G hold the
+    field in 16 bits (high and low byte: the filter mixes both alike),
+    B the fine octaves. One read in `bigCloud`. In the waves' maps because
+    the scene reads 16 textures with the land (Direct3D 11's limit), and
+    the waves' maps are one of them already; the clouds' passes read 10.
+    (The field drawn in the march, the noise's six octaves at each step,
+    took the clouds' pass from 5.8 to 8.4 ms at 11 km on this machine's
+    GPU.)
 - **The weather map turned from cell to cell** (`mapCells`, `cellPlace`):
   from orbit the 256 km map showed as a grid, and its systems (some 85 km,
   three to the map, on the lattice of their noise) as a lattice of blotches
@@ -3034,7 +3108,7 @@ their shade from it (see [Middle clouds](#middle-clouds)).
 - **Wind.** `uWind`, varied by gusts (B of the weather map) and streaks (A of
   the wave map). The slopes have the variance of Cox and Munk (1954):
   `s2 = 0.003 + 0.00512 * wind`.
-- **Rougher and smoother water.** The wave map `uWaves` has two layers;
+- **Rougher and smoother water.** The wave map `uWaves` has two layers (and the low clouds' field after them, see `lowField`);
   layer 1 holds three noises (mean 0.5, rms 0.125; R, G and B), each a
   sum of plane waves drawn at start, and in A the breakers' slope (see
   the foam below). Patches (R, read at two sizes: some 50 m to 3 km)
@@ -7242,7 +7316,7 @@ later if the page starts without cirrus: when cirrus is first shown):
 | `uTower` | 30 | 576 x 96 x 96, R8, three levels, clamped (6 MB) | `noise` shader, a slice of each model with the noise's first 96 slices (128 lobes to a draw, the draws after the first blended by `MAX`) | The towers' models (see [Low clouds](#low-clouds)), six side by side along x, a slice a height: how far inside the model's surface a place is. |
 | `uWeather` | 3 | 1024^2 over 256 km, RGBA8, mipmapped, repeating | `noise` shader | The layer of low cloud (see `cloudLayer`). R: its amount; G: its depth; B: gusts on the sea (and the level of the bases); A: where the air rises (towers) |
 | `uFar` | 12 | `FAR_MAP` = 128^2 over 256 km, RGBA32F (RGBA16F where the GPU cannot draw or filter full floats, RGBA8 where it draws no half floats), linear, repeating (256 kB) | `far` shader, one draw after the weather map's mipmaps | `far` (see `cloudLayer`): the weather map's levels 5 and 6 in equal parts, texel (i, j) at the place (i, j) / `FAR_MAP`, where both levels have their kinks, so that the filter between texels gives the field the levels give. Its texels are 2 km: the filter steps every 7.8 m (1 / 256 of a texel) and moves the noise by 4 m at most, where a read of the weather map's level 5.5 moved it by up to 25 m every 31 m. A finer map falls out of the GPU's cache and costs frame time (1024^2: 1.04 to 1.08x on Direct3D 11). Half floats come out of the filter rounded to 1 / 2048, which moves the noise by up to 10 m. A: the weather at large (see `bigCloud`), over `BIG_KM` |
-| `uWaves` | 4 | 512^2, RGBA8, mipmapped, anisotropic where available | `waves` shader | R, G: wave slopes; B: slope squared; A: streaks |
+| `uWaves` | 4 | 512^2 x 18 layers, RGBA8, mipmapped, anisotropic where available (21 MB with its mipmaps) | `waves` shader (layers 0, 1), `far` shader (2 to 17) | Layer 0: R, G: wave slopes; B: slope squared; A: streaks. Layer 1: roughness and foam. Layers 2 to 17: the low clouds' field (`lowField`), 4 x 4 tiles over `BIG_KM`: R, G the field in 16 bits, B its fine octaves |
 | `uAirLut` | 29 | `LUT_AZ` x `LUT_EL` x (13 `LUT_N` + 2), RGBA16F, linear: 128 x 128 x 912 (`high`, `max`; 119.5 MB), 64 x 48 x 288 (`low`; 7.1 MB); none at `mid` | `fs` with `AIR_LUT`, straight into its layers, two draws a slice (four where the GPU draws into fewer than seven targets) | The air's light and depth along view rays (see [The air](#the-air)), made again when the light, the air, the height or the clouds change |
 | `uIce` | 10 | the level's `ice`: 4096 x 4096 (`low` 1024, `mid` 2048; 1024 x 1024 without a GPU), RGBA8, mipmapped, repeating, anisotropic where available | `ice` shader, in pieces | The ice of the cirrus, four kinds (see [Cirrus](#cirrus)) |
 | `uIceWay` | 11 | a quarter of the ice's size, RGBA8, mipmapped, repeating | `ice` shader, from the ice and its age | R, G: the way the ice runs; B, A: the mean age of the ice, with its weight |
@@ -7255,12 +7329,12 @@ changes), by `fs` itself compiled with `TOPS_MAP` (`topsProg`):
 
 | Texture | Unit | Size and format | Holds |
 |---|---|---|---|
-| `uTops` | 23 | 1024^2, RGBA8, nearest | How high the march may meet cloud within 1, 2, 4 and 8 texels (250 m to 2 km), rounded up (see the march) |
+| `uTops` | 23 | 1024^2 x 2 layers, RGBA8, nearest | How high the march may meet cloud within 1, 2, 4 and 8 texels (250 m to 2 km), rounded up (see the march): layer 0 for the slider's cloud, layer 1 for every cloud the low clouds' field makes of it |
 
 The moved maps take a draw each (`uTopsPass` -2 and -1: one target a
 draw, as ANGLE on Direct3D 11 compiles a program again for a draw into
-two). `uTops` takes two draws: the tops over each texel (into a first texture,
-on unit 24 only while the second draw reads it), then the highest round
+two). Each layer of `uTops` takes two draws: the tops over each texel (into a first texture,
+on unit 24 only while the second draw reads it; for layer 1 the highest over `uTopsAmounts` = 17 amounts), then the highest round
 each. Each texture a draw writes is off its unit while the draw runs:
 WebGL refuses a draw whose program could read its own target. The four
 draws take under 1 ms of the GPU (0.07 ms for the moved maps, about 0.4
