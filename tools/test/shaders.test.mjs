@@ -1,0 +1,97 @@
+// Unit tests of the shaders' files (glsl/, step 4 of #4) and their loader (js/shaders.js): every file of glsl/ is
+// fetched, every shader the renderer links is there, and the loader's addresses and failures. node --test tools/test/
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { shaderFilesOnDisk, versioned, stampPage, pageModules } from '../stamp.mjs';
+import { pageShaders } from '../ref/air.mjs';
+
+const ROOT = fileURLToPath(new URL('../../', import.meta.url));
+const S = await import('../../js/shaders.js');
+const { SHADERS, SHADER_FILES, shaderUrl, loadShaders, shaderOf, shaderText } = S;
+
+test('every file of glsl/ is in the loader\'s list, and every file it lists is there', () => {
+  assert.deepEqual([...SHADER_FILES].sort(), shaderFilesOnDisk(ROOT));
+  assert.equal(new Set(SHADER_FILES).size, SHADER_FILES.length);
+  for (const f of Object.values(SHADERS)) assert.ok(SHADER_FILES.includes(f), f);
+});
+
+test('every shader the renderer links or hands to the worker has a file, and every shader listed is linked', () => {
+  const src = fs.readFileSync(path.join(ROOT, 'js', 'renderer.js'), 'utf8');
+  const used = new Set([...src.matchAll(/\b(?:link|fragment)\('(\w+)'/g)].map((m) => m[1]));
+  assert.deepEqual([...used].sort(), Object.keys(SHADERS).sort());
+  // The renderer reads them through shaderText only: no shader is read from the page any more.
+  assert.ok(!/getElementById\(id\)/.test(src));
+  assert.equal(fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8').match(/x-shader/g), null);
+});
+
+// A fetch that answers from glsl/ on disk, or as told; it keeps the addresses asked for.
+const fakeFetch = (asked, answer = () => null) => async (url) => {
+  asked.push(url);
+  const told = answer(url);
+  if (told instanceof Error) throw told;
+  if (told) return { ok: told >= 200 && told < 300, status: told, text: async () => '' };
+  const file = fileURLToPath(url.replace(/\?.*$/, ''));
+  return { ok: true, status: 200, text: async () => fs.readFileSync(file, 'utf8') };
+};
+// console.error, quiet and counted, while f runs.
+const quiet = async (f) => {
+  const was = console.error, said = [];
+  console.error = (e) => said.push(String(e && e.message || e));
+  try { return [await f(), said]; } finally { console.error = was; }
+};
+
+test('the loader fetches each file once, all at once, beside js/ and at the commit asked; each shader is then its file', async () => {
+  assert.throws(() => shaderText('fs'), /not loaded/);
+  const asked = [];
+  let pending = 0, most = 0;
+  const get = fakeFetch(asked);
+  await loadShaders(async (url) => { pending++; most = Math.max(most, pending); await null; const r = await get(url); pending--; return r; }, 'abcdef1');
+  assert.equal(asked.length, SHADER_FILES.length);
+  assert.equal(most, SHADER_FILES.length); // all asked for before any answer
+  const page = pathToFileURL(path.join(ROOT, 'index.html'));
+  // The addresses: relative to the module, so the page works under pr/N/; the same as a link of the page to the file
+  // stamped at that commit (tools/stamp.mjs).
+  assert.deepEqual(asked, SHADER_FILES.map((f) => new URL(versioned(`glsl/${f}`, 'abcdef1'), page).href));
+  assert.equal(shaderUrl('scene.glsl', ''), new URL('glsl/scene.glsl', page).href);
+  const onDisk = pageShaders(path.join(ROOT, 'index.html'));
+  for (const id of Object.keys(SHADERS)) assert.equal(shaderText(id), onDisk.get(id), id);
+  // Without a version (the repository's own copy), no query.
+  asked.length = 0;
+  await loadShaders(fakeFetch(asked), '');
+  assert.ok(asked.every((u) => !u.includes('?')));
+});
+
+test('a file that does not load fails the loading, with its name: a 404, a 500, no network', async () => {
+  for (const [answer, why] of [[404, /HTTP 404/], [500, /HTTP 500/], [new TypeError('Failed to fetch'), /Failed to fetch/]]) {
+    const asked = [];
+    const [err, said] = await quiet(() => loadShaders(fakeFetch(asked, (u) => (u.includes('/glsl/meter.glsl') ? answer : null)), '').then(() => null, (e) => e));
+    assert.ok(err instanceof Error);
+    assert.match(err.message, /glsl\/meter\.glsl did not load/);
+    assert.match(err.message, why);
+    assert.equal(said.length, 1); // logged once
+    assert.match(said[0], /glsl\/meter\.glsl/);
+    assert.equal(asked.length, SHADER_FILES.length); // no retry
+  }
+});
+
+test('shaderOf: a shader by name from the texts of the files; an unknown name or a missing text throws', () => {
+  const texts = new Map(SHADER_FILES.map((f) => [f, `text of ${f}`]));
+  assert.equal(shaderOf('fs', texts), 'text of scene.glsl');
+  assert.throws(() => shaderOf('nothing', texts), /not loaded/);
+  assert.throws(() => shaderOf('fs', new Map()), /not loaded/);
+});
+
+test("a preload link for each file the loader fetches, at the loader's address and in its mode, on the sources and stamped", () => {
+  const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8'), page = pathToFileURL(path.join(ROOT, 'index.html'));
+  const LINK = /<link rel="preload" as="fetch" href="([^"]+)" crossorigin>/g;
+  const links = (h) => [...h.matchAll(LINK)].map((m) => m[1]);
+  // Every preload of the page is one of these (a link without crossorigin would be fetched a second time).
+  assert.equal(html.split('rel="preload"').length - 1, links(html).length);
+  assert.deepEqual(links(html), SHADER_FILES.map((f) => `glsl/${f}`));
+  for (const [f, href] of SHADER_FILES.map((f, i) => [f, links(html)[i]])) assert.equal(new URL(href, page).href, shaderUrl(f, ''));
+  const sha = 'abcdef1', out = stampPage(html, sha, pageModules(ROOT), shaderFilesOnDisk(ROOT));
+  assert.deepEqual(links(out).map((href) => new URL(href, page).href), SHADER_FILES.map((f) => shaderUrl(f, sha)));
+});

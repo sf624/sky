@@ -1,0 +1,54 @@
+  // ---------- The shaders' files ----------
+  // The fragment shaders are files of glsl/ (step 4 of #4), fetched once,
+  // all at once, before the renderer is made (main.js waits for them
+  // before load()). The vertex shader is a string in the renderer.
+  // Each shader by the name the renderer links it by, and its file,
+  // relative to glsl/.
+  const SHADERS = {
+    noise: 'noise.glsl', rolls: 'rolls.glsl', ice: 'ice.glsl', waves: 'waves.glsl', far: 'far.glsl',
+    fs: 'scene.glsl', mean: 'mean.glsl', show: 'show.glsl', enlarge: 'enlarge.glsl', meter: 'meter.glsl',
+  };
+  // Every file the page fetches, relative to glsl/ (a file of a subfolder
+  // as 'scene/sea.glsl'): the shaders' own. (Files that a shader joins in
+  // go here too, so that all are fetched in one round trip.)
+  const SHADER_FILES = [...new Set(Object.values(SHADERS))];
+  // The address of a file, relative to this module, so that the page works
+  // under any path (the site's root, pr/N/). On the published copy, the
+  // commit it was built from (<meta name="sky-version">, written by
+  // tools/stamp.mjs) as ?v=, so that a browser never mixes files of two
+  // versions; nothing in the repository's own copy.
+  const shaderUrl = (file, version) => new URL(`../glsl/${file}`, import.meta.url).href + (version ? `?v=${version}` : '');
+  const pageVersion = () => {
+    const meta = document.querySelector('meta[name="sky-version"]');
+    return meta ? meta.content : '';
+  };
+  // The texts fetched, by file.
+  const shaderTexts = new Map();
+  // Fetches every file at once. The promise fails, with the file's name, if
+  // one does not load (a status other than 200 to 299, or no network); the
+  // start then fails as any failed start does. (A handler is put on it at
+  // once: the start reads it only after the first paint.)
+  function loadShaders(get = fetch, version = pageVersion()) {
+    const loading = Promise.all(SHADER_FILES.map(file => get(shaderUrl(file, version))
+      .then(res => {
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        return res.text();
+      })
+      .then(text => { shaderTexts.set(file, text); }, err => {
+        const said = new Error(`The shader file glsl/${file} did not load: ${err && err.message || err}`);
+        console.error(said);
+        throw said;
+      })));
+    loading.catch(() => {});
+    return loading;
+  }
+  // The text of a shader, by its name, from the texts of the files (a Map
+  // from file to text): its file's text, as it is. (The tools read a page's
+  // shaders from its files on disk through this too.)
+  function shaderOf(id, texts) {
+    const text = texts.get(SHADERS[id]);
+    if (text === undefined) throw new Error(`The shader ${id} is not loaded.`);
+    return text;
+  }
+  const shaderText = id => shaderOf(id, shaderTexts);
+export { SHADERS, SHADER_FILES, shaderUrl, loadShaders, shaderOf, shaderText };
