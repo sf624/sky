@@ -1,3 +1,5 @@
+import { FOV, AIR_LOOK } from './constants.js';
+import { state } from './state.js';
 
   // ---------- Drawing ----------
   // Camera basis as a column-major mat3: right, up, forward.
@@ -30,4 +32,6 @@
     }
     return m;
   };
-export { airframe, cameraOf };
+  const view = () => ({ yaw: state.yaw, pitch: state.pitch, heading: state.heading, climb: state.climb, bank: state.bank,
+    fov: FOV, alt: state.alt, cloud: state.cloud, look: AIR_LOOK });
+export { airframe, cameraOf, view };
