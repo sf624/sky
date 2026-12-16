@@ -3,9 +3,9 @@ import assert from 'node:assert/strict';
 import { readFileSync, mkdtempSync, mkdirSync, writeFileSync, copyFileSync, rmSync, existsSync } from 'node:fs';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { stampPage, stampProblems, pageModules, importMap, versioned, OWN } from '../stamp.mjs';
+import { stampPage, stampProblems, pageModules, importMap, versioned, OWN, shaderFilesOnDisk, shaderListProblems, listedShaders } from '../stamp.mjs';
 
 const ROOT = fileURLToPath(new URL('../../', import.meta.url));
 const page = readFileSync(join(ROOT, 'index.html'), 'utf8');
@@ -136,14 +136,71 @@ test('the command line stamps a file with the modules beside it, and exits non-z
     assert.equal(readFileSync(file, 'utf8'), page);
     mkdirSync(join(dir, 'js'));
     for (const f of files) copyFileSync(join(ROOT, f), join(dir, f));
+    // (The shaders' files too, which the loader lists, from step 4 of #4.)
+    const shaders = shaderFilesOnDisk(ROOT);
+    for (const f of shaders) {
+      mkdirSync(dirname(join(dir, 'glsl', f)), { recursive: true });
+      copyFileSync(join(ROOT, 'glsl', f), join(dir, 'glsl', f));
+    }
     execFileSync('node', [script, file, sha]);
-    assert.equal(readFileSync(file, 'utf8'), stampPage(page, sha, files));
+    assert.equal(readFileSync(file, 'utf8'), stampPage(page, sha, files, shaders));
     execFileSync('node', [script, file, sha]);
-    assert.equal(readFileSync(file, 'utf8'), stampPage(page, sha, files)); // twice: the same
+    assert.equal(readFileSync(file, 'utf8'), stampPage(page, sha, files, shaders)); // twice: the same
     writeFileSync(file, '<html><head></head></html>');
     const r = spawnSync('node', [script, file, sha]);
     assert.notEqual(r.status, 0);
     assert.equal(readFileSync(file, 'utf8'), '<html><head></head></html>');
+  } finally {
+    rmSync(dir, { recursive: true });
+  }
+});
+
+test("the shaders' files: the loader's list (js/shaders.js) and the files of glsl/ are the same", () => {
+  assert.deepEqual(shaderListProblems(listedShaders(join(ROOT, 'index.html')), shaderFilesOnDisk(ROOT)), []);
+  assert.deepEqual(shaderListProblems(['a.glsl', 'scene/b.glsl'], ['a.glsl', 'scene/b.glsl']), []);
+  assert.deepEqual(shaderListProblems(['a.glsl'], ['a.glsl', 'scene/b.glsl']), ["glsl/scene/b.glsl is not in the loader's list (js/shaders.js)"]);
+  assert.deepEqual(shaderListProblems(['a.glsl', 'c.glsl'], ['a.glsl']), ['the loader lists glsl/c.glsl, not a file of glsl/']);
+  assert.match(shaderListProblems(['a.glsl', 'a.glsl'], ['a.glsl']).join('\n'), /twice/);
+});
+
+test("the files of glsl/: its subfolders' too, relative to glsl/, sorted, .glsl only", () => {
+  const dir = mkdtempSync(join(tmpdir(), 'stamp-'));
+  try {
+    assert.deepEqual(shaderFilesOnDisk(dir), []);
+    mkdirSync(join(dir, 'glsl', 'scene', 'clouds'), { recursive: true });
+    for (const f of ['scene.glsl', 'noise.glsl', 'scene/sea.glsl', 'scene/clouds/march.glsl', 'notes.txt']) writeFileSync(join(dir, 'glsl', f), '');
+    assert.deepEqual(shaderFilesOnDisk(dir), ['noise.glsl', 'scene.glsl', 'scene/clouds/march.glsl', 'scene/sea.glsl']);
+  } finally {
+    rmSync(dir, { recursive: true });
+  }
+});
+
+test("a link to a shader's file is stamped like a module's, and must name a file of glsl/", () => {
+  const head = '<link rel="stylesheet" href="sky.css"></head>', link = '<link rel="preload" as="fetch" href="glsl/scene/sea.glsl" crossorigin>';
+  assert.ok(stampPage(head + link, 'abcdef1', [], ['scene/sea.glsl']).endsWith('<link rel="preload" as="fetch" href="glsl/scene/sea.glsl?v=abcdef1" crossorigin>'));
+  assert.throws(() => stampPage(head + link, 'abcdef1', [], ['scene.glsl']), /glsl\/scene\/sea\.glsl, not a file of glsl\//);
+});
+
+test("the command line fails when the loader's list and the files of glsl/ differ", () => {
+  const dir = mkdtempSync(join(tmpdir(), 'stamp-'));
+  const file = join(dir, 'index.html'), script = fileURLToPath(new URL('../stamp.mjs', import.meta.url));
+  const html = '<html><head><link rel="stylesheet" href="sky.css"></head><body><script type="module" src="js/shaders.js"></script></body></html>';
+  try {
+    mkdirSync(join(dir, 'js'));
+    mkdirSync(join(dir, 'glsl'));
+    writeFileSync(join(dir, 'js', 'shaders.js'), "  const SHADER_FILES = ['a.glsl', 'b.glsl'];\nexport { SHADER_FILES };\n");
+    writeFileSync(join(dir, 'glsl', 'a.glsl'), '');
+    writeFileSync(join(dir, 'glsl', 'c.glsl'), '');
+    writeFileSync(file, html);
+    const r = spawnSync('node', [script, file, sha], { encoding: 'utf8' });
+    assert.notEqual(r.status, 0);
+    assert.match(r.stderr, /glsl\/c\.glsl is not in the loader's list/);
+    assert.match(r.stderr, /the loader lists glsl\/b\.glsl/);
+    assert.equal(readFileSync(file, 'utf8'), html);
+    rmSync(join(dir, 'glsl', 'c.glsl'));
+    writeFileSync(join(dir, 'glsl', 'b.glsl'), '');
+    execFileSync('node', [script, file, sha]);
+    assert.ok(readFileSync(file, 'utf8').includes(`<meta name="sky-version" content="${sha}">`));
   } finally {
     rmSync(dir, { recursive: true });
   }

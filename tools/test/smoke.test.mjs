@@ -1,6 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { blankness, problemsOf } from '../lib/smoke.mjs';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { blankness, problemsOf, moduleLoad } from '../lib/smoke.mjs';
 
 test('a picture of one colour is blank', () => {
   const rgb = new Uint8Array(30 * 3).fill(120);
@@ -22,4 +25,21 @@ test('a picture with a gradient is not blank, and its range is measured', () => 
 test('console errors become problems, one line each', () => {
   assert.deepEqual(problemsOf(['Error: a\n  at x', 'Failed to load resource: 404 http://h/sky.css']),
     ['console error or exception: Error: a', 'console error or exception: Failed to load resource: 404 http://h/sky.css']);
+});
+
+test("from a file, the failed loads accepted are those of the page's modules and shaders' files, and no other", () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'smoke-'));
+  try {
+    fs.mkdirSync(path.join(dir, 'js'));
+    fs.mkdirSync(path.join(dir, 'glsl', 'scene'), { recursive: true });
+    fs.writeFileSync(path.join(dir, 'js', 'main.js'), '');
+    fs.writeFileSync(path.join(dir, 'glsl', 'scene', 'sea.glsl'), '');
+    const isLoad = moduleLoad(dir);
+    assert.ok(isLoad('Failed to load resource: net::ERR_FAILED file:///x/js/main.js'));
+    assert.ok(isLoad("Access to link element resource at 'file:///x/glsl/scene/sea.glsl' from origin 'null' has been blocked by CORS policy"));
+    assert.ok(!isLoad('Failed to load resource: net::ERR_FAILED file:///x/glsl/scene/land.glsl'));
+    assert.ok(!isLoad('Uncaught TypeError: x is not a function'));
+  } finally {
+    fs.rmSync(dir, { recursive: true });
+  }
 });

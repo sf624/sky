@@ -84,12 +84,12 @@ function wrapped(cmd) {
   return new Promise((resolve) => child.on('exit', (code, sig) => resolve(code ?? (sig ? 128 : 1))));
 }
 // The commit a page is at, for look's summary: a revision's short SHA; this repository's HEAD, with
-// '+changes' when the page's files (index.html, sky.css, js/) differ from it; nothing for another directory.
+// '+changes' when the page's files (index.html, sky.css, js/, glsl/) differ from it; nothing for another directory.
 function commitOf(spec) {
   const git = (...a) => spawnSync('git', ['-C', REPO, ...a], { encoding: 'utf8' });
   if (spec !== REPO) { const r = git('rev-parse', '--short', '--verify', '--quiet', spec + '^{commit}'); return r.status === 0 ? r.stdout.trim() : ''; }
   const head = git('rev-parse', '--short', 'HEAD').stdout.trim();
-  return head + (git('status', '--porcelain', '--', 'index.html', 'sky.css', 'js').stdout.trim() ? '+changes' : '');
+  return head + (git('status', '--porcelain', '--', 'index.html', 'sky.css', 'js', 'glsl').stdout.trim() ? '+changes' : '');
 }
 const lookOptions = (opt) => ({ only: opt.only });
 const limit = (cmd) => +(process.env.SKY_TIMEOUT || LIMITS[cmd]);
@@ -210,7 +210,7 @@ async function main() {
       for (const l of [...r.problems, ...f.problems]) console.log(`FAIL smoke: ${l}`);
       if (r.problems.length + f.problems.length) return 1;
       console.log(`PASS smoke: first picture after ${r.readyMs} ms, ${(r.differing * 100).toFixed(0)}% of the pixels differ from the first (range ${r.range.join('/')}), ${r.warnings.length} warnings`);
-      console.log(f.skipped ? 'SKIP smoke from a file: the page has no module' : `PASS smoke from a file: the hero shows the notice (${f.errors.length} console errors, all failed loads of its modules)`);
+      console.log(f.skipped ? 'SKIP smoke from a file: the page has no module' : `PASS smoke from a file: the hero shows the notice (${f.errors.length} console errors, all failed loads of its modules or shaders' files)`);
       return 0;
     }
     if (cmd === 'perf') return await run.perf(session, page, { q: opt.q || '', size, seconds: +(opt.seconds || 5), dpr: +(opt.dpr || 1), mobile: 'mobile' in opt, cpu: +(opt.cpu || 1), noGpu: 'no-gpu' in opt });
