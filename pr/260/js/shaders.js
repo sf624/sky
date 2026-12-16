@@ -1,7 +1,7 @@
   // ---------- The shaders' files ----------
   // The fragment shaders are files of glsl/ (step 4 of #4), fetched once,
-  // all at once, before the renderer is made (main.js waits for them
-  // before load()). The vertex shader is a string in the renderer.
+  // all at once, before the renderer is made (load() in quality.js waits
+  // for them). The vertex shader is a string in the renderer.
   // Each shader by the name the renderer links it by, and its file,
   // relative to glsl/.
   const SHADERS = {
@@ -22,33 +22,58 @@
     const meta = document.querySelector('meta[name="sky-version"]');
     return meta ? meta.content : '';
   };
-  // The texts fetched, by file.
-  const shaderTexts = new Map();
-  // Fetches every file at once. The promise fails, with the file's name, if
-  // one does not load (a status other than 200 to 299, or no network); the
-  // start then fails as any failed start does. (A handler is put on it at
-  // once: the start reads it only after the first paint.)
+  // The texts of the files (a Map from file to text) as the shaders' texts,
+  // by name: once, right after the fetch. Each shader is its file's text,
+  // as it is. (A shader joined from several files is joined here, so that a
+  // failed join fails the loading as a failed fetch does. The tools read a
+  // page's shaders from its files on disk through this too.)
+  function joinShaders(files) {
+    const texts = new Map();
+    for (const [id, file] of Object.entries(SHADERS)) {
+      const text = files.get(file);
+      if (text === undefined) throw new Error(`The shader file glsl/${file} is not loaded.`);
+      texts.set(id, text);
+    }
+    return texts;
+  }
+  // The shaders' texts, by name, once they are in; and the loading.
+  let shaderTexts = new Map(), loading = null;
+  // Fetches every file at once, then joins them. The promise fails, with the
+  // file's name, if one does not load (a status other than 200 to 299, or no
+  // network); the start then fails as any failed start does. (A handler is
+  // put on it at once: the start reads it only after the first paint.)
   function loadShaders(get = fetch, version = pageVersion()) {
-    const loading = Promise.all(SHADER_FILES.map(file => get(shaderUrl(file, version))
+    const files = new Map();
+    loading = Promise.all(SHADER_FILES.map(file => get(shaderUrl(file, version))
       .then(res => {
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         return res.text();
       })
-      .then(text => { shaderTexts.set(file, text); }, err => {
+      .then(text => { files.set(file, text); }, err => {
         const said = new Error(`The shader file glsl/${file} did not load: ${err && err.message || err}`);
         console.error(said);
         throw said;
-      })));
+      })))
+      .then(() => {
+        try {
+          shaderTexts = joinShaders(files);
+        } catch (err) {
+          console.error(err);
+          throw err;
+        }
+      });
     loading.catch(() => {});
     return loading;
   }
-  // The text of a shader, by its name, from the texts of the files (a Map
-  // from file to text): its file's text, as it is. (The tools read a page's
-  // shaders from its files on disk through this too.)
-  function shaderOf(id, texts) {
-    const text = texts.get(SHADERS[id]);
+  // The page's loading of its shaders: asked for once (main.js asks as soon
+  // as the modules have run, so that the files come while the page paints)
+  // and waited for by every loading of the renderer (load() in quality.js).
+  // One that failed stays failed for this visit: nothing asks again.
+  const shadersLoaded = () => loading || loadShaders();
+  // The text of a shader, by its name.
+  function shaderText(id) {
+    const text = shaderTexts.get(id);
     if (text === undefined) throw new Error(`The shader ${id} is not loaded.`);
     return text;
   }
-  const shaderText = id => shaderOf(id, shaderTexts);
-export { SHADERS, SHADER_FILES, shaderUrl, loadShaders, shaderOf, shaderText };
+export { SHADERS, SHADER_FILES, shaderUrl, joinShaders, loadShaders, shadersLoaded, shaderText };
