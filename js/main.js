@@ -11,7 +11,7 @@ import './celestial.js';
 import './camera.js';
 import { nextFrame } from './slices.js';
 import './gl.js';
-import { loadShaders } from './shaders.js';
+import { shadersLoaded } from './shaders.js';
 import { hero } from './labels.js';
 import './renderer.js';
 import { setRender, setLoaded, kick, connectLoop } from './loop.js';
@@ -27,7 +27,7 @@ connectLoop({ fly, fall, drawHud });
 connectSteering({ setDebug });
 connectPanel({ showQuality });
 // The shaders' files, fetched now, while the page paints; load() waits for them.
-const shaders = loadShaders();
+shadersLoaded();
 
   // After the first paint: an animation frame runs before it, a message after.
   nextFrame()
@@ -37,7 +37,6 @@ const shaders = loadShaders();
       channel.port1.onmessage = resolve;
       channel.port2.postMessage(0);
     }))
-    .then(() => shaders)
     .then(load)
     .catch(err => {
       fail(err);

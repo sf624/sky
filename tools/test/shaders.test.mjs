@@ -10,7 +10,7 @@ import { pageShaders } from '../ref/air.mjs';
 
 const ROOT = fileURLToPath(new URL('../../', import.meta.url));
 const S = await import('../../js/shaders.js');
-const { SHADERS, SHADER_FILES, shaderUrl, loadShaders, shaderOf, shaderText } = S;
+const { SHADERS, SHADER_FILES, shaderUrl, loadShaders, shadersLoaded, shaderOf, shaderText } = S;
 
 test('every file of glsl/ is in the loader\'s list, and every file it lists is there', () => {
   assert.deepEqual([...SHADER_FILES].sort(), shaderFilesOnDisk(ROOT));
@@ -75,6 +75,34 @@ test('a file that does not load fails the loading, with its name: a 404, a 500, 
     assert.match(said[0], /glsl\/meter\.glsl/);
     assert.equal(asked.length, SHADER_FILES.length); // no retry
   }
+});
+
+test("the page's loading is asked for once: a failed one stays failed, with its reason, and is not asked for again", async () => {
+  const asked = [];
+  const [{ first }] = await quiet(async () => {
+    const p = loadShaders(fakeFetch(asked, (u) => (u.includes('/glsl/rolls.glsl') ? 404 : null)), '');
+    await p.catch(() => {});
+    return { first: p };
+  });
+  // Every loading of the renderer (load() in quality.js) waits for this same promise.
+  assert.equal(shadersLoaded(), first);
+  assert.equal(shadersLoaded(), first);
+  await assert.rejects(shadersLoaded(), /glsl\/rolls\.glsl did not load: HTTP 404/);
+  assert.equal(asked.length, SHADER_FILES.length); // no fetch again
+});
+
+test('a failed loading is never an unhandled rejection, though the start waits for it only after the first paint', async () => {
+  const unhandled = [], on = (e) => unhandled.push(e);
+  process.on('unhandledRejection', on);
+  try {
+    await quiet(async () => {
+      loadShaders(fakeFetch([], (u) => (u.includes('/glsl/meter.glsl') ? 500 : null)), '');
+      for (let i = 0; i < 5; i++) await new Promise((r) => setImmediate(r));
+    });
+  } finally {
+    process.off('unhandledRejection', on);
+  }
+  assert.deepEqual(unhandled, []);
 });
 
 test('shaderOf: a shader by name from the texts of the files; an unknown name or a missing text throws', () => {

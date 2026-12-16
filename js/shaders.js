@@ -1,7 +1,7 @@
   // ---------- The shaders' files ----------
   // The fragment shaders are files of glsl/ (step 4 of #4), fetched once,
-  // all at once, before the renderer is made (main.js waits for them
-  // before load()). The vertex shader is a string in the renderer.
+  // all at once, before the renderer is made (load() in quality.js waits
+  // for them). The vertex shader is a string in the renderer.
   // Each shader by the name the renderer links it by, and its file,
   // relative to glsl/.
   const SHADERS = {
@@ -22,14 +22,15 @@
     const meta = document.querySelector('meta[name="sky-version"]');
     return meta ? meta.content : '';
   };
-  // The texts fetched, by file.
+  // The texts fetched, by file; and the loading.
   const shaderTexts = new Map();
+  let loading = null;
   // Fetches every file at once. The promise fails, with the file's name, if
   // one does not load (a status other than 200 to 299, or no network); the
   // start then fails as any failed start does. (A handler is put on it at
   // once: the start reads it only after the first paint.)
   function loadShaders(get = fetch, version = pageVersion()) {
-    const loading = Promise.all(SHADER_FILES.map(file => get(shaderUrl(file, version))
+    loading = Promise.all(SHADER_FILES.map(file => get(shaderUrl(file, version))
       .then(res => {
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         return res.text();
@@ -42,6 +43,11 @@
     loading.catch(() => {});
     return loading;
   }
+  // The page's loading of its shaders: asked for once (main.js asks as soon
+  // as the modules have run, so that the files come while the page paints)
+  // and waited for by every loading of the renderer (load() in quality.js).
+  // One that failed stays failed for this visit: nothing asks again.
+  const shadersLoaded = () => loading || loadShaders();
   // The text of a shader, by its name, from the texts of the files (a Map
   // from file to text): its file's text, as it is. (The tools read a page's
   // shaders from its files on disk through this too.)
@@ -51,4 +57,4 @@
     return text;
   }
   const shaderText = id => shaderOf(id, shaderTexts);
-export { SHADERS, SHADER_FILES, shaderUrl, loadShaders, shaderOf, shaderText };
+export { SHADERS, SHADER_FILES, shaderUrl, loadShaders, shadersLoaded, shaderOf, shaderText };

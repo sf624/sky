@@ -5,6 +5,7 @@ import { params, stats } from './flags.js';
 import { view } from './camera.js';
 import { hero } from './labels.js';
 import { makeSky } from './renderer.js';
+import { shadersLoaded } from './shaders.js';
 import { heroCanvas, render, setRender, loaded, kick, update } from './loop.js';
 import { showPicture } from './sound.js';
   const loadingLine = hero.querySelector('.loading .line');
@@ -420,7 +421,10 @@ import { showPicture } from './sound.js';
   // What failed at each level tried, for the message.
   const tried = [];
   // Makes the renderer at `level`, or the first level below it that starts.
+  // First the shaders' files: one that did not load fails this and every
+  // later loading of the visit at once, with its name, at no level.
   async function load() {
+    await shadersLoaded();
     for (;;) {
       try {
         await freshContext();
