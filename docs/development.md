@@ -8,15 +8,17 @@ alters what they describe updates them in the same pull request.
 
 ## Running the page
 
-`index.html`, `sky.css` and the modules in `js/` beside it are the whole
-program (with the land's tiles in `land/`). There is no build step and nothing to
-install. The page's main script is an ES module, and a browser does not
+`index.html`, `sky.css`, the modules in `js/` and the shaders in `glsl/`
+beside it are the whole program (with the land's tiles in `land/`). There is
+no build step and nothing to install. The page's main script is an ES module, and a browser does not
 load a module from a file (`file://`): opened from a file, the page shows
 a notice that says so, in both languages. Serve the directory with any
 static web server that gives `.js` files a JavaScript type, for example
 `python3 -m http.server` in the repository, then open
 http://localhost:8000/. That server lets the browser cache the files: after
-an edit, reload without the cache (Ctrl+Shift+R). The tools in `tools/`
+an edit, of a module or a shader, reload without the cache (Ctrl+Shift+R).
+(The page reads the shaders' files as text, whatever type the server gives
+them.) The tools in `tools/`
 serve the page with a server of their own, without a cache.
 
 The published page:
@@ -194,7 +196,7 @@ the flaws the owner reported (`tools/look.json`), one still each, and
 measures each against absolute limits. No base is needed, so a flaw
 that was merged once is still flagged afterwards. It takes some 20
 minutes on the GPU. Run it before pushing any change of the page
-(`index.html`, `sky.css`, `js/`), and put its lines (`PASS`, `FAIL`, `KNOWN`) and its last
+(`index.html`, `sky.css`, `js/`, `glsl/`), and put its lines (`PASS`, `FAIL`, `KNOWN`) and its last
 line (`look: 9 PASS, 5 KNOWN, 0 FAIL at <commit>`) in the pull
 request's description. `check` runs it first. A pull request that
 changes the picture also carries the contact sheet of the registry,
@@ -475,8 +477,8 @@ amount changes draws it, so a time-lapse or a moving slider pays it on
 every frame. Its cost follows `SHADOW` squared and its steps (24 to 96,
 more for a low light); the scene's share is the `SHAFTS` samples.
 
-The numbers to tune, in `index.html` (the shaders) and `js/renderer.js`
-(JS, inside `makeSky`):
+The numbers to tune, in `glsl/scene.glsl` (the scene's shader, `fs`) and
+`js/renderer.js` (JS, inside `makeSky`):
 
 | Name | Value | What it sets |
 |---|---|---|
@@ -733,6 +735,18 @@ page`, 1898 x 982, one run each, before the last cuts) `low` 13.2 s, `mid`
 17.2 s, `high` 17.1 s, `max` 18.5 s.
 
 ## GLSL rules
+
+The fragment shaders are the files of `glsl/`, one a shader (the table of
+names and files is in [design.md](design.md#the-page)); edit a shader there.
+Each file holds the shader's text from its `#version` line and ends in a
+newline; the renderer hands on the text without its first and last
+whitespace (`trim()`), then the defines after the `#version` line. A new
+shader is a new file, a line in `SHADERS` of `js/shaders.js`, which
+fetches every file it lists at once before the renderer is made, and a
+`<link rel="preload" as="fetch" href="glsl/….glsl" crossorigin>` in the head
+of `index.html`; a unit test checks that the list, the folder and the links
+agree, and that every name the renderer links is listed. `.gitattributes` keeps them at LF line ends. The
+vertex shader is a string in `js/renderer.js` (`VS`).
 
 The shaders must run on any WebGL2. The code keeps these rules:
 
@@ -1058,7 +1072,7 @@ Every change goes through a pull request. The workflow
   closes. Pull requests from forks get no preview.
 
 The whole tree is published except `.git`, `.github` and `tools/`, so
-`README.md`, `docs/` and the files beside `index.html` (`sky.css`, `js/`, `land/`, read
+`README.md`, `docs/` and the files beside `index.html` (`sky.css`, `js/`, `glsl/`, `land/`, read
 with `?land=1`) are on the site too.
 
 The published copy of `index.html` (the root and each preview) is stamped
@@ -1066,7 +1080,8 @@ by the workflow with `tools/stamp.mjs`: a `<meta name="sky-version">` with
 the commit that is published (a preview: the pull request's head) at the end
 of the head, and `?v=` and the commit on the address of every file of the
 page's own that a `<link>` or `<script>` tag names: the `sky.css` link, the
-`modulepreload` links and the module `js/main.js`. The modules that a
+`modulepreload` links, the module `js/main.js` and the `preload` links of
+the shaders' files. The modules that a
 module imports are named by no tag, so the stamp also writes an import map,
 `<script type="importmap">`, that maps every file of `js/` to itself with
 the same `?v=` (`"./js/state.js": "./js/state.js?v=SHA"`). It stands before
@@ -1079,10 +1094,16 @@ map gives, so no module is fetched twice. GitHub Pages lets browsers cache
 files for about ten minutes; the stamp makes a new `index.html` ask for
 its own `sky.css` and modules, never old cached ones. (A browser without
 import maps, such as Safari before 16.4, takes the map for data and fetches
-the imported modules without `?v=`.) The sources in the repository carry no
+the imported modules without `?v=`.) The shaders' files of `glsl/` are
+fetched by `js/shaders.js`: it reads the meta and puts the same `?v=` on
+each of their addresses (nothing when there is no meta), so that each
+fetch finds its stamped `preload`.
+The sources in the repository carry no
 stamp and run as they are. The script is safe to run twice and exits
 non-zero when the page has no `sky.css` link, when a file of `js/` is
-missing from the map, or when a tag names a module that is not in `js/`.
+missing from the map, when a tag names a module that is not in `js/`, or
+when the files of `glsl/` (its subfolders' too) and the loader's list
+(`SHADER_FILES`) differ.
 
 The finest level of the land's tiles (level 2: 1831 tiles, 236 MB) is not
 in this repository. It is published from the repository `sf624/sky-land`
@@ -1100,13 +1121,14 @@ to `main`, in two jobs:
 - `unit`: the unit tests of `tools/` (`node --test tools/test/*.test.mjs`).
 - `smoke`: the page starts. Headless Chrome on SwiftShader (the runners
   have no GPU) opens it at 320x180, steps 4 frames and takes a picture.
-  It fails on a shader that does not compile or link (the page then says
-  `data-sky="failed"`), a console error or an uncaught exception, a failed
+  It fails on a shader that does not compile or link, or whose file in
+  `glsl/` does not load (the page then says `data-sky="failed"`), a console error or an uncaught exception, a failed
   request for a file beside the page (a 404 is a console error), a first
   picture later than a bound (`SKY_SMOKE_FIRST_MS`), and a blank picture
   (one colour). Then it opens the page as a file (`file://`) and fails
   unless the hero shows the notice, in both languages, with no console
-  error but the failed loads of its modules (`js/*.js`). It uses the runner's own Google Chrome, found on PATH; the
+  error but the failed loads of its modules (`js/*.js`) and of its shaders'
+  files (`glsl/`, their `preload` links). It uses the runner's own Google Chrome, found on PATH; the
   log prints its version. Run the same test here with
   `node tools/sky.mjs smoke [--page DIR]` (see `tools/README.md` for the
   environment); `--page` points it at any copy of the page.

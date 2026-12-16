@@ -1,15 +1,16 @@
 # How Sky draws a frame
 
 This document follows one frame from the address bar to the pixel. It
-describes the code on `main` as it is. Names are those of `index.html` and
-the modules in `js/`: functions, constants, uniforms and element ids. Plans and known flaws are
+describes the code on `main` as it is. Names are those of `index.html`,
+the modules in `js/` and the shaders in `glsl/`: functions, constants, uniforms and element ids. Plans and known flaws are
 in the [issues](https://github.com/sf624/sky/issues), not here.
 
 ## The page
 
 `index.html` holds the markup and the `<script>` blocks below; the CSS is
-in `sky.css` beside it, and the page's main script in `js/`, ES modules:
-`js/main.js` and the modules it imports (the table below). The page loads
+in `sky.css` beside it, the page's main script in `js/`, ES modules:
+`js/main.js` and the modules it imports (the table below), and the
+fragment shaders in `glsl/`, one file each (the table after it). The page loads
 no other file but these and the land's tiles. A module does not load from a file (`file://`): the page must be
 served over HTTP (see "Running the page" in
 [development.md](development.md#running-the-page)).
@@ -19,17 +20,30 @@ served over HTTP (see "Running the page" in
 | (no id) | JS | `TEXT`, the strings in Japanese and English, `WEATHERS` (the weathers of the panel's list, see [Weathers](#weathers)) and `applyLanguage`. It runs right after the panel. |
 | (no id) | JS | Opened from a file, turns the loading's word into a notice (`TEXT.fromFile`, both languages: serve the folder over HTTP) and hides its line: the module below does not load there. |
 | `stars` | data | The star catalogue, base64 (see [Stars](#sun-moon-stars)). One very long line: never print it. |
-| `noise` | fragment shader | Draws the cloud noise and the weather map once, at start. |
-| `rolls` | fragment shader | Grows the map of the middle clouds' rolls once, when middle clouds are first shown (see [Middle clouds](#middle-clouds)). Five programs, one for each of its draws. |
-| `ice` | fragment shader | Draws the cirrus's map, ice and way once, at start or when cirrus is first shown (see [Cirrus](#cirrus)). |
-| `waves` | fragment shader | Draws the map of the waves on the sea once, at start. |
-| `fs` | fragment shader | The scene: air, clouds, sea, cirrus, sun, moon, stars. Compiled five more times, each `main` a program of its own: with `CLOUD_PASS` defined, the low clouds along each ray and the first stage of their light, drawn before the scene (see [Low clouds](#low-clouds)); with `CIRRUS_PASS`, the cirrus along each ray, drawn before the scene (see [Cirrus](#cirrus)); with `SHADOW_MAP`, the clouds' depth maps; with `TOPS_MAP`, the map of the tops and the warped weather map; with `SKY_LIGHT`, the sky's light on the clouds. On a page with middle clouds, more programs with their lines in the text (see [Middle clouds](#middle-clouds)). |
-| `mean` | fragment shader | Joins each new frame of the aircraft's view to the picture so far. |
-| `show` | fragment shader | Copies that picture to the canvas, with dither. |
-| `enlarge` | fragment shader | Shows that picture on a canvas with more pixels, enlarged and sharpened, with dither (at `high` and `max`; see [The drawing size](#the-drawing-size)). |
-| `meter` | fragment shader | Meters the picture for the exposure, block by block. |
 | (no id) | JS | `SkySound`: the background sound (see [Sound](#sound)). |
 | `js/*.js` | JS modules | Everything else: `js/main.js` and the modules it imports (below). They run once the page is parsed, and `main.js` starts the loading. A `modulepreload` link in the head for each file starts every fetch at once. The classic scripts above define globals they read (`TEXT`, `WEATHERS`, `LANG`, `applyLanguage`, `SkySound`). |
+
+The fragment shaders, each a file of `glsl/` that holds the shader's text
+as it is (until December 2026 each was a `<script type="x-shader/x-fragment">`
+block of `index.html`, with the id in the second column). The renderer
+links each by that name (`link('fs')`); `js/shaders.js` gives the file of
+each name (`SHADERS`) and fetches them. A `preload` link in the head for
+each file (`as="fetch" crossorigin`, the address and mode of the script's
+fetch) starts every fetch while the page is parsed. The vertex shader of every program is a string in
+`js/renderer.js` (`VS`).
+
+| File | Name | What it is |
+|---|---|---|
+| `noise.glsl` | `noise` | Draws the cloud noise and the weather map once, at start. |
+| `rolls.glsl` | `rolls` | Grows the map of the middle clouds' rolls once, when middle clouds are first shown (see [Middle clouds](#middle-clouds)). Five programs, one for each of its draws. |
+| `ice.glsl` | `ice` | Draws the cirrus's map, ice and way once, at start or when cirrus is first shown (see [Cirrus](#cirrus)). |
+| `waves.glsl` | `waves` | Draws the map of the waves on the sea once, at start. |
+| `far.glsl` | `far` | Draws the map of far (`uFar` in `fs`, see `cloudLayer`) once, when the weather map is made: the weather map smoothed over tens of km. |
+| `scene.glsl` | `fs` | The scene: air, clouds, sea, cirrus, sun, moon, stars. Compiled five more times, each `main` a program of its own: with `CLOUD_PASS` defined, the low clouds along each ray and the first stage of their light, drawn before the scene (see [Low clouds](#low-clouds)); with `CIRRUS_PASS`, the cirrus along each ray, drawn before the scene (see [Cirrus](#cirrus)); with `SHADOW_MAP`, the clouds' depth maps; with `TOPS_MAP`, the map of the tops and the warped weather map; with `SKY_LIGHT`, the sky's light on the clouds. On a page with middle clouds, more programs with their lines in the text (see [Middle clouds](#middle-clouds)). |
+| `mean.glsl` | `mean` | Joins each new frame of the aircraft's view to the picture so far. |
+| `show.glsl` | `show` | Copies that picture to the canvas, with dither. |
+| `enlarge.glsl` | `enlarge` | Shows that picture on a canvas with more pixels, enlarged and sharpened, with dither (at `high` and `max`; see [The drawing size](#the-drawing-size)). |
+| `meter.glsl` | `meter` | Meters the picture for the exposure, block by block. |
 
 The modules, in the order they run (each after the modules it imports;
 `main.js` imports them in this order). Each is a set of whole statements
@@ -58,6 +72,7 @@ select).
 | `camera.js` | The camera of a view from the aircraft (`cameraOf`), the aircraft's own axes (`airframe`), and the view of the moment (`view`). |
 | `slices.js` | Work done a slice at a time between frames (`slices`, `nextFrame`, `soon`). |
 | `gl.js` | The counts for `?stats` (`countMemory`, `countDraws`), and `fs` with or without the middle clouds' lines (`midLines`). |
+| `shaders.js` | The shaders' files: the file of each shader (`SHADERS`), every file to fetch (`SHADER_FILES`), the fetch (`loadShaders`) and each shader's text once it is in (`shaderText`). |
 | `labels.js` | The panel's elements and the hero's (`hero`, `panel`, `fsButton`, `langSelect`), their labels (`showLabels`, `altText`, `speedText`), the land's line of place names (`landSayPlace`). |
 | `renderer.js` | `makeSky`, whole: the renderer (see the next sections), and the land's colours before it (`landBasis`). Its parts share some 45 `let`s across their closures; it cannot be cut without rewriting. |
 | `loop.js` | The frame loop: a frame asked for (`kick`, `update`), the frame itself, the haze rebuilt in slices; the renderer in use (`render`), `loaded`, and the `debug` record of the last frame. |
@@ -69,7 +84,7 @@ select).
 | `startview.js` | The first view from the address (`?time`, `?moon`, `?now`, `?rate`, `?play`, the place and the attitude), run once. |
 | `quality.js` | The loading bar, `?stats` (its overlay and the bench), the quality levels and their automatic choice, `load`, `fail`, `fall` and `restart`. |
 | `debug.js` | `?debug=1` and the I key: the build, the address that draws this view again, the renderer, the canvas and the frame time, in a corner (`setDebug`). |
-| `main.js` | The entry: it imports every module in the order in which they run, fills the three hooks, and starts the loading after the first paint (`load`, then the first frame). |
+| `main.js` | The entry: it imports every module in the order in which they run, fills the three hooks, asks for the shaders' files (`loadShaders`), and starts the loading after the first paint, once they are in (`load`, then the first frame). |
 
 There is one canvas, `#sky`, the hero: the view from an aircraft. Clouds,
 sea, cirrus, glare. It flies (900 km/h by default) and is drawn as a mean
@@ -194,8 +209,10 @@ The JS then runs once, at load, and does little:
    [development.md](development.md#url-parameters)). Without `yaw`, the view
    starts 65 degrees to the side of the sun; without `heading`, the
    aircraft flies 60 degrees to the left of the view.
-2. **The loading.** After the first paint (an animation frame, then a
-   message), `makeSky` for `#sky` makes the renderer. It is an `async`
+2. **The loading.** The shaders' files of `glsl/` are asked for as soon as
+   the modules have run, all at once (`loadShaders`). After the first paint
+   (an animation frame, then a message), and once every file is in,
+   `makeSky` for `#sky` makes the renderer. It is an `async`
    function: it waits a frame (`nextFrame`) wherever it would otherwise
    hold the main thread or wait for the GPU. Its steps:
    - `getContext`, and the extensions.
@@ -271,7 +288,10 @@ The JS then runs once, at load, and does little:
      compiled, the noise, the cirrus, the waves, the first frame, the first
      picture), and every 5 s the programs it still waits for.
 3. **The hand-over.** The hero's `data-sky` becomes `ready` (`failed`
-   without WebGL2 or if the loading failed). A loading that fails (a
+   without WebGL2 or if the loading failed). A shader's file that does not
+   load (a status other than 2xx, or no network) fails the start at once,
+   the same way, with the file's name in the message: no level is tried
+   and nothing asks again. A loading that fails (a
    program did not compile, or the context was lost) is tried again a
    quality level lower (see [Quality levels](#quality-levels)). If it
    fails at every level, or there is no WebGL2, the error goes to the
