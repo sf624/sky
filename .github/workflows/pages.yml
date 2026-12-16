@@ -42,7 +42,7 @@ jobs:
           ref: gh-pages
           path: site
 
-      # The stamp (tools/stamp.mjs) imports the page's js/shaders.js, a module: a known Node, as the tests use.
+      # The stamp (tools/stamp.mjs) reads the page's js/shaders.js, a module (see shaderLoader): a known Node, as the tests use.
       - name: Set up Node
         if: github.event.action != 'closed'
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
