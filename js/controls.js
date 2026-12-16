@@ -70,7 +70,6 @@ import { wrap, loaded, update } from './loop.js';
       return (s >>> 0) / 4294967296;
     };
   };
-  const usual = x => Array.isArray(x) ? x[1] : x;
   // A weather's values, each its usual one, or (with next, a seed's numbers)
   // one drawn between its low and its high. The record's fields are those of
   // MID_RANGE, named mid + field as in the address.

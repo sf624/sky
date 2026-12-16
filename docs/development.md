@@ -6,6 +6,20 @@ flaws are in the [issues](https://github.com/sf624/sky/issues), not in
 this directory: these documents describe the code as it is. A change that
 alters what they describe updates them in the same pull request.
 
+## The files
+
+| Where | What | Described in |
+|---|---|---|
+| `index.html`, `sky.css`, `js/`, `glsl/`, `data/` | The page: its markup and classic scripts, its CSS, its modules, its shaders, the star catalogue | [design.md](design.md#the-page) (a table of each) |
+| `land/` | The land's tiles of levels 0 and 1 (`?land=1`) | [design.md](design.md#land-a-probe) |
+| `tools/` | The test tools (`tools/sky.mjs`), their unit tests, the data builders, the atmosphere's reference | [tools/README.md](../tools/README.md) |
+| `docs/` | These documents, the manual, the roadmap | |
+| `.github/workflows/` | CI and the publishing | [What CI checks](#what-ci-checks), [Publishing](#publishing) |
+| `package.json`, `package-lock.json`, `eslint.config.js` | The lint's dependencies and its rules; not part of the site | [Checking the code](#checking-the-code) |
+
+The publishing leaves out `tools/` and the lint's files; it copies the
+rest (see [Publishing](#publishing)).
+
 ## Running the page
 
 `index.html`, `sky.css`, the modules in `js/`, the shaders in `glsl/` and
@@ -1122,9 +1136,12 @@ Every change goes through a pull request. The workflow
   push, about a minute behind, and is removed when the pull request
   closes. Pull requests from forks get no preview.
 
-The whole tree is published except `.git`, `.github` and `tools/`, so
-`README.md`, `docs/` and the files beside `index.html` (`sky.css`, `js/`, `glsl/`, `data/`, `land/`, read
-with `?land=1`) are on the site too.
+The whole tree is published except `.git`, `.github`, `tools/` and the
+lint's files (`package.json`, `package-lock.json`, `eslint.config.js`,
+`node_modules/`, `.gitignore`), so `README.md`, `docs/` and the files
+beside `index.html` (`sky.css`, `js/`, `glsl/`, `data/`, `land/`, read
+with `?land=1`) are on the site too. (The workflow leaves those out on the
+sending side only, so that a copy published before is removed.)
 
 The published copy of `index.html` (the root and each preview) is stamped
 by the workflow with `tools/stamp.mjs`: a `<meta name="sky-version">` with
@@ -1170,7 +1187,7 @@ serve level 2 from a folder of their own (`SKY_LAND_TILES`, see
 ### What CI checks
 
 `.github/workflows/test.yml` runs on every pull request and on each push
-to `main`, in two jobs:
+to `main`, in four jobs:
 
 - `unit`: the unit tests of `tools/` (`node --test tools/test/*.test.mjs`),
   and the test of `tools/make-stars.py` on the runner's own Python
@@ -1194,6 +1211,12 @@ to `main`, in two jobs:
   log prints its version. Run the same test here with
   `node tools/sky.mjs smoke [--page DIR]` (see `tools/README.md` for the
   environment); `--page` points it at any copy of the page.
+- `lint`: ESLint over the page's modules, the classic scripts of
+  `index.html` and the tools (see [Checking the code](#checking-the-code)).
+  The only job that installs anything from npm (`npm ci --ignore-scripts`).
+- `glsl`: every shader text the page hands to WebGL's compiler, through
+  glslangValidator, which the job installs from the runner's packages
+  (`glslang-tools`; see [Checking the code](#checking-the-code)).
 
 `.github/workflows/refactor-proof.yml` runs the refactor proof on a
 pull request that carries the label `refactor` (a change that only moves
@@ -1214,6 +1237,61 @@ and what it does not prove). To read a failure, open the log of the step:
 picture difference); the same command with the same `--base` reproduces it
 here. On the runner (two cores) the job takes 25 to 34 minutes, about two
 minutes a view and page, so it has a bound of 50. It is not a required check: the owner decides what a failure means.
+
+### Checking the code
+
+Two checks read the code without drawing anything. CI runs both (`lint`
+and `glsl` above); run them here before a pull request.
+
+**ESLint** (`eslint.config.js`) reads the page's modules (`js/`), the
+classic scripts of `index.html` (each as a block of its own, its lines
+numbered as in the HTML) and the tools (`tools/`). It fails on a name used
+but not defined, a name defined but not read, and a few rules that catch
+real defects whatever the style (a key twice in an object, code after a
+return, `x === NaN`, `a ?? b || c` and the like; the list, with a reason
+for each, is in the file). It has no rule of style or formatting.
+
+- The modules get the browser's globals, less the names that would fail
+  silently (element ids and window properties that are also names of
+  `js/`, such as `level`, `sound` and `closed`, see
+  `tools/lib/modules.mjs`): a module that forgets to import one of them
+  fails here, where the browser would hand it the element. They also get
+  the classic scripts' own names (`TEXT`, `LANG`, `WEATHERS`,
+  `applyLanguage`, `SkySound`), read from `index.html`.
+- A finding is fixed, or its line kept with a comment that silences that
+  rule there and says why. No rule is turned off or down to a warning to
+  make a finding go away. A binding named `_` is not read on purpose (a
+  generator run to its end: `for (const _ of gen());`).
+
+```sh
+npm ci --ignore-scripts   # once: ESLint and globals, into node_modules/ (ignored by git)
+npx eslint                # every file; or npx eslint js/hud.js
+```
+
+**glslang** checks the shaders outside the browser:
+`node tools/sky.mjs glsl` starts the page in headless Chrome at each
+quality level and in a few states (cirrus and middle clouds on and off,
+the land, over orbit's 30 km), records every text the page hands to the
+compiler (the vertex shader, and each program's fragment shader with its
+defines and with or without the middle clouds' lines), and runs
+`glslangValidator -S frag` (or `-S vert`) on each distinct text alone. The
+browser's compiler gets a stand-in, so a run takes about a minute on
+SwiftShader. A message names the file of `glsl/` and its line, as the
+page does (`ERROR: scene/sea.glsl:43: 'x' : undeclared identifier`). It
+fails on any error or warning not listed with its reason in `GLSL_KNOWN`
+(`tools/lib/glsl.mjs`), on a known one that no longer comes, and when the
+states leave out a shader, a level, or a name that a root asks for
+(`#ifdef X`). It does not see the programs made only on demand by
+`?stats=bench3`, nor the defines that depend on the GPU: the texts are those
+of the machine that runs it (on SwiftShader, `Q_ROLL_KM` at every level and
+seven targets for the air's table, `Q_LUT_MRT 7`). glslang knows nothing
+of the [GLSL rules](#glsl-rules); the one on blending is a unit test
+(`tools/test/glsl-check.test.mjs`).
+
+```sh
+sudo apt-get install glslang-tools          # or any glslangValidator: SKY_GLSLANG=/path/to/glslangValidator
+node tools/sky.mjs glsl [--levels low,max]  # --levels: those levels only, without the coverage check
+```
 
 ### Pictures in a pull request's description
 
@@ -1261,6 +1339,13 @@ source.
 - `THIRD_PARTY_NOTICES.md` lists the code and data by others in the
   repository, the star data from Wikidata (CC0) among them. Everything else
   is under the MIT licence.
+- The checks use other people's tools as separate programs only, never
+  part of the page or the repository: ESLint and its list of globals (MIT,
+  from npm at the exact versions of `package.json`, installed into
+  `node_modules/`, which git ignores and the site never gets), and
+  glslangValidator (the Khronos reference compiler, from the system's
+  packages, `glslang-tools`). The page includes nothing of them, so they
+  have no row in `THIRD_PARTY_NOTICES.md`.
 
 ### The star catalogue
 
