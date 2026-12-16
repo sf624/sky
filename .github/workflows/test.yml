@@ -1,6 +1,6 @@
-# Runs the unit tests of tools/ (no GPU, no browser, no network), and the smoke test of the page on every pull request
-# and on each push to main. The Python test of tools/make-stars.py runs on the runner's own Python (standard library
-# only); the one of tools/make-land-tiles.py is left out: it needs numpy and Pillow.
+# Runs the unit tests of tools/ (no GPU, no browser, no network), ESLint, and the smoke test of the
+# page on every pull request and on each push to main. The Python test of tools/make-stars.py runs on the runner's own
+# Python (standard library only); the one of tools/make-land-tiles.py is left out: it needs numpy and Pillow.
 name: test
 
 on:
@@ -43,3 +43,24 @@ jobs:
         with:
           node-version: 22
       - run: node tools/sky.mjs smoke
+
+  # ESLint (eslint.config.js) over the page's modules (js/), the classic scripts of index.html and the tools: a name
+  # used but not defined (a forgotten import among them, also of a name the browser defines on window), a name
+  # defined but not used, and a few rules of real defects. It installs the two dependencies of package.json (ESLint
+  # and globals, exact versions, package-lock.json) without their install scripts; this job alone installs anything
+  # from npm, and nothing of it is published (pages.yml).
+  lint:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - run: npm ci --ignore-scripts
+      - run: npx --no-install eslint --max-warnings 0
+

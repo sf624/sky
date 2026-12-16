@@ -56,11 +56,15 @@ jobs:
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
           set -eu
+          # What the repository holds that is not the page: never published.
+          NOT_PAGE="--filter=-s_/tools --filter=-s_/package.json --filter=-s_/package-lock.json --filter=-s_/eslint.config.js --filter=-s_/node_modules --filter=-s_/.gitignore"
           if [ -z "$PR" ]; then
             # main is the root of the site. The previews under pr/ stay.
-            # tools/ is hidden on the sending side only (-s), so that --delete
-            # also removes a tools/ published before.
-            rsync -a --delete --exclude=/.git --exclude=/.github --filter='-s /tools' --exclude=/pr src/ site/
+            # tools/ and the lint's files (package.json, package-lock.json,
+            # eslint.config.js, node_modules/, .gitignore) are hidden on the
+            # sending side only (-s), so that --delete also removes any of them
+            # published before.
+            rsync -a --delete --exclude=/.git --exclude=/.github $NOT_PAGE --exclude=/pr src/ site/
             touch site/.nojekyll
             what="main at $GITHUB_SHA"
           elif [ "$ACTION" = closed ]; then
@@ -68,7 +72,7 @@ jobs:
             what="Remove the preview of #$PR"
           else
             mkdir -p "site/pr/$PR"
-            rsync -a --delete --exclude=/.git --exclude=/.github --filter='-s /tools' src/ "site/pr/$PR/"
+            rsync -a --delete --exclude=/.git --exclude=/.github $NOT_PAGE src/ "site/pr/$PR/"
             what="Preview of #$PR at $HEAD_SHA"
           fi
           # Stamp the page with what it was built from (?debug=1 shows it). Only
