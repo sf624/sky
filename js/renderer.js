@@ -9,7 +9,8 @@ import { orbitShare, placed, landPlace, landBearing, landWindow, landFrame, bigO
 import { cameraOf } from './camera.js';
 import { nextFrame, soon, slices } from './slices.js';
 import { countMemory, countDraws, midLines } from './gl.js';
-import { shaderText } from './shaders.js';
+import { shaderText, shaderFiles } from './shaders.js';
+import { withDefines, nameLog } from './glsl.js';
 import { landSayPlace } from './labels.js';
   const WEAK_CHROMA = [0.3, 0.8];
   // Three smooth reflectance spectra (blue, green and red bands that sum to
@@ -398,8 +399,8 @@ import { landSayPlace } from './labels.js';
       return s;
     };
     // The vertex shader of every program, and the text of a fragment
-    // shader: `defs`, lines put after the #version line; `mid`, fs with the
-    // middle clouds' lines (see midLines).
+    // shader: `defs`, lines put after the #version line (withDefines); `mid`,
+    // fs with the middle clouds' lines (see midLines).
     // A number as a GLSL ES 3.00 float literal that holds the script's value
     // exactly (as near as a float can): the shortest decimal that reads back
     // as the same number, with a decimal point always (1 is 1.0, 1e-7 is
@@ -416,12 +417,14 @@ import { landSayPlace } from './labels.js';
       let fsrc = shaderText(id).trim() + '\n';
       if (id === 'fs') fsrc = midLines(fsrc, mid);
       if (id === 'fs') defs = Object.entries({ ...Q.fs, ORBIT_KM: `vec2(${ORBIT_KM.map(k => k.toFixed(1))})`, DECK_LIGHT: `vec2(${DECK_LIGHT.map(glslFloat)})`, SKY_UNIT: glslFloat(SKY_UNIT), ...(Q.pass > 1 ? { Q_PASS: Q.pass.toFixed(1) } : {}), ...(Q.ciPass > Q.pass ? { Q_CI_PASS: Q.ciPass.toFixed(1) } : {}), ...(Q.ciPass > 1 ? { Q_CI_JITTER: 1 } : {}), ...(Q.frame < 1 ? { Q_FRAME: Q.frame.toFixed(2) } : {}), ...(Q.airLut && fine ? { Q_AIR_LUT: 1, Q_LUT_AZ: Q.airLut[0], Q_LUT_EL: Q.airLut[1], Q_LUT_S: Q.airLut[2], Q_LUT_MRT: LUT_MRT } : {}), ...(mid && rollSize !== ROLLS ? { Q_ROLL_KM: (rollSize * ROLL_TEXEL).toFixed(1) } : {}), ...(LAND_ON ? { LAND: 1 } : {}), ...(GREYS_ON ? { WEAK_LOOK: weakLook } : {}) }).map(([k, v]) => `#define ${k} ${v}\n`).join('') + (defs || '');
-      if (defs) fsrc = fsrc.replace('#version 300 es', '#version 300 es\n' + defs);
-      return fsrc;
+      return withDefines(fsrc, defs);
     };
+    // (sourceFiles: the files of each program's fragment shader, by source number, for its messages; see nameLog.)
+    const sourceFiles = new Map();
     const link = (id, defs, mid = false) => {
       const prog = gl.createProgram(), shaders = [];
       names.set(prog, id + (defs ? ' (' + defs.replace(/#define /g, '').replace(/\n/g, ', ') + ')' : '') + (mid ? ' with middle clouds' : ''));
+      sourceFiles.set(prog, shaderFiles(id));
       for (const [type, src] of [[gl.VERTEX_SHADER, VS], [gl.FRAGMENT_SHADER, fragment(id, defs, mid)]]) {
         shaders.push(compile(type, src));
         gl.attachShader(prog, shaders[shaders.length - 1]);
@@ -441,8 +444,9 @@ import { landSayPlace } from './labels.js';
       if (linked) return;
       // (null: the context was lost before its event came.)
       if (linked === null) throw new Error(`The WebGL context was lost (while compiling ${names.get(prog)}).`);
-      // (The message names the program, and says what the driver said, or that it said nothing.)
-      const said = what => new Error(`${names.get(prog)} did not ${what}: ${(what === 'link' ? gl.getProgramInfoLog(prog) : gl.getShaderInfoLog(shaders[1])) || '(no log)'}`);
+      // (The message names the program, and says what the driver said, or that it said nothing; a
+      // compiler's places as file:line, see nameLog.)
+      const said = what => new Error(`${names.get(prog)} did not ${what}: ${(what === 'link' ? gl.getProgramInfoLog(prog) : nameLog(gl.getShaderInfoLog(shaders[1]), sourceFiles.get(prog))) || '(no log)'}`);
       if (!gl.getShaderParameter(shaders[0], gl.COMPILE_STATUS)) throw new Error(`${names.get(prog)}: the vertex shader did not compile: ${gl.getShaderInfoLog(shaders[0])}`);
       if (!gl.getShaderParameter(shaders[1], gl.COMPILE_STATUS)) throw said('compile');
       throw said('link');

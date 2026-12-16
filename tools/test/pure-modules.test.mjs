@@ -144,7 +144,7 @@ test('slices: runs every job to its end, reports after each, and waits only betw
   assert.ok(waits >= 1, `waits ${waits}`); // 20 ms of work: more than one slice
 });
 
-test("gl: midLines takes the middle clouds' lines of fs, or the lines without them, and leaves no marker", () => {
+test("gl: midLines takes the middle clouds' lines of fs, or the lines without them, and leaves no marker; every line keeps its place", () => {
   const { midLines, countDraws } = M.gl;
   const fsText = pageShaders().get('fs').trim() + '\n';
   const markers = (t) => t.split('\n').filter((l) => /^\/\/(\[ middle clouds|\| without|\])$/.test(l)).length;
@@ -154,8 +154,15 @@ test("gl: midLines takes the middle clouds' lines of fs, or the lines without th
   assert.equal(markers(off), 0);
   assert.ok(on.length > off.length && off.length > 0);
   assert.ok(!off.includes('MID_PASS') && on.includes('MID_PASS'));
-  assert.equal(midLines('a\n//[ middle clouds\nm\n//| without\np\n//]\nb\n', true), 'a\nm\nb\n');
-  assert.equal(midLines('a\n//[ middle clouds\nm\n//| without\np\n//]\nb\n', false), 'a\np\nb\n');
+  // As many lines: each one taken out, a marker too, leaves an empty line; the joiner's #line lines stay.
+  const lines = (t) => t.split('\n').length;
+  assert.equal(lines(on), lines(fsText));
+  assert.equal(lines(off), lines(fsText));
+  assert.equal(midLines('a\n//[ middle clouds\nm\n//| without\np\n//]\nb\n', true), 'a\n\nm\n\n\n\nb\n');
+  assert.equal(midLines('a\n//[ middle clouds\nm\n//| without\np\n//]\nb\n', false), 'a\n\n\n\np\n\nb\n');
+  assert.equal(midLines('a\n//[ middle clouds\nm\n#line 1 3\nm2\n#line 9 0\n//]\nb\n', false), 'a\n\n\n#line 1 3\n\n#line 9 0\n\nb\n');
+  assert.equal(midLines('a\n//[ middle clouds\nm\n//| without\n#line 1 3\np\n//]\nb\n', true), 'a\n\nm\n\n#line 1 3\n\n\nb\n');
+  assert.equal(midLines('a\n//[ middle clouds\n#line 1\n#line 1 3 // x\n//]\n', false), 'a\n\n\n\n\n');
   // countDraws: the draws, and the pixels of the viewport or of the scissor box where it is on.
   const gl = { SCISSOR_TEST: 3089, drawArrays() {}, viewport() {}, scissor() {}, enable() {}, disable() {} }, parts = {};
   countDraws(gl, parts);

@@ -1,3 +1,4 @@
+import { LINE_DIRECTIVE } from './glsl.js';
 
   // Counts the bytes of the textures that gl makes, into memory.bytes (for
   // ?stats, which shows them): it wraps the calls that allocate and free
@@ -85,5 +86,10 @@
   // their place in a program that has none. Without them the text is what
   // it was before there were middle clouds, so a page that never shows any
   // compiles the same programs as then (see `mid` in makeSky).
-  const midLines = (src, on) => src.replace(/^\/\/\[ middle clouds\n([^]*?)(?:^\/\/\| without\n([^]*?))?^\/\/\]\n/gm, (all, mid, plain) => on ? mid : plain || '');
+  // Each line taken out, the markers too, leaves an empty line in its place,
+  // and the joiner's #line directives stay (see assemble in glsl.js): so
+  // every line keeps its file's line number in the compiler's messages.
+  const empty = text => text.replace(/^.*$/gm, line => (LINE_DIRECTIVE.test(line) ? line : ''));
+  const midLines = (src, on) => src.replace(/^\/\/\[ middle clouds\n([^]*?)(?:^\/\/\| without\n([^]*?))?^\/\/\]\n/gm,
+    (all, mid, plain) => '\n' + (on ? mid : empty(mid)) + (plain === undefined ? '' : '\n' + (on ? empty(plain) : plain)) + '\n');
 export { countMemory, countDraws, midLines };

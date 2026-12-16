@@ -46,7 +46,7 @@ export function parseTrace(text) {
 // The classes of difference that compareTraces can ignore.
 export const CLASSES = {
   shader: 'the text of shaders (calls that pass one still count)',
-  line: '#line directives in shader texts',
+  line: "the joiner's #line directives (#line L S) and empty lines in shader texts",
   comments: 'comments, blank lines and spacing in shader texts',
   readback: 'hashes of what the frames drew (textures and canvases)',
   query: 'calls that only ask (get*, is*, checkFramebufferStatus)',
@@ -57,7 +57,9 @@ const QUERY = /^(get[A-Z]\w*|is[A-Z]\w*|checkFramebufferStatus)\(/;
 function normalise(t, ignore) {
   const text = (h) => {
     let s = t.sources.get(h) ?? '';
-    if (ignore.has('line')) s = s.split('\n').filter((l) => !/^\s*#\s*line\b/.test(l)).join('\n');
+    // (Step 6 of #4 put #line directives into the shaders' texts, and midLines left empty lines where it took lines
+    // out: only those lines, as the page writes them.)
+    if (ignore.has('line')) s = s.split('\n').filter((l) => l !== '' && !/^#line \d+ \d+$/.test(l)).join('\n');
     if (ignore.has('comments')) {
       s = s.replace(/\/\*[\s\S]*?\*\//g, ' ').replace(/\/\/.*$/gm, '')
         .split('\n').map((l) => l.trim().replace(/\s+/g, ' ')).filter(Boolean).join('\n');
