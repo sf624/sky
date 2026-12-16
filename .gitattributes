@@ -1,0 +1,2 @@
+# The shaders are text handed to the GPU as they are: LF line ends on every checkout.
+*.glsl text eol=lf

@@ -9,6 +9,7 @@ import { orbitShare, placed, landPlace, landBearing, landWindow, landFrame, bigO
 import { cameraOf } from './camera.js';
 import { nextFrame, soon, slices } from './slices.js';
 import { countMemory, countDraws, midLines } from './gl.js';
+import { shaderText } from './shaders.js';
 import { landSayPlace } from './labels.js';
   const WEAK_CHROMA = [0.3, 0.8];
   // Three smooth reflectance spectra (blue, green and red bands that sum to
@@ -412,7 +413,7 @@ import { landSayPlace } from './labels.js';
     const VS = '#version 300 es\nlayout(location = 0) in vec2 p;\nvoid main() { gl_Position = vec4(p, 0.0, 1.0); }';
     const fragment = (id, defs, mid) => {
       // (A last newline: the last line, an #endif, is a directive.)
-      let fsrc = document.getElementById(id).textContent.trim() + '\n';
+      let fsrc = shaderText(id).trim() + '\n';
       if (id === 'fs') fsrc = midLines(fsrc, mid);
       if (id === 'fs') defs = Object.entries({ ...Q.fs, ORBIT_KM: `vec2(${ORBIT_KM.map(k => k.toFixed(1))})`, DECK_LIGHT: `vec2(${DECK_LIGHT.map(glslFloat)})`, SKY_UNIT: glslFloat(SKY_UNIT), ...(Q.pass > 1 ? { Q_PASS: Q.pass.toFixed(1) } : {}), ...(Q.ciPass > Q.pass ? { Q_CI_PASS: Q.ciPass.toFixed(1) } : {}), ...(Q.ciPass > 1 ? { Q_CI_JITTER: 1 } : {}), ...(Q.frame < 1 ? { Q_FRAME: Q.frame.toFixed(2) } : {}), ...(Q.airLut && fine ? { Q_AIR_LUT: 1, Q_LUT_AZ: Q.airLut[0], Q_LUT_EL: Q.airLut[1], Q_LUT_S: Q.airLut[2], Q_LUT_MRT: LUT_MRT } : {}), ...(mid && rollSize !== ROLLS ? { Q_ROLL_KM: (rollSize * ROLL_TEXEL).toFixed(1) } : {}), ...(LAND_ON ? { LAND: 1 } : {}), ...(GREYS_ON ? { WEAK_LOOK: weakLook } : {}) }).map(([k, v]) => `#define ${k} ${v}\n`).join('') + (defs || '');
       if (defs) fsrc = fsrc.replace('#version 300 es', '#version 300 es\n' + defs);

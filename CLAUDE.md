@@ -44,7 +44,7 @@ shown to the owner. Before and after pictures alone are not enough.
   branch `pr-shots` (see "Pictures in a pull request's description" in
   `docs/development.md`).
 - Run `node tools/sky.mjs look` before pushing any change of the page
-  (`index.html`, `sky.css`, `js/`; `check` runs it first), and put its
+  (`index.html`, `sky.css`, `js/`, `glsl/`; `check` runs it first), and put its
   lines in the pull request's description. Add the contact sheet of its views, before | after
   (`look --sheet --base origin/main`), described in words. A flaw the owner
   reports gets an entry in `tools/look.json` in the pull request that
@@ -56,7 +56,8 @@ See "Realism" in `docs/development.md`.
 ## Rules
 
 - `index.html` holds one line of 71 kB: the `<script id="stars">` block.
-  Never print it. Read around it with offset and limit, and cut grep
+  Never print it. (The shaders are in `glsl/`; `glsl/scene.glsl` has some
+  7,900 lines: read it in parts too.) Read around it with offset and limit, and cut grep
   output (`grep … | cut -c1-200`).
 - Use only MIT-compatible material. Never copy code from Shadertoy, GPL
   projects or sources without a licence; write it from published ideas.
@@ -75,11 +76,12 @@ See "Realism" in `docs/development.md`.
 
 ## Where things are
 
-- The page: `index.html` (the markup, the shaders, the star data and
-  small scripts), `sky.css`, and the main script in `js/`, ES modules:
-  `js/main.js` and the modules it imports (`constants`, `atmosphere`,
-  `astronomy`, `exposure`, `renderer` and others; the table is in
-  `docs/design.md`).
+- The page: `index.html` (the markup, the star data and small scripts),
+  `sky.css`, the main script in `js/`, ES modules: `js/main.js` and the
+  modules it imports (`constants`, `atmosphere`, `astronomy`, `exposure`,
+  `renderer` and others; the table is in `docs/design.md`), and the
+  fragment shaders in `glsl/`, one file each (`scene.glsl` is the scene,
+  `fs` in the code; the table of names and files is in `docs/design.md`).
   It runs only over HTTP, not from a file: serve the folder
   (`python3 -m http.server`); the tools serve it themselves.
 - `README.md`: for users, in English. `README.ja.md`: its Japanese

@@ -11,6 +11,7 @@ import './celestial.js';
 import './camera.js';
 import { nextFrame } from './slices.js';
 import './gl.js';
+import { shadersLoaded } from './shaders.js';
 import { hero } from './labels.js';
 import './renderer.js';
 import { setRender, setLoaded, kick, connectLoop } from './loop.js';
@@ -25,6 +26,8 @@ import { setDebug } from './debug.js';
 connectLoop({ fly, fall, drawHud });
 connectSteering({ setDebug });
 connectPanel({ showQuality });
+// The shaders' files, fetched now, while the page paints; load() waits for them.
+shadersLoaded();
 
   // After the first paint: an animation frame runs before it, a message after.
   nextFrame()
