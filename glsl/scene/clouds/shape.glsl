@@ -37,7 +37,7 @@ float cloudShape(vec3 p, float lod, bool fine, out float y, out vec4 q, out floa
   y = (h - CB) / (CT - CB);
   if (y <= 0.0 || y >= 1.0) return -9.0;
 #ifdef TOPS_MAP
-  Layer a = cloudLayer(x, lod, uCloud);
+  Layer a = cloudLayer(x, lod, topsCloud);
 #else
   // (Not read at all where no place in view is thinned, uBigOn.x 0: read there too, the frame took up to a fifth
   // longer on Direct3D 11 among heaps at 3 km.)

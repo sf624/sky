@@ -3,6 +3,8 @@
 // then the highest within 1, 2, 4 and 8 texels of it (RGBA, from uTopsIn).
 uniform sampler2D uTopsIn;
 uniform float uTopsPass;
+// Amounts of cloud the first draw takes the highest over: 1, the slider's; more, from none to lowCeiling(uCloud).
+uniform int uTopsAmounts;
 // Over x, at the height h: at or above nought where cloudShape takes
 // neither of its early ways out (where it takes one, it gives the march no
 // cloud: no fine noise either). The second, after the slope, is the
@@ -49,9 +51,14 @@ void main() {
   if (uTopsPass == 0.0) {
     // Four places in the texel, a quarter of it from its middle. (In a loop,
     // for one copy of topAt.)
+    // Each at every amount of cloud (in the same loop, for one copy of topAt).
     vec2 c = gl_FragCoord.xy / uRes * WEATHER_KM, e = 0.25 * WEATHER_KM / uRes;
     float m = -1e9;
-    for (int k = 0; k < LONG_N(4); k++) m = max(m, topAt(c + vec2((k & 1) == 1 ? e.x : -e.x, k > 1 ? e.y : -e.y)));
+    for (int k = 0; k < LONG_N(4 * uTopsAmounts); k++) {
+      int j = k & 3, n = uTopsAmounts - 1;
+      topsCloud = n > 0 ? lowCeiling(uCloud) * float(k >> 2) / float(n) : uCloud;
+      m = max(m, topAt(c + vec2((j & 1) == 1 ? e.x : -e.x, j > 1 ? e.y : -e.y)));
+    }
     // 50 m more, and rounded up to the 8 bits kept.
     outColor = vec4(ceil(clamp((m + 0.05 - CB) / (CT - CB), 0.0, 1.0) * 255.0) / 255.0);
     return;

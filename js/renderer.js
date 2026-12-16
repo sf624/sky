@@ -1806,15 +1806,25 @@ import { landSayPlace } from './labels.js';
     // heap or a tower beyond the eye's height was cut off flat, see-through
     // above the cut, with blocks along it.)
     gl.uniform1i(gl.getUniformLocation(topsProg, 'uTopsIn'), 24);
-    const tops = [24, 23].map(unit => {
-      const t = { texture: gl.createTexture(), target: gl.createFramebuffer() };
-      gl.activeTexture(gl.TEXTURE0 + unit);
-      gl.bindTexture(gl.TEXTURE_2D, t.texture);
-      gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA8, TOPS, TOPS);
-      for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.NEAREST], [gl.TEXTURE_MAG_FILTER, gl.NEAREST]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
-      gl.bindFramebuffer(gl.FRAMEBUFFER, t.target);
-      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t.texture, 0);
-      return t;
+    // (Two layers: 0 for the slider's cloud, 1 for every cloud the low clouds' field makes of it, TOPS_AMOUNTS
+    // amounts from none to its ceiling, see lowCeiling in fs; the first draw into a texture of its own on unit 24.)
+    const TOPS_AMOUNTS = 17, uTopsAmounts = gl.getUniformLocation(topsProg, 'uTopsAmounts');
+    const topsIn = { texture: gl.createTexture(), target: gl.createFramebuffer() };
+    gl.activeTexture(gl.TEXTURE24);
+    gl.bindTexture(gl.TEXTURE_2D, topsIn.texture);
+    gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA8, TOPS, TOPS);
+    for (const k of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, k, gl.NEAREST);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, topsIn.target);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, topsIn.texture, 0);
+    gl.bindTexture(gl.TEXTURE_2D, null);
+    const topsMap = { texture: gl.createTexture(), targets: [0, 1].map(() => gl.createFramebuffer()) };
+    gl.activeTexture(gl.TEXTURE23);
+    gl.bindTexture(gl.TEXTURE_2D_ARRAY, topsMap.texture);
+    gl.texStorage3D(gl.TEXTURE_2D_ARRAY, 1, gl.RGBA8, TOPS, TOPS, 2);
+    for (const k of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D_ARRAY, k, gl.NEAREST);
+    topsMap.targets.forEach((t, layer) => {
+      gl.bindFramebuffer(gl.FRAMEBUFFER, t);
+      gl.framebufferTextureLayer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, topsMap.texture, 0, layer);
     });
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     gl.activeTexture(gl.TEXTURE0);
@@ -1829,14 +1839,21 @@ import { landSayPlace } from './labels.js';
       gl.uniform1f(uLowTowersTops, state.low.towers);
       gl.viewport(0, 0, TOPS, TOPS);
       gl.uniform2f(uResTops, TOPS, TOPS);
-      // (The first texture is on its unit only while the second draw reads it.)
-      tops.forEach((t, pass) => {
-        gl.activeTexture(gl.TEXTURE24);
-        gl.bindTexture(gl.TEXTURE_2D, pass ? tops[0].texture : null);
-        gl.bindFramebuffer(gl.FRAMEBUFFER, t.target);
-        gl.uniform1f(uTopsPass, pass);
-        gl.drawArrays(gl.TRIANGLES, 0, 3);
+      // (The first texture is on its unit only while the second draw reads it, the map off its own while drawn.)
+      gl.activeTexture(gl.TEXTURE23);
+      gl.bindTexture(gl.TEXTURE_2D_ARRAY, null);
+      topsMap.targets.forEach((t, layer) => {
+        gl.uniform1i(uTopsAmounts, layer ? TOPS_AMOUNTS : 1);
+        for (const pass of [0, 1]) {
+          gl.activeTexture(gl.TEXTURE24);
+          gl.bindTexture(gl.TEXTURE_2D, pass ? topsIn.texture : null);
+          gl.bindFramebuffer(gl.FRAMEBUFFER, pass ? t : topsIn.target);
+          gl.uniform1f(uTopsPass, pass);
+          gl.drawArrays(gl.TRIANGLES, 0, 3);
+        }
       });
+      gl.activeTexture(gl.TEXTURE23);
+      gl.bindTexture(gl.TEXTURE_2D_ARRAY, topsMap.texture);
       gl.activeTexture(gl.TEXTURE0);
       gl.useProgram(prog);
       topsFor = key;

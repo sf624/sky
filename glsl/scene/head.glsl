@@ -198,8 +198,10 @@ uniform sampler2D uFar;
 uniform sampler2DArray uWaves;
 // The tops (see clouds): for each texel of the weather map, how high the
 // march may meet cloud within 1, 2, 4 and 8 texels of it (R, G, B, A: 250
-// m to 2 km), as a share of CB to CT. Made with the clouds' amount.
-uniform sampler2D uTops;
+// m to 2 km), as a share of CB to CT. Made with the clouds' amount: layer
+// 0 for the slider's, layer 1 for every amount the low clouds' field makes
+// of it (lowCeiling).
+uniform highp sampler2DArray uTops;
 #ifdef CIRRUS_PASS
 // The cirrus's pass (see highCloud): tHigh and lk, as their bits, and Th as
 // the depth. One target: see below.

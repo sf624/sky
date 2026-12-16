@@ -81,7 +81,7 @@ These are read directly.
 | `climb` | 0 | The aircraft's climb, degrees, nose up positive, clamped to ±15. In flight the altitude changes; at speed 0 it only tilts the view |
 | `stick` | none | `1`: shows the steering stick, which otherwise shows only on a touch screen (`pointer: coarse`) |
 | `hud` | stored choice, else off | `1`: shows the HUD, `0`: hides it (see [design.md](design.md#the-hud)). Not stored; the panel's switch and `H` store their choice |
-| `at` | `0,0` | Starting place, `x,z` in km: on the weather map wrapped to 0 to 256, on the weather at large (see [design.md](design.md#low-clouds), `bigCloud`) to -4096 to 4096. Below 40 km the weather at large leaves the cloud whole within 1250 km of 0,0 |
+| `at` | `0,0` | Starting place, `x,z` in km: on the weather map wrapped to 0 to 256, on the weather at large (see [design.md](design.md#low-clouds), `bigCloud`) to -4096 to 4096. The low clouds are the slider's within 20 km of 0,0, and the low clouds' field moves them from there on (`lowField`); the weather at large from 1250 km |
 | `weather` | none | A weather of the panel's list, by its id: `clear`, `fair`, `mixed`, `overcast`, `cirrus`, `altocumulus`, `ac-cumulus`, `altostratus` (see `WEATHERS` and [design.md](design.md#weathers)). It sets `cloud`, `mid`, `cirrus`, `haze`, `wind`, the middle layer's record and the place; those parameters, given with it, win. `random` draws one from `seed`. Another value counts as none |
 | `seed` | drawn at random | With `weather=random`: a whole number that gives the weather, its values and its place. Without it, the page draws a seed and adds it to the address |
 | `pixels` | stored choice, else `wqhd` | The hero's drawing limit: `fhd`, `wqhd` or `4k`. Not stored |
@@ -920,8 +920,13 @@ The shaders must run on any WebGL2. The code keeps these rules:
   - Constants in both the JS and `fs`: `RG`, `RT`, `HR`, `HM`, `BETA_M`,
     `MIE_EXT`, `MIE_PHASE`, `MIE_G_UP`, `NMU`, `NH`, `MS_MU_MIN`, `GRID`, `SLOTS`,
     `LN_FLUX_MAX`, `WEATHER_KM`, `BIG_KM`, `BIG_NEAR` (1250 km, `x` of
-    the vector in `fs`) and `ISUN` (20, also in the JS's earthshine). `RG`
-    is also in the `mean` shader.
+    the vector in `fs`), `LOW_TILES` (also in the `far` shader) and
+    `ISUN` (20, also in the JS's earthshine). `RG` is also in the `mean`
+    shader.
+  - The low clouds' field's tiles: `LOW_TILE`, `LOW_TILES` and
+    `LOW_RANGE` in the `far` shader, which draws them, and in `fs`
+    (`lowField`), which reads them; their first layer (2) in the JS and
+    in `fs` (`LOW_LAYER`).
   - The integer hash `ihash` (lowbias32): in the `noise`, `rolls`, `ice`,
     `waves`, `far` and `fs` shaders.
   - The map of the rolls: eight texels to a roll (`IH2`, `IH6` in the

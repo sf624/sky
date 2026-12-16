@@ -336,8 +336,11 @@ void clouds(vec3 o, vec3 d, float ta, float tb, float jitter,
         if (lod < 2.0 && t > skipped) {
           vec3 up = normalize(p + eye());
           float dy = dot(d, up);
-          ivec2 n = textureSize(uTops, 0);
-          vec4 top = CB + (CT - CB) * texelFetch(uTops, ivec2(fract((p.xz + uDrift) / WEATHER_KM) * vec2(n)) % n, 0);
+          // (Layer 1 beyond LOW_NEAR.x, where the low clouds' field moves the slider's cloud: the tops of every cloud
+          // it makes of it.)
+          ivec2 n = textureSize(uTops, 0).xy;
+          float fromStart = length(bigPlace(p.xz));
+          vec4 top = CB + (CT - CB) * texelFetch(uTops, ivec3(ivec2(fract((p.xz + uDrift) / WEATHER_KM) * vec2(n)) % n, fromStart > LOW_NEAR.x ? 1 : 0), 0);
 #ifdef CELLS
           // (Not where the map is read turned: the tiles' noise is not, so that the tops of the heaps are not those
           // of the map (see mapCells); this stride is only for clouds within some 100 km, where the map is read at
@@ -350,7 +353,7 @@ void clouds(vec3 o, vec3 d, float ta, float tb, float jitter,
           // by the place, not by the cloud there: by cloudAt (!= uCloud), the cloud pass had 29 instructions more on
           // Direct3D 11 than with the test of before (< uCloud), and the frame at the start took up to 1.09 times as
           // long; by the place, 4 more.)
-          if (length(bigPlace(p.xz)) > LOW_NEAR.x) top = vec4(CT);
+          if (uBigOn.x > 0.0 && fromStart > BIG_NEAR.x) top = vec4(CT);
           vec4 room = min((heightAt(p) - top) / max(-dy, 1e-4), vec4(0.25, 0.5, 1.0, 2.0) / sqrt(max(1.0 - dy * dy, 1e-6)));
           next = max(next, max(max(room.x, room.y), max(room.z, room.w)) - jitter * COARSE * dsAir);
         }
