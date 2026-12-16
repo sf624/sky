@@ -77,4 +77,6 @@ import { YEAR } from './celestial.js';
   }
   const altText = h => h < 20 ? Math.round(h * 100) * 10 + ' m' : h < 100 ? h.toFixed(1) + ' km' : Math.round(h) + ' km';
   const speedText = v => Math.round(v) < 10000 ? [v.toFixed(0), 'km/h'] : [(v / 3600).toFixed(2), 'km/s'];
-export { time, moon, date, haze, play, alt, altOut, wind, speed, lat, lon, clockSelect, landSayPlace, showLabels, altText, speedText };
+  const hero = document.querySelector('.hero'), panel = document.querySelector('.panel');
+  const fsButton = document.querySelector('.fs'), langSelect = document.getElementById('lang');
+export { time, moon, date, haze, play, alt, altOut, wind, speed, lat, lon, clockSelect, landSayPlace, showLabels, altText, speedText, hero, panel, fsButton, langSelect };

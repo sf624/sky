@@ -11,11 +11,12 @@ import { celestial, yearGiven, YEAR } from './celestial.js';
 import { view } from './camera.js';
 import { nextFrame } from './slices.js';
 import './gl.js';
-import { alt, speed, showLabels } from './labels.js';
+import { showLabels, hero, panel, fsButton, langSelect } from './labels.js';
 import { makeSky } from './renderer.js';
 import { wrap, heroCanvas, render, setRender, loaded, setLoaded, debug, kick, update, connectLoop } from './loop.js';
 import { sliders, readInputs, MID_FIRST, showWeather, weatherAt, pixels, setAltitude, rate, playing, pace, setLast, schedule, setPlaying, toNow } from './controls.js';
 import { hudOn, setHud, drawHud } from './hud.js';
+import { sound, showPicture } from './sound.js';
 connectLoop({ fly, fall, drawHud });
   // ---------- Steering ----------
   // The aircraft turns, climbs and banks; the eye looks out of it (state.yaw
@@ -194,8 +195,6 @@ connectLoop({ fly, fall, drawHud });
 
   // The overlays get out of the way of the sky (see .told and .still in the
   // style). None of this draws: it only sets classes on the hero.
-  const hero = document.querySelector('.hero'), panel = document.querySelector('.panel');
-  const fsButton = document.querySelector('.fs'), langSelect = document.getElementById('lang');
   const INTRO_MS = 6000, IDLE_MS = 4000;
   let introTimer = 0;
   function showIntro() {
@@ -250,32 +249,6 @@ connectLoop({ fly, fall, drawHud });
   }, { passive: true });
   window.addEventListener('pointerdown', e => { if (!onStick(e)) { keyed = false; wake(); } }, { passive: true });
   window.addEventListener('keydown', e => { if (!steers(e)) { keyed = true; wake(); } });
-
-  // Background sound: its air follows the altitude and the speed, and it
-  // never asks for a frame.
-  const sound = SkySound.attach({
-    select: document.getElementById('sound'), volume: document.getElementById('volume'),
-    note: document.getElementById('soundOut'), volumeOut: document.getElementById('volumeOut'),
-    waiting: () => TEXT[LANG].soundWait, params, aircraft: () => state,
-    covered: !hero.classList.contains('shown'),
-  });
-  // The picture shown (true), or covered by the loading state: the hero's
-  // class, and the sound, which is silent while the picture is not seen.
-  // Covered, the sound fades out at once. Shown, it comes back in a task of
-  // its own, after the frame and the tasks that frame asked for (the scene's
-  // compile ahead): its first start builds the noise (tens of ms), which
-  // must not count in the first picture's time, and an error of the sound
-  // must never reach the drawing (a level lower for it).
-  const toSound = on => {
-    try { sound.cover(on); } catch (err) { console.error(err); }
-  };
-  const showPicture = on => {
-    hero.classList.toggle('shown', on);
-    if (!on) toSound(true);
-    else setTimeout(() => setTimeout(() => { if (hero.classList.contains('shown')) toSound(false); }, 0), 0);
-  };
-  alt.addEventListener('input', sound.follow);
-  speed.addEventListener('input', sound.follow);
 
   // The language: at once, and kept for the next visit. The title and the
   // hint come back for a while, in the new language.
