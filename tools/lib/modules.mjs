@@ -145,9 +145,10 @@ export function namesOf(src) {
 }
 
 // Top-level names of the script that are also element ids of index.html (a forgotten import gives the element: the
-// browser names elements by id on window), and `closed`, a property of window. 31 + 1 when step 3b was made.
-export const KNOWN = ['time', 'moon', 'date', 'dateOut', 'haze', 'play', 'timeOut', 'moonOut', 'hazeOut', 'alt', 'altOut', 'cloud', 'cloudOut',
-  'wind', 'windOut', 'speed', 'speedOut', 'cirrus', 'cirrusOut', 'midOut', 'lat', 'latOut', 'lon', 'lonOut', 'weatherOut', 'pixels', 'rate',
+// browser names elements by id on window), and `closed`, a property of window. 31 + 1 when step 3b was made; 29 + 1
+// since step 9, which removed two that were never read (cloud and cirrus, in labels.js).
+export const KNOWN = ['time', 'moon', 'date', 'dateOut', 'haze', 'play', 'timeOut', 'moonOut', 'hazeOut', 'alt', 'altOut', 'cloudOut',
+  'wind', 'windOut', 'speed', 'speedOut', 'cirrusOut', 'midOut', 'lat', 'latOut', 'lon', 'lonOut', 'weatherOut', 'pixels', 'rate',
   'clock', 'sound', 'quality', 'level', 'closed'];
 
 // The classic scripts of a page's HTML (a tag `<script>` without attributes, its text inline): { line, text }, line the

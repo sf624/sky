@@ -26,7 +26,7 @@ export function freeNames(names, silent, top) {
   return out;
 }
 
-test('the names that would fail silently: 31 element ids and closed, every one a top-level name of js/', () => {
+test('the names that would fail silently: 29 element ids and closed, every one a top-level name of js/', () => {
   for (const n of KNOWN.slice(0, -1)) assert.ok(IDS.has(n), `#${n}`);
   for (const n of KNOWN) assert.ok(TOP.has(n), n);
   assert.deepEqual(SILENT.sort(), [...KNOWN].sort());
