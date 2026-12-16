@@ -12,13 +12,14 @@ import { RAD } from './constants.js';
     const q = u => Math.min(GRID - 1, Math.max(0, Math.floor((u * 0.5 + 0.5) * GRID)));
     return q(uy) * GRID + q(ux);
   };
-  function* buildStars() {
-    const bin = atob(document.getElementById('stars').textContent.trim());
+  // bin: the catalogue's bytes (data/stars.bin, a Uint8Array; data/stars.md
+  // gives the record's layout).
+  function* buildStars(bin) {
     const fill = new Uint8Array(GRID * GRID);
-    const u16 = i => bin.charCodeAt(i) | bin.charCodeAt(i + 1) << 8;
+    const u16 = i => bin[i] | bin[i + 1] << 8;
     for (let i = 0; i + 6 <= bin.length; i += 6) {
       const ra = u16(i) / 65536 * 2 * Math.PI, dec = (u16(i + 2) / 65535 * 180 - 90) * RAD;
-      const mag = bin.charCodeAt(i + 4) / 255 * 8 - 1.5, bv = bin.charCodeAt(i + 5) / 255 * 2.5 - 0.5;
+      const mag = bin[i + 4] / 255 * 8 - 1.5, bv = bin[i + 5] / 255 * 2.5 - 0.5;
       const v = [Math.cos(dec) * Math.cos(ra), Math.cos(dec) * Math.sin(ra), Math.sin(dec)];
       // Brightness as drawn: a compressed scale (a "look"), 1 at magnitude 6.5.
       const lf = Math.min(0.999, Math.max(0, 0.4 * 0.7 * (6.5 - mag) * Math.LN10 / LN_FLUX_MAX));

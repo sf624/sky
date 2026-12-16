@@ -91,7 +91,7 @@ test('astronomy: the module and the page text give the same sun on a grid', () =
   }
 });
 
-test('stars: the texture has GRID x GRID cells of SLOTS stars, four floats each, built when asked (from #stars of the page)', () => {
+test('stars: the texture has GRID x GRID cells of SLOTS stars, four floats each, built when asked (from data/stars.bin: stars.test.mjs)', () => {
   const S = M.stars;
   assert.equal(S.starData.length, S.GRID * S.GRID * S.SLOTS * 4);
   assert.ok(S.starData.every((v) => v === -1)); // every slot empty until buildStars runs

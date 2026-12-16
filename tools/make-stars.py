@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build the star catalogue of index.html from Wikidata.
+"""Build the star catalogue of the page, data/stars.bin, from Wikidata.
 
 What it does
   Asks the Wikidata Query Service (https://query.wikidata.org/sparql) for every
@@ -7,14 +7,14 @@ What it does
   Q4892529) of at most 6.5 and with right ascension and declination (P6257,
   P6258, degrees, J2000 in effect). It adds the B magnitude of the same items,
   and their classes (P31), keeps real stars only, merges double entries, and
-  writes the catalogue in the format of index.html:
+  writes the catalogue in the format the page reads (data/stars.md):
 
-    6 bytes per star, little-endian, brightest first:
+    6 bytes per star, little-endian, brightest first, no header:
       RA   u16 = round(ra / 360 * 65536) mod 65536
       Dec  u16 = round((dec + 90) / 180 * 65535)
       V    u8  = round((V + 1.5) / 8 * 255)       (V clamped to -1.5 .. 6.5)
       B-V  u8  = round((B-V + 0.5) / 2.5 * 255)   (B-V clamped to -0.5 .. 2.0)
-    The output is that byte string in base64.
+    The output is that byte string, written as it is to the file --out.
 
 The rule
   Every value comes from Wikidata (structured data, licence CC0:
@@ -25,16 +25,16 @@ The rule
   table. A star without a B magnitude gets the median B-V of the catalogue.
 
 How to run (standard library only; Python 3.8 or later)
-    python3 tools/make-stars.py --cache wikidata-cache --index index.html
+    python3 tools/make-stars.py --cache wikidata-cache --out data/stars.bin
   --cache DIR   where the answers are kept (default wikidata-cache). A second
                 run with the same cache needs no network. The first run sends
                 one request a minute (about 70 requests, some of them slow).
-  --index FILE  replace the base64 inside <script id="stars"> of that file.
-  --out FILE    write the base64 there (default: print the summary only).
+  --out FILE    write the catalogue's bytes there (data/stars.bin; default:
+                print the summary only).
   --table FILE  write the chosen stars as CSV (qid, ra, dec, v, b, bv, ...).
   --offline     fail instead of using the network.
 """
-import argparse, base64, collections, csv, hashlib, json, math, os, re, statistics, struct, sys, time
+import argparse, collections, csv, hashlib, json, math, os, statistics, struct, sys, time
 import urllib.parse, urllib.request
 
 ENDPOINT = 'https://query.wikidata.org/sparql'
@@ -519,6 +519,7 @@ def build(log=print):
 
 
 def encode(rows):
+    """The catalogue's bytes: one record of 6 bytes per row, in the rows' order."""
     out = bytearray()
     for r in rows:
         ra = round(r['ra'] / 360 * 65536) % 65536
@@ -526,25 +527,25 @@ def encode(rows):
         v = round((min(6.5, max(-1.5, r['v'])) + 1.5) / 8 * 255)
         bv = round((min(2.0, max(-0.5, r['bv_used'])) + 0.5) / 2.5 * 255)
         out += struct.pack('<HHBB', ra, dec, v, bv)
-    return base64.b64encode(bytes(out)).decode()
+    return bytes(out)
 
 
 def main():
     global CACHE, OFFLINE
     ap = argparse.ArgumentParser(description='Build the star catalogue from Wikidata.')
     ap.add_argument('--cache', default='wikidata-cache')
-    ap.add_argument('--index')
     ap.add_argument('--out')
     ap.add_argument('--table')
     ap.add_argument('--offline', action='store_true')
     a = ap.parse_args()
     CACHE, OFFLINE = a.cache, a.offline
     rows = build()
-    b64 = encode(rows)
-    print('base64: %d characters, sha256 %s' % (len(b64), hashlib.sha256(b64.encode()).hexdigest()[:16]))
+    data = encode(rows)
+    print('stars: %d, %d bytes, sha256 %s' % (len(data) // 6, len(data), hashlib.sha256(data).hexdigest()[:16]))
     if a.out:
-        with open(a.out, 'w') as f:
-            f.write(b64)
+        with open(a.out, 'wb') as f:
+            f.write(data)
+        print('wrote', a.out)
     if a.table:
         with open(a.table, 'w', newline='') as f:
             w = csv.writer(f)
@@ -552,16 +553,6 @@ def main():
             for r in rows:
                 w.writerow([r['qid'], r['ra'], r['dec'], r['v'], r['b'] if r['b'] is not None else '',
                             '' if r['bv'] is None else round(r['bv'], 3), round(r['bv_used'], 3), r.get('est', '')])
-    if a.index:
-        with open(a.index, encoding='utf8') as f:
-            html = f.read()
-        pat = re.compile(r'(<script id="stars" type="application/octet-stream">)[^<]*(</script>)')
-        if not pat.search(html):
-            raise SystemExit('no <script id="stars"> block in ' + a.index)
-        html = pat.sub(lambda m: m.group(1) + b64 + m.group(2), html, count=1)
-        with open(a.index, 'w', encoding='utf8') as f:
-            f.write(html)
-        print('updated', a.index)
 
 
 if __name__ == '__main__':
