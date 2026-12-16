@@ -70,10 +70,6 @@ float waterOverSchlick(float c) {
   return 0.5 * a * a * (1.0 + b * b) / (0.02 + 0.98 * pow(1.0 - c, 5.0));
 }
 
-// Maps of the waves, repeating (drawn at start). Layer 0: R, G: the slope
-// of a wind sea along x and z, in units of its rms; B: the slope squared;
-// A: streaks. Layer 1: fields of roughness and foam (see the waves shader).
-uniform sampler2DArray uWaves;
 const vec2 WIND = vec2(0.8944, 0.4472);              // the wind blows this way (x, z)
 // Swell from far storms: plane waves with a whole number of crests (x, z)
 // in WEATHER_KM, and the amplitude of their slope along x and z. Two

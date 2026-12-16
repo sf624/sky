@@ -1,4 +1,4 @@
-import { RAD, OBLIQUITY, ORBIT_KM, CELLS_KM, CELLS_EASE, AIR_LOOK, QUALITY, NOISE, WEATHER, FAR_MAP, TOWER, TOWERS, towerLobes, ICE, ICE_SOFT, ICE_PIECE, ROLLS, ROLLS_SOFT, ROLL_TEXEL, ROLL, ROLL_STAGES, ROLL_STEPS, ROLL_DRAWS, CI_MAP, WEATHER_KM, SETTLE, IN_MOTION, RELIGHT, wayHeld, MIN_SCALE, SCALE_AIM, SCALE_SLOW, SCALE_ROOM, SCALE_FULL, SCALE_GROW, SCALE_SOON, SCALE_BELOW, SCALE_HOLD, SCALE_HOLD_MAX, METER, LOG_RANGE, METER_MS, METER_LAG, TOPS_SPAN, SUN_NEAR, SUN_SHARE, ADAPT_FAST, ADAPT_SLOW, ADAPT_STOP, ADAPT_START, ADAPT_TRACK } from './constants.js';
+import { RAD, OBLIQUITY, ORBIT_KM, CELLS_KM, CELLS_EASE, AIR_LOOK, QUALITY, NOISE, WEATHER, FAR_MAP, LOW_TILES, TOWER, TOWERS, towerLobes, ICE, ICE_SOFT, ICE_PIECE, ROLLS, ROLLS_SOFT, ROLL_TEXEL, ROLL, ROLL_STAGES, ROLL_STEPS, ROLL_DRAWS, CI_MAP, WEATHER_KM, SETTLE, IN_MOTION, RELIGHT, wayHeld, MIN_SCALE, SCALE_AIM, SCALE_SLOW, SCALE_ROOM, SCALE_FULL, SCALE_GROW, SCALE_SOON, SCALE_BELOW, SCALE_HOLD, SCALE_HOLD_MAX, METER, LOG_RANGE, METER_MS, METER_LAG, TOPS_SPAN, SUN_NEAR, SUN_SHARE, ADAPT_FAST, ADAPT_SLOW, ADAPT_STOP, ADAPT_START, ADAPT_TRACK } from './constants.js';
 import { drawnSize, devicePixels, shownSize } from './sizes.js';
 import { RG, WL, BR, MA, BO, W, WS, DEPTH_MU, DEPTH_R, depths, buildDepths, NMU, NH, MS_GROUPS, msData, HZ_NA, HZ_NE, hazeData, buildMultiScatter } from './atmosphere.js';
 import { lowUniform, lowKey, midUniform, midKey, state, setBuiltHaze, builtHaze } from './state.js';
@@ -1003,10 +1003,10 @@ import { landSayPlace } from './labels.js';
         gl.uniform1i(gl.getUniformLocation(draw, 'uWeather'), 3);
         gl.uniform1f(gl.getUniformLocation(draw, 'uSize'), FAR_MAP);
         gl.viewport(0, 0, FAR_MAP, FAR_MAP);
+        gl.uniform1i(gl.getUniformLocation(draw, 'uTile'), -1);
         gl.drawArrays(gl.TRIANGLES, 0, 3);
         gl.bindFramebuffer(gl.FRAMEBUFFER, null);
         gl.deleteFramebuffer(target);
-        gl.deleteProgram(draw);
       }
       gl.activeTexture(gl.TEXTURE2);
       smooth(gl.TEXTURE_3D);
@@ -1124,12 +1124,14 @@ import { landSayPlace } from './labels.js';
 
     // The maps of the waves on the sea, on unit 4, drawn by their own
     // program: layer 0 the waves, layer 1 the fields of roughness and foam.
+    // From layer 2, LOW_TILES^2 tiles of the low clouds' field (lowField in
+    // fs), drawn by the shader far.
     {
       const n = 512, T = gl.TEXTURE_2D_ARRAY;
       gl.activeTexture(gl.TEXTURE4);
       const waves = gl.createTexture();
       gl.bindTexture(T, waves);
-      gl.texStorage3D(T, Math.log2(n) + 1, gl.RGBA8, n, n, 2);
+      gl.texStorage3D(T, Math.log2(n) + 1, gl.RGBA8, n, n, 2 + LOW_TILES * LOW_TILES);
       const draw = wavesProgram;
       gl.useProgram(draw);
       gl.uniform1f(gl.getUniformLocation(draw, 'uSize'), n);
@@ -1141,9 +1143,16 @@ import { landSayPlace } from './labels.js';
         gl.framebufferTextureLayer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, waves, 0, layer);
         gl.drawArrays(gl.TRIANGLES, 0, 3);
       }
+      gl.useProgram(farProgram);
+      for (let tile = 0; tile < LOW_TILES * LOW_TILES; tile++) {
+        gl.uniform1i(gl.getUniformLocation(farProgram, 'uTile'), tile);
+        gl.framebufferTextureLayer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, waves, 0, 2 + tile);
+        gl.drawArrays(gl.TRIANGLES, 0, 3);
+      }
       gl.bindFramebuffer(gl.FRAMEBUFFER, null);
       gl.deleteFramebuffer(target);
       gl.deleteProgram(draw);
+      gl.deleteProgram(farProgram);
       gl.generateMipmap(T);
       gl.texParameteri(T, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
       if (aniso) gl.texParameterf(T, aniso.TEXTURE_MAX_ANISOTROPY_EXT, anisotropy);
@@ -1667,6 +1676,7 @@ import { landSayPlace } from './labels.js';
       gl.uniform1i(gl.getUniformLocation(p, 'uTower'), 30);
       gl.uniform1i(gl.getUniformLocation(p, 'uWeather'), 3);
       gl.uniform1i(gl.getUniformLocation(p, 'uFar'), 12);
+      gl.uniform1i(gl.getUniformLocation(p, 'uWaves'), 4);
     };
     shadowUniforms(shadowProg, S);
     // (layered: a map's texture, of n layers, on its unit.)
@@ -1858,7 +1868,7 @@ import { landSayPlace } from './labels.js';
     const midUniforms = (map, pass, U) => {
       gl.useProgram(map);
       for (const n of ['uRes', 'uAlt', 'uDrift', 'uPlace', 'uBigOn', 'uMid', 'uMidRolls']) U[n] = gl.getUniformLocation(map, n);
-      for (const [n, unit] of [['uNoise', 2], ['uHeads', 22], ['uWeather', 3], ['uFar', 12], ['uRolls', 25]]) gl.uniform1i(gl.getUniformLocation(map, n), unit);
+      for (const [n, unit] of [['uNoise', 2], ['uHeads', 22], ['uWeather', 3], ['uFar', 12], ['uWaves', 4], ['uRolls', 25]]) gl.uniform1i(gl.getUniformLocation(map, n), unit);
       // (The pass reads the rolls too; the scene and the air's table do not.)
       gl.useProgram(pass);
       gl.uniform1i(gl.getUniformLocation(pass, 'uRolls'), 25);
@@ -2277,7 +2287,7 @@ import { landSayPlace } from './labels.js';
       // stronger light's azimuth (uLutLight, this frame's), and the parts made a frame apart differ by what the
       // lights' heights change in a frame. Made at once, the frame that made it took 5.4 ms more on Direct3D 11.)
       const lutSky = lut ? placed(() => [...state.sun, state.sunOn, ...state.moon, state.moonI * moonAirFor(), ...state.light, state.lightShare]).join() : '';
-      const lutRest = lut ? [state.haze, builtHaze, v.alt, v.cloud, midOn ? midKey() : '', ...(bigOn(v.alt) ? state.place.map(c => Math.round(c / 20)) : [])].join() : '';
+      const lutRest = lut ? [state.haze, builtHaze, v.alt, v.cloud, midOn ? midKey() : '', ...state.place.map(c => Math.round(c / 20))].join() : '';
       const lutKey = `${lutSky}|${lutRest}`;
       // (Draws count of the table's lut.targets from the from-th, round.)
       const drawLut = (from, count) => {

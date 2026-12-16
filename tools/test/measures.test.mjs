@@ -86,6 +86,22 @@ test('relief: textured cloud scores higher than flat cloud; cover counts the clo
   assert.ok(Math.abs(M.cover(flat) - 0.5) < 0.01);
 });
 
+test('bigCover: the cloud in parts at least d px across, not a sprinkle of small ones', () => {
+  const sea = [30, 60, 140];
+  const sprinkle = pic(W, H, (x, y) => (x % 12 < 4 && y % 12 < 4 ? 230 : sea));
+  const deck = pic(W, H, (x, y) => ((x - 100) ** 2 + (y - 128) ** 2 < 60 ** 2 || (x % 12 < 4 && y % 12 < 4 && x > 250) ? 230 : sea));
+  assert.equal(M.bigCover(sprinkle, { d: 40 }), 0);
+  const v = M.bigCover(deck, { d: 40 });
+  assert.ok(v > 0.7 && v < 1, `${v}`);
+});
+
+test('sweepRepeat: the same picture again in a sweep scores near 1, other pictures low', () => {
+  const a = pic(W, H, ((n) => (x, y) => 120 + 110 * (n(x, y) - 0.5) * 2)(noise(7)));
+  const b = pic(W, H, ((n) => (x, y) => 120 + 110 * (n(x, y) - 0.5) * 2)(noise(8)));
+  assert.ok(M.sweepRepeat([natural, a, b]) < 0.5);
+  assert.ok(M.sweepRepeat([natural, a, b, a]) > 0.99);
+});
+
 test('lumaPct and brightColour: levels and the colour of the brightest pixels', () => {
   const grad = pic(256, 4, (x) => x);
   assert.equal(M.lumaPct(grad, { p: 50 }), 128);
