@@ -117,7 +117,7 @@ import { showPicture } from './sound.js';
     // (Frames from now, by the pictures: timers may wait behind slow frames.)
     const frames = n => new Promise(r => { stats.after = [stats.shown + n, r]; });
     const time = async () => {
-      const t0 = performance.now(), n0 = stats.shown;
+      const t0 = performance.now();
       while (performance.now() - t0 < BENCH3_SKIP) await frames(1);
       const t1 = performance.now(), n1 = stats.shown;
       while (performance.now() - t1 < BENCH3_MS) await frames(1);
