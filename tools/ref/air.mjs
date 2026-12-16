@@ -15,7 +15,8 @@ export const PAGE = fileURLToPath(new URL('../../index.html', import.meta.url));
 // lines, each module once, in the order the browser runs them; the `import` lines and the `export { … };` lists left
 // out. So the text of a module stands as it stood in the one script (the setter lines of the split aside), and the
 // tools read the JS and the shaders out of this, on a page of any kind: one file, one module, or many. The joined text
-// is for reading, not for running as one script: later steps of the split may declare a name in two modules.
+// is for reading, not for running as one script: the hooks of the split declare a name in two modules (`fly`, `fall`,
+// `drawHud`, `setDebug`, `showQuality`: a `let` in the module that calls it, and the function).
 const IMPORT = /^import (?:\{[^}]*\} from )?'(\.\/[^']+)';\n/gm, EXPORT = /^export \{[^}]*\};\n/gm;
 export function joinModules(file, done = new Set()) {
   if (done.has(file)) return '';
