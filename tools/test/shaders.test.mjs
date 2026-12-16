@@ -117,7 +117,7 @@ test("joinShaders: the texts of the files as the shaders' texts, by name, once; 
   const files = new Map(SHADER_FILES.map((f) => [f, `text of ${f}`]));
   const texts = joinShaders(files);
   assert.deepEqual([...texts.keys()], Object.keys(SHADERS));
-  assert.equal(texts.get('fs'), 'text of scene.glsl');
+  assert.equal(texts.get('fs'), 'text of scene.glsl\n'); // joined: one newline at its end
   files.delete('meter.glsl');
   assert.throws(() => joinShaders(files), /glsl\/meter\.glsl is not loaded/);
 });
@@ -134,6 +134,21 @@ test("a join that fails fails the loading, logged once, as a failed fetch does; 
   assert.equal(said.length, 1);
   assert.equal(shaderText('fs'), before);
   await assert.rejects(shadersLoaded(), /rolls/);
+});
+
+test("an include that names no file the loader fetched fails the loading, with the file's name and where; no level is tried", async () => {
+  await loadShaders(fakeFetch([]), '');
+  const before = shaderText('fs');
+  const asked = [];
+  const [err, said] = await quiet(() => loadShaders(async (url) => {
+    const r = await fakeFetch(asked)(url);
+    return url.includes('/glsl/scene.glsl') ? { ...r, text: async () => (await r.text()).replace('\n', '\n#include "scene/none.glsl"\n') } : r;
+  }, '').then(() => null, (e) => e));
+  assert.match(err && err.message, /The shader fs \(glsl\/scene\.glsl\) does not join: shader file scene\/none\.glsl is missing \(included by scene\.glsl:2\)/);
+  assert.equal(said.length, 1);
+  assert.equal(asked.length, SHADER_FILES.length); // no retry
+  assert.equal(shaderText('fs'), before);
+  await assert.rejects(shadersLoaded(), /scene\/none\.glsl is missing/);
 });
 
 test("a preload link for each file the loader fetches, at the loader's address and in its mode, on the sources and stamped", () => {
