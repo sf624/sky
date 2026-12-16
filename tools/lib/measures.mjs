@@ -410,6 +410,16 @@ export function blobSize(img, opt = {}) {
   return s ? a.reduce((x, v) => x + v * v, 0) / s / (R.w * R.h) : 0;
 }
 
+// bigCover: how much of the cloud lies in large clouds: the share of the cloud mask (opt.cloudLuma, opt.cloudSat) in
+// connected parts of at least pi d^2 / 4 px (as large as a disc d px across). Straight down from 400 km a pixel is
+// some 0.38 km, so d 80 is a cloud of 30 km: photographs from the station hold 0.57 to 0.99 of their cloud in such
+// clouds; heaps of one size sprinkled evenly, none.
+export function bigCover(img, opt = {}) {
+  const R = region(img, opt.region), a = blobs(cloudMask(R, opt), R.w, R.h), min = Math.PI * (opt.d ?? 80) ** 2 / 4;
+  const s = a.reduce((x, v) => x + v, 0);
+  return s ? a.reduce((x, v) => x + (v >= min ? v : 0), 0) / s : 0;
+}
+
 // blobRelief: the relief inside each cloud at its own scale, for views where blobSize says how large the clouds are
 // but not whether a large one is lumpy or smooth. For each connected part of the cloud mask (as blobSize's) at least
 // 32 px across (the root of its area, s), the luma band-passed between boxes of about s/64 and s/16 (the mean over a
@@ -939,6 +949,29 @@ export function tileRepeat(img, { region: box, r = [330, 440] } = {}) {
   return best;
 }
 
+// sweepRepeat: for an entry with a sweep of places (a flight's stills), the same picture again: the largest
+// correlation of the luma (over the region, every second pixel) between any two stills. Weather that does not repeat:
+// some 0 to 0.3; the same clouds again, near 1.
+export function sweepRepeat(imgs, opt = {}) {
+  const L = imgs.map((img) => region(img, opt.region));
+  let best = -1;
+  for (let i = 0; i < L.length; i++) {
+    for (let j = i + 1; j < L.length; j++) {
+      const A = L[i], B = L[j];
+      let n = 0, sa = 0, sb = 0, saa = 0, sbb = 0, sab = 0;
+      for (let y = 0; y < Math.min(A.h, B.h); y += 2) {
+        for (let x = 0; x < Math.min(A.w, B.w); x += 2) {
+          const a = A.l[y * A.w + x], b = B.l[y * B.w + x];
+          n++; sa += a; sb += b; saa += a * a; sbb += b * b; sab += a * b;
+        }
+      }
+      const va = saa - sa * sa / n, vb = sbb - sb * sb / n;
+      if (va > 0 && vb > 0) best = Math.max(best, (sab - sa * sb / n) / Math.sqrt(va * vb));
+    }
+  }
+  return best;
+}
+
 // straightRun: a cut along a straight line, at any angle: the longest run, in px, of strong edges (the luma's
 // gradient over its `pct`-th percentile, after a blur of about 1 px) that lie on one straight line (within a px)
 // and run along it (their gradient within `tol` degrees of the line's normal), with gaps of at most `gap` px;
@@ -1003,4 +1036,4 @@ export function straightRun(img, { region: box, pct = 80, tol = 8, gap = 3, step
   return best;
 }
 
-export const MEASURES = { blobRelief, tileRepeat, straightRun, fray, foamCover, foamLight, foamRepeat, foamBig, foamWays, foamLong, lumaPct, brightColour, meanColour, cover, coverRise, coverFall, exposureStep, balanceStep, lumaRise, flatPlate, clumping, regularity, spectrumPeak, detailScale, specksCv, speckDensity, grain, verticalWalls, edgeRatio, relief, blobSize, lineDip, columnJump, patchStops, stars, starShape, texture, fringe, rollEven, rollLong };
+export const MEASURES = { blobRelief, bigCover, sweepRepeat, tileRepeat, straightRun, fray, foamCover, foamLight, foamRepeat, foamBig, foamWays, foamLong, lumaPct, brightColour, meanColour, cover, coverRise, coverFall, exposureStep, balanceStep, lumaRise, flatPlate, clumping, regularity, spectrumPeak, detailScale, specksCv, speckDensity, grain, verticalWalls, edgeRatio, relief, blobSize, lineDip, columnJump, patchStops, stars, starShape, texture, fringe, rollEven, rollLong };
