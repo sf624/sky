@@ -1,3 +1,4 @@
+import { assemble } from './glsl.js';
   // ---------- The shaders' files ----------
   // The fragment shaders are files of glsl/ (step 4 of #4), fetched once,
   // all at once, before the renderer is made (load() in quality.js waits
@@ -8,10 +9,46 @@
     noise: 'noise.glsl', rolls: 'rolls.glsl', ice: 'ice.glsl', waves: 'waves.glsl', far: 'far.glsl',
     fs: 'scene.glsl', mean: 'mean.glsl', show: 'show.glsl', enlarge: 'enlarge.glsl', meter: 'meter.glsl',
   };
+  // The files that a shader's file includes (#include lines, joined by
+  // assemble in glsl.js), by that file, relative to glsl/. They are listed
+  // here, not read from the root, so that all are fetched in one round trip
+  // with the shaders' own files. (A unit test keeps each list equal to the
+  // root's includes and to the files on disk.)
+  const SHADER_PARTS = {
+    'scene.glsl': [
+      'scene/head.glsl',
+      'scene/air.glsl',
+      'scene/night.glsl',
+      'scene/light.glsl',
+      'scene/air-table.glsl',
+      'scene/helpers.glsl',
+      'scene/clouds/weather.glsl',
+      'scene/clouds/shape.glsl',
+      'scene/clouds/maps.glsl',
+      'scene/middle.glsl',
+      'scene/clouds/shadows.glsl',
+      'scene/clouds/march.glsl',
+      'scene/sea.glsl',
+      'scene/land.glsl',
+      'scene/cirrus/sheets.glsl',
+      'scene/cirrus/ice.glsl',
+      'scene/cirrus/march.glsl',
+      'scene/distance.glsl',
+      'scene/pass/cirrus.glsl',
+      'scene/pass/shadow-map.glsl',
+      'scene/pass/tops-map.glsl',
+      'scene/pass/air-table.glsl',
+      'scene/pass/sky-light.glsl',
+      'scene/pass/view-ray.glsl',
+      'scene/pass/clouds.glsl',
+      'scene/pass/mid-map.glsl',
+      'scene/pass/middle.glsl',
+      'scene/main.glsl',
+    ],
+  };
   // Every file the page fetches, relative to glsl/ (a file of a subfolder
-  // as 'scene/sea.glsl'): the shaders' own. (Files that a shader joins in
-  // go here too, so that all are fetched in one round trip.)
-  const SHADER_FILES = [...new Set(Object.values(SHADERS))];
+  // as 'scene/sea.glsl'): each shader's own, then the files it includes.
+  const SHADER_FILES = [...new Set(Object.values(SHADERS).flatMap(file => [file, ...(SHADER_PARTS[file] || [])]))];
   // The address of a file, relative to this module, so that the page works
   // under any path (the site's root, pr/N/). On the published copy, the
   // commit it was built from (<meta name="sky-version">, written by
@@ -23,16 +60,20 @@
     return meta ? meta.content : '';
   };
   // The texts of the files (a Map from file to text) as the shaders' texts,
-  // by name: once, right after the fetch. Each shader is its file's text,
-  // as it is. (A shader joined from several files is joined here, so that a
-  // failed join fails the loading as a failed fetch does. The tools read a
-  // page's shaders from its files on disk through this too.)
+  // by name: once, right after the fetch. Each shader is its file's text
+  // with the files it includes joined in (assemble; one without includes
+  // is its file's text, ending in one newline), so that a failed join fails
+  // the loading as a failed fetch does. (The tools read a page's shaders
+  // from its files on disk through this too.)
   function joinShaders(files) {
     const texts = new Map();
     for (const [id, file] of Object.entries(SHADERS)) {
-      const text = files.get(file);
-      if (text === undefined) throw new Error(`The shader file glsl/${file} is not loaded.`);
-      texts.set(id, text);
+      if (files.get(file) === undefined) throw new Error(`The shader file glsl/${file} is not loaded.`);
+      try {
+        texts.set(id, assemble(file, files).text);
+      } catch (err) {
+        throw new Error(`The shader ${id} (glsl/${file}) does not join: ${err.message}`);
+      }
     }
     return texts;
   }
@@ -76,4 +117,4 @@
     if (text === undefined) throw new Error(`The shader ${id} is not loaded.`);
     return text;
   }
-export { SHADERS, SHADER_FILES, shaderUrl, joinShaders, loadShaders, shadersLoaded, shaderText };
+export { SHADERS, SHADER_PARTS, SHADER_FILES, shaderUrl, joinShaders, loadShaders, shadersLoaded, shaderText };
