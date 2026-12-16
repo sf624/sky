@@ -14,7 +14,38 @@ import { assemble } from './glsl.js';
   // here, not read from the root, so that all are fetched in one round trip
   // with the shaders' own files. (A unit test keeps each list equal to the
   // root's includes and to the files on disk.)
-  const SHADER_PARTS = {};
+  const SHADER_PARTS = {
+    'scene.glsl': [
+      'scene/head.glsl',
+      'scene/air.glsl',
+      'scene/night.glsl',
+      'scene/light.glsl',
+      'scene/air-table.glsl',
+      'scene/helpers.glsl',
+      'scene/clouds/weather.glsl',
+      'scene/clouds/shape.glsl',
+      'scene/clouds/maps.glsl',
+      'scene/middle.glsl',
+      'scene/clouds/shadows.glsl',
+      'scene/clouds/march.glsl',
+      'scene/sea.glsl',
+      'scene/land.glsl',
+      'scene/cirrus/sheets.glsl',
+      'scene/cirrus/ice.glsl',
+      'scene/cirrus/march.glsl',
+      'scene/distance.glsl',
+      'scene/pass/cirrus.glsl',
+      'scene/pass/shadow-map.glsl',
+      'scene/pass/tops-map.glsl',
+      'scene/pass/air-table.glsl',
+      'scene/pass/sky-light.glsl',
+      'scene/pass/view-ray.glsl',
+      'scene/pass/clouds.glsl',
+      'scene/pass/mid-map.glsl',
+      'scene/pass/middle.glsl',
+      'scene/main.glsl',
+    ],
+  };
   // Every file the page fetches, relative to glsl/ (a file of a subfolder
   // as 'scene/sea.glsl'): each shader's own, then the files it includes.
   const SHADER_FILES = [...new Set(Object.values(SHADERS).flatMap(file => [file, ...(SHADER_PARTS[file] || [])]))];

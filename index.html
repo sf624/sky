@@ -36,14 +36,43 @@
 <link rel="modulepreload" href="js/startview.js">
 <link rel="modulepreload" href="js/quality.js">
 <link rel="modulepreload" href="js/debug.js">
-<!-- The fragment shaders, a file each in glsl/, which js/shaders.js fetches: their fetches start here too, at the
-     same addresses and in the same mode as the script's (as="fetch" crossorigin), so that each is fetched once. -->
+<!-- The fragment shaders' files in glsl/ (the scene's root and its parts in glsl/scene/), which js/shaders.js fetches:
+     their fetches start here too, at the same addresses and in the same mode as the script's (as="fetch"
+     crossorigin), so that each is fetched once. -->
 <link rel="preload" as="fetch" href="glsl/noise.glsl" crossorigin>
 <link rel="preload" as="fetch" href="glsl/rolls.glsl" crossorigin>
 <link rel="preload" as="fetch" href="glsl/ice.glsl" crossorigin>
 <link rel="preload" as="fetch" href="glsl/waves.glsl" crossorigin>
 <link rel="preload" as="fetch" href="glsl/far.glsl" crossorigin>
 <link rel="preload" as="fetch" href="glsl/scene.glsl" crossorigin>
+<link rel="preload" as="fetch" href="glsl/scene/head.glsl" crossorigin>
+<link rel="preload" as="fetch" href="glsl/scene/air.glsl" crossorigin>
+<link rel="preload" as="fetch" href="glsl/scene/night.glsl" crossorigin>
+<link rel="preload" as="fetch" href="glsl/scene/light.glsl" crossorigin>
+<link rel="preload" as="fetch" href="glsl/scene/air-table.glsl" crossorigin>
+<link rel="preload" as="fetch" href="glsl/scene/helpers.glsl" crossorigin>
+<link rel="preload" as="fetch" href="glsl/scene/clouds/weather.glsl" crossorigin>
+<link rel="preload" as="fetch" href="glsl/scene/clouds/shape.glsl" crossorigin>
+<link rel="preload" as="fetch" href="glsl/scene/clouds/maps.glsl" crossorigin>
+<link rel="preload" as="fetch" href="glsl/scene/middle.glsl" crossorigin>
+<link rel="preload" as="fetch" href="glsl/scene/clouds/shadows.glsl" crossorigin>
+<link rel="preload" as="fetch" href="glsl/scene/clouds/march.glsl" crossorigin>
+<link rel="preload" as="fetch" href="glsl/scene/sea.glsl" crossorigin>
+<link rel="preload" as="fetch" href="glsl/scene/land.glsl" crossorigin>
+<link rel="preload" as="fetch" href="glsl/scene/cirrus/sheets.glsl" crossorigin>
+<link rel="preload" as="fetch" href="glsl/scene/cirrus/ice.glsl" crossorigin>
+<link rel="preload" as="fetch" href="glsl/scene/cirrus/march.glsl" crossorigin>
+<link rel="preload" as="fetch" href="glsl/scene/distance.glsl" crossorigin>
+<link rel="preload" as="fetch" href="glsl/scene/pass/cirrus.glsl" crossorigin>
+<link rel="preload" as="fetch" href="glsl/scene/pass/shadow-map.glsl" crossorigin>
+<link rel="preload" as="fetch" href="glsl/scene/pass/tops-map.glsl" crossorigin>
+<link rel="preload" as="fetch" href="glsl/scene/pass/air-table.glsl" crossorigin>
+<link rel="preload" as="fetch" href="glsl/scene/pass/sky-light.glsl" crossorigin>
+<link rel="preload" as="fetch" href="glsl/scene/pass/view-ray.glsl" crossorigin>
+<link rel="preload" as="fetch" href="glsl/scene/pass/clouds.glsl" crossorigin>
+<link rel="preload" as="fetch" href="glsl/scene/pass/mid-map.glsl" crossorigin>
+<link rel="preload" as="fetch" href="glsl/scene/pass/middle.glsl" crossorigin>
+<link rel="preload" as="fetch" href="glsl/scene/main.glsl" crossorigin>
 <link rel="preload" as="fetch" href="glsl/mean.glsl" crossorigin>
 <link rel="preload" as="fetch" href="glsl/show.glsl" crossorigin>
 <link rel="preload" as="fetch" href="glsl/enlarge.glsl" crossorigin>
