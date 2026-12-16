@@ -69,7 +69,7 @@ if (which === 'all' || which === 'once') {
 if (which === 'all' || which === 'twice') {
   // 4. The second order by a direct triple sum (no aerosol: the phase is
   // smooth), black ground, twilight geometry, against the paths' second order.
-  const air = makeAir(P, { haze: 0 }), S = makeSolver(air, { ground: 'lambert', albedo: 0 }), ds = [0, 0, 0];
+  const air = makeAir(P, { haze: 0 }), S = makeSolver(air, { ground: 'lambert', albedo: 0 });
   const N1 = 96, NT = 48, NP = 96, N2 = 96;
   for (const [sun, el, az] of [[-2, -5, 180], [-2, 2, 0], [0, -6, 90]]) {
     const o = eye(11), d = dirOf(el, az), s = dirOf(sun, 0);

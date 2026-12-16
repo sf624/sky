@@ -79,7 +79,7 @@ test('verticalWalls and edgeRatio: tall bright bars score high, wide blobs low',
 });
 
 test('relief: textured cloud scores higher than flat cloud; cover counts the cloud', () => {
-  const flat = pic(W, H, (x, y) => (x < W / 2 ? 220 : [30, 60, 140]));
+  const flat = pic(W, H, (x) => (x < W / 2 ? 220 : [30, 60, 140]));
   const n = noise(5);
   const textured = pic(W, H, (x, y) => (x < W / 2 ? 170 + 70 * (n(x, y) - 0.5) * 2 : [30, 60, 140]));
   assert.ok(M.relief(textured) > 3 * M.relief(flat));
