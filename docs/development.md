@@ -477,7 +477,8 @@ amount changes draws it, so a time-lapse or a moving slider pays it on
 every frame. Its cost follows `SHADOW` squared and its steps (24 to 96,
 more for a low light); the scene's share is the `SHAFTS` samples.
 
-The numbers to tune, in `glsl/scene.glsl` (the scene's shader, `fs`) and
+The numbers to tune, in the scene's shader (`fs`: `glsl/scene/`, most of
+them in `clouds/maps.glsl` and `clouds/shadows.glsl`) and
 `js/renderer.js` (JS, inside `makeSky`):
 
 | Name | Value | What it sets |
@@ -747,6 +748,36 @@ fetches every file it lists at once before the renderer is made, and a
 of `index.html`; a unit test checks that the list, the folder and the links
 agree, and that every name the renderer links is listed. `.gitattributes` keeps them at LF line ends. The
 vertex shader is a string in `js/renderer.js` (`VS`).
+
+The scene's shader, `fs`, is the root `glsl/scene.glsl` and 28 parts in
+`glsl/scene/` (the table of the parts is in
+[design.md](design.md#the-page)). The loader joins them into one text
+before anything is compiled (`assemble`, `js/glsl.js`), and that one text
+is what every program of the scene compiles, so the parts share one
+namespace and GLSL's order: a function or a constant must stand in a part
+that the root includes before every part that uses it.
+
+- **Where new code goes.** In the part of its topic, if that part comes
+  before every use; else in the first part that comes before them all
+  (`helpers.glsl` for small functions that several topics use). A new
+  `main` or a new pass goes into a part of `pass/` and a branch of the
+  root's passes' frame.
+- **A part holds whole frames.** Every `#if` frame and every pair of the
+  middle clouds' markers (`//[ middle clouds`, `//| without`, `//]`)
+  opens and closes in the same file; a frame around whole parts stands in
+  the root, around their include lines. A part starts and ends on a line
+  that is not blank: the blank lines between parts stand in the root.
+- **An include line** is a whole line `#include "scene/x.glsl"`, at the
+  start of the line, with the name relative to `glsl/`, in double quotes
+  and nothing after it. Any other `#include` fails the loading, and so do a
+  file included twice and a file that is not there.
+- **A new part** is a new file under `glsl/scene/`, its include line in
+  the root, its name in `SHADER_PARTS` of `js/shaders.js` in the order of
+  the root's includes, and a `preload` link in the head of `index.html`
+  after the others of the scene. A unit test (`tools/test/glsl.test.mjs`)
+  checks that the list, the root's includes, the files under
+  `glsl/scene/` and the links agree, that each file's frames balance, and
+  that `midLines` gives the same text on the parts as on the joined text.
 
 The shaders must run on any WebGL2. The code keeps these rules:
 

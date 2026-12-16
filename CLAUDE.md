@@ -56,8 +56,9 @@ See "Realism" in `docs/development.md`.
 ## Rules
 
 - `index.html` holds one line of 71 kB: the `<script id="stars">` block.
-  Never print it. (The shaders are in `glsl/`; `glsl/scene.glsl` has some
-  7,900 lines: read it in parts too.) Read around it with offset and limit, and cut grep
+  Never print it. (The shaders are in `glsl/`; the scene's is a root,
+  `glsl/scene.glsl`, and 28 parts in `glsl/scene/`, up to some 1,000
+  lines each: read the large ones in parts too.) Read around it with offset and limit, and cut grep
   output (`grep … | cut -c1-200`).
 - Use only MIT-compatible material. Never copy code from Shadertoy, GPL
   projects or sources without a licence; write it from published ideas.
@@ -81,7 +82,10 @@ See "Realism" in `docs/development.md`.
   modules it imports (`constants`, `atmosphere`, `astronomy`, `exposure`,
   `renderer` and others; the table is in `docs/design.md`), and the
   fragment shaders in `glsl/`, one file each (`scene.glsl` is the scene,
-  `fs` in the code; the table of names and files is in `docs/design.md`).
+  `fs` in the code: a root that includes its parts in `glsl/scene/`, which
+  the loader joins with `js/glsl.js`; the tables of names, files and parts
+  are in `docs/design.md`, the rules for the parts in
+  `docs/development.md`).
   It runs only over HTTP, not from a file: serve the folder
   (`python3 -m http.server`); the tools serve it themselves.
 - `README.md`: for users, in English. `README.ja.md`: its Japanese

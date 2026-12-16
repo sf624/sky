@@ -24,10 +24,12 @@ served over HTTP (see "Running the page" in
 | `js/*.js` | JS modules | Everything else: `js/main.js` and the modules it imports (below). They run once the page is parsed, and `main.js` starts the loading. A `modulepreload` link in the head for each file starts every fetch at once. The classic scripts above define globals they read (`TEXT`, `WEATHERS`, `LANG`, `applyLanguage`, `SkySound`). |
 
 The fragment shaders, each a file of `glsl/` that holds the shader's text
-as it is (until December 2026 each was a `<script type="x-shader/x-fragment">`
-block of `index.html`, with the id in the second column). The renderer
+(the scene's a root that includes its parts, below; until December 2026
+each was a `<script type="x-shader/x-fragment">` block of `index.html`,
+with the id in the second column). The renderer
 links each by that name (`link('fs')`); `js/shaders.js` gives the file of
-each name (`SHADERS`) and fetches them. A `preload` link in the head for
+each name (`SHADERS`) and the files each root includes (`SHADER_PARTS`),
+and fetches them all at once. A `preload` link in the head for
 each file (`as="fetch" crossorigin`, the address and mode of the script's
 fetch) starts every fetch while the page is parsed. The vertex shader of every program is a string in
 `js/renderer.js` (`VS`).
@@ -44,6 +46,68 @@ fetch) starts every fetch while the page is parsed. The vertex shader of every p
 | `show.glsl` | `show` | Copies that picture to the canvas, with dither. |
 | `enlarge.glsl` | `enlarge` | Shows that picture on a canvas with more pixels, enlarged and sharpened, with dither (at `high` and `max`; see [The drawing size](#the-drawing-size)). |
 | `meter.glsl` | `meter` | Meters the picture for the exposure, block by block. |
+
+The scene's shader is a root and 28 parts in `glsl/scene/` (step 5 of
+[#4](https://github.com/sf624/sky/issues/4), December 2026). The root,
+`glsl/scene.glsl`, holds the `#version` line, one line
+`#include "scene/….glsl"` for each part, the blank lines between the
+sections, and the frames that span parts: the passes' frame
+(`#ifdef CIRRUS_PASS` … `#else`, one part for each pass's `main`),
+`#ifdef LAND` around the land, and the middle clouds' markers around
+`middle.glsl` and around the `#elif` lines of their passes. So the root
+reads as the list of what each program compiles. Each part is a run of
+whole lines in the order of the one file it was cut from, and holds whole
+frames: no `#if` frame and no pair of markers opens in one file and closes
+in another.
+
+The loader joins the parts once, right after the fetch: `joinShaders`
+calls `assemble` of `js/glsl.js` for each shader. Each include line
+becomes the text of the file it names (names relative to `glsl/`), which
+ends in one newline. A missing file, a file included twice, a cycle or a
+malformed include line fails the loading, with the file's name, as a
+failed fetch does. The joiner does not run the preprocessor: every program
+gets the same joined text, and `fragment()` applies `midLines` and the
+defines to it, as it did to the one file. The other nine shaders include
+nothing; the joiner gives a file's own text.
+
+| Part (in `glsl/scene/`) | What it holds |
+|---|---|
+| `head.glsl` | Precision, the quality knobs (`Q_*`) and their defaults, the passes' macros (`CLOUD_FRAME`, `CI_JIT`, `PASS_PIX`), the uniforms, the outputs of each program, the light map's bits (`halfBits`, `halfPair`, `lightMapAt`). |
+| `air.glsl` | The air's constants, and with them the eye's and the night's (`STAR_*`, `GLOW_*`, `GLARE`, `GRID`, `SLOTS`); `glareShape`, `raySphere`, the density profiles, `depthToTop`, the scattering tables (`msTable`, `multiScatter`, `msHaze`, `ciSky`). |
+| `night.glsl` | `hash3`, `noise3`, the star catalogue's cells, the Milky Way, the zodiacal light, `glowSeen`. |
+| `light.glsl` | The phase functions; the light the air scatters towards the eye (`addLight`, `addSharp`, `lightOnce`); `airDeck`. |
+| `air-table.glsl` | `tAir`, `lutD`, `lutRay`; the air's table (`Q_AIR_LUT`, `AIR_LUT`): its axes, slices and reads. |
+| `helpers.glsl` | Small functions the later parts use: the planet's shadow (`shadowSpan`), `hash`, `ign`, the view from the aircraft (`eyeSphere`, `airIn`, `orbitShare`), the airglow's depth, `ihash`. |
+| `clouds/weather.glsl` | The low clouds' constants, `eye()`, `LONG_N`, `UNSEEN`, the shape's state, the weather at large, the cells from orbit (`CELLS`), the layer's record (`Layer`), the heads. |
+| `clouds/shape.glsl` | `cloudShape`, `cloudField`, `cloudExtinction`, `cloudDensity`. |
+| `clouds/maps.glsl` | The clouds' depth maps: their uniforms, axes and reads (`mapAt`, `mapDepth`). |
+| `middle.glsl` | The middle clouds, whole: their uniforms, rolls, cells, sheet, density, columns and light. The root's middle clouds' markers stand around its include line. |
+| `clouds/shadows.glsl` | `cloudShadow`, `lightSpread`, `columnDepth`, the sea's shadow and light under the clouds (`seaShadow`, `seaThrough`), the shadow map's texel (`SHADOW_MAP`). |
+| `clouds/march.glsl` | `throughDeck`, `skyThrough`, `hg`, `airRun`, `marchReach`, and `clouds()`: the low clouds' march and light, one function of some 1,000 lines. |
+| `sea.glsl` | The sea: `SEA`, its body's colour, `skyAt`, the waves' slopes, the glitter, the tilt of the footprint, `addSea`. |
+| `land.glsl` | The land probe (`?land=1`): its tiles, spectra, `landAt`, `addLand`. The root's `#ifdef LAND` stands around its include line. |
+| `cirrus/sheets.glsl` | The cirrus's decks and sheets, the ice texture, its noise, warp and veil. |
+| `cirrus/ice.glsl` | The fibres, the tufts and the kinds of ice, `ciDensityAll`, `ciDensity`, the ice's height by its age (`ciHeight`, `ciSpread`). |
+| `cirrus/march.glsl` | The ice's depth and phases, the low sun along the decks, `highCloud` (the march), `cirrusLight`. |
+| `distance.glsl` | `distanceCode` (its other half is `decode` in `mean.glsl`). |
+| `pass/cirrus.glsl` | `main` of `CIRRUS_PASS`. |
+| `pass/shadow-map.glsl` | `main` of `SHADOW_MAP`. |
+| `pass/tops-map.glsl` | `main` of `TOPS_MAP`, with `topsBound` and `topAt`. |
+| `pass/air-table.glsl` | `main` of `AIR_LUT`. |
+| `pass/sky-light.glsl` | `main` of `SKY_LIGHT`, with `skyLightTexel`. |
+| `pass/view-ray.glsl` | `viewRay`, the pixel's ray: the code of the passes' `#else` branch before its inner frame, for the low and middle clouds' passes and the picture. |
+| `pass/clouds.glsl` | `main` of `CLOUD_PASS`. |
+| `pass/mid-map.glsl` | `main` of `MID_MAP`. |
+| `pass/middle.glsl` | `main` of `MID_PASS`, with `midClouds`. |
+| `main.glsl` | `main` of the picture (one function of some 1,000 lines): it joins the passes and draws the air, the sky, the sea, the land, the sun and the moon. |
+
+Some code stands where the text first needed it rather than with its
+topic, since GLSL declares before use and the cut moved no line: the
+night's and the eye's constants in `air.glsl`; `eye()`, `LONG_N` and
+`UNSEEN` with the low clouds' weather; `hg`, `throughDeck` and `airRun` in
+the clouds' march; `skyAt` and `SEA` in the sea; the light map's bits in
+`head.glsl`; `lightOnce` and `addSharp`, which only the air's table pass
+uses, in `light.glsl`.
 
 The modules, in the order they run (each after the modules it imports;
 `main.js` imports them in this order). Each is a set of whole statements
@@ -72,7 +136,8 @@ select).
 | `camera.js` | The camera of a view from the aircraft (`cameraOf`), the aircraft's own axes (`airframe`), and the view of the moment (`view`). |
 | `slices.js` | Work done a slice at a time between frames (`slices`, `nextFrame`, `soon`). |
 | `gl.js` | The counts for `?stats` (`countMemory`, `countDraws`), and `fs` with or without the middle clouds' lines (`midLines`). |
-| `shaders.js` | The shaders' files: the file of each shader (`SHADERS`), every file to fetch (`SHADER_FILES`), the fetch (`loadShaders`), the files' texts made the shaders' texts once, right after it (`joinShaders`), the page's one loading of them that every loading of the renderer waits for (`shadersLoaded`), and each shader's text once it is in (`shaderText`). |
+| `glsl.js` | The shaders' joiner: `assemble` puts a root file and the files it includes together into one text. |
+| `shaders.js` | The shaders' files: the file of each shader (`SHADERS`), the files each root includes (`SHADER_PARTS`), every file to fetch (`SHADER_FILES`), the fetch (`loadShaders`), the files' texts made the shaders' texts once, right after it, each root joined with its parts (`joinShaders`), the page's one loading of them that every loading of the renderer waits for (`shadersLoaded`), and each shader's text once it is in (`shaderText`). |
 | `labels.js` | The panel's elements and the hero's (`hero`, `panel`, `fsButton`, `langSelect`), their labels (`showLabels`, `altText`, `speedText`), the land's line of place names (`landSayPlace`). |
 | `renderer.js` | `makeSky`, whole: the renderer (see the next sections), and the land's colours before it (`landBasis`). Its parts share some 45 `let`s across their closures; it cannot be cut without rewriting. |
 | `loop.js` | The frame loop: a frame asked for (`kick`, `update`), the frame itself, the haze rebuilt in slices; the renderer in use (`render`), `loaded`, and the `debug` record of the last frame. |
@@ -211,7 +276,8 @@ The JS then runs once, at load, and does little:
    aircraft flies 60 degrees to the left of the view.
 2. **The loading.** The shaders' files of `glsl/` are asked for as soon as
    the modules have run, all at once, once a visit (`shadersLoaded`); when
-   every file is in, their texts become the shaders' texts (`joinShaders`).
+   every file is in, their texts become the shaders' texts (`joinShaders`;
+   the scene's root joined with its 28 parts by `assemble`).
    After the first paint (an animation frame, then a message), `load` waits
    for that, and `makeSky` for `#sky` makes the renderer. It is an `async`
    function: it waits a frame (`nextFrame`) wherever it would otherwise
