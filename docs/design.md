@@ -9,9 +9,11 @@ in the [issues](https://github.com/sf624/sky/issues), not here.
 
 `index.html` holds the markup and the `<script>` blocks below; the CSS is
 in `sky.css` beside it, the page's main script in `js/`, ES modules:
-`js/main.js` and the modules it imports (the table below), and the
-fragment shaders in `glsl/`, one file each (the table after it). The page loads
-no other file but these and the land's tiles. A module does not load from a file (`file://`): the page must be
+`js/main.js` and the modules it imports (the table below), the
+fragment shaders in `glsl/`, one file each (the table after it), and the
+star catalogue in `data/stars.bin` (see [Stars](#sun-moon-stars); its
+layout in `data/stars.md`). The page loads no other file but these and the
+land's tiles. A module does not load from a file (`file://`): the page must be
 served over HTTP (see "Running the page" in
 [development.md](development.md#running-the-page)).
 
@@ -19,7 +21,6 @@ served over HTTP (see "Running the page" in
 |---|---|---|
 | (no id) | JS | `TEXT`, the strings in Japanese and English, `WEATHERS` (the weathers of the panel's list, see [Weathers](#weathers)) and `applyLanguage`. It runs right after the panel. |
 | (no id) | JS | Opened from a file, turns the loading's word into a notice (`TEXT.fromFile`, both languages: serve the folder over HTTP) and hides its line: the module below does not load there. |
-| `stars` | data | The star catalogue, base64 (see [Stars](#sun-moon-stars)). One very long line: never print it. |
 | (no id) | JS | `SkySound`: the background sound (see [Sound](#sound)). |
 | `js/*.js` | JS modules | Everything else: `js/main.js` and the modules it imports (below). They run once the page is parsed, and `main.js` starts the loading. A `modulepreload` link in the head for each file starts every fetch at once. The classic scripts above define globals they read (`TEXT`, `WEATHERS`, `LANG`, `applyLanguage`, `SkySound`). |
 
@@ -29,9 +30,10 @@ each was a `<script type="x-shader/x-fragment">` block of `index.html`,
 with the id in the second column). The renderer
 links each by that name (`link('fs')`); `js/shaders.js` gives the file of
 each name (`SHADERS`) and the files each root includes (`SHADER_PARTS`),
-and fetches them all at once. A `preload` link in the head for
-each file (`as="fetch" crossorigin`, the address and mode of the script's
-fetch) starts every fetch while the page is parsed. The vertex shader of every program is a string in
+and fetches them all at once, with the star catalogue (`DATA_FILES`). A
+`preload` link in the head for each of these files (`as="fetch"
+crossorigin`, the address and mode of the script's fetch) starts every
+fetch while the page is parsed. The vertex shader of every program is a string in
 `js/renderer.js` (`VS`).
 
 | File | Name | What it is |
@@ -148,7 +150,7 @@ select).
 | `atmosphere.js` | The model of the air and its tables: depths, multiple scattering, haze (see [The air](#the-air)). |
 | `state.js` | The low and middle layers' records, `state` (the view, the light, the weather), `builtHaze`. |
 | `astronomy.js` | Directions, the sun, sidereal time, the clocks, the moon's place, `horizonDip`. |
-| `stars.js` | The star texture, built from the `stars` block. |
+| `stars.js` | The star texture, built from the catalogue's bytes (`buildStars(bin)`, `data/stars.bin`). |
 | `exposure.js` | Exposure, white balance, saturation, the eye. |
 | `flags.js` | What the address asks for at load: `?res`, `?enlarge=0`, `?land=1`, `?greys=0`; the address's parameters (`params`) and the record of `?stats` (`stats`). |
 | `world.js` | The share of orbit, the weather at large, the land's place and axes, `farElev`. |
@@ -157,7 +159,7 @@ select).
 | `slices.js` | Work done a slice at a time between frames (`slices`, `nextFrame`, `soon`). |
 | `gl.js` | The counts for `?stats` (`countMemory`, `countDraws`), and `fs` with or without the middle clouds' lines (`midLines`, an empty line for each line taken out). |
 | `glsl.js` | The shaders' joiner: `assemble` puts a root file and the files it includes together into one text, with `#line` directives; `withDefines` puts the defines after the `#version` line; `nameLog` names the file and line of each place in a compiler's log. |
-| `shaders.js` | The shaders' files: the file of each shader (`SHADERS`), the files each root includes (`SHADER_PARTS`), every file to fetch (`SHADER_FILES`), the fetch (`loadShaders`), the files' texts made the shaders' texts once, right after it, each root joined with its parts (`joinShaders`), the page's one loading of them that every loading of the renderer waits for (`shadersLoaded`), and each shader's text and files once it is in (`shaderText`, `shaderFiles`). |
+| `shaders.js` | The shaders' files and the data files: the file of each shader (`SHADERS`), the files each root includes (`SHADER_PARTS`), every shader file to fetch (`SHADER_FILES`), the data files fetched with them (`DATA_FILES`: the star catalogue, `STARS`), the fetch of all of them in one round (`loadShaders`; the data files as bytes), the files' texts made the shaders' texts once, right after it, each root joined with its parts (`joinShaders`), the page's one loading of them that every loading of the renderer waits for (`shadersLoaded`), each shader's text and files once it is in (`shaderText`, `shaderFiles`), and the star catalogue's bytes (`starBytes`). |
 | `labels.js` | The panel's elements and the hero's (`hero`, `panel`, `fsButton`, `langSelect`), their labels (`showLabels`, `altText`, `speedText`), the land's line of place names (`landSayPlace`). |
 | `renderer.js` | `makeSky`, whole: the renderer (see the next sections), and the land's colours before it (`landBasis`). Its parts share some 45 `let`s across their closures; it cannot be cut without rewriting. |
 | `loop.js` | The frame loop: a frame asked for (`kick`, `update`), the frame itself, the haze rebuilt in slices; the renderer in use (`render`), `loaded`, and the `debug` record of the last frame. |
@@ -167,9 +169,9 @@ select).
 | `steering.js` | Steering by keys and by the stick: turning, climbing, banking, levelling off (`fly`, `steers`). |
 | `panel.js` | Dragging to look around, the overlays that get out of the sky's way (`showIntro`, `wake`), the language, full screen. |
 | `startview.js` | The first view from the address (`?time`, `?moon`, `?now`, `?rate`, `?play`, the place and the attitude), run once. |
-| `quality.js` | The loading bar, `?stats` (its overlay and the bench), the quality levels and their automatic choice, `load` (it waits for the shaders' files first), `fail`, `fall` and `restart`. |
+| `quality.js` | The loading bar, `?stats` (its overlay and the bench), the quality levels and their automatic choice, `load` (it waits for the shaders' and data files first), `fail`, `fall` and `restart`. |
 | `debug.js` | `?debug=1` and the I key: the build, the address that draws this view again, the renderer, the canvas and the frame time, in a corner (`setDebug`). |
-| `main.js` | The entry: it imports every module in the order in which they run, fills the three hooks, asks for the shaders' files (`shadersLoaded`), and starts the loading after the first paint (`load`, which waits for the files, then the first frame). |
+| `main.js` | The entry: it imports every module in the order in which they run, fills the three hooks, asks for the shaders' and data files (`shadersLoaded`), and starts the loading after the first paint (`load`, which waits for the files, then the first frame). |
 
 There is one canvas, `#sky`, the hero: the view from an aircraft. Clouds,
 sea, cirrus, glare. It flies (900 km/h by default) and is drawn as a mean
@@ -294,10 +296,12 @@ The JS then runs once, at load, and does little:
    [development.md](development.md#url-parameters)). Without `yaw`, the view
    starts 65 degrees to the side of the sun; without `heading`, the
    aircraft flies 60 degrees to the left of the view.
-2. **The loading.** The shaders' files of `glsl/` are asked for as soon as
-   the modules have run, all at once, once a visit (`shadersLoaded`); when
-   every file is in, their texts become the shaders' texts (`joinShaders`;
-   the scene's root joined with its 28 parts by `assemble`).
+2. **The loading.** The shaders' files of `glsl/` and the star catalogue,
+   `data/stars.bin`, are asked for as soon as the modules have run, all at
+   once, once a visit (`shadersLoaded`); when every file is in, the
+   files' texts become the shaders' texts (`joinShaders`; the scene's
+   root joined with its 28 parts by `assemble`), and the catalogue's bytes
+   are kept for `buildStars` (`starBytes`).
    After the first paint (an animation frame, then a message), `load` waits
    for that, and `makeSky` for `#sky` makes the renderer. It is an `async`
    function: it waits a frame (`nextFrame`) wherever it would otherwise
@@ -314,7 +318,7 @@ The JS then runs once, at load, and does little:
      - `depths` (`buildDepths`): the optical depths from a point to the
        top of the air, the table of `depthToTop` (see [The air](#the-air)).
        The JS reads the same table (`sunDepth()`).
-     - `starData` (`buildStars`): the star texture.
+     - `starData` (`buildStars(starBytes())`): the star texture.
      - `msData` (`buildMultiScatter(haze)`): the multiple-scattering table
        (see [The air](#the-air)), for the haze given, the longest (some
        0.5 s; 0.2 to 0.3 s until the gathering had 8 azimuths and the
@@ -375,9 +379,11 @@ The JS then runs once, at load, and does little:
      compiled, the noise, the cirrus, the waves, the first frame, the first
      picture), and every 5 s the programs it still waits for.
 3. **The hand-over.** The hero's `data-sky` becomes `ready` (`failed`
-   without WebGL2 or if the loading failed). A shader's file that does not
-   load (a status other than 2xx, or no network) fails the start at once,
-   the same way, with the file's name in the message: no level is tried
+   without WebGL2 or if the loading failed). A shader's file or the star
+   catalogue that does not load (a status other than 2xx, or no network)
+   fails the start at once, the same way, with the file's name in the
+   message ("The data file data/stars.bin did not load: HTTP 404"): no
+   level is tried, the renderer is not made without it,
    and nothing asks for the file again. A later loading (a level chosen in
    the panel) waits for the same failed fetch and fails at once with the
    same message. A loading that fails (a
@@ -5314,8 +5320,9 @@ all dimmed and reddened by the air:
   74 at 20), as the stars do. Under a gibbous moon in the last of the
   twilight it is a trace. It costs a few operations per pixel of sky, at
   every hour.
-- **Stars** from Wikidata (CC0), to magnitude 6.5 (the `stars` block: six
-  bytes per star, brightest first, about 8,800 stars; built by
+- **Stars** from Wikidata (CC0), to magnitude 6.5 (`data/stars.bin`: six
+  bytes per star, brightest first, 8,873 stars, laid out as
+  `data/stars.md` says; built by
   `tools/make-stars.py`, the source is named in `THIRD_PARTY_NOTICES.md`). About a hundred
   stars that Wikidata gives no V magnitude have one estimated from their
   other bands.

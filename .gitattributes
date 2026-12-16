@@ -1,2 +1,4 @@
 # The shaders are text handed to the GPU as they are: LF line ends on every checkout.
 *.glsl text eol=lf
+# The star catalogue (data/stars.bin) and other bytes: never a line end changed, never a text diff.
+*.bin binary

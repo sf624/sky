@@ -8,8 +8,9 @@ alters what they describe updates them in the same pull request.
 
 ## Running the page
 
-`index.html`, `sky.css`, the modules in `js/` and the shaders in `glsl/`
-beside it are the whole program (with the land's tiles in `land/`). There is
+`index.html`, `sky.css`, the modules in `js/`, the shaders in `glsl/` and
+the star catalogue in `data/` beside it are the whole program (with the
+land's tiles in `land/`). There is
 no build step and nothing to install. The page's main script is an ES module, and a browser does not
 load a module from a file (`file://`): opened from a file, the page shows
 a notice that says so, in both languages. Serve the directory with any
@@ -196,7 +197,7 @@ the flaws the owner reported (`tools/look.json`), one still each, and
 measures each against absolute limits. No base is needed, so a flaw
 that was merged once is still flagged afterwards. It takes some 20
 minutes on the GPU. Run it before pushing any change of the page
-(`index.html`, `sky.css`, `js/`, `glsl/`), and put its lines (`PASS`, `FAIL`, `KNOWN`) and its last
+(`index.html`, `sky.css`, `js/`, `glsl/`, `data/`), and put its lines (`PASS`, `FAIL`, `KNOWN`) and its last
 line (`look: 9 PASS, 5 KNOWN, 0 FAIL at <commit>`) in the pull
 request's description. `check` runs it first. A pull request that
 changes the picture also carries the contact sheet of the registry,
@@ -1122,7 +1123,7 @@ Every change goes through a pull request. The workflow
   closes. Pull requests from forks get no preview.
 
 The whole tree is published except `.git`, `.github` and `tools/`, so
-`README.md`, `docs/` and the files beside `index.html` (`sky.css`, `js/`, `glsl/`, `land/`, read
+`README.md`, `docs/` and the files beside `index.html` (`sky.css`, `js/`, `glsl/`, `data/`, `land/`, read
 with `?land=1`) are on the site too.
 
 The published copy of `index.html` (the root and each preview) is stamped
@@ -1131,7 +1132,7 @@ the commit that is published (a preview: the pull request's head) at the end
 of the head, and `?v=` and the commit on the address of every file of the
 page's own that a `<link>` or `<script>` tag names: the `sky.css` link, the
 `modulepreload` links, the module `js/main.js` and the `preload` links of
-the shaders' files. The modules that a
+the shaders' files and of the star catalogue. The modules that a
 module imports are named by no tag, so the stamp also writes an import map,
 `<script type="importmap">`, that maps every file of `js/` to itself with
 the same `?v=` (`"./js/state.js": "./js/state.js?v=SHA"`). It stands before
@@ -1144,16 +1145,19 @@ map gives, so no module is fetched twice. GitHub Pages lets browsers cache
 files for about ten minutes; the stamp makes a new `index.html` ask for
 its own `sky.css` and modules, never old cached ones. (A browser without
 import maps, such as Safari before 16.4, takes the map for data and fetches
-the imported modules without `?v=`.) The shaders' files of `glsl/` are
-fetched by `js/shaders.js`: it reads the meta and puts the same `?v=` on
-each of their addresses (nothing when there is no meta), so that each
-fetch finds its stamped `preload`.
+the imported modules without `?v=`.) The shaders' files of `glsl/` and
+the data files of `data/` (`data/stars.bin`) are fetched by
+`js/shaders.js`: it reads the meta and puts the same `?v=` on each of
+their addresses (nothing when there is no meta), so that each fetch finds
+its stamped `preload`.
 The sources in the repository carry no
 stamp and run as they are. The script is safe to run twice and exits
 non-zero when the page has no `sky.css` link, when a file of `js/` is
-missing from the map, when a tag names a module that is not in `js/`, or
-when the files of `glsl/` (its subfolders' too) and the loader's list
-(`SHADER_FILES`) differ.
+missing from the map, when a tag names a module that is not in `js/` (or a
+`.glsl` or `.bin` file that is not in `glsl/` or `data/`), or when the
+files of `glsl/` (its subfolders' too) and the loader's list
+(`SHADER_FILES`) differ, or the files of `data/` (but its notices, `*.md`)
+and the loader's list of data files (`DATA_FILES`).
 
 The finest level of the land's tiles (level 2: 1831 tiles, 236 MB) is not
 in this repository. It is published from the repository `sf624/sky-land`
@@ -1168,20 +1172,25 @@ serve level 2 from a folder of their own (`SKY_LAND_TILES`, see
 `.github/workflows/test.yml` runs on every pull request and on each push
 to `main`, in two jobs:
 
-- `unit`: the unit tests of `tools/` (`node --test tools/test/*.test.mjs`).
+- `unit`: the unit tests of `tools/` (`node --test tools/test/*.test.mjs`),
+  and the test of `tools/make-stars.py` on the runner's own Python
+  (`python3 -m unittest discover -s tools/test -p 'make_stars_test.py'`;
+  standard library only, no network).
 - `smoke`: the page starts. Headless Chrome on SwiftShader (the runners
   have no GPU) opens it at 320x180, steps 4 frames and takes a picture.
-  The test's server answers the shaders' files of `glsl/` a second late,
-  as a slow network would, so that a start that does not wait for them
-  fails.
+  The test's server answers the shaders' files of `glsl/` and the star
+  catalogue of `data/` a second late, as a slow network would, so that a
+  start that does not wait for them fails.
   It fails on a shader that does not compile or link, or whose file in
-  `glsl/` does not load (the page then says `data-sky="failed"`), a console error or an uncaught exception, a failed
+  `glsl/` does not load, or a star catalogue that does not load (the page
+  then says `data-sky="failed"`), a console error or an uncaught exception, a failed
   request for a file beside the page (a 404 is a console error), a first
   picture later than a bound (`SKY_SMOKE_FIRST_MS`), and a blank picture
   (one colour). Then it opens the page as a file (`file://`) and fails
   unless the hero shows the notice, in both languages, with no console
-  error but the failed loads of its modules (`js/*.js`) and of its shaders'
-  files (`glsl/`, their `preload` links). It uses the runner's own Google Chrome, found on PATH; the
+  error but the failed loads of its modules (`js/*.js`), of its shaders'
+  files (`glsl/`) and of its data files (`data/`; theirs from their
+  `preload` links). It uses the runner's own Google Chrome, found on PATH; the
   log prints its version. Run the same test here with
   `node tools/sky.mjs smoke [--page DIR]` (see `tools/README.md` for the
   environment); `--page` points it at any copy of the page.
@@ -1255,10 +1264,11 @@ source.
 
 ### The star catalogue
 
-The `stars` block of `index.html` is built by `tools/make-stars.py` (standard
-library only):
+The star catalogue, `data/stars.bin` (its layout, order and source in
+`data/stars.md`), is built by `tools/make-stars.py` (standard library
+only):
 
-    python3 tools/make-stars.py --cache wikidata-cache --index index.html
+    python3 tools/make-stars.py --cache wikidata-cache --out data/stars.bin
 
 It asks the Wikidata Query Service for stars with a V magnitude of at most
 6.5, their B magnitude and their classes, keeps real stars, merges double
@@ -1267,6 +1277,10 @@ minute (about 70 requests, so more than an hour) and keeps every answer in
 the cache directory. A second run with the same cache needs no network
 (`--offline`) and gives the same bytes. `--table FILE` writes the chosen
 stars as CSV; the column `estimate` marks the stars whose V is estimated.
+Its test, `tools/test/make_stars_test.py`, runs the script's way from the
+chosen stars to the file without the network: it writes a few stars given
+in the test, and reads every record of `data/stars.bin` as the page reads
+it and writes it again, to the same bytes.
 
 The rule: every value comes from Wikidata. Nothing is copied from another
 catalogue, and no star is added because another list has it. Stars that

@@ -55,11 +55,11 @@ See "Realism" in `docs/development.md`.
 
 ## Rules
 
-- `index.html` holds one line of 71 kB: the `<script id="stars">` block.
-  Never print it. (The shaders are in `glsl/`; the scene's is a root,
-  `glsl/scene.glsl`, and 28 parts in `glsl/scene/`, up to some 1,000
-  lines each: read the large ones in parts too.) Read around it with offset and limit, and cut grep
-  output (`grep … | cut -c1-200`).
+- Read large files in parts, with offset and limit: the shaders are in
+  `glsl/`, the scene's a root, `glsl/scene.glsl`, and 28 parts in
+  `glsl/scene/` of up to some 1,000 lines each. The star catalogue,
+  `data/stars.bin`, is bytes: never print it (`wc -c`, `sha256sum`,
+  `xxd | head`); `data/stars.md` gives its layout.
 - Use only MIT-compatible material. Never copy code from Shadertoy, GPL
   projects or sources without a licence; write it from published ideas.
   Code and data by others (the star data from Wikidata, CC0, among them)
@@ -77,7 +77,7 @@ See "Realism" in `docs/development.md`.
 
 ## Where things are
 
-- The page: `index.html` (the markup, the star data and small scripts),
+- The page: `index.html` (the markup and small scripts),
   `sky.css`, the main script in `js/`, ES modules: `js/main.js` and the
   modules it imports (`constants`, `atmosphere`, `astronomy`, `exposure`,
   `renderer` and others; the table is in `docs/design.md`), and the
@@ -85,7 +85,8 @@ See "Realism" in `docs/development.md`.
   `fs` in the code: a root that includes its parts in `glsl/scene/`, which
   the loader joins with `js/glsl.js`; the tables of names, files and parts
   are in `docs/design.md`, the rules for the parts in
-  `docs/development.md`).
+  `docs/development.md`), and the star catalogue in `data/stars.bin`
+  (`data/stars.md`), fetched with the shaders.
   It runs only over HTTP, not from a file: serve the folder
   (`python3 -m http.server`); the tools serve it themselves.
 - `README.md`: for users, in English. `README.ja.md`: its Japanese

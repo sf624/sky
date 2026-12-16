@@ -1,8 +1,9 @@
 import { assemble } from './glsl.js';
-  // ---------- The shaders' files ----------
-  // The fragment shaders are files of glsl/ (step 4 of #4), fetched once,
-  // all at once, before the renderer is made (load() in quality.js waits
-  // for them). The vertex shader is a string in the renderer.
+  // ---------- The shaders' files, and the star catalogue's ----------
+  // The fragment shaders are files of glsl/ (step 4 of #4), and the star
+  // catalogue is a file of data/ (step 7): fetched once, all at once, before
+  // the renderer is made (load() in quality.js waits for them). The vertex
+  // shader is a string in the renderer.
   // Each shader by the name the renderer links it by, and its file,
   // relative to glsl/.
   const SHADERS = {
@@ -46,15 +47,22 @@ import { assemble } from './glsl.js';
       'scene/main.glsl',
     ],
   };
-  // Every file the page fetches, relative to glsl/ (a file of a subfolder
-  // as 'scene/sea.glsl'): each shader's own, then the files it includes.
+  // Every shader file the page fetches, relative to glsl/ (a file of a
+  // subfolder as 'scene/sea.glsl'): each shader's own, then the files it
+  // includes.
   const SHADER_FILES = [...new Set(Object.values(SHADERS).flatMap(file => [file, ...(SHADER_PARTS[file] || [])]))];
+  // The data files the page fetches with them, relative to data/, read as
+  // bytes: the star catalogue (data/stars.md says what it holds).
+  const STARS = 'stars.bin';
+  const DATA_FILES = [STARS];
   // The address of a file, relative to this module, so that the page works
   // under any path (the site's root, pr/N/). On the published copy, the
   // commit it was built from (<meta name="sky-version">, written by
   // tools/stamp.mjs) as ?v=, so that a browser never mixes files of two
   // versions; nothing in the repository's own copy.
-  const shaderUrl = (file, version) => new URL(`../glsl/${file}`, import.meta.url).href + (version ? `?v=${version}` : '');
+  const fileUrl = (file, version) => new URL(`../${file}`, import.meta.url).href + (version ? `?v=${version}` : '');
+  const shaderUrl = (file, version) => fileUrl(`glsl/${file}`, version);
+  const dataUrl = (file, version) => fileUrl(`data/${file}`, version);
   const pageVersion = () => {
     const meta = document.querySelector('meta[name="sky-version"]');
     return meta ? meta.content : '';
@@ -78,24 +86,30 @@ import { assemble } from './glsl.js';
     }
     return joined;
   }
-  // The shaders, by name, once they are in; and the loading.
-  let shaders = new Map(), loading = null;
-  // Fetches every file at once, then joins them. The promise fails, with the
-  // file's name, if one does not load (a status other than 200 to 299, or no
-  // network); the start then fails as any failed start does. (A handler is
-  // put on it at once: the start reads it only after the first paint.)
+  // The shaders, by name, and the data files' bytes, by file, once they are
+  // in; and the loading.
+  let shaders = new Map(), data = new Map(), loading = null;
+  // Fetches every file at once (the shaders' as text, the data files' as
+  // bytes), then joins the shaders. The promise fails, with the file's name,
+  // if one does not load (a status other than 200 to 299, or no network);
+  // the start then fails as any failed start does. (A handler is put on it
+  // at once: the start reads it only after the first paint.)
   function loadShaders(get = fetch, version = pageVersion()) {
-    const files = new Map();
-    loading = Promise.all(SHADER_FILES.map(file => get(shaderUrl(file, version))
+    const files = new Map(), bytes = new Map();
+    const one = (what, file, read, keep) => get(fileUrl(file, version))
       .then(res => {
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        return res.text();
+        return read(res);
       })
-      .then(text => { files.set(file, text); }, err => {
-        const said = new Error(`The shader file glsl/${file} did not load: ${err && err.message || err}`);
+      .then(keep, err => {
+        const said = new Error(`The ${what} ${file} did not load: ${err && err.message || err}`);
         console.error(said);
         throw said;
-      })))
+      });
+    loading = Promise.all([
+      ...SHADER_FILES.map(file => one('shader file', `glsl/${file}`, res => res.text(), text => { files.set(file, text); })),
+      ...DATA_FILES.map(file => one('data file', `data/${file}`, res => res.arrayBuffer(), buffer => { bytes.set(file, buffer); })),
+    ])
       .then(() => {
         try {
           shaders = joinShaders(files);
@@ -103,14 +117,16 @@ import { assemble } from './glsl.js';
           console.error(err);
           throw err;
         }
+        data = bytes;
       });
     loading.catch(() => {});
     return loading;
   }
-  // The page's loading of its shaders: asked for once (main.js asks as soon
-  // as the modules have run, so that the files come while the page paints)
-  // and waited for by every loading of the renderer (load() in quality.js).
-  // One that failed stays failed for this visit: nothing asks again.
+  // The page's loading of its shaders and data files: asked for once
+  // (main.js asks as soon as the modules have run, so that the files come
+  // while the page paints) and waited for by every loading of the renderer
+  // (load() in quality.js). One that failed stays failed for this visit:
+  // nothing asks again.
   const shadersLoaded = () => loading || loadShaders();
   // A shader, by its name: its text, and its files by their source numbers
   // (for nameLog in glsl.js).
@@ -121,4 +137,10 @@ import { assemble } from './glsl.js';
   }
   const shaderText = id => shader(id).text;
   const shaderFiles = id => shader(id).files;
-export { SHADERS, SHADER_PARTS, SHADER_FILES, shaderUrl, joinShaders, loadShaders, shadersLoaded, shaderText, shaderFiles };
+  // The star catalogue's bytes, once they are in (buildStars in stars.js).
+  function starBytes() {
+    const buffer = data.get(STARS);
+    if (buffer === undefined) throw new Error(`The data file data/${STARS} is not loaded.`);
+    return new Uint8Array(buffer);
+  }
+export { SHADERS, SHADER_PARTS, SHADER_FILES, STARS, DATA_FILES, shaderUrl, dataUrl, joinShaders, loadShaders, shadersLoaded, shaderText, shaderFiles, starBytes };
