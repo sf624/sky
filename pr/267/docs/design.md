@@ -5064,9 +5064,10 @@ on the map.
   disc covers if that is more (0.0093 of the way to the cirrus: 1.5 km
   with the sun 3 degrees high, where 50 m of a tower's height are 1 km of
   cirrus, and read over 0.5 km each streak of the cirrus drew a dark level
-  band across the tower); so does the glare,
-  over 0.3 km: the scene reads the three in one loop (`ciCloud`, `ciSea`,
-  `ciGlare`), as each call is a copy for the compiler. These calls leave
+  band across the tower); so does the glare, towards the sun and towards
+  the moon, over 0.3 km: the scene reads them all in one loop (`ciCloud`,
+  `ciSea`, `ciGlare`, and with the middle clouds `ciMid`), as each call is
+  a copy for the compiler. These calls leave
   out the fibres and the veil's noise (`ciDensity` with `fibres` false),
   which average out over such a footprint. The cirrus's loops (the bends, the sheets) run
   to bounds the compiler cannot know (`CI_N`), so that it keeps them as
@@ -5191,20 +5192,19 @@ all dimmed and reddened by the air:
   angle, times the air's transmission along the ray). Within a disc the
   ratios stay as they are, so the crescent runs into white and the
   earthshine shows grey, and the less of the disc is lit, the brighter the
-  earthshine shows beside it. Only the disc's own light: the glare (below)
-  is light in the eye, seen at the eye's adaptation over the disc and round
-  it alike (taken down with the disc, it left the dark half of a half moon
-  black inside a bright ring of glare). A body far under `DISC_SEEN` is as
+  earthshine shows beside it. The glare over the disc and round it follows
+  in part (see Glare, below). A body far under `DISC_SEEN` is as
   before: the day moon (the factor is 1 within 1e-4), the dim red sun on
   the horizon. The sun's disc by day stays white, some 5000 times over it;
   the stills with the sun in view at 0.3, 3 and 11 km by day and at sunset
   move by at most 5 levels in a few pixels of its edge, and their
   exposures not at all. Under a crescent of 4 days from 11 km (the sun 24
-  degrees down) the disc's centre is at 117 of 255 over a sky of 22 to 29,
-  the crescent white; before, 249. In twilight (the sun 12 degrees down)
-  the earthshine was grey already and stays so (73 over a sky of 11;
-  before, 43, with the dimmer earthshine). Under a half moon the dark half
-  is the glare's grey; under a full moon the disc is white as before.
+  degrees down) the disc's centre is at 64 of 255 over a sky of 27, the
+  crescent white, the disc's edge sharp (the earthshine alone: 54); before,
+  249. In twilight (the sun 12 degrees down) the earthshine was grey
+  already and stays so (73 over a sky of 11; before, 43, with the dimmer
+  earthshine). Under a half moon the dark half is dark (31 over a sky of
+  9); under a full moon the disc is white as before.
 - **Airglow** (`uNight`), brighter towards the horizon (van Rhijn's factor),
   up to 40 km. From 40 to 100 km (`ORBIT_KM`) it goes over to the light of
   its layer itself (`airglowDepth`): a shell of the air some 85 to 100 km
@@ -5433,8 +5433,8 @@ all dimmed and reddened by the air:
   day and in twilight.
 
 **Glare**: light of the sun or the moon strayed in the eye or a lens, dimmed and
-reddened by the air on the sun's way to the eye, and by the clouds (the
-shadow map at the eye) and the cirrus towards the sun. Its shape is the
+reddened by the air on the light's way to the eye, and by the clouds (the
+shadow map at the eye) and the cirrus towards the light. Its shape is the
 eye's: the CIE general disability glare function (CIE 146:2002; J. J. Vos,
 "On the cause of disability glare and its dependence on glare angle, age
 and ocular pigmentation", Clin. Exp. Optom. 86, 2003), a veiling
@@ -5463,27 +5463,47 @@ the exposure past white (see [Exposure](#exposure-and-the-tone-curve)):
 there it now stands 0.3 to 3.9 stops lower than on main.
 
 The moon glares by the same law, from its own light outside the air
-(`uMoonTop`, the phase law of `moonI`) and its disc's radius (`MOON_R`).
-One light glares at a time: the sun while it is over the planet's limb
-from the eye, else the moon (`sunGlares`, `gDir`, `gTop`, `gR`). As the sun
-sinks under the limb its glare has faded through the whole air, and the
-moon's, some 1e-5 of the sun's by day, lies far under a step of the
-screen in twilight: in a sweep of the sun from 1 degree up to 5 down at
-11 km with a crescent in view, no picture moves by more than 3 levels
-against main, in a few pixels, until the crescent's own pixels move by up
-to 7 at 5 degrees down (the disc as the eye sees it, above); the
-exposures are the same. The cap on the exposure is by the light's own brightness outside
-the air, `min(1, 2^GLARE_EXPO * SUN_L pi SUN_R^2 / gTop / uExposure)`:
-the glare is shown at most as the sun's is at `GLARE_EXPO`, so the sun's is
-as before, and a full moon's at the night's exposure (14 to 17) is under
-the cap. Under a full moon from 11 km the sky 0.6 to 1.2 degrees from the
-moon stands at 28 of 255 (the sky's own 9), at 2 degrees 12, at 5 degrees
-the sky's: a small glow round the moon, a quarter of the sun's by day
-against white. From 0.3 km the air's own aureole round the moon is far
-wider, and the glare adds 2 to 4 levels within a degree. The clouds of
-the shadow map dim it when the map is the moon's (at night). Before, the
-moon had no glare: only the stars' limit (below) took its glare in the eye
-into account.
+(`uMoonTop`, the phase law of `moonI`) and its disc's radius (`MOON_R`),
+and the two glares add: each light glares while the planet does not hide
+it from the eye (`glares`), whatever the other does; nothing chooses
+between them by the sun's height. (Until the review of #267 one light
+glared at a time, the sun while it was over the limb, else the moon: from
+390 km at a night's exposure held fixed, the moon's glare went out while
+the sun was 0.1 degree over the limb. In the dusk, at the auto exposure,
+that step was under a level: the moon's glare is far under a step of the
+screen in twilight.) The cap on the exposure is by the light's own
+brightness outside the air,
+`min(1, 2^GLARE_EXPO * SUN_L pi SUN_R^2 / top / uExposure)`: the glare is
+shown at most as the sun's is at `GLARE_EXPO`, so the sun's is as before,
+and a full moon's at the night's exposure (14 to 17) is under the cap. The
+clouds of the shadow map dim a glare when the map is its light's (the
+sun's by day, the moon's at night), and come in with that light's share
+(`uLightShare`), as the clouds' shadows on the scene do; the cirrus dims
+each towards its own light.
+
+Near a body the eye is adapted in part to its disc (`discSeen`, above):
+the glare is held softly under its level at the disc's centre times the
+root of what is shown of the disc, `s`:
+`glare / sqrt(1 + h^2)`, `h = shape(t) / shape(0) * (1 / sqrt(s) - 1)`,
+`shape(0)` the glare's shape at the disc's centre and `s` from the body's
+mean light at the eye through what dims the glare. Where the glare falls
+far under that level, a few radii out, it is as it was; a body shown in
+full (`s` = 1) keeps its glare. Over a crescent at night the earthshine
+then stays a crisp grey disc (64 at its centre, the earthshine alone 54,
+the sky 27; with the glare not held, 123: a soft grey blob that reached
+past the limb), with a faint glow round it (29 at a degree, the sky 27).
+A half moon's dark half is 31 over a sky of 9 (not held, 149: the glow
+filled it). Under a full moon from 11 km the sky 0.6 to 1.2 degrees from
+the moon stands at 25 of 255 (the sky's own 9), at 2 degrees 12, at 5
+degrees the sky's: a small glow round the moon, flat at 37 from the limb
+to half a degree (not held, it rose to 120 at the limb). From 0.3 km the
+air's own aureole round the moon is far wider, and the glare adds 2 to 4
+levels within a degree. The sun's glare moves by at most 5 levels, on its
+disc and its edge alone. Held at the disc's own adaptation (`s`, not its
+root), the glow round a crescent and a full moon was gone; held over the
+disc alone, a white ring stood at the limb. Before #267, the moon had no
+glare: only the stars' limit (below) took its glare in the eye into
+account.
 
 So the sun reads as a disc in clear air: from 4 to 40 km the picture
 leaves white 0.25 to 0.3 degrees from its centre (the disc is 0.267),

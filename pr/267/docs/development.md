@@ -920,7 +920,7 @@ The shaders must run on any WebGL2. The code keeps these rules:
   - Constants in both the JS and `fs`: `RG`, `RT`, `HR`, `HM`, `BETA_M`,
     `MIE_EXT`, `MIE_PHASE`, `MIE_G_UP`, `NMU`, `NH`, `MS_MU_MIN`, `GRID`, `SLOTS`,
     `LN_FLUX_MAX`, `WEATHER_KM`, `BIG_KM`, `BIG_NEAR` (1250 km, `x` of
-    the vector in `fs`) and `ISUN` (20, also in the JS's earthshine). `RG`
+    the vector in `fs`) and `ISUN` (20, also in the JS's `sunlitLevel`, `exposure.js`). `RG`
     is also in the `mean` shader.
   - The integer hash `ihash` (lowbias32): in the `noise`, `rolls`, `ice`,
     `waves`, `far` and `fs` shaders.
