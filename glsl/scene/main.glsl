@@ -572,6 +572,7 @@ void main() {
 #endif
 
   float starL = 0.0;                                 // the stars' light in L[1] (below)
+  vec4 starRGBS = vec4(0.0);                         // the stars' light as linear sRGB and as the rods see it (below)
   // The airglow's layer seen aslant: up to ORBIT_KM.x as tuned from below
   // (the van Rhijn factor of a layer whose 3.2 at the horizon takes in the
   // air's loss there), then its depth along the ray (airglowDepth): from
@@ -731,6 +732,31 @@ void main() {
     }
     vec4 st[3];
     for (int k = 0; k < 3; k++) st[k] = vec4(0.0);
+    // A star is a point, and its light is the same at every drawing size.
+    // It is drawn as a spot of a fixed angle: STAR_ROWS, a pixel of a
+    // picture 900 rows high (4.6 arcminutes), so that every picture as fine
+    // or finer shows the same spot, merely sampled finer (a picture of 2160
+    // rows, 2.4 of its pixels). Where a pixel of the frame is coarser, the
+    // spot is that pixel (a spot of the picture's pixel flickered in flight
+    // at `mid`, where the frame is half the picture across), and:
+    // - a little coarser (720 rows), its core falls with the pixel's size,
+    //   not its area: the night's tone curve squares a faint core, and a
+    //   core taken down by the area showed a fifth less light;
+    // - twice as coarse or more (the frame of `mid` and `low`, 360 and 200
+    //   rows at 1600 x 900), the core stays as at 900 rows and the spot
+    //   narrows to `spot^0.4` of the pixel: a spot as wide as the pixel,
+    //   enlarged to the picture, came out so soft and faint that a sixth to
+    //   a half as many stars stood out; this way as many as at 900 rows,
+    //   with 2.4 to 3 times the light, and no more flicker in flight at
+    //   `mid` than before (a narrower spot flickered more);
+    // - between the two, `coarse` blends them.
+    // (Before, the spot was a pixel of the frame at every size and its core
+    // the same: the light shown fell to a fifth at 2160 rows and rose 4 to 5
+    // times at `low` and `mid`.)
+    float ref = 2.0 * uTan / STAR_ROWS, unit = max(ref, pix), spot = ref / unit;
+    float coarse = smoothstep(0.8, 0.5, spot);
+    float core = mix(spot, 1.0, coarse);
+    float narrow = mix(1.0, pow(spot, 0.4), coarse);   // the spikes stay on the pixel
     ivec2 cell = starCell(c);
     for (int s = 0; s < SLOTS; s++) {
       vec4 t = texelFetch(uStars, ivec2(cell.x * SLOTS + s, cell.y), 0);
@@ -741,9 +767,9 @@ void main() {
         fade = mix(1.0, smoothstep(0.0, STAR_FADE, mLim - (6.5 - lf / STAR_LN_MAG)), uStarMoon);
         lf -= STAR_LN_MAG * shift;
       }
-      float rad = pix * (0.7 + 0.04 * lf);           // a point; the brightest a touch wider
+      float rad = narrow * unit * (0.7 + 0.04 * lf);           // a point; the brightest a touch wider
       vec3 e = c - t.xyz;
-      float w = exp(lf - dot(e, e) / (rad * rad));
+      float w = core * exp(lf - dot(e, e) / (rad * rad));
       vec3 sl = uSky * t.xyz;                        // the star in local axes
       float ahead = dot(sl, uCam[2]);
       if (lf > 2.5 && ahead > 0.0) {
@@ -751,9 +777,9 @@ void main() {
         // the screen, on the brightest stars only. Its reach grows with the
         // brightness; the core does not.
         vec2 a = abs(vec2(dot(d, uCam[0]), dot(d, uCam[1])) / dot(d, uCam[2])
-                   - vec2(dot(sl, uCam[0]), dot(sl, uCam[1])) / ahead) / pix;   // offset in pixels
+                   - vec2(dot(sl, uCam[0]), dot(sl, uCam[1])) / ahead) / unit;   // offset in pixels
         float across = min(a.x, a.y), along = max(a.x, a.y);
-        w += 0.25 * smoothstep(2.5, 4.0, lf) * exp(lf - across * across / 0.3 - along / 2.0);
+        w += core * 0.25 * smoothstep(2.5, 4.0, lf) * exp(lf - across * across / 0.3 - along / 2.0);
       }
       if (w > 1e-3) {
         float tilt = floor(t.w) / 63.0 * 8.0 - 4.0;  // blue to red
@@ -766,6 +792,8 @@ void main() {
     for (int k = 0; k < 3; k++) {
       G[k] += tk[k] * sun;
       L[k] += tk[k] * (sun + moon * moonMask + stars * st[k]) + wide[k] + ext * own[k];
+      vec4 sk = tk[k] * stars * st[k];
+      starRGBS += vec4(dot(uWR[k], sk), dot(uWG[k], sk), dot(uWB[k], sk), dot(uWS[k], sk));
     }
     starL = stars * dot(tk[1] * st[1], vec4(1.0));
   }
@@ -880,10 +908,22 @@ void main() {
     // blue (ROD_BLUE), as its luminance goes from SKY_BLUE.x to SKY_BLUE.y.
     // Only light bluer than the rods' grey: the sky, and the sea that
     // mirrors it; the moonlit clouds and the glitter stay grey.
-    float bluer = col.r > 0.0 ? smoothstep(0.0, 0.3, col.b / col.r * (ROD_TINT.r / ROD_TINT.b) - 1.0) : 0.0;
-    float blue = uNightGrey * bluer * smoothstep(log(SKY_BLUE.x), log(SKY_BLUE.y), log(max(cd, 1e-12)));
+    // The night's cast (ROD_TINT, and ROD_BLUE by the level of blue light)
+    // is the field's: it is set by the field's own level and colour, the
+    // light of the pixel less the stars'. A star is a point over that field,
+    // and its light seen by the rods is plain grey: faint stars are white
+    // to the eye. (Taken with the field, a star raised the pixel into the
+    // moonlit sky's level, and a blue-white star, or one on a blue
+    // twilight sky, came out blue; the rest kept the field's blue cast.)
+    // What the cones see of a star, its own colour, comes in by the same
+    // share as for everything else, by the pixel's luminance.
+    vec3 field = max(col - ISUN * starRGBS.rgb, 0.0);
+    float rodsStar = max(ISUN * starRGBS.a, 0.0);
+    float cdField = CD * dot(field, vec3(0.2126, 0.7152, 0.0722));
+    float bluer = field.r > 0.0 ? smoothstep(0.0, 0.3, field.b / field.r * (ROD_TINT.r / ROD_TINT.b) - 1.0) : 0.0;
+    float blue = uNightGrey * bluer * smoothstep(log(SKY_BLUE.x), log(SKY_BLUE.y), log(max(cdField, 1e-12)));
     vec3 tint = mix(ROD_TINT, ROD_BLUE, blue);
-    col = mix(col, max(rods, 0.0) * tint, rodShare);
+    col = mix(col, max(rods - rodsStar, 0.0) * tint + rodsStar, rodShare);
   }
   // The meter counts the sun's disc and glare and its glitter on the sea
   // (G) at METER_GLINT of their light: a camera lets the sun and its mirror
