@@ -5431,6 +5431,222 @@
    "bad": "#48",
    "fixed": "#268",
    "note": "The view of stars-size-twilight-1280 drawn at 2560 x 1440, over it. main at #48: light 0.214, count 0.350; the fix: 0.96 and 1.17."
+  },
+  {
+   "name": "stars-size-dark-1600",
+   "q": "date=200&time=23&moon=0&yaw=0&pitch=25&cloud=0&cirrus=0&quality=high",
+   "size": "1600x900",
+   "reported": "2026-12-18",
+   "wrong": "the reference of the stars at `mid` and `low`: 1600 x 900 at `high`",
+   "measures": [
+    {
+     "measure": "starLight",
+     "region": [
+      0.04,
+      0.04,
+      0.92,
+      0.51
+     ],
+     "min": 40,
+     "max": 58
+    },
+    {
+     "measure": "stars",
+     "region": [
+      0.04,
+      0.04,
+      0.92,
+      0.51
+     ],
+     "scale": 1280,
+     "min": 9.5,
+     "max": 12.5
+    }
+   ],
+   "fixed": "#268",
+   "note": "A moonless night from 11 km (the view of stars-size-dark-1280) at 1600 x 900, `high`. Now: starLight 48.3, stars 10.8. The same on main at #267 and in #268's first round (900 rows: the spot of a fixed angle)."
+  },
+  {
+   "name": "stars-size-dark-mid",
+   "q": "date=200&time=23&moon=0&yaw=0&pitch=25&cloud=0&cirrus=0&quality=mid",
+   "size": "1600x900",
+   "reported": "2026-12-18",
+   "wrong": "stars at `mid`: a spot of the frame's coarse pixel, as bright as at 900 rows, comes out soft and faint: few stand out (or, before, large bright blobs)",
+   "measures": [
+    {
+     "measure": "starLight",
+     "region": [
+      0.04,
+      0.04,
+      0.92,
+      0.51
+     ],
+     "against": "stars-size-dark-1600",
+     "min": 1.4,
+     "max": 2.3
+    },
+    {
+     "measure": "stars",
+     "region": [
+      0.04,
+      0.04,
+      0.92,
+      0.51
+     ],
+     "scale": 1280,
+     "against": "stars-size-dark-1600",
+     "min": 0.85,
+     "max": 1.15
+    }
+   ],
+   "bad": "#267 (the light), #268's first round (the count)",
+   "fixed": "#268",
+   "note": "The view at quality `mid` (1600 x 900), against 1600 x 900 at `high`: the stars' light and the stars standing 12 levels over the sky. main at #267: light 2.46, count 1.04 (a spot of the frame's pixel, the core as at 900 rows: large bright blobs); #268's first round: 0.71 and 0.44 (the core falling with the pixel: soft and faint); the fix: 1.87 and 0.99 (the core as at 900 rows, the spot spot^0.4 of the pixel)."
+  },
+  {
+   "name": "stars-size-dark-low",
+   "q": "date=200&time=23&moon=0&yaw=0&pitch=25&cloud=0&cirrus=0&quality=low",
+   "size": "1600x900",
+   "reported": "2026-12-18",
+   "wrong": "stars at `low`: a spot of the frame's coarse pixel, as bright as at 900 rows, comes out soft and faint: few stand out (or, before, large bright blobs)",
+   "measures": [
+    {
+     "measure": "starLight",
+     "region": [
+      0.04,
+      0.04,
+      0.92,
+      0.51
+     ],
+     "against": "stars-size-dark-1600",
+     "min": 1.0,
+     "max": 1.8
+    },
+    {
+     "measure": "stars",
+     "region": [
+      0.04,
+      0.04,
+      0.92,
+      0.51
+     ],
+     "scale": 1280,
+     "against": "stars-size-dark-1600",
+     "min": 0.75,
+     "max": 1.1
+    }
+   ],
+   "bad": "#268's first round",
+   "fixed": "#268",
+   "note": "The view at quality `low` (1600 x 900), against 1600 x 900 at `high`: the stars' light and the stars standing 12 levels over the sky. main at #267: light 1.22, count 0.89 (as large blobs); #268's first round: 0.14 and 0.11; the fix: 1.38 and 0.89."
+  },
+  {
+   "name": "stars-size-twilight-1600",
+   "q": "date=80&time=19.2&moon=10&yaw=180&pitch=30&cloud=0&cirrus=0&quality=high",
+   "size": "1600x900",
+   "reported": "2026-12-18",
+   "wrong": "the reference of the stars at `mid` and `low`: 1600 x 900 at `high`",
+   "measures": [
+    {
+     "measure": "starLight",
+     "region": [
+      0.04,
+      0.04,
+      0.92,
+      0.51
+     ],
+     "min": 4.3,
+     "max": 6.4
+    },
+    {
+     "measure": "stars",
+     "region": [
+      0.04,
+      0.04,
+      0.92,
+      0.51
+     ],
+     "scale": 1280,
+     "min": 1.5,
+     "max": 2.3
+    }
+   ],
+   "fixed": "#268",
+   "note": "Late twilight under a gibbous moon (the view of stars-size-twilight-1280) at 1600 x 900, `high`. Now: starLight 5.30, stars 1.90. The same on main at #267 and in #268's first round (900 rows: the spot of a fixed angle)."
+  },
+  {
+   "name": "stars-size-twilight-mid",
+   "q": "date=80&time=19.2&moon=10&yaw=180&pitch=30&cloud=0&cirrus=0&quality=mid",
+   "size": "1600x900",
+   "reported": "2026-12-18",
+   "wrong": "stars at `mid`: a spot of the frame's coarse pixel, as bright as at 900 rows, comes out soft and faint: few stand out (or, before, large bright blobs)",
+   "measures": [
+    {
+     "measure": "starLight",
+     "region": [
+      0.04,
+      0.04,
+      0.92,
+      0.51
+     ],
+     "against": "stars-size-twilight-1600",
+     "min": 1.4,
+     "max": 2.3
+    },
+    {
+     "measure": "stars",
+     "region": [
+      0.04,
+      0.04,
+      0.92,
+      0.51
+     ],
+     "scale": 1280,
+     "against": "stars-size-twilight-1600",
+     "min": 0.7,
+     "max": 1.1
+    }
+   ],
+   "bad": "#267 (the light), #268's first round (the count)",
+   "fixed": "#268",
+   "note": "The view at quality `mid` (1600 x 900), against 1600 x 900 at `high`: the stars' light and the stars standing 12 levels over the sky. main at #267: light 2.46, count 1.15; #268's first round: 0.44 and 0.26; the fix: 1.79 and 0.87."
+  },
+  {
+   "name": "stars-size-twilight-low",
+   "q": "date=80&time=19.2&moon=10&yaw=180&pitch=30&cloud=0&cirrus=0&quality=low",
+   "size": "1600x900",
+   "reported": "2026-12-18",
+   "wrong": "stars at `low`: a spot of the frame's coarse pixel, as bright as at 900 rows, comes out soft and faint: few stand out (or, before, large bright blobs)",
+   "measures": [
+    {
+     "measure": "starLight",
+     "region": [
+      0.04,
+      0.04,
+      0.92,
+      0.51
+     ],
+     "against": "stars-size-twilight-1600",
+     "min": 0.9,
+     "max": 1.6
+    },
+    {
+     "measure": "stars",
+     "region": [
+      0.04,
+      0.04,
+      0.92,
+      0.51
+     ],
+     "scale": 1280,
+     "against": "stars-size-twilight-1600",
+     "min": 0.48,
+     "max": 0.8
+    }
+   ],
+   "bad": "#268's first round",
+   "fixed": "#268",
+   "note": "The view at quality `low` (1600 x 900), against 1600 x 900 at `high`: the stars' light and the stars standing 12 levels over the sky. main at #267: light 1.20, count 0.59; #268's first round: 0.08 and 0.07; the fix: 1.23 and 0.60. (Counted on the catalogue's stars instead, 0.82 of 1600 x 900's: this measure counts spots over the local sky, and at `low` neighbours merge.)"
   }
  ]
 }

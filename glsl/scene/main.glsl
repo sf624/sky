@@ -736,16 +736,27 @@ void main() {
     // It is drawn as a spot of a fixed angle: STAR_ROWS, a pixel of a
     // picture 900 rows high (4.6 arcminutes), so that every picture as fine
     // or finer shows the same spot, merely sampled finer (a picture of 2160
-    // rows, 2.4 of its pixels). Where a pixel of the frame is coarser (at
-    // `low` and `mid` the frame is half the picture across: a spot of the
-    // picture's pixel flickered in flight), the spot is that pixel, and its
-    // core falls with the pixel's size, not its area: the night's tone curve
-    // squares a faint core, and a core taken down by the area showed a fifth
-    // less light at 720 rows and a third less at `mid`. (Before, the spot
-    // was a pixel of the frame at every size and its core the same: the
-    // light shown fell to a fifth at 2160 rows and rose 4 to 5 times at
-    // `low` and `mid`.)
+    // rows, 2.4 of its pixels). Where a pixel of the frame is coarser, the
+    // spot is that pixel (a spot of the picture's pixel flickered in flight
+    // at `mid`, where the frame is half the picture across), and:
+    // - a little coarser (720 rows), its core falls with the pixel's size,
+    //   not its area: the night's tone curve squares a faint core, and a
+    //   core taken down by the area showed a fifth less light;
+    // - twice as coarse or more (the frame of `mid` and `low`, 360 and 200
+    //   rows at 1600 x 900), the core stays as at 900 rows and the spot
+    //   narrows to `spot^0.4` of the pixel: a spot as wide as the pixel,
+    //   enlarged to the picture, came out so soft and faint that a sixth to
+    //   a half as many stars stood out; this way as many as at 900 rows,
+    //   with 2.4 to 3 times the light, and no more flicker in flight at
+    //   `mid` than before (a narrower spot flickered more);
+    // - between the two, `coarse` blends them.
+    // (Before, the spot was a pixel of the frame at every size and its core
+    // the same: the light shown fell to a fifth at 2160 rows and rose 4 to 5
+    // times at `low` and `mid`.)
     float ref = 2.0 * uTan / STAR_ROWS, unit = max(ref, pix), spot = ref / unit;
+    float coarse = smoothstep(0.8, 0.5, spot);
+    float core = mix(spot, 1.0, coarse);
+    float narrow = mix(1.0, pow(spot, 0.4), coarse);   // the spikes stay on the pixel
     ivec2 cell = starCell(c);
     for (int s = 0; s < SLOTS; s++) {
       vec4 t = texelFetch(uStars, ivec2(cell.x * SLOTS + s, cell.y), 0);
@@ -756,9 +767,9 @@ void main() {
         fade = mix(1.0, smoothstep(0.0, STAR_FADE, mLim - (6.5 - lf / STAR_LN_MAG)), uStarMoon);
         lf -= STAR_LN_MAG * shift;
       }
-      float rad = unit * (0.7 + 0.04 * lf);           // a point; the brightest a touch wider
+      float rad = narrow * unit * (0.7 + 0.04 * lf);           // a point; the brightest a touch wider
       vec3 e = c - t.xyz;
-      float w = spot * exp(lf - dot(e, e) / (rad * rad));
+      float w = core * exp(lf - dot(e, e) / (rad * rad));
       vec3 sl = uSky * t.xyz;                        // the star in local axes
       float ahead = dot(sl, uCam[2]);
       if (lf > 2.5 && ahead > 0.0) {
@@ -768,7 +779,7 @@ void main() {
         vec2 a = abs(vec2(dot(d, uCam[0]), dot(d, uCam[1])) / dot(d, uCam[2])
                    - vec2(dot(sl, uCam[0]), dot(sl, uCam[1])) / ahead) / unit;   // offset in pixels
         float across = min(a.x, a.y), along = max(a.x, a.y);
-        w += spot * 0.25 * smoothstep(2.5, 4.0, lf) * exp(lf - across * across / 0.3 - along / 2.0);
+        w += core * 0.25 * smoothstep(2.5, 4.0, lf) * exp(lf - across * across / 0.3 - along / 2.0);
       }
       if (w > 1e-3) {
         float tilt = floor(t.w) / 63.0 * 8.0 - 4.0;  // blue to red
