@@ -5377,27 +5377,32 @@ all dimmed and reddened by the air:
   high (4.6 arcminutes; a radius of 0.7 of that, a touch wider for the
   brightest), and so do the spikes. A picture of 900 rows or more shows
   the same spot, merely sampled finer (at 2160 rows it is 2.4 pixels
-  across). Where a pixel of the frame is coarser (a picture of 720 rows;
-  at `low` and `mid` the frame is half the picture across), the spot is
-  that pixel, so that a star does not flicker in flight (a spot of the
-  picture's pixel there did), and its core falls with the pixel's size,
-  not its area: the night's tone curve squares a faint core, and a core
-  taken down by the area showed a fifth less light at 720 rows and a
-  third less at `mid`. Measured in four views (moonless from 11 and 0.3
-  km, a half moon, late twilight under a gibbous moon), the stars'
-  light as shown, taken at the same angle a pixel (binned to 1280
-  pixels across), is 1.0 to 1.25 times that at 1600 x 900 at 2560 x
-  1440, 3840 x 2160 (with `pixels=4k` or enlarged from WQHD) and a
-  device pixel ratio of 2, and 1.15 to 1.4 at 1280 x 720; the count of
-  stars 12 levels over the sky is within 10 % (in twilight 0.9 to 1.2).
-  Before, the spot was a pixel of the frame at every size with the same
-  core: the light shown fell to a fifth at 2160 rows (in twilight a
-  quarter of the stars stood 12 levels over the sky) and was 1.6
-  to 1.8 times at 720 rows and 3 to 5.5 times at `low` and `mid`. At
-  `low` and `mid` the stars are soft, as the picture is: their light is 0.4 to 2 times
-  that at 1600 x 900, and fewer stand 12 levels over the sky (at `low`
-  a sixth to a quarter as many, at `mid` a third to two thirds; before,
-  about as many, as large bright blobs).
+  across). Where a pixel of the frame is coarser, the spot is that pixel,
+  so that a star does not flicker in flight (a spot of the picture's
+  pixel did at `mid`, where the frame is half the picture across). A
+  little coarser (a picture of 720 rows), its core falls with the pixel's
+  size, not its area: the night's tone curve squares a faint core, and a
+  core taken down by the area showed a fifth less light. Twice as coarse
+  or more (the frame of `mid` and `low`, 360 and 200 rows at 1600 x 900),
+  the core stays as at 900 rows and the spot narrows to `spot^0.4` of the
+  pixel (`spot` being `STAR_ROWS`' pixel over the frame's); between the
+  two (`spot` 0.8 to 0.5) the two laws are blended. A spot as wide as the
+  coarse pixel, enlarged to the picture, came out so soft and faint that
+  a sixth (`low`) to a half (`mid`) as many stars stood out; a narrower
+  spot (`spot^0.5`) flickered more in flight. Measured in four views
+  (moonless from 11 and 0.3 km, a half moon, late twilight under a
+  gibbous moon), the stars' light as shown, taken at the same angle a
+  pixel (binned to 1280 pixels across), is 1.0 to 1.25 times that at
+  1600 x 900 at 2560 x 1440, 3840 x 2160 (with `pixels=4k` or enlarged
+  from WQHD) and a device pixel ratio of 2, and 1.15 to 1.4 at 1280 x
+  720; the count of stars 12 levels over the sky is within 10 % (in
+  twilight 0.9 to 1.2). At `mid` and `low` (moonless and in twilight)
+  the count is 0.8 to 1.1 times that at 1600 x 900 `high` and the light
+  2.4 to 3 times, the stars a little softer. Before, the spot was a
+  pixel of the frame at every size with the same core: the light shown
+  fell to a fifth at 2160 rows (in twilight a quarter of the stars stood
+  12 levels over the sky) and was 1.6 to 1.8 times at 720 rows and 4 to
+  5 times at `low` and `mid`, as large bright blobs.
 - **Stars under a moon.** There the exposure alone is not enough. The
   eye sees the dim moonlit Earth and the stars at once; a screen has one
   exposure, and at the moonlit world's (the moon's limit, `moonEye`, and
