@@ -80,17 +80,18 @@ export async function render(session, root, list, size, dir, reg = loadRegistry(
   for (const e of list) {
     for (const st of stillsOf(e)) {
       const png = path.join(dir, st.file);
-      const q = stillQuery(st.q);
-      if (done.has(q)) {
-        fs.copyFileSync(done.get(q), png);
-        fs.copyFileSync(exposureFile(done.get(q)), exposureFile(png));
+      // (An entry may give a size of its own, `size`: the stars drawn at two sizes, for example.)
+      const q = stillQuery(st.q), sz = e.size ? parseSize(e.size) : size, key = `${q} ${sz.w}x${sz.h}`;
+      if (done.has(key)) {
+        fs.copyFileSync(done.get(key), png);
+        fs.copyFileSync(exposureFile(done.get(key)), exposureFile(png));
         continue;
       }
       const t0 = Date.now();
-      const r = await runView(session, root, { name: e.name, q, frames: reg.frames, ms: reg.ms }, size, { png });
+      const r = await runView(session, root, { name: e.name, q, frames: reg.frames, ms: reg.ms }, sz, { png });
       fs.writeFileSync(exposureFile(png), JSON.stringify({ exposure: r.exposure, balance: r.balance }) + '\n');
       if (r.errors.length) errors[e.name] = (errors[e.name] || []).concat(r.errors);
-      done.set(q, png);
+      done.set(key, png);
       console.error(`  ${st.file.replace(/\.png$/, '')}: rendered in ${((Date.now() - t0) / 1000).toFixed(1)} s`);
     }
   }
