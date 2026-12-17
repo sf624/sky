@@ -1278,6 +1278,7 @@ import { landSayPlace } from './labels.js';
         ['uniform1f', 'uStarMoon', starMoonFor()],
         ['uniform1f', 'uStarLift', starLiftFor(logE ?? firstE)],
         ['uniform1f', 'uMoonLux', state.moonI > 0 ? moonLux() : 0],
+        ['uniform1f', 'uMoonTop', state.moonI],
         ['uniform1f', 'uAlt', v.alt],
         ['uniform1f', 'uCloud', v.cloud],
         ['uniform4fv', 'uLow', lowUniform()],

@@ -5142,6 +5142,74 @@
      "max": 1.005
     }
    ]
+  },
+  {
+   "name": "moon-earthshine-crescent-11km",
+   "q": "date=80&time=20&moon=4&alt=11&cloud=0.3&cirrus=0&yaw=95.7&pitch=23.02",
+   "reported": "2026-11-18",
+   "wrong": "at night a crescent moon came out as a pale whole disc: the earthshine near white at the night's exposure (#49)",
+   "measures": [
+    {
+     "measure": "lumaPct",
+     "region": [
+      0.49922,
+      0.49861,
+      0.00156,
+      0.00278
+     ],
+     "p": 50,
+     "min": 60,
+     "max": 180
+    },
+    {
+     "measure": "lumaPct",
+     "region": [
+      0.49688,
+      0.49444,
+      0.00703,
+      0.0125
+     ],
+     "p": 100,
+     "min": 190
+    }
+   ],
+   "bad": "#48",
+   "fixed": null,
+   "note": "The moon (6 px across) at the centre, the sun 24 degrees down. The disc's centre (the dark side): 249 on main before the fix, 117 with the eye adapted to the disc (discSeen); the crescent's brightest pixel 255 before, 213 after."
+  },
+  {
+   "name": "moon-glare-full-11km",
+   "q": "date=80&time=23.5&moon=14&alt=11&cloud=0.3&cirrus=0&yaw=2.05&pitch=58.68",
+   "reported": "2026-11-18",
+   "wrong": "nothing drew the moon's glare: a full moon at night was a hard white dot on a flat sky (#49)",
+   "measures": [
+    {
+     "measure": "lumaPct",
+     "region": [
+      0.50469,
+      0.49583,
+      0.00547,
+      0.00972
+     ],
+     "p": 50,
+     "min": 18,
+     "max": 60
+    },
+    {
+     "measure": "lumaPct",
+     "region": [
+      0.54688,
+      0.47222,
+      0.03125,
+      0.05556
+     ],
+     "p": 50,
+     "max": 12
+    }
+   ],
+   "bad": "#48",
+   "fixed": null,
+   "note": "The sky 0.6 to 1.2 degrees beside the moon: 9 on main before the fix (the sky's own), 28 with the glare by the sun's law (CIE 146:2002, GLARE of the eye's); 6 degrees away it stays the sky's (9)."
   }
  ]
 }

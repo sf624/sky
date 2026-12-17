@@ -95,7 +95,7 @@ part's lines, so an error on it names a line past the root's end.
 | Part (in `glsl/scene/`) | What it holds |
 |---|---|
 | `head.glsl` | Precision, the quality knobs (`Q_*`) and their defaults, the passes' macros (`CLOUD_FRAME`, `CI_JIT`, `PASS_PIX`), the uniforms, the outputs of each program, the light map's bits (`halfBits`, `halfPair`, `lightMapAt`). |
-| `air.glsl` | The air's constants, and with them the eye's and the night's (`STAR_*`, `GLOW_*`, `GLARE`, `GRID`, `SLOTS`); `glareShape`, `raySphere`, the density profiles, `depthToTop`, the scattering tables (`msTable`, `multiScatter`, `msHaze`, `ciSky`). |
+| `air.glsl` | The air's constants, and with them the eye's and the night's (`STAR_*`, `GLOW_*`, `GLARE`, `DISC_SEEN`, `MOON_R`, `GRID`, `SLOTS`); `glareShape`, `discSeen`, `raySphere`, the density profiles, `depthToTop`, the scattering tables (`msTable`, `multiScatter`, `msHaze`, `ciSky`). |
 | `night.glsl` | `hash3`, `noise3`, the star catalogue's cells, the Milky Way, the zodiacal light, `glowSeen`. |
 | `light.glsl` | The phase functions; the light the air scatters towards the eye (`addLight`, `addSharp`, `lightOnce`); `airDeck`. |
 | `air-table.glsl` | `tAir`, `lutD`, `lutRay`; the air's table (`Q_AIR_LUT`, `AIR_LUT`): its axes, slices and reads. |
@@ -5168,11 +5168,43 @@ all dimmed and reddened by the air:
   brightness (`SUN_L` = 2000 in these units).
 - **The moon**: a sphere lit by the sun (`uSun`), so its phase comes out by
   itself, with darker seas from noise, by day as well (a pale day moon).
-  The dark side holds the earthshine, `EARTHSHINE` = 1e-6 of sunlight per
-  steradian. Before, the earthshine was capped by the exposure, so that
-  the night exposure did not burn it out: the moon's dark side was a dim
-  grey at night. At its own brightness the night exposure takes it near
-  white, and a crescent shows as a whole pale disc with a brighter rim.
+  The dark side holds the earthshine: the sunlit Earth seen from the moon,
+  `EARTHSHINE` = 4e-6 of sunlight per steradian under a full Earth (at
+  new moon), times the phase law of a sphere that scatters evenly
+  (Lambert's: `(sin b + (pi - b) cos b) / pi`), the Earth's phase angle
+  `b` being the moon's elongation: 0.72 of it under a crescent of 4 days,
+  0.32 at a half moon, none at full moon. The light of a full Earth on the
+  moon is some 1e-4 of sunlight's ("0.01 %", Wikipedia, Earthlight), so
+  the dark side is about 1e-4 of the full moon's surface (`EARTHSHINE` over
+  the full moon's mean, 0.039 per steradian). Before, it was 1e-6 at
+  every phase.
+- **A body's disc as the eye sees it** (`discSeen`). The eye that looks at
+  the moon adapts to it: a thin crescent is dazzling, and the earthshine
+  beside it, some thousand times fainter, is a grey disc; on a screen with
+  one exposure, the night's exposure took the earthshine near white and a
+  crescent showed as a whole pale disc with a brighter rim. So a body's
+  disc, the sun's and the moon's alike, is shown at most at about
+  `DISC_SEEN` = 16 times the screen's white in its mean over the disc:
+  its own light is taken by `1 / sqrt(1 + (x / DISC_SEEN)^2)`, `x` its mean
+  light at the eye over its disc as shown after the exposure (the body's
+  light outside the air, `uMoonTop` for the moon, over the disc's solid
+  angle, times the air's transmission along the ray). Within a disc the
+  ratios stay as they are, so the crescent runs into white and the
+  earthshine shows grey, and the less of the disc is lit, the brighter the
+  earthshine shows beside it. Only the disc's own light: the glare (below)
+  is light in the eye, seen at the eye's adaptation over the disc and round
+  it alike (taken down with the disc, it left the dark half of a half moon
+  black inside a bright ring of glare). A body far under `DISC_SEEN` is as
+  before: the day moon (the factor is 1 within 1e-4), the dim red sun on
+  the horizon. The sun's disc by day stays white, some 5000 times over it;
+  the stills with the sun in view at 0.3, 3 and 11 km by day and at sunset
+  move by at most 5 levels in a few pixels of its edge, and their
+  exposures not at all. Under a crescent of 4 days from 11 km (the sun 24
+  degrees down) the disc's centre is at 117 of 255 over a sky of 22 to 29,
+  the crescent white; before, 249. In twilight (the sun 12 degrees down)
+  the earthshine was grey already and stays so (73 over a sky of 11;
+  before, 43, with the dimmer earthshine). Under a half moon the dark half
+  is the glare's grey; under a full moon the disc is white as before.
 - **Airglow** (`uNight`), brighter towards the horizon (van Rhijn's factor),
   up to 40 km. From 40 to 100 km (`ORBIT_KM`) it goes over to the light of
   its layer itself (`airglowDepth`): a shell of the air some 85 to 100 km
@@ -5400,7 +5432,7 @@ all dimmed and reddened by the air:
   eye; `STAR_SEEN`, `STAR_HUE`), and in proportion to the airglow only by
   day and in twilight.
 
-**Glare**: light of the sun strayed in the eye or a lens, dimmed and
+**Glare**: light of the sun or the moon strayed in the eye or a lens, dimmed and
 reddened by the air on the sun's way to the eye, and by the clouds (the
 shadow map at the eye) and the cirrus towards the sun. Its shape is the
 eye's: the CIE general disability glare function (CIE 146:2002; J. J. Vos,
@@ -5429,6 +5461,29 @@ to 0.4 stops, where the old glow had covered enough of the view to hold
 it down. Where the sunlit Earth is in the view, the floor no longer lifts
 the exposure past white (see [Exposure](#exposure-and-the-tone-curve)):
 there it now stands 0.3 to 3.9 stops lower than on main.
+
+The moon glares by the same law, from its own light outside the air
+(`uMoonTop`, the phase law of `moonI`) and its disc's radius (`MOON_R`).
+One light glares at a time: the sun while it is over the planet's limb
+from the eye, else the moon (`sunGlares`, `gDir`, `gTop`, `gR`). As the sun
+sinks under the limb its glare has faded through the whole air, and the
+moon's, some 1e-5 of the sun's by day, lies far under a step of the
+screen in twilight: in a sweep of the sun from 1 degree up to 5 down at
+11 km with a crescent in view, no picture moves by more than 3 levels
+against main, in a few pixels, until the crescent's own pixels move by up
+to 7 at 5 degrees down (the disc as the eye sees it, above); the
+exposures are the same. The cap on the exposure is by the light's own brightness outside
+the air, `min(1, 2^GLARE_EXPO * SUN_L pi SUN_R^2 / gTop / uExposure)`:
+the glare is shown at most as the sun's is at `GLARE_EXPO`, so the sun's is
+as before, and a full moon's at the night's exposure (14 to 17) is under
+the cap. Under a full moon from 11 km the sky 0.6 to 1.2 degrees from the
+moon stands at 28 of 255 (the sky's own 9), at 2 degrees 12, at 5 degrees
+the sky's: a small glow round the moon, a quarter of the sun's by day
+against white. From 0.3 km the air's own aureole round the moon is far
+wider, and the glare adds 2 to 4 levels within a degree. The clouds of
+the shadow map dim it when the map is the moon's (at night). Before, the
+moon had no glare: only the stars' limit (below) took its glare in the eye
+into account.
 
 So the sun reads as a disc in clear air: from 4 to 40 km the picture
 leaves white 0.25 to 0.3 degrees from its centre (the disc is 0.267),
