@@ -5158,8 +5158,8 @@
       0.00278
      ],
      "p": 50,
-     "min": 60,
-     "max": 180
+     "min": 40,
+     "max": 120
     },
     {
      "measure": "lumaPct",
@@ -5175,7 +5175,7 @@
    ],
    "bad": "#48",
    "fixed": "#267",
-   "note": "The moon (6 px across) at the centre, the sun 24 degrees down. The disc's centre (the dark side): 249 on main before #267, 117 with the eye adapted to the disc (discSeen); the crescent's brightest pixel 255 before, 213 after."
+   "note": "The moon (6 px across) at the centre, the sun 24 degrees down. The disc's centre (the dark side): 249 on main before #267; 117 with the eye adapted to the disc (discSeen) but the glare over it as at the night's exposure, a soft grey blob; 64 with the glare held near the disc (the earthshine alone: 54; the sky beside: 27). The crescent's brightest pixel 255 before, 204 after."
   },
   {
    "name": "moon-glare-full-11km",
@@ -5209,7 +5209,41 @@
    ],
    "bad": "#48",
    "fixed": "#267",
-   "note": "The sky 0.6 to 1.2 degrees beside the moon: 9 on main before #267 (the sky's own), 28 with the glare by the sun's law (CIE 146:2002, GLARE of the eye's); 6 degrees away it stays the sky's (9)."
+   "note": "The sky 0.6 to 1.2 degrees beside the moon: 9 on main before #267 (the sky's own), 28 with the glare by the sun's law (CIE 146:2002, GLARE of the eye's), 25 with it held near the disc; 6 degrees away it stays the sky's (9)."
+  },
+  {
+   "name": "moon-glare-sun-over-limb-400km",
+   "q": "date=80&time=19.6&moon=11&alt=390&cloud=0&cirrus=0&yaw=-53.35&pitch=62.72&expo=15",
+   "reported": "2026-12-17",
+   "wrong": "the moon's glare went out while the sun was over the planet's limb from the eye, and came on as the sun's centre went under it: one light glared at a time, chosen by the sun's height (#49)",
+   "measures": [
+    {
+     "measure": "lumaPct",
+     "region": [
+      0.50469,
+      0.49583,
+      0.00547,
+      0.00972
+     ],
+     "p": 50,
+     "min": 6,
+     "max": 20
+    },
+    {
+     "measure": "lumaPct",
+     "region": [
+      0.54688,
+      0.47222,
+      0.03125,
+      0.05556
+     ],
+     "p": 50,
+     "max": 3
+    }
+   ],
+   "bad": "#267",
+   "fixed": "#267",
+   "note": "A gibbous moon (11 days) high in the black sky from 390 km, the sun 19.46 degrees down, 0.1 degree over the limb (at 380 km it is 0.13 under it), at a night's exposure held fixed (expo=15): in the dusk the step is under a level. The sky 0.6 to 1.2 degrees beside the moon: 1 with the sun's glare chosen over the moon's while the sun was over the limb (at 380 km, 12); 11 with both glaring (at 380 km, 11). 6 degrees away it stays black."
   }
  ]
 }
