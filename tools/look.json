@@ -377,10 +377,10 @@
       1
      ],
      "t": 40,
-     "min": 3.5
+     "min": 2.1
     }
    ],
-   "note": "A guard, not a flaw: #115 and the fix both give p50 7.8, stars 9.13 (840) and 4.30 at 40 levels (396). #270 (the night eye's floor at the darkest sky, NIGHT_DARKEST, whose knee this sky of -24.3 sits in): p50 6.9, 9.13 and 3.65."
+   "note": "A guard, not a flaw: #115 and the fix both give p50 7.8, stars 9.13 (840) and 4.30 at 40 levels (396). #270 (the night eye's floor at the darkest sky, NIGHT_DARKEST, whose knee this sky of -24.3 sits in): p50 6.9, 9.13 and 3.65. #268 (min 3.5 before): 9.10 and 2.58 at 40 levels (on #267 alone 3.00): at 1280 x 720 a star now carries about the light it has at 1600 x 900 (before 1.6 times, a pixel of 720 rows being larger), so fewer stand 40 levels over the sky; at 12 levels the same. Measured at a fixed exposure (expo 17.5, the meter's, then 17.0 and 16.5), the count at 40 levels halves for each half stop darker (2.58, 1.28, 0.43) while that at 12 levels hardly moves (9.10, 8.57, 5.22): 40 levels is the measure that sees a darker night hide the stars. min 2.1 keeps the reach the limit 3.5 had against 4.30: a night some 0.15 stops darker fails."
   },
   {
    "name": "night-moon-level-40km",
@@ -5420,8 +5420,8 @@
     }
    ],
    "bad": "#48",
-   "fixed": "#0",
-   "note": "A moonless night from 11 km, looking south 25 degrees up at the Milky Way (in the sky above the horizon). starLight: the stars' light as shown, per million px of the frame (the picture binned to 1280 px across: the same angle a pixel at every size); stars: 12 levels over the sky per 10 000 px, binned the same way; starColour: blue and red over green of the light of the faint stars (12 to 40 levels over the sky), linear. main at #48: 75.4, 11.3, 1.39 and 0.80 (the 720 rows' larger pixels gave each star 1.6 times the light of 1600 x 900, the rods' blue cast and the moonlit sky's blue lay on the faint stars); the fix: 55.9, 10.9, 1.11, 0.90."
+   "fixed": "#268",
+   "note": "A moonless night from 11 km, looking south 25 degrees up at the Milky Way (in the sky above the horizon). starLight: the stars' light as shown, per million px of the frame (the picture binned to 1280 px across: the same angle a pixel at every size); stars: 12 levels over the sky per 10 000 px, binned the same way; starColour: blue and red over green of the light of the faint stars (12 to 40 levels over the sky), linear. main at #48: 75.4, 11.3, 1.39 and 0.80 (the 720 rows' larger pixels gave each star 1.6 times the light of 1600 x 900, the rods' blue cast and the moonlit sky's blue lay on the faint stars); the fix: 55.9, 10.9, 1.11, 0.90. With #270 (the night's eye at the darkest sky): main 70.1, 11.3, 1.40, 0.80; the fix 51.7, 10.8, 1.12, 0.91."
   },
   {
    "name": "stars-size-dark-2560",
@@ -5457,7 +5457,7 @@
     }
    ],
    "bad": "#48",
-   "fixed": "#0",
+   "fixed": "#268",
    "note": "The view of stars-size-dark-1280 drawn at 2560 x 1440, over it. main at #48: light 0.257, count 0.756 (a star a pixel wide at every size: a quarter of the light); the fix: 0.94 and 1.02 (a spot of a fixed angle)."
   },
   {
@@ -5514,8 +5514,8 @@
     }
    ],
    "bad": "#48",
-   "fixed": "#0",
-   "note": "Late twilight from 11 km (the sun 14.7 degrees down) under a moon of 10 days, looking north 30 degrees up. The measures as in stars-size-dark-1280. main at #48: 8.76, 2.71, 1.59, 0.72 (a blue-white star on the blue twilight sky came out blue); the fix: 5.98, 1.78, 1.10, 0.91. Against Crumey's (2014) limits for the sky drawn round each star (F = 2), the stars shown at 1600 x 900 reach within a quarter of a magnitude of them, before and after the fix."
+   "fixed": "#268",
+   "note": "Late twilight from 11 km (the sun 14.7 degrees down) under a moon of 10 days, looking north 30 degrees up. The measures as in stars-size-dark-1280. main at #48: 8.76, 2.71, 1.59, 0.72 (a blue-white star on the blue twilight sky came out blue); the fix: 5.98, 1.78, 1.10, 0.91. Against Crumey's (2014) limits for the sky drawn round each star (F = 2), the stars shown at 1600 x 900 (12 levels over the sky) reach within half a magnitude of them, before and after the fix."
   },
   {
    "name": "stars-size-twilight-2560",
@@ -5551,7 +5551,7 @@
     }
    ],
    "bad": "#48",
-   "fixed": "#0",
+   "fixed": "#268",
    "note": "The view of stars-size-twilight-1280 drawn at 2560 x 1440, over it. main at #48: light 0.214, count 0.350; the fix: 0.96 and 1.17."
   }
  ]
