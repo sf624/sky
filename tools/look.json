@@ -5174,8 +5174,8 @@
     }
    ],
    "bad": "#48",
-   "fixed": null,
-   "note": "The moon (6 px across) at the centre, the sun 24 degrees down. The disc's centre (the dark side): 249 on main before the fix, 117 with the eye adapted to the disc (discSeen); the crescent's brightest pixel 255 before, 213 after."
+   "fixed": "#267",
+   "note": "The moon (6 px across) at the centre, the sun 24 degrees down. The disc's centre (the dark side): 249 on main before #267, 117 with the eye adapted to the disc (discSeen); the crescent's brightest pixel 255 before, 213 after."
   },
   {
    "name": "moon-glare-full-11km",
@@ -5208,8 +5208,8 @@
     }
    ],
    "bad": "#48",
-   "fixed": null,
-   "note": "The sky 0.6 to 1.2 degrees beside the moon: 9 on main before the fix (the sky's own), 28 with the glare by the sun's law (CIE 146:2002, GLARE of the eye's); 6 degrees away it stays the sky's (9)."
+   "fixed": "#267",
+   "note": "The sky 0.6 to 1.2 degrees beside the moon: 9 on main before #267 (the sky's own), 28 with the glare by the sun's law (CIE 146:2002, GLARE of the eye's); 6 degrees away it stays the sky's (9)."
   }
  ]
 }
