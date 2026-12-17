@@ -1,5 +1,5 @@
 {
- "about": "Look invariants: one entry per flaw the owner reported, each a view (q, a still: speed=0 is added, unless q sets the speed: then its frames are flown) with absolute measures and limits (tools/lib/measures.mjs). Fields: reported (the date), wrong (what was wrong, in one line), measures (each: measure, region [x, y, w, h] as fractions of the picture, its options, and min and/or max), bad and fixed (commits where it was bad and where it was fixed: the proof), sweep ({param, values}: one still for each value of that parameter of the page, measured together by the sweep measures), expected ('fail': a known open flaw; it is reported as KNOWN, and passing fails the run so that the mark is removed), reference (values measured on other commits, for reading only). The stills are of size (unless --size; the limits hold at this size). A limit changes only on purpose, in a commit that says why.",
+ "about": "Look invariants: one entry per flaw the owner reported, each a view (q, a still: speed=0 is added, unless q sets the speed: then its frames are flown) with absolute measures and limits (tools/lib/measures.mjs). Fields: reported (the date), wrong (what was wrong, in one line), measures (each: measure, region [x, y, w, h] as fractions of the picture, its options, and min and/or max), bad and fixed (commits where it was bad and where it was fixed: the proof), sweep ({param, values}: one still for each value of that parameter of the page, measured together by the sweep measures), size (WxH: the entry's own size, else the registry's), expected ('fail': a known open flaw; it is reported as KNOWN, and passing fails the run so that the mark is removed), reference (values measured on other commits, for reading only). The stills are of size (unless --size; the limits hold at this size). A limit changes only on purpose, in a commit that says why.",
  "size": "1280x720",
  "frames": 46,
  "ms": 50,
@@ -5244,6 +5244,193 @@
    "bad": "#267",
    "fixed": "#267",
    "note": "A gibbous moon (11 days) high in the black sky from 390 km, the sun 19.46 degrees down, 0.1 degree over the limb (at 380 km it is 0.13 under it), at a night's exposure held fixed (expo=15): in the dusk the step is under a level. The sky 0.6 to 1.2 degrees beside the moon: 1 with the sun's glare chosen over the moon's while the sun was over the limb (at 380 km, 12); 11 with both glaring (at 380 km, 11). 6 degrees away it stays black."
+  },
+  {
+   "name": "stars-size-dark-1280",
+   "q": "date=200&time=23&moon=0&yaw=0&pitch=25&cloud=0&cirrus=0",
+   "reported": "2026-11-18",
+   "wrong": "stars as points of a pixel: their light depends on the drawing size (right at 1600 x 900 only)",
+   "measures": [
+    {
+     "measure": "starLight",
+     "region": [
+      0.04,
+      0.04,
+      0.92,
+      0.51
+     ],
+     "min": 45,
+     "max": 68
+    },
+    {
+     "measure": "stars",
+     "region": [
+      0.04,
+      0.04,
+      0.92,
+      0.51
+     ],
+     "scale": 1280,
+     "min": 9.5
+    },
+    {
+     "measure": "starColour",
+     "region": [
+      0.04,
+      0.04,
+      0.92,
+      0.51
+     ],
+     "label": "starColour bg",
+     "max": 1.2
+    },
+    {
+     "measure": "starColour",
+     "region": [
+      0.04,
+      0.04,
+      0.92,
+      0.51
+     ],
+     "of": "rg",
+     "label": "starColour rg",
+     "min": 0.85
+    }
+   ],
+   "bad": "#48",
+   "fixed": "#0",
+   "note": "A moonless night from 11 km, looking south 25 degrees up at the Milky Way (in the sky above the horizon). starLight: the stars' light as shown, per million px of the frame (the picture binned to 1280 px across: the same angle a pixel at every size); stars: 12 levels over the sky per 10 000 px, binned the same way; starColour: blue and red over green of the light of the faint stars (12 to 40 levels over the sky), linear. main at #48: 75.4, 11.3, 1.39 and 0.80 (the 720 rows' larger pixels gave each star 1.6 times the light of 1600 x 900, the rods' blue cast and the moonlit sky's blue lay on the faint stars); the fix: 55.9, 10.9, 1.11, 0.90."
+  },
+  {
+   "name": "stars-size-dark-2560",
+   "q": "date=200&time=23&moon=0&yaw=0&pitch=25&cloud=0&cirrus=0",
+   "size": "2560x1440",
+   "reported": "2026-11-18",
+   "wrong": "stars as points of a pixel: at 2560 x 1440 a quarter of the light of 1280 x 720",
+   "measures": [
+    {
+     "measure": "starLight",
+     "region": [
+      0.04,
+      0.04,
+      0.92,
+      0.51
+     ],
+     "against": "stars-size-dark-1280",
+     "min": 0.8,
+     "max": 1.25
+    },
+    {
+     "measure": "stars",
+     "region": [
+      0.04,
+      0.04,
+      0.92,
+      0.51
+     ],
+     "scale": 1280,
+     "against": "stars-size-dark-1280",
+     "min": 0.92,
+     "max": 1.1
+    }
+   ],
+   "bad": "#48",
+   "fixed": "#0",
+   "note": "The view of stars-size-dark-1280 drawn at 2560 x 1440, over it. main at #48: light 0.257, count 0.756 (a star a pixel wide at every size: a quarter of the light); the fix: 0.94 and 1.02 (a spot of a fixed angle)."
+  },
+  {
+   "name": "stars-size-twilight-1280",
+   "q": "date=80&time=19.2&moon=10&yaw=180&pitch=30&cloud=0&cirrus=0",
+   "reported": "2026-11-18",
+   "wrong": "stars in late twilight under a gibbous moon: their light depends on the drawing size; faint stars blue",
+   "measures": [
+    {
+     "measure": "starLight",
+     "region": [
+      0.04,
+      0.04,
+      0.92,
+      0.51
+     ],
+     "min": 4.8,
+     "max": 7.4
+    },
+    {
+     "measure": "stars",
+     "region": [
+      0.04,
+      0.04,
+      0.92,
+      0.51
+     ],
+     "scale": 1280,
+     "min": 1.4,
+     "max": 2.3
+    },
+    {
+     "measure": "starColour",
+     "region": [
+      0.04,
+      0.04,
+      0.92,
+      0.51
+     ],
+     "label": "starColour bg",
+     "max": 1.2
+    },
+    {
+     "measure": "starColour",
+     "region": [
+      0.04,
+      0.04,
+      0.92,
+      0.51
+     ],
+     "of": "rg",
+     "label": "starColour rg",
+     "min": 0.85
+    }
+   ],
+   "bad": "#48",
+   "fixed": "#0",
+   "note": "Late twilight from 11 km (the sun 14.7 degrees down) under a moon of 10 days, looking north 30 degrees up. The measures as in stars-size-dark-1280. main at #48: 8.76, 2.71, 1.59, 0.72 (a blue-white star on the blue twilight sky came out blue); the fix: 5.98, 1.78, 1.10, 0.91. Against Crumey's (2014) limits for the sky drawn round each star (F = 2), the stars shown at 1600 x 900 reach within a quarter of a magnitude of them, before and after the fix."
+  },
+  {
+   "name": "stars-size-twilight-2560",
+   "q": "date=80&time=19.2&moon=10&yaw=180&pitch=30&cloud=0&cirrus=0",
+   "size": "2560x1440",
+   "reported": "2026-11-18",
+   "wrong": "stars in late twilight: at 2560 x 1440 a third as many stand over the sky as at 1280 x 720",
+   "measures": [
+    {
+     "measure": "starLight",
+     "region": [
+      0.04,
+      0.04,
+      0.92,
+      0.51
+     ],
+     "against": "stars-size-twilight-1280",
+     "min": 0.8,
+     "max": 1.25
+    },
+    {
+     "measure": "stars",
+     "region": [
+      0.04,
+      0.04,
+      0.92,
+      0.51
+     ],
+     "scale": 1280,
+     "against": "stars-size-twilight-1280",
+     "min": 0.9,
+     "max": 1.35
+    }
+   ],
+   "bad": "#48",
+   "fixed": "#0",
+   "note": "The view of stars-size-twilight-1280 drawn at 2560 x 1440, over it. main at #48: light 0.214, count 0.350; the fix: 0.96 and 1.17."
   }
  ]
 }

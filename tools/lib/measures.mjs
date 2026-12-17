@@ -665,9 +665,71 @@ function lightPoints(R, k, t) {
 // above the mean of their surroundings ((2k+1)^2 px, opt.k default 4), and the brightest in their 5 x 5 px. In
 // levels as shown, not relative to the region: a star the screen shows 12 levels over a black sky is seen, one
 // 3 levels over it is not.
-export function stars(img, { region: box, k = 4, t = 12 } = {}) {
-  const R = region(img, box);
+// With opt.scale (a width in px, 1280 say), the picture is first brought to that width (binned, below), so that
+// pictures drawn at different sizes are counted at the same angle a pixel: a star of the same light shows the
+// same there whatever the size it was drawn at.
+export function stars(img, { region: box, k = 4, t = 12, scale } = {}) {
+  const R = region(scale ? binned(img, scale) : img, box);
   return lightPoints(R, k, t).length / (R.w * R.h) * 1e4;
+}
+
+// binned: the picture brought to `scale` px across (and as many rows as keep its shape) by the mean of the linear
+// light (the power 2.2 the page encodes with) of the pixels that fall into each new pixel, in levels as shown
+// again. The light of a point is kept, wherever its pixels were: a picture of 2560 x 1440 binned to 1280 is the
+// picture a screen of 1280 x 720 shows of it.
+export function binned(img, scale) {
+  if (img.w === scale) return img;
+  const w = scale, h = Math.max(1, Math.round(img.h * scale / img.w)), sum = new Float64Array(w * h * 3), n = new Float64Array(w * h);
+  for (let y = 0; y < img.h; y++) {
+    const Y = Math.min(h - 1, Math.floor(y * h / img.h));
+    for (let x = 0; x < img.w; x++) {
+      const X = Math.min(w - 1, Math.floor(x * w / img.w)), s = (y * img.w + x) * 3, d = Y * w + X;
+      for (let c = 0; c < 3; c++) sum[d * 3 + c] += (img.rgb[s + c] / 255) ** 2.2;
+      n[d]++;
+    }
+  }
+  const rgb = new Uint8Array(w * h * 3);
+  for (let i = 0; i < w * h; i++) for (let c = 0; c < 3; c++) rgb[i * 3 + c] = Math.round(255 * Math.min(1, sum[i * 3 + c] / Math.max(n[i], 1)) ** (1 / 2.2));
+  return { w, h, rgb };
+}
+
+// The light of the points of light of a region over their surroundings, each channel in linear light (the power
+// 2.2 the page encodes with): for each point of lightPoints (k, t) whose height over its surroundings is at most
+// tMax, the sum over the (2r+1)^2 px round it less the median of that square's rim times its area.
+function pointLight(R, { k = 4, t = 12, tMax = Infinity, r = 2 } = {}) {
+  const { w, h } = R, lin = (v) => (v / 255) ** 2.2, out = [];
+  for (const p of lightPoints(R, k, t)) {
+    if (p.over > tMax || p.x < r || p.y < r || p.x >= w - r || p.y >= h - r) continue;
+    const sum = [0, 0, 0], rim = [[], [], []], ch = [R.r, R.g, R.b];
+    for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) {
+      const i = (p.y + dy) * w + p.x + dx, edge = Math.abs(dx) === r || Math.abs(dy) === r;
+      for (let c = 0; c < 3; c++) { const v = lin(ch[c][i]); sum[c] += v; if (edge) rim[c].push(v); }
+    }
+    const area = (2 * r + 1) ** 2;
+    out.push(sum.map((v, c) => v - median(rim[c]) * area));
+  }
+  return out;
+}
+
+// starLight: the light of the stars a region shows, in linear light: the luminance of each point of light over
+// its surroundings (pointLight: points at least t levels, default 6, over the mean of their (2k+1)^2 px, their
+// light within r px, default 2), summed, per million px of the whole frame: the same stars drawn at another size
+// give the same value. The picture is first brought to opt.scale px across (default 1280; binned), so that the
+// points are found and summed at the same angle a pixel at every size.
+export function starLight(img, { region: box, k = 4, t = 6, r = 2, scale = 1280 } = {}) {
+  const B = binned(img, scale), R = region(B, box);
+  const sum = pointLight(R, { k, t, r }).reduce((s, [a, b, c]) => s + 0.2126 * a + 0.7152 * b + 0.0722 * c, 0);
+  return sum / (B.w * B.h) * 1e6;
+}
+
+// starColour: the colour of the light of the faint stars a region shows, in linear light: of the points of light
+// between t (12) and tMax (40) levels over their surroundings (pointLight), their light summed by channel, blue over
+// green (of: 'bg', default) or red over green ('rg'). Faint stars are colourless to the eye: near 1, 1 (the white
+// balance of the night moves both by a few per cent); a blue cast gives b/g well over 1.
+export function starColour(img, { region: box, k = 4, t = 12, tMax = 40, r = 1, of = 'bg', scale = 1280 } = {}) {
+  const R = region(binned(img, scale), box);
+  const s = pointLight(R, { k, t, tMax, r }).reduce((a, p) => a.map((v, c) => v + p[c]), [0, 0, 0]);
+  return s[1] > 0 ? (of === 'rg' ? s[0] : s[2]) / s[1] : 0;
 }
 
 // starShape: how drawn out the brightest points of light are. For each of the opt.n (default 12) points of
@@ -1003,4 +1065,4 @@ export function straightRun(img, { region: box, pct = 80, tol = 8, gap = 3, step
   return best;
 }
 
-export const MEASURES = { blobRelief, tileRepeat, straightRun, fray, foamCover, foamLight, foamRepeat, foamBig, foamWays, foamLong, lumaPct, brightColour, meanColour, cover, coverRise, coverFall, exposureStep, balanceStep, lumaRise, flatPlate, clumping, regularity, spectrumPeak, detailScale, specksCv, speckDensity, grain, verticalWalls, edgeRatio, relief, blobSize, lineDip, columnJump, patchStops, stars, starShape, texture, fringe, rollEven, rollLong };
+export const MEASURES = { blobRelief, tileRepeat, straightRun, fray, foamCover, foamLight, foamRepeat, foamBig, foamWays, foamLong, lumaPct, brightColour, meanColour, cover, coverRise, coverFall, exposureStep, balanceStep, lumaRise, flatPlate, clumping, regularity, spectrumPeak, detailScale, specksCv, speckDensity, grain, verticalWalls, edgeRatio, relief, blobSize, lineDip, columnJump, patchStops, stars, starLight, starColour, starShape, texture, fringe, rollEven, rollLong };

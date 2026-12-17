@@ -261,6 +261,37 @@ test('stars: points 12 levels or more over their surroundings, per 10 000 px', (
   assert.ok(Math.abs(M.stars(img, { t: 5 }) - 4 / (200 * 50) * 1e4) < 1e-9);
 });
 
+test('binned, stars with scale, starLight: a point keeps its light and its count at every drawing size', () => {
+  // The same stars drawn at 200 x 50 (one px each) and at 400 x 100 (2 x 2 px each, as bright as the one: the
+  // same light over the same angle), over a sky of 5 levels.
+  const pts = [[20, 10, 120], [60, 20, 80], [120, 30, 60], [170, 40, 140]];
+  const small = pic(200, 50, (x, y) => (pts.find((p) => p[0] === x && p[1] === y) || [0, 0, 5])[2]);
+  const big = pic(400, 100, (x, y) => {
+    const p = pts.find((q) => q[0] === x >> 1 && q[1] === y >> 1);
+    return p ? p[2] : 5;
+  });
+  const b = M.binned(big, 200);
+  assert.equal(b.w, 200); assert.equal(b.h, 50);
+  assert.ok(Math.abs(b.rgb[(10 * 200 + 20) * 3] - 120) <= 1);
+  assert.equal(M.stars(big, { scale: 200 }), M.stars(small, { scale: 200 }));
+  const a = M.starLight(small, { scale: 200 }), c = M.starLight(big, { scale: 200 });
+  assert.ok(a > 0 && Math.abs(c / a - 1) < 0.02, `${a} ${c}`);
+  // Drawn at the larger size as one px with the same core (as before the fix of #49), a quarter of the light.
+  const same = pic(400, 100, (x, y) => (pts.find((q) => q[0] === x >> 1 && q[1] === y >> 1) ? (x % 2 || y % 2 ? 5 : (pts.find((q) => q[0] === x >> 1 && q[1] === y >> 1))[2]) : 5));
+  assert.ok(M.starLight(same, { scale: 200 }) < 0.4 * a);
+});
+
+test('starColour: the colour of the faint points\' light over their surroundings, in linear light', () => {
+  const sky = [4, 5, 7];
+  const grey = pic(200, 50, (x, y) => (x % 40 === 20 && y === 25 ? [30, 30, 30] : sky));
+  const blue = pic(200, 50, (x, y) => (x % 40 === 20 && y === 25 ? [24, 30, 38] : sky));
+  assert.ok(Math.abs(M.starColour(grey, { scale: 200 }) - 1) < 0.05);
+  assert.ok(M.starColour(blue, { scale: 200 }) > 1.4);
+  assert.ok(M.starColour(blue, { scale: 200, of: 'rg' }) < 0.7);
+  // Bright points (over tMax) do not count.
+  assert.equal(M.starColour(pic(200, 50, (x, y) => (x === 20 && y === 25 ? [120, 160, 220] : sky)), { scale: 200 }), 0);
+});
+
 test('starShape: points near 1, dotted streaks well over 2', () => {
   // Gaussian points of a pixel and a half across, and the same points copied four times, 4 px apart along a slope.
   const at = (list) => (x, y) => 8 + list.reduce((s, [px, py, v]) => s + v * Math.exp(-((x - px) ** 2 + (y - py) ** 2) / 0.6), 0);
