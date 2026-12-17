@@ -69,6 +69,13 @@ float glareShape(float t2) { return 10.0 / (t2 * sqrt(t2)) + 5.0 / t2; }
 // shown (after the exposure): all of it where x is far under DISC_SEEN, and
 // so that the mean is DISC_SEEN where x is far over it.
 float discSeen(float x) { x /= DISC_SEEN; return inversesqrt(1.0 + x * x); }
+// The luminance of light given over the page's wavelengths (as L), of
+// sunlight's: the screen's sRGB weights of its three colours.
+float lightY(vec4 l[3]) {
+  return ISUN * (0.2126 * (dot(uWR[0], l[0]) + dot(uWR[1], l[1]) + dot(uWR[2], l[2]))
+               + 0.7152 * (dot(uWG[0], l[0]) + dot(uWG[1], l[1]) + dot(uWG[2], l[2]))
+               + 0.0722 * (dot(uWB[0], l[0]) + dot(uWB[1], l[1]) + dot(uWB[2], l[2])));
+}
 
 vec2 raySphere(vec3 o, vec3 d, float r) {
   float b = dot(o, d);
