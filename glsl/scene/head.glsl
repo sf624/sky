@@ -145,6 +145,7 @@ uniform float uNight;   // radiance of the moonless night sky (airglow)
 uniform float uStarMoon;  // how far the moon sets what the eye sees of the stars: 0 without it (starMoonFor)
 uniform float uStarLift;  // the stars, the Milky Way and the zodiacal cone, of their light: the exposure they are seen at (starLiftFor)
 uniform float uMoonLux;   // the moon's illuminance at the eye, lux (its glare in the eye)
+uniform float uMoonTop;   // the moon's light outside the air, of sunlight (its phase; its glare and its disc as seen)
 uniform float uAlt;     // altitude of the eye, km
 uniform float uCloud;   // cloud amount: 0 (none) to 1 (overcast)
 uniform float uWind;    // wind over the sea, m/s

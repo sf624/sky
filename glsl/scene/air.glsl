@@ -38,7 +38,9 @@ const float STAR_LOSS = 0.4;    // under a moon: magnitudes the eye, adapted to 
 const float STAR_FADE = 0.25;   // ...and a star this many magnitudes over the limit is shown in full
 const vec2 MOON_VEIL = vec2(45.0, 25.0);   // the moon's glare in the eye (glareShape) fades out from MOON_VEIL.y to .x degrees (see main)
 const vec2 ZODI_BAND = vec2(20.0, 2.0);   // the cone's half width as drawn, degrees, at 15 degrees from the sun and far from it (zodiacal)
-const float EARTHSHINE = 1e-6;  // the moon's dark side, lit by the earth (of sunlight per steradian)
+const float EARTHSHINE = 4e-6;  // the moon's dark side lit by a full Earth (of sunlight per steradian; see main)
+const float MOON_R = 0.00454;   // sine of the moon's angular radius (0.26 degrees)
+const float DISC_SEEN = 16.0;   // a body's disc is shown at most about this, in its mean (discSeen; see main)
 const float S10 = 6.61e-12;     // radiance of one star of the 10th magnitude per square degree, of the sun's light (V = -26.74)
 const float CD = 6650.0;        // cd/m2 of a luminance of 1 here (white paper in the sun outside the air, 133000 lux, is 1 / pi)
 const float ROD_HALF = 0.01;    // cd/m2 where the rods count as much as the cones in twilight (see main)
@@ -63,6 +65,17 @@ const float LN_FLUX_MAX = 5.9915;   // ln(400)
 // t2 the square of the angle from the light in degrees (CIE 146:2002, the
 // general disability glare function of a young eye; see the sun's glare).
 float glareShape(float t2) { return 10.0 / (t2 * sqrt(t2)) + 5.0 / t2; }
+// What of a body's disc is shown, for x its mean light over the disc as
+// shown (after the exposure): all of it where x is far under DISC_SEEN, and
+// so that the mean is DISC_SEEN where x is far over it.
+float discSeen(float x) { x /= DISC_SEEN; return inversesqrt(1.0 + x * x); }
+// The luminance of light given over the page's wavelengths (as L), of
+// sunlight's: the screen's sRGB weights of its three colours.
+float lightY(vec4 l[3]) {
+  return ISUN * (0.2126 * (dot(uWR[0], l[0]) + dot(uWR[1], l[1]) + dot(uWR[2], l[2]))
+               + 0.7152 * (dot(uWG[0], l[0]) + dot(uWG[1], l[1]) + dot(uWG[2], l[2]))
+               + 0.0722 * (dot(uWB[0], l[0]) + dot(uWB[1], l[1]) + dot(uWB[2], l[2])));
+}
 
 vec2 raySphere(vec3 o, vec3 d, float r) {
   float b = dot(o, d);

@@ -179,19 +179,28 @@ void main() {
   // One loop reads them all: each call of cirrusDepth is a copy of the
   // cirrus's code for the compiler, and Microsoft's (ANGLE on Direct3D 11)
   // took 13.7 s over the scene's program with three copies, 8 s with one.
-  float ciCloud = 0.0, ciSea = 0.0, ciGlare = 0.0;
+  float ciCloud = 0.0, ciSea = 0.0;
 //[ middle clouds
   float ciMid = 0.0;
 //]
-  bool glareCi = uSunI > 0.0 && mu > 0.9 && raySphere(o, uSun, RG).y < 0.0 && uCirrus > 0.0 && uAlt < CI_HI;
-  vec3 glarePc = o + uSun * raySphere(o, uSun, RG + max(0.5 * (CI_LO + CI_HI), uAlt)).y;
+  // The lights that glare (see the glare, below): the sun and the moon,
+  // each while the planet does not hide it from the eye. Their light
+  // outside the air (of sunlight), and the depth of the thin cloud towards
+  // each (ciGlare: x the sun's, y the moon's), read in the loop below.
+  float gTop = uSunI * SUN_L * PI * SUN_R * SUN_R;
+  bvec2 glares = bvec2(gTop > 0.0 && dot(d, uSun) > 0.9 && raySphere(o, uSun, RG).y < 0.0,
+                       uMoonTop > 0.0 && dot(d, uMoon) > 0.9 && raySphere(o, uMoon, RG).y < 0.0);
+  bool glareCi = uCirrus > 0.0 && uAlt < CI_HI;
+  vec2 ciGlare = vec2(0.0);
 #if Q_CI_SHADE
 //[ middle clouds
-  for (int i = 0; i < CI_N(4); i++) {
-    bool want = i == 0 ? cloudLit && uCirrus > 0.0 : i == 1 ? uCirrus > 0.0 && uLightI > 0.0 && ground && Tc > 0.0 : i == 2 ? glareCi : midLit && uCirrus > 0.0;
+  for (int i = 0; i < CI_N(5); i++) {
+    int gj = i == 2 ? 0 : i == 4 ? 1 : -1;   // towards the sun, the moon (the glare)
+    bool want = i == 0 ? cloudLit && uCirrus > 0.0 : i == 1 ? uCirrus > 0.0 && uLightI > 0.0 && ground && Tc > 0.0 : i == 3 ? midLit && uCirrus > 0.0 : glareCi && (gj == 0 ? glares.x : glares.y);
 //| without
-  for (int i = 0; i < CI_N(3); i++) {
-    bool want = i == 0 ? cloudLit && uCirrus > 0.0 : i == 1 ? uCirrus > 0.0 && uLightI > 0.0 && ground && Tc > 0.0 : glareCi;
+  for (int i = 0; i < CI_N(4); i++) {
+    int gj = i == 2 ? 0 : i == 3 ? 1 : -1;   // towards the sun, the moon (the glare)
+    bool want = i == 0 ? cloudLit && uCirrus > 0.0 : i == 1 ? uCirrus > 0.0 && uLightI > 0.0 && ground && Tc > 0.0 : glareCi && (gj == 0 ? glares.x : glares.y);
 //]
     if (!want) continue;
 //[ middle clouds
@@ -226,7 +235,10 @@ void main() {
       p += d * smoothstep(0.05, 0.15, abs(s)) * (1.0 - smoothstep(1.0, 1.4, abs(dh))) * clamp(-s * dh / (s * s + lev * lev), -min(tBar, 10.0), 10.0);
     }
     float far = raySphere(p, uLight, RG + 0.5 * (CI_LO + CI_HI)).y;
-    vec3 pc = i == 2 ? glarePc : p + uLight * far;
+    // (Towards a light that glares, where the ray from the eye crosses the
+    // thin cloud's middle, or the eye's height inside it.)
+    vec3 gd = gj == 0 ? uSun : uMoon;
+    vec3 pc = gj >= 0 ? o + gd * raySphere(o, gd, RG + max(0.5 * (CI_LO + CI_HI), uAlt)).y : p + uLight * far;
     // (On the low clouds the cirrus's shadow is as soft as the sun's disc makes it, 0.0093 of the way to the cirrus:
     // 1.5 km with the sun 3 degrees high. There 50 m of a tower's height are 1 km of cirrus, and read over 0.5 km
     // each streak of the cirrus drew a dark level band across the tower.)
@@ -234,18 +246,20 @@ void main() {
     // (On the middle clouds, read over half as far as the pixel's light comes from about its mean place (midWide, at most
     // 8 km): where a near cell's rim lies over far cloud, the mean place runs from the one to the other over a few pixels,
     // and across the shadows of every streak between them: thin dark lines along the rims.)
-    float depth = cirrusDepth(pc.xz + uDrift, i == 2 ? 0.3 : i == 0 ? max(0.5, 0.0093 * far) : i == 3 ? clamp(0.5 * midWide, 0.5, 8.0) : 0.5);
+    float depth = cirrusDepth(pc.xz + uDrift, gj >= 0 ? 0.3 : i == 0 ? max(0.5, 0.0093 * far) : i == 3 ? clamp(0.5 * midWide, 0.5, 8.0) : 0.5);
 //| without
-    float depth = cirrusDepth(pc.xz + uDrift, i == 2 ? 0.3 : i == 0 ? max(0.5, 0.0093 * far) : 0.5);
+    float depth = cirrusDepth(pc.xz + uDrift, gj >= 0 ? 0.3 : i == 0 ? max(0.5, 0.0093 * far) : 0.5);
 //]
     float shade = 0.5 * depth / max(dot(normalize(pc), uLight), 0.05);
+    // (The glare's: the depth along the slant way through the layer, from
+    // the eye's height inside it.)
+    float slant = (CI_HI - max(uAlt, CI_LO)) / (CI_HI - CI_LO) / max(dot(normalize(pc), gd), 0.05);
     if (i == 0) ciCloud = shade;
     else if (i == 1) ciSea = shade;
+    else if (gj == 0) ciGlare.x = depth * slant;
+    else if (gj == 1) ciGlare.y = depth * slant;
 //[ middle clouds
-    else if (i == 2) ciGlare = depth;
     else ciMid = shade;
-//| without
-    else ciGlare = depth;
 //]
   }
 #endif
@@ -617,15 +631,19 @@ void main() {
     float pix = 2.0 * uTan / uRes.y;
     // Sun disc (angular radius 0.267 degrees).
     float sun = mu > 0.0 ? SUN_L * smoothstep(SUN_R + 0.00035, SUN_R - 0.00035, length(cross(d, uSun))) : 0.0;
-    // Moon: a sphere lit by the sun, so the phase comes out by itself.
-    const float MOON_R = 0.00454;                    // sin(0.26 degrees)
+    // Moon: a sphere lit by the sun, so the phase comes out by itself. Its
+    // dark side holds the earthshine: the sunlit Earth seen from the moon,
+    // at most EARTHSHINE (a full Earth, at new moon), times the phase law of
+    // a sphere that scatters evenly (Lambert's), the Earth's phase angle
+    // being the moon's elongation.
     vec3 em = (d - uMoon * dot(d, uMoon)) / MOON_R;
     float rm = length(em);
     float moonMask = 0.0, moon = 0.0;
     if (dot(d, uMoon) > 0.0 && rm < 1.0) {
       vec3 nm = em - uMoon * sqrt(1.0 - rm * rm);
       float seas = 0.65 + 0.6 * noise3(nm * 2.2 + 7.0);
-      moon = 0.05 * seas * pow(max(dot(nm, uSun), 0.0), 0.6) + EARTHSHINE;
+      float elong = acos(clamp(dot(uSun, uMoon), -1.0, 1.0));
+      moon = 0.05 * seas * pow(max(dot(nm, uSun), 0.0), 0.6) + EARTHSHINE * (sin(elong) + (PI - elong) * cos(elong)) / PI;
       moonMask = smoothstep(1.0, 1.0 - 1.5 * pix / MOON_R, rm);
     }
     vec3 c = d * uSky;                               // equatorial direction (J2000)
@@ -661,6 +679,20 @@ void main() {
       tg[k] = vis * exp(-0.5 * depth);
       tz[k] = vis * exp(-seen.y * depth);
     }
+    // The eye that looks at a bright body's disc adapts to it: its disc is
+    // shown at most about DISC_SEEN, a few times the screen's white, in the
+    // mean over the disc (discSeen). The body's mean light at the eye, B, is
+    // its light outside the air over its disc's solid angle, times the air's
+    // transmission. Within a disc the ratios stay as they are: a crescent
+    // runs into white and the earthshine beside it, some thousand times
+    // fainter, comes out a grey disc, where at the night's exposure it was
+    // near white. The sun's disc is so far over white by day that it stays
+    // white; a body far under DISC_SEEN (the dim red sun on the horizon, the
+    // day moon) is as it was. The glare over the disc and round it follows
+    // in part (see the glare, below).
+    float tY = lightY(tk);
+    sun *= discSeen(uExposure * tY * SUN_L);
+    moon *= discSeen(uExposure * tY * (uMoonTop / (PI * MOON_R * MOON_R) + EARTHSHINE));
     // The glow of the night sky (and the zodiacal light) is wide: thin
     // cloud scatters it on forward and lets it through by CI_FWD of what
     // it takes, as it does the air behind it (visX), and adds the rest as
@@ -689,9 +721,7 @@ void main() {
     if (uStarMoon > 0.0) {
       vec4 bg[3];
       for (int k = 0; k < 3; k++) bg[k] = L[k] + wide[k] + own[k] + uNight * glowNear * pow(uWL[k], vec4(-3.0));
-      float bgY = ISUN * (0.2126 * (dot(uWR[0], bg[0]) + dot(uWR[1], bg[1]) + dot(uWR[2], bg[2]))
-                        + 0.7152 * (dot(uWG[0], bg[0]) + dot(uWG[1], bg[1]) + dot(uWG[2], bg[2]))
-                        + 0.0722 * (dot(uWB[0], bg[0]) + dot(uWB[1], bg[1]) + dot(uWB[2], bg[2])));
+      float bgY = lightY(bg);
       float tm = max(degrees(acos(clamp(dot(d, uMoon), -1.0, 1.0))), 1.0);
       float cd = CD * max(bgY, 0.0) + uMoonLux * glareShape(tm * tm) * smoothstep(MOON_VEIL.x, MOON_VEIL.y, tm);
       float sb = -2.5 * log(max(cd, 1e-9) / 1.08e5) / log(10.0);      // mag per square arcsecond
@@ -763,30 +793,60 @@ void main() {
   // into white for a degree round the sun. The air's own forward scattering
   // (the aureole) is in L already, and widens the glow in haze. Clouds
   // between the eye and the sun dim the glare.
-  if (uSunI > 0.0 && mu > 0.9 && raySphere(o, uSun, RG).y < 0.0) {
-    float deg = degrees(acos(min(mu, 1.0)));
-    float t2 = deg * deg + pow(degrees(SUN_R), 2.0);
-    float glare = GLARE * min(1.0, exp2(GLARE_EXPO) / uExposure)
-                * SUN_L * PI * SUN_R * SUN_R * glareShape(t2);
+  //
+  // The moon glares by the same law, from its own light (uMoonTop) and its
+  // disc's radius, and the two glares add: each light glares while the
+  // planet does not hide it from the eye (glares, above), whatever the
+  // other does. The cap on the exposure is by the light's own brightness
+  // outside the air: the glare is shown at most as the sun's is at
+  // GLARE_EXPO, so the sun's is as before, and a full moon's at night is
+  // under it. A cloud's shadow dims a glare where the cloud's map is its
+  // light's (the sun, then the moon), and comes in with that light's share
+  // (uLightShare), as the shadows on the scene do.
+  //
+  // Near a body the eye is adapted in part to its disc: the glare is held
+  // softly under its level at the disc's centre times the root of what is
+  // shown of the disc (discSeen), and is as it was where it falls far under
+  // that, a few radii out. A crescent's glare then leaves its earthshine a
+  // crisp grey disc, with a faint glow round it; a full moon keeps its glow
+  // from a degree out, flat inside it; the sun's moves by a few levels on
+  // its disc alone.
+  // A body shown in full (discSeen 1) keeps its glare. (Held at the disc's
+  // own adaptation, a crescent's and a full moon's glow were gone; not held,
+  // a crescent's earthshine was a soft grey blob past the limb, a half
+  // moon's dark half filled by the glow. Held over the disc alone, a white
+  // ring stood at the limb.)
+  // (A bound the compiler cannot see: one copy of the loop's body.)
+  for (int j = 0; j < 2 + int(min(uMoonTop, 0.0)); j++) {
+    if (!(j == 0 ? glares.x : glares.y)) continue;
+    vec3 gd = j == 0 ? uSun : uMoon;
+    float top = j == 0 ? gTop : uMoonTop, r = j == 0 ? SUN_R : MOON_R, gMu = dot(d, gd);
+    float deg = degrees(acos(min(gMu, 1.0))), r2 = pow(degrees(r), 2.0);
+    float glare = GLARE * min(1.0, exp2(GLARE_EXPO) * SUN_L * PI * SUN_R * SUN_R / top / uExposure)
+                * top * glareShape(deg * deg + r2);
+    float dim = 1.0;
 //[ middle clouds
-    if (dot(uLight, uSun) > 0.999) glare *= exp(-cloudShadow(o) - midShadow(o, 4, 0.5));   // the map is the sun's
+    if (dot(uLight, gd) > 0.999) dim = mix(1.0, exp(-cloudShadow(o) - midShadow(o, 4, 0.5)), uLightShare);   // the map is this light's
 //| without
-    if (dot(uLight, uSun) > 0.999) glare *= exp(-cloudShadow(o));   // the map is the sun's
+    if (dot(uLight, gd) > 0.999) dim = mix(1.0, exp(-cloudShadow(o)), uLightShare);   // the map is this light's
 //]
-    if (uCirrus > 0.0 && uAlt < CI_HI) {
-      // The thin cloud towards the sun: read where that ray crosses it.
-      // (ciGlare: read above.)
-      float slant = (CI_HI - max(uAlt, CI_LO)) / (CI_HI - CI_LO) / max(dot(normalize(glarePc), uSun), 0.05);
-      glare *= exp(-ciGlare * slant);
-    }
-    // (From above the air, from where the sun's ray enters it, none if it
+    // The thin cloud towards the light (ciGlare: read above; 0 without it).
+    dim *= exp(-(j == 0 ? ciGlare.x : ciGlare.y));
+    // (From above the air, from where the light's ray enters it, none if it
     // misses it; from inside, from the eye.)
-    vec2 sunAir = eyeSphere(o, uSun, RT - RG);
-    vec3 ol = sunAir.y > 0.0 ? depthToTop(o + uSun * max(sunAir.x, 0.0), uSun) : vec3(0.0);
+    vec2 gAir = eyeSphere(o, gd, RT - RG);
+    vec3 ol = gAir.y > 0.0 ? depthToTop(o + gd * max(gAir.x, 0.0), gd) : vec3(0.0);
+    vec4 tl[3];
+    for (int k = 0; k < 3; k++) tl[k] = dim * exp(-(uBR[k] * ol.x + extM * uMA[k] * ol.y + uBO[k] * ol.z));
+    // (The disc's mean light at the eye as the disc's own, above, but
+    // through what dims the glare.)
+    float seen = discSeen(uExposure * lightY(tl) * (top / (PI * r * r) + (j == 0 ? 0.0 : EARTHSHINE)));
+    float held = glareShape(deg * deg + r2) / glareShape(r2) * (inversesqrt(seen) - 1.0);
+    glare *= inversesqrt(1.0 + held * held);
     for (int k = 0; k < 3; k++) {
       // Only the glare is new here: G already holds the sun's disc or its
       // glitter, and L has it.
-      vec4 g = uSunI * glare * smoothstep(0.9, 0.93, mu) * exp(-(uBR[k] * ol.x + extM * uMA[k] * ol.y + uBO[k] * ol.z));
+      vec4 g = glare * smoothstep(0.9, 0.93, gMu) * tl[k];
       G[k] += g;
       L[k] += g;
     }
