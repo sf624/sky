@@ -113,6 +113,28 @@ test('exposure: smooth01 eases from 0 to 1, luminance of white is 1, NIGHT a sma
   assert.ok(E.NIGHT > 0 && E.NIGHT < 1e-6, E.NIGHT);
 });
 
+test("exposure: the night eye's sky level (seenOf) leaves out what is black to the eye, smoothly", () => {
+  const { seenOf, DARK } = M.exposure;
+  const { DUSK_SHARE, BAND, DARK_SPAN } = M.constants;
+  const sorted = (a) => Float64Array.from(a).sort();
+  const sky = Array.from({ length: 400 }, (_, i) => -24.5 + 1.5 * i / 399);
+  const read = (a) => seenOf(sorted(a), DUSK_SHARE, BAND);
+  // A sky alone: the level at the share, within a hundredth of a stop of the sorted levels' own.
+  assert.ok(Math.abs(read(sky) - (-24.5 + 1.5 * DUSK_SHARE)) < 0.01, read(sky));
+  // Black blocks (at the meter's floor) do not move it, however many.
+  assert.equal(read([...sky, ...new Array(3000).fill(-34)]), read(sky));
+  // Nothing seen: the dark limit itself.
+  assert.equal(read(new Array(2304).fill(-34)), DARK);
+  // A block going dark moves it without a step.
+  let last = read(sky), most = 0;
+  for (let x = DARK + DARK_SPAN + 1; x > DARK - 1; x -= 0.01) {
+    const now = read([...sky.slice(0, 20), x]);
+    if (x < DARK + DARK_SPAN + 0.99) most = Math.max(most, Math.abs(now - last));
+    last = now;
+  }
+  assert.ok(most < 0.01, most);
+});
+
 test("camera: level, the view's camera is the eye's own basis whatever the heading; banked and climbing, the aircraft's axes turn it", () => {
   const { airframe, cameraOf } = M.camera;
   const yaw = 0.7, pitch = 0.2, level = { yaw, pitch, heading: 0.3, climb: 0, bank: 0 };
