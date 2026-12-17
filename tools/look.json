@@ -5244,6 +5244,104 @@
    "bad": "#267",
    "fixed": "#267",
    "note": "A gibbous moon (11 days) high in the black sky from 390 km, the sun 19.46 degrees down, 0.1 degree over the limb (at 380 km it is 0.13 under it), at a night's exposure held fixed (expo=15): in the dusk the step is under a level. The sky 0.6 to 1.2 degrees beside the moon: 1 with the sun's glare chosen over the moon's while the sun was over the limb (at 380 km, 12); 11 with both glaring (at 380 km, 11). 6 degrees away it stays black."
+  },
+  {
+   "name": "night-look-up-11km",
+   "q": "date=200&time=23&clock=solar&lat=35&lon=135&alt=11&at=0.0&yaw=-5.86&pitch=25&heading=-60&bank=0&climb=0&speed=0&cloud=0&mid=0&cirrus=0&haze=1&wind=6&moon=0&quality=high&pixels=wqhd&hud=0",
+   "reported": "2026-12-18",
+   "wrong": "the moonless night from 11 km of PR #268, raised 25 degrees: the reference for the same sky seen looking down (night-look-down-11km)",
+   "measures": [
+    {
+     "measure": "lumaPct",
+     "region": [
+      0.3,
+      0.79,
+      0.6,
+      0.053
+     ],
+     "p": 50,
+     "max": 16
+    }
+   ],
+   "bad": "#267",
+   "note": "The band of sky 2.6 to 5.8 degrees over the horizontal (the horizon is 3.4 below it), across the middle of the frame. main at #267: 11.9; the fix: 11.9."
+  },
+  {
+   "name": "night-look-down-11km",
+   "q": "date=200&time=23&clock=solar&lat=35&lon=135&alt=11&at=0.0&yaw=-5.86&pitch=-25.21&heading=-60&bank=0&climb=0&speed=0&cloud=0&mid=0&cirrus=0&haze=1&wind=6&moon=0&quality=high&pixels=wqhd&hud=0",
+   "reported": "2026-12-18",
+   "wrong": "a moonless night from 11 km, looking down 25 degrees at the black sea: the band of sky over the horizon glowing white, the Milky Way and fat stars in it (the exposure 3.2 stops over that of the same sky seen 25 degrees up)",
+   "measures": [
+    {
+     "measure": "lumaPct",
+     "region": [
+      0.3,
+      0.0,
+      0.6,
+      0.06
+     ],
+     "p": 50,
+     "against": "night-look-up-11km",
+     "againstRegion": [
+      0.3,
+      0.79,
+      0.6,
+      0.053
+     ],
+     "max": 1.6
+    }
+   ],
+   "bad": "#267",
+   "note": "The same band of sky, 2.6 to 5.8 degrees over the horizontal, at the top of the frame, over that band looking up 25 degrees. The black sea filled the darker two thirds of the meter's blocks, and the night eye's limit read the sky's level there. main at #267: 7.42 (exposure 20.4 against 17.2); the fix: 1.18."
+  },
+  {
+   "name": "night-look-up-0.3km",
+   "q": "date=200&time=23&clock=solar&lat=35&lon=135&alt=0.3&at=0.0&yaw=-5.86&pitch=25&heading=-60&bank=0&climb=0&speed=0&cloud=0&mid=0&cirrus=0&haze=1&wind=6&moon=0&quality=high&pixels=wqhd&hud=0",
+   "reported": "2026-12-18",
+   "wrong": "the moonless night from 0.3 km raised 25 degrees: the reference for the same sky seen looking down (night-look-down-0.3km)",
+   "measures": [
+    {
+     "measure": "lumaPct",
+     "region": [
+      0.3,
+      0.647,
+      0.6,
+      0.076
+     ],
+     "p": 50,
+     "max": 16
+    }
+   ],
+   "bad": "#267",
+   "note": "The sky 10 to 15 degrees over the horizontal, across the middle of the frame. main at #267: 10.9; the fix: 9.9."
+  },
+  {
+   "name": "night-look-down-0.3km",
+   "q": "date=200&time=23&clock=solar&lat=35&lon=135&alt=0.3&at=0.0&yaw=-5.86&pitch=-10&heading=-60&bank=0&climb=0&speed=0&cloud=0&mid=0&cirrus=0&haze=1&wind=6&moon=0&quality=high&pixels=wqhd&hud=0",
+   "reported": "2026-12-18",
+   "wrong": "a moonless night from 0.3 km, looking down 10 degrees: the sky over the horizon light grey (the exposure 2.9 stops over that looking up)",
+   "measures": [
+    {
+     "measure": "lumaPct",
+     "region": [
+      0.3,
+      0.112,
+      0.6,
+      0.085
+     ],
+     "p": 50,
+     "against": "night-look-up-0.3km",
+     "againstRegion": [
+      0.3,
+      0.647,
+      0.6,
+      0.076
+     ],
+     "max": 1.6
+    }
+   ],
+   "bad": "#267",
+   "note": "The same sky, 10 to 15 degrees over the horizontal, near the top of the frame, over it looking up 25 degrees. main at #267: 6.41; the fix: 1.21."
   }
  ]
 }

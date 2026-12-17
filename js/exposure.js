@@ -1,4 +1,4 @@
-import { RAD, MOON_AIR, LOG_RANGE, LOW_SHARE, KEY, EYE, NIGHT_LEVEL, HIGH_SHARE, WHITE, DAY_HIGH, DIM, SUNLIT_TOPS, TOPS_BELOW, TOPS_LIT, TOPS_KM, TOPS_DIM, BAND, HIGH_BAND, DEEP, MID_GAP, FLOOR_OVER, DUSK, DUSK_SHARE, DUSK_MID, DUSK_SHOWN, DUSK_POW, SKY_LIGHT, DUSK_HELD, DUSK_HOLD, ABOVE, ABOVE_SPAN, PEAK_SHARE, PEAK_ABOVE, DIM_BAND, DROP, GLOW_FREE, GLOW_HOLD, NIGHT_OPEN, NIGHT_SKY, NIGHT_RATE, MOON_OPEN, MOON_LIT, NIGHT_LUX, STAR_MOON, STAR_EXPO, DAY_OPEN, DAY_KM, WORLD, WORLD_SHARE, MONO_RATE, MONO_STEP, MONO_DEEP } from './constants.js';
+import { RAD, MOON_AIR, LOG_RANGE, LOW_SHARE, KEY, EYE, NIGHT_LEVEL, HIGH_SHARE, WHITE, DAY_HIGH, DIM, SUNLIT_TOPS, TOPS_BELOW, TOPS_LIT, TOPS_KM, TOPS_DIM, BAND, HIGH_BAND, DEEP, MID_GAP, FLOOR_OVER, DUSK, DUSK_SHARE, DUSK_MID, DUSK_SHOWN, DUSK_POW, SKY_LIGHT, DUSK_HELD, DUSK_HOLD, ABOVE, ABOVE_SPAN, PEAK_SHARE, PEAK_ABOVE, DIM_BAND, DROP, GLOW_FREE, GLOW_HOLD, NIGHT_OPEN, NIGHT_SKY, NIGHT_RATE, DARK_CD, DARK_SPAN, MOON_OPEN, MOON_LIT, NIGHT_LUX, STAR_MOON, STAR_EXPO, DAY_OPEN, DAY_KM, WORLD, WORLD_SHARE, MONO_RATE, MONO_STEP, MONO_DEEP } from './constants.js';
 import { RG, RT, HR, BETA_M, MIE_EXT, phaseR, phaseM, phaseUp, boundaryLayer, mieUp, NW, BR, MA, BO, W, WY, sunDepth, NMU, NH, msMu, msColumn, msFall, msFallAt, msData, upData, msIndex, cloudIndex } from './atmosphere.js';
 import { midUniform, state } from './state.js';
 import { horizonDip } from './astronomy.js';
@@ -655,9 +655,10 @@ import { horizonDip } from './astronomy.js';
   //   photographs from the stratosphere show it near black. It bounds the
   //   exposure of the sun as it is, not the envelope of the sun higher:
   //   there it held the night down by up to 6 stops at 40 km.
-  // Of the picture only its levels at five shares are needed: they are
-  // sorted once, and the same view a stop brighter is the same shares a
-  // stop higher.
+  // Of the picture only its levels at five shares and seenOf's are needed:
+  // they are sorted once, and the same view a stop brighter is taken as the
+  // same shares a stop higher (seenOf's too: its weights are read once, as
+  // the view is).
   // The level (log2, as the meter reads it) of a white surface facing the
   // sun at height alt, the sun at elevation e (degrees), in the sun's light
   // alone (sunThrough): ISUN / pi times its luminance; -Infinity where the
@@ -820,8 +821,9 @@ import { horizonDip } from './astronomy.js';
     const white = WHITE - lit - Math.max(DIM * Math.max(0, DAY_HIGH - lit), from * st.beam * TOPS_DIM * Math.max(0, st.cloud - lit));
     const floor = Math.min(key, KEY + MID_GAP - EYE * mid - DEEP * (1 - EYE) * (mid - NIGHT_LEVEL));
     const byDay = Math.max(Math.min(key, white), Math.min(floor, white + FLOOR_OVER * Math.max(0, DAY_HIGH - lit)));
-    // The eye's limit (see NIGHT_OPEN), on the sky's level.
-    const eye = NIGHT_OPEN - NIGHT_RATE * (Math.max(st.sky + d, LOG_RANGE[0]) - NIGHT_SKY);
+    // The eye's limit (see NIGHT_OPEN), on the sky's level as the eye sees
+    // it (st.seen: what is black to the eye left out, see seenOf).
+    const eye = NIGHT_OPEN - NIGHT_RATE * (Math.max(st.seen + d, LOG_RANGE[0]) - NIGHT_SKY);
     const dusk = smooth01((DUSK[0] - elev) / (DUSK[0] - DUSK[1])) * state.sunOn;
     if (dusk === 0) return Math.min(byDay, eye);
     // Twilight's: the sky's level shown, from the night's (nightMid
@@ -887,6 +889,39 @@ import { horizonDip } from './astronomy.js';
     }
     return s / w;
   };
+  // The sky's level for the night's eye (NIGHT_OPEN): the level at
+  // DUSK_SHARE, as bandOf reads it, but of the light the eye sees. A block
+  // at DARK_CD cd/m2 or less counts for nothing, one DARK_SPAN stops over
+  // it in full (a smoothstep): a background under about 1e-5 cd/m2 is
+  // zero to the eye (Crumey 2014, MNRAS 442, 2600, from Blackwell's
+  // thresholds). Black does not open the eye further than the light in
+  // view asks: the night's sea from the cruise heights is darker than
+  // that, and looking down at it, the sea filled the darker two thirds of
+  // the picture, the sky's level read there fell to the meter's floor, and
+  // the limit let the exposure rise 3.2 stops over that of the same sky
+  // seen 25 degrees up: the band of sky over the horizon came out a
+  // glowing white, the Milky Way and its stars with it (luma 57 against 8,
+  // a few degrees over the horizon). Each block holds the shares of its
+  // weight along the sorted levels, and the band's triangle is taken over
+  // them, so the level moves smoothly as blocks grow dark; one block's
+  // weight at the dark limit itself keeps it defined, and at that limit,
+  // when nothing in view is seen (the eye then opens as far as it can).
+  const DARK = Math.log2(DARK_CD / CD);
+  const rampOf = (x, k, b) => {
+    const u = Math.min(1, Math.max(-1, (x - k) / b));
+    return u <= 0 ? (u + 1) * (u + 1) / 2 : 1 - (1 - u) * (1 - u) / 2;
+  };
+  function seenOf(q, k, b) {
+    let all = 1;
+    for (let i = 0; i < q.length; i++) all += smooth01((q[i] - DARK) / DARK_SPAN);
+    let at = 1 / all, s = DARK * rampOf(at, k, b);
+    for (let i = 0; i < q.length; i++) {
+      const next = at + smooth01((q[i] - DARK) / DARK_SPAN) / all;
+      s += q[i] * (rampOf(next, k, b) - rampOf(at, k, b));
+      at = next;
+    }
+    return s;
+  }
   // The exposure for the meter's statistics st, with the sun as it is and
   // under the envelope of the sun higher.
   function exposureOf(st) {
@@ -929,7 +964,7 @@ import { horizonDip } from './astronomy.js';
       sum += w;
       from += w * below[i];
     }
-    const st = { low: share(LOW_SHARE), high: bandOf(q, 1 - HIGH_SHARE, HIGH_BAND), mid: share(0.5), sky: share(DUSK_SHARE),
+    const st = { low: share(LOW_SHARE), high: bandOf(q, 1 - HIGH_SHARE, HIGH_BAND), mid: share(0.5), sky: share(DUSK_SHARE), seen: seenOf(q, DUSK_SHARE, BAND),
                  peak: bandOf(q, 1 - PEAK_SHARE, 0), lit: bandOf(lit, 1 - HIGH_SHARE, HIGH_BAND), below: sum > 0 ? from / sum : 1,
                  cloud: sunlitLevel(TOPS_KM, state.elev) - TOPS_LIT, beam: beamOnSea() };
     const E = exposureOf(st);
@@ -937,4 +972,4 @@ import { horizonDip } from './astronomy.js';
     const down = below.reduce((a, b) => a + b, 0) / below.length;
     return Math.min(E, dayEye(E, down), moonEye(E));
   }
-export { NIGHT, smooth01, ciLightsFor, DAY_BALANCE, alongLine, PICTURE_WHITE, pictureShare, placeOn, BALANCE_TIME, BALANCE_STILL, lumOf, DECK_LIGHT, SKY_UNIT, meets, litHaze, litBy, dayLights, balanceFor, DAY_SATURATION, saturationFor, nightEyeFor, nightGreyFor, nightDarkFor, shownFor, ISUN, CD, ROD_HALF, MESOPIC, moonLux, starMoonFor, starLiftFor, airLevel, moonAirFor, exposureFor };
+export { NIGHT, smooth01, ciLightsFor, DAY_BALANCE, alongLine, PICTURE_WHITE, pictureShare, placeOn, BALANCE_TIME, BALANCE_STILL, lumOf, DECK_LIGHT, SKY_UNIT, meets, litHaze, litBy, dayLights, balanceFor, DAY_SATURATION, saturationFor, nightEyeFor, nightGreyFor, nightDarkFor, shownFor, ISUN, CD, ROD_HALF, MESOPIC, moonLux, starMoonFor, starLiftFor, airLevel, moonAirFor, seenOf, DARK, exposureFor };

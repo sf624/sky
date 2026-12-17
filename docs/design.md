@@ -5897,7 +5897,39 @@ to 0.011 stops over 20 frames from place to place. The band of glow
   of 255 from cruise), yet the sky showed only the brightest few stars.
   Now they are at about 40 to 70 under a quarter moon and 110 under a
   full moon, and a moonless night is darker still: black sky, stars, the
-  clouds below barely seen;
+  clouds below barely seen.
+  The sky's level for this limit is that of the light the eye sees
+  (`seenOf`, `st.seen`): the same share of the sorted block levels, read
+  over the same band, but with each block weighed by how far it stands
+  over the eye's dark limit: not at all at `DARK_CD` = 1e-5 cd/m2 or less,
+  in full from `DARK_SPAN` = 2 stops over it (a smoothstep). A background
+  under about 1e-5 cd/m2 is zero to the eye: Blackwell's thresholds no
+  longer fall below it (Crumey 2014, MNRAS 442, 2600, section 2.1). So
+  black does not open the eye further than the light in view asks. Read
+  over every block, the night's sea, darker than that from 11 km, filled
+  the darker two thirds of a view turned down, the level read fell to the
+  meter's floor, and the limit let the exposure rise to the key's (20.4,
+  log2) where the same sky seen 25 degrees up has 17.2: on a moonless
+  night from 11 km at a pitch of -25 degrees the band of sky over the
+  horizon came out a glowing white, the Milky Way and its stars with it
+  (luma 57 a few degrees over the horizon, against 8 at +25). Now the
+  exposure is 17.15 at +25, 17.1 at 0 and -10 and 17.4 at -25 (that band
+  9 against 8); from 0.3 km 17.4, 17.6 and 18.3 at +25, -10 and -25,
+  where it was 17.5 and twice 20.4; from 40 km 16.9 to 17.0 from +25 to
+  -25, where it was 16.9 to 20.4. Each block holds the shares of its
+  weight along the sorted levels and the band's triangle is taken over
+  them, so the level moves smoothly as blocks grow dark. One block's
+  weight at the dark limit keeps it defined: when nothing in view is seen
+  (a view of the black sea alone) it is that limit, and the eye opens as
+  far as it can (20.15). Under a moon and in twilight hardly a block of
+  the view is that dark, or the moon's limit (`moonEye`) lies lower, and
+  nothing changes (looking down from 0.3 and 11 km with a half moon, and
+  from 11 km with the sun 11.5 and 15.4 degrees down: the same
+  exposures; from 0.3 km with the sun 15.4 down, looking down 25 and 45
+  degrees at the near sea, 0.1 and 0.2 stops less). In late
+  twilight the sea is still seen, and looking down 25 degrees from 11 km
+  with the sun 15 degrees down still opens the eye a stop over the view
+  25 degrees up, as before;
 - and while the sun shines on the eye, the eye opens up no further than
   the sun's light lets it: the exposure, after all of the above, is at
   most `DAY_OPEN[0]` = 3.5 stops past the exposure that shows a white
