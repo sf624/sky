@@ -5361,19 +5361,48 @@ all dimmed and reddened by the air:
   `buildStars` puts them into a `GRID` by `GRID` (128) octahedral map of the
   sphere with up to `SLOTS` = 8 stars per cell, and enters each star in
   every cell its disc can reach, so the shader reads one cell per pixel
-  (`starCell`). A star is a spot about a pixel wide, with a colour from its
+  (`starCell`). A star is a point, with a colour from its
   B-V index (Ballesteros's temperature, then a tilt of the spectrum) and a
   compressed brightness (a "look": `STAR_LN_MAG` = 0.645 in ln per
   magnitude, 0.7 of the real ratio). The brightest get diffraction spikes
   fixed to the screen. At every hour the core of a star of magnitude 6.5
-  is `STAR_GAIN` = 20 times the radiance of the airglow. That is about its
-  true brightness spread over the spot at a drawing size of some 1600 x
-  900 (the spot keeps its size in pixels, so the gain is a constant, not
-  the true radiance at every size). The air dims a star by its own
+  is `STAR_GAIN` = 20 times the radiance of the airglow, about its true
+  brightness spread over its spot (below). The air dims a star by its own
   transmission, the light of the sky lies over it, and the exposure and
   the night's tone curve decide which show: on a moonless night from
   cruise the faintest of the catalogue just show, in twilight fewer, the
   brightest first.
+- **A star's spot.** A star's light is the same at every drawing size. Its
+  spot has a fixed angle: a pixel of a picture `STAR_ROWS` = 900 rows
+  high (4.6 arcminutes; a radius of 0.7 of that, a touch wider for the
+  brightest), and so do the spikes. A picture of 900 rows or more shows
+  the same spot, merely sampled finer (at 2160 rows it is 2.4 pixels
+  across). Where a pixel of the frame is coarser, the spot is that pixel,
+  so that a star does not flicker in flight (a spot of the picture's
+  pixel did at `mid`, where the frame is half the picture across). A
+  little coarser (a picture of 720 rows), its core falls with the pixel's
+  size, not its area: the night's tone curve squares a faint core, and a
+  core taken down by the area showed a fifth less light. Twice as coarse
+  or more (the frame of `mid` and `low`, 360 and 200 rows at 1600 x 900),
+  the core stays as at 900 rows and the spot narrows to `spot^0.4` of the
+  pixel (`spot` being `STAR_ROWS`' pixel over the frame's); between the
+  two (`spot` 0.8 to 0.5) the two laws are blended. A spot as wide as the
+  coarse pixel, enlarged to the picture, came out so soft and faint that
+  a sixth (`low`) to a half (`mid`) as many stars stood out; a narrower
+  spot (`spot^0.5`) flickered more in flight. Measured in four views
+  (moonless from 11 and 0.3 km, a half moon, late twilight under a
+  gibbous moon), the stars' light as shown, taken at the same angle a
+  pixel (binned to 1280 pixels across), is 1.0 to 1.25 times that at
+  1600 x 900 at 2560 x 1440, 3840 x 2160 (with `pixels=4k` or enlarged
+  from WQHD) and a device pixel ratio of 2, and 1.15 to 1.4 at 1280 x
+  720; the count of stars 12 levels over the sky is within 10 % (in
+  twilight 0.9 to 1.2). At `mid` and `low` (moonless and in twilight)
+  the count is 0.8 to 1.1 times that at 1600 x 900 `high` and the light
+  2.4 to 3 times, the stars a little softer. Before, the spot was a
+  pixel of the frame at every size with the same core: the light shown
+  fell to a fifth at 2160 rows (in twilight a quarter of the stars stood
+  12 levels over the sky) and was 1.6 to 1.8 times at 720 rows and 4 to
+  5 times at `low` and `mid`, as large bright blobs.
 - **Stars under a moon.** There the exposure alone is not enough. The
   eye sees the dim moonlit Earth and the stars at once; a screen has one
   exposure, and at the moonlit world's (the moon's limit, `moonEye`, and
@@ -5425,8 +5454,9 @@ all dimmed and reddened by the air:
   half moon 5 to 5.5. At 40 km the Milky Way shows faintly away from the
   moon; from 0.3 km it does not. A moonless night is as before, bit for
   bit (30 stills at 0.3, 11 and 40 km). Their colour is their own; at night
-  the rods' grey takes it from all but the brightest, by their luminance
-  ([Exposure and the tone curve](#exposure-and-the-tone-curve)). Before,
+  the rods' grey takes it from all but the brightest, by their luminance,
+  and the night's blue cast is not theirs: what the rods see of a star is
+  plain grey ([Exposure and the tone curve](#exposure-and-the-tone-curve)). Before,
   the stars at night were drawn after the exposure as the eye's threshold
   says (`starsSeen`, after Schaefer, 1990, with the moon's glare in the
   eye; `STAR_SEEN`, `STAR_HUE`), and in proportion to the airglow only by
@@ -6303,7 +6333,25 @@ At the end of `main`:
    the light of a low moon, reddened on its long way through the air and
    on the way back from the far clouds, made tan clouds, a golden glitter
    and an orange-brown rim
-   along the far cloud tops at the horizon. The level for the meter is
+   along the far cloud tops at the horizon.
+   The cast (`ROD_TINT`, and `ROD_BLUE` by the level of blue light) is the
+   field's: it is set by the level and the colour of the pixel's light
+   less the stars'. A star is a point over that field, and what the rods
+   see of it is plain grey; its own colour comes in by the cones' share,
+   by the pixel's luminance as for everything else. Faint stars are white
+   to the eye: the excess of a faint star over the sky (magnitude 4.5 to
+   6.5) is now red over green 0.88 to 0.90 and blue over green 1.10 to
+   1.13 in linear light (the night's white balance), where it was 0.74 to
+   0.83 and 1.31 to 1.48; a blue-white star of magnitude 2 in late
+   twilight 0.87 and 1.15 (0.60 and 1.75). Taken with the field, a star
+   raised its pixel into the level of the moonlit sky (a faint star's core
+   is 0.002 to 0.006 cd/m2, that sky 0.004 to 0.03), so a blue-white star,
+   or one on a blue twilight sky, came out blue, and the rest kept the
+   field's blue cast. No law of the pixel's level alone can tell them
+   apart: the levels of faint stars' cores, of the moonlit clouds under a
+   quarter moon (about 0.001 to 0.003) and of the full moon's sky
+   overlap.
+   The level for the meter is
    taken here; then times `uExposure` (the adaptation less the night's
    key, above).
    No shoulder keeps the hue: each channel meets the curve of steps 4 to
