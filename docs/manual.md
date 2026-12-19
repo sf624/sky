@@ -243,7 +243,9 @@ and the sea pass below. At 0 the aircraft stands still.
 ### Resolution and quality
 
 - **Resolution**: the most pixels the view may draw: Full HD, WQHD (the
-  default) or 4K. The browser remembers the choice. The page never draws
+  default) or 4K. Low, Medium and High draw a share of it (High: Full HD's
+  worth at WQHD), so the choice acts at every level. The browser remembers
+  the choice. The page never draws
   finer than the screen's own pixels. At High and Max, on a screen with more
   pixels than that, the page enlarges the picture to the screen's own pixels
   itself, sharper than the browser's plain stretch.

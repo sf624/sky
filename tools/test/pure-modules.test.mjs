@@ -38,6 +38,13 @@ test('sizes: the drawn size keeps to the drawing limit, which the setter changes
     assert.deepEqual(drawnSize(1280, 720, { ...Q, dpr: 1 }), [1280, 720]);
     assert.deepEqual(shownSize(1280, 720, Q, [1920, 1080], null), [1920, 1080]); // no enlarging: the drawn size
     assert.deepEqual(shownSize(1280, 720, { ...Q, enlarge: true }, [1920, 1080], null), [2560, 1440]);
+    // Issue #269: at a level whose own limit is under every choice (high's,
+    // Full HD), the choice still changes the drawn size; at WQHD, the
+    // default, it is the level's own.
+    const high = { dpr: 2, pixels: HERO_PIXELS.fhd, enlarge: true }, at = k => { setHeroPixels(HERO_PIXELS[k]); return drawnSize(2560, 1318, high); };
+    assert.deepEqual(at('wqhd'), [2007, 1033]);
+    assert.deepEqual(at('fhd'), [1505, 775]);
+    assert.deepEqual(at('4k'), [3010, 1550]);
   } finally {
     setHeroPixels(HERO_PIXELS.wqhd);
     delete globalThis.window;
