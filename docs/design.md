@@ -5912,24 +5912,42 @@ to 0.011 stops over 20 frames from place to place. The band of glow
   log2) where the same sky seen 25 degrees up has 17.2: on a moonless
   night from 11 km at a pitch of -25 degrees the band of sky over the
   horizon came out a glowing white, the Milky Way and its stars with it
-  (luma 57 a few degrees over the horizon, against 8 at +25). Now the
-  exposure is 17.15 at +25, 17.1 at 0 and -10 and 17.4 at -25 (that band
-  9 against 8); from 0.3 km 17.4, 17.6 and 18.3 at +25, -10 and -25,
-  where it was 17.5 and twice 20.4; from 40 km 16.9 to 17.0 from +25 to
-  -25, where it was 16.9 to 20.4. Each block holds the shares of its
-  weight along the sorted levels and the band's triangle is taken over
-  them, so the level moves smoothly as blocks grow dark. One block's
-  weight at the dark limit keeps it defined: when nothing in view is seen
-  (a view of the black sea alone) it is that limit, and the eye opens as
-  far as it can (20.15). Under a moon and in twilight hardly a block of
-  the view is that dark, or the moon's limit (`moonEye`) lies lower, and
+  (luma 57 a few degrees over the horizon, against 8 at +25). Each block
+  holds the shares of its weight along the sorted levels and the band's
+  triangle is taken over them, so the level moves smoothly as blocks grow
+  dark. One block's weight at the dark limit keeps it defined when
+  nothing in view is seen.
+  That level is then never taken darker than `NIGHT_DARKEST` = -24, the
+  darkest moonless sky's: the sky straight up (from 0.3 km -24.2, from
+  11 km -24.0, from 40 km -23.9; 25 degrees up from 11 km it is -23.2),
+  reached over a quadratic knee `NIGHT_KNEE` = 0.3 stops either side
+  (`darkestOf`): the exposure at night is at most 17.5. The eye takes
+  tens of minutes to adapt to the dark, and by night it is adapted to the
+  sky round it; a glance at something darker does not open it further
+  than the darkest night sky asks. Without it, a view of the black sea
+  alone (from 11 km at a pitch of -34 and lower) had nothing seen and
+  opened the eye to the dark limit (20.15), and turning back up, the sky
+  over the horizon flashed some eight times as bright for half a second;
+  the views between rose too: from 11 km at -31, with the sky a strip at
+  the top of the frame and its blocks half sea, 1.1 stops over +25; from
+  0.3 km at -25 and -28, where the near sea's dim reflections are seen,
+  0.9 and 1.5 stops. Now, moonless, the exposure from 11 km is 17.1 from
+  +25 down to -10, 17.4 at -25 and 17.5 from -28 down; from 0.3 km 17.4
+  at +25 and 17.5 from -10 down (it was 17.5 and 20.4 before the seen
+  level); from 40 km 16.9 from +25 to -25 and 17.5 looking straight down.
+  Turning from the black sea back up to +25, the sky over the horizon
+  shows at most 1.35 times its settled level from 11 km and 1.55 times
+  from 40 km, for a fraction of a second. Under a moon and in twilight with one,
+  the level is brighter, or the moon's limit (`moonEye`) lies lower, and
   nothing changes (looking down from 0.3 and 11 km with a half moon, and
-  from 11 km with the sun 11.5 and 15.4 degrees down: the same
-  exposures; from 0.3 km with the sun 15.4 down, looking down 25 and 45
-  degrees at the near sea, 0.1 and 0.2 stops less). In late
-  twilight the sea is still seen, and looking down 25 degrees from 11 km
-  with the sun 15 degrees down still opens the eye a stop over the view
-  25 degrees up, as before;
+  from 11 km with the sun 11.5 degrees down and a moon: the same
+  exposures). In late twilight without a moon (the sun 15.4 degrees
+  down), looking down from 11 km at -25 and -45 now opens the eye 0.9
+  stops over the view 25 degrees up (it was 1 and 1.4), from 0.3 km at
+  -10 to -45 0.6 stops (it was 0.9 to 2.1). The skies straight up are
+  about the darkest the eye opens for: in the knee, a winter sky without
+  the Milky Way, 55 degrees up from 11 km (-24.3), is shown 0.13 stops
+  darker;
 - and while the sun shines on the eye, the eye opens up no further than
   the sun's light lets it: the exposure, after all of the above, is at
   most `DAY_OPEN[0]` = 3.5 stops past the exposure that shows a white
