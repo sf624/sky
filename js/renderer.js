@@ -3,7 +3,7 @@ import { drawnSize, devicePixels, shownSize } from './sizes.js';
 import { RG, WL, BR, MA, BO, W, WS, DEPTH_MU, DEPTH_R, depths, buildDepths, NMU, NH, MS_GROUPS, msData, HZ_NA, HZ_NE, hazeData, buildMultiScatter } from './atmosphere.js';
 import { lowUniform, lowKey, midUniform, midKey, state, setBuiltHaze, builtHaze } from './state.js';
 import { GRID, SLOTS, starData, buildStars } from './stars.js';
-import { NIGHT, smooth01, ciLightsFor, DAY_BALANCE, alongLine, PICTURE_WHITE, pictureShare, placeOn, BALANCE_TIME, BALANCE_STILL, lumOf, DECK_LIGHT, SKY_UNIT, meets, litHaze, litBy, dayLights, balanceFor, DAY_SATURATION, saturationFor, nightEyeFor, nightGreyFor, nightDarkFor, shownFor, ISUN, CD, ROD_HALF, MESOPIC, moonLux, starMoonFor, starLiftFor, airLevel, moonAirFor, exposureFor } from './exposure.js';
+import { NIGHT, smooth01, ciLightsFor, DAY_BALANCE, alongLine, PICTURE_WHITE, pictureShare, placeOn, BALANCE_TIME, BALANCE_STILL, lumOf, DECK_LIGHT, SKY_UNIT, meets, litHaze, litBy, dayLights, balanceFor, DAY_SATURATION, saturationFor, nightEyeFor, nightGreyFor, nightDarkFor, shownFor, ISUN, CD, ROD_HALF, MESOPIC, moonLux, starMoonFor, starGapFor, airLevel, moonAirFor, exposureFor } from './exposure.js';
 import { fixedScale, NO_ENLARGE, LAND_ON, GREYS_ON } from './flags.js';
 import { orbitShare, placed, landPlace, landBearing, landWindow, landFrame, bigOn } from './world.js';
 import { cameraOf } from './camera.js';
@@ -1276,7 +1276,7 @@ import { landSayPlace } from './labels.js';
         ['uniform1f', 'uNightGrey', nightGreyFor(logE ?? firstE)],
         ['uniform1f', 'uNightDark', nightDarkFor(logE ?? firstE)],
         ['uniform1f', 'uStarMoon', starMoonFor()],
-        ['uniform1f', 'uStarLift', starLiftFor(logE ?? firstE)],
+        ['uniform2fv', 'uStarGap', starGapFor(logE ?? firstE)],
         ['uniform1f', 'uMoonLux', state.moonI > 0 ? moonLux() : 0],
         ['uniform1f', 'uMoonTop', state.moonI],
         ['uniform1f', 'uAlt', v.alt],

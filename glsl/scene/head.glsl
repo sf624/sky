@@ -143,7 +143,7 @@ uniform vec4 uWL[3];    // wavelength / 550 nm
 uniform vec4 uMA[3];    // the aerosol by wavelength, relative to 550 nm (ANGSTROM in the JS)
 uniform float uNight;   // radiance of the moonless night sky (airglow)
 uniform float uStarMoon;  // how far the moon sets what the eye sees of the stars: 0 without it (starMoonFor)
-uniform float uStarLift;  // the stars, the Milky Way and the zodiacal cone, of their light: the exposure they are seen at (starLiftFor)
+uniform vec2 uStarGap;    // stops from the exposure up to the ones the eye's stars are seen at: under a moon, at dusk (starGapFor)
 uniform float uMoonLux;   // the moon's illuminance at the eye, lux (its glare in the eye)
 uniform float uMoonTop;   // the moon's light outside the air, of sunlight (its phase; its glare and its disc as seen)
 uniform float uAlt;     // altitude of the eye, km
