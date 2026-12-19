@@ -135,6 +135,23 @@ test("exposure: the night eye's sky level (seenOf) leaves out what is black to t
   assert.ok(most < 0.01, most);
 });
 
+test("exposure: the night eye's sky level is never darker than the darkest night sky (darkestOf), smoothly", () => {
+  const { darkestOf, seenOf, DARK } = M.exposure;
+  const { NIGHT_DARKEST, NIGHT_KNEE, DUSK_SHARE, BAND, LOG_RANGE } = M.constants;
+  // Over the knee, the level itself; under it, the darkest sky: black and the dark limit ask no more.
+  for (const x of [NIGHT_DARKEST + NIGHT_KNEE, -20, -10]) assert.equal(darkestOf(x), x);
+  for (const x of [NIGHT_DARKEST - NIGHT_KNEE, DARK, LOG_RANGE[0], -60]) assert.equal(darkestOf(x), NIGHT_DARKEST);
+  assert.equal(darkestOf(seenOf(Float64Array.from(new Array(2304).fill(-34)), DUSK_SHARE, BAND)), NIGHT_DARKEST);
+  // Rising, without a step or a kink (slope 0 to 1).
+  let last = darkestOf(NIGHT_DARKEST - 1), lastSlope = 0;
+  for (let x = NIGHT_DARKEST - 1 + 0.001; x < NIGHT_DARKEST + 1; x += 0.001) {
+    const y = darkestOf(x), slope = (y - last) / 0.001;
+    assert.ok(slope >= -1e-9 && slope <= 1 + 1e-6, slope);
+    assert.ok(Math.abs(slope - lastSlope) < 0.01, `${x} ${slope} ${lastSlope}`);
+    last = y; lastSlope = slope;
+  }
+});
+
 test("camera: level, the view's camera is the eye's own basis whatever the heading; banked and climbing, the aircraft's axes turn it", () => {
   const { airframe, cameraOf } = M.camera;
   const yaw = 0.7, pitch = 0.2, level = { yaw, pitch, heading: 0.3, climb: 0, bank: 0 };

@@ -1,4 +1,4 @@
-import { RAD, MOON_AIR, LOG_RANGE, LOW_SHARE, KEY, EYE, NIGHT_LEVEL, HIGH_SHARE, WHITE, DAY_HIGH, DIM, SUNLIT_TOPS, TOPS_BELOW, TOPS_LIT, TOPS_KM, TOPS_DIM, BAND, HIGH_BAND, DEEP, MID_GAP, FLOOR_OVER, DUSK, DUSK_SHARE, DUSK_MID, DUSK_SHOWN, DUSK_POW, SKY_LIGHT, DUSK_HELD, DUSK_HOLD, ABOVE, ABOVE_SPAN, PEAK_SHARE, PEAK_ABOVE, DIM_BAND, DROP, GLOW_FREE, GLOW_HOLD, NIGHT_OPEN, NIGHT_SKY, NIGHT_RATE, DARK_CD, DARK_SPAN, MOON_OPEN, MOON_LIT, NIGHT_LUX, STAR_MOON, STAR_EXPO, DAY_OPEN, DAY_KM, WORLD, WORLD_SHARE, MONO_RATE, MONO_STEP, MONO_DEEP } from './constants.js';
+import { RAD, MOON_AIR, LOG_RANGE, LOW_SHARE, KEY, EYE, NIGHT_LEVEL, HIGH_SHARE, WHITE, DAY_HIGH, DIM, SUNLIT_TOPS, TOPS_BELOW, TOPS_LIT, TOPS_KM, TOPS_DIM, BAND, HIGH_BAND, DEEP, MID_GAP, FLOOR_OVER, DUSK, DUSK_SHARE, DUSK_MID, DUSK_SHOWN, DUSK_POW, SKY_LIGHT, DUSK_HELD, DUSK_HOLD, ABOVE, ABOVE_SPAN, PEAK_SHARE, PEAK_ABOVE, DIM_BAND, DROP, GLOW_FREE, GLOW_HOLD, NIGHT_OPEN, NIGHT_SKY, NIGHT_RATE, DARK_CD, DARK_SPAN, NIGHT_DARKEST, NIGHT_KNEE, MOON_OPEN, MOON_LIT, NIGHT_LUX, STAR_MOON, STAR_EXPO, DAY_OPEN, DAY_KM, WORLD, WORLD_SHARE, MONO_RATE, MONO_STEP, MONO_DEEP } from './constants.js';
 import { RG, RT, HR, BETA_M, MIE_EXT, phaseR, phaseM, phaseUp, boundaryLayer, mieUp, NW, BR, MA, BO, W, WY, sunDepth, NMU, NH, msMu, msColumn, msFall, msFallAt, msData, upData, msIndex, cloudIndex } from './atmosphere.js';
 import { midUniform, state } from './state.js';
 import { horizonDip } from './astronomy.js';
@@ -822,8 +822,9 @@ import { horizonDip } from './astronomy.js';
     const floor = Math.min(key, KEY + MID_GAP - EYE * mid - DEEP * (1 - EYE) * (mid - NIGHT_LEVEL));
     const byDay = Math.max(Math.min(key, white), Math.min(floor, white + FLOOR_OVER * Math.max(0, DAY_HIGH - lit)));
     // The eye's limit (see NIGHT_OPEN), on the sky's level as the eye sees
-    // it (st.seen: what is black to the eye left out, see seenOf).
-    const eye = NIGHT_OPEN - NIGHT_RATE * (Math.max(st.seen + d, LOG_RANGE[0]) - NIGHT_SKY);
+    // it (st.seen: what is black to the eye left out, see seenOf), but
+    // never darker than the darkest night sky (darkestOf).
+    const eye = NIGHT_OPEN - NIGHT_RATE * (darkestOf(st.seen + d) - NIGHT_SKY);
     const dusk = smooth01((DUSK[0] - elev) / (DUSK[0] - DUSK[1])) * state.sunOn;
     if (dusk === 0) return Math.min(byDay, eye);
     // Twilight's: the sky's level shown, from the night's (nightMid
@@ -905,7 +906,7 @@ import { horizonDip } from './astronomy.js';
   // weight along the sorted levels, and the band's triangle is taken over
   // them, so the level moves smoothly as blocks grow dark; one block's
   // weight at the dark limit itself keeps it defined, and at that limit,
-  // when nothing in view is seen (the eye then opens as far as it can).
+  // when nothing in view is seen (darkestOf then holds the eye).
   const DARK = Math.log2(DARK_CD / CD);
   const rampOf = (x, k, b) => {
     const u = Math.min(1, Math.max(-1, (x - k) / b));
@@ -921,6 +922,24 @@ import { horizonDip } from './astronomy.js';
       at = next;
     }
     return s;
+  }
+  // The night eye's sky level x (seenOf's), never under NIGHT_DARKEST: the
+  // level of the darkest moonless sky, straight up (from 0.3 km -24.2, from
+  // 11 km -24.0, from 40 km -23.9; 25 degrees up from 11 km -23.2). The
+  // eye takes tens of minutes to adapt to the dark, and by night it is
+  // adapted to the sky round it: a glance at something darker, the black
+  // sea or a strip of sky beside it, does not open it further than the
+  // darkest night sky asks. Read as seen, the view of the black sea alone (from 11 km at a
+  // pitch of -34 and lower) still opened the eye to the dark limit (20.15,
+  // log2, against 17.1 looking up), and turning back up, the sky over the
+  // horizon flashed some eight times as bright for half a second; the
+  // views between, where the sky is a strip at the top of the frame or the
+  // near sea's dim reflections fill the picture, rose 0.5 to 1.5 stops.
+  // A quadratic knee NIGHT_KNEE stops either side keeps it smooth.
+  function darkestOf(x) {
+    const u = Math.max(x, LOG_RANGE[0]) - NIGHT_DARKEST;
+    return u >= NIGHT_KNEE ? NIGHT_DARKEST + u : u <= -NIGHT_KNEE ? NIGHT_DARKEST
+      : NIGHT_DARKEST + (u + NIGHT_KNEE) * (u + NIGHT_KNEE) / (4 * NIGHT_KNEE);
   }
   // The exposure for the meter's statistics st, with the sun as it is and
   // under the envelope of the sun higher.
@@ -972,4 +991,4 @@ import { horizonDip } from './astronomy.js';
     const down = below.reduce((a, b) => a + b, 0) / below.length;
     return Math.min(E, dayEye(E, down), moonEye(E));
   }
-export { NIGHT, smooth01, ciLightsFor, DAY_BALANCE, alongLine, PICTURE_WHITE, pictureShare, placeOn, BALANCE_TIME, BALANCE_STILL, lumOf, DECK_LIGHT, SKY_UNIT, meets, litHaze, litBy, dayLights, balanceFor, DAY_SATURATION, saturationFor, nightEyeFor, nightGreyFor, nightDarkFor, shownFor, ISUN, CD, ROD_HALF, MESOPIC, moonLux, starMoonFor, starLiftFor, airLevel, moonAirFor, seenOf, DARK, exposureFor };
+export { NIGHT, smooth01, ciLightsFor, DAY_BALANCE, alongLine, PICTURE_WHITE, pictureShare, placeOn, BALANCE_TIME, BALANCE_STILL, lumOf, DECK_LIGHT, SKY_UNIT, meets, litHaze, litBy, dayLights, balanceFor, DAY_SATURATION, saturationFor, nightEyeFor, nightGreyFor, nightDarkFor, shownFor, ISUN, CD, ROD_HALF, MESOPIC, moonLux, starMoonFor, starLiftFor, airLevel, moonAirFor, seenOf, DARK, darkestOf, exposureFor };

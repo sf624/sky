@@ -380,7 +380,7 @@
      "min": 3.5
     }
    ],
-   "note": "A guard, not a flaw: #115 and the fix both give p50 7.8, stars 9.13 (840) and 4.30 at 40 levels (396)."
+   "note": "A guard, not a flaw: #115 and the fix both give p50 7.8, stars 9.13 (840) and 4.30 at 40 levels (396). #270 (the night eye's floor at the darkest sky, NIGHT_DARKEST, whose knee this sky of -24.3 sits in): p50 6.9, 9.13 and 3.65."
   },
   {
    "name": "night-moon-level-40km",
@@ -5343,6 +5343,28 @@
    ],
    "bad": "#267",
    "note": "The same sky, 10 to 15 degrees over the horizontal, near the top of the frame, over it looking up 25 degrees. main at #267: 6.41; the fix: 1.21.",
+   "fixed": "#270"
+  },
+  {
+   "name": "night-black-sea-11km",
+   "q": "date=200&time=23&clock=solar&lat=35&lon=135&alt=11&at=0.0&yaw=-5.86&heading=-60&bank=0&climb=0&speed=0&cloud=0&mid=0&cirrus=0&haze=1&wind=6&moon=0&quality=high&pixels=wqhd&hud=0",
+   "sweep": {
+    "param": "pitch",
+    "values": [
+     25,
+     -70
+    ]
+   },
+   "reported": "2026-12-19",
+   "wrong": "a moonless night from 11 km, looking down 70 degrees at the black sea alone: the eye opened to its dark limit, 3.1 stops over the view 25 degrees up, and turning back up the sky over the horizon flashed some eight times as bright for half a second",
+   "measures": [
+    {
+     "measure": "exposureStep",
+     "max": 0.5
+    }
+   ],
+   "bad": "#267",
+   "note": "The exposure at pitch -70 against +25 (stops). main at #267: 3.18 (20.375 against 17.2); #270 before its last change: 3.07; the fix: 0.42.",
    "fixed": "#270"
   }
  ]
