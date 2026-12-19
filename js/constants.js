@@ -228,7 +228,7 @@
   const NIGHT_DARKEST = -24, NIGHT_KNEE = 0.3;   // ...and never darker than NIGHT_DARKEST, the darkest moonless sky's
                                        // (straight up), reached over NIGHT_KNEE stops either side (darkestOf)
   const MOON_OPEN = 14.8, MOON_LIT = -16;
-  const NIGHT_LUX = 0.002, STAR_MOON = 3, STAR_EXPO = 17.4;   // the stars under a moon (starMoonFor, starLiftFor)   // under the moon the eye opens up at most to MOON_OPEN when a white surface
+  const NIGHT_LUX = 0.002, STAR_MOON = 3, STAR_EXPO = 17.4;   // the stars under a moon (starMoonFor, starGapFor)   // under the moon the eye opens up at most to MOON_OPEN when a white surface
                                        // facing it, in its light at the eye, is at MOON_LIT, NIGHT_RATE more per stop dimmer
   const DAY_OPEN = [3.5, 2.8], DAY_KM = [12, 20];   // in sunlight the eye opens up at most DAY_OPEN[0] stops past the exposure
                                        // that shows a white surface facing the sun, in the sun's light at the eye, at

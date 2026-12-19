@@ -5697,6 +5697,50 @@
    "note": "Late twilight under a gibbous moon (the view of stars-size-twilight-1280) at 1600 x 900, `high`. Now: starLight 5.30, stars 1.90. The same on main at #267 and in #268's first round (900 rows: the spot of a fixed angle)."
   },
   {
+   "name": "stars-nautical-10-11km",
+   "q": "date=80&time=18.82&moon=0&yaw=180&pitch=25&cloud=0&cirrus=0",
+   "reported": "2026-12-18",
+   "wrong": "nautical twilight (the sun 10 degrees down) from 11 km: hardly a star where the eye sees some 50 (Crumey 2014)",
+   "measures": [
+    {
+     "measure": "stars",
+     "region": [
+      0.02,
+      0.02,
+      0.96,
+      0.6
+     ],
+     "scale": 1280,
+     "min": 0.32,
+     "max": 0.92
+    }
+   ],
+   "bad": "#268",
+   "note": "Looking north 25 degrees up, the sun 10 degrees down, moonless. Against Crumey's (2014) limit for the sky drawn round each star (F = 2, the air's extinction counted), the eye sees 49 stars in the region: 0.92 per 10 000 px, the max (no more stars than the eye sees). min: about a third of them standing 12 levels over the sky. main after #268: 0.000 (none); the fix: 0.471."
+  },
+  {
+   "name": "stars-nautical-12-03km",
+   "q": "date=80&time=18.98&moon=10&yaw=-80&pitch=10&cloud=0&cirrus=0&alt=0.3",
+   "reported": "2026-12-18",
+   "wrong": "nautical twilight (the sun 12 degrees down) from 0.3 km under a moon of 10 days, looking away from the sun: a quarter of the stars the eye sees",
+   "measures": [
+    {
+     "measure": "stars",
+     "region": [
+      0.02,
+      0.02,
+      0.96,
+      0.6
+     ],
+     "scale": 1280,
+     "min": 0.11,
+     "max": 0.34
+    }
+   ],
+   "bad": "#268",
+   "note": "Looking east 10 degrees up. Against Crumey's limit for the sky drawn (as in stars-nautical-10-11km) the eye sees 18 stars in the region: 0.339 per 10 000 px, the max. min: about a third. main after #268: 0.038; the fix: 0.151."
+  },
+  {
    "name": "stars-size-twilight-mid",
    "q": "date=80&time=19.2&moon=10&yaw=180&pitch=30&cloud=0&cirrus=0&quality=mid",
    "size": "1600x900",

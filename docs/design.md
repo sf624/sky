@@ -5403,7 +5403,7 @@ all dimmed and reddened by the air:
   fell to a fifth at 2160 rows (in twilight a quarter of the stars stood
   12 levels over the sky) and was 1.6 to 1.8 times at 720 rows and 4 to
   5 times at `low` and `mid`, as large bright blobs.
-- **Stars under a moon.** There the exposure alone is not enough. The
+- **Stars under a moon, and at dusk.** There the exposure alone is not enough. The
   eye sees the dim moonlit Earth and the stars at once; a screen has one
   exposure, and at the moonlit world's (the moon's limit, `moonEye`, and
   the night's key) the stars of the dark sky above 20 km were all but gone
@@ -5426,8 +5426,8 @@ all dimmed and reddened by the air:
     adapted to the moonlit world, not to the dark sky;
   - the star then shows as a star of the moonless night's scale that much
     fainter (`shift` = 6.5 - `mLim`), at the exposure of a moonless night
-    from cruise (`STAR_EXPO` = 17.4, `uStarLift` = 2 to the stops it lies
-    above the shown exposure), and fades out over the last `STAR_FADE` =
+    from cruise (`STAR_EXPO` = 17.4, `uStarGap` the stops it lies above
+    the shown exposure, `starGapFor`), and fades out over the last `STAR_FADE` =
     0.25 magnitudes above the limit. The Milky Way and the zodiacal cone,
     extended and seen by the same contrast, are shown at that exposure
     too, dimmed by the same shift (in their true ratio, 0.921 per
@@ -5436,9 +5436,37 @@ all dimmed and reddened by the air:
   the moon's light at the eye is the moonless sky's (`NIGHT_LUX` = 0.002
   lux) to all of it `STAR_MOON` = 3 stops above, and only where its light
   in the air is more than the twilight's (`moonOverSun`, as `moonAirFor`
-  reads it). So a moonless night and the twilight are drawn as before, bit
-  for bit, and a quarter moon or more in full. It hangs on the light at
-  the eye and the sky behind each star, not on where the view points.
+  reads it). So a moonless night is drawn as before, bit for bit, and a
+  quarter moon or more in full. It hangs on the light at the eye and the
+  sky behind each star, not on where the view points.
+  The stars at dusk follow the same law. In nautical twilight (the sun 10
+  to 12 degrees down) the exposure shows the sky dark, as a camera does,
+  and stars by their light alone came out 1.5 to 2.5 magnitudes short of
+  Crumey's limit for the sky drawn (main after #268: from 11 km, the sun
+  10 degrees down, looking up, 1 star 12 levels over the sky where the
+  model sees 60). The eye, adapted to the dusk, sees them. So a star is
+  also shown by the eye's limit at the night eye's exposure (`NIGHT_OPEN`,
+  `uStarGap`'s second), wherever that shows it brighter than the exposure
+  does, by a share of the air's light round it (the air's so far, the
+  airglow and the zodiacal light's floor, not the Milky Way or the cone):
+  all of it in the rods' range, none in the cones' (`MESOPIC`, a
+  smoothstep in its log, as for the rods' share), so that by day and at
+  civil dusk the stars are as the exposure shows them; and none as far as
+  the moon's law applies (`uStarMoon`). As the night falls the exposure
+  rises past the night eye's and takes over: a star only brightens. (A
+  share faded out by the night's light, as the moon's is, dimmed the stars
+  by up to a third for a while in that hand-over.) At night the exposure
+  shows every star brighter than this law, and nothing changes. Measured
+  at 1600 x 900 (stars at least 10 degrees up, each with the air's
+  extinction, 0.25 magnitudes per air mass at sea level), the faintest
+  stars standing 12 levels over the sky are within half a magnitude of
+  the model at the sun 12 and 14.7 degrees down, and at 10 degrees down
+  from 11 km (from 0.3 km, 0 to 1.5 short; at 6 levels within half a
+  magnitude); before, 1 to over 2.5 short. The sun 8 degrees down shows
+  the first stars to about magnitude 2 to 3, 7 degrees down the brightest
+  (to about 0.5), 6 degrees down and higher no more than before. Nothing
+  changes by day, at sunset or at night (the sun 18 degrees down and
+  lower).
   Measured on stills (480x270, the faintest 0.25-magnitude bin in which at
   least half the stars stand 12 levels over the ring round them), the
   limits come near the estimates (Crumey's fit for the page's moonlit

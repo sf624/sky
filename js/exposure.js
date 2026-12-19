@@ -773,20 +773,23 @@ import { horizonDip } from './astronomy.js';
   // moonless sky (NIGHT_LUX, the airglow and the stars) to all of it
   // STAR_MOON stops above, and only where its light in the air is more
   // than the twilight's (by 0 to STAR_MOON stops, as in moonAirFor). So a
-  // moonless night and the twilight are shown as before, and a quarter moon
-  // or more at night in full.
+  // moonless night is shown as before, and a quarter moon or more at night
+  // in full; the twilight has its own law (main in fs).
   function starMoonFor() {
     const lux = moonLux();
     if (!(lux > 0)) return 0;
     return smooth01(Math.log2(lux / NIGHT_LUX) / STAR_MOON) * smooth01(moonOverSun() / STAR_MOON);
   }
-  // The exposure the stars are seen at under a moon (uStarLift): a
-  // moonless night's from cruise (STAR_EXPO), not the moonlit world's,
-  // which the moon's limit and the night's key hold down. The eye sees a
-  // dim moonlit Earth and the stars at once; a screen has one exposure,
-  // and at the Earth's the stars of a dark sky above 20 km were all but
-  // gone. What the eye loses of them under the moon, main in fs takes off.
-  const starLiftFor = e => 2 ** (starMoonFor() * Math.max(0, STAR_EXPO - shownFor(e)));
+  // The exposures the stars are seen at where the eye's limit sets them
+  // (see main in fs), as stops up from the exposure shown (uStarGap):
+  // under a moon, a moonless night's from cruise (STAR_EXPO), not the
+  // moonlit world's, which the moon's limit and the night's key hold down
+  // (the eye sees a dim moonlit Earth and the stars at once; a screen has
+  // one exposure, and at the Earth's the stars of a dark sky above 20 km
+  // were all but gone); at dusk, the night eye's (NIGHT_OPEN), not the
+  // dusk's, which shows the sky dark. What the eye loses of them, main in
+  // fs takes off.
+  const starGapFor = e => [Math.max(0, STAR_EXPO - shownFor(e)), NIGHT_OPEN - shownFor(e)];
   function exposureAt(st, elev, d) {
     const low = Math.max(st.low + d, NIGHT_LEVEL), high = st.high + d, mid = Math.max(st.mid + d, NIGHT_LEVEL);
     // By day the key holds the exposure down no further than to show at
@@ -991,4 +994,4 @@ import { horizonDip } from './astronomy.js';
     const down = below.reduce((a, b) => a + b, 0) / below.length;
     return Math.min(E, dayEye(E, down), moonEye(E));
   }
-export { NIGHT, smooth01, ciLightsFor, DAY_BALANCE, alongLine, PICTURE_WHITE, pictureShare, placeOn, BALANCE_TIME, BALANCE_STILL, lumOf, DECK_LIGHT, SKY_UNIT, meets, litHaze, litBy, dayLights, balanceFor, DAY_SATURATION, saturationFor, nightEyeFor, nightGreyFor, nightDarkFor, shownFor, ISUN, CD, ROD_HALF, MESOPIC, moonLux, starMoonFor, starLiftFor, airLevel, moonAirFor, seenOf, DARK, darkestOf, exposureFor };
+export { NIGHT, smooth01, ciLightsFor, DAY_BALANCE, alongLine, PICTURE_WHITE, pictureShare, placeOn, BALANCE_TIME, BALANCE_STILL, lumOf, DECK_LIGHT, SKY_UNIT, meets, litHaze, litBy, dayLights, balanceFor, DAY_SATURATION, saturationFor, nightEyeFor, nightGreyFor, nightDarkFor, shownFor, ISUN, CD, ROD_HALF, MESOPIC, moonLux, starMoonFor, starGapFor, airLevel, moonAirFor, seenOf, DARK, darkestOf, exposureFor };
