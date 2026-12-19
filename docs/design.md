@@ -5897,7 +5897,57 @@ to 0.011 stops over 20 frames from place to place. The band of glow
   of 255 from cruise), yet the sky showed only the brightest few stars.
   Now they are at about 40 to 70 under a quarter moon and 110 under a
   full moon, and a moonless night is darker still: black sky, stars, the
-  clouds below barely seen;
+  clouds below barely seen.
+  The sky's level for this limit is that of the light the eye sees
+  (`seenOf`, `st.seen`): the same share of the sorted block levels, read
+  over the same band, but with each block weighed by how far it stands
+  over the eye's dark limit: not at all at `DARK_CD` = 1e-5 cd/m2 or less,
+  in full from `DARK_SPAN` = 2 stops over it (a smoothstep). A background
+  under about 1e-5 cd/m2 is zero to the eye: Blackwell's thresholds no
+  longer fall below it (Crumey 2014, MNRAS 442, 2600, section 2.1). So
+  black does not open the eye further than the light in view asks. Read
+  over every block, the night's sea, darker than that from 11 km, filled
+  the darker two thirds of a view turned down, the level read fell to the
+  meter's floor, and the limit let the exposure rise to the key's (20.4,
+  log2) where the same sky seen 25 degrees up has 17.2: on a moonless
+  night from 11 km at a pitch of -25 degrees the band of sky over the
+  horizon came out a glowing white, the Milky Way and its stars with it
+  (luma 57 a few degrees over the horizon, against 8 at +25). Each block
+  holds the shares of its weight along the sorted levels and the band's
+  triangle is taken over them, so the level moves smoothly as blocks grow
+  dark. One block's weight at the dark limit keeps it defined when
+  nothing in view is seen.
+  That level is then never taken darker than `NIGHT_DARKEST` = -24, the
+  darkest moonless sky's: the sky straight up (from 0.3 km -24.2, from
+  11 km -24.0, from 40 km -23.9; 25 degrees up from 11 km it is -23.2),
+  reached over a quadratic knee `NIGHT_KNEE` = 0.3 stops either side
+  (`darkestOf`): the exposure at night is at most 17.5. The eye takes
+  tens of minutes to adapt to the dark, and by night it is adapted to the
+  sky round it; a glance at something darker does not open it further
+  than the darkest night sky asks. Without it, a view of the black sea
+  alone (from 11 km at a pitch of -34 and lower) had nothing seen and
+  opened the eye to the dark limit (20.15), and turning back up, the sky
+  over the horizon flashed some eight times as bright for half a second;
+  the views between rose too: from 11 km at -31, with the sky a strip at
+  the top of the frame and its blocks half sea, 1.1 stops over +25; from
+  0.3 km at -25 and -28, where the near sea's dim reflections are seen,
+  0.9 and 1.5 stops. Now, moonless, the exposure from 11 km is 17.1 from
+  +25 down to -10, 17.4 at -25 and 17.5 from -28 down; from 0.3 km 17.4
+  at +25 and 17.5 from -10 down (it was 17.5 and 20.4 before the seen
+  level); from 40 km 16.9 from +25 to -25 and 17.5 looking straight down.
+  Turning from the black sea back up to +25, the sky over the horizon
+  shows at most 1.35 times its settled level from 11 km and 1.55 times
+  from 40 km, for a fraction of a second. Under a moon and in twilight with one,
+  the level is brighter, or the moon's limit (`moonEye`) lies lower, and
+  nothing changes (looking down from 0.3 and 11 km with a half moon, and
+  from 11 km with the sun 11.5 degrees down and a moon: the same
+  exposures). In late twilight without a moon (the sun 15.4 degrees
+  down), looking down from 11 km at -25 and -45 now opens the eye 0.9
+  stops over the view 25 degrees up (it was 1 and 1.4), from 0.3 km at
+  -10 to -45 0.6 stops (it was 0.9 to 2.1). The skies straight up are
+  about the darkest the eye opens for: in the knee, a winter sky without
+  the Milky Way, 55 degrees up from 11 km (-24.3), is shown 0.13 stops
+  darker;
 - and while the sun shines on the eye, the eye opens up no further than
   the sun's light lets it: the exposure, after all of the above, is at
   most `DAY_OPEN[0]` = 3.5 stops past the exposure that shows a white
