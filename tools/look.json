@@ -5292,7 +5292,8 @@
     }
    ],
    "bad": "#267",
-   "note": "The same band of sky, 2.6 to 5.8 degrees over the horizontal, at the top of the frame, over that band looking up 25 degrees. The black sea filled the darker two thirds of the meter's blocks, and the night eye's limit read the sky's level there. main at #267: 7.42 (exposure 20.4 against 17.2); the fix: 1.18."
+   "note": "The same band of sky, 2.6 to 5.8 degrees over the horizontal, at the top of the frame, over that band looking up 25 degrees. The black sea filled the darker two thirds of the meter's blocks, and the night eye's limit read the sky's level there. main at #267: 7.42 (exposure 20.4 against 17.2); the fix: 1.18.",
+   "fixed": "#270"
   },
   {
    "name": "night-look-up-0.3km",
@@ -5341,7 +5342,8 @@
     }
    ],
    "bad": "#267",
-   "note": "The same sky, 10 to 15 degrees over the horizontal, near the top of the frame, over it looking up 25 degrees. main at #267: 6.41; the fix: 1.21."
+   "note": "The same sky, 10 to 15 degrees over the horizontal, near the top of the frame, over it looking up 25 degrees. main at #267: 6.41; the fix: 1.21.",
+   "fixed": "#270"
   }
  ]
 }
