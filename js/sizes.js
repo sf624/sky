@@ -3,11 +3,14 @@ import { HERO_PIXELS } from './constants.js';
   const setHeroPixels = v => { heroPixels = v; };
   // The size in pixels the picture is drawn at, for a place of cw by ch CSS
   // pixels at the level Q: its device pixels, but at most Q.dpr per CSS
-  // pixel, and no more than the drawing limit (heroPixels) or the level's
-  // (Q.pixels) allow.
+  // pixel, and no more than the drawing limit (heroPixels) allows, or the
+  // level's share of it: Q.pixels is the level's limit at the default
+  // choice (WQHD), and the other choices scale it. (Until issue #269 the
+  // level's limit stood alone and the smaller of the two won: at high, mid
+  // and low it was under every choice, and the choice changed nothing.)
   const drawnSize = (cw, ch, Q) => {
     let scale = Math.min(window.devicePixelRatio || 1, Q.dpr);
-    scale = Math.min(scale, Math.sqrt(Math.min(heroPixels, Q.pixels) / (cw * ch)));
+    scale = Math.min(scale, Math.sqrt(heroPixels * Math.min(1, Q.pixels / HERO_PIXELS.wqhd) / (cw * ch)));
     return [Math.max(1, Math.round(cw * scale)), Math.max(1, Math.round(ch * scale))];
   };
   // The canvas's own size for that place, where the level enlarges the
