@@ -6897,9 +6897,14 @@ start the mean again (a restart if the drawing size grows).
 
 `fit()` sizes the picture (`drawnSize`): the canvas's CSS size times the device
 pixel ratio (at most the quality level's `dpr`, 2 at `max`), but no more
-pixels than the quality level's `pixels` and the resolution choice (`#pixels`,
-`HERO_PIXELS`): Full HD (1920 x 1080 pixels' worth), WQHD (2560 x 1440,
-the default) or 4K (3840 x 2160). It comes from `?pixels=`, else from
+pixels than the resolution choice (`#pixels`, `HERO_PIXELS`) allows: Full HD
+(1920 x 1080 pixels' worth), WQHD (2560 x 1440, the default) or 4K
+(3840 x 2160), at `max`; at the other levels, the level's share of it:
+the level's `pixels` are its limit at WQHD, and the other choices scale
+them (at `high`, Full HD's worth at WQHD; 0.56 of it at Full HD; 2.25
+times at 4K). (Until issue #269 the level's `pixels` stood alone and the
+smaller of the two won: at `low`, `mid` and `high` they were under every
+choice, and the choice changed nothing.) It comes from `?pixels=`, else from
 `localStorage` (`sky.pixels`, written when the choice changes), else WQHD.
 
 **The canvas's own size** (`shownSize`). At `low` and `mid` the canvas is
@@ -7084,8 +7089,8 @@ asks which level it is.
 | GPU memory, a phone of 411 x 781 CSS pixels at DPR 2.63 (`?stats`, measured) | 83 MB | 137 MB | 455 MB (as `max`'s) | 455 MB |
 
 - `pixels` and `dpr` cap the canvas (`fit`, see [The drawing size](#the-drawing-size)):
-  at most that many pixels, and at most that many per CSS pixel. The
-  panel's resolution (`#pixels`) is a second cap; the smaller wins. The
+  at most that many pixels at the panel's resolution WQHD (`#pixels`, which
+  scales them, and caps `max`), and at most that many per CSS pixel. The
   browser stretches a smaller canvas to the screen.
 - `frame`: the frame is drawn at this share of the picture's width and
   height, and `mean` joins it into the picture where its rays fell (see

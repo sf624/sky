@@ -27,7 +27,7 @@
   // The quality levels: this table sets everything a level changes (see
   // "Quality levels" in docs/design.md). max draws the picture as it was
   // before there were levels; the lower ones draw fewer pixels (pixels: at
-  // most this many; dpr: at most this many per CSS pixel), bake smaller
+  // most this many at the WQHD choice, scaled with the others: see drawnSize; dpr: at most this many per CSS pixel), bake smaller
   // textures (ice: the cirrus's ice; shadow, column: the clouds' depth
   // maps, texels a side) and take fewer samples in fs (fs: its defines, Q_ at its top). cost:
   // the GPU time of a frame of as many pixels, relative to low's (measured,
