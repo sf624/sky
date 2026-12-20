@@ -7,7 +7,7 @@ import { TOWER, TOWERS } from '../../js/constants.js';
 const N = 80, H = 64, LAYER = N * N, COUNT = LAYER * H;   // x, z, then height
 const DX = 50, DT = 3;   // metres, seconds
 const plane = () => new Float32Array(COUNT);
-const field = () => Array.from({ length: 5 }, plane);   // east, up, south, temperature, water
+const field = () => Array.from({ length: 5 }, plane);   // local x, up, local z, temperature, water
 
 // The air carries the temperature it would have with all droplets evaporated,
 // relative to the surroundings, and total water in g/kg. At saturation, forming

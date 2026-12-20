@@ -241,8 +241,8 @@ node tools/ref/plume.mjs tools/out/plume 100 282
 python3 -m http.server 8000 --bind 127.0.0.1 --directory tools/out/plume
 ```
 
-Open [the north view](http://127.0.0.1:8000/?date=172&time=15&alt=2.2&at=40.3,56.0&yaw=0&pitch=-5&cloud=0.5&expo=-1.096&speed=0&quality=max)
-or [the south view](http://127.0.0.1:8000/?date=172&time=15&alt=2.2&at=40.3,61.7&yaw=180&pitch=-5&cloud=0.5&expo=-1.062&speed=0&quality=max).
+Open [the view from the north, looking south at yaw 0°](http://127.0.0.1:8000/?date=172&time=15&alt=2.2&at=40.3,56.0&yaw=0&pitch=-5&cloud=0.5&expo=-1.096&speed=0&quality=max)
+or [the view from the south, looking north at yaw 180°](http://127.0.0.1:8000/?date=172&time=15&alt=2.2&at=40.3,61.7&yaw=180&pitch=-5&cloud=0.5&expo=-1.062&speed=0&quality=max).
 For paired stills use the same queries with `drive`, once on the repository
 and once with `--page tools/out/plume`. Use a fresh directory for each run.
 
