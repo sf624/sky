@@ -4,13 +4,13 @@ import { capture, frame } from '../ref/cloud-grid.mjs';
 import { HEIGHT, RANGE, RATE, solver } from '../ref/cloud-mc.mjs';
 
 test('cloud reference uses the actual camera axes, sun and eye, even with padding', () => {
-  // A north-facing camera. Sun from the right and above, grid z to the left.
+  // A south-facing camera. Sun from the right and above, grid z to the left.
   const view = { cam: [1, 0, 0, 0, 1, 0, 0, 0, 1], sun: [0.6, 0.8, 0], tan: 0.6, alt: 3 };
   assert.deepEqual(frame(view, 24), { light: [0, 0.8, -0.6], tan: 0.6, size: 240, eye: [24, 72, 120], pitch: 0 });
-  const east = frame({ ...view, cam: [0, 0, -1, -0.6, 0.8, 0, 0.8, 0.6, 0] }, 0);
-  assert.equal(east.pitch, Math.asin(0.6));
-  assert.equal(east.light[0], 0.6);
-  assert.equal(east.light[2], 0);
+  const west = frame({ ...view, cam: [0, 0, -1, -0.6, 0.8, 0, 0.8, 0.6, 0] }, 0);
+  assert.equal(west.pitch, Math.asin(0.6));
+  assert.equal(west.light[0], 0.6);
+  assert.equal(west.light[2], 0);
   assert.throws(() => frame({ ...view, cam: [0, 1, 0, -1, 0, 0, 0, 0, 1] }, 0), /horizon/);
 });
 

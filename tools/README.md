@@ -473,8 +473,10 @@ node tools/ref/cloud.mjs tools/out/wall 256    # quick look
 node tools/ref/cloud.mjs tools/out/wall        # 2048 paths per pixel, several minutes on one core
 ```
 
-The three views are the 3 km wall (`wall`, facing east), and the same
-area from 2.2 km looking north and south (`north`, `south`). Each uses
+The 3 km wall (`wall`) faces west at yaw 90°. The two 2.2 km views are
+named by the side of the cloud where the camera sits. From the north
+(`north`, yaw 0°) look south. From the south (`south`, yaw 180°) look north.
+Each uses
 1280 × 720, maximum quality, a stopped camera, and exposure fixed at that
 view's meter reading on 0942453. The white balance still follows the meter.
 The capture needs the page's WebGL 2 programs. Tested in Linux Chrome on
