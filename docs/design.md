@@ -2109,7 +2109,11 @@ seen from far above.)
   between; the nearest of the three sizes counts.
 - **Heads** (`uHeads`, see [Textures made at start](#textures-made-at-start)):
   round heads on jittered lattices, the height of a ball's surface, meeting
-  in sharp creases. Read three times: heads of 2 km, 1 km, 500 m and 250 m
+  in sharp creases. Before drawing the four sizes into the texture,
+  the noise shader shifts each horizontal coordinate by a periodic function of the
+  other two. Two passes with 6 and 19 periods across the tile bend the
+  large lobes and their rims. Each shear preserves volume and all four
+  sizes follow the same displacement. Read three times: heads of 2 km, 1 km, 500 m and 250 m
   with the field without the fine noise (the light sees them), of 285 to
   36 m with it (within mip 1.5), and of 38 to 5 m near the eye. Each moves
   the dome's surface out by `CF_HEAD` km per unit of its height over
@@ -2528,7 +2532,7 @@ of a stride further for each pixel and frame); and where none of them met
 any cloud, nor does this ray (a cloud that all of them miss is under 2
 pixels wide; a few specks of a pixel or two go, from 11 km). Together
 these took a third off the second stage among the heaps and under a deck.
-At `low` (`Q_GAP`), where one of those rays met no cloud, the ray also
+At `low`, `high` and `max` (`Q_GAP`), where one of those rays met no cloud, the ray also
 ends once it is clear of the farthest cloud that the others met, by a
 fifth of that distance and 2 km: what lies beyond, the ray that met none
 has found clear a pixel or two away. Rays that slipped past the edge of
@@ -2538,6 +2542,11 @@ took as long as its slowest. Counted at `low` on a phone's screen (411 x
 781 CSS pixels, November 2026), the most reads of the field in each such
 block fell by 18 % in the cruise view and 14 % at 4 km, and next to
 nothing under a deck, where every ray meets cloud.
+At `high` the same cut took the mean GPU time per frame from 22.36 to
+21.23 ms (median of three runs each, RTX 3090 on WSL, 1920 x 1080,
+`date=172&time=15&speed=900&res=1&alt=3&cloud=0.5`). The clear ray
+is an estimate. A thin cloud in the distance that only the centre ray
+meets can lose a few pixels.
 The depth away from the light (`tauB`, below) is not among them: stage 1
 works it out at its own point. Taken from the first stage, where the ray
 entered the cloud at half the size, the shaded sides of near towers were
@@ -7166,6 +7175,7 @@ asks which level it is.
 | `Q_LITE` | 1 | 0 | 0 | 0 |
 | `Q_MICRO`, `Q_FIBRES`, `Q_SPARKLE`, `Q_CI_SHADE` | 0 | 1 | 1 | 1 |
 | `Q_GOLD` | 1 | 1 | 0 | 0 |
+| `Q_GAP` | 1 | 0 | 1 | 1 |
 | `Q_WARP_MIP` | 2 | 2 | 1 | 1 |
 | `cost` | 1 | 1.4 | 7 | 7.3 |
 | GPU memory, a phone of 411 x 781 CSS pixels at DPR 2.63 (`?stats`, measured) | 83 MB | 137 MB | 455 MB (as `max`'s) | 455 MB |
@@ -7450,7 +7460,7 @@ later if the page starts without cirrus: when cirrus is first shown):
 | `uMS` | 0 | 512 x 344, RGBA32F, or RGBA16F without float filtering | JS: `buildMultiScatter` (y 0 to 215: 40 wide, and the aerosol's views from x 40 to 279, y 0 to 107), `buildDepths` (y 216 to 343) | The air's tables in one texture (Direct3D 11 gives a program 16): multiple scattering, the sky's light on the clouds and the cirrus, its lean and shape, what the aerosol scatters of it by the view; then the depth to the top of the air (`depthToTop`) |
 | `uStars` | 1 | 1024 x 128, RGBA32F, nearest | JS, `buildStars` | Star catalogue |
 | `uNoise` | 2 | 128^3, RGBA8, mipmapped, repeating | `noise` shader | R: Perlin-Worley; G, B, A: Worley at 4, 8 and 16 cells per tile (G and B rounded at their points), each with half and a quarter of that size on it. The cirrus's fibres read G, B and A in a plane (see [Cirrus](#cirrus)) |
-| `uHeads` | 22 | 128^3, RGBA8, mipmapped, repeating (9.6 MB with its mipmaps) | `noise` shader, each slice with the noise's | The heads of heaps, and (R, G, B) the domes of a sheet's top (see [Low clouds](#low-clouds)): R, G, B, A: round heads on jittered lattices of 4, 8, 16 and 32 cells per tile (each point kept 0.15 of a cell off the cell's sides; a ball of a radius of 0.4 to 0.64 of a cell, a little flatter than wide; the eight cells round the nearest corner hold every ball that reaches a place). The height of the ball's surface, 0.5 at its rim; where two meet the higher wins |
+| `uHeads` | 22 | 128^3, RGBA8, mipmapped, repeating (9.6 MB with its mipmaps) | `noise` shader, each slice with the noise's | The heads of heaps, and (R, G, B) the domes of a sheet's top (see [Low clouds](#low-clouds)): R, G, B, A: heads on jittered lattices of 4, 8, 16 and 32 cells per tile, sheared together (each point kept 0.15 of a cell off the cell's sides; a ball of a radius of 0.4 to 0.64 of a cell, a little flatter than wide; the eight cells round the nearest corner hold every ball that reaches a place). The height of the ball's surface, 0.5 at its rim; where two meet the higher wins |
 | `uTower` | 30 | 576 x 96 x 96, R8, three levels, clamped (6 MB) | `noise` shader, a slice of each model with the noise's first 96 slices (128 lobes to a draw, the draws after the first blended by `MAX`) | The towers' models (see [Low clouds](#low-clouds)), six side by side along x, a slice a height: how far inside the model's surface a place is. |
 | `uWeather` | 3 | 1024^2 over 256 km, RGBA8, mipmapped, repeating | `noise` shader | The layer of low cloud (see `cloudLayer`). R: its amount; G: its depth; B: gusts on the sea (and the level of the bases); A: where the air rises (towers) |
 | `uFar` | 12 | `FAR_MAP` = 128^2 over 256 km, RGBA32F (RGBA16F where the GPU cannot draw or filter full floats, RGBA8 where it draws no half floats), linear, repeating (256 kB) | `far` shader, one draw after the weather map's mipmaps | `far` (see `cloudLayer`): the weather map's levels 5 and 6 in equal parts, texel (i, j) at the place (i, j) / `FAR_MAP`, where both levels have their kinks, so that the filter between texels gives the field the levels give. Its texels are 2 km: the filter steps every 7.8 m (1 / 256 of a texel) and moves the noise by 4 m at most, where a read of the weather map's level 5.5 moved it by up to 25 m every 31 m. A finer map falls out of the GPU's cache and costs frame time (1024^2: 1.04 to 1.08x on Direct3D 11). Half floats come out of the filter rounded to 1 / 2048, which moves the noise by up to 10 m. A: the weather at large (see `bigCloud`), over `BIG_KM` |
