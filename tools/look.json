@@ -4893,7 +4893,7 @@
      "max": 0.01
     }
    ],
-   "note": "The largest flat part in the upper left of the base that is 10 levels paler than the cloud round it, in the cloud mask, as in base-cut-outs-0.3km. The same view as deck-base-line-0.3km. At #200 it was 0.0385, at #204 it was 0.0020. After #235 the sheet's pale base showed in a gap among the heaps' dark bases (0.016). With finer shade on the base it is 0.0044. Part of the patch still shows below the mask's 120 levels.",
+   "note": "The largest flat part in the upper left of the base that is 10 levels paler than the cloud round it, in the cloud mask, as in base-cut-outs-0.3km. The same view as deck-base-line-0.3km. At #200 it was 0.0385, at #204 it was 0.0020. After #235 the sheet's pale base showed in a gap among the heaps' dark bases (0.016). With finer shade on the base (#287) it is 0.0044. Part of the patch still shows below the mask's 120 levels.",
    "bad": "#200",
    "fixed": "#204"
   },
@@ -4943,7 +4943,7 @@
    ],
    "note": "Contrast of the small folds across the upper 40% of the base. At #281 it was 0.0025, with the finer cells it is 0.0044. A photograph of closed stratocumulus by day gave 0.0043. Streaks could pass too. Check the picture and base-grain-0.3km-noon-flown for noise.",
    "bad": "#281",
-   "fixed": null
+   "fixed": "#287"
   },
   {
    "name": "deck-base-grey-low-sun-0.3km",
