@@ -420,6 +420,10 @@ void clouds(vec3 o, vec3 d, float ta, float tb, float jitter,
       // How far up a heap this light falls. Take the form and height here,
       // before the steps towards the light read the field at other places.
       float wall = smoothstep(0.5, 0.7, formAt) * smoothstep(0.12, 0.55, overBase);
+      // A low light behind the eye, on a heap tall enough for its heads to rise clear of the base.
+      // The same angles at which tauF drops out of the crease, below.
+      float face = wall * smoothstep(CF_OUT, 2.0 * CF_OUT, overBase)
+                 * smoothstep(0.6, 0.95, -dot(d, uLight)) * (1.0 - smoothstep(0.25, 0.45, sunUp));
       // The slow parts of the light change little across the picture: the
       // depth towards the light
       // past its first two steps (tauCM, with the long shadows), the depth
@@ -675,9 +679,10 @@ void clouds(vec3 o, vec3 d, float ta, float tb, float jitter,
       // places were black pits on lit cloud.
       float slabbed = sunUp > 0.0 ? smoothstep(8.0, 14.0, above) * basal : 0.0;
       bool slab = slabbed == 1.0;
-      // The marches of the light, as one loop of LIGHT_STEPS reads of the
-      // field: the sky's two directions (steps 0 to 9, five each), the depth
-      // away from the light (tauB, 10 to 15) and towards it (16 to 25). Each
+      // One loop, with six reads for the slope on a lit wall where needed,
+      // then up to LIGHT_STEPS for the light. The sky's two directions
+      // (steps 0 to 9, five each), the depth away from the light (tauB,
+      // 10 to 15) and towards it (16 to 25) all read the same field. Each
       // call of cloudDensity is a copy of the field for Direct3D's compiler
       // (ANGLE on Windows), which took far longer over four loops, each with
       // its call. (The way on to the map of the shadow is a loop of its own,
@@ -739,12 +744,26 @@ void clouds(vec3 o, vec3 d, float ta, float tb, float jitter,
       int i0 = wantF ? 0 : 2, i1 = wantCM ? 10 : 2;
       // (To bounds the compiler cannot know, as the long marches: unrolled, the field's code stood 26 times here,
       // and every line added to it made the scene's programs that much longer to compile.)
-      for (int n = 0; n < LONG_N(LIGHT_STEPS); n++) {
-        int j = n < 10 ? n % 5 : n < 16 ? n - 10 : n - 16;
+      // At the entry, on each axis, a first step either way. Use the same fine heads as for the light
+      // over that step. The broad face alone, over 70 m either way, left the small heads flat near the eye.
+      vec3 slope = vec3(0.0);
+      float span = min(step, DARK_KM);
+      // First, so that the same read leaves formAt for formSheet below. With backOn the first three
+      // steps away from the light always read the field.
+      int first = backOn && face > 0.0 ? -6 : 0;
+      for (int n = first; n < LONG_N(LIGHT_STEPS); n++) {
+        int j = n < 0 ? n + 6 : n < 10 ? n % 5 : n < 16 ? n - 10 : n - 16;
         vec3 x;
         float l, wt;
         bool fine, moved = false;
-        if (n < 10) {
+        vec3 axis = vec3(0.0);
+        if (n < 0) {
+          axis = (j < 2 ? vec3(1, 0, 0) : j < 4 ? vec3(0, 1, 0) : vec3(0, 0, 1)) * (j % 2 == 0 ? 1.0 : -1.0);
+          x = d * tIn + span * axis;
+          l = max(lod, kl - 1.0);
+          fine = true;
+          wt = 1.0;
+        } else if (n < 10) {
           if (!skyOn || (n >= 5 && behind)) continue;
           if (j == 0) {
             w = (n == 0 ? 1.0 : -1.0) * (h.x * eastL + h.y * northL) + sqrt(1.0 - u1) * upL;
@@ -772,7 +791,11 @@ void clouds(vec3 o, vec3 d, float ta, float tb, float jitter,
           wt = dl;
         }
         float dt = n < 16 || j >= i0 ? cloudDensity(x, l, fine) * wt : 0.0;
-        if (n < 10) {
+        if (n < 0) {
+          // The outward slope of the signed field. A read outside the heap can return the distance
+          // for no heap at all. Count no farther than the width of the pair.
+          slope -= axis * clamp(heapKm + heapHeads, -2.0 * span, 2.0 * span);
+        } else if (n < 10) {
           tw += dt;
           sw += dw;
           dw *= 3.0;
@@ -886,7 +909,7 @@ void clouds(vec3 o, vec3 d, float ta, float tb, float jitter,
       float tauS = tauF + tauCM;
       one = p0 * exp(-tauS);
       // Light scattered many times, from the depths towards the light
-      // (tauS, tauCM) and away from it (tauB) alone, no normals: a lobe of
+      // (tauS, tauCM) and away from it (tauB): a lobe of
       // the first few orders (Wrenninge et al. 2013), which fades slowly
       // with the depth towards the light and builds up with the cloud
       // behind the place; and light that went into the whole mass and comes
@@ -941,6 +964,19 @@ void clouds(vec3 o, vec3 d, float ta, float tb, float jitter,
         float cavK = mix(CAV.x, 1.0, smoothstep(-1.0, 1.0, cavE)) / CAV_MEAN;
         ms *= cavK;
         diffuse *= cavK;
+      }
+      // With a low light behind the eye, a deep heap has much the same depth over a whole head, from
+      // crown to edge. Let its returning light follow the slopes it lights and the eye sees. Their mean
+      // cosine on the projected disc of a sphere, light behind eye, is 2/3. Only on the exposed part
+      // (tauCM), and in proportion to how much of the face the eye sees. At a grazing edge or with no
+      // clear slope, keep the light of the mass. Otherwise a wisp ahead of a lit wall turned dark grey.
+      if (face > 0.0) {
+        float size = length(slope);
+        vec3 normal = slope / max(size, span);
+        float seen = max(dot(normal, -d), 0.0);
+        float projection = 0.5 * (max(dot(normal, uLight), 0.0) + seen);
+        float litFace = face * exp(-MS1.z * tauCM) * seen;
+        diffuse *= 1.0 + litFace * (1.5 * projection - 1.0);
       }
       // The level of the sun's light scattered many times, where the cloud
       // has depth overhead, goes by the layer's form alone (formSheet: 1 up

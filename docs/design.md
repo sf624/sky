@@ -2573,8 +2573,9 @@ Stage 1 keeps what the scene takes of the clouds (`tBar`, the sun's light
 on them, the sky's and its lean, as their bits, and `Tc` as the depth) in
 the second layer of `uPasses` (see [The hero's mean over frames](#the-heros-mean-over-frames)).
 
-**The light** is worked out from optical depths alone, at points inside
-each cloud, not on its surface; no normal of the field enters it.
+**The light** is worked out from optical depths at points inside each
+cloud. For a low light behind the eye the return from a lit wall also
+takes in the slope of its heads.
 
 - *Where.* Light comes to the eye from the first few metres of a dense
   cloud (a mean free path is 11 m at `SIGMA` = 90 per km). So each cloud
@@ -2722,6 +2723,25 @@ each cloud, not on its surface; no normal of the field enters it.
   undersides, already dark, keep their light. The form and height are
   those of the view's march, before the steps for light read the field
   elsewhere. This uses the same depths as the light of the mass.
+- *With a low light behind the eye* (#63). Over a deep, lit wall the
+  depths towards the light and into the cloud say little about which
+  way a head faces. Take the outward slope of the heap with its heads
+  where the eye's ray enters, from three pairs of reads a first step
+  either way on the axes (at most `DARK_KM` = 70 m). The field's signed
+  distance counts up to the span of a pair. The normal falls to zero
+  where the three differences together are shorter than one step.
+  Let `v` and `s` be its positive cosines with the eye and the light.
+  Replace a share `v exp(−MS1.z tauCM)` of the return (`diffuse`) by that
+  share times `1.5 (s + v) / 2`. This estimates the light projected on a
+  head by the mean of the two directions. Both cosines average 2/3 on
+  the projected disc of a sphere with the light behind the eye. The
+  share falls in shadow and at a grazing edge, where the light that
+  went round the head matters more. Applied in full even there, this
+  turned a wisp in front of the heap into a grey patch. Use the angles
+  over which the crease leaves out `tauF`, fade out from 0.25 to 0.45
+  in the light's sine and come in over the height of one to two heads'
+  reaches above the base (`CF_OUT`, 600 m). The six extra reads only
+  run there in the second stage, in the loop of the light's marches.
 - *On a heap, crowns and seams* (`heapCav`, `CAV`): the light scattered
   many times goes from `CAV.x` = 0.62 in a seam between heads to 1 on a
   crown, over its mean (`CAV_MEAN` = 0.77, set so that a heap's light is
@@ -2733,11 +2753,11 @@ each cloud, not on its surface; no normal of the field enters it.
   the picture was the same, at a field's read more per pixel). Elsewhere
   (sheets, decks, where no heap is) it is 1, and over a heap's lowest
   50 to 300 m, its flat base, it fades out (there the crowns lit more
-  were pale flat plates on the base from below). The depth towards the light cannot tell a
-  crown from a seam on a mass 2 km thick (the multiple scattering
-  saturates with the cloud behind the place): without it a tall heap was
-  evenly lit, a waxen mass from 4 km. It knows no sun direction: it acts
-  as the heads' occlusion of the light that has gone round the heap, on
+  were pale flat plates on the base from below). A crown and a seam on
+  a mass 2 km thick can both have little depth towards the light and
+  much behind them. Without this term a tall heap was evenly lit, a
+  waxen mass from 4 km. This term is independent of the sun's direction.
+  It acts as the heads' occlusion of the light that has gone round the heap, on
   the shaded side and from below too. (Steeper, 1.8 and 1.2, crowns
   became bright patches with straight edges.)
 - *The sky's light*: how much of the sky the place sees (`sky`): the light
