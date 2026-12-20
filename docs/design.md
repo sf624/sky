@@ -2528,7 +2528,7 @@ of a stride further for each pixel and frame); and where none of them met
 any cloud, nor does this ray (a cloud that all of them miss is under 2
 pixels wide; a few specks of a pixel or two go, from 11 km). Together
 these took a third off the second stage among the heaps and under a deck.
-At `low` (`Q_GAP`), where one of those rays met no cloud, the ray also
+At `low`, `high` and `max` (`Q_GAP`), where one of those rays met no cloud, the ray also
 ends once it is clear of the farthest cloud that the others met, by a
 fifth of that distance and 2 km: what lies beyond, the ray that met none
 has found clear a pixel or two away. Rays that slipped past the edge of
@@ -2538,6 +2538,11 @@ took as long as its slowest. Counted at `low` on a phone's screen (411 x
 781 CSS pixels, November 2026), the most reads of the field in each such
 block fell by 18 % in the cruise view and 14 % at 4 km, and next to
 nothing under a deck, where every ray meets cloud.
+At `high` the same cut took the mean GPU time per frame from 22.36 to
+21.23 ms (median of three runs each, RTX 3090 on WSL, 1920 x 1080,
+`date=172&time=15&speed=900&res=1&alt=3&cloud=0.5`). The clear ray
+is an estimate. A thin cloud in the distance that only the centre ray
+meets can lose a few pixels.
 The depth away from the light (`tauB`, below) is not among them: stage 1
 works it out at its own point. Taken from the first stage, where the ray
 entered the cloud at half the size, the shaded sides of near towers were
@@ -7160,6 +7165,7 @@ asks which level it is.
 | `Q_LITE` | 1 | 0 | 0 | 0 |
 | `Q_MICRO`, `Q_FIBRES`, `Q_SPARKLE`, `Q_CI_SHADE` | 0 | 1 | 1 | 1 |
 | `Q_GOLD` | 1 | 1 | 0 | 0 |
+| `Q_GAP` | 1 | 0 | 1 | 1 |
 | `Q_WARP_MIP` | 2 | 2 | 1 | 1 |
 | `cost` | 1 | 1.4 | 7 | 7.3 |
 | GPU memory, a phone of 411 x 781 CSS pixels at DPR 2.63 (`?stats`, measured) | 83 MB | 137 MB | 455 MB (as `max`'s) | 455 MB |
