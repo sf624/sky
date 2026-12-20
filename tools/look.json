@@ -5107,7 +5107,7 @@
    ],
    "note": "The upper 40% of the same base as deck-base-texture-noon-0.3km. At #288 blue over green was 0.997 and red over green 1.020 in linear light, with median luma 193. With more weight on skylight they are 1.054, 0.995 and 183. Two photographs of closed decks gave 1.17 to 1.18, 0.87 to 0.90 and 140 to 170. Exposure and white balance vary. The limits leave room on either side of the renders and photographs, but rule out the old bright warm cast.",
    "bad": "#288",
-   "fixed": null
+   "fixed": "#293"
   },
   {
    "name": "deck-mirror-noon-0.3km",
@@ -5155,7 +5155,9 @@
      "max": 128
     }
    ],
-   "note": "The centre of the water about 3 to 5 degrees below the horizon. Red over green was 1.011 in linear light at #288. I get 0.73 to 0.93 in two photographs of a grey sea under low overcast and 0.969 with the deck's light in the reflection. Changing the base alone raised the median from 124 to 132 through exposure. With the reflection it is 120."
+   "note": "The centre of the water about 3 to 5 degrees below the horizon. Red over green was 1.011 in linear light at #288. I get 0.73 to 0.93 in two photographs of a grey sea under low overcast and 0.969 with the deck's light in the reflection. Changing the base alone raised the median from 124 to 132 through exposure. With the reflection it is 120.",
+   "bad": "#288",
+   "fixed": "#293"
   },
   {
    "name": "deck-base-grey-low-sun-0.3km",
