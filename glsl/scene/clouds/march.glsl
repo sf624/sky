@@ -417,6 +417,9 @@ void clouds(vec3 o, vec3 d, float ta, float tb, float jitter,
       // 2 to 8 times the heaps' from the sun and 1 to 4 times from the sky:
       // the patches stayed, pale on the heaps' dark bases.)
       float basal = smoothstep(0.0, 0.1, max(fb, fbIn)) * (1.0 - smoothstep(0.5, 0.7, formAt));
+      // How far up a heap this light falls. Take the form and height here,
+      // before the steps towards the light read the field at other places.
+      float wall = smoothstep(0.5, 0.7, formAt) * smoothstep(0.12, 0.55, overBase);
       // The slow parts of the light change little across the picture: the
       // depth towards the light
       // past its first two steps (tauCM, with the long shadows), the depth
@@ -925,6 +928,11 @@ void clouds(vec3 o, vec3 d, float ta, float tb, float jitter,
       float crease = 1.0 - CREASE.x * smoothstep(CREASE.z, CREASE.w, tauBn / (tauBn + tauLoc + 1e-3)) * (1.0 - exp(-tauLoc / CREASE.y));
       ms *= crease;
       diffuse *= crease;
+      // On the sides of a tall heap, less light comes back out of the
+      // mass where it has a long way to come from the sun. The wall
+      // turns grey by degrees below the lit crown. Keep the light under
+      // the heap and at a low sun, where the foot is already dark.
+      diffuse *= 1.0 - 0.85 * wall * smoothstep(0.25, 0.6, sunUp) * (tauCM / (42.0 + tauCM));
       // On a heap, less in the seams between its heads and more on their crowns (CAV), by the heads' heights at the
       // march's last read in the cloud (cavE; 0 where no heap is), some metres from the place. (The depth towards the
       // light cannot tell a crown from a seam on a mass 2 km thick: a tall heap was lit evenly, a waxen mass. Read
