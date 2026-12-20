@@ -3774,13 +3774,13 @@
      "k1": 4,
      "k2": 24,
      "m": 4,
-     "min": 0.0094,
+     "min": 0.015,
      "max": 0.03
     }
    ],
    "bad": "#169",
    "fixed": null,
-   "note": "texture (detail of 9 to 49 px, cleared of specks over 9 px) 0.0086 on main at #169, 0.0102 now (the water alone 1.6, 1.3, 1.2 %): a narrow margin, as the change is small there. A photograph's 3 to 5 % is not reached: the mirrored sky is a seventh of the light there, behind the air (46 %) and the water's own light."
+   "note": "texture (detail of 9 to 49 px, cleared of specks over 9 px) 0.0086 on main at #169, 0.0102 after #175, about 0.020 with the adjusted reflection. Keep at least 0.015 while retaining the upper limit on speckle. A photograph's 3 to 5 % is not reached: the mirrored sky is a seventh of the light there, behind the air (46 %) and the water's own light."
   },
   {
    "name": "sea-smooth-aside-11km",

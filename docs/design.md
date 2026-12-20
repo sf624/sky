@@ -3211,7 +3211,13 @@ their shade from it (see [Middle clouds](#middle-clouds)).
   of the waves away from the sun's glitter is the mirrored sky alone: a
   face turned away from the eye mirrors more (Fresnel) and a lower,
   brighter part of the sky. The water's own light does not change with
-  the slope. Checked on a model of a real sea (Gaussian waves of
+  the slope. To bring out the relief at steep angles, the mirrored sky
+  and clouds take a gain of 1 minus four times the resolved slope along
+  the horizontal component of the view ray, limited to 0.45 to 1.55.
+  This adjustment fades in as the cosine of the viewing angle to the
+  vertical goes from 0.22 to 0.65 and fades out as the local fraction
+  of whitecaps rises from 0.002 to 0.02. It leaves direct glitter alone.
+  The unadjusted reflection was checked on a model of a real sea (Gaussian waves of
   Phillips' spectrum with Cox and Munk's slopes, the CIE's clear sky,
   Fresnel's formulas, every face of a footprint weighed as the eye sees
   it): at 6 m/s, 45 degrees down from 0.3 km, the mirror alone has 9.2,
