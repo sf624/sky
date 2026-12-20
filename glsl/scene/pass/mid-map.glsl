@@ -3,7 +3,7 @@
 // over some 300 m (y) and over a kilometre (z).
 void main() {
   vec2 w = gl_FragCoord.xy / uRes * 2.0 - 1.0, v = SHADOW_K * w / (1.0 - abs(w));
-  vec2 texel = mapTexel(v, uRes);
+  vec2 texel = mapTexel(v, uRes, SHADOW_K);
   // (v along the axes of midColumns: -z and -x; the plane lies level at the eye, each sample on the sphere of its
   // own height, as midColumns looks a place up by its place across. On a parabola of RG, the map was marched too
   // high far off: 0.45 km at 1000 km from under the eye, 2.3 km at 1500, and from some 1000 to 1200 km on it read
