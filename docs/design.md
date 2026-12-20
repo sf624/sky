@@ -2839,13 +2839,25 @@ each cloud, not on its surface; no normal of the field enters it.
   shadow](#the-clouds-shadow)), the mean of two columns up to `SPREAD` =
   150 m to either side at angles new each frame (light spreads sideways on
   its way down through a deck). (Until
-  round 20 of #33 each point marched its columns, seven steps each.) From below, a deck also shows its cells: Worley cells of
-  the noise read at 3.5 and 10 times the tile's frequency (some 600 m and
-  100 m across), darker in the thick middle of a cell and lighter at its
-  thin rim, by up to half and 60 % more, fading beyond 2 to 6 km (so far
-  aslant they made streaks); they are read in one level layer of the
-  noise (where a read crossed from one layer to the next, the bends of
-  the GPU's filter drew long straight lines).
+  round 20 of #33 each point marched its columns, seven steps each.)
+
+  From below a deck also shows folds smaller than the columns resolve.
+  The shader reads the noise at 3.5, 10 and 33 times the tile's frequency
+  (the largest cells about 570, 200 and 60 m across). Each read stays at
+  one height in the noise. Crossing between heights drew long straight
+  lines at the bends of the GPU's filter. The pattern follows the entry
+  into the cloud (`tIn`). At the light point, which moves along the ray
+  each frame, the smallest folds blurred into streaks.
+
+  In thin parts the Worley cells of the two larger sizes have dark
+  middles and bright rims. Their light runs from 0.5 to 1.6 times the
+  light of the column. Across a thick deck this left round blobs on a
+  flat base. There the shader mixes Perlin-Worley and Worley noise at
+  all three sizes. The larger cells bend the smallest ones and the
+  light approaches its limits (0.35 and 1.65) smoothly. The two patterns
+  blend by the light that gets through (`tDown` for the bright rims).
+  Both fade from 2 to 6 km away, where the cells seen aslant made streaks.
+
   Whether the point is in the lower part goes by the field at the point
   or where the ray came into the cloud, whichever is more (`fbIn`): the
   point lies at a depth drawn anew each frame, and some tens of metres
