@@ -32,4 +32,30 @@
       report((k + 1) / jobs.length);
     }
   }
-export { nextFrame, soon, slices };
+// The light's four shadow layers. The lowest, which casts the shadow
+// on the sea, follows every change. While a low light moves in small
+// steps, alternate the next layer with the two cheaper ones above it.
+// Finish what is left on the first frame with the light at rest.
+function shadowLayers() {
+  let last = null, due = null;
+  const middle = [1], top = [2, 3], all = [0, 1, 2, 3];
+  return (light, changed, continuous) => {
+    const before = last;
+    last = light;
+    // While disabled the map stays cached. Keep its unfinished layers
+    // in case the very same light returns.
+    if (!light) return [];
+    const left = due;
+    due = null;
+    if (!changed) return left || [];
+    // Below 30 degrees the lines through the clouds grow long. Keep
+    // jumps over about 0.75 degrees (one time slider step) synchronous.
+    if (continuous && before && Math.abs(light[1]) < 0.5 && Math.abs(before[1]) < 0.5 &&
+        Math.hypot(light[0] - before[0], light[1] - before[1], light[2] - before[2]) < 0.0131) {
+      due = left === top ? middle : top;
+      return [0, ...(left || middle)];
+    }
+    return all;
+  };
+}
+export { nextFrame, soon, slices, shadowLayers };
