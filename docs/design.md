@@ -1142,7 +1142,9 @@ towards the glow), and the height, even in the signed root of the cosine
 from the vertical (0, 3.6, 14.5 and 34 degrees either side of level, and
 straight up and down). One texel a view, the shape's four wavelengths;
 `addLight` reads the four views about its own (`msHaze`) and takes the
-mean light times that share for the aerosol. No factor is fitted.
+mean light times that share for the aerosol in the open. For the
+part of the light that arrives through a low deck it takes the mean
+alone (see `airSky` below).
 Each order of the table has its own table of views (the gatherings
 above), and the sum of the orders' views, the series' among them, is
 the table's. (Until issue #40 only the light scattered once and, under
@@ -3123,9 +3125,19 @@ What reads the light's map:
   a height's spacing along the light.
 
 The light of the sky in the air below 2 km is dimmed by the cloud amount
-at the place (`underAt`, by `cloudAt`), to `UNDER` = 30 % under a full
-deck: else the air under a deck, a hundred km of it towards the horizon,
-glowed as a pale-blue band.
+at the place (`deckCover`, by `cloudAt`), to `UNDER` = 30 % under a full
+deck. Otherwise the air under a deck, a hundred km of it towards the
+horizon, glowed as a pale-blue band.
+
+The aerosol scatters this light according to how it got there. For
+effective cover `c` at that height, `1 − c` of the open sky's light
+comes through gaps and `c × UNDER` through the cloud. `airSky` gives
+their sum and the share of the sum that came through the cloud. The
+gaps keep the open sky's forward peak (`msHaze`). Scattering in a
+thick cloud spreads the light over the sky. For this part the march
+and the air table use the mean in every direction. Keeping the
+forward peak on both parts drew an orange line under a closed deck
+towards a low sun. The beam still takes the cloud's shadow.
 
 With middle clouds, the light's map has a fifth layer, their depth
 straight up, and the air, the sea, the low clouds and the glare read

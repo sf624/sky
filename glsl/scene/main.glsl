@@ -522,10 +522,10 @@ void main() {
     // Under a deck the light of the sky reaches the low air only through
     // the deck: else the air under it, a hundred km of it towards the
     // horizon, glowed as a thin pale blue band.
+    float low = 1.0 - smoothstep(0.6, 2.0, h);
+    vec2 sky = airSky(p.xz, low);
 //[ middle clouds
-    float low = 1.0 - smoothstep(0.6, 2.0, h), sky = (low > 0.0 ? mix(1.0, underAt(p.xz), low) : 1.0) * midUnder(h);
-//| without
-    float low = 1.0 - smoothstep(0.6, 2.0, h), sky = low > 0.0 ? mix(1.0, underAt(p.xz), low) : 1.0;
+    sky.x *= midUnder(h);
 //]
     direct *= mix(1.0, ciShade, low);
     direct = mix(1.0, direct, uLightShare);          // the clouds' shadows come and go with their light

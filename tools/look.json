@@ -3943,6 +3943,41 @@
    "note": "Haze 4, towards the sun (its yaw 86.5 at that time). 209 and 242 on main at #172; 154 and 228 with the table summed along the ray's pieces. The page's linear light over the reference's on the rays 1 to 3 degrees up towards the sun: 2.7 to 4.0 before, 0.89 to 0.92 after."
   },
   {
+   "name": "deck-horizon-haze-low-0.3km",
+   "q": "alt=0.3&cloud=1&date=172&time=18.4&pitch=10&yaw=115&speed=0&quality=low",
+   "reported": "2026-11-19",
+   "wrong": "an orange line on the horizon under a closed deck towards a low sun on Low (#73)",
+   "measures": [
+    {
+     "measure": "meanColour",
+     "label": "horizon r/g",
+     "region": [
+      0.4,
+      0.637,
+      0.2,
+      0.018
+     ],
+     "of": "rg",
+     "max": 1.25
+    },
+    {
+     "measure": "meanColour",
+     "label": "horizon b/g",
+     "region": [
+      0.4,
+      0.637,
+      0.2,
+      0.018
+     ],
+     "of": "bg",
+     "min": 0.7
+    }
+   ],
+   "note": "The middle fifth of the frame, about one degree of sky just above the horizon, with the sun 8.6 degrees up. In linear light on #288 red over green was 1.44 and blue over green 0.38. With the light through the deck spread over the sky they are 1.04 and 0.91. The limits allow a warm horizon. They apply only to the closed deck.",
+   "bad": "#288",
+   "fixed": null
+  },
+  {
    "name": "low-sky-against-high-0.3km-5deg",
    "q": "date=80&lat=35&moon=0&alt=0.3&cloud=0&cirrus=0&yaw=266.5&pitch=4&time=17.5928",
    "reported": "2026-11-29",
