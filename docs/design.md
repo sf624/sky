@@ -156,7 +156,7 @@ select).
 | `world.js` | The share of orbit, the weather at large, the land's place and axes, `farElev`. |
 | `celestial.js` | `celestial()`: the sun, the moon and the lights in `state`; the year asked for (`?year=`). |
 | `camera.js` | The camera of a view from the aircraft (`cameraOf`), the aircraft's own axes (`airframe`), and the view of the moment (`view`). |
-| `slices.js` | Work done a slice at a time between frames (`slices`, `nextFrame`, `soon`). |
+| `slices.js` | Work done a slice at a time between frames (`slices`, `nextFrame`, `soon`) and the order of shadow layers (`shadowLayers`). |
 | `gl.js` | The counts for `?stats` (`countMemory`, `countDraws`), and `fs` with or without the middle clouds' lines (`midLines`, an empty line for each line taken out). |
 | `glsl.js` | The shaders' joiner: `assemble` puts a root file and the files it includes together into one text, with `#line` directives; `withDefines` puts the defines after the `#version` line; `nameLog` names the file and line of each place in a compiler's log. |
 | `shaders.js` | The shaders' files and the data files: the file of each shader (`SHADERS`), the files each root includes (`SHADER_PARTS`), every shader file to fetch (`SHADER_FILES`), the data files fetched with them (`DATA_FILES`: the star catalogue, `STARS`), the fetch of all of them in one round (`loadShaders`; the data files as bytes), the files' texts made the shaders' texts once, right after it, each root joined with its parts (`joinShaders`), the page's one loading of them that every loading of the renderer waits for (`shadersLoaded`), each shader's text and files once it is in (`shaderText`, `shaderFiles`), and the star catalogue's bytes (`starBytes`). |
@@ -2948,9 +2948,18 @@ the heap, from 0.3 km a straight cut across it.)
   ANGLE on Direct3D 11 compiles a program again, on the GPU's thread, for
   a draw into several targets. A layer marches its lines from its lowest
   height on, in the same steps as the lowest layer, so the four together
-  cost 2.5 times one march of the lines. All of the light's map before a
-  frame whose light, altitude or cloud amount has changed, all of the
-  column's before a frame whose cloud amount has; and a layer once the
+  cost 2.5 times one march of the lines. Changes of altitude or clouds
+  redraw the light's map in full. A change of clouds also redraws the
+  column's map.
+- **A moving light.** A small step (up to about 0.75 degrees, one tick
+  of the time slider) within 30 degrees of the horizon leaves some of
+  the light's map to the next frame. The lines are longest here. Layer
+  0 follows every step, as skipping it made the shadows on the sea jump.
+  Layer 1 takes turns with the shorter marches of layers 2 and 3. The
+  first frame with the light at rest draws the remaining layers. Larger
+  steps, a change from sun to moon or back, and a new view after a reset
+  get all four at once. Land keeps its own schedule.
+- **In flight.** A layer is drawn again once the
   aircraft has flown `SHADOW_STALE` = 0.5 km since it was drawn (every 2 s
   at 900 km/h, every 0.6 s at 3000), one layer a frame (the first stale
   one, the light's before the column's; but a layer, or the middle

@@ -7,7 +7,7 @@ import { NIGHT, smooth01, ciLightsFor, DAY_BALANCE, alongLine, PICTURE_WHITE, pi
 import { fixedScale, NO_ENLARGE, LAND_ON, GREYS_ON } from './flags.js';
 import { orbitShare, placed, landPlace, landBearing, landWindow, landFrame, bigOn } from './world.js';
 import { cameraOf } from './camera.js';
-import { nextFrame, soon, slices } from './slices.js';
+import { nextFrame, soon, slices, shadowLayers } from './slices.js';
 import { countMemory, countDraws, midLines } from './gl.js';
 import { shaderText, shaderFiles, starBytes } from './shaders.js';
 import { withDefines, nameLog } from './glsl.js';
@@ -1652,7 +1652,8 @@ import { landSayPlace } from './labels.js';
     // the light, on unit 14, SHADOW texels square, and straight up, on unit
     // 20, COLUMN texels square; each four layers of four heights. fs itself
     // draws them (shadowProg), a layer a draw: all of a map before a frame
-    // whose light, altitude or clouds have changed (the column: whose
+    // whose light (except small steps of a low light, see shadowLayers),
+    // altitude or clouds have changed (the column: whose
     // clouds have), and one layer a frame once the aircraft has flown
     // SHADOW_STALE km since it was drawn; until then the frames read each
     // layer where things were (uShadowShift, uColumnShift). Half floats
@@ -1697,6 +1698,7 @@ import { landSayPlace } from './labels.js';
       gl.useProgram(shadowProg);
       return m;
     };
+    const lightLayers = shadowLayers();
     const shadowMap = depthMap(14, SHADOW, false), columnMap = depthMap(20, COLUMN, true);
     gl.useProgram(prog);
     // The sky's light on the clouds (see uSkyLight in fs), on unit 27, 16 by
@@ -2338,7 +2340,8 @@ import { landSayPlace } from './labels.js';
         skyLightFor = skyKey;
       }
       // The depth maps, for this frame's light and clouds, and a place near
-      // enough: all of a map whose light or clouds have changed, else the
+      // enough: redraw changed maps (small steps of a low light can
+      // leave upper layers to the next frame, see shadowLayers), then the
       // first layer that is stale (flown too far), one a frame. (With
       // ?land=1, for the light as last placed; a placing in flight, where
       // only the light's way has changed (rest: the rest), leaves the light's
@@ -2408,11 +2411,13 @@ import { landSayPlace } from './labels.js';
       // one keeps every layer within 1.5 km (900 km/h at any frame time,
       // 3000 km/h at 13 frames a second or more), the order is as before.
       let stale = null, late = null, lateBy = 3 * SHADOW_STALE;
+      const layers = lightLayers(shade ? state.light : null, shade !== shadowMap.for,
+        !LAND_ON && !reset && shadeRest === shadowMap.rest);
       for (const [m, key, dir, rest] of maps) {
         if (!key) continue;
-        if (key !== m.for) {
+        if (key !== m.for || (m === shadowMap && layers.length)) {
           if (LAND_ON && state.placed.flown && m.for && rest === m.rest) m.old = [true, true, true, true];
-          else for (let layer = 0; layer < 4; layer++) drawLayer(m, dir, layer);
+          else for (const layer of m.column ? [0, 1, 2, 3] : layers) drawLayer(m, dir, layer);
           m.for = key;
           m.rest = rest;
         }
