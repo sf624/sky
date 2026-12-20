@@ -242,14 +242,19 @@ uniform highp sampler2DArray uPassDepth;
 // program again, while the GPU process waits, at its first draw into more
 // than one target, and this program takes seconds to compile.)
 uniform float uSteps;
-// The light of the clouds is worked out in two stages, both by the low
-// clouds' pass. Stage 0 draws a quarter of the pixels (half the width and
-// the height) and keeps, for the first cloud each ray meets, the parts of
+// The low clouds' pass works out their light in two stages. On low each
+// has its own program (CLOUD_STAGE) except where CELLS is in use.
+// Stage 0 draws a quarter of the pixels (half the width and the height)
+// and keeps, for the first cloud each ray meets, the parts of
 // its light that change slowly across the picture: seven values as half
 // floats, two to an integer (uLightMap; see lightMap); stage 1 draws the
 // picture and takes them from there (see clouds); stage 2 is the sky's
 // light on the clouds (SKY_LIGHT).
+#ifdef CLOUD_STAGE
+const float uStage = CLOUD_STAGE;
+#else
 uniform float uStage;
+#endif
 // The first stage's last four maps, the layers of uLightMap: layer l's rays
 // went through one of the four frame pixels of each 2 by 2, uMapShift[l] (0
 // or 1 across and up), so that together the four sample every pixel.
