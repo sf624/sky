@@ -2047,8 +2047,16 @@ seen from far above.)
   0.44 `uCloud`), and the weather map where. A mask of clusters
   (`cloudLayer`: `lane`, `core`) is the map's amount read over 3 km and
   more (mip 3.5), less 0.6 of its largest systems (mip 6.5), elsewhere on
-  the map (so that the place where the page opens has heaps about it): where
-  it is under a mark (`CF_MESO`: 0.55 with few clouds, 0.53 from half on,
+  the map (so that the place where the page opens has heaps about it).
+  Where little air rises the lanes open further in the shallow parts of
+  the layer and narrow along streaks of wind. Add 0.13 of the depth
+  channel and 0.07 of the gust channel at the place (both relative to
+  0.5), less 0.01. This correction fades to zero as the rise channel
+  at mip 6.5 goes from 0.01 to 0.025, the same ramp that lets towers
+  grow. Varying the mask in the updraughts too broke up the foreground
+  heap in the view of a tower at 3 km. The layer reads all three channels
+  already.
+  Where the sum is under a mark (`CF_MESO`: 0.54 with few clouds, 0.52 from half on,
   eased over 0.05 either way) the discs' thresholds are `CF_LANE` = 0.4
   higher and there are no heaps: clusters, streets and the walls of open
   cells, with clear lanes between. The map's amount at 1 km (`gather`)

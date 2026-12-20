@@ -473,6 +473,12 @@ Layer cloudLayer(vec2 x, float lod, float cloud) {
   // page opens has heaps about it.)
   vec2 xm = x / WEATHER_KM + vec2(-0.3125, 0.469);
   float meso = textureLod(uWeather, xm, 3.5).r - 0.6 * (textureLod(uWeather, xm, 6.5).r - 0.5), mark = mix(CF_MESO.x, CF_MESO.y, min(2.0 * cloud, 1.0));
+  // Where little air rises, open the lanes further in the shallow
+  // parts of the layer and let them narrow along streaks of wind.
+  // Leave the clusters around updraughts whole. The same lift lets
+  // towers grow below.
+  float lift = smoothstep(0.01, 0.025, wide.a);
+  meso += (0.13 * (w.g - 0.5) + 0.07 * (w.b - 0.5) - 0.01) * (1.0 - lift);
   a.lane = 1.0 - smoothstep(mark - CF_MESO.z, mark + CF_MESO.z, meso);
   a.core = smoothstep(mark + CF_MESO.z, mark + 4.0 * CF_MESO.z, meso);
   // Towers: how far the layer lets them grow where the air rises (see cloudShape), with the slider and among heaps.
@@ -480,7 +486,7 @@ Layer cloudLayer(vec2 x, float lod, float cloud) {
   // the layer, were a flat pale plate in a gap of the deck.)
   // None where next to no air rises for some 20 km around (A of the map's mip 6.5): a third of the map, where the
   // field then skips the towers' cells altogether.
-  a.tower = smoothstep(0.15, 0.4, cloud) * smoothstep(0.6, 0.95, a.form) * smoothstep(0.01, 0.025, wide.a) * uLowTowers;
+  a.tower = smoothstep(0.15, 0.4, cloud) * smoothstep(0.6, 0.95, a.form) * lift * uLowTowers;
   // (The record's smooth: an even sheet is as deep as the sheets of its region, mip 6.5, with a little of the place's
   // own: under a depth that changed every few km, its base was mottled like a stratocumulus's.)
   a.depth = mix(mix((0.5 + 0.5 * w.g) * (0.55 + 0.9 * w.r), (0.5 + 0.5 * wide.g) * (0.55 + 0.9 * wide.r), 0.85 * uLow.w), 0.6 + 1.2 * w.g * w.g, a.form) * uLow.y;
