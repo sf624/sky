@@ -693,9 +693,17 @@ void addSea(vec3 pg, vec3 d, float t, vec3 od, float betaM, float extM, float vi
     for (int k = 0; k < 3; k++) mir[k] /= max(wsum, 1e-6);
     seen = 0.0;
   }
+  // Restore contrast of visible slopes at steep angles where air and
+  // light from the water wash out the reflected sky. At grazing angles
+  // the Fresnel term already carries the relief. No boost to the glitter.
+  float face = dot(slope, vec2(dot(d, ex), dot(d, ez)));
+  // As whitecaps spread they carry the relief themselves. Brightening the
+  // surrounding faces too joined separate breakers into white patches.
+  float clear = 1.0 - smoothstep(0.002, 0.02, white);
+  float relief = 1.0 + clear * smoothstep(0.22, 0.65, cv) * clamp(-4.0 * face, -0.55, 0.55);
   // Under a cloud less light comes down to the water, of any kind.
   for (int k = 0; k < 3; k++) {
     vec4 sky = uSunI * msS[k] + uMoonI * msM[k];
-    L[k] += T[k] * (Fm * mix(mir[k], S[k], seen) + down.y * 1.6 * (SEA_BODY(k) + foam.x + foam.y * PLUME[k]) * sky);
+    L[k] += T[k] * (relief * Fm * mix(mir[k], S[k], seen) + down.y * 1.6 * (SEA_BODY(k) + foam.x + foam.y * PLUME[k]) * sky);
   }
 }
