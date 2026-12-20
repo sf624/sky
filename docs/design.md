@@ -2829,15 +2829,15 @@ each cloud, not on its surface; no normal of the field enters it.
   against photographs; the sky's part none, plus the 6 % the sea sends
   back up: `DECK_LIGHT` = (0.5, 1.06), defined in the script, which
   compiles `fs` with it (`glslFloat`: the shader gets the script's numbers
-  as they are) and takes the same for the white balance's light under a
-  deck (see [Exposure and the tone curve](#exposure-and-the-tone-curve), the white balance).
+  as they are). The white balance takes these same gains, before the
+  local changes for the depth and folds of the base (see
+  [Exposure and the tone curve](#exposure-and-the-tone-curve)).
   (Until #205 the shader had its own `BELOW` = 0.5 and the balance did not
-  take it.) The base's light and the balance's light under a deck are one
-  source now; the other lights under a deck are not, and are older: the
-  light that the deck lets down onto the sea (`seaThrough`, below) takes
-  the sun's part without `DECK_LIGHT.x`, twice the base's share, and the
-  meter's mean of the low clouds for the air under them (`LOW_BEAM`,
-  `LOW_SKY`, see the meter) is a third model. So a base follows the depth over each place: dark under thick
+  take it.) The light that the deck lets
+  down onto the sea (`seaThrough`, below) takes the sun's part without
+  `DECK_LIGHT.x`, twice the base's share in the slab. The meter has a
+  third model for the air under low clouds (`LOW_BEAM`, `LOW_SKY`).
+  The base follows the depth over each place, dark under thick
   cells and rolls, light under thin parts. `above`, the depth straight up:
   the map of the columns (`columnDepth`, see [The clouds'
   shadow](#the-clouds-shadow)), the mean of two columns up to `SPREAD` =
@@ -2901,6 +2901,31 @@ each cloud, not on its surface; no normal of the field enters it.
   the sheet between the heaps comes out brighter for it (a quarter of the
   view, by 1.2 to 1.5 times at the median); from `cloud` 0.8 the bases do
   not change.
+- *The colour under a thick deck by day.* The base was brighter and
+  warmer than in photographs. Leaving out the forward lobe (`ms`) under
+  the deck took away much of the extra light but little of the warmth.
+  The shader gives the sky more weight as less light gets through.
+  It multiplies the sky's part (`amb`) by `1 + spread` and the
+  sun's light scattered many times (`many`, including the lobe) by
+  `1 - spread`. The two parts have different brightnesses. With the
+  sun high the latter is much brighter, so the base dims too.
+  After the marched light blends with the slab's, both take the
+  same change. Its strength (`spread`) starts at `slabLevel` times
+  the share of light held back by the column (`1 - tDown`), times
+  half the square of the sine of the sun's height when above the
+  horizon. This is a fit to photographs. The square keeps the change
+  small at a low sun. There is none at night or looking down on the
+  deck.
+  Light from a gap does not pass through the column. The shader
+  scales the change by the share of light coming through cloud.
+  For effective cover `c` (a smooth step from 40 to 100% on the
+  low cloud control), that is `c × tDown` out of
+  `1 − c + c × tDown`. This keeps the change small under the last
+  pieces of a broken deck, even where individual heaps are thick.
+  The reflection on the sea follows the same rule. The light
+  scattered once, the light falling on the water and the estimate
+  for the white balance keep their own values. The dimmer deck can
+  raise the exposure.
 - *Inside a cloud* (the eye in it), the light is that of two streams in a
   slab, one down and one back up: the stream down goes from about all of
   it near the top to `tDown` at the base, as the depth under the place
@@ -3329,12 +3354,17 @@ their shade from it (see [Middle clouds](#middle-clouds)).
   slopes at that distance and slant: kilometres towards the horizon), with
   the edge of the field as narrow as near (widened with the smoothing, it
   let nearly all the light through a deck far off, and the sea towards
-  the horizon mirrored a white sky). From that depth: what is left of the
-  sky behind it, and the base's light there as `clouds` draws it
-  (`throughDeck`, the sun's part times `DECK_LIGHT.x`; the sky's part as the
-  scene draws it on a deck: `2 cloudSky` at the base times the white
+  the horizon mirrored a white sky). From that depth the mirror takes
+  what is left of the sky behind it and the base's light from the slab.
+  It uses `throughDeck`, the sun's part times `DECK_LIGHT.x` and the
+  sky's part from `2 cloudSky` at the base times the white
   surface's light there, `uSkyLight`, by the moon `SKY_UNIT` times `2
-  cloudSky`, and the night sky's own light), seen aslant. (Until #204 the
+  cloudSky`, and the night sky's own light, seen aslant. Under a thick
+  deck by day the reflection gives the sky more weight just as the base
+  does (`baseSpread`). The mirror sees the bottom of the layer, so it
+  takes the depth of the whole column and the lowest form value among
+  the four samples in cloud. It leaves out the folds of the base.
+  (Until #204 the
   sky's part was `2 multiScatter` at sea level, the air's mean light
   there, while the deck itself was drawn in `2 cloudSky`. Kept so after
   #204 moved the deck to the clouds' unit, the sea under an overcast deck
@@ -6528,12 +6558,13 @@ At the end of `main`:
      there: 1.47 at 0.5, 1.31 at 0.6, 1.08 at 0.7, 0.97 at 0.8, 0.89 at
      0.9) and with the eye's height through the deck (0.87 up to 0.8 km,
      0.90 at 1, 1.06 at 1.5, and 1.196 at 2 km, over the tops, as before).
-     The light the balance takes and the base as drawn agree with the sun
-     low (blue over red 1.257 and 1.259, linear); by day the base is
-     warmer (0.83 against 0.90: there the forward lobe of the light
-     marched in the cloud, `ms`, is added to the deck's light, and the
-     beam at the base is redder by 4 %), and the deck by day is 0.94 to
-     0.97 as shown (0.97 to 0.99 before). Until #205 the balance took the
+     The estimate is for the mean light through the slab. When #207
+     set the balance, the base had nearly the same colour with the sun
+     low (blue over red 1.257 and 1.259, linear). By day it was warmer
+     (0.83 against 0.90) because of the forward lobe (`ms`) and the
+     redder beam at the base. The local change to the light under a
+     thick deck now brings blue over red as shown from 0.98 to 1.06 at
+     noon from 0.3 km looking 30 degrees up. Until #205 the balance took the
      sun's light without the gain and on the level sea, mixed into the
      estimate with the rest: under the closed deck with the sun 8.6
      degrees up blue over red 0.93 against the base's 1.26, so the

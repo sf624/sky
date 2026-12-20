@@ -18,6 +18,23 @@ vec2 throughDeck(float mu0, float tDown, float cv, float r) {
   return vec2(DECK_LIGHT.x * mu0 * min((0.5 + 0.75 * mu0) * tDown, 1.0) * esc / PI, DECK_LIGHT.y * tDown * esc);
 }
 
+// Slab light applies at the base of a sheet with some depth above,
+// fading out for rays that graze the underside.
+float baseSlab(float sheet, float depth, float cv) {
+  return sheet * smoothstep(2.0, 6.0, depth) * smoothstep(0.0, 0.25, cv);
+}
+
+// How much of a thick base's beam gives way to skylight, under
+// the base and in its reflection on the water.
+float baseSpread(float sun, float tDown, float slab) {
+  float day = max(sun, 0.0);
+  // Light through gaps has not crossed a slab. Count only the
+  // share of the light coming through cloud, as seen from below.
+  float cover = smoothstep(0.4, 1.0, uCloud);
+  float share = tDown * cover / mix(1.0, tDown, cover);
+  return 0.5 * day * day * slab * (1.0 - tDown) * share;
+}
+
 // What of the sky's light comes through cloud of optical depth tau to a
 // point in it, as two streams let light through a slab.
 float skyThrough(float tau) {
@@ -968,7 +985,7 @@ void clouds(vec3 o, vec3 d, float ta, float tb, float jitter,
       // light from below: the deck from 11 km turned blue between its
       // heads, a field of dark specks.)
       float formSheet = fog ? 1.0 : 1.0 - smoothstep(0.5, 0.7, formAt);
-      float slabLevel = fog ? 0.0 : formSheet * smoothstep(2.0, 6.0, above) * smoothstep(0.0, 0.25, dot(d, upL));
+      float slabLevel = fog ? 0.0 : baseSlab(formSheet, above, dot(d, upL));
       // Seen from below, a cloud under more of itself shows the light that
       // came down through it, the sun's and the sky's, spread out
       // (throughDeck): a slab of optical depth above lets through 1 / (1 +
@@ -1046,6 +1063,15 @@ void clouds(vec3 o, vec3 d, float ta, float tb, float jitter,
       // low.) The moon's, the night sky's and the middle clouds' light on a
       // deck go through this share too (main: sAmb), and changed with it.
       amb = mix(SKYV.x * sky * skyDark, cells * deck.y, below);
+      // Under a thick deck by day the beam still dominated the light,
+      // even with its forward lobe taken out. The base came out bright
+      // and warm. Give the sky more weight as less light gets through.
+      // Apply it to both kinds of base together, or the outline of one
+      // shows against the other. The half and the square are a fit by
+      // eye to photographs. The square leaves low sunlight nearly alone.
+      float spread = baseSpread(dot(upL, uSun), tDown, slabLevel);
+      many *= 1.0 - spread;
+      amb *= 1.0 + spread;
       // With the sun low, the sky's light comes more from the sun's side
       // (the glow) than from the other: what sees the sky on that side gets
       // more of it, warm, and what sees it on the other side less, the blue

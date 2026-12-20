@@ -4946,6 +4946,103 @@
    "fixed": "#287"
   },
   {
+   "name": "deck-base-colour-noon-0.3km",
+   "q": "alt=0.3&cloud=1&date=172&time=12&pitch=30&yaw=180&speed=0",
+   "reported": "2026-12-02",
+   "wrong": "the overcast deck seen from below at noon was too bright and a little warm compared with photographs (#205)",
+   "measures": [
+    {
+     "measure": "meanColour",
+     "label": "base b/g",
+     "region": [
+      0,
+      0,
+      1,
+      0.4
+     ],
+     "of": "bg",
+     "min": 1.03,
+     "max": 1.2
+    },
+    {
+     "measure": "meanColour",
+     "label": "base r/g",
+     "region": [
+      0,
+      0,
+      1,
+      0.4
+     ],
+     "of": "rg",
+     "min": 0.85,
+     "max": 1.01
+    },
+    {
+     "measure": "lumaPct",
+     "region": [
+      0,
+      0,
+      1,
+      0.4
+     ],
+     "p": 50,
+     "min": 135,
+     "max": 190
+    }
+   ],
+   "note": "The upper 40% of the same base as deck-base-texture-noon-0.3km. At #288 blue over green was 0.997 and red over green 1.020 in linear light, with median luma 193. With more weight on skylight they are 1.054, 0.995 and 183. Two photographs of closed decks gave 1.17 to 1.18, 0.87 to 0.90 and 140 to 170. Exposure and white balance vary. The limits leave room on either side of the renders and photographs, but rule out the old bright warm cast.",
+   "bad": "#288",
+   "fixed": null
+  },
+  {
+   "name": "deck-mirror-noon-0.3km",
+   "q": "alt=0.3&cloud=1&date=172&time=12&yaw=180&pitch=0&speed=0&quality=max",
+   "reported": "2026-12-21",
+   "wrong": "the water below the horizon keeps a warm reflection when the cloud base above it turns blue-grey (#205)",
+   "measures": [
+    {
+     "measure": "meanColour",
+     "label": "water r/g",
+     "region": [
+      0.37,
+      0.55,
+      0.26,
+      0.03
+     ],
+     "of": "rg",
+     "min": 0.72,
+     "max": 0.99
+    },
+    {
+     "measure": "meanColour",
+     "label": "water b/g",
+     "region": [
+      0.37,
+      0.55,
+      0.26,
+      0.03
+     ],
+     "of": "bg",
+     "min": 1.04,
+     "max": 1.25
+    },
+    {
+     "measure": "lumaPct",
+     "label": "water",
+     "region": [
+      0.37,
+      0.55,
+      0.26,
+      0.03
+     ],
+     "p": 50,
+     "min": 100,
+     "max": 128
+    }
+   ],
+   "note": "The centre of the water about 3 to 5 degrees below the horizon. Red over green was 1.011 in linear light at #288. I get 0.73 to 0.93 in two photographs of a grey sea under low overcast and 0.969 with the deck's light in the reflection. Changing the base alone raised the median from 124 to 132 through exposure. With the reflection it is 120."
+  },
+  {
    "name": "deck-base-grey-low-sun-0.3km",
    "q": "alt=0.3&cloud=1&date=172&time=18.4&pitch=10&yaw=115&speed=0",
    "reported": "2026-12-02",
