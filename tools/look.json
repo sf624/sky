@@ -93,7 +93,8 @@
     }
    ],
    "note": "At this cover the 20th percentile falls between clear water and solid cloud. It was 160.7 at #288 and is now 139.7. The 5th and 90th stay near 99 and 215. A change in cover or glint can move these too. Check the same columns against their slant optical depth as in #216.",
-   "bad": "#288"
+   "bad": "#288",
+   "fixed": "#290"
   },
   {
    "name": "deck-inside-near-base-0.88km",
