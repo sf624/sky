@@ -986,8 +986,7 @@
      "min": 0.729
     }
    ],
-   "expected": "fail",
-   "note": "Limit: 0.9 times the value of #107, the page before #104. Fails on main at #115 (the even field that #104 brought). Known open flaw of #235 (2026-12-15, clumping 0.710): the larger heaps from 40 km spread a little more evenly than main's (0.761).",
+   "note": "Limit: 0.9 times the value of #107, the page before #104. At #235 the larger heaps spread more evenly (0.710). The cluster mask also follows the local depth, wind and lift from #279.",
    "reference": {
     "#107": {
      "clumping": 0.81
