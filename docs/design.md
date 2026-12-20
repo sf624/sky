@@ -2947,9 +2947,16 @@ the heap, from 0.3 km a straight cut across it.)
 - **The plane.** A map lies on a plane across its lines, through the
   eye, with axes from `mapAxes` (the light's are `shX` and `shY`,
   `shadowAxes`). Each texel is a line. The plane is warped,
-  `x / (SHADOW_K + |x|)` per axis with `SHADOW_K` = 40 km: a texel of the
-  light's map is 78 m wide at the eye, 310 m at 40 km, 1.25 km at 120 km
-  (the column's twice that), and the map's edge is infinitely far. So the
+  `x / (scale + |x|)` per axis. The usual scale `SHADOW_K` is 40 km.
+  A texel of the 1024-wide light map is 78 m wide at the eye, 310 m at
+  40 km and 1.25 km at 120 km. The 512-wide column map's is twice that.
+  On Low the light map is 256 wide. At the usual scale its lines could
+  miss a cloud hiding the sun from the eye and let the glare through.
+  Below the clouds `shadowScale` gives it a 10 km scale, bringing the
+  lines to 78 m apart at the eye at the cost of coarser shadows far out
+  on the sea. From `CB` to `CT` the scale returns smoothly to 40 km.
+  The column and the middle clouds keep their scale throughout.
+  At any scale the map's edge is infinitely far. So the
   map has no edge to fade at: far shadows blur into a mean shade. Across
   the light, a low sun's long shadows take few texels: a shadow 100 km long
   on the sea under a sun 3 degrees high is 5 km long on the plane.
