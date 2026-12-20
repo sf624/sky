@@ -2698,6 +2698,18 @@ each cloud, not on its surface; no normal of the field enters it.
   hundreds of metres apart, and with the sun low it drew bands across the
   towers. The shaded side keeps its light (more cloud towards the light
   than behind), and so do small heaps and thin cloud (little behind).
+- *The shaded sides of tall heaps*. In a view along a wall at 3 km the
+  light that comes back out of the mass left the lower wall almost as
+  bright as the crown. A random walk in the same field, sampled on a
+  grid of 42 m, showed a broader fall in light down the wall. Reduce
+  this part alone (`diffuse`) by a share `0.85 tauCM / (42 + tauCM)`
+  where the sun is high. At 42 of depth towards the light (about 470 m
+  of dense cloud) the reduction is half its limit. It comes in by
+  degrees over the sun's sine from 0.25 to 0.6, the layer's form from
+  0.5 to 0.7 and the height over the base from 120 to 550 m. The
+  undersides, already dark, keep their light. The form and height are
+  those of the view's march, before the steps for light read the field
+  elsewhere. This uses the same depths as the light of the mass.
 - *On a heap, crowns and seams* (`heapCav`, `CAV`): the light scattered
   many times goes from `CAV.x` = 0.62 in a seam between heads to 1 on a
   crown, over its mean (`CAV_MEAN` = 0.77, set so that a heap's light is
