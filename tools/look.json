@@ -65,6 +65,52 @@
    "fixed": "#104"
   },
   {
+   "name": "deck-thin-edges-40km",
+   "q": "date=172&lat=35&time=12&alt=40&pitch=-65&yaw=111.7&cloud=0.8&cirrus=0&quality=max",
+   "reported": "2026-12-20",
+   "wrong": "the thin margins look almost as white as the solid deck under a high sun (#216)",
+   "measures": [
+    {
+     "measure": "lumaPct",
+     "label": "dark water",
+     "p": 5,
+     "min": 85,
+     "max": 112
+    },
+    {
+     "measure": "lumaPct",
+     "label": "thin margins",
+     "p": 20,
+     "min": 120,
+     "max": 150
+    },
+    {
+     "measure": "lumaPct",
+     "label": "thick tops",
+     "p": 90,
+     "min": 205,
+     "max": 225
+    }
+   ],
+   "note": "At this cover the 20th percentile falls between clear water and solid cloud. It was 160.7 at #288 and is now 139.7. The 5th and 90th stay near 99 and 215. A change in cover or glint can move these too. Check the same columns against their slant optical depth as in #216.",
+   "bad": "#288"
+  },
+  {
+   "name": "deck-inside-near-base-0.88km",
+   "q": "date=172&lat=35&time=12&alt=0.88&pitch=-65&yaw=111.7&cloud=0.8&cirrus=0&quality=max",
+   "reported": "2026-12-20",
+   "wrong": "looking down from inside a thick deck, a dark blue patch opens under the eye as if the whole deck were thin (#216)",
+   "measures": [
+    {
+     "measure": "lumaPct",
+     "p": 10,
+     "min": 100,
+     "max": 135
+    }
+   ],
+   "note": "Control for deck-thin-edges-40km. The tenth percentile was 116 at #288. It fell to 78 in a trial that also reduced the two-stream light in fog. The ray here stops at the base with most of the cloud above the eye."
+  },
+  {
    "name": "many-clouds-3km",
    "q": "date=326&time=15.3&cloud=0.8&alt=3.14&yaw=50&pitch=-20&cirrus=0.4",
    "reported": "2026-11-22",

@@ -23,6 +23,7 @@ const float BASE_KM = 8.0;          // size of one tile of the noise
 const float TEXEL_KM = BASE_KM / 128.0;
 const float DETAIL = 7.0;           // tiles of the fine noise per tile (whole numbers: see uDrift)
 const float SIGMA = 90.0;           // extinction inside a dense cloud, per km
+const float CLOUD_MIN_T = 0.01;     // stop the march when less than this gets through
 const int CLOUD_STEPS = int(400.0 / Q_MARCH);
 // The long marches (the clouds, the air, the sky over the sea) run to
 // bounds the compiler cannot know (uRes is never negative), so that it
