@@ -144,7 +144,7 @@ void clouds(vec3 o, vec3 d, float ta, float tb, float jitter,
   // near 2/3, left gaps along one axis in 39 frames: 2.8.)
   shake = fract(vec3(hash(gl_FragCoord.xy + 13.1), hash(gl_FragCoord.yx + 15.3), hash(gl_FragCoord.xy + 19.7))
                 + uPass * vec3(0.618034, 0.4142136, 0.7320508)) - 0.5;
-  float t = ta + jitter * COARSE * dsAir, wsum = 0.0, tsum = 0.0, beyond = 1e9;
+  float t = ta + jitter * COARSE * dsAir, wsum = 0.0, tsum = 0.0, formSum = 0.0, beyond = 1e9;
   // The first stage's rays round this pixel (3 by 3 of them, 6 pixels
   // across) met no cloud before the nearest that one of them met: the
   // clear air before it is not marched again, and the ray starts a little
@@ -206,7 +206,7 @@ void clouds(vec3 o, vec3 d, float ta, float tb, float jitter,
     vec3 p;
     vec4 q;
     for (; i < LONG_N(CLOUD_STEPS); i++) {
-      if (t >= tb || Tc < 0.01 || (Q_GAP == 1 && t > beyond && fPrev < 0.0 && !waiting)) {
+      if (t >= tb || Tc < CLOUD_MIN_T || (Q_GAP == 1 && t > beyond && fPrev < 0.0 && !waiting)) {
         // (A cloud still waiting for its point takes the light of the last
         // sample.)
         need = waiting;
@@ -277,6 +277,10 @@ void clouds(vec3 o, vec3 d, float ta, float tb, float jitter,
         float w = Tc * a;
         wsum += w;
         tsum += w * t;
+        // In the cloud round the eye the ray can end at the base with
+        // a whole deck still overhead. Keep its two-stream light intact
+        // by giving those samples the same weight as a heap.
+        formSum += w * (fog ? 1.0 : formAt);
         Tc *= 1.0 - a;
         // (The depths are compared as what gets through: a log at every
         // step cost 0.3 ms of the frame.)
@@ -1069,8 +1073,20 @@ void clouds(vec3 o, vec3 d, float ta, float tb, float jitter,
     t += next;
     i++;
   }
-  if (Tc < 0.01) Tc = 0.0;
-  if (wsum > 0.0) tBar = tsum / wsum;
+  if (Tc < CLOUD_MIN_T) Tc = 0.0;
+  if (wsum > 0.0) {
+    tBar = tsum / wsum;
+    // A thin sheet lets light escape before it scatters again. Looking
+    // down with the light high, keep (1 - t) / (1 + 12 t) of the multiple
+    // term (fit to traced paths, see design.md). Use the whole ray, with
+    // t continuous at the march's cutoff. For heaps and at grazing
+    // angles the view and the light can cross quite different masses.
+    vec3 up = normalize(o + tBar * d);
+    float sheet = 1.0 - smoothstep(0.5, 0.7, formSum / wsum);
+    float topLight = smoothstep(0.25, 0.75, dot(up, uLight)) * smoothstep(0.0, 0.8, -dot(up, d));
+    float through = max(Tc - CLOUD_MIN_T, 0.0) / (1.0 - CLOUD_MIN_T);
+    sMany *= 1.0 - sheet * topLight * (13.0 * through) / (1.0 + 12.0 * through);
+  }
   // (Only the first stage, which returns above, keeps a light. -2: its
   // march ran out of steps before the end of the ray, so it did not see
   // that the rest is clear: see Q_GAP.)
