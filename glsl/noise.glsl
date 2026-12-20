@@ -141,6 +141,16 @@ void main() {
   if (uZ >= 2.0) {
     // The heads of the heaps (uHeads): of 4, 8, 16 and 32 cells per tile (a head is 4 texels wide at least).
     vec3 p = vec3(uv, uZ - 2.0);
+    // Shear the tile horizontally. A shift independent of its
+    // own axis preserves volume. Integer frequencies keep the seam periodic.
+    // Keep height fixed. A vertical shift brought out horizontal bands
+    // in the shaded towers at sunset (tower-stripes-ac-sun0-4km).
+    for (int i = 0; i < 2 + int(min(uSize, 0.0)); i++) {
+      float f = i == 0 ? 6.0 : 19.0;
+      float a = 0.10 / f;
+      p.x += a * perlin(vec3(0.0, p.yz), vec3(f), 87.0 + f);
+      p.z += a * perlin(vec3(p.xy, 0.0), vec3(f), 88.0 + f);
+    }
     // (In a loop to a bound the compiler cannot know: one copy of heads, not four.)
     vec4 h = vec4(0.0);
     for (int k = 0; k < 4 + int(min(uSize, 0.0)); k++) {
