@@ -3895,7 +3895,7 @@
    ],
    "note": "The middle fifth of the frame, about one degree of sky just above the horizon, with the sun 8.6 degrees up. In linear light on #288 red over green was 1.44 and blue over green 0.38. With the light through the deck spread over the sky they are 1.04 and 0.91. The limits allow a warm horizon. They apply only to the closed deck.",
    "bad": "#288",
-   "fixed": null
+   "fixed": "#292"
   },
   {
    "name": "low-sky-against-high-0.3km-5deg",
