@@ -29,6 +29,7 @@ const USAGE = `usage: node tools/sky.mjs <command> [options]
               the page starts: no shader or console error, no failed request, a first picture in time, not blank (CI runs it)
   glsl        [--levels a,b] [--out DIR]
               every shader text the page hands to the compiler, at each level, through glslangValidator (CI runs it)
+  cloud       --view wall|north|south [--pad KM] [--out DIR]   a still and its low cloud extinction for tools/ref
   drive       SCRIPT.json      a scripted capture (steps, eval, shot, size, mouse; see README)
   perf        [--q QUERY] [--size WxH] [--dpr R] [--mobile] [--cpu N] [--no-gpu] [--seconds S]
               real time: time to the first draw, frame rate, GPU time per draw
@@ -42,7 +43,7 @@ environment:  SKY_GPU=1 (the GPU; default SwiftShader), SKY_CHROME, SKY_CHROME_L
 // Commands that start Chrome, and their time limits (s).
 // look: 64 entries took 519 s alone at 1280x720 on the GPU (e18ddb1); 83 entries, some of them sweeps of a dozen
 // views, ran past 1200 s beside another GPU run. The list grows with every flaw fixed.
-const LIMITS = { trace: 900, stills: 2400, look: 3600, check: 5400, proof: 5400, drive: 900, perf: 300, smoke: 300, glsl: 900 };
+const LIMITS = { trace: 900, stills: 2400, look: 3600, check: 5400, proof: 5400, drive: 900, cloud: 900, perf: 300, smoke: 300, glsl: 900 };
 
 // The options that take no value: `--mobile --dpr 2.6` took '--dpr' as the value of --mobile, and the DPR stayed 1.
 const FLAGS = new Set(['mobile', 'no-gpu', 'sheet', 'warm']);
@@ -110,7 +111,7 @@ async function main() {
     opt.views = opt.views || PROOF_VIEWS;
     opt.size = opt.size || PROOF_SIZE;
   }
-  if (!['trace', 'trace-diff', 'stills', 'img-diff', 'look', 'check', 'drive', 'perf', 'smoke', 'glsl', 'd3d', 'd3dperf', 'proof'].includes(cmd)) throw new Error(`unknown command ${cmd}\n${USAGE}`);
+  if (!['trace', 'trace-diff', 'stills', 'img-diff', 'look', 'check', 'drive', 'cloud', 'perf', 'smoke', 'glsl', 'd3d', 'd3dperf', 'proof'].includes(cmd)) throw new Error(`unknown command ${cmd}\n${USAGE}`);
   // look --from DIR measures stills already made: no Chrome, no queue.
   if (cmd === 'look' && opt.from && !('sheet' in opt)) {
     const { look } = await import('./lib/look.mjs');
@@ -195,6 +196,11 @@ async function main() {
     if (cmd === 'stills') {
       const r = await run.stills(session, page, { views: opt.views, size, dir: out('stills'), base: opt.base && run.resolveBase(opt.base, REPO) });
       return r.ok ? 0 : 1;
+    }
+    if (cmd === 'cloud') {
+      const { capture } = await import('./ref/cloud-grid.mjs');
+      await capture(session, page, out('cloud'), opt.view, +(opt.pad ?? 0));
+      return 0;
     }
     if (cmd === 'drive') {
       // One script, or a list of them run one after another in the same Chrome (one wait in the queue).

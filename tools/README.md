@@ -32,6 +32,7 @@ Output goes to a folder of its own for each run, under `tools/out/` (ignored by 
 | `proof --base DIR\|REV [--views a,b] [--size WxH]` | The refactor proof, for a change that only moves code: `check trace stills` with no ignored class, on a short list of views, page against base. See [The refactor proof](#the-refactor-proof). |
 | `smoke [--size WxH] [--frames N]` | The page starts: no shader that fails to compile or link, no console error or exception, no failed request, a first picture within `SKY_SMOKE_FIRST_MS` (default 360 s), not blank. 320x180, 4 frames. Prints `PASS` or one `FAIL` line for each cause; exit status 1 on failure. CI runs it (see [What CI checks](../docs/development.md#what-ci-checks)). The server answers the files the page's loader fetches, the shaders' files of `glsl/` and the star catalogue of `data/` (`fetchedFile`), 1 s late (`SMOKE.filesMs`), as a slow network would: a page that starts without waiting for them fails. A page whose shader's file or star catalogue does not load (a 404, a 500) says `data-sky="failed"` and fails the run at once. A page that throws at start, or whose module does not load (a 404, a wrong MIME type), never becomes ready: the run ends after `SKY_READY_MS` (default 180 s) with the errors it logged. Then the page opened as a file (`file://`), where a browser does not load its modules: its hero must show the notice, in both languages, with no console error but the failed loads of its modules, shaders' files and data files (lines that name a file of its `js/`, `glsl/` or `data/`; a page without a module skips this). |
 | `glsl [--levels a,b] [--out DIR]` | Every shader text the page hands to the compiler, at each quality level and in the states of `GLSL_STATES` (`lib/glsl.mjs`), through glslangValidator (on PATH, or `SKY_GLSLANG`), each distinct text alone. The page runs on SwiftShader or the GPU, 160x90, with a stand-in for each fragment shader (the script `RECORD` records the texts first, and answers `getShaderSource` with them, so `window.__programs()` names each program). Prints one `FAIL` line for each message not in `GLSL_KNOWN` (its place named as `file:line` of `glsl/`), for each known one that no longer comes, and for each shader, level or name a root asks for that the states leave out; then `PASS` or `FAIL` with the count of programs and texts. The texts are in its folder (`NNN.frag`, and `index.txt`: the programs of each). `--levels` takes some levels only, without the coverage check. CI runs it (see [Checking the code](../docs/development.md#checking-the-code)). |
+| `cloud --view wall\|north\|south [--pad KM] [--out DIR]` | A still and the extinction of its low clouds for [the cloud reference](#the-cloud-reference). |
 | `drive SCRIPT.json` | A scripted capture, for anything else. See below. |
 | `d3d [page\|programs\|switch\|fxc] [--base DIR\|REV] [--runs N] [--q QUERY] [--size WxH] [--frames N] [--limit S] [--shot S --out PREFIX] [--weather W] [--at S] [--warm]` | On WSL only: the start on Windows Chrome's Direct3D 11 (with `--warm`, also a reload and a second visit), the wait for a weather chosen after it, or each program's compile alone (see [Direct3D 11 on Windows](#direct3d-11-on-windows)). Not one of the checks. |
 | `d3dperf [--base DIR\|REV] [--rounds N] [--views a,b] [--frames N] [--size WxH] [--speed KMH] [--fail RATIO] [--limit S]` | On WSL only: the frame time on Direct3D 11 of eleven views, the page against the base (default `origin/main`) in turns, a verdict for each and one line for the pull request (see [Frame time on Direct3D 11](#frame-time-on-direct3d-11-d3dperf)). Not one of the checks. |
@@ -238,7 +239,7 @@ A file may also hold a list of such scripts: they run one after another in the s
 | `SKY_CHROME_LIBS` | Directories put before `LD_LIBRARY_PATH` for Chrome, where it lacks system libraries. |
 | `SKY_WRAP` | The queue for heavy runs: a path to a program that runs its arguments (like `heavy`). Default: `~/.claude/bin/heavy` if it exists. `none`: no queue. |
 | `SKY_MEMORY_MAX` | The memory cap under the queue (default `3G`). |
-| `SKY_TIMEOUT` | The time limit in seconds (defaults: trace 900, stills 2400, look 3600, check 5400, drive 900, perf 300). |
+| `SKY_TIMEOUT` | The time limit in seconds (defaults: trace 900, stills 2400, look 3600, check 5400, drive and cloud 900, perf 300). |
 | `SKY_READY_MS` | How long to wait for the page to be ready (default 180000). |
 | `SKY_LAND_MS` | How long to wait for the land's tiles (`?land=1`) to be on and drawn (default 60000). |
 | `SKY_LAND_TILES` | The folder the land's level 2 is served from (`K/IX_IY.webp`; see [The land's tiles](#the-lands-tiles)). Default `tools/land`. `net`: the index as it is, level 2 from the data site. |
@@ -459,6 +460,56 @@ alternate between cheap and dear ones (14 and 19 ms in `tower`, 12 and
 values (16.0 or 16.5 ms in `tower`, 15.1 or 16.1 ms in `night`). Their
 spread is the largest; the median of five rounds is seldom moved by it.
 
+
+## The cloud reference
+
+Compare one wall of cumulus with light traced through the same cloud. This
+is an offline experiment. The first command uses Chrome, the second only
+Node. Both write into the same directory. Choose a fresh one for each view.
+
+```sh
+SKY_GPU=1 node tools/sky.mjs cloud --view wall --out tools/out/wall
+node tools/ref/cloud.mjs tools/out/wall 256    # quick look
+node tools/ref/cloud.mjs tools/out/wall        # 2048 paths per pixel, several minutes on one core
+```
+
+The three views are the 3 km wall (`wall`, facing east), and the same
+area from 2.2 km looking north and south (`north`, `south`). Each uses
+1280 × 720, maximum quality, a stopped camera, and exposure fixed at that
+view's meter reading on 0942453. The white balance still follows the meter.
+The capture needs the page's WebGL 2 programs. Tested in Linux Chrome on
+the GPU. As with `drive`, allow more time on a software renderer.
+
+`ref/cloud-grid.mjs` takes `page.png` after 56 frames of 33 ms. It then
+links a probe to the cloud pass's shader source in the same tab, reads
+its uniforms and samples `cloudDensity(p, -1., true)`. The result is
+`camera.json` (query, eye in cells, light direction, pitch in radians,
+half field tangent) and `grid.bin` (192 × 128 × 192, 24 cells/km, bytes
+0 to 255 for extinction 0 to 180/km). The grid runs 8 km ahead of the
+eye, 4 km each side and from sea level up. Its axes are forward along the
+horizon, up, left, stored in y, z, x order with x fastest. Try `--pad 1`
+or `--pad 2` to include another 1 or 2 km on all four horizontal sides,
+including behind the eye. Clouds beyond the box cannot cast shadows.
+
+`ref/cloud-mc.mjs` traces paths back from the eye through the cells with
+Henyey–Greenstein g = 0.85, no absorption, a ray to the sun at every
+collision and a fixed seed per pixel. In `reference.json`, each of the
+160 × 90 pixels, row by row from the top left, holds sunlight scattered
+once, sunlight scattered more than once (both per unit irradiance), the
+weights of paths escaping upwards and downwards, and the fraction hitting
+cloud. Misses contribute zero. The two weights multiply boundary radiances
+of 0.065 and 0.009. There is no air or other cloud layer in the solver.
+
+For each pixel with at least 97% hits, `ref/cloud.mjs` compares the mean
+luma of the corresponding 8 × 8 block of the still with the reference
+level `252 sqrt(L / (0.12 + L))`, where L is radiance per hit. It reports
+Pearson correlation with both boundary radiances at zero, normal and
+double strength, and mean page luma by fifth of the normal reference,
+darkest first. The latter shows how much contrast the page kept.
+`reference.png` shows that reference in grey with partial pixels faded
+by their hit fraction. The display curve is only for comparing shading.
+Clouds smaller than a 42 m cell, light from outside the grid and sampling
+noise can all affect the comparison.
 
 ## The reference
 
