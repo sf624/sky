@@ -708,27 +708,42 @@ void main() {
       wide[k] = vg * free * tg[k] * (uNight * vanRhijn * blue + S10 * z.y);
       own[k] = vg * free * seen.x * tz[k] * (uNight * mw * blue + S10 * z.z * z.w);
     }
-    // Under a moon what the eye sees of the stars is set by the light round
-    // each: the sky behind it (the air's light so far and the glows, as
-    // drawn) and the moon's glare in the eye, and by the eye's
-    // adaptation to the moonlit world. The faintest star seen, mLim, is
-    // Crumey's (2014) for that background, less STAR_LOSS. A star is then
-    // shown as a star of the moonless night's scale that much fainter
-    // (shift), at the exposure of a moonless night (uStarLift), and fades
-    // out over its last STAR_FADE magnitudes; so do the Milky Way and the
-    // zodiacal cone. Without a moon (uStarMoon 0) nothing of this applies,
-    // and the stars are as the exposure shows them.
-    float mLim = 99.0, shift = 0.0, ext = 1.0;
-    if (uStarMoon > 0.0) {
+    // What the eye sees of the stars is set by the light round each: the
+    // sky behind it (the air's light so far and the glows, as drawn) and
+    // the moon's glare in the eye, and under a moon by the eye's adaptation
+    // to the moonlit world. The faintest star seen, mLim, is Crumey's (2014)
+    // for that background, less STAR_LOSS under a moon. Where the eye's
+    // limit sets a star, it is shown as a star of the moonless night's scale
+    // that much fainter (shift), at a night's exposure (uStarGap stops up),
+    // and fades out over its last STAR_FADE magnitudes. How far it applies:
+    // - under a moon, by uStarMoon (see starMoonFor), at the moonless
+    //   night's exposure from cruise (uStarGap.x); the Milky Way and the
+    //   zodiacal cone go with it;
+    // - at dusk, by the air's light round the star (dusk: the rods' range,
+    //   all of it under MESOPIC.x, none from MESOPIC.y, a smoothstep in its
+    //   log, as for the rods' share below), at the night eye's exposure
+    //   (NIGHT_OPEN, uStarGap.y), where that shows the star brighter than
+    //   the exposure does. In nautical twilight the exposure shows the sky
+    //   dark, as a camera does, and stars by their light alone came out 1.5
+    //   to 2.5 magnitudes short of Crumey's limit for the sky drawn; the
+    //   eye, adapted to the dusk, sees them. As the night falls the exposure
+    //   rises past it and takes over, so a star only brightens; at night
+    //   and by day the stars are as the exposure shows them. (The dusk's
+    //   share faded out by the night's light instead dimmed the stars by a
+    //   third for a while in that hand-over.)
+    float mLim, dusk, shift, ext;
+    {
       vec4 bg[3];
-      for (int k = 0; k < 3; k++) bg[k] = L[k] + wide[k] + own[k] + uNight * glowNear * pow(uWL[k], vec4(-3.0));
-      float bgY = lightY(bg);
+      for (int k = 0; k < 3; k++) bg[k] = L[k] + wide[k] + uNight * glowNear * pow(uWL[k], vec4(-3.0));
+      float air = CD * max(lightY(bg), 0.0);
+      for (int k = 0; k < 3; k++) bg[k] += own[k];
       float tm = max(degrees(acos(clamp(dot(d, uMoon), -1.0, 1.0))), 1.0);
-      float cd = CD * max(bgY, 0.0) + uMoonLux * glareShape(tm * tm) * smoothstep(MOON_VEIL.x, MOON_VEIL.y, tm);
+      float cd = CD * max(lightY(bg), 0.0) + uMoonLux * glareShape(tm * tm) * smoothstep(MOON_VEIL.x, MOON_VEIL.y, tm);
       float sb = -2.5 * log(max(cd, 1e-9) / 1.08e5) / log(10.0);      // mag per square arcsecond
       mLim = max(max(0.27 * sb + 0.8, 0.383 * sb - 1.44), 0.426 * sb - 2.365) - 0.753 - STAR_LOSS * uStarMoon;
-      shift = uStarMoon * max(6.5 - mLim, 0.0);
-      ext = uStarLift * exp(-0.921 * shift);
+      dusk = 1.0 - smoothstep(log(MESOPIC.x), log(MESOPIC.y), log(max(air, 1e-12)));
+      shift = max(6.5 - mLim, 0.0);
+      ext = exp2(uStarMoon * uStarGap.x) * exp(-0.921 * uStarMoon * shift);
     }
     vec4 st[3];
     for (int k = 0; k < 3; k++) st[k] = vec4(0.0);
@@ -762,11 +777,16 @@ void main() {
       vec4 t = texelFetch(uStars, ivec2(cell.x * SLOTS + s, cell.y), 0);
       if (t.w < 0.0) break;
       float lf = fract(t.w) * LN_FLUX_MAX;           // log of the brightness
-      float fade = 1.0;
-      if (uStarMoon > 0.0) {
-        fade = mix(1.0, smoothstep(0.0, STAR_FADE, mLim - (6.5 - lf / STAR_LN_MAG)), uStarMoon);
-        lf -= STAR_LN_MAG * shift;
-      }
+      // Of its light: the moon's law (1 where uStarMoon is 0), or the dusk's
+      // where that is more (as far as the moon does not set the eye); the
+      // spot's size goes with the one shown.
+      float seen = smoothstep(0.0, STAR_FADE, mLim - (6.5 - lf / STAR_LN_MAG));
+      float byMoon = exp2(uStarMoon * uStarGap.x) * exp(-STAR_LN_MAG * uStarMoon * shift) * mix(1.0, seen, uStarMoon);
+      float byDusk = (1.0 - uStarMoon) * exp2(dusk * uStarGap.y) * exp(-STAR_LN_MAG * dusk * shift) * mix(1.0, seen, dusk);
+      float which = smoothstep(-0.1, 0.1, log(max(byDusk, 1e-30) / max(byMoon, 1e-30)));
+      float lfR = lf - STAR_LN_MAG * mix(uStarMoon, dusk, which) * shift;
+      float amp = max(byMoon, byDusk) * exp(lf - lfR);
+      lf = lfR;
       float rad = narrow * unit * (0.7 + 0.04 * lf);           // a point; the brightest a touch wider
       vec3 e = c - t.xyz;
       float w = core * exp(lf - dot(e, e) / (rad * rad));
@@ -783,12 +803,12 @@ void main() {
       }
       if (w > 1e-3) {
         float tilt = floor(t.w) / 63.0 * 8.0 - 4.0;  // blue to red
-        for (int k = 0; k < 3; k++) st[k] += fade * w * pow(uWL[k], vec4(tilt));
+        for (int k = 0; k < 3; k++) st[k] += amp * w * pow(uWL[k], vec4(tilt));
       }
     }
     // The stars: the core of a star of magnitude 6.5 is STAR_GAIN times the
     // airglow's radiance, each magnitude brighter STAR_LN_MAG brighter.
-    float stars = uNight * STAR_GAIN * free * uStarLift;
+    float stars = uNight * STAR_GAIN * free;
     for (int k = 0; k < 3; k++) {
       G[k] += tk[k] * sun;
       L[k] += tk[k] * (sun + moon * moonMask + stars * st[k]) + wide[k] + ext * own[k];
