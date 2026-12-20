@@ -2055,7 +2055,9 @@
      "max": 0.8
     }
    ],
-   "note": "#63. Across a lit head in the foreground, clear of sky, texture between boxes of 17 and 97 pixels was 0.024 with optical depths alone and 0.032 with the slope of the heads. The finest grain was 0.63% in both."
+   "note": "#63. Across a lit head in the foreground, clear of sky, texture between boxes of 17 and 97 pixels was 0.024 with optical depths alone and 0.032 with the slope of the heads. The finest grain was 0.63% in both.",
+   "bad": "#288",
+   "fixed": "#289"
   },
   {
    "name": "tower-stripes-ac-sun0-4km",
