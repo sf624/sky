@@ -969,12 +969,15 @@ The shaders must run on any WebGL2. The code keeps these rules:
   Direct3D 11 the copy held (the page with that mix and with the cure
   drew within one level of each other). Let the call write arrays of
   their own, zeroed before it (`Ls`, `Gs`), and add them by weight.
-- **`fs` is six programs.** `makeSky` compiles it again with
-  `CLOUD_PASS` defined: that `main` draws the low clouds along each ray
-  (`clouds`, both stages of their light) before the scene, which reads
-  them; with `SHADOW_MAP`: the clouds' depth maps (the shadow and the
-  columns) with the same cloud field; with `TOPS_MAP` (the map of the
-  tops). A change to the field changes all
+- **`fs` has several programs.** With `CLOUD_PASS` defined, its `main`
+  draws the low clouds along each ray (`clouds`, both stages of their
+  light) before the scene, which reads them. At `low`, `linkClouds`
+  compiles the two stages separately (`CLOUD_STAGE`), including the
+  variants measured by `?stats=bench3`. Look up the light program in
+  `cloudLights` after selecting the variant for the view. The one with
+  `CELLS` still takes both stages. `SHADOW_MAP` makes the clouds' depth
+  maps (the shadow and the columns) with the same cloud field and
+  `TOPS_MAP` makes the map of the tops. A change to the field changes all
   of these, and the scene's (the sea reads it). The depth maps' program
   has its uniforms set apart (`S` in `makeSky`): a new uniform that the
   cloud field reads must be set there too. With `CIRRUS_PASS`: the cirrus

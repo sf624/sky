@@ -460,8 +460,17 @@ import { landSayPlace } from './labels.js';
     // (With the middle clouds' lines if the page starts with middle clouds: see `mid`.)
     const midFirst = state.mid > 0;
     const prog = link('fs', '', midFirst);
-    // fs as the low clouds' pass (see CLOUD_PASS).
-    const cloudProg = link('fs', '#define CLOUD_PASS');
+    // At low, let the compiler discard the other stage of the cloud pass
+    // in each draw. The frame program is the key to its light program.
+    // From orbit the one program with CELLS still draws both stages.
+    const cloudLights = new Map();
+    const linkClouds = (defs, mid = false) => {
+      if (levelName !== 'low') return link('fs', defs, mid);
+      const frame = link('fs', defs + '\n#define CLOUD_STAGE 1.0', mid);
+      cloudLights.set(frame, link('fs', defs + '\n#define CLOUD_STAGE 0.0', mid));
+      return frame;
+    };
+    const cloudProg = linkClouds('#define CLOUD_PASS');
     // The middle clouds' programs, all of fs with their lines: the scene
     // that joins them in, their pass (see MID_PASS) and the map of their
     // depth straight up (see MID_MAP). On a page that starts with middle
@@ -1322,7 +1331,8 @@ import { landSayPlace } from './labels.js';
       // The first stage of the clouds' light is the clouds' pass's, the
       // sky's light on the clouds skyProg's (into the bound framebuffer).
       // (The scene with the middle clouds only while there are any.)
-      const p = variant(stage === 0 ? cloudUse : stage === 2 ? skyProg : stage === 3 ? (midOn ? mid.air : airProg) : sceneUse !== prog ? sceneUse : midOn ? mid.scene : prog, turned);
+      let p = variant(stage === 0 ? cloudUse : stage === 2 ? skyProg : stage === 3 ? (midOn ? mid.air : airProg) : sceneUse !== prog ? sceneUse : midOn ? mid.scene : prog, turned);
+      if (stage === 0) p = cloudLights.get(p) || p;
       gl.useProgram(p);
       set(p, view);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
@@ -1836,7 +1846,7 @@ import { landSayPlace } from './labels.js';
     };
     C('uniform1i', 'uPasses', 16);
     C('uniform1i', 'uPassDepth', 17);
-    for (const p of [ciProg, cloudProg, skyProg, airProg, topsProg]) if (p) fixedFor(p);
+    for (const p of [ciProg, cloudProg, ...cloudLights.values(), skyProg, airProg, topsProg]) if (p) fixedFor(p);
     // The middle clouds, once their programs are compiled: the fixed
     // uniforms, the map's own, and a fifth layer in the light's map for
     // their depth straight up (the map is made anew, and drawn again).
@@ -2651,14 +2661,19 @@ import { landSayPlace } from './labels.js';
     // a frame draws its passes and its scene, and which it skips.)
     render.variants = async list => {
       const made = {};
-      for (const [name, pass, defs] of list) made[name] = link('fs', (pass ? `#define ${pass}\n` : '') + defs, midFirst);
-      const progs = programs.slice(-list.length);
+      const first = programs.length;
+      for (const [name, pass, defs] of list) {
+        const text = (pass ? `#define ${pass}\n` : '') + defs;
+        made[name] = pass === 'CLOUD_PASS' ? linkClouds(text, midFirst) : link('fs', text, midFirst);
+      }
+      const progs = programs.slice(first);
       for (let i = 0; i < 900 && parallel && progs.some(([p]) => !gl.getProgramParameter(p, parallel.COMPLETION_STATUS_KHR)); i++) await new Promise(r => setTimeout(r, 100));
       for (const [name] of list) {
-        const p = made[name], entry = progs.find(([q]) => q === p);
         try {
-          check(entry);
-          fixedFor(p);
+          for (const p of [made[name], cloudLights.get(made[name])]) if (p) {
+            check(progs.find(([q]) => q === p));
+            fixedFor(p);
+          }
         } catch (err) {
           delete made[name];
         }
