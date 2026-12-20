@@ -44,8 +44,8 @@
     mid: { pixels: 0.9e6, dpr: 1.5, frame: 0.5, pass: 1, ice: 2048, rolls: 512, shadow: 512, column: 256, cost: 1.4,
       fs: { Q_NV: 12, Q_NSHADE: 5, Q_NFAR: 10, Q_MARCH: '3.0', Q_SHAFTS: 6, Q_SHADOW_TAPS: 4, Q_CI_STEPS: 6, Q_SKY_NS: 5, Q_MIRROR: 1, Q_GOLD: 1 } },
     high: { pixels: HERO_PIXELS.fhd, dpr: 2, frame: 1, keys: true, enlarge: true, airLut: [128, 128, 64], pass: 1, ice: 4096, rolls: 1024, shadow: 1024, column: 512, cost: 7,
-      fs: { Q_MARCH: '1.2', Q_SHAFTS: 12, Q_SHADOW_TAPS: 6, Q_CI_STEPS: 10 } },
-    max: { pixels: Infinity, dpr: 2, frame: 1, minScale: 1, keys: true, enlarge: true, airLut: [128, 128, 64], pass: 1, ice: 4096, rolls: 1024, shadow: 1024, column: 512, cost: 7.3, fs: {} },
+      fs: { Q_MARCH: '1.2', Q_SHAFTS: 12, Q_SHADOW_TAPS: 6, Q_CI_STEPS: 10, Q_GAP: 1 } },
+    max: { pixels: Infinity, dpr: 2, frame: 1, minScale: 1, keys: true, enlarge: true, airLut: [128, 128, 64], pass: 1, ice: 4096, rolls: 1024, shadow: 1024, column: 512, cost: 7.3, fs: { Q_GAP: 1 } },
   };
   const LEVELS = Object.keys(QUALITY);
   const CRUISE = 11;       // km: 36,000 ft
