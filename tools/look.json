@@ -4893,8 +4893,7 @@
      "max": 0.01
     }
    ],
-   "expected": "fail",
-   "note": "The largest flat part in the upper left of the base that is 10 levels paler than the cloud round it, in the cloud mask, as in base-cut-outs-0.3km: 0.0385 bad, 0.0020 fixed. The same view as deck-base-line-0.3km. Known open flaw of #235 (2026-12-15, flatPlate 0.016): the sheet's smooth paler base seen in a gap among the heaps' darker, ragged bases.",
+   "note": "The largest flat part in the upper left of the base that is 10 levels paler than the cloud round it, in the cloud mask, as in base-cut-outs-0.3km. The same view as deck-base-line-0.3km. At #200 it was 0.0385, at #204 it was 0.0020. After #235 the sheet's pale base showed in a gap among the heaps' dark bases (0.016). With finer shade on the base it is 0.0044. Part of the patch still shows below the mask's 120 levels.",
    "bad": "#200",
    "fixed": "#204"
   },
@@ -4921,6 +4920,30 @@
    "note": "The largest flat part round the largest oval that is 10 levels paler than the cloud round it, in the cloud mask, as in base-cut-outs-0.3km: 0.130 bad (and with #204's first commits), 0.023 fixed. The arc at yaw=180 lost its crisp outline too, but a soft pale smooth area stays to its left (flatPlate over the upper 60 %: 0.033 bad, 0.020 fixed), so it has no entry.",
    "bad": "#200",
    "fixed": "#204"
+  },
+  {
+   "name": "deck-base-texture-noon-0.3km",
+   "q": "alt=0.3&cloud=1&date=172&time=12&pitch=30&yaw=180&speed=0",
+   "reported": "2026-12-02",
+   "wrong": "from below by day the overcast deck was a pattern of round dark blobs with broad smooth spaces between them (#205)",
+   "measures": [
+    {
+     "measure": "texture",
+     "label": "texture 3-17 px",
+     "region": [
+      0,
+      0,
+      1,
+      0.4
+     ],
+     "k1": 1,
+     "k2": 8,
+     "min": 0.0035
+    }
+   ],
+   "note": "Contrast of the small folds across the upper 40% of the base. At #281 it was 0.0025, with the finer cells it is 0.0044. A photograph of closed stratocumulus by day gave 0.0043. Streaks could pass too. Check the picture and base-grain-0.3km-noon-flown for noise.",
+   "bad": "#281",
+   "fixed": null
   },
   {
    "name": "deck-base-grey-low-sun-0.3km",

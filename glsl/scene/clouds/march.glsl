@@ -993,22 +993,35 @@ void clouds(vec3 o, vec3 d, float ta, float tb, float jitter,
       vec2 deck = fog ? throughDeck(mu0, tDown, dot(d, upL), COLUMN * under / (1.0 + COLUMN * under))
                       : throughDeck(mu0, tDown, max(dot(d, upL), 0.0), 0.0);
       float below = fog ? 1.0 : basal * smoothstep(2.0, 6.0, above);
-      // From below, a deck shows its cells: thick middles darker, thin rims
-      // lighter, by up to half (at a fifth, a base seen from just under it
-      // was a smooth blur), some 600 m and 100 m across (Worley cells of the
-      // noise, read at 3.5 and 10 times the tile's frequency: texels of 18
-      // and 6 m, whose facets do not show). They are read in one level layer
-      // of the noise: a base is nearly level, and where it crossed from one
-      // layer to the next the bends of the GPU's filter drew long straight
-      // lines. (Beyond a few km they fade: seen so far aslant, they made
-      // streaks.)
+      // From below a deck shows dark cells with bright rims. Make each
+      // read at a fixed height in the noise. Crossing from one layer to
+      // the next drew long straight lines at the bends of the GPU's filter.
+      // Fade beyond a few km, where the cells seen aslant made streaks.
       float cells = 1.0;
       if ((below > 0.0 || slabLevel > 0.0) && !fog) {
-        vec3 qs = q.xyz + vec3(ps.x - p.x, heightAt(ps) - heightAt(p), ps.z - p.z) / BASE_KM;
-        vec4 cn = textureLod(uNoise, vec3(qs.x * 3.5, 0.37, qs.z * 3.5), max(lod + 1.8, 0.0));
-        float cell = 0.65 * cn.g * (2.0 - cn.g) + 0.35 * textureLod(uNoise, vec3(qs.x * 10.0, 0.61, qs.z * 10.0), max(lod + 3.3, 0.0)).g;
+        // Take the pattern at the entry. The light point moves tens of
+        // metres along the ray from frame to frame and smeared the small
+        // cells into streaks. Undo the lean in q over that short step.
+        vec3 entry = d * tIn - p;
+        vec2 baseAt = q.xz + (entry.xz - entry.y * CF_LEAN) / BASE_KM;
+        vec4 wide = textureLod(uNoise, vec3(baseAt.x * 3.5, 0.37, baseAt.y * 3.5), max(lod + 1.8, 0.0));
+        vec4 fine = textureLod(uNoise, vec3(baseAt.x * 10.0, 0.61, baseAt.y * 10.0), max(lod + 3.3, 0.0));
+        // In a thick deck, shade the small folds too. The wide cells bend
+        // the finest ones. Centre the shade near the mean of the mixed
+        // noise and let it approach its limits smoothly. Clipping the
+        // rims across a closed deck left flat patches between round blobs.
+        vec2 fold = baseAt + 0.012 * (wide.ba - 0.46) + 0.005 * (fine.ba - 0.46);
+        vec4 tips = textureLod(uNoise, vec3(fold.x * 33.0, 0.13, fold.y * 33.0), max(lod + 5.0, 0.0));
+        float cell = dot(0.50 * wide + 0.32 * fine + 0.18 * tips, vec4(0.42, 0.28, 0.18, 0.12));
+        float thick = 6.0 * (cell - 0.51);
+        // Keep the bright rims in proportion to the light that gets
+        // through. Without them a thin sheet beside a sunlit heap came
+        // out too dark and left a bright oval on the heap's side.
+        float rim = 0.65 * wide.g * (2.0 - wide.g) + 0.35 * fine.g;
+        float shade = mix(1.0 - 0.65 * thick * inversesqrt(1.0 + thick * thick),
+                          clamp(exp(-5.5 * (rim - 0.66)), 0.5, 1.6), tDown);
         // (An even sheet, the record's smooth, shows 0.3 of them: a ceiling faintly mottled.)
-        cells = mix(1.0, clamp(exp(-5.5 * (cell - 0.66)), 0.5, 1.6), 1.0 - smoothstep(2.0, 6.0, tE));
+        cells = mix(1.0, shade, 1.0 - smoothstep(2.0, 6.0, tE));
         cells += 0.7 * uLow.w * (1.0 - cells);
       }
       // The marched light keeps its relief over the level of a march at the
