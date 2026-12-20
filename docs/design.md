@@ -1002,8 +1002,12 @@ be times the scattering coefficient there. It is made order by order:
   scattered towards the point, and with sunlight bounced off the ground
   (`ALBEDO` = 0.07). 16 bands of height, narrower near the horizon (edges
   at `x |x|` for even `x`), each counted by its share of the sphere, times
-  8 directions over half the sphere, mirrored; 14 steps each. In twilight
-  that light comes from the lit air low on the horizon: 8 even bands, the
+  8 directions over half the sphere, mirrored, with 14 steps each.
+  The mean light and the light from above accumulate sample by sample.
+  All 14 samples and any light from the ground have the same direction,
+  so their sum enters the first and second angular moments once per ray.
+  The aerosol uses that sum divided by the ray's weight.
+  In twilight that light comes from the lit air low on the horizon: 8 even bands, the
   nearest 3.6 degrees off it, missed most of it, and the sky of nautical
   twilight came out 3 to 5 times too dark. The phase functions are the
   means over each direction's cell (`cellPhases`: 48 x 48 points where
