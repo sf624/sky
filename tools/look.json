@@ -2843,7 +2843,7 @@
     }
    ],
    "bad": "#288",
-   "fixed": null,
+   "fixed": "#294",
    "note": "The sun lies behind the dark centre. Low with a 1024-wide light map gives 107 in this box, the old 256-wide map 214."
   },
   {
