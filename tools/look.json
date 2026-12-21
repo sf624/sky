@@ -4163,7 +4163,7 @@
     }
    ],
    "bad": "#294",
-   "fixed": null,
+   "fixed": "#299",
    "note": "Through the middle of the heap at left. On Max the median luma is 190 and the ratio of blue to green in linear light is 1.054."
   },
   {
@@ -4199,7 +4199,7 @@
     }
    ],
    "bad": "#294",
-   "fixed": null,
+   "fixed": "#299",
    "note": "The strip below the horizon lies on the cloud. The sea in it was too blue and dark."
   },
   {
@@ -4235,7 +4235,7 @@
     }
    ],
    "bad": "#294",
-   "fixed": null,
+   "fixed": "#299",
    "note": "The strip below the horizon lies on the cloud. The sea in it was too blue and dark."
   },
   {
