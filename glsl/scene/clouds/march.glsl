@@ -148,6 +148,17 @@ void clouds(vec3 o, vec3 d, float ta, float tb, float jitter,
   // (By the pixel's footprint over the height it looks down, and by the march's finest step in a cloud, both where the
   // ray enters the layer, km: see HEAP_LOD.)
   heapHold = smoothstep(HEAP_HOLD.x, HEAP_HOLD.y, 0.8 * pix * max(ta, 0.0) * upCos) * (1.0 - smoothstep(HEAP_HOLD.z, HEAP_HOLD.w, FINE * ds));
+  // Looking down on a deck, Low's long steps blurred the folds in the
+  // light map and left dark pits between the heads. Halve the step's
+  // share of the filter width and of the spacing towards the light.
+  // Keep the stride along the view. With shorter strides the map ran
+  // out of steps and showed the sea through the deck on shallow rays.
+  // Fade out as the first spacing towards the light at the top of
+  // the layer reaches 90 to 135 m. Finer reads far above made spots.
+  float nearby = 1.0 - smoothstep(HEAP_HOLD.z, HEAP_HOLD.w, 0.6 * ds);
+  float lightWidth = Q_LITE == 1 && uStage == 0.0
+    ? 1.0 - 0.5 * nearby * smoothstep(0.0, 0.1, -d.y) * smoothstep(0.5, 0.85, uCloud + uLow.z)
+    : 1.0;
   // The march shakes the noise of the tile too, near the eye (see
   // cloudShape): read through the GPU's filter its surfaces are facets 62 m
   // across, and from inside a cloud's fringe the fog showed them as flat
@@ -242,7 +253,7 @@ void clouds(vec3 o, vec3 d, float ta, float tb, float jitter,
       }
       ds = max(DS_NEAR, t * min(DS_REL * (1.0 + t / L), rel));
       dsAir = max(DS_MIN, ds);
-      lod = log2(max(0.8 * pix * t, 0.2 * ds) / TEXEL_KM);
+      lod = log2(max(0.8 * pix * t, 0.2 * ds * lightWidth) / TEXEL_KM);
       p = d * t;
       f = cloudField(p, lod, true, y, bump, body, edge, lump, q, fb);
       if (f > 0.0) cavE = heapCav;
@@ -414,7 +425,7 @@ void clouds(vec3 o, vec3 d, float ta, float tb, float jitter,
       // (Not over an even sheet, the record's smooth: its billows are those of the fine noise at every distance, and
       // with short steps near the eye they no longer shaded one another there: under a low sun the sheet was flat
       // within a few km, textured beyond, and the two met in an arc.)
-      float step = max(clamp(0.00625 * tE, mix(LIGHT_MIN, 0.05, uLow.w), 0.05), 0.6 * ds);
+      float step = max(clamp(0.00625 * tE, mix(LIGHT_MIN, 0.05, uLow.w), 0.05), 0.6 * ds * lightWidth);
       // even: a sheet that is smooth or thin by its record (low.smooth, low.depth under 1). On its level top the depth
       // over the light's first two steps (tauF) is all or nothing as the first step's middle falls inside the cloud or
       // over it, and that follows the angle of the view: from 11 km a ring round the eye, darker inside, with blocks.
