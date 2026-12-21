@@ -5425,7 +5425,7 @@
     }
    ],
    "bad": "#294",
-   "fixed": null,
+   "fixed": "#296",
    "note": "On Low the disc has a radius of 0.78 of a frame pixel. The point vanished in the old 1.5-pixel fade. The only point of light in this 32 by 32 square is the moon. Sum its light in a 9 by 9 square over the local sky. With the same camera on Max at 720 rows the sum here is 1.07."
   },
   {
@@ -5451,7 +5451,7 @@
     }
    ],
    "bad": "#294",
-   "fixed": null,
+   "fixed": "#296",
    "note": "On Mid the radius is 1.35 frame pixels. The old fade left a third of the light or less. The only point of light in this 32 by 32 square is the moon. Sum its light in a 9 by 9 square over the local sky. With the same camera on Max at 720 rows the sum here is 1.07."
   },
   {
