@@ -61,6 +61,52 @@ float airRunOf(float f, vec3 o, vec3 d, float t0, float t1, float orbit) {
 }
 float airRun(float f, vec3 o, vec3 d, float t0, float t1) { return airRunOf(f, o, d, t0, t1, orbitShare()); }
 
+const float FOLD_REACH = 0.21;   // km to either side of the sample
+// A low sun lights the side of a fold that faces it. Read the height
+// change along the light from the first pass's entry distances.
+// A fixed number of pixels lost the folds on a large canvas. Aim 210 m
+// each way on the deck, at least a pixel and a half from end to end.
+float deckSlope(vec3 d, float t, vec3 up, float mu) {
+  vec3 side = uLight - mu * up, along = normalize(side);
+  // The change in the projected point per km along the deck, in map pixels.
+  vec3 v = d * uCam, h = along * uCam;
+  float scale = 4.0 * uTan * Q_PASS / uRes.y;
+  vec2 rate = (h.xy - v.xy * (h.z / v.z)) / (scale * max(t, 0.001) * v.z);
+  vec2 off = rate * max(FOLD_REACH, 0.78 / max(length(rate), 0.001));
+  off *= 32.0 / max(32.0, max(abs(off.x), abs(off.y)));
+  vec2 at = (gl_FragCoord.xy + uJitter - uMapJitter - 0.5 - uMapNewShift) * 0.5;
+  ivec2 last = ivec2(ceil(uRes / (2.0 * Q_PASS))) - 1;
+  vec3 span = vec3(0.0);
+  for (int i = 0; i < 2; i++) {
+    float s = i == 0 ? 1.0 : -1.0;
+    vec2 loc = clamp(at + s * off, vec2(0.0), vec2(last));
+    ivec2 ij = ivec2(floor(loc));
+    vec2 w = fract(loc);
+    float hit = 0.0;
+    // The distances are packed in an integer map. Taking just the
+    // nearest made the shade flicker in flight as the map shifted.
+    for (int j = 0; j < 4; j++) {
+      ivec2 shift = ivec2(j % 2, j / 2);
+      vec2 weight = mix(1.0 - w, w, vec2(shift));
+      float entry = unpackHalf2x16(texelFetch(uLightMap, ivec3(min(ij + shift, last), uMapNew), 0).x).x;
+      if (entry <= 0.0) return 0.0;
+      hit += entry * weight.x * weight.y;
+    }
+    vec2 pixel = (loc * 2.0 + 0.5 + uMapNewShift + uMapJitter) * Q_PASS;
+    vec3 ray = normalize(uCam * vec3((2.0 * pixel - uRes) * (uTan / uRes.y), 1.0));
+    span += s * hit * ray;
+  }
+  // Count less of a short pair at the frame's edge. Dropping it altogether
+  // left a straight line across the cloud. Fade out where the two rays
+  // reach different banks, or their spacing no longer resolves the folds.
+  float rise = dot(span, up), width = length(span - rise * up);
+  float weight = smoothstep(0.05, 0.13, width) * (1.0 - smoothstep(0.45, 0.8, width))
+               * (1.0 - smoothstep(0.55, 1.0, abs(rise) / max(width, 0.001)));
+  float facing = clamp(dot(span, along) / max(width, 2.0 * FOLD_REACH), 0.0, 1.0);
+  float slope = -rise * length(side) / max(length(span), 2.0 * FOLD_REACH);
+  return weight * facing * clamp(slope / max(0.20, mu), -1.0, 1.0);
+}
+
 // How far from the eye a march through a layer of cloud whose top is at
 // height top (km) goes: near km, as tuned up to ORBIT_KM.x; from orbit, as
 // far as a ray can meet that top, past the limb (2540 km from 400 km). Up
@@ -1173,7 +1219,7 @@ void clouds(vec3 o, vec3 d, float ta, float tb, float jitter,
     i++;
   }
   if (Tc < CLOUD_MIN_T) Tc = 0.0;
-  if (wsum > 0.0) {
+  if (uStage > 0.5 && wsum > 0.0) {
     tBar = tsum / wsum;
     // A thin sheet lets light escape before it scatters again. Looking
     // down with the light high, keep (1 - t) / (1 + 12 t) of the multiple
@@ -1185,6 +1231,20 @@ void clouds(vec3 o, vec3 d, float ta, float tb, float jitter,
     float topLight = smoothstep(0.25, 0.75, dot(up, uLight)) * smoothstep(0.0, 0.8, -dot(up, d));
     float through = max(Tc - CLOUD_MIN_T, 0.0) / (1.0 - CLOUD_MIN_T);
     sMany *= 1.0 - sheet * topLight * (13.0 * through) / (1.0 + 12.0 * through);
+    // From above, on the thick part of a sheet. The longer steps used
+    // from far away lose more of the shade between the folds.
+    float mu = dot(up, uLight), view = -dot(up, d);
+    if (sheet > 0.0 && view > 0.55 && mu > 0.06 && mu < 0.82 && through < 0.10) {
+      float sun = smoothstep(0.06, 0.20, mu) * (1.0 - smoothstep(0.45, 0.82, mu));
+      float face = sheet * smoothstep(0.55, 0.90, view) * (1.0 - smoothstep(0.005, 0.10, through));
+      // Divide out the quality factor. Otherwise Low gets the gain
+      // of a distant deck at cruise height, making the troughs too dark.
+      float gain = mix(0.25, 0.59, smoothstep(0.06, 0.16, ds / Q_MARCH));
+      // If the step exceeds the reach, the uncertainty in the hit
+      // distances can dominate the rise. At Low the shade shimmered.
+      gain *= min(1.0, FOLD_REACH / ds);
+      sMany *= 1.0 + gain * sun * face * deckSlope(d, tBar, up, mu);
+    }
   }
   // (Only the first stage, which returns above, keeps a light. -2: its
   // march ran out of steps before the end of the ray, so it did not see

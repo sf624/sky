@@ -65,6 +65,53 @@
    "fixed": "#104"
   },
   {
+   "name": "deck-folds-40km",
+   "q": "date=172&lat=35&time=17.88&alt=40&pitch=-65&yaw=111.7&cloud=0.95&cirrus=0&quality=max",
+   "reported": "2026-12-21",
+   "wrong": "the folds of a thick deck lose their shade under a low sun when seen from far above (#216)",
+   "measures": [
+    {
+     "measure": "relief",
+     "label": "folds",
+     "region": [
+      0.25,
+      0.25,
+      0.5,
+      0.5
+     ],
+     "min": 0.035,
+     "max": 0.056
+    },
+    {
+     "measure": "grain",
+     "label": "fine noise",
+     "region": [
+      0.25,
+      0.25,
+      0.5,
+      0.5
+     ],
+     "max": 1.65
+    },
+    {
+     "measure": "lumaPct",
+     "label": "median",
+     "region": [
+      0.25,
+      0.25,
+      0.5,
+      0.5
+     ],
+     "p": 50,
+     "min": 180,
+     "max": 210
+    }
+   ],
+   "bad": "#294",
+   "fixed": null,
+   "note": "The middle of a nearly solid deck. The long steps here lose the shade on the side away from the sun. Relief was 0.030 at #294. Bound the fine grain and the median too, as noise and darkening can both lift the score."
+  },
+  {
    "name": "deck-thin-edges-40km",
    "q": "date=172&lat=35&time=12&alt=40&pitch=-65&yaw=111.7&cloud=0.8&cirrus=0&quality=max",
    "reported": "2026-12-20",
