@@ -256,10 +256,12 @@ const float uStage = CLOUD_STAGE;
 uniform float uStage;
 #endif
 // The first stage's last four maps, the layers of uLightMap: layer l's rays
-// went through one of the four frame pixels of each 2 by 2, uMapShift[l] (0
-// or 1 across and up), so that together the four sample every pixel.
-// uMapNew: the layer drawn last (by this frame's first stage), and its
-// shift (uMapNewShift). For each layer, the camera it was drawn
+// went through one of the four frame pixels of each 2 by 2, so that
+// together the four sample every pixel. uMapShift[l] is the offset
+// (0 or 1 across and up) plus, as a half-size frame settles, the
+// jitter of that layer less this frame's jitter. uMapNew is the layer
+// drawn last. Its uMapNewShift stays at the integer offset in both
+// stages. For each layer, the camera it was drawn
 // with (uMapCam), how far the eye has moved since, km (uMapWay.xyz; w: 1
 // where it may be read, 0 where it is from before the view or the light
 // changed), and the frame's size and tan(vertical fov / 2) then (uMapView).

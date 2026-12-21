@@ -485,15 +485,14 @@ void clouds(vec3 o, vec3 d, float ta, float tb, float jitter,
       if (uStage > 0.5) {
         // The four maps (see uLightMap): where each saw the place at which
         // this ray enters the cloud (the eye's way since taken in, as in the
-        // shader "mean"). A texel stands for the frame pixel its ray went
-        // through, wherever in it the ray fell: this pixel takes the texels
-        // within a pixel of where its own middle lay in that map's frame,
-        // by a tent a pixel wide either way (over the four maps those add
-        // up to 1 everywhere), where they met the cloud at the same distance
-        // from their eye. At rest that is the one texel whose ray went
-        // through this pixel, and the four maps are one of the frame's full
-        // size; in flight it is that map read bilinearly where the clouds
-        // have gone. Where less than MAP_HELD of it met this cloud (after
+        // shader "mean"). Take the nearest texel of each layer by a
+        // tent a pixel wide either way, where the ray met the cloud at
+        // the same distance from its own eye. At rest the four maps
+        // give one texel per pixel. As a half-size frame settles the
+        // shifts also take in where each ray crossed its pixel, so the
+        // weights may no longer add up to one. In flight read the map
+        // bilinearly where the clouds have gone.
+        // Where less than MAP_HELD of it met this cloud (after
         // the view changed, at outlines that the eye's way has uncovered),
         // the last map read round this pixel makes up the rest. (One map
         // read so each frame, its grid moved from frame to frame: the mean

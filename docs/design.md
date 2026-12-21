@@ -2497,16 +2497,25 @@ was, and the frame's size (`uMapCam`, `uMapWay`, `uMapView`); a jump of
 the view or a change of the light makes the older layers unread. Stage 1
 draws the picture and, at a cloud's light, finds where each layer saw
 the place at which its ray enters the cloud (the eye's way since taken
-in, as in the shader `mean`), as a frame pixel less this frame's jitter:
-a texel stands for the pixel its ray went through, wherever in it the
-ray fell. It takes the texels within a pixel of there, by a tent a pixel
-wide either way (over the four layers those add up to 1 everywhere),
-whose ray entered the cloud at the same distance from its own eye
-(within 4 % plus 30 m: a bilateral upsampling, after Kopf et al. 2007).
-At rest that is the one texel whose ray went through the pixel: the four
-layers are a map of the frame's full size, at a quarter of its cost a
-frame. In flight it is that map read bilinearly where the clouds have
-gone. The values kept are of places on the cloud (the depths towards the
+in, as in the shader `mean`), as a frame pixel less this frame's jitter.
+It takes the nearest texel of each layer by a tent one pixel wide
+either way if that ray entered the cloud at the same distance from
+its own eye (within 4 % plus 30 m, a bilateral upsampling after Kopf
+et al. 2007). In flight that reads the map bilinearly where the
+clouds have gone. At rest the four layers give one texel per pixel,
+at a quarter of the cost of drawing the whole map each frame.
+
+In half-size frames (Low and Mid) a step every second pixel showed
+on cloud edges as the picture settled. Each layer has a jitter of
+its own. After eight still frames with the same light, ease the
+difference between each layer's jitter and the frame's into its
+offset (`uMapShift`) over `SETTLE` frames. The tent then follows
+the sample within its pixel. Its weights can sum to more or less
+than one. The new layer keeps its integer offset (`uMapNewShift`)
+for drawing and for the separate soft read, which already accounts
+for both jitters.
+
+The values kept are of places on the cloud (the depths towards the
 light and up, the sky the place sees); only the distance is the eye's,
 and it is checked against the place's distance from that layer's eye.
 The tent gives `tauF`, the crisp shadows of the small billows, which
