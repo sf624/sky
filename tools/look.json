@@ -3012,7 +3012,7 @@
     }
    ],
    "bad": "#294",
-   "fixed": null,
+   "fixed": "#297",
    "note": "The light maps and the frame sample different places in their pixels. Check the contrast on even and odd steps and keep the fine detail too. With Low drawing each frame at full size here, the two measures read 0.056 and 2.08."
   },
   {
