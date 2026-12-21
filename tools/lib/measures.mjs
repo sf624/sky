@@ -666,30 +666,42 @@ function lightPoints(R, k, t) {
 // levels as shown, not relative to the region: a star the screen shows 12 levels over a black sky is seen, one
 // 3 levels over it is not.
 // With opt.scale (a width in px, 1280 say), the picture is first brought to that width (binned, below), so that
-// pictures drawn at different sizes are counted at the same angle a pixel: a star of the same light shows the
-// same there whatever the size it was drawn at.
+// pictures drawn at different sizes are counted at the same angle per pixel. A point spread over more pixels
+// can still fall below the threshold.
 export function stars(img, { region: box, k = 4, t = 12, scale } = {}) {
   const R = region(scale ? binned(img, scale) : img, box);
   return lightPoints(R, k, t).length / (R.w * R.h) * 1e4;
 }
 
-// binned: the picture brought to `scale` px across (and as many rows as keep its shape) by the mean of the linear
-// light (the power 2.2 the page encodes with) of the pixels that fall into each new pixel, in levels as shown
-// again. The light of a point is kept, wherever its pixels were: a picture of 2560 x 1440 binned to 1280 is the
-// picture a screen of 1280 x 720 shows of it.
+// binned: average linear light (the page encodes it with power 2.2) over each output pixel, then return to
+// levels as shown. A source pixel that straddles a boundary contributes on both sides, even when enlarging.
 export function binned(img, scale) {
   if (img.w === scale) return img;
-  const w = scale, h = Math.max(1, Math.round(img.h * scale / img.w)), sum = new Float64Array(w * h * 3), n = new Float64Array(w * h);
-  for (let y = 0; y < img.h; y++) {
-    const Y = Math.min(h - 1, Math.floor(y * h / img.h));
-    for (let x = 0; x < img.w; x++) {
-      const X = Math.min(w - 1, Math.floor(x * w / img.w)), s = (y * img.w + x) * 3, d = Y * w + X;
-      for (let c = 0; c < 3; c++) sum[d * 3 + c] += (img.rgb[s + c] / 255) ** 2.2;
-      n[d]++;
+  const w = scale, h = Math.max(1, Math.round(img.h * scale / img.w));
+  const rgb = new Uint8Array(w * h * 3), linear = Float64Array.from({ length: 256 }, (_, i) => (i / 255) ** 2.2);
+  // Count the overlap in integer units. A source pixel spans w by h units, an output pixel img.w by img.h.
+  const area = img.w * img.h, level = (sum) => Math.round(255 * (sum / area) ** (1 / 2.2));
+  for (let y = 0; y < h; y++) {
+    const y0 = y * img.h, y1 = y0 + img.h;
+    for (let x = 0; x < w; x++) {
+      const x0 = x * img.w, x1 = x0 + img.w;
+      let r = 0, g = 0, b = 0;
+      for (let sy = Math.floor(y0 / h); sy * h < y1; sy++) {
+        const dy = Math.min(y1, (sy + 1) * h) - Math.max(y0, sy * h);
+        for (let sx = Math.floor(x0 / w); sx * w < x1; sx++) {
+          const dx = Math.min(x1, (sx + 1) * w) - Math.max(x0, sx * w);
+          const s = (sy * img.w + sx) * 3, weight = dx * dy;
+          r += linear[img.rgb[s]] * weight;
+          g += linear[img.rgb[s + 1]] * weight;
+          b += linear[img.rgb[s + 2]] * weight;
+        }
+      }
+      const d = (y * w + x) * 3;
+      rgb[d] = level(r);
+      rgb[d + 1] = level(g);
+      rgb[d + 2] = level(b);
     }
   }
-  const rgb = new Uint8Array(w * h * 3);
-  for (let i = 0; i < w * h; i++) for (let c = 0; c < 3; c++) rgb[i * 3 + c] = Math.round(255 * Math.min(1, sum[i * 3 + c] / Math.max(n[i], 1)) ** (1 / 2.2));
   return { w, h, rgb };
 }
 

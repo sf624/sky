@@ -261,6 +261,27 @@ test('stars: points 12 levels or more over their surroundings, per 10 000 px', (
   assert.ok(Math.abs(M.stars(img, { t: 5 }) - 4 / (200 * 50) * 1e4) < 1e-9);
 });
 
+test('binned: a uniform sky stays uniform when enlarged to count stars', () => {
+  const sky = pic(80, 45, () => [40, 45, 50]);
+  assert.equal(M.stars(sky, { scale: 128 }), 0);
+  assert.deepEqual(M.binned(sky, 128), pic(128, 72, () => [40, 45, 50]));
+});
+
+test('binned: the shared pixel of a red and a blue point mixes their linear light', () => {
+  const sky = pic(2, 1, (x) => x ? [0, 0, 255] : [255, 0, 0]);
+  const half = Math.round(255 * 0.5 ** (1 / 2.2));
+  assert.deepEqual(M.binned(sky, 3), pic(3, 2, (x) => [[255, 0, 0], [half, 0, half], [0, 0, 255]][x]));
+});
+
+test('binned: moving a point across a bin edge preserves its light at fractional scales', () => {
+  for (const scale of [8, 13]) for (let k = 0; k < 10; k++) {
+    const sky = pic(10, 5, (x, y) => x === k && y === k % 5 ? [255, 0, 0] : 0);
+    const { w, h, rgb } = M.binned(sky, scale);
+    const light = rgb.reduce((sum, v) => sum + (v / 255) ** 2.2, 0);
+    assert.ok(Math.abs(light * 50 / (w * h) - 1) < 0.02, `${scale} at ${k}: ${light}`);
+  }
+});
+
 test('binned, stars with scale, starLight: a point keeps its light and its count at every drawing size', () => {
   // The same stars drawn at 200 x 50 (one px each) and at 400 x 100 (2 x 2 px each, as bright as the one: the
   // same light over the same angle), over a sky of 5 levels.
