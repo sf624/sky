@@ -2776,6 +2776,75 @@
    "note": "Linear light over the upper half: r/g 1.738 on main 3678899 (the base lit from below wherever the sun stood under the level at its place, and by the cosine's floor from above); 0.741 with the light from below through the layer where it went down through it (midSlant) and the sun's height alone."
   },
   {
+   "name": "deck-horizon-dry-low-0.8km",
+   "q": "alt=0.8&cloud=1&date=172&time=18.4&pitch=10&yaw=115&speed=0&quality=low&haze=0&expo=1.276",
+   "reported": "2026-11-19",
+   "wrong": "a bright orange line under a closed deck on Low even without haze (#73)",
+   "measures": [
+    {
+     "measure": "meanColour",
+     "label": "horizon b/g",
+     "region": [
+      0.4,
+      0.644,
+      0.2,
+      0.014
+     ],
+     "of": "bg",
+     "min": 0.8
+    }
+   ],
+   "bad": "#288",
+   "fixed": null,
+   "note": "A ray just under the cloud base ran out of steps on Low. Fixed exposure isolates the opening from the change in the meter. The middle fifth of the horizon should be grey-blue here."
+  },
+  {
+   "name": "deck-horizon-dry-mid-0.8km",
+   "q": "alt=0.8&cloud=1&date=172&time=18.4&pitch=10&yaw=115&speed=0&quality=mid&haze=0&expo=1.276",
+   "reported": "2026-11-19",
+   "wrong": "a bright orange line under a closed deck on Mid even without haze (#73)",
+   "measures": [
+    {
+     "measure": "meanColour",
+     "label": "horizon b/g",
+     "region": [
+      0.4,
+      0.644,
+      0.2,
+      0.014
+     ],
+     "of": "bg",
+     "min": 0.8
+    }
+   ],
+   "bad": "#288",
+   "fixed": null,
+   "note": "A ray just under the cloud base ran out of steps on Mid. Fixed exposure isolates the opening from the change in the meter. The middle fifth of the horizon should be grey-blue here."
+  },
+  {
+   "name": "deck-horizon-dry-low-0.3km",
+   "q": "alt=0.3&cloud=1&date=172&time=18.4&pitch=10&yaw=115&speed=0&quality=low&haze=0&expo=1.276",
+   "reported": "2026-11-19",
+   "wrong": "a bright orange line under a closed deck on Low even without haze (#73)",
+   "measures": [
+    {
+     "measure": "meanColour",
+     "label": "horizon b/g",
+     "region": [
+      0.4,
+      0.649,
+      0.2,
+      0.008
+     ],
+     "of": "bg",
+     "min": 0.8
+    }
+   ],
+   "bad": "#288",
+   "fixed": null,
+   "note": "A ray to the sea cut short its neighbour above the horizon. Fixed exposure isolates the opening from the change in the meter. The middle fifth of the horizon should be grey-blue here."
+  },
+  {
    "name": "sheet-horizon-noon-0.3km",
    "q": "weather=altostratus&cloud=0&date=172&time=12&alt=0.3&yaw=180&pitch=4",
    "reported": "2026-11-27",

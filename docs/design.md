@@ -2349,7 +2349,16 @@ grows with them.
 - In clear air the field tells roughly how far the next surface is: steps
   of `0.6 * |f|`, between `FINE * ds` and `COARSE * dsAir`. A long stride
   that lands inside a cloud steps back, and the next three steps in clear
-  air are at most `ds`, so edges come out crisp. Under a sheet's top as it
+  air are at most `ds`, so edges come out crisp.
+  Just below the base the ray can use up all its steps (100 on Low,
+  133 on Mid) in clear air while the base stays a few metres overhead.
+  On those two settings, up to `ORBIT_KM.x`, it can also step up to
+  that base at the ray's steepest rise over the stride, allowing for
+  a fall of 20 m per km in the base and up to 10 m of fine noise
+  below a heap. The same limit of `COARSE * dsAir` and the same
+  step back apply. From orbit the base can be steeper where the
+  weather map turns.
+  Under a sheet's top as it
   stands without its domes but over the top sunk between them
   (`sheetGap`, how far over it, from the profile solved for the field's
   0), a ray going down steps 0.5 to 0.8 of the way down to the sunk top
@@ -2553,10 +2562,14 @@ of a stride further for each pixel and frame); and where none of them met
 any cloud, nor does this ray (a cloud that all of them miss is under 2
 pixels wide; a few specks of a pixel or two go, from 11 km). Together
 these took a third off the second stage among the heaps and under a deck.
-At `low`, `high` and `max` (`Q_GAP`), where one of those rays met no cloud, the ray also
-ends once it is clear of the farthest cloud that the others met, by a
-fifth of that distance and 2 km: what lies beyond, the ray that met none
-has found clear a pixel or two away. Rays that slipped past the edge of
+At `low`, `high` and `max` (`Q_GAP`), the ray can also end once it is
+clear of the farthest cloud the others met, by a fifth of that distance
+and 2 km. One neighbour must have found the air clear beyond it.
+A first-stage ray that ran out of steps (`-2`) cannot tell us that.
+A ray that met no cloud on its way to the sea (`-1.5`) counts only for
+another ray to the sea. A ray going on above the horizon needs one that
+went on too (`-1`, see `cloudMiss`). Otherwise the sun can shine through
+the foot of a closed deck in a narrow orange line. Rays that slipped past the edge of
 a near cloud marched on towards the horizon, up to `CLOUD_STEPS` steps,
 and the GPU runs a pixel with its neighbours: a block of 8 by 8 pixels
 took as long as its slowest. Counted at `low` on a phone's screen (411 x
