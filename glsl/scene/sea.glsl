@@ -632,7 +632,7 @@ void addSea(vec3 pg, vec3 d, float t, vec3 od, float betaM, float extM, float vi
       // towards the horizon mirrored a white sky.
       float lodk = log2(max(2.0 * sigma * dist / ck, 0.06) / TEXEL_KM);
       vec3 xk = ps - eye() + uk * dist;
-      float tv = 0.0;
+      float tv = 0.0, form = 1.0;
 //[ middle clouds
       for (int i = 0; i < LONG_N(uCloud > 0.0 ? 4 : 0); i++) {
 //| without
@@ -641,9 +641,17 @@ void addSea(vec3 pg, vec3 d, float t, vec3 od, float betaM, float extM, float vi
         vec2 h = i == 0 ? vec2(-0.275, 0.25) : i == 1 ? vec2(0.0, 0.3) : i == 2 ? vec2(0.375, 0.45) : vec2(1.3, 1.4);
         float y, bump, body, edge;
         float f = cloudField(xk + n * h.x, lodk, false, y, bump, body, edge);
-        if (f > 0.0) tv += cloudExtinction(f, min(lodk, 2.0), y, body, edge) * h.y;
+        if (f > 0.0) {
+          tv += cloudExtinction(f, min(lodk, 2.0), y, body, edge) * h.y;
+          form = min(form, formAt);
+        }
       }
-      vec2 deck = throughDeck(max(c, 0.0), 1.0 / (1.0 + COLUMN * tv), ck, 0.0);
+      float tDown = 1.0 / (1.0 + COLUMN * tv);
+      // The reflected ray sees the bottom of the column. Use its full
+      // depth and the most sheet-like of its cloudy samples.
+      float slab = baseSlab(1.0 - smoothstep(0.5, 0.7, form), tv, ck);
+      float spread = baseSpread(dot(n, uSun), tDown, slab);
+      vec2 deck = throughDeck(max(c, 0.0), tDown, ck, 0.0) * vec2(1.0 - spread, 1.0 + spread);
       float sk = exp(-tv / ck);
 //[ middle clouds
       // (Behind the low clouds, the middle clouds: their base over what is left of the sky; and they dim the low bases,
