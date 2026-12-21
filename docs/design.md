@@ -2376,9 +2376,19 @@ grows with them.
   `dsAir` where little does; in a faint fringe as long as takes a seventh
   of the light, up to `dsAir`.
 - The detail of the noise read (`lod`) follows the pixel's footprint at
-  that distance, or a fifth of the step if that is larger. From far
-  above, the reads of a heap's shape (its heads large and small, the
-  sharpness of its edge) keep a level of detail: no coarser than
+  that distance, or a fifth of the step if that is larger. On `low`,
+  looking down on a nearby deck, the first stage uses a tenth. It also
+  halves the part of the first step towards the light set by the view
+  step (from 0.6 to 0.3 of it). With the wider filter the folds ran
+  together, and with the longer steps the gaps between them went dark.
+  The change fades in as the layer goes from heaps to sheet, and out
+  towards the horizon. It also fades out as the original spacing
+  towards the light at entry grows from 90 to 135 m. Far above the
+  deck, finer reads made spots. The stride along the view keeps its
+  range. Shortening that too left holes in the deck seen at a shallow
+  angle from 2.3 km.
+- From far above, the reads of a heap's shape (its heads large and small,
+  the sharpness of its edge) keep a level of detail: no coarser than
   `HEAP_LOD` = -2.4, as finely as from 11 km at 720 lines, and the mean
   over frames takes a pixel's share of each heap, as a camera does. Read
   at the pixel's own level, a heap's heads were smoothed to their mean
