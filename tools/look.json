@@ -4131,6 +4131,114 @@
    "note": "Haze 4, towards the sun (its yaw 86.5 at that time). 209 and 242 on main at #172; 154 and 228 with the table summed along the ray's pieces. The page's linear light over the reference's on the rays 1 to 3 degrees up towards the sun: 2.7 to 4.0 before, 0.89 to 0.92 after."
   },
   {
+   "name": "heap-gap-low-1.8km",
+   "q": "date=172&time=13&alt=1.8&cloud=0.7&pitch=0&yaw=100&quality=low&res=1",
+   "size": "334x636",
+   "reported": "2026-12-21",
+   "wrong": "a band of blue cuts the white head off a heap on Low (#73)",
+   "measures": [
+    {
+     "measure": "meanColour",
+     "label": "band b/g",
+     "region": [
+      0.22,
+      0.524,
+      0.23,
+      0.026
+     ],
+     "of": "bg",
+     "max": 1.12
+    },
+    {
+     "measure": "lumaPct",
+     "region": [
+      0.22,
+      0.524,
+      0.23,
+      0.026
+     ],
+     "p": 50,
+     "min": 168,
+     "max": 205
+    }
+   ],
+   "bad": "#294",
+   "fixed": null,
+   "note": "Through the middle of the heap at left. On Max the median luma is 190 and the ratio of blue to green in linear light is 1.054."
+  },
+  {
+   "name": "deck-gap-low-2.3km",
+   "q": "date=172&time=14&alt=2.3&cloud=0.85&pitch=-12&yaw=45&cirrus=0&quality=low&res=1",
+   "size": "640x360",
+   "reported": "2026-12-21",
+   "wrong": "a blue band of sea cuts through the deck on Low (#73)",
+   "measures": [
+    {
+     "measure": "meanColour",
+     "label": "band b/g",
+     "region": [
+      0.13,
+      0.356,
+      0.68,
+      0.026
+     ],
+     "of": "bg",
+     "max": 1.07
+    },
+    {
+     "measure": "lumaPct",
+     "region": [
+      0.13,
+      0.356,
+      0.68,
+      0.026
+     ],
+     "p": 50,
+     "min": 185,
+     "max": 227
+    }
+   ],
+   "bad": "#294",
+   "fixed": null,
+   "note": "The strip below the horizon lies on the cloud. The sea in it was too blue and dark."
+  },
+  {
+   "name": "deck-gap-mid-2.3km",
+   "q": "date=172&time=14&alt=2.3&cloud=0.85&pitch=-12&yaw=45&cirrus=0&quality=mid&res=1",
+   "size": "512x288",
+   "reported": "2026-12-21",
+   "wrong": "a blue band of sea cuts through the deck on Mid (#73)",
+   "measures": [
+    {
+     "measure": "meanColour",
+     "label": "band b/g",
+     "region": [
+      0.13,
+      0.356,
+      0.68,
+      0.026
+     ],
+     "of": "bg",
+     "max": 1.07
+    },
+    {
+     "measure": "lumaPct",
+     "region": [
+      0.13,
+      0.356,
+      0.68,
+      0.026
+     ],
+     "p": 50,
+     "min": 185,
+     "max": 227
+    }
+   ],
+   "bad": "#294",
+   "fixed": null,
+   "note": "The strip below the horizon lies on the cloud. The sea in it was too blue and dark."
+  },
+  {
    "name": "deck-horizon-haze-low-0.3km",
    "q": "alt=0.3&cloud=1&date=172&time=18.4&pitch=10&yaw=115&speed=0&quality=low",
    "reported": "2026-11-19",
