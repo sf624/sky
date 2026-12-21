@@ -111,6 +111,15 @@ export function coverage(programs, { SHADERS, LEVELS, asks }) {
       else if (on === mine.length) missing.push(`${id}: ${n} always defined`);
     }
   }
+  // CLOUD_STAGE is in an included file, out of sight of asked(). From
+  // orbit a single program takes the stage number as a uniform.
+  if (asks.fs?.includes('CLOUD_PASS')) {
+    const clouds = fs_.filter((p) => /^#define CLOUD_PASS\b/m.test(p.text) && !/^#define CELLS\b/m.test(p.text));
+    for (const level of LEVELS) {
+      const stages = clouds.filter((p) => p.level === level).map((p) => /^#define CLOUD_STAGE (\S+)/m.exec(p.text)?.[1]);
+      for (const stage of ['0.0', '1.0']) if (!stages.includes(stage)) missing.push(`${level}: cloud stage ${stage} never linked`);
+    }
+  }
   return missing;
 }
 

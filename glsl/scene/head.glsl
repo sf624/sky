@@ -242,8 +242,8 @@ uniform highp sampler2DArray uPassDepth;
 // program again, while the GPU process waits, at its first draw into more
 // than one target, and this program takes seconds to compile.)
 uniform float uSteps;
-// The low clouds' pass works out their light in two stages. On low each
-// has its own program (CLOUD_STAGE) except where CELLS is in use.
+// The low clouds' pass works out their light in two stages. Each has
+// its own program (CLOUD_STAGE) except where CELLS is in use.
 // Stage 0 draws a quarter of the pixels (half the width and the height)
 // and keeps, for the first cloud each ray meets, the parts of
 // its light that change slowly across the picture: seven values as half
