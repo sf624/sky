@@ -632,21 +632,6 @@ void main() {
     float pix = 2.0 * uTan / uRes.y;
     // Sun disc (angular radius 0.267 degrees).
     float sun = mu > 0.0 ? SUN_L * smoothstep(SUN_R + 0.00035, SUN_R - 0.00035, length(cross(d, uSun))) : 0.0;
-    // Moon: a sphere lit by the sun, so the phase comes out by itself. Its
-    // dark side holds the earthshine: the sunlit Earth seen from the moon,
-    // at most EARTHSHINE (a full Earth, at new moon), times the phase law of
-    // a sphere that scatters evenly (Lambert's), the Earth's phase angle
-    // being the moon's elongation.
-    vec3 em = (d - uMoon * dot(d, uMoon)) / MOON_R;
-    float rm = length(em);
-    float moonMask = 0.0, moon = 0.0;
-    if (dot(d, uMoon) > 0.0 && rm < 1.0) {
-      vec3 nm = em - uMoon * sqrt(1.0 - rm * rm);
-      float seas = 0.65 + 0.6 * noise3(nm * 2.2 + 7.0);
-      float elong = acos(clamp(dot(uSun, uMoon), -1.0, 1.0));
-      moon = 0.05 * seas * pow(max(dot(nm, uSun), 0.0), 0.6) + EARTHSHINE * (sin(elong) + (PI - elong) * cos(elong)) / PI;
-      moonMask = smoothstep(1.0, 1.0 - 1.5 * pix / MOON_R, rm);
-    }
     vec3 c = d * uSky;                               // equatorial direction (J2000)
     // Every light here is drawn with its own brightness at every hour, and
     // only the air hides it: it is dimmed on its way to the eye (tk, tg),
@@ -656,7 +641,6 @@ void main() {
     // the Milky Way come out by themselves as the twilight fades.
     // (The airglow's layer: see glowNear above.)
     float vanRhijn = mix(1.0 / sqrt(1.0 - 0.90 * (1.0 - d.y * d.y)), airglowDepth(o, d, 1e9), orbit) - glowNear;
-    float free = 1.0 - moonMask;                     // the moon hides what lies behind it
     // Airglow and the Milky Way, relative to the airglow. The zodiacal light
     // (zodiacal), of the sun's colour: its floor and the gegenschein, and its
     // cone as drawn, of the fit's brightness along the ecliptic and the
@@ -693,7 +677,8 @@ void main() {
     // in part (see the glare, below).
     float tY = lightY(tk);
     sun *= discSeen(uExposure * tY * SUN_L);
-    moon *= discSeen(uExposure * tY * (uMoonTop / (PI * MOON_R * MOON_R) + EARTHSHINE));
+    vec2 moon = moonPixel(d, pix, tY, L);
+    float free = 1.0 - moon.y;                       // the moon hides what lies behind it
     // The glow of the night sky (and the zodiacal light) is wide: thin
     // cloud scatters it on forward and lets it through by CI_FWD of what
     // it takes, as it does the air behind it (visX), and adds the rest as
@@ -811,7 +796,7 @@ void main() {
     float stars = uNight * STAR_GAIN * free;
     for (int k = 0; k < 3; k++) {
       G[k] += tk[k] * sun;
-      L[k] += tk[k] * (sun + moon * moonMask + stars * st[k]) + wide[k] + ext * own[k];
+      L[k] += tk[k] * (sun + moon.x + stars * st[k]) + wide[k] + ext * own[k];
       vec4 sk = tk[k] * stars * st[k];
       starRGBS += vec4(dot(uWR[k], sk), dot(uWG[k], sk), dot(uWB[k], sk), dot(uWS[k], sk));
     }

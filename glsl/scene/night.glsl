@@ -14,6 +14,58 @@ float noise3(vec3 p) {
                  mix(hash3(i + vec3(0, 1, 1)), hash3(i + vec3(1, 1, 1)), f.x), f.y), f.z);
 }
 
+// A sphere lit by the sun. Return its light and the fraction of the
+// background it hides. Keep the fade inside the limb narrower than
+// the radius even on Low (0.37 is about 1.5 pixels at 1080 rows).
+vec2 moonRay(vec3 e, float earth, float seen, float rim, bool detail) {
+  float r = length(e);
+  if (r >= 1.0) return vec2(0.0);
+  vec3 n = e - uMoon * sqrt(1.0 - r * r);
+  float seas = detail ? 0.65 + 0.6 * noise3(n * 2.2 + 7.0) : 0.95;
+  float light = 0.05 * seas * pow(max(dot(n, uSun), 0.0), 0.6) + earth;
+  return vec2(light * seen, 1.0) * (1.0 - smoothstep(1.0 - rim, 1.0, r));
+}
+
+// A small moon may fall between pixels. Average over the pixel as
+// shown. Averaging the light first would spread the white of a thin
+// crescent over the dark side as well. Use a short approximation to
+// the screen curve here, then undo it to return the moon's light in
+// the same units as before. The page still colours the whole sky once.
+float moonResponse(float y) { return sqrt(y / (1.0 + y)); }
+
+vec2 moonPixel(vec3 d, float pix, float tY, vec4 sky[3]) {
+  vec3 e = (d - uMoon * dot(d, uMoon)) / MOON_R;
+  if (dot(d, uMoon) <= 0.0 || length(e) >= 1.0 + pix / MOON_R) return vec2(0.0);
+
+  // Earthshine follows Lambert's phase law. The Earth's phase angle
+  // seen from the moon is the moon's elongation.
+  float elong = acos(clamp(dot(uSun, uMoon), -1.0, 1.0));
+  float earth = EARTHSHINE * (sin(elong) + (PI - elong) * cos(elong)) / PI;
+  float seen = discSeen(uExposure * tY * (uMoonTop / (PI * MOON_R * MOON_R) + EARTHSHINE));
+  // One pixel in the camera plane, scaled to a ray of unit length.
+  float stepRay = pix * dot(d, uCam[2]);
+  float small = smoothstep(0.4, 0.95, stepRay / MOON_R);
+  const float RIM = 0.37;
+  vec2 centre = vec2(0.0);
+  if (small < 1.0) centre = moonRay(e, earth, seen, min(1.5 * pix / MOON_R, RIM), true);
+  if (small == 0.0) return centre;
+
+  const int N = 3;
+  float light = max(1e-5, 0.6 * uExposure * tY);
+  float bg = max(1e-6, 0.6 * uExposure * lightY(sky));
+  vec2 total = vec2(0.0);
+  for (int j = 0; j < N * N; j++) {
+    vec2 q = (vec2(j % N, j / N) + 0.5) / float(N) - 0.5;
+    vec3 ray = normalize(d + stepRay * (uCam[0] * q.x + uCam[1] * q.y));
+    vec2 sampleMoon = moonRay((ray - uMoon * dot(ray, uMoon)) / MOON_R, earth, seen, RIM, false);
+    total += vec2(moonResponse(bg + light * sampleMoon.x), sampleMoon.y);
+  }
+  vec2 mean = mix(vec2(moonResponse(bg + light * centre.x), centre.y), total / float(N * N), small);
+  float v = mean.x * mean.x;
+  float disc = max(v / max(1.0 - v, 1e-6) - bg, 0.0) / light;
+  return vec2(mean.y > 0.0 ? disc : 0.0, mean.y);
+}
+
 // The catalogue cell that holds direction c.
 ivec2 starCell(vec3 c) {
   vec3 p = c / (abs(c.x) + abs(c.y) + abs(c.z));

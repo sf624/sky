@@ -96,7 +96,7 @@ part's lines, so an error on it names a line past the root's end.
 |---|---|
 | `head.glsl` | Precision, the quality knobs (`Q_*`) and their defaults, the passes' macros (`CLOUD_FRAME`, `CI_JIT`, `PASS_PIX`), the uniforms, the outputs of each program, the light map's bits (`halfBits`, `halfPair`, `lightMapAt`). |
 | `air.glsl` | The air's constants, and with them the eye's and the night's (`STAR_*`, `GLOW_*`, `GLARE`, `DISC_SEEN`, `MOON_R`, `GRID`, `SLOTS`); `glareShape`, `discSeen`, `raySphere`, the density profiles, `depthToTop`, the scattering tables (`msTable`, `multiScatter`, `msHaze`, `ciSky`). |
-| `night.glsl` | `hash3`, `noise3`, the star catalogue's cells, the Milky Way, the zodiacal light, `glowSeen`. |
+| `night.glsl` | `hash3`, `noise3`, the moon's disc (`moonPixel`), the star catalogue's cells, the Milky Way, the zodiacal light, `glowSeen`. |
 | `light.glsl` | The phase functions; the light the air scatters towards the eye (`addLight`, `addSharp`, `lightOnce`); `airDeck`. |
 | `air-table.glsl` | `tAir`, `lutD`, `lutRay`; the air's table (`Q_AIR_LUT`, `AIR_LUT`): its axes, slices and reads. |
 | `helpers.glsl` | Small functions the later parts use: the planet's shadow (`shadowSpan`), `hash`, `ign`, the view from the aircraft (`eyeSphere`, `airIn`, `orbitShare`), the airglow's depth, `ihash`. |
@@ -5338,6 +5338,24 @@ all dimmed and reddened by the air:
   the dark side is about 1e-4 of the full moon's surface (`EARTHSHINE` over
   the full moon's mean, 0.039 per steradian). Before, it was 1e-6 at
   every phase.
+- **A small moon** (`moonPixel` in `night.glsl`). The disc fades inside
+  the limb over 1.5 frame pixels, up to 0.37 of its radius (about
+  1.5 pixels at 1080 rows). The radius on Low at 365 × 206 is 0.78
+  of a pixel. The full 1.5-pixel fade used to dim even the centre.
+  Keep the centre sample while one pixel spans at most 0.4 of the
+  radius. From there to 0.95 of the radius, blend to a 3 × 3 mean
+  over the pixel. The spread of the rays is scaled by the cosine
+  from the camera axis. Each ray has its own surface normal
+  and illumination. Take the mean albedo for the seas in the small
+  disc, and the noise of the surface in the resolved one.
+  The mean includes the sky in front. A thin white crescent
+  averaged in radiance can turn a whole pixel white. Approximate
+  the screen response by `sqrt(y / (1 + y))`, with `y` the exposed
+  luminance times 0.6. The factor sets the shoulder of this
+  approximation. Average in that curve, invert it and subtract
+  the background. The resulting disc light still goes through the
+  same air and screen curve as the sky. Average the fraction of
+  background hidden by the disc separately, in area.
 - **A body's disc as the eye sees it** (`discSeen`). The eye that looks at
   the moon adapts to it: a thin crescent is dazzling, and the earthshine
   beside it, some thousand times fainter, is a grey disc; on a screen with
