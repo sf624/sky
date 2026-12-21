@@ -43,7 +43,7 @@ fetch while the page is parsed. The vertex shader of every program is a string i
 | `ice.glsl` | `ice` | Draws the cirrus's map, ice and way once, at start or when cirrus is first shown (see [Cirrus](#cirrus)). |
 | `waves.glsl` | `waves` | Draws the map of the waves on the sea once, at start. |
 | `far.glsl` | `far` | Draws the map of far (`uFar` in `fs`, see `cloudLayer`) once, when the weather map is made: the weather map smoothed over tens of km. |
-| `scene.glsl` | `fs` | The scene: air, clouds, sea, cirrus, sun, moon, stars. Compiled five more times, each `main` a program of its own: with `CLOUD_PASS` defined, the low clouds along each ray and the first stage of their light, drawn before the scene (see [Low clouds](#low-clouds)); with `CIRRUS_PASS`, the cirrus along each ray, drawn before the scene (see [Cirrus](#cirrus)); with `SHADOW_MAP`, the clouds' depth maps; with `TOPS_MAP`, the map of the tops and the warped weather map; with `SKY_LIGHT`, the sky's light on the clouds. On a page with middle clouds, more programs with their lines in the text (see [Middle clouds](#middle-clouds)). |
+| `scene.glsl` | `fs` | The scene draws air, clouds, sea, cirrus, sun, moon and stars. Its other `main` functions have programs of their own. `CLOUD_PASS` draws the [low clouds](#low-clouds) in two stages before the scene, with separate programs for the stages at `low`. `CIRRUS_PASS` draws the [cirrus](#cirrus) before the scene. `SHADOW_MAP` makes the clouds' depth maps, `TOPS_MAP` the map of the tops and `SKY_LIGHT` the sky's light on the clouds. On a page with middle clouds, more programs with their lines in the text (see [Middle clouds](#middle-clouds)). |
 | `mean.glsl` | `mean` | Joins each new frame of the aircraft's view to the picture so far. |
 | `show.glsl` | `show` | Copies that picture to the canvas, with dither. |
 | `enlarge.glsl` | `enlarge` | Shows that picture on a canvas with more pixels, enlarged and sharpened, with dither (at `high` and `max`; see [The drawing size](#the-drawing-size)). |
@@ -1142,7 +1142,9 @@ towards the glow), and the height, even in the signed root of the cosine
 from the vertical (0, 3.6, 14.5 and 34 degrees either side of level, and
 straight up and down). One texel a view, the shape's four wavelengths;
 `addLight` reads the four views about its own (`msHaze`) and takes the
-mean light times that share for the aerosol. No factor is fitted.
+mean light times that share for the aerosol in the open. For the
+part of the light that arrives through a low deck it takes the mean
+alone (see `airSky` below).
 Each order of the table has its own table of views (the gatherings
 above), and the sum of the orders' views, the series' among them, is
 the table's. (Until issue #40 only the light scattered once and, under
@@ -2457,14 +2459,21 @@ grows with them.
   less in every view, the same picture. (Round 12, rebased on main with
   the night's work, took a third longer for the same reason.)
 
-**Two stages.** The light is most of the cost, and much of it changes
-slowly across the picture. So the hero draws the low clouds' pass
-(`CLOUD_PASS`) twice a frame (`uStage`): stage 0, at half the width and
-height, marches each ray to the first cloud it meets and keeps the slow
-parts of its light there (`uLightMap`: seven half floats, two to each of
-four 32-bit integers, rounded towards zero as the GPU rounds into a
-target of half floats: the distance where the ray entered that cloud, the
-depth towards the light past its first two steps with the long shadows,
+**Two stages.** Much of the light changes slowly across the picture.
+The hero draws the low clouds' pass (`CLOUD_PASS`) twice a frame. At
+`low`, `linkClouds` compiles each stage as a program of its own, with
+`uStage` set by `CLOUD_STAGE`. This lets the compiler leave out the other
+stage's work, including all the reads of the light map in the program
+that draws it. The two draws use the same textures and sample positions
+as before. At other levels and in the program with `CELLS` for the view
+from orbit, both draws use one program and `uStage` is a uniform.
+
+Stage 0 draws at half the width and height. It marches each ray to the
+first cloud it meets and keeps the slow parts of its light there
+(`uLightMap`: seven half floats, two to each of four 32-bit integers,
+rounded towards zero as the GPU rounds into a target of half floats:
+the distance where the ray entered that cloud, the depth towards the
+light past its first two steps with the long shadows,
 the depth straight up (`above`), how much of the sky the place sees, the
 sky's lean towards the sun's side, the depth towards the light over its
 first two steps, and over its own steps past those without the map of the
@@ -3116,9 +3125,19 @@ What reads the light's map:
   a height's spacing along the light.
 
 The light of the sky in the air below 2 km is dimmed by the cloud amount
-at the place (`underAt`, by `cloudAt`), to `UNDER` = 30 % under a full
-deck: else the air under a deck, a hundred km of it towards the horizon,
-glowed as a pale-blue band.
+at the place (`deckCover`, by `cloudAt`), to `UNDER` = 30 % under a full
+deck. Otherwise the air under a deck, a hundred km of it towards the
+horizon, glowed as a pale-blue band.
+
+The aerosol scatters this light according to how it got there. For
+effective cover `c` at that height, `1 − c` of the open sky's light
+comes through gaps and `c × UNDER` through the cloud. `airSky` gives
+their sum and the share of the sum that came through the cloud. The
+gaps keep the open sky's forward peak (`msHaze`). Scattering in a
+thick cloud spreads the light over the sky. For this part the march
+and the air table use the mean in every direction. Keeping the
+forward peak on both parts drew an orange line under a closed deck
+towards a low sun. The beam still takes the cloud's shadow.
 
 With middle clouds, the light's map has a fifth layer, their depth
 straight up, and the air, the sea, the low clouds and the glare read

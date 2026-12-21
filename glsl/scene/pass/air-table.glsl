@@ -111,12 +111,12 @@ void main() {
       if (uMoonI > 0.0) addSharp(p, od, dens, scM, extM, moonD, uMoonI * gain * (sunLight ? 1.0 : direct), M);
     } else {
       for (int k = 0; k < 3; k++) Tv[k] = exp(-(uBR[k] * od.x + extM * uMA[k] * od.y + uBO[k] * od.z));
+      float low = 1.0 - smoothstep(0.6, 2.0, h);
+      vec2 sky = airSky(p.xz, low);
 //[ middle clouds
-      float low = 1.0 - smoothstep(0.6, 2.0, h), sky = (low > 0.0 ? mix(1.0, underAt(p.xz), low) : 1.0) * midUnder(h);
+      sky.x *= midUnder(h);
       // (What the layer scatters down, from the light its shadows are of: see midDeck.)
       airDeck = sunLight ? midDeck(h, dot(p, sunD) / r, p.xz) : 0.0;
-//| without
-      float low = 1.0 - smoothstep(0.6, 2.0, h), sky = low > 0.0 ? mix(1.0, underAt(p.xz), low) : 1.0;
 //]
       onceOn = sunLight;
       if (uSunI > 0.0) addLight(p, r, h, od, dens, scM, extM, sunD, uSunI * gain, sunLight ? direct : 1.0, sky, phaseSun, d, Tv, L);
