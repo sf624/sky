@@ -248,7 +248,7 @@
     }
    ],
    "bad": "#294",
-   "fixed": null,
+   "fixed": "#298",
    "note": "Look across the nearest third of the deck. Check contrast at the scale of the folds and bound the grain separately. On Max in the same picture the texture reads .035."
   },
   {
@@ -292,7 +292,7 @@
     }
    ],
    "bad": "#294",
-   "fixed": null,
+   "fixed": "#298",
    "note": "The darkest five percent were 16 levels below Max. The bright tops should keep their level and the contrast of the cells should remain."
   },
   {
