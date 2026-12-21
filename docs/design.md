@@ -5622,37 +5622,38 @@ all dimmed and reddened by the air:
   the night's tone curve decide which show: on a moonless night from
   cruise the faintest of the catalogue just show, in twilight fewer, the
   brightest first.
-- **A star's spot.** A star's light is the same at every drawing size. Its
-  spot has a fixed angle: a pixel of a picture `STAR_ROWS` = 900 rows
-  high (4.6 arcminutes; a radius of 0.7 of that, a touch wider for the
-  brightest), and so do the spikes. A picture of 900 rows or more shows
-  the same spot, merely sampled finer (at 2160 rows it is 2.4 pixels
-  across). Where a pixel of the frame is coarser, the spot is that pixel,
-  so that a star does not flicker in flight (a spot of the picture's
-  pixel did at `mid`, where the frame is half the picture across). A
-  little coarser (a picture of 720 rows), its core falls with the pixel's
-  size, not its area: the night's tone curve squares a faint core, and a
-  core taken down by the area showed a fifth less light. Twice as coarse
-  or more (the frame of `mid` and `low`, 360 and 200 rows at 1600 x 900),
-  the core stays as at 900 rows and the spot narrows to `spot^0.4` of the
-  pixel (`spot` being `STAR_ROWS`' pixel over the frame's); between the
-  two (`spot` 0.8 to 0.5) the two laws are blended. A spot as wide as the
-  coarse pixel, enlarged to the picture, came out so soft and faint that
-  a sixth (`low`) to a half (`mid`) as many stars stood out; a narrower
-  spot (`spot^0.5`) flickered more in flight. Measured in four views
-  (moonless from 11 and 0.3 km, a half moon, late twilight under a
-  gibbous moon), the stars' light as shown, taken at the same angle a
-  pixel (binned to 1280 pixels across), is 1.0 to 1.25 times that at
-  1600 x 900 at 2560 x 1440, 3840 x 2160 (with `pixels=4k` or enlarged
-  from WQHD) and a device pixel ratio of 2, and 1.15 to 1.4 at 1280 x
-  720; the count of stars 12 levels over the sky is within 10 % (in
-  twilight 0.9 to 1.2). At `mid` and `low` (moonless and in twilight)
-  the count is 0.8 to 1.1 times that at 1600 x 900 `high` and the light
-  2.4 to 3 times, the stars a little softer. Before, the spot was a
-  pixel of the frame at every size with the same core: the light shown
-  fell to a fifth at 2160 rows (in twilight a quarter of the stars stood
-  12 levels over the sky) and was 1.6 to 1.8 times at 720 rows and 4 to
-  5 times at `low` and `mid`, as large bright blobs.
+- **A star's spot.** The reference angle is one pixel of a frame
+  `STAR_ROWS` = 900 rows high (4.6 arcminutes). The Gaussian radius is
+  about 0.7 of that, a little more for the brightest stars. The same angle
+  sets the length of the diffraction spikes. A frame of 900 rows or more
+  samples this spot directly. At 720 rows the core has 0.8 of its strength.
+  The night's tone curve nearly squares a faint core, so reducing it by
+  the ratio of pixel areas would lose too much light.
+- **On a coarse grid.** Let `spot` be the reference angle divided by the
+  angle of a frame pixel, at most 1. From 720 down to 450 rows we blend
+  into a spot whose radius scales as `spot^0.4` in frame pixels. The
+  length and width of the spikes follow 80% of that narrowing. Below
+  450 rows the core of a star of apparent magnitude 3 or brighter has
+  strength `0.6 + 0.4 × spot`. At magnitude 5 or fainter it has full
+  strength, with a boost of up to 10% between 360 and 180 rows. The
+  transition uses the magnitude after the adjustment for dusk or moonlight.
+  This keeps the faint points visible while limiting the extra light
+  from a bright spot enlarged to the final picture.
+- **In motion.** On a coarse grid the sum of a sampled Gaussian depends
+  on where the star falls between rays. In one dimension the first
+  harmonic of the sum, relative to its mean, is
+  `2 exp(−π²r²) cos(2πx)`, for a profile `exp(−x²/r²)` with radius `r`
+  and offset `x` in pixels. We use the star's projected offset from the
+  jittered ray and include the widening away from the screen centre.
+  The horizontal and vertical first harmonics give an approximate factor
+  `(1 + hx)(1 + hy)`. We cap each amplitude at 0.9 and divide the core by
+  a blend from 1 towards this factor, reaching 80% at 450 rows. On the
+  smallest frames the correction costs too many faint peaks after tone
+  mapping, so it drops smoothly from 80% at 207 rows to zero at 90.
+  The check at 800 pixels across compares the moonless sky from 11 km
+  with the same view at 1600 × 900 on `high`. The measured light at
+  `mid` and `low` is still about 2.2 and 2.8 times that reference. The
+  counts of points 12 levels over the sky are about 1.2 times as high.
 - **Stars under a moon, and at dusk.** There the exposure alone is not enough. The
   eye sees the dim moonlit Earth and the stars at once; a screen has one
   exposure, and at the moonlit world's (the moon's limit, `moonEye`, and

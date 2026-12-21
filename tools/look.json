@@ -6220,6 +6220,45 @@
    "note": "A moonless night from 11 km (the view of stars-size-dark-1280) at 1600 x 900, `high`. Now: starLight 48.3, stars 10.8; with #270 (the night's eye at the darkest sky) 44.9 and 10.5 (main 45.0 and 10.6). The same on main at #267 and in #268's first round (900 rows: the spot of a fixed angle)."
   },
   {
+   "name": "stars-size-dark-450",
+   "q": "date=200&time=23&moon=0&yaw=0&pitch=25&cloud=0&cirrus=0&quality=high",
+   "size": "800x450",
+   "reported": "2026-12-18",
+   "wrong": "At half the reference height the small bright spots carry more than twice the light.",
+   "measures": [
+    {
+     "measure": "starLight",
+     "label": "starLight at 800 px",
+     "region": [
+      0.04,
+      0.04,
+      0.92,
+      0.51
+     ],
+     "scale": 800,
+     "against": "stars-size-dark-1600",
+     "min": 1.25,
+     "max": 2.02
+    },
+    {
+     "measure": "stars",
+     "region": [
+      0.04,
+      0.04,
+      0.92,
+      0.51
+     ],
+     "scale": 800,
+     "against": "stars-size-dark-1600",
+     "min": 1.1,
+     "max": 1.5
+    }
+   ],
+   "bad": "#294",
+   "fixed": null,
+   "note": "Half the width and height of stars-size-dark-1600. Count the light at 800 px across in both, so a reference bin spans exactly two pixels on each axis. At #294 the light ratio was 2.14 on load and 2.16 after resizing. The count ratio was 1.32. Keep the count while limiting the excess light."
+  },
+  {
    "name": "stars-size-dark-mid",
    "q": "date=200&time=23&moon=0&yaw=0&pitch=25&cloud=0&cirrus=0&quality=mid",
    "size": "1600x900",
@@ -6250,11 +6289,25 @@
      "against": "stars-size-dark-1600",
      "min": 0.85,
      "max": 1.15
+    },
+    {
+     "measure": "starLight",
+     "label": "starLight at 800 px",
+     "region": [
+      0.04,
+      0.04,
+      0.92,
+      0.51
+     ],
+     "scale": 800,
+     "against": "stars-size-dark-1600",
+     "min": 1.65,
+     "max": 2.38
     }
    ],
    "bad": "#267 (the light), #268's first round (the count)",
    "fixed": "#268",
-   "note": "The view at quality `mid` (1600 x 900), against 1600 x 900 at `high`: the stars' light and the stars standing 12 levels over the sky. main at #267: light 2.46, count 1.04 (a spot of the frame's pixel, the core as at 900 rows: large bright blobs); #268's first round: 0.71 and 0.44 (the core falling with the pixel: soft and faint); the fix: 1.87 and 0.99 (the core as at 900 rows, the spot spot^0.4 of the pixel)."
+   "note": "The view at quality `mid` (1600 x 900), against 1600 x 900 at `high`: the stars' light and the stars standing 12 levels over the sky. main at #267: light 2.46, count 1.04 (a spot of the frame's pixel, the core as at 900 rows: large bright blobs); #268's first round: 0.71 and 0.44 (the core falling with the pixel: soft and faint); the fix: 1.87 and 0.99 (the core as at 900 rows, the spot spot^0.4 of the pixel). At 800 px across (as in stars-size-dark-450), the light ratio was 2.58 at #294. This larger aperture also counts more of the wings."
   },
   {
    "name": "stars-size-dark-low",
@@ -6287,11 +6340,25 @@
      "against": "stars-size-dark-1600",
      "min": 0.75,
      "max": 1.1
+    },
+    {
+     "measure": "starLight",
+     "label": "starLight at 800 px",
+     "region": [
+      0.04,
+      0.04,
+      0.92,
+      0.51
+     ],
+     "scale": 800,
+     "against": "stars-size-dark-1600",
+     "min": 2.0,
+     "max": 3.1
     }
    ],
    "bad": "#268's first round",
    "fixed": "#268",
-   "note": "The view at quality `low` (1600 x 900), against 1600 x 900 at `high`: the stars' light and the stars standing 12 levels over the sky. main at #267: light 1.22, count 0.89 (as large blobs); #268's first round: 0.14 and 0.11; the fix: 1.38 and 0.89."
+   "note": "The view at quality `low` (1600 x 900), against 1600 x 900 at `high`: the stars' light and the stars standing 12 levels over the sky. main at #267: light 1.22, count 0.89 (as large blobs); #268's first round: 0.14 and 0.11; the fix: 1.38 and 0.89. At 800 px across (as in stars-size-dark-450), the light ratio was 3.37 at #294. This larger aperture also counts more of the wings."
   },
   {
    "name": "stars-size-twilight-1600",
