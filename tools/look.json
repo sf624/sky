@@ -5472,6 +5472,58 @@
    ]
   },
   {
+   "name": "day-moon-low-0.3km",
+   "q": "year=2026&date=80&time=7.5&moon=23&lat=35&cloud=0.2&cirrus=0&yaw=12.03210100&pitch=31.00308265&alt=0.3&speed=0&quality=low&res=1",
+   "reported": "2026-11-18",
+   "wrong": "the morning moon fades into the sky on Low (#49)",
+   "measures": [
+    {
+     "measure": "starLight",
+     "label": "disc above sky",
+     "region": [
+      0.4875,
+      0.47778,
+      0.025,
+      0.04444
+     ],
+     "k": 8,
+     "t": 6,
+     "r": 4,
+     "min": 0.55,
+     "max": 1.8
+    }
+   ],
+   "bad": "#294",
+   "fixed": null,
+   "note": "On Low the disc has a radius of 0.78 of a frame pixel. The point vanished in the old 1.5-pixel fade. The only point of light in this 32 by 32 square is the moon. Sum its light in a 9 by 9 square over the local sky. With the same camera on Max at 720 rows the sum here is 1.07."
+  },
+  {
+   "name": "day-moon-mid-0.3km",
+   "q": "year=2026&date=80&time=7.5&moon=23&lat=35&cloud=0.2&cirrus=0&yaw=12.03210100&pitch=31.00308265&alt=0.3&speed=0&quality=mid&res=1",
+   "reported": "2026-11-18",
+   "wrong": "the morning moon fades into the sky on Mid (#49)",
+   "measures": [
+    {
+     "measure": "starLight",
+     "label": "disc above sky",
+     "region": [
+      0.4875,
+      0.47778,
+      0.025,
+      0.04444
+     ],
+     "k": 8,
+     "t": 6,
+     "r": 4,
+     "min": 0.55,
+     "max": 1.8
+    }
+   ],
+   "bad": "#294",
+   "fixed": null,
+   "note": "On Mid the radius is 1.35 frame pixels. The old fade left a third of the light or less. The only point of light in this 32 by 32 square is the moon. Sum its light in a 9 by 9 square over the local sky. With the same camera on Max at 720 rows the sum here is 1.07."
+  },
+  {
    "name": "moon-earthshine-crescent-11km",
    "q": "date=80&time=20&moon=4&alt=11&cloud=0.3&cirrus=0&yaw=95.7&pitch=23.02",
    "reported": "2026-11-18",
