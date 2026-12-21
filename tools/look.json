@@ -2795,7 +2795,7 @@
     }
    ],
    "bad": "#288",
-   "fixed": null,
+   "fixed": "#295",
    "note": "A ray just under the cloud base ran out of steps on Low. Fixed exposure isolates the opening from the change in the meter. The middle fifth of the horizon should be grey-blue here."
   },
   {
@@ -2818,7 +2818,7 @@
     }
    ],
    "bad": "#288",
-   "fixed": null,
+   "fixed": "#295",
    "note": "A ray just under the cloud base ran out of steps on Mid. Fixed exposure isolates the opening from the change in the meter. The middle fifth of the horizon should be grey-blue here."
   },
   {
@@ -2841,7 +2841,7 @@
     }
    ],
    "bad": "#288",
-   "fixed": null,
+   "fixed": "#295",
    "note": "A ray to the sea cut short its neighbour above the horizon. Fixed exposure isolates the opening from the change in the meter. The middle fifth of the horizon should be grey-blue here."
   },
   {
