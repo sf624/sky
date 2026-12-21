@@ -971,8 +971,8 @@ The shaders must run on any WebGL2. The code keeps these rules:
   their own, zeroed before it (`Ls`, `Gs`), and add them by weight.
 - **`fs` has several programs.** With `CLOUD_PASS` defined, its `main`
   draws the low clouds along each ray (`clouds`, both stages of their
-  light) before the scene, which reads them. At `low`, `linkClouds`
-  compiles the two stages separately (`CLOUD_STAGE`), including the
+  light) before the scene, which reads them. `linkClouds` compiles
+  the two stages separately (`CLOUD_STAGE`) at every level, including the
   variants measured by `?stats=bench3`. Look up the light program in
   `cloudLights` after selecting the variant for the view. The one with
   `CELLS` still takes both stages. `SHADOW_MAP` makes the clouds' depth
@@ -1284,7 +1284,8 @@ page does (`ERROR: scene/sea.glsl:43: 'x' : undeclared identifier`). It
 fails on any error or warning not listed with its reason in `GLSL_KNOWN`
 (`tools/lib/glsl.mjs`), on a known one that no longer comes, and when the
 states leave out a shader, a level, or a name that a root asks for
-(`#ifdef X`). It does not see the programs made only on demand by
+(`#ifdef X`). It also checks that each level links both stages of the
+low clouds outside the view from orbit. It does not see programs made only by
 `?stats=bench3`, nor the defines that depend on the GPU: the texts are those
 of the machine that runs it (on SwiftShader, `Q_ROLL_KM` at every level and
 seven targets for the air's table, `Q_LUT_MRT 7`). glslang knows nothing
