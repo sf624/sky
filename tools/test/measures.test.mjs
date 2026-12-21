@@ -69,6 +69,19 @@ test('specksCv: equal dots give a small spread of sizes, dots of every size a la
   assert.ok(M.speckDensity(equal) > 2 * M.speckDensity(varied));
 });
 
+test('pixelPairs finds steps every other pixel in either direction', () => {
+  const pair = x => 8 * Math.floor(x / 2);
+  assert.equal(M.pixelPairs(pic(12, 7, (x, y) => 3 * x + y)), 0);
+  assert.equal(M.pixelPairs(pic(8, 9, x => pair(x))), 2);
+  assert.equal(M.pixelPairs(pic(7, 8, (x, y) => pair(y + 1))), 2);
+  const both = pic(9, 10, (x, y) => pair(x) + pair(y));
+  assert.equal(M.pixelPairs(both), 4);
+  assert.equal(M.pixelPairs(both, { region: [0, 0, 0.22, 1] }), 2);
+  assert.equal(M.pixelPairs(pic(5, 6, () => 90)), 0);
+  // Alternate steps of 1 and 3 levels have a mean of 2 and a difference of 2.
+  assert.equal(M.pixelPairs(pic(5, 2, x => x + 2 * Math.floor(x / 2))), 1);
+});
+
 test('verticalWalls and edgeRatio: tall bright bars score high, wide blobs low', () => {
   const bars = pic(W, H, (x, y) => ((x % 48) < 8 && y > 60 && y < 220 ? 230 : 60));
   const wide = pic(W, H, (x, y) => (Math.hypot(((x % 96) - 48) / 2, (y % 64) - 32) < 20 ? 230 : 60));
