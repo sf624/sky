@@ -2996,6 +2996,26 @@
    "note": "The sun lies behind the dark centre. Low with a 1024-wide light map gives 107 in this box, the old 256-wide map 214."
   },
   {
+   "name": "cloud-edge-low-11km",
+   "q": "date=172&time=15&alt=11&cloud=0.5&speed=0&quality=low&res=1",
+   "size": "334x636",
+   "reported": "2026-11-19",
+   "wrong": "cloud edges climb in steps of two pixels on Low (#73)",
+   "measures": [
+    {
+     "measure": "pixelPairs",
+     "max": 0.165
+    },
+    {
+     "measure": "grain",
+     "min": 1.3
+    }
+   ],
+   "bad": "#294",
+   "fixed": null,
+   "note": "The light maps and the frame sample different places in their pixels. Check the contrast on even and odd steps and keep the fine detail too. With Low drawing each frame at full size here, the two measures read 0.056 and 2.08."
+  },
+  {
    "name": "sea-shadow-11km-down25",
    "q": "date=172&time=12&alt=11&pitch=-25&cloud=0.5",
    "reported": "2026-11-27",

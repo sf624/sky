@@ -498,6 +498,24 @@ export function grain(img, { region: box, k = 1 } = {}) {
   return 100 * Math.sqrt(s / (hp.length || 1));
 }
 
+// pixelPairs: do alternate links between pixels carry more contrast?
+// Compare mean absolute luma steps, so one extra column on a smooth
+// ramp makes no difference. A step only every other pixel scores 2
+// along that axis. Add the two scores to catch either direction.
+export function pixelPairs(img, { region: box } = {}) {
+  const { w, h, l } = region(img, box);
+  function across(n, rows, dx, dy) {
+    if (n < 3) return 0;
+    const sum = [0, 0];
+    for (let y = 0; y < rows; y++) {
+      for (let x = 1, i = y * dy; x < n; x++, i += dx) sum[x % 2] += Math.abs(l[i + dx] - l[i]);
+    }
+    const a = sum[0] / Math.floor((n - 1) / 2), b = sum[1] / Math.floor(n / 2);
+    return a + b ? 2 * Math.abs(a - b) / (a + b) : 0;
+  }
+  return across(w, h, 1, w) + across(h, w, w, 1);
+}
+
 // verticalWalls: the share of the strong edges of the region (gradient of the luma over the opt.p-th
 // percentile, default 90, and at least 8 levels) that are near-vertical (within about 15 degrees) and lie in
 // a vertical run of at least opt.run px (default 4 % of the picture's height). Walls and needles, which
@@ -1065,4 +1083,4 @@ export function straightRun(img, { region: box, pct = 80, tol = 8, gap = 3, step
   return best;
 }
 
-export const MEASURES = { blobRelief, tileRepeat, straightRun, fray, foamCover, foamLight, foamRepeat, foamBig, foamWays, foamLong, lumaPct, brightColour, meanColour, cover, coverRise, coverFall, exposureStep, balanceStep, lumaRise, flatPlate, clumping, regularity, spectrumPeak, detailScale, specksCv, speckDensity, grain, verticalWalls, edgeRatio, relief, blobSize, lineDip, columnJump, patchStops, stars, starLight, starColour, starShape, texture, fringe, rollEven, rollLong };
+export const MEASURES = { blobRelief, tileRepeat, straightRun, fray, foamCover, foamLight, foamRepeat, foamBig, foamWays, foamLong, lumaPct, brightColour, meanColour, cover, coverRise, coverFall, exposureStep, balanceStep, lumaRise, flatPlate, clumping, regularity, spectrumPeak, detailScale, specksCv, speckDensity, grain, pixelPairs, verticalWalls, edgeRatio, relief, blobSize, lineDip, columnJump, patchStops, stars, starLight, starColour, starShape, texture, fringe, rollEven, rollLong };
