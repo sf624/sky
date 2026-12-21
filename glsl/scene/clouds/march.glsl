@@ -79,6 +79,14 @@ float marchReach(float near, float top) {
   return mix(near, max(near, graze), orbitShare());
 }
 
+// A complete miss in the first stage. A ray that ends at the sea can
+// vouch for another such ray, but only a ray that went on past the
+// horizon can tell us that the sky is clear beyond a nearby cloud.
+// In order: -2 ran out of steps, -1.5 reached the sea, -1 went on.
+float cloudMiss(bool ground) {
+  return Q_GAP == 1 && ground ? -1.5 : -1.0;
+}
+
 // The clouds along the ray from ta to tb: what gets through them (Tc), the
 // light they send to the eye per unit of sunlight (sOne: scattered once;
 // sMany: many times) and of skylight (sAmb), and the distance it comes from
@@ -98,7 +106,8 @@ void clouds(vec3 o, vec3 d, float ta, float tb, float jitter,
   // and a cloud in front of the horizon looks the same above and below it.
   float plan = tb;
   vec2 sea = raySphere(o, d, RG);
-  if (sea.x > 0.0 && sea.x < 1e8) {
+  bool ground = sea.x > 0.0 && sea.x < 1e8;
+  if (ground) {
     vec3 pg = o + d * sea.x;
     plan = min(sea.x + raySphere(pg, reflect(d, normalize(pg)), RG + CT).y, uAlt > ORBIT_KM.x ? marchReach(600.0, CT) : 600.0);
   }
@@ -175,7 +184,7 @@ void clouds(vec3 o, vec3 d, float ta, float tb, float jitter,
     for (int k = 0; k < 9; k++) {
       float a = unpackHalf2x16(texelFetch(uLightMap, ivec3(clamp(c + ivec2(k % 3, k / 3) - 1, ivec2(0), last), uMapNew), 0).x).x;
       if (a >= 0.0) near = min(near, a);
-      else if (a > -1.5) missed = 0.0;
+      else if (a >= cloudMiss(ground)) missed = 0.0;
       hit = max(hit, a);
     }
     if (hit < 0.0) t = tb;
@@ -374,6 +383,14 @@ void clouds(vec3 o, vec3 d, float ta, float tb, float jitter,
           if (uBigOn.x > 0.0 && length(bigPlace(p.xz)) > BIG_NEAR.x) top = vec4(CT);
           vec4 room = min((heightAt(p) - top) / max(-dy, 1e-4), vec4(0.25, 0.5, 1.0, 2.0) / sqrt(max(1.0 - dy * dy, 1e-6)));
           next = max(next, max(max(room.x, room.y), max(room.z, room.w)) - jitter * COARSE * dsAir);
+        }
+        // Just below the base a grazing ray can spend all its steps in
+        // clear air on Low and Mid. Allow for its rise over the sphere,
+        // a fall of the base by 20 m per km and the fine noise under a
+        // heap (10 m). The turned maps from orbit can be steeper.
+        if (Q_MARCH >= 3.0 && uAlt <= ORBIT_KM.x) {
+          float rise = max(0.0, d.y + (t + COARSE * dsAir) / RG);
+          next = max(next, min((-overBase - 0.01 * formAt) / (rise + 0.02), COARSE * dsAir));
         }
         if (walk > 0) {
           next = min(next, ds);
@@ -1152,6 +1169,6 @@ void clouds(vec3 o, vec3 d, float ta, float tb, float jitter,
   // (Only the first stage, which returns above, keeps a light. -2: its
   // march ran out of steps before the end of the ray, so it did not see
   // that the rest is clear: see Q_GAP.)
-  mapA = vec4(Q_GAP == 1 && t < tb ? -2.0 : -1.0);
+  mapA = vec4(Q_GAP == 1 && t < tb ? -2.0 : cloudMiss(ground));
   mapB = vec4(0.0);
 }
