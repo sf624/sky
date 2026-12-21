@@ -336,6 +336,16 @@ void clouds(vec3 o, vec3 d, float ta, float tb, float jitter,
         // level top for tens of km crept along it, ran out of steps, and showed the sea in a dark band under the
         // horizon. Only beyond 12 to 30 km: nearer, such steps left a thin ring on the sheet seen from 11 km.)
         next = clamp(-0.6 * f, mix(FINE, 1.0, uLow.w * (1.0 - formAt) * smoothstep(12.0, 30.0, t)) * dsIn, COARSE * dsAir);
+        // On Low and Mid the first stage can spend all 100 or 133 steps
+        // skimming a cloud. If all nine rays run out, the second stage
+        // skips the cloud altogether and the sea shows through in a band.
+        // Keep the fine search nearby. From 40 to 60% of the budget,
+        // raise the shortest step in clear air to the usual full stride.
+        // A stride into a cloud still steps back and walks (above).
+        if (Q_MARCH >= 3.0 && uStage == 0.0) {
+          float stride = smoothstep(0.4, 0.6, float(i) / float(CLOUD_STEPS));
+          next = max(next, mix(FINE * dsIn, COARSE * dsAir, stride));
+        }
         // Under a sheet's top as it stands without its domes but over the top sunk between them (sheetGap, km over it),
         // a ray going down steps as far as takes it 0.8 of the way down to the sunk top: the field there is the
         // sheet's density, near 0, and the march crept through that band at its finest steps, with the domes read at
