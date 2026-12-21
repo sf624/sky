@@ -3032,6 +3032,38 @@ also weight the correction, from 0 to 0.8 on the cosine from
 straight down and from 0.25 to 0.75 on the sine of the elevation of
 the sun (or the moon at night), both at the cloud.
 
+With the light low, the side of a fold facing the light catches more
+of it. On top of a thick sheet the march misses some of this difference,
+especially with the long steps from high above. The cloud pass estimates
+the slope along the light (`deckSlope`) from two entry distances in
+the current light map. It projects 210 m each way along the local
+horizontal. At each end it interpolates the four nearest distances,
+then turns the result back into a point in space. A missing entry
+at either end cancels the estimate. Taking just the nearest distance
+made the shade flicker as the map shifted.
+A fixed number of pixels lost the folds when the canvas grew. The
+offset has a floor of 0.78 map pixels to separate the samples and a
+limit of 32 in either axis. At a frame edge it uses a shorter pair
+with less weight. The estimate dies away across steep jumps, gaps
+and spans wider than the folds (450 to 800 m).
+
+The change in light is proportional to the rise towards the light
+with its sign reversed, divided by the slant distance (at least
+420 m), times the cotangent of the light's elevation (with a floor
+of 0.2 on the sine). It scales `sMany` by up to ±25 % at a step of
+60 m or less, rising to ±59 % at 160 m. For this rise use the last
+step divided by `Q_MARCH`. Using the step directly made the folds
+too dark at cruise height on Low.
+When the actual step exceeds 210 m the gain falls in proportion
+to 210 m divided by that step on every quality level. The error in
+the entry distances can then be large next to the height change,
+and the shading flickered in flight on Low. The gains are empirical,
+from comparing local contrast with
+[traced paths in the same clouds](https://github.com/sf624/sky/issues/216#issuecomment-7907019877).
+The change fades out near the horizon, with a high light, on a
+slanting view, and as transmission rises from 0.5 to 10 % on the
+scale above. It shares the thin sheet correction's weight for form.
+
 `main` turns the light into the spectrum `C` at `tBar`: sunlight through the air above (and
 through the cirrus, its shadow), plus skylight from the
 table of the sky's light on the clouds (`cloudSky`, see
