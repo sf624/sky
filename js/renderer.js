@@ -460,12 +460,11 @@ import { landSayPlace } from './labels.js';
     // (With the middle clouds' lines if the page starts with middle clouds: see `mid`.)
     const midFirst = state.mid > 0;
     const prog = link('fs', '', midFirst);
-    // At low, let the compiler discard the other stage of the cloud pass
-    // in each draw. The frame program is the key to its light program.
+    // Let the compiler discard the other stage of the cloud pass in each
+    // draw. The frame program is the key to its light program.
     // From orbit the one program with CELLS still draws both stages.
     const cloudLights = new Map();
     const linkClouds = (defs, mid = false) => {
-      if (levelName !== 'low') return link('fs', defs, mid);
       const frame = link('fs', defs + '\n#define CLOUD_STAGE 1.0', mid);
       cloudLights.set(frame, link('fs', defs + '\n#define CLOUD_STAGE 0.0', mid));
       return frame;

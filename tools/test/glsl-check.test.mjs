@@ -38,6 +38,19 @@ test('asked: the names each root asks about, from the files on disk', () => {
   assert.deepEqual(asked({ x: 'x.glsl' }, new Map([['x.glsl', '#ifdef A\n#elif defined(B) || defined( C )\n#endif\n#if Q_X > 1\n#endif\n  #  ifndef D\n#endif\n']])), { x: ['A', 'B', 'C', 'D'] });
 });
 
+test('coverage: both cloud programs at every level, outside the view from orbit', () => {
+  const cloud = (level, defs) => ({ id: 'fs', name: 'fs', level, text: '#define CLOUD_PASS\n' + defs });
+  const check = (programs) => coverage(programs, { SHADERS: { fs: 'scene.glsl' }, LEVELS: ['low', 'mid'], asks: { fs: ['CLOUD_PASS'] } });
+  const pages = [{ id: 'fs', name: 'fs with middle clouds', level: 'low', text: '' },
+    cloud('low', '#define CLOUD_STAGE 0.0'), cloud('low', '#define CLOUD_STAGE 1.0'),
+    cloud('mid', '#define CELLS\n#define CLOUD_STAGE 1.0'), cloud('mid', '')];
+  assert.deepEqual(check(pages), ['mid: cloud stage 0.0 never linked', 'mid: cloud stage 1.0 never linked']);
+  pages.push(cloud('mid', '#define CLOUD_STAGE 1.0'));
+  assert.deepEqual(check(pages), ['mid: cloud stage 0.0 never linked']);
+  pages.push(cloud('mid', '#define CLOUD_STAGE 0.0'));
+  assert.deepEqual(check(pages), []);
+});
+
 test('coverage: a shader never linked, a level without programs, a name always or never defined, the middle clouds', () => {
   const p = (id, name, level, text) => ({ id, name, level, text });
   const S = { fs: 'scene.glsl', show: 'show.glsl' };
