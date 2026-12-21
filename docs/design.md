@@ -2932,9 +2932,32 @@ takes in the slope of its heads.
   darker looking down, the same grey all round deep in a thick deck.
 
 `clouds` returns what gets through (`Tc`), the light per unit of sunlight
-scattered once (`sOne`) and many times (`sMany`), per unit of skylight
-(`sAmb`; `sLean`: its part on faces towards the sun's side), and the mean distance it comes from (`tBar`). `main` turns them
-into the spectrum `C` at `tBar`: sunlight through the air above (and
+scattered once (`sOne`) and many times (`sMany`), the light per unit of
+skylight (`sAmb`, with `sLean` its part on faces towards the sun), and
+the mean distance it comes from (`tBar`).
+
+Looking down with the light high, the thin edges of a deck returned
+nearly as much multiple light as its thick parts. More light escapes
+there before scattering again. Before adding `sOne` and `sMany`, the
+cloud pass keeps `(1 - t) / (1 + 12 t)` of `sMany`. Here `t` is the
+transmission of the whole ray, scaled from 0 at the march's cutoff
+(`CLOUD_MIN_T`, 1 %) to 1 in clear air. The thick parts keep their light.
+The 12 is empirical, from comparing the relative light at different
+optical depths with [traced paths in a broken deck](https://github.com/sf624/sky/issues/216#issuecomment-7891154943).
+Heaps already come close to the paths at their edges. The correction
+fades out as the layer turns to heaps, from a form of 0.5 to 0.7.
+The march averages the form along the ray with the same weights as
+the distance. If the eye is in cloud, the samples up to the first
+clear air count as form 1. The light there already takes account of
+the depth overhead. A short path down to the base can otherwise
+darken the fog underneath a thick deck.
+The ray through the layer tells less about the path of
+the light as either direction nears the horizon. Two smooth steps
+also weight the correction, from 0 to 0.8 on the cosine from
+straight down and from 0.25 to 0.75 on the sine of the elevation of
+the sun (or the moon at night), both at the cloud.
+
+`main` turns the light into the spectrum `C` at `tBar`: sunlight through the air above (and
 through the cirrus, its shadow), plus skylight from the
 table of the sky's light on the clouds (`cloudSky`, see
 [The air](#the-air)), plus airglow.
