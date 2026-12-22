@@ -212,7 +212,7 @@
       <input id="volume" type="range" min="0" max="1" step="0.01" value="0.5">
     </label>
     <label>
-      <span class="row"><span data-t="pixels">解像度</span></span>
+      <span class="row"><span data-t="pixels">描画解像度</span></span>
       <select id="pixels">
         <option value="fhd" data-t="fhd">フルHD</option>
         <option value="wqhd" selected>WQHD</option>
@@ -263,7 +263,7 @@ const TEXT = {
     moonUTC: '時計が UTC のときは、その日時の本当の月になる',
     latText: l => (l < 0 ? '南緯 ' : l > 0 ? '北緯 ' : '') + Math.abs(l).toFixed(1) + '°',
     lonText: l => (Math.abs(l) >= 180 || l === 0 ? '' : l < 0 ? '西経 ' : '東経 ') + Math.abs(l).toFixed(1) + '°',
-    alt: '高度', altField: '高度（m または km）', speed: '速度', cloud: '雲', mid: '中層の雲', cirrus: '薄雲', pixels: '解像度', fhd: 'フルHD',
+    alt: '高度', altField: '高度（m または km）', speed: '速度', cloud: '雲', mid: '中層の雲', cirrus: '薄雲', pixels: '描画解像度', fhd: 'フルHD',
     quality: '画質', qualityAuto: '自動', qualityLow: '低', qualityMid: '中', qualityHigh: '高', qualityMax: '最高',
     qualityAutoAt: level => '自動（' + level + '）',
     noWebGL: 'このブラウザでは WebGL2 が使えません',
@@ -304,7 +304,7 @@ const TEXT = {
     moonUTC: 'On the UTC clock, the real moon of the date and time',
     latText: l => Math.abs(l).toFixed(1) + '°' + (l < 0 ? ' S' : l > 0 ? ' N' : ''),
     lonText: l => Math.abs(l).toFixed(1) + '°' + (Math.abs(l) >= 180 || l === 0 ? '' : l < 0 ? ' W' : ' E'),
-    alt: 'Altitude', altField: 'Altitude (m or km)', speed: 'Speed', cloud: 'Clouds', mid: 'Middle clouds', cirrus: 'Thin clouds', pixels: 'Resolution', fhd: 'Full HD',
+    alt: 'Altitude', altField: 'Altitude (m or km)', speed: 'Speed', cloud: 'Clouds', mid: 'Middle clouds', cirrus: 'Thin clouds', pixels: 'Drawing resolution', fhd: 'Full HD',
     quality: 'Quality', qualityAuto: 'Auto', qualityLow: 'Low', qualityMid: 'Medium', qualityHigh: 'High', qualityMax: 'Max',
     qualityAutoAt: level => 'Auto (' + level + ')',
     noWebGL: 'This browser has no WebGL2',

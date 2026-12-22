@@ -170,7 +170,7 @@ select).
 | `panel.js` | Dragging to look around, the overlays that get out of the sky's way (`showIntro`, `wake`), the language, full screen. |
 | `startview.js` | The first view from the address (`?time`, `?moon`, `?now`, `?rate`, `?play`, the place and the attitude), run once. |
 | `quality.js` | The loading bar, `?stats` (its overlay and the bench), the quality levels and their automatic choice, `load` (it waits for the shaders' and data files first), `fail`, `fall` and `restart`. |
-| `debug.js` | `?debug=1` and the I key: the build, the address that draws this view again, the renderer, the canvas and the frame time, in a corner (`setDebug`). |
+| `debug.js` | `?debug=1` and the I key: the build, the address that draws this view again, the renderer, the size drawn, the canvas and the frame time, in a corner (`setDebug`). |
 | `main.js` | The entry: it imports every module in the order in which they run, fills the three hooks, asks for the shaders' and data files (`shadersLoaded`), and starts the loading after the first paint (`load`, which waits for the files, then the first frame). |
 
 There is one canvas, `#sky`, the hero: the view from an aircraft. Clouds,
