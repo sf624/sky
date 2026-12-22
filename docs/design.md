@@ -2320,15 +2320,19 @@ grows with them.
   the near part no longer took from the budget). With 160, rays that pass under a deck towards the horizon ran
   out of steps before they met it, and the sky behind showed as a thin
   pale-blue line.
-- On Low and Mid the first stage has 100 and 133 steps respectively.
-  A ray skimming a cloud can spend them all in clear air near its
-  surface. When all nine rays round a pixel do this, the second stage
-  skips the cloud and a band of sea can cut through a heap (the
-  `heap-gap-low-1.8km` view in `tools/look.json`). In clear air the
-  first stage raises its minimum step from `FINE * dsIn` to
+- A ray that skims the tops of clouds can spend all its steps
+  (`CLOUD_STEPS`: 400 at `max`, 333 at `high`, 133 at `mid`, 100 at `low`)
+  in clear air near their surface. When all nine rays of the first stage
+  round a pixel do this, the second stage skips the cloud: a band of sea
+  cut through a heap (the `heap-gap-low-1.8km` view in `tools/look.json`),
+  and a closed deck seen from up to some 600 m over its tops stopped short
+  of the horizon, with square corners (`deck-reaches-horizon-1.5km`). In
+  clear air both stages raise their minimum step from `FINE * dsIn` to
   `COARSE * dsAir` with a smooth step from 40 to 60% of that budget.
   A ray landing in a cloud still goes back and walks. A long step can
-  miss a thin fringe. The second stage keeps the original steps.
+  miss a thin fringe. Against a march with four times the steps, no more
+  than 0.004% of the pixels just over the deck differ by over 25 levels at
+  `max` (1.8% before).
 - Seen from far above, the steps are no longer than `DS_UP` = 0.4 km of
   height (`upStep`, from the ray's slope where it enters the shell): from
   400 km, 45 degrees down, steps of a share of the distance were 2.5 km
