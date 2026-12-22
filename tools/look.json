@@ -5506,8 +5506,8 @@
      "min": 0.031
     }
    ],
-   "note": "The contrast of the waves 22 degrees down: 0.045 on #302 (mirrored along a few fixed slopes), 0.025 at 38406d9, 0.036 now, which is what 64 facets a pixel give. A photograph of an overcast sea from a helicopter (the ship Rena, 2011) has 11, 5.3 and 4.8 % per octave at 0.5 to 4 px, here 7.6, 4.7 and 4.2.",
-   "bad": "38406d9",
+   "note": "The contrast of the waves 22 degrees down: 0.045 on #302 (mirrored along a few fixed slopes), 0.025 in the first state of #308, 0.036 now, which is what 64 facets a pixel give. A photograph of an overcast sea from a helicopter (the ship Rena, 2011) has 11, 5.3 and 4.8 % per octave at 0.5 to 4 px, here 7.6, 4.7 and 4.2.",
+   "bad": "the first state of #308",
    "fixed": "#308"
   },
   {
