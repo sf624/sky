@@ -1096,6 +1096,46 @@
    "note": "Open. Limits from #107, the page before #104: relief at least 0.9 times its value, blobs at most 1.25 times. For the heaps of #235 (2026-12-15): relief at least 0.029 (0.0333 before; 0.0320 measured) and blobs at most 0.32 (0.154 before; 0.252 measured), as in cumulus-few-4km-down. The relief at each blob's own scale: 2.98 against main's 2.75."
   },
   {
+   "name": "cumulus-rim-dusk-0.3km",
+   "q": "date=80&time=18.3&alt=0.3&cloud=0.2&cirrus=0.7&yaw=90&pitch=10",
+   "reported": "2026-11-16",
+   "wrong": "heaps and their torn-off pieces with outlines as hard as cut paper, no thin rim that frays (#8: 'the outline is too tight, and there are no wisps')",
+   "measures": [
+    {
+     "measure": "outlineWidth",
+     "region": [
+      0.1,
+      0.1,
+      0.3,
+      0.4
+     ],
+     "min": 2.5,
+     "max": 7
+    }
+   ],
+   "bad": "#304",
+   "note": "The torn-off pieces against the pink sky at the left. 1.44 px on main at #307, 4.73 with the rims; cumulus in photographs of the same width 3.6 to 3.8."
+  },
+  {
+   "name": "cumulus-crowns-crisp-3km",
+   "q": "date=80&time=14&alt=3&cloud=0.5&cirrus=0.2&yaw=120&pitch=-6",
+   "reported": "2026-12-15",
+   "wrong": "heaps soft all over, like a picture out of focus: a thin rim belongs on flanks and loose pieces, not on the rising heads (a guard for #8's rim; the owner's report of a blurred picture is #254)",
+   "measures": [
+    {
+     "measure": "outlineWidth",
+     "region": [
+      0.0,
+      0.35,
+      1.0,
+      0.15
+     ],
+     "max": 3.3
+    }
+   ],
+   "note": "The row of crowns against the sky: 2.74 px on main at #307, 2.75 with the rims. Nobody has reported them soft: the limit stands so that a softer rim does not make them so."
+  },
+  {
    "name": "dusk-eye-line-1.5km",
    "q": "date=327&time=16.75&alt=1.5&at=46.18,-22.87&yaw=120&pitch=6&cloud=0.5",
    "reported": "2026-11-23",
@@ -2243,11 +2283,11 @@
       0.2,
       0.3
      ],
-     "max": 0.35
+     "max": 0.45
     }
    ],
    "bad": "#137",
-   "note": "0.64 on main at #137, 0.14 once the shadow is the mean of the columns along the light's slanting way through the layer (midSlant)."
+   "note": "0.64 on main at #137, 0.14 once the shadow is the mean of the columns along the light's slanting way through the layer (midSlant). Limit 0.45, not 0.35 (2026-12-22): the tower is gone from the box since the heaps of #235, and what is left, heaps over the sea without any bands, gives 0.28 to 0.30 on main and 0.36 with thin rims."
   },
   {
    "name": "tower-line-ac-sun5-4km",
@@ -5316,9 +5356,9 @@
     {
      "measure": "flatPlate",
      "region": [
-      0.5,
+      0.58,
       0.0,
-      0.35,
+      0.27,
       0.5
      ],
      "over": 10,
@@ -5327,7 +5367,7 @@
      "max": 0.004
     }
    ],
-   "note": "The largest flat part over the heap's base that is 10 levels paler than the cloud round it, in the cloud mask, as in base-cut-outs-0.3km: 0.0165 bad, 0.0005 fixed. The region leaves out the sunlit heads left of the base, smooth and pale enough to count.",
+   "note": "The largest flat part over the heap's base that is 10 levels paler than the cloud round it, in the cloud mask, as in base-cut-outs-0.3km: 0.0165 bad, 0.0005 fixed. The region leaves out the sunlit heads left of the base, smooth and pale enough to count. Region from 0.58, not 0.5 (2026-12-22): with thin rims on the heaps the sunlit side of this one is soft up to there, and as pale and smooth as a cut-out (0.014 with none in the base). In the new region: 0.0214 bad, 0.0020 with the rims.",
    "bad": "#199",
    "fixed": "#200"
   },
