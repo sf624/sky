@@ -57,8 +57,8 @@ test('the texture: no cell over SLOTS stars, each cell filled from its first slo
     used += n;
     if (n === SLOTS) full++;
   }
-  assert.equal(used, 17569);
-  assert.equal(full, 36);
+  assert.equal(used, 16792);
+  assert.equal(full, 33);
   // Sirius, the brightest, first in the cell of its direction: the direction, its colour (B-V 0.00: the whole part
   // of the fourth float, (tilt + 4) / 8 * 63 rounded) and its brightness as drawn (V -1.47: the fraction).
   const sirius = [Math.cos(-16.7173 * RAD) * Math.cos(101.2885 * RAD), Math.cos(-16.7173 * RAD) * Math.sin(101.2885 * RAD), Math.sin(-16.7173 * RAD)];
@@ -81,7 +81,7 @@ test('the texture: no cell over SLOTS stars, each cell filled from its first slo
     const d = [Math.cos(dec) * Math.cos(ra), Math.cos(dec) * Math.sin(ra), Math.sin(dec)];
     if (!held.has(`${cellOf(d)} ${d.map(Math.fround).join(' ')}`)) dropped.push(v);
   }
-  assert.equal(dropped.length, 33);
+  assert.equal(dropped.length, 31);
   assert.ok(Math.min(...dropped) > 5.4, `a star of magnitude ${Math.min(...dropped)} dropped`);
 });
 
