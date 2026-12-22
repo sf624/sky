@@ -732,31 +732,25 @@ void main() {
     }
     vec4 st[3];
     for (int k = 0; k < 3; k++) st[k] = vec4(0.0);
-    // A star is a point, and its light is the same at every drawing size.
-    // It is drawn as a spot of a fixed angle: STAR_ROWS, a pixel of a
-    // picture 900 rows high (4.6 arcminutes), so that every picture as fine
-    // or finer shows the same spot, merely sampled finer (a picture of 2160
-    // rows, 2.4 of its pixels). Where a pixel of the frame is coarser, the
-    // spot is that pixel (a spot of the picture's pixel flickered in flight
-    // at `mid`, where the frame is half the picture across), and:
-    // - a little coarser (720 rows), its core falls with the pixel's size,
-    //   not its area: the night's tone curve squares a faint core, and a
-    //   core taken down by the area showed a fifth less light;
-    // - twice as coarse or more (the frame of `mid` and `low`, 360 and 200
-    //   rows at 1600 x 900), the core stays as at 900 rows and the spot
-    //   narrows to `spot^0.4` of the pixel: a spot as wide as the pixel,
-    //   enlarged to the picture, came out so soft and faint that a sixth to
-    //   a half as many stars stood out; this way as many as at 900 rows,
-    //   with 2.4 to 3 times the light, and no more flicker in flight at
-    //   `mid` than before (a narrower spot flickered more);
-    // - between the two, `coarse` blends them.
-    // (Before, the spot was a pixel of the frame at every size and its core
-    // the same: the light shown fell to a fifth at 2160 rows and rose 4 to 5
-    // times at `low` and `mid`.)
+    // Measure the star's spot in frame pixels. A reference pixel spans
+    // the same angle as one of a 900-row frame. Keep that angle on a
+    // finer grid. On a coarser grid the core first falls with spot, then
+    // (720 to 450 rows) we blend into a narrower, brighter spot so
+    // that faint stars still stand out through the night's tone curve.
+    // Only those near the limit need the extra gain at very low
+    // resolution. The brightest stars already show too much light.
     float ref = 2.0 * uTan / STAR_ROWS, unit = max(ref, pix), spot = ref / unit;
-    float coarse = smoothstep(0.8, 0.5, spot);
-    float core = mix(spot, 1.0, coarse);
-    float narrow = mix(1.0, pow(spot, 0.4), coarse);   // the spikes stay on the pixel
+    float coarse = 1.0 - smoothstep(0.5, 0.8, spot);
+    // The correction for where a star falls between the rays (below)
+    // evens out its light and so takes down its highest peaks. A frame
+    // of 153 rows or fewer (a window some 300 high at `low`) needs those
+    // for its faint stars to show at all: none there, all of it from
+    // about 203 rows.
+    float correction = 0.8 * coarse * smoothstep(0.17, 0.225, spot);
+    float gain = mix(spot, 1.0, coarse);
+    float faint = 1.0 + 0.1 * (1.0 - smoothstep(0.2, 0.4, spot));
+    float strong = mix(0.6, 1.0, spot);
+    float narrow = mix(1.0, pow(spot, 0.4), coarse);
     ivec2 cell = starCell(c);
     for (int s = 0; s < SLOTS; s++) {
       vec4 t = texelFetch(uStars, ivec2(cell.x * SLOTS + s, cell.y), 0);
@@ -772,19 +766,26 @@ void main() {
       float lfR = lf - STAR_LN_MAG * mix(uStarMoon, dusk, which) * shift;
       float amp = max(byMoon, byDusk) * exp(lf - lfR);
       lf = lfR;
+      float bright = smoothstep(1.5 * STAR_LN_MAG, 3.5 * STAR_LN_MAG, lf);
+      float core = gain * mix(1.0, mix(faint, strong, bright), coarse);
       float rad = narrow * unit * (0.7 + 0.04 * lf);           // a point; the brightest a touch wider
       vec3 e = c - t.xyz;
       float w = core * exp(lf - dot(e, e) / (rad * rad));
       vec3 sl = uSky * t.xyz;                        // the star in local axes
       float ahead = dot(sl, uCam[2]);
-      if (lf > 2.5 && ahead > 0.0) {
-        // Diffraction spikes, as a camera draws them: a thin cross fixed to
-        // the screen, on the brightest stars only. Its reach grows with the
-        // brightness; the core does not.
-        vec2 a = abs(vec2(dot(d, uCam[0]), dot(d, uCam[1])) / dot(d, uCam[2])
-                   - vec2(dot(sl, uCam[0]), dot(sl, uCam[1])) / ahead) / unit;   // offset in pixels
-        float across = min(a.x, a.y), along = max(a.x, a.y);
-        w += core * 0.25 * smoothstep(2.5, 4.0, lf) * exp(lf - across * across / 0.3 - along / 2.0);
+      // A tight Gaussian gains light when centred on a ray and loses
+      // it between rays. The first harmonic of its sampled sum in each
+      // axis has amplitude 2 exp(-(PI r)^2), r in pixels. Include the
+      // projection off axis. Leave some variation to keep the peaks of
+      // faint stars, and bound the gain below five even on a tiny grid.
+      // A weight below .0002 therefore cannot reach the .001 cut.
+      if (correction > 0.0 && w > 0.0002 && ahead > 0.0) {
+        vec2 slope = vec2(dot(sl, uCam[0]), dot(sl, uCam[1])) / ahead;
+        vec2 delta = gl_FragCoord.xy + uJitter - 0.5 * uRes - slope / pix;
+        float radius = PI * rad / (pix * ahead);
+        vec2 ripple = 2.0 * exp(-radius * radius * (1.0 + slope * slope));
+        vec2 weight = 1.0 + min(ripple, vec2(0.9)) * cos(2.0 * PI * delta);
+        w /= mix(1.0, weight.x * weight.y, correction);
       }
       if (w > 1e-3) {
         float tilt = floor(t.w) / 63.0 * 8.0 - 4.0;  // blue to red
