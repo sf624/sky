@@ -167,8 +167,9 @@ monospace text appears at the top left, over a dark backing, and the title is hi
 
 - the build: the commit, and on a pull request's preview its number (`9041c58 PR #12`; `dev` on a
   local copy). The Pages workflow replaces the `dev` of `<meta name="build">` when it publishes;
-- the GPU's name, the canvas's size in pixels and in CSS px, the device pixel ratio, the quality level
-  drawn, the time between frames (smoothed; `at rest` when nothing is drawn) and the exposure (log2);
+- the GPU's name, the size the picture is drawn at (`picture`, as in `?stats`; smaller while the view
+  moves, where the drawing scale is down), the canvas's size in pixels and in CSS px, the device pixel
+  ratio, the quality level drawn, the time between frames (smoothed; `at rest` when nothing is drawn) and the exposure (log2);
 - the query line: every parameter that shapes the picture, with the values now (date, time, clock,
   `lat`, `lon`, `alt`, the place `at`, `yaw`, `pitch`, `heading`, `bank`, `climb`, `speed`, `cloud`,
   `mid`, `cirrus`, `haze`, `wind`, `moon`, `quality`, `pixels`, `hud`, `lang`, the middle layer's
@@ -182,7 +183,7 @@ within a few levels: the clouds' lighting of a settled flight and of a fresh loa
 The exposure is metered afresh; the overlay shows the one in use, and `expo=` pins it. The size of the
 canvas comes from the window and the device pixel ratio, which an address cannot set. While time
 plays (`play=1`), the time shown is the one at that moment. `window.__debug()` returns `{ build, query,
-url, renderer, canvas, css, dpr, quality, choice, frameMs, exposure }` for the tools. Off, the overlay
+url, renderer, picture, canvas, css, dpr, quality, choice, frameMs, exposure }` for the tools. Off, the overlay
 holds no element and does no work: the picture is the same.
 
 ## Judging a change
