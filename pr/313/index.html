@@ -1,0 +1,905 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- The Pages workflow replaces "dev" with the commit (and the pull request) it publishes: shown by ?debug=1. -->
+<meta name="build" content="399cd33 PR #313">
+<title>Sky — レイリー散乱の空</title>
+<link rel="stylesheet" href="sky.css?v=399cd33382315dd5a69617997b74849701acae01">
+<!-- The page's script is a module, js/main.js (its tag ends the body), with the modules it imports, a
+     file each in js/: their fetches start here, all at once, so that none waits for the one that imports it. -->
+<script type="importmap">{"imports":{"./js/astronomy.js":"./js/astronomy.js?v=399cd33382315dd5a69617997b74849701acae01","./js/atmosphere.js":"./js/atmosphere.js?v=399cd33382315dd5a69617997b74849701acae01","./js/camera.js":"./js/camera.js?v=399cd33382315dd5a69617997b74849701acae01","./js/celestial.js":"./js/celestial.js?v=399cd33382315dd5a69617997b74849701acae01","./js/constants.js":"./js/constants.js?v=399cd33382315dd5a69617997b74849701acae01","./js/controls.js":"./js/controls.js?v=399cd33382315dd5a69617997b74849701acae01","./js/debug.js":"./js/debug.js?v=399cd33382315dd5a69617997b74849701acae01","./js/exposure.js":"./js/exposure.js?v=399cd33382315dd5a69617997b74849701acae01","./js/flags.js":"./js/flags.js?v=399cd33382315dd5a69617997b74849701acae01","./js/gl.js":"./js/gl.js?v=399cd33382315dd5a69617997b74849701acae01","./js/glsl.js":"./js/glsl.js?v=399cd33382315dd5a69617997b74849701acae01","./js/hud.js":"./js/hud.js?v=399cd33382315dd5a69617997b74849701acae01","./js/labels.js":"./js/labels.js?v=399cd33382315dd5a69617997b74849701acae01","./js/loop.js":"./js/loop.js?v=399cd33382315dd5a69617997b74849701acae01","./js/main.js":"./js/main.js?v=399cd33382315dd5a69617997b74849701acae01","./js/panel.js":"./js/panel.js?v=399cd33382315dd5a69617997b74849701acae01","./js/quality.js":"./js/quality.js?v=399cd33382315dd5a69617997b74849701acae01","./js/renderer.js":"./js/renderer.js?v=399cd33382315dd5a69617997b74849701acae01","./js/shaders.js":"./js/shaders.js?v=399cd33382315dd5a69617997b74849701acae01","./js/sizes.js":"./js/sizes.js?v=399cd33382315dd5a69617997b74849701acae01","./js/slices.js":"./js/slices.js?v=399cd33382315dd5a69617997b74849701acae01","./js/sound.js":"./js/sound.js?v=399cd33382315dd5a69617997b74849701acae01","./js/stars.js":"./js/stars.js?v=399cd33382315dd5a69617997b74849701acae01","./js/startview.js":"./js/startview.js?v=399cd33382315dd5a69617997b74849701acae01","./js/state.js":"./js/state.js?v=399cd33382315dd5a69617997b74849701acae01","./js/steering.js":"./js/steering.js?v=399cd33382315dd5a69617997b74849701acae01","./js/world.js":"./js/world.js?v=399cd33382315dd5a69617997b74849701acae01"}}</script>
+<link rel="modulepreload" href="js/main.js?v=399cd33382315dd5a69617997b74849701acae01">
+<link rel="modulepreload" href="js/constants.js?v=399cd33382315dd5a69617997b74849701acae01">
+<link rel="modulepreload" href="js/sizes.js?v=399cd33382315dd5a69617997b74849701acae01">
+<link rel="modulepreload" href="js/atmosphere.js?v=399cd33382315dd5a69617997b74849701acae01">
+<link rel="modulepreload" href="js/state.js?v=399cd33382315dd5a69617997b74849701acae01">
+<link rel="modulepreload" href="js/astronomy.js?v=399cd33382315dd5a69617997b74849701acae01">
+<link rel="modulepreload" href="js/stars.js?v=399cd33382315dd5a69617997b74849701acae01">
+<link rel="modulepreload" href="js/exposure.js?v=399cd33382315dd5a69617997b74849701acae01">
+<link rel="modulepreload" href="js/flags.js?v=399cd33382315dd5a69617997b74849701acae01">
+<link rel="modulepreload" href="js/world.js?v=399cd33382315dd5a69617997b74849701acae01">
+<link rel="modulepreload" href="js/celestial.js?v=399cd33382315dd5a69617997b74849701acae01">
+<link rel="modulepreload" href="js/camera.js?v=399cd33382315dd5a69617997b74849701acae01">
+<link rel="modulepreload" href="js/slices.js?v=399cd33382315dd5a69617997b74849701acae01">
+<link rel="modulepreload" href="js/gl.js?v=399cd33382315dd5a69617997b74849701acae01">
+<link rel="modulepreload" href="js/glsl.js?v=399cd33382315dd5a69617997b74849701acae01">
+<link rel="modulepreload" href="js/shaders.js?v=399cd33382315dd5a69617997b74849701acae01">
+<link rel="modulepreload" href="js/labels.js?v=399cd33382315dd5a69617997b74849701acae01">
+<link rel="modulepreload" href="js/renderer.js?v=399cd33382315dd5a69617997b74849701acae01">
+<link rel="modulepreload" href="js/loop.js?v=399cd33382315dd5a69617997b74849701acae01">
+<link rel="modulepreload" href="js/controls.js?v=399cd33382315dd5a69617997b74849701acae01">
+<link rel="modulepreload" href="js/hud.js?v=399cd33382315dd5a69617997b74849701acae01">
+<link rel="modulepreload" href="js/sound.js?v=399cd33382315dd5a69617997b74849701acae01">
+<link rel="modulepreload" href="js/steering.js?v=399cd33382315dd5a69617997b74849701acae01">
+<link rel="modulepreload" href="js/panel.js?v=399cd33382315dd5a69617997b74849701acae01">
+<link rel="modulepreload" href="js/startview.js?v=399cd33382315dd5a69617997b74849701acae01">
+<link rel="modulepreload" href="js/quality.js?v=399cd33382315dd5a69617997b74849701acae01">
+<link rel="modulepreload" href="js/debug.js?v=399cd33382315dd5a69617997b74849701acae01">
+<!-- The fragment shaders' files in glsl/ (the scene's root and its parts in glsl/scene/), and the star catalogue in
+     data/, which js/shaders.js fetches: their fetches start here too, at the same addresses and in the same mode as
+     the script's (as="fetch" crossorigin), so that each is fetched once. -->
+<link rel="preload" as="fetch" href="glsl/noise.glsl?v=399cd33382315dd5a69617997b74849701acae01" crossorigin>
+<link rel="preload" as="fetch" href="glsl/rolls.glsl?v=399cd33382315dd5a69617997b74849701acae01" crossorigin>
+<link rel="preload" as="fetch" href="glsl/ice.glsl?v=399cd33382315dd5a69617997b74849701acae01" crossorigin>
+<link rel="preload" as="fetch" href="glsl/waves.glsl?v=399cd33382315dd5a69617997b74849701acae01" crossorigin>
+<link rel="preload" as="fetch" href="glsl/far.glsl?v=399cd33382315dd5a69617997b74849701acae01" crossorigin>
+<link rel="preload" as="fetch" href="glsl/scene.glsl?v=399cd33382315dd5a69617997b74849701acae01" crossorigin>
+<link rel="preload" as="fetch" href="glsl/scene/head.glsl?v=399cd33382315dd5a69617997b74849701acae01" crossorigin>
+<link rel="preload" as="fetch" href="glsl/scene/air.glsl?v=399cd33382315dd5a69617997b74849701acae01" crossorigin>
+<link rel="preload" as="fetch" href="glsl/scene/night.glsl?v=399cd33382315dd5a69617997b74849701acae01" crossorigin>
+<link rel="preload" as="fetch" href="glsl/scene/light.glsl?v=399cd33382315dd5a69617997b74849701acae01" crossorigin>
+<link rel="preload" as="fetch" href="glsl/scene/air-table.glsl?v=399cd33382315dd5a69617997b74849701acae01" crossorigin>
+<link rel="preload" as="fetch" href="glsl/scene/helpers.glsl?v=399cd33382315dd5a69617997b74849701acae01" crossorigin>
+<link rel="preload" as="fetch" href="glsl/scene/clouds/weather.glsl?v=399cd33382315dd5a69617997b74849701acae01" crossorigin>
+<link rel="preload" as="fetch" href="glsl/scene/clouds/shape.glsl?v=399cd33382315dd5a69617997b74849701acae01" crossorigin>
+<link rel="preload" as="fetch" href="glsl/scene/clouds/maps.glsl?v=399cd33382315dd5a69617997b74849701acae01" crossorigin>
+<link rel="preload" as="fetch" href="glsl/scene/middle.glsl?v=399cd33382315dd5a69617997b74849701acae01" crossorigin>
+<link rel="preload" as="fetch" href="glsl/scene/clouds/shadows.glsl?v=399cd33382315dd5a69617997b74849701acae01" crossorigin>
+<link rel="preload" as="fetch" href="glsl/scene/clouds/march.glsl?v=399cd33382315dd5a69617997b74849701acae01" crossorigin>
+<link rel="preload" as="fetch" href="glsl/scene/sea.glsl?v=399cd33382315dd5a69617997b74849701acae01" crossorigin>
+<link rel="preload" as="fetch" href="glsl/scene/land.glsl?v=399cd33382315dd5a69617997b74849701acae01" crossorigin>
+<link rel="preload" as="fetch" href="glsl/scene/cirrus/sheets.glsl?v=399cd33382315dd5a69617997b74849701acae01" crossorigin>
+<link rel="preload" as="fetch" href="glsl/scene/cirrus/ice.glsl?v=399cd33382315dd5a69617997b74849701acae01" crossorigin>
+<link rel="preload" as="fetch" href="glsl/scene/cirrus/march.glsl?v=399cd33382315dd5a69617997b74849701acae01" crossorigin>
+<link rel="preload" as="fetch" href="glsl/scene/distance.glsl?v=399cd33382315dd5a69617997b74849701acae01" crossorigin>
+<link rel="preload" as="fetch" href="glsl/scene/pass/cirrus.glsl?v=399cd33382315dd5a69617997b74849701acae01" crossorigin>
+<link rel="preload" as="fetch" href="glsl/scene/pass/shadow-map.glsl?v=399cd33382315dd5a69617997b74849701acae01" crossorigin>
+<link rel="preload" as="fetch" href="glsl/scene/pass/tops-map.glsl?v=399cd33382315dd5a69617997b74849701acae01" crossorigin>
+<link rel="preload" as="fetch" href="glsl/scene/pass/air-table.glsl?v=399cd33382315dd5a69617997b74849701acae01" crossorigin>
+<link rel="preload" as="fetch" href="glsl/scene/pass/sky-light.glsl?v=399cd33382315dd5a69617997b74849701acae01" crossorigin>
+<link rel="preload" as="fetch" href="glsl/scene/pass/view-ray.glsl?v=399cd33382315dd5a69617997b74849701acae01" crossorigin>
+<link rel="preload" as="fetch" href="glsl/scene/pass/clouds.glsl?v=399cd33382315dd5a69617997b74849701acae01" crossorigin>
+<link rel="preload" as="fetch" href="glsl/scene/pass/mid-map.glsl?v=399cd33382315dd5a69617997b74849701acae01" crossorigin>
+<link rel="preload" as="fetch" href="glsl/scene/pass/middle.glsl?v=399cd33382315dd5a69617997b74849701acae01" crossorigin>
+<link rel="preload" as="fetch" href="glsl/scene/main.glsl?v=399cd33382315dd5a69617997b74849701acae01" crossorigin>
+<link rel="preload" as="fetch" href="glsl/mean.glsl?v=399cd33382315dd5a69617997b74849701acae01" crossorigin>
+<link rel="preload" as="fetch" href="glsl/show.glsl?v=399cd33382315dd5a69617997b74849701acae01" crossorigin>
+<link rel="preload" as="fetch" href="glsl/enlarge.glsl?v=399cd33382315dd5a69617997b74849701acae01" crossorigin>
+<link rel="preload" as="fetch" href="glsl/meter.glsl?v=399cd33382315dd5a69617997b74849701acae01" crossorigin>
+<link rel="preload" as="fetch" href="data/stars.bin?v=399cd33382315dd5a69617997b74849701acae01" crossorigin>
+<meta name="sky-version" content="399cd33382315dd5a69617997b74849701acae01">
+</head>
+<body>
+
+<section class="hero" data-sky="loading">
+  <canvas id="sky" aria-label="巡航中の航空機から見た、空と雲と海" data-t-label="canvas"></canvas>
+  <canvas class="hud" hidden aria-hidden="true"></canvas>
+  <div class="loading" role="status">
+    <div class="line"></div>
+    <p data-t="loading">読み込み中…</p>
+  </div>
+  <div class="title">
+    <h1>Sky</h1>
+    <p data-t="subtitle">レイリー散乱で描く、雲の上の空</p>
+    <p class="hint" data-t="hint">ドラッグで見回す</p>
+  </div>
+  <button class="fs" type="button" hidden aria-label="全画面表示" title="全画面表示">
+    <svg class="enter" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M2 6.5V2h4.5M11.5 2H16v4.5M16 11.5V16h-4.5M6.5 16H2v-4.5"/></svg>
+    <svg class="leave" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M6.5 2v4.5H2M16 6.5h-4.5V2M11.5 16v-4.5H16M2 11.5h4.5V16"/></svg>
+  </button>
+  <div class="stick" hidden aria-hidden="true">
+    <div class="knob"></div>
+    <button class="stick-level" type="button" tabindex="-1">
+      <svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M1.5 9h5M11.5 9h5"/><circle cx="9" cy="9" r="2.5"/></svg>
+    </button>
+  </div>
+  <form class="panel" onsubmit="return false">
+    <div class="time">
+      <button id="play" type="button" aria-label="時間を進める" data-t-label="play">▶</button>
+      <button id="now" type="button" aria-label="いまの日時" title="いまの日時" data-t-label="now" data-t-title="now">
+        <svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="9" cy="9" r="7"/><path d="M9 4.8V9l2.8 1.8"/></svg>
+      </button>
+      <button id="here" type="button" aria-label="現在地のいまの空" title="現在地のいまの空" data-t-label="here" data-t-title="here">
+        <svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true"><path d="M9 16.5s-5.2-5.3-5.2-9a5.2 5.2 0 0 1 10.4 0c0 3.7-5.2 9-5.2 9z"/><circle cx="9" cy="7.4" r="1.9"/></svg>
+      </button>
+      <select id="rate" aria-label="時間の進む速さ" title="時間の進む速さ" data-t-label="rate" data-t-title="rate">
+        <option value="1" data-t="rate1">実時間</option>
+        <option value="60" data-t="rate60">1分/秒</option>
+        <option value="600" data-t="rate600">10分/秒</option>
+        <option value="960" data-t="rate960" selected>16分/秒</option>
+        <option value="3600" data-t="rate3600">1時間/秒</option>
+      </select>
+      <label>
+        <span class="row"><span data-t="time">時刻</span><output id="timeOut"></output></span>
+        <input id="time" type="range" min="0" max="24" step="0.05" value="15">
+      </label>
+    </div>
+    <label class="alt">
+      <span class="row"><span data-t="alt">高度</span><input id="altOut" type="text" inputmode="decimal" enterkeyhint="done"
+        autocomplete="off" spellcheck="false" aria-label="高度（m または km）" title="高度（m または km）" data-t-label="altField" data-t-title="altField"></span>
+      <input id="alt" type="range" min="0" max="1035" step="1" aria-label="高度" data-t-label="alt">
+      <span class="ticks" aria-hidden="true"></span>
+    </label>
+    <label>
+      <span class="row"><span data-t="date">日付</span><output id="dateOut"></output></span>
+      <input id="date" type="range" min="1" max="365" step="1">
+    </label>
+    <label>
+      <span class="row"><span data-t="moon">月</span><output id="moonOut"></output></span>
+      <input id="moon" type="range" min="0" max="29.5" step="0.5">
+    </label>
+    <label>
+      <span class="row"><span data-t="lat">緯度</span><output id="latOut"></output></span>
+      <input id="lat" type="range" min="-90" max="90" step="0.1" value="35">
+    </label>
+    <label>
+      <span class="row"><span data-t="lon">経度</span><output id="lonOut"></output></span>
+      <input id="lon" type="range" min="-180" max="180" step="0.1" value="135">
+    </label>
+    <label>
+      <span class="row"><span data-t="clock">時計</span></span>
+      <select id="clock">
+        <option value="solar" data-t="clockSolar">太陽時</option>
+        <option value="utc" data-t="clockUTC">協定世界時 (UTC)</option>
+      </select>
+    </label>
+    <div>
+      <span class="row"><span id="weatherName" data-t="weather">天気</span><output id="weatherOut"></output></span>
+      <span class="pick">
+        <select id="weather" aria-labelledby="weatherName"></select>
+        <button id="roll" type="button" aria-label="天気をランダムに選ぶ" title="天気をランダムに選ぶ" data-t-label="roll" data-t-title="roll">
+          <svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="2.5" y="2.5" width="13" height="13" rx="3"/><g fill="currentColor" stroke="none"><circle cx="6.2" cy="6.2" r="1.3"/><circle cx="9" cy="9" r="1.3"/><circle cx="11.8" cy="11.8" r="1.3"/></g></svg>
+        </button>
+      </span>
+    </div>
+    <label>
+      <span class="row"><span data-t="haze">大気の霞</span><output id="hazeOut"></output></span>
+      <input id="haze" type="range" min="0" max="6" step="0.05" value="1">
+    </label>
+    <label>
+      <span class="row"><span data-t="wind">海上の風</span><output id="windOut"></output></span>
+      <input id="wind" type="range" min="1" max="15" step="0.5" value="6">
+    </label>
+    <label>
+      <span class="row"><span data-t="speed">速度</span><output id="speedOut"></output></span>
+      <input id="speed" type="range" min="0" max="60" step="1" value="18">
+    </label>
+    <label>
+      <span class="row"><span data-t="cloud">雲</span><output id="cloudOut"></output></span>
+      <input id="cloud" type="range" min="0" max="1" step="0.01" value="0.5">
+    </label>
+    <label>
+      <span class="row"><span data-t="mid">中層の雲</span><output id="midOut"></output></span>
+      <input id="mid" type="range" min="0" max="1" step="0.01" value="0">
+    </label>
+    <label>
+      <span class="row"><span data-t="cirrus">薄雲</span><output id="cirrusOut"></output></span>
+      <input id="cirrus" type="range" min="0" max="1" step="0.01" value="0.4">
+    </label>
+    <div class="flight">
+      <div>
+        <span class="row"><span data-t="level">水平飛行</span></span>
+        <button id="level" type="button" aria-label="水平飛行に戻す" title="水平飛行に戻す (L)" data-t-label="levelDo" data-t-title="levelKey">
+          <svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M1.5 9h5M11.5 9h5"/><circle cx="9" cy="9" r="2.5"/></svg>
+        </button>
+      </div>
+      <label title="計器表示 (HUD) の切り替え (H)" data-t-title="hudKey">
+        <span class="row"><span data-t="hud">計器 (HUD)</span></span>
+        <input id="hud" type="checkbox">
+      </label>
+    </div>
+    <label>
+      <span class="row"><span data-t="sound">音</span><output id="soundOut"></output></span>
+      <select id="sound">
+        <option value="off" data-t="soundOff">なし</option>
+        <option value="airliner" data-t="soundAirliner">旅客機</option>
+        <option value="airliner-whine" data-t="soundWhine">エンジン近く</option>
+        <option value="wind" data-t="soundWind">風</option>
+      </select>
+    </label>
+    <label>
+      <span class="row"><span data-t="volume">音量</span><output id="volumeOut"></output></span>
+      <input id="volume" type="range" min="0" max="1" step="0.01" value="0.5">
+    </label>
+    <label>
+      <span class="row"><span data-t="pixels">描画解像度</span></span>
+      <select id="pixels">
+        <option value="fhd" data-t="fhd">フルHD</option>
+        <option value="wqhd" selected>WQHD</option>
+        <option value="4k">4K</option>
+      </select>
+    </label>
+    <label>
+      <span class="row"><span data-t="quality">画質</span></span>
+      <select id="quality">
+        <option value="auto" data-t="qualityAuto">自動</option>
+        <option value="low" data-t="qualityLow">低</option>
+        <option value="mid" data-t="qualityMid">中</option>
+        <option value="high" data-t="qualityHigh">高</option>
+        <option value="max" data-t="qualityMax">最高</option>
+      </select>
+    </label>
+    <label>
+      <span class="row"><span data-t="lang">言語 / Language</span></span>
+      <select id="lang">
+        <option value="ja" lang="ja">日本語</option>
+        <option value="en" lang="en">English</option>
+      </select>
+    </label>
+  </form>
+<script>
+// The text of the hero, in Japanese and English. The HTML holds the Japanese;
+// this runs as soon as the hero is parsed, before the long scripts below, so
+// an English reader does not see the Japanese first. Elements name their
+// text with data-t (contents), data-t-label (aria-label) and data-t-title.
+const TEXT = {
+  ja: {
+    title: 'Sky — レイリー散乱の空',
+    canvas: '巡航中の航空機から見た、空と雲と海',
+    subtitle: 'レイリー散乱で描く、雲の上の空',
+    hint: 'ドラッグで見回す・矢印キーで操縦',
+    loading: '読み込み中…',
+    failed: '空を描けませんでした',
+    lost: 'GPU が描くのをやめました。画質を下げてやり直します…',
+    lostAgain: 'GPU が描くのをやめました。やり直します…',
+    fullScreen: '全画面表示',
+    exitFullScreen: '全画面を終了',
+    play: '時間を進める', now: 'いまの日時', here: '現在地のいまの空', hereFailed: '現在地がわかりませんでした',
+    rate: '時間の進む速さ', rate1: '実時間', rate60: '1分/秒', rate600: '10分/秒', rate960: '16分/秒', rate3600: '1時間/秒',
+    time: '時刻', date: '日付', moon: '月', haze: '大気の霞', wind: '海上の風',
+    lat: '緯度', lon: '経度', clock: '時計', clockSolar: '太陽時', clockUTC: '協定世界時 (UTC)',
+    lonSolar: '時計が UTC のときに使う',
+    landLine: (lat, lon, clock) => '真下: ' + TEXT.ja.latText(lat) + ' ' + TEXT.ja.lonText(lon) + ' · 現地太陽時 ' + clock,
+    moonUTC: '時計が UTC のときは、その日時の本当の月になる',
+    latText: l => (l < 0 ? '南緯 ' : l > 0 ? '北緯 ' : '') + Math.abs(l).toFixed(1) + '°',
+    lonText: l => (Math.abs(l) >= 180 || l === 0 ? '' : l < 0 ? '西経 ' : '東経 ') + Math.abs(l).toFixed(1) + '°',
+    alt: '高度', altField: '高度（m または km）', speed: '速度', cloud: '雲', mid: '中層の雲', cirrus: '薄雲', pixels: '描画解像度', fhd: 'フルHD',
+    quality: '画質', qualityAuto: '自動', qualityLow: '低', qualityMid: '中', qualityHigh: '高', qualityMax: '最高',
+    qualityAutoAt: level => '自動（' + level + '）',
+    noWebGL: 'このブラウザでは WebGL2 が使えません',
+    fromFile: 'ファイルとして開いたページは動きません。ウェブサーバーから開いてください。このフォルダーで\npython3 -m http.server\nを実行し、http://localhost:8000/ を開きます（公開版: https://sf624.github.io/sky/）。',
+    lang: '言語 / Language',
+    sound: '音', soundOff: 'なし', soundAirliner: '旅客機', soundWhine: 'エンジン近く', soundWind: '風',
+    volume: '音量', soundWait: 'クリックで再生',
+    level: '水平飛行', levelDo: '水平飛行に戻す', levelKey: '水平飛行に戻す (L)',
+    hud: '計器 (HUD)', hudKey: '計器表示 (HUD) の切り替え (H)',
+    // The light of the hour, by the sun's elevation (see showLabels).
+    night: '夜', astronomical: '天文薄明', nautical: '航海薄明', civil: '市民薄明',
+    morning: '朝', evening: '夕方', day: '昼',
+    dateText: (month, day) => month + '月' + day + '日',
+    newMoon: '新月', firstQuarter: '上弦', fullMoon: '満月', lastQuarter: '下弦',
+    moonAge: age => '月齢 ' + age,
+    hazes: ['澄みきった', '澄んだ', 'うす霞', '霞'],
+    clouds: ['なし', '少ない', '中くらい', '多い', '一面'],
+    cirri: ['なし', '少ない', '中くらい', '多い'],
+    weather: '天気', weatherCustom: 'カスタム', weatherRandom: 'ランダム', roll: '天気をランダムに選ぶ',
+  },
+  en: {
+    title: 'Sky — a Rayleigh-scattered sky',
+    canvas: 'The sky, clouds and sea, seen from a cruising aircraft',
+    subtitle: 'The sky above the clouds, drawn with Rayleigh scattering',
+    hint: 'Drag to look around · steer with the arrow keys',
+    loading: 'Loading…',
+    failed: 'The sky could not be drawn',
+    lost: 'The GPU stopped drawing. Starting again at a lower quality…',
+    lostAgain: 'The GPU stopped drawing. Starting again…',
+    fullScreen: 'Full screen',
+    exitFullScreen: 'Exit full screen',
+    play: 'Play time-lapse', now: 'Now', here: 'The sky here and now', hereFailed: 'The place could not be found',
+    rate: 'Speed of time', rate1: 'real time', rate60: '1 min/s', rate600: '10 min/s', rate960: '16 min/s', rate3600: '1 h/s',
+    time: 'Time', date: 'Date', moon: 'Moon', haze: 'Haze', wind: 'Wind at sea',
+    lat: 'Latitude', lon: 'Longitude', clock: 'Clock', clockSolar: 'Solar time', clockUTC: 'UTC',
+    lonSolar: 'Used when the clock is UTC',
+    landLine: (lat, lon, clock) => 'Under the eye: ' + TEXT.en.latText(lat).replace(' ', '') + ' ' + TEXT.en.lonText(lon).replace(' ', '') + ' · ' + clock + ' local solar time',
+    moonUTC: 'On the UTC clock, the real moon of the date and time',
+    latText: l => Math.abs(l).toFixed(1) + '°' + (l < 0 ? ' S' : l > 0 ? ' N' : ''),
+    lonText: l => Math.abs(l).toFixed(1) + '°' + (Math.abs(l) >= 180 || l === 0 ? '' : l < 0 ? ' W' : ' E'),
+    alt: 'Altitude', altField: 'Altitude (m or km)', speed: 'Speed', cloud: 'Clouds', mid: 'Middle clouds', cirrus: 'Thin clouds', pixels: 'Drawing resolution', fhd: 'Full HD',
+    quality: 'Quality', qualityAuto: 'Auto', qualityLow: 'Low', qualityMid: 'Medium', qualityHigh: 'High', qualityMax: 'Max',
+    qualityAutoAt: level => 'Auto (' + level + ')',
+    noWebGL: 'This browser has no WebGL2',
+    fromFile: 'This page does not run when opened as a file. Open it from a web server: in its folder, run\npython3 -m http.server\nthen open http://localhost:8000/ (or see the published page, https://sf624.github.io/sky/).',
+    lang: 'Language / 言語',
+    sound: 'Sound', soundOff: 'Off', soundAirliner: 'Airliner', soundWhine: 'Near engines', soundWind: 'Wind',
+    volume: 'Volume', soundWait: 'click to play',
+    level: 'Level', levelDo: 'Straight and level', levelKey: 'Straight and level (L)',
+    hud: 'HUD', hudKey: 'Head-up display (H)',
+    night: 'night', astronomical: 'astronomical twilight', nautical: 'nautical twilight', civil: 'civil twilight',
+    morning: 'morning', evening: 'evening', day: 'day',
+    dateText: (month, day) => day + ' ' + ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][month - 1],
+    newMoon: 'new moon', firstQuarter: 'first quarter', fullMoon: 'full moon', lastQuarter: 'last quarter',
+    moonAge: age => 'day ' + age,
+    hazes: ['crystal clear', 'clear', 'light haze', 'hazy'],
+    clouds: ['none', 'few', 'some', 'many', 'overcast'],
+    cirri: ['none', 'few', 'some', 'many'],
+    weather: 'Weather', weatherCustom: 'Custom', weatherRandom: 'random', roll: 'Random weather',
+  },
+};
+// The weathers of the panel's list (see the main script: Weather). Each sets
+// the sliders it names (cloud, mid, cirrus, haze, wind; a slider not named
+// goes to 0, haze and wind to their first values), the middle layer's record
+// (midform, midbase, middepth, midrolls; not named: its first values), and
+// the place to start from (at, km; 0,0 if not named). A value is a number,
+// or [low, usual, high]: chosen from the list, a weather takes its usual
+// values (each on its slider's step); drawn by the die (weight: how often,
+// against the others), any value from low to high, and any place on the
+// weather map. Only what the page draws soundly is here (no stratus yet:
+// its top by day is featureless, see low.smooth). The list is made from
+// this table.
+const WEATHERS = [
+  { id: 'clear', en: 'Clear', ja: '快晴', weight: 8,
+    haze: [0.3, 0.45, 0.7], wind: [3, 5, 8] },
+  { id: 'fair', en: 'Fair weather', ja: '晴天積雲', weight: 16,
+    cloud: [0.12, 0.2, 0.3], cirrus: [0, 0.05, 0.15], haze: [0.8, 1, 1.3], wind: [3, 5, 7] },
+  // The page's own first values.
+  { id: 'mixed', en: 'Partly cloudy', ja: '積雲と巻雲', weight: 12,
+    cloud: [0.4, 0.5, 0.6], cirrus: [0.3, 0.4, 0.55], haze: [0.8, 1, 1.3], wind: [4, 6, 8] },
+  { id: 'overcast', en: 'Overcast', ja: '曇り', weight: 12,
+    cloud: [0.9, 0.96, 1], cirrus: [0, 0, 0.1], haze: [0.6, 0.8, 1.1], wind: [6, 8, 12] },
+  { id: 'cirrus', en: 'Cirrus', ja: '巻雲', weight: 9,
+    cloud: [0, 0.03, 0.1], cirrus: [0.75, 0.9, 1], haze: [0.6, 0.8, 1.1], wind: [3, 5, 8] },
+  { id: 'altocumulus', en: 'Altocumulus', ja: '高積雲', weight: 7,
+    cloud: [0, 0.02, 0.08], mid: [0.4, 0.55, 0.7], midform: 1, cirrus: [0, 0.1, 0.3], haze: [0.7, 0.9, 1.2], wind: [3, 5, 8] },
+  { id: 'ac-cumulus', en: 'Two layers', ja: '高積雲と積雲', weight: 6,
+    cloud: [0.3, 0.4, 0.5], mid: [0.35, 0.5, 0.65], midform: 1, cirrus: [0, 0.05, 0.2], haze: [0.8, 1, 1.3], wind: [4, 6, 9] },
+  { id: 'altostratus', en: 'Altostratus', ja: '高層雲', weight: 5,
+    cloud: [0.25, 0.4, 0.5], mid: [0.6, 0.75, 0.9], midform: 0, haze: [0.9, 1.2, 1.6], wind: [6, 8, 11] },
+];
+// Their names in both languages, and the list: the weathers, then "custom"
+// (shown only while the sliders differ from the weather chosen).
+{
+  const list = document.getElementById('weather');
+  for (const w of [...WEATHERS, { id: 'custom' }]) {
+    const key = w.id === 'custom' ? 'weatherCustom' : 'weather.' + w.id, option = document.createElement('option');
+    if (w.en) { TEXT.en[key] = w.en; TEXT.ja[key] = w.ja; }
+    option.value = w.id;
+    option.dataset.t = key;
+    list.append(option);
+  }
+  list.lastChild.disabled = list.lastChild.hidden = true;
+}
+// The language: the address (?lang=en), else the reader's last choice, else
+// the browser's first Japanese or English language; English for all others.
+let LANG = (() => {
+  const known = l => l === 'ja' || l === 'en';
+  const asked = new URLSearchParams(location.search).get('lang');
+  if (known(asked)) return asked;
+  let stored = null;
+  try { stored = localStorage.getItem('sky.lang'); } catch (err) {}
+  if (known(stored)) return stored;
+  for (const l of navigator.languages || [navigator.language || '']) {
+    if (/^ja(-|$)/i.test(l)) return 'ja';
+    if (/^en(-|$)/i.test(l)) return 'en';
+  }
+  return 'en';
+})();
+function applyLanguage(lang) {
+  LANG = lang;
+  const T = TEXT[lang];
+  document.documentElement.lang = lang;
+  document.title = T.title;
+  for (const el of document.querySelectorAll('[data-t]')) el.textContent = T[el.dataset.t];
+  for (const el of document.querySelectorAll('[data-t-label]')) el.setAttribute('aria-label', T[el.dataset.tLabel]);
+  for (const el of document.querySelectorAll('[data-t-title]')) el.title = T[el.dataset.tTitle];
+  document.getElementById('lang').value = lang;
+}
+applyLanguage(LANG);
+</script>
+<script>
+// Opened from a file (file://), the page cannot run: a browser does not load
+// its module (js/main.js) from there. The loading's word says so instead, in
+// the reader's language and then in the other, with the one line that serves
+// the folder; its line of progress goes. (A browser that does run the module
+// takes the loading away with the first picture, as always.)
+if (location.protocol === 'file:') {
+  const said = document.querySelector('.hero .loading p');
+  delete said.dataset.t;
+  said.className = 'from-file';
+  said.textContent = [LANG, LANG === 'ja' ? 'en' : 'ja'].map(l => TEXT[l].fromFile).join('\n\n');
+  said.closest('.hero').classList.add('failed');
+  console.info(TEXT.en.fromFile);
+}
+</script>
+</section>
+
+<script>
+// Background sound, made in the browser with the Web Audio API: no files, no
+// samples. Every part is noise or a tone, shaped by filters to stand for one
+// source of the real sound. SkySound.engine(ctx) builds the graph on any
+// BaseAudioContext (the tests render it offline); SkySound.attach(...) runs
+// it in the page. It never asks for a frame: the page may stop drawing while
+// the sound goes on.
+const SkySound = (() => {
+  'use strict';
+  const KINDS = ['off', 'airliner', 'airliner-whine', 'wind'];
+  // Strength of the engines' high tones in the airliner with engine whine
+  // (1: soft, the level chosen by ear; 2: 6 dB stronger).
+  const WHINE = 1;
+  // The engines run at cruise thrust whatever the sliders say: the speed
+  // slider is how fast the view goes by, not a throttle, and an airliner's
+  // engines hold a steady speed in cruise. N1, the fan's speed as a fraction
+  // of full, is 0.9; the fan shaft turns at 56 Hz.
+  const N1 = 0.9, SHAFT = 62 * N1;
+  const FADE = 0.15;          // time constant of fades and crossfades, s
+  const gauss = () => Math.sqrt(-2 * Math.log(1 - Math.random())) * Math.cos(2 * Math.PI * Math.random());
+  const between = (lo, hi) => lo + (hi - lo) * Math.random();
+  // Moves an AudioParam to a value: at once (tau 0), or gliding towards it.
+  function to(param, value, when, tau) {
+    if (tau > 0) param.setTargetAtTime(value, when, tau); else param.setValueAtTime(value, when);
+  }
+
+  // What the sound needs to know of the flight, from the altitude (km) and the
+  // speed (km/h). Density falls with a scale height of 8 km.
+  function flight(alt, speed) {
+    const sigma = Math.exp(-alt / 8), ref = Math.exp(-11 / 8);
+    // Dynamic pressure, relative to the cruise (11 km, 900 km/h), with a light
+    // wind that is there even when the aircraft stands still.
+    const q = sigma / ref * ((speed / 900) ** 2 + 0.004);
+    // The rush of air grows with the dynamic pressure, compressed (0.7 of its
+    // level in dB) and softly held below +9 dB, so that low and fast stays
+    // bearable: -17 dB standing still, -3 dB low and slow, +5 dB at 2400 km/h.
+    const db = 7 * Math.log10(q);
+    return {
+      sigma,
+      rush: 10 ** ((db > 0 ? 9 * Math.tanh(db / 9) : db) / 20),
+      // A faster flow is brighter: the frequencies of the turbulence scale
+      // with the speed.
+      bright: Math.sqrt((speed + 60) / 960),
+      // Thin air carries less of the low end: a shelf under 250 Hz, 0 dB at
+      // 11 km, up to +7 dB near the ground.
+      body: Math.min(7, Math.max(-3, 4 * Math.log2(sigma / ref))),
+    };
+  }
+
+  // Builds the sound on ctx, into ctx.destination. Returns:
+  //   play(kind, when): crossfade to a variation ('off' fades out);
+  //   fly(alt, speed, when, glide): follow the flight (glide false: at once);
+  //   volume(v, when, glide): 0 to 1;
+  //   hush(quiet, when): fade the whole output out (true) or back in;
+  //   tick(until): schedule the slow random movement (gusts, the beat of the
+  //   engines) up to the time until. In the page, a timer calls it.
+  function engine(ctx) {
+    const sr = ctx.sampleRate;
+
+    // The noise bed. Gaussian noise in a stereo buffer of 11 s (right 0.6
+    // correlated with left: some width, and safe in mono), times random signs
+    // from a mono buffer of 10.3 s. The product is Gaussian noise again, but
+    // it repeats only when both loops line up again, which is never in
+    // practice; one looped buffer alone would repeat every 11 s.
+    const bed = ctx.createGain();
+    {
+      const n = Math.round(11 * sr), m = Math.round(10.3 * sr);
+      const a = ctx.createBuffer(2, n, sr), b = ctx.createBuffer(1, m, sr);
+      const l = a.getChannelData(0), r = a.getChannelData(1), s = b.getChannelData(0);
+      for (let i = 0; i < n; i++) {
+        const u = Math.sqrt(-2 * Math.log(1 - Math.random())), w = 2 * Math.PI * Math.random();
+        l[i] = u * Math.cos(w);
+        r[i] = 0.6 * l[i] + 0.8 * u * Math.sin(w);
+      }
+      for (let i = 0; i < m; i++) s[i] = Math.random() < 0.5 ? -1 : 1;
+      const na = ctx.createBufferSource(), nb = ctx.createBufferSource();
+      na.buffer = a; nb.buffer = b; na.loop = nb.loop = true;
+      bed.gain.value = 0;
+      na.connect(bed);
+      nb.connect(bed.gain);
+      na.start();
+      nb.start();
+    }
+    // The same noise 0.1 s later: uncorrelated with the bed, for a branch that
+    // overlaps others in frequency and would otherwise add to or cancel them,
+    // as their filters shift the phase.
+    const late = ctx.createDelay(0.1);
+    late.delayTime.value = 0.1;
+    bed.connect(late);
+
+    // Output: the voices -> mix, which puts the cruise near -27 dBFS, below
+    // the compressor's knee -> a high-pass at 25 Hz (nothing below is heard,
+    // and it would only work the compressor) -> a compressor with a short
+    // look-ahead, which holds the loud states (low and fast) down -> trim ->
+    // a soft ceiling, which keeps every sample below -1.4 dBFS whatever comes
+    // in -> volume -> hush.
+    const mix = ctx.createGain(), comp = ctx.createDynamicsCompressor();
+    mix.gain.value = 0.4;
+    comp.threshold.value = -24;
+    comp.knee.value = 12;
+    comp.ratio.value = 4;
+    comp.attack.value = 0.005;
+    comp.release.value = 0.4;
+    // The compressor adds a fixed makeup gain of (1 / its gain at 0 dBFS)^0.6
+    // (Web Audio's definition): 8.2 dB for these settings, measured. With the
+    // trim, the gain below the knee is +6.7 dB, which brings the cruise to
+    // about -20 dBFS at full volume. The trim also halves the signal for the
+    // ceiling's input range.
+    const trim = ctx.createGain();
+    trim.gain.value = 0.5 * 10 ** (-1.5 / 20);
+    // tanh with unit slope at 0, tending to 0.85: the input range -2..2 is
+    // mapped onto -1..1 by the trim's half.
+    const ceiling = ctx.createWaveShaper(), curve = new Float32Array(2049);
+    for (let i = 0; i < curve.length; i++) curve[i] = 0.85 * Math.tanh((i / 1024 - 1) * 2 / 0.85);
+    ceiling.curve = curve;
+    const level = ctx.createGain(), hushed = ctx.createGain();
+    const subsonic = ctx.createBiquadFilter();
+    subsonic.type = 'highpass';
+    subsonic.frequency.value = 25;
+    mix.connect(subsonic).connect(comp).connect(trim).connect(ceiling).connect(level).connect(hushed).connect(ctx.destination);
+
+    // A kit for one voice: its nodes, the taps it takes on the noise bed, its
+    // tones, and a release that undoes them all.
+    function kit() {
+      const out = ctx.createGain(), taps = [], tones = [];
+      out.gain.value = 0;
+      out.connect(mix);
+      const chain = (...nodes) => { for (let i = 1; i < nodes.length; i++) nodes[i - 1].connect(nodes[i]); return nodes[nodes.length - 1]; };
+      return {
+        out, chain,
+        filter(type, frequency, Q = 0.7071, gain = 0) {
+          const f = ctx.createBiquadFilter();
+          f.type = type;
+          f.frequency.value = frequency;
+          f.Q.value = Q;
+          f.gain.value = gain;
+          return f;
+        },
+        gain(v = 0) { const g = ctx.createGain(); g.gain.value = v; return g; },
+        pan(p) { const s = ctx.createStereoPanner(); s.pan.value = p; return s; },
+        // A tap on the later noise bed, undone when the voice ends.
+        late(node) { late.connect(node); taps.push([late, node]); return node; },
+        // A branch of noise through the given nodes, into the voice.
+        noise(...nodes) { bed.connect(nodes[0]); taps.push([bed, nodes[0]]); chain(...nodes, out); },
+        // A tone with the given harmonics (amplitudes, from the fundamental;
+        // none: a sine) at the given frequency.
+        tone(harmonics, frequency) {
+          const o = ctx.createOscillator();
+          o.frequency.value = frequency;
+          if (harmonics) o.setPeriodicWave(ctx.createPeriodicWave(new Float32Array([0, ...harmonics.map(() => 0)]),
+            new Float32Array([0, ...harmonics])));
+          o.start();
+          tones.push(o);
+          return o;
+        },
+        release(when) {
+          for (const o of tones) o.stop(when);
+          // A silent timer, ended when the fade is over: then the voice leaves
+          // the graph and its filters stop running.
+          const timer = ctx.createConstantSource();
+          timer.offset.value = 0;
+          timer.connect(out.gain);
+          timer.onended = () => { for (const [src, dst] of taps) src.disconnect(dst); out.disconnect(); };
+          timer.start(when);
+          timer.stop(when + 0.01);
+        },
+      };
+    }
+
+    // The high tones of two turbofans heard through the cabin wall, for the
+    // airliner with engine whine; strength scales their level. Per engine,
+    // panned as the low drone:
+    //   - the fan's blade-passing tone (24 blades: 1340 Hz) with its second
+    //     and third harmonics;
+    //   - "buzz-saw": at high power the fan's tips pass the speed of sound and
+    //     their shocks, a little unequal from blade to blade, give tones at
+    //     every multiple of the shaft's speed; here orders 8 to 40, of
+    //     irregular height, at half strength (they come in from N1 0.8 and
+    //     are full at 1);
+    //   - the high-pressure compressor's whine, on the second shaft (N2 0.96):
+    //     3.5 kHz;
+    // and, shared, a narrow band of noise around the fan tone and around the
+    // whine. The wall's mass law takes off the top: all of it is low-passed
+    // at 3.5 kHz. Each line wanders a few cents, slowly, both engines
+    // together; the second runs 0.2 to 1 cent faster, so that the fan's line
+    // beats once in 1.3 to 6.5 s (the whine at 3.5 kHz, 0.4 to 2 times a
+    // second).
+    function highTones(k, strength) {
+      const bus = k.gain(strength * N1 ** 3), wall = k.filter('lowpass', 3500, 0.5);
+      k.chain(bus, wall, k.out);
+      const whine = 3600 * (0.6 + 0.4 * N1);
+      const engines = [-0.35, 0.35].map(p => {
+        const pan = k.pan(p);
+        pan.connect(bus);
+        const fan = k.tone([1, 0.45, 0.25], 24 * SHAFT);
+        k.chain(fan, k.gain(0.02), pan);
+        const orders = Array.from({ length: 40 }, (_, i) => i < 7 ? 0 : 0.2 + 0.8 * Math.random() ** 2);
+        const buzz = k.tone(orders, SHAFT);
+        k.chain(buzz, k.filter('bandpass', 1100, 0.6), k.gain(0.015), pan);
+        const comp = k.tone(null, whine);
+        k.chain(comp, k.gain(0.004), pan);
+        return [fan, buzz, comp];
+      });
+      k.chain(k.late(k.filter('bandpass', 24 * SHAFT, 18)), k.gain(0.05), bus);
+      k.chain(k.late(k.filter('bandpass', whine, 25)), k.gain(0.05), bus);
+      return [{ every: [3, 8], at: (t, tau) => {
+        const c = 4 * gauss(), apart = between(0.2, 1);
+        engines.forEach((tones, i) => { for (const o of tones) o.detune.setTargetAtTime(c + i * apart, t, tau); });
+      } }];
+    }
+
+    // The variations. Each returns its kit, set(f, when, glide) to follow the
+    // flight, and tracks: the slow random movement, as { every: [lo, hi]
+    // seconds between knots, at(t, tau): schedule one knot }.
+    const voices = {
+      // The cabin of an airliner at cruise. whine > 0 adds the engines' high
+      // tones at that strength.
+      airliner(whine = 0) {
+        const k = kit();
+        // The rush of the boundary layer through the fuselage: most of the
+        // noise in a cabin. The wall passes the low frequencies and stops the
+        // high ones, so the noise is low-passed twice; it brightens with speed.
+        const rushLp = k.filter('lowpass', 450, 0.55), rushLp2 = k.filter('lowpass', 1500, 0.6);
+        const shelf = k.filter('lowshelf', 250), rush = k.gain(), drift = k.gain(1);
+        k.noise(k.filter('highpass', 40), rushLp, rushLp2, shelf, rush, drift);
+        // Low rumble: the airframe shaking in light turbulence, under 100 Hz,
+        // in slow swells.
+        const rumble = k.gain(), bump = k.gain(1);
+        k.noise(k.filter('lowpass', 85, 0.8), rumble, bump);
+        // The engines, under the wings behind: the fan shaft's tone and its
+        // harmonics, one per engine, panned a little to each side. They run
+        // at nearly the same speed, so they beat slowly; the beat wanders.
+        const engines = [-0.35, 0.35].map(p => {
+          const o = k.tone([1, 0.6, 0.45, 0.3, 0.2, 0.14, 0.1, 0.07, 0.05], SHAFT);
+          k.chain(o, k.filter('lowpass', 600), k.gain(0.09 * N1 ** 3), k.pan(p), k.out);
+          return o;
+        });
+        // The fans' whirr: a narrow band of noise at the blade-passing
+        // frequency (24 blades), faint through the wall.
+        k.noise(k.filter('bandpass', 24 * SHAFT, 8), k.gain(0.025 * N1 ** 4));
+        // Air conditioning: a steady hiss from the vents, 2 to 7 kHz.
+        k.noise(k.filter('highpass', 1800), k.filter('lowpass', 7000), k.gain(0.0035));
+        return {
+          k,
+          // Only the air follows the flight; the engines keep their cruise.
+          set(f, when, glide) {
+            to(rush.gain, 0.6 * f.rush, when, glide && 0.4);
+            to(rushLp.frequency, 450 * f.bright, when, glide && 0.4);
+            to(rushLp2.frequency, 1500 * f.bright, when, glide && 0.4);
+            to(shelf.gain, f.body, when, glide && 0.4);
+            to(rumble.gain, 0.9 * f.rush * Math.sqrt(f.sigma / 0.25), when, glide && 0.4);
+          },
+          tracks: [
+            // The second engine runs 8 to 22 cents faster: a beat of 0.3 to
+            // 0.8 Hz on the shaft tone, more on its harmonics. (The whine's
+            // lines keep their own, much smaller mismatch: at this one, the
+            // fan tone, 24 times higher, would flutter at 7 to 19 Hz.)
+            { every: [4, 10], at: (t, tau) => engines[1].detune.setTargetAtTime(between(8, 22), t, tau) },
+            { every: [0.8, 3], at: (t, tau) => bump.gain.setTargetAtTime(Math.exp(0.3 * gauss()), t, tau) },
+            { every: [2, 6], at: (t, tau) => drift.gain.setTargetAtTime(Math.exp(0.08 * gauss()), t, tau) },
+            ...(whine > 0 ? highTones(k, whine) : []),
+          ],
+        };
+      },
+      // The same cabin, with more of the engines' high tones.
+      'airliner-whine': () => voices.airliner(WHINE),
+
+      // No engine: only the air, as from an open window or a glider. Gusts
+      // come and go; thin and quiet high up, fuller low down.
+      wind() {
+        const k = kit();
+        // The rush past the ears and the frame, low-passed; a gust makes it
+        // both louder and brighter (the filter's detune follows the gust).
+        const thin = k.filter('highpass', 60), bodyLp = k.filter('lowpass', 800, 0.5);
+        const shelf = k.filter('lowshelf', 250), body = k.gain(), gust = k.gain(1);
+        k.noise(thin, bodyLp, shelf, body, gust);
+        // Buffeting: the low, irregular push of the wind, under 120 Hz, which
+        // rises more than the rest in a strong gust.
+        const buffet = k.gain(), heave = k.gain(1);
+        k.noise(k.filter('lowpass', 110, 0.7), buffet, heave);
+        // Whistles: air on an edge sings at a pitch set by its speed (vortex
+        // shedding); two faint narrow bands that come and go.
+        const whistles = [1, 1.62].map(r => {
+          const bp = k.filter('bandpass', 700 * r, 22), g = k.gain(), on = k.gain(0);
+          k.noise(bp, g, on);
+          return { r, bp, g, on };
+        });
+        // Gusts: a slow swell (tens of seconds) with quicker gusts on top,
+        // log-normal, so that strong ones are rare.
+        let swell = 0;
+        return {
+          k,
+          set(f, when, glide) {
+            // Standing still, a breeze remains: 15 dB under the cruise at
+            // 11 km, 9 dB under it near the ground.
+            const rush = Math.max(f.rush, 0.18 * Math.sqrt(f.sigma / Math.exp(-11 / 8)));
+            to(thin.frequency, 40 + 160 * (1 - f.sigma), when, glide && 0.6);
+            to(bodyLp.frequency, 800 * f.bright, when, glide && 0.4);
+            to(shelf.gain, f.body, when, glide && 0.6);
+            to(body.gain, 0.55 * rush, when, glide && 0.4);
+            to(buffet.gain, 1.3 * rush * f.sigma, when, glide && 0.4);
+            for (const w of whistles) {
+              to(w.bp.frequency, 700 * w.r * f.bright, when, glide && 0.6);
+              to(w.g.gain, 0.25 * rush * Math.sqrt(f.sigma), when, glide && 0.6);
+            }
+          },
+          tracks: [
+            { every: [0.8, 2.6], at: (t, tau) => {
+              swell = 0.9 * swell + 0.44 * gauss();
+              const g = 0.33 * swell + 0.45 * gauss();
+              gust.gain.setTargetAtTime(Math.exp(0.6 * g - 0.15), t, tau);
+              heave.gain.setTargetAtTime(Math.exp(0.9 * g - 0.3), t, tau);
+              bodyLp.detune.setTargetAtTime(300 * g, t, tau);
+              for (const w of whistles) w.bp.detune.setTargetAtTime(250 * g, t, tau);
+            } },
+            ...[0, 1].map(i => ({ every: [1.5, 5], at: (t, tau) =>
+              whistles[i].on.gain.setTargetAtTime(Math.random() < 0.35 ? between(0.3, 1) : 0, t, tau) })),
+          ],
+        };
+      },
+    };
+
+    let now = flight(11, 900), voice = null, current = 'off';
+    const live = new Set();
+    return {
+      get kind() { return current; },
+      play(kind, when) {
+        current = voices[kind] ? kind : 'off';
+        if (voice) {
+          // The old voice fades out, keeps its movement until it is silent,
+          // and leaves the graph.
+          to(voice.k.out.gain, 0, when, FADE);
+          voice.end = when + 8 * FADE;
+          voice.k.release(voice.end);
+          voice = null;
+        }
+        if (!voices[kind]) return;
+        voice = voices[kind]();
+        voice.set(now, when, false);
+        voice.end = Infinity;
+        for (const tr of voice.tracks) tr.t = when;
+        live.add(voice);
+        voice.k.out.gain.setValueAtTime(0, when);
+        to(voice.k.out.gain, 1, when, FADE);
+      },
+      fly(alt, speed, when, glide = true) {
+        now = flight(alt, speed);
+        if (voice) voice.set(now, when, glide);
+      },
+      volume(v, when, glide = true) { to(level.gain, v * v, when, glide && 0.05); },
+      hush(quiet, when) { to(hushed.gain, quiet ? 0 : 1, when, 0.1); },
+      tick(until) {
+        for (const v of live) {
+          const stop = Math.min(until, v.end);
+          for (const tr of v.tracks) {
+            while (tr.t < stop) {
+              const step = between(...tr.every);
+              tr.at(tr.t, step / 3);
+              tr.t += step;
+            }
+          }
+          if (v.tracks.every(tr => tr.t >= v.end)) live.delete(v);
+        }
+      },
+    };
+  }
+
+  // Runs the sound in the page. Takes
+  //   select, volume: the controls; their parents are hidden without Web Audio;
+  //   note, volumeOut: <output>s, for the note that the sound waits for a
+  //   click (waiting(): its text, in the page's language) and the volume;
+  //   params: the address's URLSearchParams; aircraft(): { alt, speed } now;
+  //   covered: whether the loading state covers the picture at the start.
+  // Returns follow(), to call when the altitude or the speed changes,
+  // show(), to call when the language changes, and cover(on), to call when
+  // the loading state comes over the picture (true) or goes (false).
+  function attach({ select, volume, note, volumeOut, waiting, params, aircraft, covered = false }) {
+    const AC = window.AudioContext;
+    if (!AC) {
+      select.parentElement.hidden = volume.parentElement.hidden = true;
+      return { follow() {}, show() {}, cover() {} };
+    }
+    // The address, else the last choice, else off and half volume.
+    let stored = [null, null];
+    try { stored = [localStorage.getItem('sky.sound'), localStorage.getItem('sky.volume')]; } catch (err) {}
+    let kind = [params.get('sound'), stored[0]].find(k => KINDS.includes(k)) || 'off';
+    const v = [params.get('volume'), stored[1]].find(x => x !== null && x !== '' && isFinite(x));
+    let vol = v === undefined ? 0.5 : Math.min(1, Math.max(0, +v));
+    select.value = kind;
+    volume.value = vol;
+    let ctx = null, eng = null, timer = 0, gen = 0, slept = 0, gestured = false;
+    // The sound plays only while it is chosen and its picture is seen: not
+    // in a hidden page, nor while the loading state covers the picture.
+    const wanted = () => kind !== 'off' && !document.hidden && !covered;
+    const show = () => {
+      note.textContent = wanted() && (!ctx || ctx.state !== 'running') ? waiting() : '';
+      volumeOut.textContent = Math.round(vol * 100) + ' %';
+    };
+    const tick = () => eng.tick(ctx.currentTime + 4);
+    // Starts or resumes the context and the chosen variation. Browsers allow
+    // sound only from a user gesture: this runs from one, or waits for one.
+    function wake() {
+      if (!wanted()) return;
+      // Without a gesture yet, a new context would only be refused (and warn).
+      // (Where the browser does not tell, a gesture seen by the page counts.)
+      if (navigator.userActivation ? !navigator.userActivation.hasBeenActive : !gestured) return;
+      const my = ++gen;
+      if (!ctx) {
+        try { ctx = new AC({ latencyHint: 'playback' }); } catch (err) { return; }
+        eng = engine(ctx);
+        eng.volume(vol, 0, false);
+        eng.fly(aircraft().alt, aircraft().speed, 0, false);
+        ctx.onstatechange = show;
+      }
+      ctx.resume().then(() => {
+        // (Overtaken: by another wake, or by a sleep. A resume that ends
+        // after that sleep's suspend is suspended again.)
+        if (my !== gen) {
+          if (slept === gen && !wanted()) ctx.suspend();
+          return;
+        }
+        const t = ctx.currentTime;
+        // (The flight now: the noise goes on where it stopped, and only the
+        // air glides to the altitude and the speed of the moment.)
+        eng.fly(aircraft().alt, aircraft().speed, t);
+        eng.hush(false, t);
+        if (eng.kind !== kind) eng.play(kind, t);
+        tick();
+        clearInterval(timer);
+        timer = setInterval(tick, 1000);
+        show();
+      }, () => {});
+    }
+    // Fades out, then suspends: nothing runs while it is off, hidden or
+    // covered. (Also while a resume is still on its way: it then finds the
+    // sound hushed, and the suspend follows.)
+    function sleep(off) {
+      const my = ++gen;
+      if (!ctx) return;
+      const t = ctx.currentTime;
+      if (off) eng.play('off', t); else eng.hush(true, t);
+      setTimeout(() => {
+        if (my !== gen) return;
+        slept = my;
+        clearInterval(timer);
+        ctx.suspend();
+      }, off ? 1300 : 600);
+    }
+    for (const type of ['pointerdown', 'pointerup', 'keydown', 'click']) {
+      window.addEventListener(type, () => {
+        gestured = true;
+        if (!ctx || ctx.state !== 'running') wake();
+      }, { capture: true, passive: true });
+    }
+    document.addEventListener('visibilitychange', () => { if (document.hidden) sleep(false); else wake(); show(); });
+    select.addEventListener('change', () => {
+      kind = select.value;
+      try { localStorage.setItem('sky.sound', kind); } catch (err) {}
+      if (kind === 'off') sleep(true); else wake();
+      show();
+    });
+    volume.addEventListener('input', () => {
+      vol = +volume.value;
+      try { localStorage.setItem('sky.volume', vol); } catch (err) {}
+      if (eng) eng.volume(vol, ctx.currentTime);
+      show();
+    });
+    show();
+    return {
+      follow() { if (eng) eng.fly(aircraft().alt, aircraft().speed, ctx.currentTime); },
+      show,
+      cover(on) {
+        if (covered === !!on) return;
+        covered = !!on;
+        if (covered) sleep(false); else wake();
+        show();
+      },
+    };
+  }
+
+  return { engine, attach };
+})();
+</script>
+
+<!-- Everything else: a module, so it runs once the page is parsed. Opened from a file (file://), a
+     browser does not load it, and the hero says so (the script after the panel). -->
+<script type="module" src="js/main.js?v=399cd33382315dd5a69617997b74849701acae01"></script>
+</body>
+</html>
