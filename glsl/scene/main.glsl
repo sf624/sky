@@ -787,16 +787,6 @@ void main() {
         vec2 weight = 1.0 + min(ripple, vec2(0.9)) * cos(2.0 * PI * delta);
         w /= mix(1.0, weight.x * weight.y, correction);
       }
-      if (lf > 2.5 && ahead > 0.0) {
-        // Diffraction spikes, as a camera draws them: a thin cross fixed to
-        // the screen, on the brightest stars only. Its reach grows with the
-        // brightness; the core does not.
-        vec2 a = abs(vec2(dot(d, uCam[0]), dot(d, uCam[1])) / dot(d, uCam[2])
-                   - vec2(dot(sl, uCam[0]), dot(sl, uCam[1])) / ahead) / unit;   // offset in pixels
-        a /= mix(1.0, narrow, 0.8);   // shorten the spikes as the core narrows
-        float across = min(a.x, a.y), along = max(a.x, a.y);
-        w += core * 0.25 * smoothstep(2.5, 4.0, lf) * exp(lf - across * across / 0.3 - along / 2.0);
-      }
       if (w > 1e-3) {
         float tilt = floor(t.w) / 63.0 * 8.0 - 4.0;  // blue to red
         for (int k = 0; k < 3; k++) st[k] += amp * w * pow(uWL[k], vec4(tilt));

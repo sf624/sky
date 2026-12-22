@@ -5614,8 +5614,9 @@ all dimmed and reddened by the air:
   (`starCell`). A star is a point, with a colour from its
   B-V index (Ballesteros's temperature, then a tilt of the spectrum) and a
   compressed brightness (a "look": `STAR_LN_MAG` = 0.645 in ln per
-  magnitude, 0.7 of the real ratio). The brightest get diffraction spikes
-  fixed to the screen. At every hour the core of a star of magnitude 6.5
+  magnitude, 0.7 of the real ratio). It is a round spot at every
+  brightness: no diffraction spikes, as the sun has none. A bright star
+  looks larger because more of its Gaussian stands over the sky. At every hour the core of a star of magnitude 6.5
   is `STAR_GAIN` = 20 times the radiance of the airglow, about its true
   brightness spread over its spot (below). The air dims a star by its own
   transmission, the light of the sky lies over it, and the exposure and
@@ -5624,15 +5625,13 @@ all dimmed and reddened by the air:
   brightest first.
 - **A star's spot.** The reference angle is one pixel of a frame
   `STAR_ROWS` = 900 rows high (4.6 arcminutes). The Gaussian radius is
-  about 0.7 of that, a little more for the brightest stars. The same angle
-  sets the length of the diffraction spikes. A frame of 900 rows or more
-  samples this spot directly. At 720 rows the core has 0.8 of its strength.
+  about 0.7 of that, a little more for the brightest stars (0.94 at
+  magnitude -1.5). A frame of 900 rows or more samples this spot directly. At 720 rows the core has 0.8 of its strength.
   The night's tone curve nearly squares a faint core, so reducing it by
   the ratio of pixel areas would lose too much light.
 - **On a coarse grid.** Let `spot` be the reference angle divided by the
   angle of a frame pixel, at most 1. From 720 down to 450 rows we blend
-  into a spot whose radius scales as `spot^0.4` in frame pixels. The
-  length and width of the spikes follow 80% of that narrowing. Below
+  into a spot whose radius scales as `spot^0.4` in frame pixels. Below
   450 rows the core of a star of apparent magnitude 3 or brighter has
   strength `0.6 + 0.4 × spot`. At magnitude 5 or fainter it has full
   strength, with a boost of up to 10% between 360 and 180 rows. The

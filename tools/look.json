@@ -6513,6 +6513,54 @@
    "bad": "#268's first round",
    "fixed": "#268",
    "note": "The view at quality `low` (1600 x 900), against 1600 x 900 at `high`: the stars' light and the stars standing 12 levels over the sky. main at #267: light 1.20, count 0.59; #268's first round: 0.08 and 0.07; the fix: 1.23 and 0.60. (Counted on the catalogue's stars instead, 0.82 of 1600 x 900's: this measure counts spots over the local sky, and at `low` neighbours merge.)"
+  },
+  {
+   "name": "stars-no-cross-high",
+   "q": "date=105&time=21.95&moon=0&alt=1.1&lat=-36&yaw=65&pitch=30&cloud=0&cirrus=0&quality=high",
+   "size": "1600x900",
+   "reported": "2026-12-22",
+   "wrong": "Bright stars were drawn with a cross of four rays. The sun has none.",
+   "measures": [
+    {
+     "measure": "lumaPct",
+     "label": "Sirius",
+     "region": [
+      0.668125,
+      0.544444,
+      0.0025,
+      0.004444
+     ],
+     "p": 90,
+     "min": 200
+    },
+    {
+     "measure": "lumaPct",
+     "label": "right of it",
+     "region": [
+      0.671875,
+      0.544444,
+      0.00375,
+      0.003333
+     ],
+     "p": 80,
+     "max": 14
+    },
+    {
+     "measure": "lumaPct",
+     "label": "below it",
+     "region": [
+      0.668125,
+      0.551111,
+      0.001875,
+      0.006667
+     ],
+     "p": 80,
+     "max": 14
+    }
+   ],
+   "bad": "#302",
+   "fixed": "#307",
+   "note": "Sirius high in the south, moonless, `high`: the star's own square, then strips 5 to 10 px right of it and below it, where a ray of the cross lay. #302: 32.6 and 30.9; without the cross 8.9 and 7.9, the sky's level. The boxes are fixed in the picture: if the view's stars move, the first measure fails."
   }
  ]
 }
