@@ -741,9 +741,12 @@ void main() {
     // resolution. The brightest stars already show too much light.
     float ref = 2.0 * uTan / STAR_ROWS, unit = max(ref, pix), spot = ref / unit;
     float coarse = 1.0 - smoothstep(0.5, 0.8, spot);
-    // Below about 200 rows a faint star can disappear altogether
-    // between rays. Ease off the correction to keep its peak visible.
-    float correction = 0.8 * coarse * smoothstep(0.1, 0.23, spot);
+    // The correction for where a star falls between the rays (below)
+    // evens out its light and so takes down its highest peaks. A frame
+    // of 153 rows or fewer (a window some 300 high at `low`) needs those
+    // for its faint stars to show at all: none there, all of it from
+    // about 203 rows.
+    float correction = 0.8 * coarse * smoothstep(0.17, 0.225, spot);
     float gain = mix(spot, 1.0, coarse);
     float faint = 1.0 + 0.1 * (1.0 - smoothstep(0.2, 0.4, spot));
     float strong = mix(0.6, 1.0, spot);
