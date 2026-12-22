@@ -5649,7 +5649,10 @@ all dimmed and reddened by the air:
   `(1 + hx)(1 + hy)`. We cap each amplitude at 0.9 and divide the core by
   a blend from 1 towards this factor, reaching 80% at 450 rows. On the
   smallest frames the correction costs too many faint peaks after tone
-  mapping, so it drops smoothly from 80% at 207 rows to zero at 90.
+  mapping, so it drops smoothly from 80% at about 203 rows to zero at 153.
+  (A window of 160 × 304 on `low` draws 152 rows. At dusk 54 of its stars
+  stand 12 levels over the sky, against 56 at 900 rows. With the correction
+  in full they were 36.)
   The check at 800 pixels across compares the moonless sky from 11 km
   with the same view at 1600 × 900 on `high`. The measured light at
   `mid` and `low` is still about 2.2 and 2.8 times that reference. The
