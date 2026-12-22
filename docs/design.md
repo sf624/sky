@@ -2351,6 +2351,17 @@ grows with them.
   the distance grows by a few km of some hundreds. (As a cap on each step
   the picture was the same, but the frame over a deck at 0.5 km took 1.15x
   as long on Direct3D 11.)
+- With the eye inside the clouds' layer, the march reads the field within
+  a third of a fine step of the eye, and only its first stride through
+  clear air is a random share of a whole one. It used to start at that
+  share, up to 60 m out: of two neighbouring rays in a thin mist, one
+  landed past it and saw clear sky, the other landed in it, stepped back
+  and drew it, so that the mist broke into dots in flight
+  (`fog-veil-grain-1.2km-flown` in `tools/look.json`) and came out too
+  thin at rest. In a cloud round the eye, the distance given to the mean
+  (`tBar`) strays by up to a fifth from pixel to pixel: with one distance
+  for all, the strip uncovered by each frame kept its edge in the mean as
+  a faint upright band.
 - The plan must not jump where the end of the ray does: a ray that meets
   the sea is planned as if the sea were a mirror and the ray went on up to
   `CT`. So a cloud in front of the horizon looks the same above and below
@@ -2586,7 +2597,8 @@ neighbours on the GPU wait. Stage 1 also starts its rays later: the first
 stage's rays round a pixel (3 by 3 of them, 6 pixels across) met no cloud
 before the nearest that one of them met, so the clear air before it is not
 marched again (the ray starts at 95 % of that distance less 30 m, a share
-of a stride further for each pixel and frame); and where none of them met
+of a stride further for each pixel and frame, but not past that distance);
+and where none of them met
 any cloud, nor does this ray (a cloud that all of them miss is under 2
 pixels wide; a few specks of a pixel or two go, from 11 km). Together
 these took a third off the second stage among the heaps and under a deck.

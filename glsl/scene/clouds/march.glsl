@@ -227,7 +227,16 @@ void clouds(vec3 o, vec3 d, float ta, float tb, float jitter,
   // near 2/3, left gaps along one axis in 39 frames: 2.8.)
   shake = fract(vec3(hash(gl_FragCoord.xy + 13.1), hash(gl_FragCoord.yx + 15.3), hash(gl_FragCoord.xy + 19.7))
                 + uPass * vec3(0.618034, 0.4142136, 0.7320508)) - 0.5;
-  float t = ta + jitter * COARSE * dsAir, wsum = 0.0, tsum = 0.0, formSum = 0.0, beyond = 1e9;
+  // An eye inside the layer reads the field right before it first, and
+  // strides from there (lead: the first stride in clear air, a share of a
+  // stride new for each pixel and frame, so that the places after it are
+  // spread as they are for an eye outside). The march used to start at that
+  // share, up to 60 m out: in thin cloud round the eye, a ray that landed
+  // past it never saw it, and its neighbour that landed in it went back and
+  // drew it, so the mist broke into dots of clear sky and grey.
+  bool within = ta <= 0.0;
+  float lead = within ? jitter * COARSE * dsAir : 1e9;
+  float t = ta + jitter * (within ? FINE * ds : COARSE * dsAir), wsum = 0.0, tsum = 0.0, formSum = 0.0, beyond = 1e9;
   // The first stage's rays round this pixel (3 by 3 of them, 6 pixels
   // across) met no cloud before the nearest that one of them met: the
   // clear air before it is not marched again, and the ray starts a little
@@ -256,12 +265,19 @@ void clouds(vec3 o, vec3 d, float ta, float tb, float jitter,
     beyond = missed + 1.2 * hit + 2.0;
 #endif
     float s = 0.95 * near - 0.03;
-    if (s > t) t = s + jitter * COARSE * max(DS_MIN, s * min(DS_REL * (1.0 + s / L), rel));
+    // (No further than that nearest cloud: near the eye a share of a whole
+    // stride went past a thin one.)
+    if (s > t) {
+      t = s + jitter * min(COARSE * max(DS_MIN, s * min(DS_REL * (1.0 + s / L), rel)), near - s);
+      lead = 1e9;
+      within = false;
+    }
   }
   // The field tells how far the next surface is, roughly: stride through
   // clear air, and slow down to a pixel's worth near a cloud, so that its
   // edge comes out crisp. came: the step that led here.
-  float fPrev = 1.0, came = COARSE * dsAir;
+  bool inFog = false;   // the eye is in a cloud
+  float fPrev = 1.0, came = within ? ds : COARSE * dsAir;
   int walk = 0;
   float skipped = 0.0;
   // The light is worked out at a point inside each cloud, not on its
@@ -303,6 +319,8 @@ void clouds(vec3 o, vec3 d, float ta, float tb, float jitter,
       p = d * t;
       f = cloudField(p, lod, true, y, bump, body, edge, lump, q, fb);
       if (f > 0.0) cavE = heapCav;
+      if (f > 0.0 && within) inFog = true;
+      within = false;
       if (f > 0.0 && came > 1.5 * ds) {
         // Strode into a cloud: go back and walk, though not to before the
         // start (with the eye in a cloud, that would put the cloud behind
@@ -459,6 +477,8 @@ void clouds(vec3 o, vec3 d, float ta, float tb, float jitter,
           float rise = max(0.0, d.y + (t + COARSE * dsAir) / RG);
           next = max(next, min((-overBase - 0.01 * formAt) / (rise + 0.02), COARSE * dsAir));
         }
+        next = min(next, lead);
+        lead = 1e9;
         if (walk > 0) {
           next = min(next, ds);
           walk--;
@@ -1221,6 +1241,12 @@ void clouds(vec3 o, vec3 d, float ta, float tb, float jitter,
   if (Tc < CLOUD_MIN_T) Tc = 0.0;
   if (uStage > 0.5 && wsum > 0.0) {
     tBar = tsum / wsum;
+    // In cloud round the eye, all pixels show it some 20 m off, and in
+    // flight the mean moved every pixel's past by the same way: the strip
+    // that each frame uncovers kept its edge across the picture, in faint
+    // upright bands. The distance strays there by a fifth from pixel to
+    // pixel, within what the mean takes for the same thing.
+    if (inFog) tBar *= exp2(0.5 * hash(gl_FragCoord.xy + 2.37 * uPass + 41.7) - 0.25);
     // A thin sheet lets light escape before it scatters again. Looking
     // down with the light high, keep (1 - t) / (1 + 12 t) of the multiple
     // term (fit to traced paths, see design.md). Use the whole ray, with

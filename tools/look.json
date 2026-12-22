@@ -5694,6 +5694,27 @@
    "note": "The fine contrast over the near cloud in the flown still: 9.90 bad (one shake of the near noise for the whole frame, in a first version of #206), 6.14 fixed, 6.30 on main. A still holds the boil as a crumbled, blocky edge; the change from frame to frame over 8 pixels and more (the boil itself) was 21 times main's here, the same as main's once fixed. At 250 km/h the cloud has passed out of the region."
   },
   {
+   "name": "fog-veil-grain-1.2km-flown",
+   "q": "weather=overcast&cloud=1&cirrus=0.05&date=300&time=8.3&lat=35&heading=60&climb=6.5&yaw=-30&pitch=-3&at=-63.3912,93.8156&alt=1.1895&speed=500",
+   "reported": "2026-12-22",
+   "wrong": "Leaving a deck in flight, thin cloud round the eye broke into dots of blue sky and grey, new in every frame, worst where the picture comes into view.",
+   "measures": [
+    {
+     "measure": "grain",
+     "region": [
+      0.7,
+      0.02,
+      0.3,
+      0.2
+     ],
+     "max": 5
+    }
+   ],
+   "bad": "#307",
+   "fixed": "#317",
+   "note": "Flown: 46 frames of 50 ms at 500 km/h, climbing 6.5 degrees. The region is the blue opening, upper right. #307: 19.1; fixed: 2.2. A march could start past the mist round the eye. What grain is left inside dense cloud comes from the light's random directions, and is as on #307. From issue #311."
+  },
+  {
    "name": "land-coast-line-11km",
    "q": "land=1&date=227&cirrus=0&cloud=0&lat=-0.3&lon=-49.2&time=12&alt=11&pitch=-45&yaw=180",
    "land": [
