@@ -2320,6 +2320,17 @@ grows with them.
   the near part no longer took from the budget). With 160, rays that pass under a deck towards the horizon ran
   out of steps before they met it, and the sky behind showed as a thin
   pale-blue line.
+- With the eye inside the clouds' layer, the march reads the field within
+  a third of a fine step of the eye, and only its first stride through
+  clear air is a random share of a whole one. It used to start at that
+  share, up to 60 m out: of two neighbouring rays in a thin mist, one
+  landed past it and saw clear sky, the other landed in it, stepped back
+  and drew it, so that the mist broke into dots in flight
+  (`fog-veil-grain-1.2km-flown` in `tools/look.json`) and came out too
+  thin at rest. In a cloud round the eye, the distance given to the mean
+  (`tBar`) strays by up to a fifth from pixel to pixel: with one distance
+  for all, the strip uncovered by each frame kept its edge in the mean as
+  a faint upright band.
 - On Low and Mid the first stage has 100 and 133 steps respectively.
   A ray skimming a cloud can spend them all in clear air near its
   surface. When all nine rays round a pixel do this, the second stage
@@ -2586,7 +2597,8 @@ neighbours on the GPU wait. Stage 1 also starts its rays later: the first
 stage's rays round a pixel (3 by 3 of them, 6 pixels across) met no cloud
 before the nearest that one of them met, so the clear air before it is not
 marched again (the ray starts at 95 % of that distance less 30 m, a share
-of a stride further for each pixel and frame); and where none of them met
+of a stride further for each pixel and frame, but not past that distance);
+and where none of them met
 any cloud, nor does this ray (a cloud that all of them miss is under 2
 pixels wide; a few specks of a pixel or two go, from 11 km). Together
 these took a third off the second stage among the heaps and under a deck.
