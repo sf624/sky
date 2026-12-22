@@ -5485,7 +5485,7 @@
    ],
    "note": "Blue over green of the lake 1.96 at #302, 1.46 now; the contrast of patches in the sea around it 1.71 stops, 0.70 now. A little blue is left on purpose: some of the facets do mirror the gap.",
    "bad": "#302",
-   "fixed": "PRNUM"
+   "fixed": "#308"
   },
   {
    "name": "sea-islands-low-sun-0.3km",
@@ -5508,7 +5508,7 @@
    ],
    "note": "1.88 stops at #302, 0.43 now.",
    "bad": "#302",
-   "fixed": "PRNUM"
+   "fixed": "#308"
   },
   {
    "name": "sea-islands-dusk-0.3km",
@@ -5531,7 +5531,7 @@
    ],
    "note": "2.43 stops at #302, 0.57 now.",
    "bad": "#302",
-   "fixed": "PRNUM"
+   "fixed": "#308"
   },
   {
    "name": "deck-mirror-noon-0.3km",
