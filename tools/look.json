@@ -6255,7 +6255,7 @@
     }
    ],
    "bad": "#294",
-   "fixed": null,
+   "fixed": "#307",
    "note": "Half the width and height of stars-size-dark-1600. Count the light at 800 px across in both, so a reference bin spans exactly two pixels on each axis. At #294 the light ratio was 2.14 on load and 2.16 after resizing. The count ratio was 1.32. Keep the count while limiting the excess light."
   },
   {
