@@ -250,14 +250,13 @@ float tailAt(float p) {
 // the j-th of four such slopes, one from each quarter of that part of the
 // slopes, at jit.x (0 to 1) in the quarter; across the view, all the
 // slopes, a quarter apart from jit.y on. mirrorWeight: what a facet counts for, at the cosine c of
-// the view to it: its area as the eye sees it, times its reflectance (in
-// Schlick's form).
+// the view to it: its area as the eye sees it, times its reflectance.
 vec2 mirrorSlope(int j, vec2 jit, float turned, vec2 ua) {
   float a = (float(j) + jit.x) * 0.25, b = fract(jit.y + 0.25 * float((2 * j + 1) % 5 % 4));
   vec2 z = vec2(tailAt(clamp(a * tail(turned), 1e-4, 0.9999)), tailAt(clamp(b, 1e-3, 0.999)));
   return z.x * ua + z.y * vec2(-ua.y, ua.x);
 }
-float mirrorWeight(float c) { return c * (0.02 + 0.98 * pow(1.0 - c, 5.0)); }
+float mirrorWeight(float c) { return c * (0.02 + 0.98 * pow(1.0 - c, 5.0)) * waterOverSchlick(c); }
 
 // The few waves in a footprint. A footprint far wider than a wave holds
 // many of them and shows their mean: the slopes it averages away only widen
@@ -620,17 +619,27 @@ void addSea(vec3 pg, vec3 d, float t, vec3 od, float betaM, float extM, float vi
 //| without
   if (uCloud > 0.0) {
 //]
-    float wsum = 0.0;
+    float wsum = 0.0, seenArea = 0.0;
     float turned = -(cv + dl * dot(slope, ua)) / max(sigma * dl, 1e-4);
     // (New each frame by the steps of Roberts' R2, which spread soonest over the square: the mean in flight holds some
     // ten frames. ign moved by 4.27 pixels a frame goes on by .4996: ten frames had few places of their own.)
     vec2 jit = fract(vec2(ign(gl_FragCoord.xy + 37.0), ign2(gl_FragCoord.xy + 11.0)) + mod(uPass, 4096.0) * vec2(0.754878, 0.569840));
     mir[0] = vec4(0.0); mir[1] = vec4(0.0); mir[2] = vec4(0.0);
-    float wSky = 0.0;
+    vec3 wSky = vec3(0.0);
+    // The air between the sea and a base (the clouds' mirrored light passes through it, aslant): what it takes of the
+    // base's light, its own light gives back. haze: that light where the air is so deep that nothing comes through,
+    // from the mirrored sky's (S) and that sky's own depth. (The more a facet leans away from the eye, the lower the
+    // sky it mirrors and the more air stands before the base. Without that light a base low in the sky was half to a
+    // third as bright in the mirror as it is drawn; the faces that mirror more, by Fresnel, mirrored so much less light
+    // that the waves near the eye had next to no relief under a closed sheet.)
+    vec3 olu = depthToTop(ps, up), olb = depthToTop(ps, n) - depthToTop(ps + CB * n, n);
+    vec4 haze[3];
+    for (int k = 0; k < 3; k++) haze[k] = S[k] / (1.0 - exp(-(uBR[k] * olu.x + extM * uMA[k] * olu.y + uBO[k] * olu.z)));
     for (int j = 0; j < 4; j++) {
       vec2 o = slope + sigma * mirrorSlope(j, jit, turned, ua);
       vec3 nk = normalize(n - o.x * ex - o.y * ez);
-      float wk = mirrorWeight(max(dot(nk, -d), 0.0));
+      float ca = max(dot(nk, -d), 0.0), wk = mirrorWeight(ca);
+      seenArea += ca;
       vec3 uk = reflect(d, nk);
       uk = normalize(uk + max(0.03 - dot(uk, n), 0.0) * n);
       float ck = dot(uk, n), dist = (CB + 0.5) / ck;
@@ -663,6 +672,9 @@ void addSea(vec3 pg, vec3 d, float t, vec3 od, float betaM, float extM, float vi
       float spread = baseSpread(dot(n, uSun), tDown, slab);
       vec2 deck = throughDeck(max(c, 0.0), tDown, ck, 0.0) * vec2(1.0 - spread, 1.0 + spread);
       float sk = exp(-tv / ck);
+      vec4 tb[3];
+      for (int k = 0; k < 3; k++) tb[k] = exp(-(uBR[k] * olb.x + extM * uMA[k] * olb.y) / ck);
+      vec3 thr = vec3(dot(tb[0], vec4(0.25)), dot(tb[1], vec4(0.25)), dot(tb[2], vec4(0.25)));
 //[ middle clouds
       // (Behind the low clouds, the middle clouds: their base over what is left of the sky; and they dim the low bases,
       // which they light as a sky, with half of what they scatter on downwards, as the scene does (midDown). Without it,
@@ -670,17 +682,18 @@ void addSea(vec3 pg, vec3 d, float t, vec3 od, float betaM, float extM, float vi
       // They stay darker than the layer's base there, as the low bases are.)
       // (Their base through the air under them, aslant: what the air takes of it, the air's own light gives back, lit
       // through the layer. Half the air's molecules lie under the layer, and nearly all its haze.)
-      vec3 mb, ola = depthToTop(ps, up) * (dot(up, n) / ck);
+      vec3 mb, ola = olu * (dot(up, n) / ck);
       float sm = midMirror(ps, uk, ck, c, mb);
       for (int k = 0; k < 3; k++) {
         vec4 sky2 = 2.0 * (uSunI * msS[k] + uMoonI * msM[k]), ta = exp(-(0.5 * uBR[k] * ola.x + extM * uMA[k] * ola.y));
         vec4 base = mb.z * deck.x * lit[k] + deck.y * 0.5 * mb.x * lit[k];
-        mir[k] += wk * mix(base, mix(mix(mb.z * S[k], mb.x * lit[k] + mb.y * sky2, ta), S[k], sm), sk);
+        base = mix(down.y * haze[k], base, tb[k]);
+        mir[k] += wk * mix(base, mix(mix(mb.z * haze[k], mb.x * lit[k] + mb.y * sky2, ta), S[k], sm), sk);
       }
-      wSky += wk * (1.0 - sk) * mb.z * deck.y;
+      wSky += wk * (1.0 - sk) * mb.z * deck.y * thr;
 //| without
-      for (int k = 0; k < 3; k++) mir[k] += wk * mix(deck.x * lit[k], S[k], sk);
-      wSky += wk * (1.0 - sk) * deck.y;
+      for (int k = 0; k < 3; k++) mir[k] += wk * mix(mix(down.y * haze[k], deck.x * lit[k], tb[k]), S[k], sk);
+      wSky += wk * (1.0 - sk) * deck.y * thr;
 //]
       wsum += wk;
     }
@@ -695,7 +708,7 @@ void addSea(vec3 pg, vec3 d, float t, vec3 od, float betaM, float extM, float vi
     // brighter than the deck it mirrors. Read before the directions and
     // kept through them, it made the frame up to 6 % slower on Direct3D 11
     // where the sea showed.)
-    if (wSky > UNSEEN(0.0)) {
+    if (wSky.x + wSky.y + wSky.z > UNSEEN(0.0)) {
       vec4 dSky[3], cS[3], cM[3];
       for (int k = 0; k < 3; k++) dSky[k] = SKY_UNIT * 0.5 * uNight * pow(uWL[k], vec4(-3.0));
       if (uSunI > 0.0) {
@@ -706,9 +719,12 @@ void addSea(vec3 pg, vec3 d, float t, vec3 od, float betaM, float extM, float vi
         cloudSky(CB, dot(n, uMoon), cM);
         for (int k = 0; k < 3; k++) dSky[k] += 2.0 * SKY_UNIT * uMoonI * cM[k];
       }
-      for (int k = 0; k < 3; k++) mir[k] += wSky * dSky[k];
+      for (int k = 0; k < 3; k++) mir[k] += wSky[k] * dSky[k];
     }
     for (int k = 0; k < 3; k++) mir[k] /= max(wsum, 1e-6);
+    // The mean reflectance of the same facets: with the light each mirrors weighed by its own, the two make the mean of
+    // their product. (Within 3 % of the fitted Fm, which a clear sky keeps; it answers a slope a tenth more.)
+    Fm = wsum / max(seenArea, 1e-6);
     seen = 0.0;
   }
   // Restore contrast of visible slopes at steep angles where air and
