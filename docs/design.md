@@ -2151,7 +2151,16 @@ seen from far above.)
   the heap lets it fit: whole where `CF_FIT_W` = 2/3 of the widest disc
   its cell may have (`rmax`) is at least the head's size, none where under
   half that. So a small heap keeps knobbly heads of its own size, and a
-  heap of 4 km bears the heads of 2 km. (Fitted by the dome's height over
+  heap of 4 km bears the heads of 2 km. Where domes meet, that width and
+  the dome's height that bounds the seams are a mean over the domes that
+  come within `CF_JOIN` = 0.2 km of being the nearest, by the square of
+  what is left of it; and the height comes in by degrees from a disc's
+  rim (`CF_BRIM` = 0.05). (Taken from the nearest dome alone, the heads'
+  displacement jumped along the line where two domes meet, by up to
+  0.29 km from one 2 m texel to the next on cuts through the heaps of the
+  0.3 and 3 km views; now by at most 0.04 km. Behind the hard surface the
+  steps seldom showed; through a thin rim they were cracks, plates and
+  a free arch.) (Fitted by the dome's height over
   the place, the large heads shrank on a large heap's flat rim, and a tall
   heap needed them larger again by its height: soft walls with small
   lumps.)
@@ -2178,6 +2187,22 @@ seen from far above.)
 - **The density** rises from the surface over `CF_EDGE` = 0.25 km, times
   `CF_SHARP` as the towers' does. Outside the heads' reach the field falls
   twice as fast as the distance (the march strides by it).
+- **The rim** (`RIM_*`, the heaps and the towers). Dry air mixes in at the
+  edges of a cumulus: its rising heads are firm, and its flanks, its small
+  neighbours and its torn-off pieces thin out. How firm a place is
+  (`heapFirm`, 0 to 1) goes by its height in the heap, as a share of the
+  dome's (from 0 to 1 over 0.3 to 0.7, `RIM_UP`), more on large heads that
+  stand out (`RIM_HEAD`), less in a narrow heap (`RIM_SIZE`), and is 0 in
+  a loose piece: one outside the surface that the heads of 2 and 1 km make
+  alone (`RIM_LOOSE`). Where a place is not firm the water comes in with
+  the square of the depth, over `RIM_KM` = 0.18 km, torn by the fine noise
+  (`RIM_TEAR` = 2.5 of that depth per unit of it), and the surface stands
+  up to `RIM_OUT` = 80 m farther out, about as much as looks lost. The
+  water (`heapWater`) is a factor on the extinction, not on the field:
+  the field, by which the march strides, is that of the hard surface, so crowns are as crisp as before. It is whole again
+  where the depth in the dome nears `heapDeep`, from which the heads are
+  read no more. (A field that itself rose slowly at the rim made every
+  heap soft, or showed the steps above. Decks have no rim of this kind.)
 - **With sheets and towers**: a union (`max` of the fields). The sheet's
   shape (with main's old heaps' share) is held back where the form is near
   1 (`keep`: 1 below `form` 0.6, 0 at 1). From a slider of 0.575 to 0.75
@@ -2505,7 +2530,14 @@ light past its first two steps with the long shadows,
 the depth straight up (`above`), how much of the sky the place sees, the
 sky's lean towards the sun's side, the depth towards the light over its
 first two steps, and over its own steps past those without the map of the
-clouds' shadow, `tauN`, and over those of them within 175 m, `tauNn`), taken an optical depth of 1 into the cloud. (Until #77, where the ray entered it: for a cloud with a soft edge that is its faint fringe, the light there was that of a wisp or of a crease behind one, and stage 1 drew thin dark lines along the lobes of near tops.) A ray that leaves a cloud before the depth its light was to be taken at takes it at the middle, by weight, of what it met there: at the place it left, a ray that grazed a lobe took the light of the lobe's far side. Stage 0 keeps its last four maps, the layers of one texture
+clouds' shadow, `tauN`, and over those of them within 175 m, `tauNn`), taken an optical depth of 1 into the cloud. (Until #77, where the ray entered it: for a cloud with a soft edge that is its faint fringe, the light there was that of a wisp or of a crease behind one, and stage 1 drew thin dark lines along the lobes of near tops.) A ray that leaves a cloud before the depth its light was to be taken at takes it at the middle, by weight, of what it met there: at the place it left, a ray that grazed a lobe took the light of the lobe's far side.
+Among heaps the depth is drawn anew each frame, from 0.4 to 1.6, and a
+gap shorter than the distances the maps tell apart (`mapNear`: 4 % plus
+30 m) does not end a cloud, in either stage: through a thin rim a ray
+meets shreds just before the body of a heap, and a map holds the light of
+the first cloud its ray met. (Ended at every gap, the body beside took
+the light of a sunlit shred: pale veins with sharp edges on the shaded
+flanks. At a depth of just 1, the contours of that depth showed.) Stage 0 keeps its last four maps, the layers of one texture
 (`uLightMap`). Each frame it draws one of them, and its ray of a block of
 2 by 2 pixels goes through one of the four, all four in turn
 (`uMapShift`: layers 0 to 3, (0, 0), (1, 0), (1, 1), (0, 1)), at a jitter
@@ -2519,7 +2551,7 @@ the place at which its ray enters the cloud (the eye's way since taken
 in, as in the shader `mean`), as a frame pixel less this frame's jitter.
 It takes the nearest texel of each layer by a tent one pixel wide
 either way if that ray entered the cloud at the same distance from
-its own eye (within 4 % plus 30 m, a bilateral upsampling after Kopf
+its own eye (within `mapNear`, 4 % plus 30 m, a bilateral upsampling after Kopf
 et al. 2007). In flight that reads the map bilinearly where the
 clouds have gone. At rest the four layers give one texel per pixel,
 at a quarter of the cost of drawing the whole map each frame.
@@ -2634,7 +2666,8 @@ takes in the slope of its heads.
   light seen through the cloud falls off (`e^-tau`, by interleaved gradient
   noise). The samples before the point wait for its light (their weight is
   kept, `pend`); the later ones take it. A cloud the ray leaves before the
-  point (a thin one) is lit where the ray leaves it. The mean over the
+  point (a thin one) is lit where the ray leaves it (among heaps not at a
+  gap shorter than `mapNear`, see the maps of the light above). The mean over the
   frames is the integral of the light through the cloud's first few
   metres, as the eye sees them. (Two strata, 0 to 1.5 and 1.5 to 4.5, each
   with its point, cost 0.6 to 0.8 ms more among the heaps; with one, the

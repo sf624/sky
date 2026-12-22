@@ -109,6 +109,10 @@ float heapKm = -9.0, heapMix = 0.0, heapHeads = 0.0, heapGate = 1.0, heapIn = 0.
 // between its heads, 0 elsewhere. And how far out of the domes the heads are read (heapOut and the fine heads' share).
 float heapCav = 0.0, heapReach = 0.6;
 bool heapAll = false;
+// The water of a heap (see RIM_KM): how firm the place is, 0 to 1; how far inside the surface of its heads of 2 and 1 km
+// alone, km; its share of the full water; and how far the heads move the noise that tears its rim.
+float heapFirm = 1.0, heapBody = 0.0, heapWater = 1.0;
+vec3 heapStir = vec3(0.0);
 // Whether the field is read for the column map (see columnDepth): there it holds the sheet's alone, no heaps.
 float columnOnly = 0.0;
 
@@ -222,6 +226,9 @@ const vec2 CF_SEAMS = vec2(0.25, 0.45);
 // stand alike, some half their width, and the middle of each is its highest. (Measured against the full cell, that
 // the field never reaches, the domes were low flat caps: a heap of 4 km a raft 0.35 as high as wide from 0.3 km.)
 const vec3 CF_TALL = vec3(1.2, 1.5, 2.3);
+// Where two domes meet: how near, km, a dome comes to being the nearest before it has a say in the size of the heads
+// there; and how far in from a disc's rim, as a share of a dome, its height over the place comes in by degrees.
+const float CF_JOIN = 0.2, CF_BRIM = 0.05;
 const float CF_PEAK = 0.8, CF_FBM = 0.625;
 const vec3 CF_SLOPE = vec3(0.15625, 0.3125, 1.25);
 // Each size of a heap's heads is as large as the heap lets it fit: whole where CF_FIT_W of the widest disc its cell may
@@ -243,6 +250,18 @@ const float CF_OUT = 0.6, CF_FINE_OUT = 0.2;
 const vec3 CAV = vec3(0.62, 1.2, 0.8);
 const float CAV_MEAN = 0.77;
 const float CF_EDGE = 0.25;         // a heap's density per km inside its surface is 1 over this (times CF_SHARP)
+// A heap's rim. Dry air mixes in at the edges of a cumulus: its rising heads are firm, full of water some metres behind
+// their surface, and its flanks, its small neighbours and its torn-off pieces thin out into haze and rags. The water
+// comes in with the square of the depth, over RIM_KM where the place is not firm at all, and the fine noise tears it: by
+// RIM_TEAR of that depth per unit of the noise about its mean, RIM_MEAN. The surface stands RIM_OUT km farther out there,
+// about as much as looks lost. The noise is drawn out upwards (dry air sinks along the sides), and moved by the heads.
+// Firm goes by the height in the heap (from none to whole over RIM_UP, as a share of its dome's; a tower's as if RIM_TOWER
+// km high), plus RIM_HEAD per km that the large heads stand out; less where the dome is narrow (RIM_SIZE, as nearW in
+// cloudShape, km), and not where a piece hangs outside the large heads (RIM_LOOSE, km: heapBody).
+// (The water is a factor of its own: the field, which the march strides by, stays that of the hard surface. Through a
+// thin rim one sees into the heap: the heads must have no steps behind the surface, see CF_JOIN.)
+const float RIM_KM = 0.18, RIM_TEAR = 2.5, RIM_MEAN = 0.46, RIM_OUT = 0.08, RIM_HEAD = 0.6, RIM_STIR = 0.3, RIM_TOWER = 2.0;
+const vec2 RIM_UP = vec2(0.3, 0.7), RIM_SIZE = vec2(0.3, 1.2), RIM_LOOSE = vec2(-0.22, -0.06);
 const float CF_SWIRL = 0.3;         // how far the base shape's noise moves the fine noise's place, in its tiles (low in a cloud)
 // Towers (towering cumulus): one may stand in each cell of TW_CELL km of the weather map (a whole share of it), a model
 // of stacked turrets (uTower, TW_N of them in boxes of 96 texels, the tower's height over TW_TOP a side), where the air rises
