@@ -38,9 +38,6 @@ precision highp int;
 #ifndef Q_SKY_NS
 #define Q_SKY_NS 8        // samples of the air in the sky the sea mirrors (skyAt)
 #endif
-#ifndef Q_MIRROR
-#define Q_MIRROR 4        // the clouds the sea mirrors: 4 directions a pixel, or 1 drawn among them (see addSea)
-#endif
 #ifndef Q_LITE
 #define Q_LITE 0          // 1: the first stage of the clouds' light reads the sky one way, and one column (see clouds)
 #endif

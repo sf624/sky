@@ -243,6 +243,22 @@ float tailAt(float p) {
   return 5.494 * sinh(asinh(r / 41.46) / 3.0);
 }
 
+// The facets that mirror the clouds to the eye (see addSea). The slopes of
+// a rough sea along the view and across it are normal numbers (Cox and
+// Munk, 1954), of which the eye sees those that face it: the slope along
+// the view, in standard deviations, is over a bound (turned). mirrorSlope:
+// the j-th of four such slopes, one from each quarter of that part of the
+// slopes, at jit.x (0 to 1) in the quarter; across the view, all the
+// slopes, a quarter apart from jit.y on. mirrorWeight: what a facet counts for, at the cosine c of
+// the view to it: its area as the eye sees it, times its reflectance (in
+// Schlick's form).
+vec2 mirrorSlope(int j, vec2 jit, float turned, vec2 ua) {
+  float a = (float(j) + jit.x) * 0.25, b = fract(jit.y + 0.25 * float((2 * j + 1) % 5 % 4));
+  vec2 z = vec2(tailAt(clamp(a * tail(turned), 1e-4, 0.9999)), tailAt(clamp(b, 1e-3, 0.999)));
+  return z.x * ua + z.y * vec2(-ua.y, ua.x);
+}
+float mirrorWeight(float c) { return c * (0.02 + 0.98 * pow(1.0 - c, 5.0)); }
+
 // The few waves in a footprint. A footprint far wider than a wave holds
 // many of them and shows their mean: the slopes it averages away only widen
 // the glitter (hidden, in addSea). A footprint about as wide as the waves
@@ -582,11 +598,15 @@ void addSea(vec3 pg, vec3 d, float t, vec3 od, float betaM, float extM, float vi
   // mean light of a wide patch of the clouds, more of it the more the view
   // grazes, never their single cells. (Mirrored along one direction, the
   // cells of a deck came out as sharp dark ovals on a pale sheet: wet sand,
-  // not a sea.) Four directions stand for the spread (the slopes at plus or
-  // minus sigma along two axes, turned anew each frame, so that the mean
-  // over the frames covers it), each weighed by how much of its facets the
-  // eye sees (more of those tilted towards it: the mirror shows a higher
-  // part of the sky). Each reads the cloud straight up through the shell
+  // not a sea.) Four facets stand for the spread, drawn anew for each pixel
+  // and frame from all the slopes that face the eye, so that the mean over
+  // the frames covers it (mirrorSlope), each weighed by how much of it the
+  // eye sees and by its own reflectance. (They were four fixed slopes, plus
+  // or minus sigma along the view and across it. Seen aslant, the two
+  // turned away from the eye count for nothing, and the other two mirror
+  // one height of the sky, some 18 degrees: the sea near the horizon showed
+  // each gap and each cloud there as a patch with a sharp edge, an island
+  // or a lake.) Each reads the cloud straight up through the shell
   // where it meets the clouds' middle (four reads), smoothed over the patch
   // it stands for: what is left of the sky behind it (seen), and the light
   // of the base there as clouds draws it (throughDeck, from the depth
@@ -601,26 +621,16 @@ void addSea(vec3 pg, vec3 d, float t, vec3 od, float betaM, float extM, float vi
   if (uCloud > 0.0) {
 //]
     float wsum = 0.0;
-    vec2 e1 = sigma * ua, e2 = vec2(-e1.y, e1.x);
+    float turned = -(cv + dl * dot(slope, ua)) / max(sigma * dl, 1e-4);
+    // (New each frame by the steps of Roberts' R2, which spread soonest over the square: the mean in flight holds some
+    // ten frames. ign moved by 4.27 pixels a frame goes on by .4996: ten frames had few places of their own.)
+    vec2 jit = fract(vec2(ign(gl_FragCoord.xy + 37.0), ign2(gl_FragCoord.xy + 11.0)) + mod(uPass, 4096.0) * vec2(0.754878, 0.569840));
     mir[0] = vec4(0.0); mir[1] = vec4(0.0); mir[2] = vec4(0.0);
     float wSky = 0.0;
-#if Q_MIRROR == 1
-    // One of the four directions, drawn by its weight, new for each pixel
-    // and frame: the mean over the frames is the same.
-    vec4 ws4;
     for (int j = 0; j < 4; j++) {
-      vec2 o = slope + (j < 2 ? e1 : -e1) + ((j & 1) == 0 ? e2 : -e2);
-      ws4[j] = max(dot(normalize(n - o.x * ex - o.y * ez), -d), 0.0);
-    }
-    float pick = ign(gl_FragCoord.xy + 4.27 * uPass + 37.0) * (ws4.x + ws4.y + ws4.z + ws4.w);
-    int one = pick < ws4.x ? 0 : pick < ws4.x + ws4.y ? 1 : pick < ws4.x + ws4.y + ws4.z ? 2 : 3;
-    for (int j = one; j <= one; j++) {
-#else
-    for (int j = 0; j < 4; j++) {
-#endif
-      vec2 o = slope + (j < 2 ? e1 : -e1) + ((j & 1) == 0 ? e2 : -e2);
+      vec2 o = slope + sigma * mirrorSlope(j, jit, turned, ua);
       vec3 nk = normalize(n - o.x * ex - o.y * ez);
-      float wk = max(dot(nk, -d), 0.0);
+      float wk = mirrorWeight(max(dot(nk, -d), 0.0));
       vec3 uk = reflect(d, nk);
       uk = normalize(uk + max(0.03 - dot(uk, n), 0.0) * n);
       float ck = dot(uk, n), dist = (CB + 0.5) / ck;
