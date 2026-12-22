@@ -33,10 +33,11 @@ import { RAD } from './constants.js';
       const t1 = a.map(c => c / al);
       const t2 = [v[1] * t1[2] - v[2] * t1[1], v[2] * t1[0] - v[0] * t1[2], v[0] * t1[1] - v[1] * t1[0]];
       const ln = lf * LN_FLUX_MAX;
-      // The disc reaches 3 radii; the spikes of a bright star reach further
-      // (the shader's falloff, down to the level of the sky), up to 16 pixels.
-      const reach = ln > 2.5 ? Math.min(16, 3 * Math.log(0.5 * Math.exp(ln)) + 2) * 3.5e-3
-        : 3 * (0.7 + 0.04 * ln) * 2.5e-3;
+      // The disc's reach, wide enough for the coarsest frame drawn (152 rows,
+      // where the shader's rad is 0.0027 for a faint star, 0.0036 for the
+      // brightest): the light cut off there is under a fifth of the core of
+      // the faintest star, and next to nothing from 205 rows.
+      const reach = 5.25e-3 + 1.8e-4 * ln * ln;
       const cells = new Set([starCell(v)]);
       for (let ring = 1; ring * 0.012 < reach + 0.012; ring++) {
         const r = Math.min(ring * 0.012, reach);          // rings closer than a cell is wide
