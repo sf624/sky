@@ -3486,10 +3486,20 @@ their shade from it (see [Middle clouds](#middle-clouds)).
 - **Clouds in the mirror.** The waves too small to show (`s2r`) spread
   what the sea mirrors over some ten to twenty degrees each way, so the
   sea shows the mean light of a wide patch of the clouds, never their
-  single cells. Four directions stand for the spread: the slopes of the
-  footprint plus or minus `sigma` along and across the view, each weighed
-  by how much of its facets the eye sees (more of those tilted towards
-  it, so the mirror shows a higher, brighter part of an overcast). Each
+  single cells. Four facets stand for the spread, at every quality level,
+  drawn anew for each pixel and frame (`mirrorSlope`): their slopes are
+  normal numbers round the footprint's, of spread `sigma`, along the view
+  only of those that face the eye (one from each quarter of that part),
+  and across it a quarter apart. Each is weighed by its area as the eye
+  sees it times its reflectance (`mirrorWeight`). Seen aslant, that
+  smears a cloud over some tens of degrees of height, as a rough sea
+  does. (Until December 2026 they were four fixed slopes, plus or minus
+  `sigma` along and across the view. Near the horizon the two turned away
+  from the eye counted for nothing, and the other two mirrored one height
+  of the sky, some 18 degrees: each cloud and each gap at that height
+  stood in the sea as a patch with a cut edge, an island, or a blue lake
+  under an overcast. Low and Mid drew one of the four at each pixel and
+  frame: with the slopes spread, that left grain in flight.) Each
   reads the cloud straight up through the shell where it meets the
   clouds' middle (four reads, from 0.2 km under to 1.8 km over it),
   smoothed over the patch it stands for (the spread of a quarter of the
@@ -7407,7 +7417,6 @@ asks which level it is.
 | `Q_SHADOW_TAPS` | 2 | 4 | 6 | 8 |
 | `Q_CI_STEPS` | 0 | 6 | 10 | 12 |
 | `Q_SKY_NS` | 3 | 5 | 8 | 8 |
-| `Q_MIRROR` | 1 | 1 | 4 | 4 |
 | `Q_LITE` | 1 | 0 | 0 | 0 |
 | `Q_MICRO`, `Q_FIBRES`, `Q_SPARKLE`, `Q_CI_SHADE` | 0 | 1 | 1 | 1 |
 | `Q_GOLD` | 1 | 1 | 0 | 0 |
@@ -7493,10 +7502,7 @@ asks which level it is.
   around it), `Q_CI_STEPS` (the cirrus's march near the eye; 0: no march, every
   ray reads each deck flat, as rays farther off do), `Q_WARP_MIP`
   (the level of the moved map's texels, 2 for 1024), `Q_SKY_NS` (the
-  air's samples of the sky that the sea mirrors, `skyAt`), `Q_MIRROR`
-  (the clouds the sea mirrors: all four directions of a pixel, or one,
-  drawn by their weights anew each frame: the mean over the frames is the
-  same), `Q_LITE` (the first stage of the clouds' light reads the sky one
+  air's samples of the sky that the sea mirrors, `skyAt`), `Q_LITE` (the first stage of the clouds' light reads the sky one
   way and the column once, as the second does), and three that leave out
   what a small picture does not show: `Q_MICRO` (the billows finer than
   the fine noise, near the eye), `Q_FIBRES` (the cirrus's fibres: `ciFibre`

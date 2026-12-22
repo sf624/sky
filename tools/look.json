@@ -5453,6 +5453,87 @@
    "fixed": "#293"
   },
   {
+   "name": "sea-lake-overcast-0.3km",
+   "q": "date=80&time=12&alt=0.3&cloud=0.9&cirrus=0&yaw=90&pitch=12&speed=0&quality=max",
+   "reported": "2026-12-22",
+   "wrong": "a gap in an overcast stands in the sea as a blue lake with a cut edge and a pale rim: a rough sea smears it",
+   "measures": [
+    {
+     "measure": "meanColour",
+     "label": "lake b/g",
+     "region": [
+      0.42,
+      0.704,
+      0.2,
+      0.022
+     ],
+     "of": "bg",
+     "max": 1.7
+    },
+    {
+     "measure": "patchStops",
+     "label": "sea patches",
+     "region": [
+      0.156,
+      0.694,
+      0.547,
+      0.083
+     ],
+     "flat": true,
+     "max": 1.1
+    }
+   ],
+   "note": "Blue over green of the lake 1.96 at #302, 1.46 now; the contrast of patches in the sea around it 1.71 stops, 0.70 now. A little blue is left on purpose: some of the facets do mirror the gap.",
+   "bad": "#302",
+   "fixed": "PRNUM"
+  },
+  {
+   "name": "sea-islands-low-sun-0.3km",
+   "q": "date=80&time=17.43&alt=0.3&cloud=0.7&cirrus=0.2&yaw=-95&pitch=8&speed=0&quality=max",
+   "reported": "2026-12-22",
+   "wrong": "clouds stand in the far sea as dark patches with cut edges, like islands",
+   "measures": [
+    {
+     "measure": "patchStops",
+     "label": "sea patches",
+     "region": [
+      0.16,
+      0.655,
+      0.55,
+      0.055
+     ],
+     "flat": true,
+     "max": 1.0
+    }
+   ],
+   "note": "1.88 stops at #302, 0.43 now.",
+   "bad": "#302",
+   "fixed": "PRNUM"
+  },
+  {
+   "name": "sea-islands-dusk-0.3km",
+   "q": "date=80&time=18.3&alt=0.3&cloud=0.2&cirrus=0.7&yaw=90&pitch=10&speed=0&quality=max",
+   "reported": "2026-12-22",
+   "wrong": "the same towards the afterglow",
+   "measures": [
+    {
+     "measure": "patchStops",
+     "label": "sea patches",
+     "region": [
+      0.5,
+      0.69,
+      0.5,
+      0.1
+     ],
+     "flat": true,
+     "max": 1.2
+    }
+   ],
+   "note": "2.43 stops at #302, 0.57 now.",
+   "bad": "#302",
+   "fixed": "PRNUM"
+  },
+  {
    "name": "deck-mirror-noon-0.3km",
    "q": "alt=0.3&cloud=1&date=172&time=12&yaw=180&pitch=0&speed=0&quality=max",
    "reported": "2026-12-21",
