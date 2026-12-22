@@ -5483,8 +5483,31 @@
      "max": 1.1
     }
    ],
-   "note": "Blue over green of the lake 1.96 at #302, 1.46 now; the contrast of patches in the sea around it 1.71 stops, 0.70 now. A little blue is left on purpose: some of the facets do mirror the gap.",
+   "note": "Blue over green of the lake 1.96 at #302, 1.56 now; the contrast of patches in the sea around it 1.71 stops, 0.66 now. A little blue is left on purpose: some of the facets do mirror the gap.",
    "bad": "#302",
+   "fixed": "#308"
+  },
+  {
+   "name": "sheet-waves-0.3km",
+   "q": "weather=altostratus&cloud=0&date=172&time=12&alt=0.3&yaw=180&pitch=4&speed=0&quality=max",
+   "reported": "2026-12-22",
+   "wrong": "under a closed sheet the near waves have next to no relief, a flat grey floor: a base low in the sky mirrored far too dark, which cancelled what the faces mirror more by Fresnel",
+   "measures": [
+    {
+     "measure": "texture",
+     "label": "near waves",
+     "region": [
+      0.16,
+      0.83,
+      0.68,
+      0.16
+     ],
+     "m": 0,
+     "min": 0.031
+    }
+   ],
+   "note": "The contrast of the waves 22 degrees down: 0.045 on #302 (mirrored along a few fixed slopes), 0.025 at 38406d9, 0.036 now, which is what 64 facets a pixel give. A photograph of an overcast sea from a helicopter (the ship Rena, 2011) has 11, 5.3 and 4.8 % per octave at 0.5 to 4 px, here 7.6, 4.7 and 4.2.",
+   "bad": "38406d9",
    "fixed": "#308"
   },
   {
@@ -5506,7 +5529,7 @@
      "max": 1.0
     }
    ],
-   "note": "1.88 stops at #302, 0.43 now.",
+   "note": "1.88 stops at #302, 0.35 now.",
    "bad": "#302",
    "fixed": "#308"
   },
@@ -5529,7 +5552,7 @@
      "max": 1.2
     }
    ],
-   "note": "2.43 stops at #302, 0.57 now.",
+   "note": "2.43 stops at #302, 0.43 now.",
    "bad": "#302",
    "fixed": "#308"
   },
