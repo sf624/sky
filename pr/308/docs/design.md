@@ -3491,9 +3491,19 @@ their shade from it (see [Middle clouds](#middle-clouds)).
   normal numbers round the footprint's, of spread `sigma`, along the view
   only of those that face the eye (one from each quarter of that part),
   and across it a quarter apart. Each is weighed by its area as the eye
-  sees it times its reflectance (`mirrorWeight`). Seen aslant, that
-  smears a cloud over some tens of degrees of height, as a rough sea
-  does. (Until December 2026 they were four fixed slopes, plus or minus
+  sees it times its reflectance (`mirrorWeight`), and the mean of the
+  reflectance over the same facets takes the place of the fitted factor
+  above, so that the sea shows the mean of light times reflectance. Seen
+  aslant, that smears a cloud over some tens of degrees of height, as a
+  rough sea does. A base is seen through the air under it: what the air
+  takes of the base's light, its own light gives back (`haze`, dimmed
+  under the clouds). So a base low in the sky mirrors as light as it is
+  drawn: under an altostratus at noon 0.09 to 0.11 of the unit from 3 to
+  8 degrees up, where the sky as drawn has 0.08 to 0.09 and the mirror
+  without that light had 0.03 to 0.07. That matters for the waves: a face
+  turned away from the eye mirrors more (Fresnel) but a lower part of the
+  sky, and with a base far too dark there the two cancelled: under a
+  closed sheet the near waves had next to no relief. (Until December 2026 they were four fixed slopes, plus or minus
   `sigma` along and across the view. Near the horizon the two turned away
   from the eye counted for nothing, and the other two mirrored one height
   of the sky, some 18 degrees: each cloud and each gap at that height
