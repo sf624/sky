@@ -5,13 +5,20 @@ float hash3(vec3 p) {
   return fract((p.x + p.y) * p.z);
 }
 
+// noise3's value at a corner of its lattice. Each of the 8 cells around a
+// corner reaches it as i + offset, and the compiler may round hash3's
+// arithmetic differently in each. Where the hash lands on fract's wrap, one
+// cell then got almost 1 and the next 0: a straight cut through the Milky
+// Way. floor() hands hash3 the same computed number from every cell.
+float lattice(vec3 q) { return hash3(floor(q + 0.5)); }
+
 float noise3(vec3 p) {
   vec3 i = floor(p), f = fract(p);
   f = f * f * (3.0 - 2.0 * f);
-  return mix(mix(mix(hash3(i), hash3(i + vec3(1, 0, 0)), f.x),
-                 mix(hash3(i + vec3(0, 1, 0)), hash3(i + vec3(1, 1, 0)), f.x), f.y),
-             mix(mix(hash3(i + vec3(0, 0, 1)), hash3(i + vec3(1, 0, 1)), f.x),
-                 mix(hash3(i + vec3(0, 1, 1)), hash3(i + vec3(1, 1, 1)), f.x), f.y), f.z);
+  return mix(mix(mix(lattice(i), lattice(i + vec3(1, 0, 0)), f.x),
+                 mix(lattice(i + vec3(0, 1, 0)), lattice(i + vec3(1, 1, 0)), f.x), f.y),
+             mix(mix(lattice(i + vec3(0, 0, 1)), lattice(i + vec3(1, 0, 1)), f.x),
+                 mix(lattice(i + vec3(0, 1, 1)), lattice(i + vec3(1, 1, 1)), f.x), f.y), f.z);
 }
 
 // A sphere lit by the sun. Return its light and the fraction of the
