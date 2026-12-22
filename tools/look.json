@@ -6561,6 +6561,21 @@
    "bad": "#302",
    "fixed": "#307",
    "note": "Sirius high in the south, moonless, `high`: the star's own square, then strips 5 to 10 px right of it and below it, where a ray of the cross lay. #302: 32.6 and 30.9; without the cross 8.9 and 7.9, the sky's level. The boxes are fixed in the picture: if the view's stars move, the first measure fails."
+  },
+  {
+   "name": "milky-way-cut",
+   "q": "date=208&time=21&moon=0&alt=0.3&lat=-36&yaw=20&pitch=60&cloud=0&cirrus=0&quality=high",
+   "reported": "2026-12-22",
+   "wrong": "a sharp cut with a clean edge across the Milky Way's clouds",
+   "measures": [
+    {
+     "measure": "straightRun",
+     "region": [0.47, 0.5, 0.08, 0.11],
+     "max": 55
+    }
+   ],
+   "bad": "#302",
+   "fixed": "#309"
   }
  ]
 }
