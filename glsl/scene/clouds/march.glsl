@@ -125,6 +125,11 @@ float marchReach(float near, float top) {
   return mix(near, max(near, graze), orbitShare());
 }
 
+// How near, km, two places at the distance t count as one to the maps of the light (see uLightMap).
+float mapNear(float t) {
+  return 0.04 * t + 0.03;
+}
+
 // A complete miss in the first stage. A ray that ends at the sea can
 // vouch for another such ray, but only a ray that went on past the
 // horizon can tell us that the sky is clear beyond a nearby cloud.
@@ -292,7 +297,7 @@ void clouds(vec3 o, vec3 d, float ta, float tb, float jitter,
   float one = 0.0, many = 0.0, amb = 0.0, lean = 0.0, pend = 0.0;
   bool lit = false, fog = true, waiting = false;
   float under = 0.0, TcLit = 1.0, TcIn = 1.0, tIn = 0.0, tauStar = 0.0, TcStar = 0.0, tE = 0.0, cavE = 0.0, tauAt = 0.0, wIn = 0.0, tsIn = 0.0;
-  float above = 0.0;
+  float above = 0.0, tOut = 0.0;
   // The march stops at each point that needs the light worked out, and
   // works it out after its loop: the pixels that the GPU runs together
   // then work out their light together. Inside the loop, each pixel that
@@ -309,7 +314,7 @@ void clouds(vec3 o, vec3 d, float ta, float tb, float jitter,
         // (A cloud still waiting for its point takes the light of the last
         // sample.)
         need = waiting;
-        tE = t - came;
+        tE = fPrev > 0.0 || pend <= wIn ? t - came : (tsum - tsIn) / (pend - wIn);
         tauAt = log(TcIn / max(Tc, 1e-30));
         break;
       }
@@ -371,13 +376,18 @@ void clouds(vec3 o, vec3 d, float ta, float tb, float jitter,
             // the ray came in, the faint fringe of a soft cloud, it was the
             // light of a wisp, or of a crease behind one, and the second
             // stage drew thin dark lines along the lobes of near tops.)
-            if (uStage == 0.0) tauStar = 1.0;
+            // (Among heaps from 0.4 to 1.6, drawn new each frame, by the same number as the second stage's: a thin head before
+            // the body of a heap may be just 1 deep, and where it is the point went over from the one to the other: bright
+            // lines with sharp edges on the shaded flanks, the contours of that depth. Drawn as deep as the second stage's,
+            // the shade had more grain.)
+            if (uStage == 0.0) tauStar = 1.0 + (1.2 * (1.0 - exp(-tauStar)) / (1.0 - exp(-LIGHT_TAU)) - 0.6) * smoothstep(0.5, 0.7, formAt);
             TcStar = TcIn * exp(-tauStar);
           }
         }
         float w = Tc * a;
         wsum += w;
         tsum += w * t;
+        tOut = t + next;
         // In the cloud round the eye the ray can end at the base with
         // a whole deck still overhead. Keep its two-stream light intact
         // by giving those samples the same weight as a heap.
@@ -404,7 +414,11 @@ void clouds(vec3 o, vec3 d, float ta, float tb, float jitter,
       } else {
         // Out of the cloud: a cloud whose point the ray did not reach (a
         // thin one) takes the light where the ray left it.
-        if (waiting) {
+        // (Among heaps a gap shorter than the maps of the light tell apart (mapNear) does not end a cloud: through the
+        // thin rims one sees shreds just before the body of a heap, and a map holds the light of the first cloud that its
+        // ray met. Ended at each gap, the body beside took the light of a sunlit shred: pale veins on shaded flanks.)
+        bool gone = fog || t - tOut >= mapNear(tIn) * smoothstep(0.5, 0.7, formAt);
+        if (waiting && gone) {
           need = true;
           // (The ray left the cloud before the depth chosen: the light is
           // worked out at the middle of what it met there, by weight. At the
@@ -414,7 +428,7 @@ void clouds(vec3 o, vec3 d, float ta, float tb, float jitter,
           tE = pend > wIn ? (tsum - tsIn) / (pend - wIn) : t - came * f / (f - fPrev);
           tauAt = log(TcIn / max(Tc, 1e-30));
         }
-        lit = false;
+        if (gone) lit = false;
         fog = false;
         // (Over an even sheet, the record's smooth, the steps far off are no shorter than ds: a ray that skims its
         // level top for tens of km crept along it, ran out of steps, and showed the sea in a dark band under the
@@ -606,7 +620,7 @@ void clouds(vec3 o, vec3 d, float ta, float tb, float jitter,
         // energy, against 1.0): see below.
         vec3 xIn = d * tIn;
         vec4 A = vec4(0.0), B = vec4(0.0), Box = vec4(0.0);
-        float ws = 0.0, wBox = 0.0, valid = 0.0, tol = 0.04 * tIn + 0.03;
+        float ws = 0.0, wBox = 0.0, valid = 0.0, tol = mapNear(tIn);
         for (int l = 0; l < 4; l++) {
           vec4 way = uMapWay[l];
           vec3 view = uMapView[l], q = xIn + vec3(way.x, way.y - dot(2.0 * xIn.xz + way.xz, way.xz) / (2.0 * (RG + uAlt + xIn.y)), way.z);
