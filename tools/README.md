@@ -229,6 +229,40 @@ A file may also hold a list of such scripts: they run one after another in the s
 
 `land` (optional ms a frame, default 50) steps frames until the page says its land's tiles are on and drawn (`data-land="ready"` on the hero, `?land=1` only; see docs/design.md), within `SKY_LAND_MS`; a tile that failed, or the time out, stops the script with the page's `__land()`. `stills`, `look` and `check` do the same before a view's frames, so that a view with `land=1` is measured with its tiles.
 
+## Growing a single cumulus tower
+
+`node tools/ref/plume.mjs DIR [steps] [seed]` makes a local copy of the
+page in a new directory. The default is 100 steps with seed 282. Try 60,
+80 and 100 steps with the same seed to compare stages. The solver runs in
+Node. Nothing in the page imports it. From the repository root, for example
+
+```sh
+mkdir -p tools/out
+node tools/ref/plume.mjs tools/out/plume 100 282
+python3 -m http.server 8000 --bind 127.0.0.1 --directory tools/out/plume
+```
+
+Open [the view from the north, looking south at yaw 0°](http://127.0.0.1:8000/?date=172&time=15&alt=2.2&at=40.3,56.0&yaw=0&pitch=-5&cloud=0.5&expo=-1.096&speed=0&quality=max)
+or [the view from the south, looking north at yaw 180°](http://127.0.0.1:8000/?date=172&time=15&alt=2.2&at=40.3,61.7&yaw=180&pitch=-5&cloud=0.5&expo=-1.062&speed=0&quality=max).
+For paired stills use the same queries with `drive`, once on the repository
+and once with `--page tools/out/plume`. Use a fresh directory for each run.
+
+The box starts at rest with humidity falling with height. Five pulses of
+warm, moist air enter near its floor. Each step moves air, heat and water
+for 3 seconds on an 80 × 80 × 64 grid of 50 m cells. The seed is an
+unsigned 32-bit integer. It sets variations in the sources. Buoyancy
+includes warming from condensation and the weight of droplets. Mixing
+during transport can evaporate them. The pressure solve takes 16 Jacobi
+iterations per step. This is a shape experiment with simplified saturation,
+mixing and boundary conditions. It stops at 100 steps to keep the head
+away from the lid. Very early runs can end before a cloud forms.
+
+Each stage fits the water above 0.22 g/kg into a tower box at its own
+scale. The result is `plume.bin`, a 96³ signed distance field in the
+page's R8 encoding, x fastest and height last. The copy uploads it over
+slot 5 before building the mipmaps. This changes every tower sharing that
+slot, including the one in cell (2, 3). The field stays fixed in flight.
+
 ## Environment
 
 | Variable | Meaning |
