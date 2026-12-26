@@ -753,10 +753,9 @@ page`, 1898 x 982, one run each, before the last cuts) `low` 13.2 s, `mid`
 
 ## GLSL rules
 
-The fragment shaders are the files of `glsl/`, one a shader (the table of
-names and files is in [design.md](design.md#the-page)); edit a shader there.
-Each file holds the shader's text from its `#version` line and ends in a
-newline; the renderer hands on the text without its first and last
+Each fragment shader has a root in `glsl/` (see the table of
+[names and files](design.md#the-page)). Its text starts with the
+`#version` line and ends in a newline. The renderer hands on the text without its first and last
 whitespace (`trim()`), then the defines after the `#version` line and
 `#line 2 0` after them (`withDefines`), so that the file's lines keep their
 numbers. A new
@@ -767,7 +766,10 @@ of `index.html`; a unit test checks that the list, the folder and the links
 agree, and that every name the renderer links is listed. `.gitattributes` keeps them at LF line ends. The
 vertex shader is a string in `js/renderer.js` (`VS`).
 
-The scene's shader, `fs`, is the root `glsl/scene.glsl` and 28 parts in
+A file that several shaders include stands directly in `glsl/`, like
+`tone.glsl` for the scene, meter and dazzle. List it once in the parts
+of each root that includes it and preload it once. The scene's own
+parts, 28 files below the root `glsl/scene.glsl`, are in
 `glsl/scene/` (the table of the parts is in
 [design.md](design.md#the-page)). The loader joins them into one text
 before anything is compiled (`assemble`, `js/glsl.js`), and that one text
@@ -788,7 +790,7 @@ that the root includes before every part that uses it.
 - **An include line** is a whole line `#include "scene/x.glsl"`, at the
   start of the line, with the name relative to `glsl/`, in double quotes
   and nothing after it. Any other `#include` fails the loading, and so do a
-  file included twice and a file that is not there.
+  file included twice in one shader and a file that is not there.
 - **A new part** is a new file under `glsl/scene/`, its include line in
   the root, its name in `SHADER_PARTS` of `js/shaders.js` in the order of
   the root's includes, and a `preload` link in the head of `index.html`

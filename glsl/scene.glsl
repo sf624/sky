@@ -3,6 +3,8 @@
 
 #include "scene/air.glsl"
 
+#include "tone.glsl"
+
 #include "scene/night.glsl"
 
 #include "scene/light.glsl"

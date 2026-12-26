@@ -54,7 +54,6 @@ const vec3 ROD_TINT = vec3(0.911, 1.003, 1.235);   // the rods' grey, a little b
 const vec3 ROD_BLUE = vec3(0.666, 1.025, 1.742);   // ...and bluer, for blue light from SKY_BLUE cd/m2 up (see main)
 const vec2 SKY_BLUE = vec2(0.001, 0.01);
 const float METER_GLINT = 0.15;  // the share of the sun and its glitter in the meter (see main)
-const vec2 SHOULDER = vec2(0.75, 1.5);   // the tone curve's knee (on the looked value) and the power of its shoulder (see main)
 const float SUN_R = 0.00465;     // sine of the sun's angular radius (0.267 degrees)
 const float SUN_L = 2000.0;      // the sun's radiance (see main)
 const float GLARE = 0.0027;      // the glare's strength, as a share of the eye's (CIE general disability glare; see main)...
