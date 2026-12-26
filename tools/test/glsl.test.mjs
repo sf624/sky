@@ -108,9 +108,9 @@ test("every shader joins from the files on disk: every include resolves, none tw
     assert.equal(new Set(r.files).size, r.files.length, file);
     assert.ok(!/^\s*#\s*include\b/m.test(r.text), `${file}: an include is left in the joined text`);
   }
-  // A part belongs to one shader: no file is joined into two.
+  // A part in a shader's folder belongs to that shader; a file that several join (tone.glsl) stands in glsl/ itself.
   const all = Object.values(joined).flatMap((r) => r.files);
-  assert.equal(new Set(all).size, all.length);
+  assert.deepEqual([...new Set(all.filter((f, i) => all.indexOf(f) !== i))], ['tone.glsl']);
 });
 
 test("the loader's list of parts is each root's includes, in order; every file of a root's folder is included", () => {
@@ -118,7 +118,7 @@ test("the loader's list of parts is each root's includes, in order; every file o
     assert.deepEqual(SHADER_PARTS[file] || [], r.files.slice(1), file);
     // glsl/scene.glsl's parts are the files under glsl/scene/, subfolders walked.
     const folder = file.replace(/\.glsl$/, '/');
-    assert.deepEqual(ON_DISK.filter((f) => f.startsWith(folder)), [...r.files.slice(1)].sort(), folder);
+    assert.deepEqual(ON_DISK.filter((f) => f.startsWith(folder)), r.files.slice(1).filter((f) => f.includes('/')).sort(), folder);
   }
   for (const root of Object.keys(SHADER_PARTS)) assert.ok(Object.values(SHADERS).includes(root), `parts listed for ${root}, not a shader's file`);
   // Every file the loader fetches is a shader's file or one it includes, and every such file is fetched.
@@ -273,8 +273,13 @@ test("every line of every program's text keeps its file's place: every set of th
           // The text: the file's line, or an empty line where midLines took it out.
           if (lines[i] !== orig) assert.ok(on !== null && lines[i] === '', `${file} ${set} ${on}: line ${i + 1} is not ${r.files[s]}:${n}`);
           if (!p.taken) return;
-          // (The one exception: an #elif, #else or #endif of the root after a skipped branch that holds a part.)
-          if (p.lost) { lost++; assert.ok(s === 0 && /^\s*#\s*(elif|else|endif)\b/.test(orig), `${r.files[s]}:${n} after a skipped #line`); return; }
+          // A root with includes resets its line number after #else, even for a branch without an include
+          // (WEAK_LOOK in meter.glsl). Only the closing directive can be misplaced if that reset is skipped.
+          if (p.lost) {
+            lost++;
+            assert.ok(s === 0 && /^\s*#\s*(elif|else|endif)\b/.test(orig), `${r.files[s]}:${n} after a skipped #line`);
+            return;
+          }
           seen.add(k);
           assert.deepEqual(p.at, [s, n], `${file} (${set.join(' ') || 'no name'}${on === null ? '' : on ? ', middle clouds' : ', no middle clouds'}): `
             + `line ${i + 1} of the text, ${r.files[s]}:${n}, is taken for ${r.files[p.at[0]] ?? p.at[0]}:${p.at[1]}`);
@@ -283,7 +288,6 @@ test("every line of every program's text keeps its file's place: every set of th
     }
     // Every line of the files is read by the compiler in some program, and checked there.
     assert.deepEqual(want.map((w, k) => k).filter((k) => !seen.has(k)).map((k) => `${r.files[want[k][0]]}:${want[k][1]}`), [], file);
-    // Only the scene has frames around parts; there, the #elif, #else or #endif after a skipped part.
-    if (file !== SHADERS.fs) assert.equal(lost, 0, file);
+    if (r.files.length === 1) assert.equal(lost, 0, file);
   }
 });

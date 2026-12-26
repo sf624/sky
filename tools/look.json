@@ -6747,6 +6747,52 @@
    ],
    "bad": "#302",
    "fixed": "#309"
+  },
+  {
+   "name": "sun-dazzle-11km",
+   "q": "alt=11&cloud=0.4&cirrus=0.15&haze=1&date=172&time=15.9308&lat=35&yaw=105.965&pitch=14&quality=max&res=1",
+   "reported": "2026-12-22",
+   "wrong": "a high sun looked like a small disc with a sharp edge over the clouds (#311)",
+   "measures": [
+    {
+     "measure": "cover",
+     "label": "white core",
+     "region": [
+      0.391406,
+      0.076389,
+      0.046875,
+      0.083333
+     ],
+     "cloudLuma": 250,
+     "min": 0.25,
+     "max": 0.75
+    }
+   ],
+   "bad": "#319",
+   "note": "The share at or above 250 of 255 in a 60 px square round the sun. At #319 the disc alone reached white (0.007). With the dazzle the core fills 0.535. The upper limit leaves room for its rays in the square."
+  },
+  {
+   "name": "sun-dazzle-3km",
+   "q": "alt=3&cloud=0.4&cirrus=0.1&haze=1&date=172&time=18.5420&lat=35&yaw=125.781&pitch=0&quality=max&res=1",
+   "reported": "2026-12-22",
+   "wrong": "just clear of a heap, the sun at 7 degrees had no dazzle (#311)",
+   "measures": [
+    {
+     "measure": "cover",
+     "label": "white core",
+     "region": [
+      0.377344,
+      0.354167,
+      0.046875,
+      0.083333
+     ],
+     "cloudLuma": 250,
+     "min": 0.1,
+     "max": 0.5
+    }
+   ],
+   "bad": "#319",
+   "note": "The same square above a heap. At #319, 0.006. With the dazzle but the shadow interpolated between the heights of the map, still 0.006. With the depth from the eye itself, 0.232."
   }
  ]
 }

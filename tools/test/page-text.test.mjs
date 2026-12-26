@@ -77,9 +77,9 @@ test('a split page: the modules joined depth first in the order of their imports
   }
 });
 
-test("this repository's page: its ten fragment shaders, in the page's order, each from its #version line", () => {
+test("this repository's page: its eleven fragment shaders, in the page's order, each from its #version line", () => {
   const shaders = pageShaders(PAGE);
-  assert.deepEqual([...shaders.keys()], ['noise', 'rolls', 'ice', 'waves', 'far', 'fs', 'mean', 'show', 'enlarge', 'meter']);
+  assert.deepEqual([...shaders.keys()], ['noise', 'rolls', 'ice', 'waves', 'far', 'fs', 'mean', 'show', 'enlarge', 'dazzle', 'meter']);
   for (const [id, text] of shaders) {
     assert.ok(text.startsWith('#version 300 es\n'), id);
     assert.ok(text.endsWith('\n') && !text.endsWith('\n\n'), id);
