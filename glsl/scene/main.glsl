@@ -272,22 +272,37 @@ void main() {
     // The middle clouds shade the low ones: the sun's light by their depth
     // towards it, the sky's as a slab lets it through.
     vec3 pc = o + d * tBar;
-    // (The sun's light through places scattered within 150 m round it, anew each frame, as the sea's shadow is read:
+    // The sun's light through places scattered within 150 m round it, anew each frame, as the sea's shadow is read:
     // the low cloud itself spreads the light as far; each the mean along the light's slanting way through the layer,
     // at four places drawn anew each frame by the golden ratio, which covers the way evenly within a few frames (midSlant;
-    // the step of 4.71 pixels a frame repeats every five frames: the way's four places drew four thin bands). The sky's and the layer's own come from all of it overhead:
-    // through the column smoothed over a kilometre. Read at the place alone, a heap wore the cells' outlines as a map.)
+    // the step of 4.71 pixels a frame repeats every five frames: the way's four places drew four thin bands).
     float jit = ign(gl_FragCoord.xy + 4.71 * uPass + 23.0), along = fract(ign2(gl_FragCoord.xy) + 0.618034 * mod(uPass, 4096.0)), midLitS = 0.0;
     for (int i = 0; i < 2 + int(min(uRes.x, 0.0)); i++) {
       float a = 6.2832 * jit + 2.39996 * float(i), ri = 0.15 * sqrt((float(i) + jit) / 2.0);
       midLitS += exp(-midLight(pc + ri * vec3(cos(a), 0.0, sin(a)), 0.5, 4, fract(along + 0.5 * float(i))));
     }
-    float col = midColumns(pc).z, sky = 1.0 / (1.0 + COLUMN * col), slant = max(dot(normalize(pc), uLight), 0.06);
+    // The sky and the layer's own light come from the whole sky above the cloud. A single column overhead,
+    // even smoothed over a kilometre, drew the gaps between cells as blue patches with sharp edges on the deck.
+    // Sample the sky by its cosine on the horizontal (u is the squared sine of the angle from the vertical),
+    // out to three times the height over the cloud. Turn by the golden angle, the same way in every frame:
+    // drawing the directions anew each time put a grain on the bases in flight.
+    const int SKY_DIRS = 12;
+    float over = max(uMid.z + 0.5 * uMid.w - heightAt(d * tBar), 0.3);
+    float sky = 0.0, down = 0.0, slant = max(dot(normalize(pc), uLight), 0.06);
+    for (int i = 0; i < SKY_DIRS + int(min(uRes.x, 0.0)); i++) {
+      float u = 0.9 * (float(i) + 0.5) / float(SKY_DIRS), a = 2.39996 * float(i);
+      float r = over * sqrt(u / (1.0 - u));
+      float col = midColumns(pc + r * vec3(cos(a), 0.0, sin(a))).z;
+      sky += 1.0 / (1.0 + COLUMN * col);
+      down += max(midThrough(col, slant) - exp(-col / slant), 0.0);
+    }
+    sky /= float(SKY_DIRS);
+    down /= float(SKY_DIRS);
     for (int k = 0; k < 3; k++) C[k] *= sky;
     ciCloud -= log(max(0.5 * midLitS, 1e-6));
     // (And what of the sun's light they scatter on downwards lights the low clouds as a sky does.)
     // (Half of it: the other half lights them from the sun's side, with the light that came straight through; see midLight.)
-    midDown = 0.5 * cloudAmb * slant / PI * max(midThrough(col, slant) - exp(-col / slant), 0.0);
+    midDown = 0.5 * cloudAmb * slant / PI * down;
   }
 //]
   if (cloudLit) {

@@ -6747,6 +6747,66 @@
    ],
    "bad": "#302",
    "fixed": "#309"
+  },
+  {
+   "name": "mid-over-deck-3km",
+   "q": "date=172&lat=35&cirrus=0&cloud=1&mid=0.7&res=1&quality=high&time=15&alt=3&yaw=45&pitch=-25",
+   "reported": "2026-12-22",
+   "wrong": "blue patches with the outlines of the gaps between the clouds above, on a low deck (#311)",
+   "measures": [
+    {
+     "measure": "patchStops",
+     "label": "patchStops flat",
+     "region": [
+      0.05,
+      0.4,
+      0.9,
+      0.55
+     ],
+     "flat": true,
+     "nx": 12,
+     "ny": 6,
+     "max": 0.6
+    },
+    {
+     "measure": "meanColour",
+     "of": "bg",
+     "label": "blue/green",
+     "region": [
+      0.35,
+      0.8,
+      0.2,
+      0.15
+     ],
+     "max": 1.16
+    }
+   ],
+   "bad": "#313",
+   "fixed": "#323",
+   "note": "At #313, 0.936 stops across the deck after removing a slope, and 1.256 blue to green across the near patch."
+  },
+  {
+   "name": "mid-under-deck-0.3km",
+   "q": "date=172&lat=35&cirrus=0&cloud=1&mid=0.7&res=1&quality=high&time=15&alt=0.3&yaw=45&pitch=12",
+   "reported": "2026-12-22",
+   "wrong": "the same blue patches seen on the base of the deck (#311)",
+   "measures": [
+    {
+     "measure": "meanColour",
+     "of": "bg",
+     "label": "blue/green",
+     "region": [
+      0.1,
+      0.1,
+      0.25,
+      0.2
+     ],
+     "max": 1.025
+    }
+   ],
+   "bad": "#313",
+   "fixed": "#323",
+   "note": "At #313, 1.058 blue to green in the patch at upper left."
   }
  ]
 }
