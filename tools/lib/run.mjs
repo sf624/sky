@@ -171,14 +171,14 @@ export async function drive(session, root, script, size) {
 // Real time, no fake clock: the time from navigation to the first drawArrays of each canvas and to its first
 // picture (the first draw to the canvas itself), the long tasks of the main thread until then, the frame rate,
 // and per canvas and kind of draw (target, size, program) the GPU time (EXT_disjoint_timer_query_webgl2).
-const PERF = `(() => {
-  const G = window.__perf = { first: {}, picture: {}, long: [], kinds: {}, on: false };
+export const PERF = `(() => {
+  const G = window.__perf = { first: {}, picture: {}, long: [], kinds: {}, frames: 0, on: false };
   try {
     new PerformanceObserver((l) => { for (const e of l.getEntries()) G.long.push([e.startTime, e.duration]); })
       .observe({ type: 'longtask', buffered: true });
   } catch (e) {}
   const P = WebGL2RenderingContext.prototype, draw = P.drawArrays, use = P.useProgram, bind = P.bindFramebuffer, vp = P.viewport;
-  const pend = [];
+  const pend = [], shown = new Set();
   let ids = 0;
   P.useProgram = function (p) { this.__prog = p ? (p.__id || (p.__id = ++ids)) : 0; return use.call(this, p); };
   P.bindFramebuffer = function (t, f) { if (t !== this.READ_FRAMEBUFFER) this.__fb = f; return bind.call(this, t, f); };
@@ -195,13 +195,18 @@ const PERF = `(() => {
     this.beginQuery(this.__ext.TIME_ELAPSED_EXT, q);
     draw.apply(this, a);
     this.endQuery(this.__ext.TIME_ELAPSED_EXT);
-    pend.push([this, q, key]);
+    // The sky and the glare both draw to the canvas in the same animation frame.
+    // Take the frame time here, since the queries can finish at different times.
+    pend.push([this, q, key, this.__fb ? null : document.timeline.currentTime]);
   };
   setInterval(() => {
     for (let i = pend.length - 1; i >= 0; i--) {
-      const [gl, q, key] = pend[i];
+      const [gl, q, key, frame] = pend[i];
       if (!gl.getQueryParameter(q, gl.QUERY_RESULT_AVAILABLE)) continue;
-      if (!gl.getParameter(gl.__ext.GPU_DISJOINT_EXT)) (G.kinds[key] || (G.kinds[key] = [])).push(gl.getQueryParameter(q, gl.QUERY_RESULT) / 1e6);
+      if (!gl.getParameter(gl.__ext.GPU_DISJOINT_EXT)) {
+        (G.kinds[key] || (G.kinds[key] = [])).push(gl.getQueryParameter(q, gl.QUERY_RESULT) / 1e6);
+        if (frame !== null) G.frames = shown.add(frame).size;
+      }
       gl.deleteQuery(q);
       pend.splice(i, 1);
     }
@@ -249,7 +254,7 @@ export async function perf(session, root, { q, size, seconds, dpr = 1, mobile = 
     + ` blocked ${long.reduce((a, [, d]) => a + d - 50, 0).toFixed(0)} ms (the time over 50 ms)` : ''));
   console.log(`quality and canvas: ${level}`);
   console.log(`frame rate: ${fps.fps} per second, longest gap ${fps.worstMs} ms`);
-  const frames = Object.entries(g.kinds).filter(([k]) => k.includes(' canvas ')).reduce((a, [, v]) => a + v.length, 0), all = Object.values(g.kinds).flat().reduce((a, b) => a + b, 0);
+  const frames = g.frames, all = Object.values(g.kinds).flat().reduce((a, b) => a + b, 0);
   if (frames) console.log(`GPU ms per frame (all draws, over ${frames} frames shown): ${(all / frames).toFixed(2)}`);
   for (const [k, a] of Object.entries(g.kinds).sort()) {
     a.sort((x, y) => x - y);
