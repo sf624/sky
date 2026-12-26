@@ -39,7 +39,9 @@ void midClouds(vec3 o, vec3 d, float ta, float tb, float plan, float jitter, out
   float steep = abs(dot(d, normalize(o + d * ta))), aslant = min(inversesqrt(max(steep, 0.03)), 2.5);
   // (Through the thinnest cloud in longer steps, on a shallow ray only: along the layer thin cloud is smooth for a long
   // way; across it the soft base is a few steps deep, and longer ones made it flicker from frame to frame.)
-  float thinStep = mix(2.5, 1.0, smoothstep(0.1, 0.3, steep));
+  // Inside the layer, keep short steps through the wisps near the eye. A change of stride at the
+  // density of a wisp moves the next sample across its shadow and draws a line along it.
+  float thinStep = mix(1.0, 2.5, outside * (1.0 - smoothstep(0.1, 0.3, steep)));
   // (Towards the sun the march goes on through thick cloud: its disc shows through a depth of 10. Elsewhere it ends where
   // 0.03 gets through: from there on the samples take no light, see below.)
   float least = mu > 0.9995 ? 1e-6 : 0.03;
@@ -115,8 +117,12 @@ void midClouds(vec3 o, vec3 d, float ta, float tb, float plan, float jitter, out
       // and with the floor under the cells the third was a twelfth of the frame from below on Direct3D 11.)
       float longer = mix(5.0, 3.0, uMid.y);
       float tauS = 0.0, s = min(max(0.03, 0.004 * t), reach / mix(1.0 + longer + longer * longer, 1.0 + longer, uMid.y)), acc = 0.0;
-      // (None for the cells' thinnest cloud, a veil or a rim: it is lit as the layer's column says.)
-      for (int k = 0; k < LONG_N(den < 0.1 * uMid.y ? 0 : Tm < mix(0.3, 1.01, uMid.y) ? 2 : 3); k++) {
+      // In a cell's thinnest cloud the column alone tells how much light gets through. Fade the
+      // steps in by density, in both their depth and the distance they cover: starting them all at
+      // once moved the end, where the column is read, by up to a cell. Inside the layer this drew
+      // hard outlines on the wisps all round the eye. In a sheet keep the steps in full.
+      float traced = uMid.y > 0.0 ? smoothstep(0.025 * uMid.y, 0.175 * uMid.y, den) : 1.0;
+      for (int k = 0; k < LONG_N(traced <= 0.0 ? 0 : Tm < mix(0.3, 1.01, uMid.y) ? 2 : 3); k++) {
         // (The first with the cells' fine noise: the lumps shade one another.)
         // (Among cells half a level and a level finer than in a sheet: read over three and more cells, the depth towards
         // the light was the same on a cell's lit side and on its far side.)
@@ -125,7 +131,8 @@ void midClouds(vec3 o, vec3 d, float ta, float tb, float plan, float jitter, out
         s *= longer;
       }
       // (Past the steps, the rest of the layer on that side as a slab.)
-      vec3 pe = p + uLight * acc;
+      tauS *= traced;
+      vec3 pe = p + uLight * (acc * traced);
       float te = clamp((heightAt(pe) - uMid.z) / uMid.w, 0.0, 1.0), slant = max(abs(sunUp), 0.1);
       // (Less among cells: light comes in through the gaps between them.)
       tauS += mix(1.0, 0.4, uMid.y) * midColumn(o + pe) * mix(te, 1.0 - te, fromUp) / slant;
