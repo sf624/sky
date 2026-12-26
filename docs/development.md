@@ -427,19 +427,23 @@ request; an `undecided` view is not a pass: run it again (`--views`,
 `--rounds`). See
 [tools/README.md](../tools/README.md#frame-time-on-direct3d-11-d3dperf).
 
-Each frame of the hero is six draws: the first stage of the clouds'
-light (the low clouds' pass, `fs` with `CLOUD_PASS` and `uStage` 0, a
-quarter of the pixels), the cirrus's pass and the low clouds' (with
-`CIRRUS_PASS`, `CLOUD_PASS`), the scene (`fs`) into the frame texture,
-`mean`, and `show` (the passes only with their clouds; at `high` and `max`
-on a canvas with more pixels than the picture, the two draws of `enlarge`
-instead of `show`); at most every 100 ms a
-fifth, the exposure `meter` (64 x 36 texels, 0.01 ms at 1920 x 1080, measured
-November 2026; reading it back costs about 2 ms of the main thread here,
-none of the GPU's); and a frame that needs a new map of the clouds'
-shadow draws it first (see
-[design.md](design.md#the-clouds-shadow)). The two draws of `fs` are
-nearly all of it; the numbers below for the scene are their sum. Measured on an
+Each frame draws the scene (`fs`) into the frame texture, then `mean`
+and `show`. At `high` and `max` when the canvas is larger than the picture,
+two draws of `enlarge` take the place of `show`. A sun close enough to the
+view adds `dazzle` over the finished canvas. The clouds have their own
+passes before the scene, each only with its layer. For low clouds the
+first stage of the light (`fs` with `CLOUD_PASS` and `uStage` 0) draws a
+quarter of the pixels.
+
+The exposure `meter` runs at most every 100 ms (64 x 36 texels, 0.01 ms
+at 1920 x 1080, measured November 2026). Reading it back costs about 2 ms
+of the main thread here. A frame that needs a new map of the clouds'
+shadow draws it first. Between updates a single texel records the depth
+from the eye to the light (see
+[design.md](design.md#the-clouds-shadow)).
+
+The numbers below for the scene sum the two draws of `fs` at the time of
+the measurement. Measured on an
 NVIDIA RTX 3090 (median GPU time per frame, default view, flying), in
 November 2026. The page had a scroll bar then, so the drawing sizes are
 those of 2560 x 1440 and 3840 x 2160 windows less a scroll bar; the first
