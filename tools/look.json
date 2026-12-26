@@ -6789,6 +6789,7 @@
     }
    ],
    "bad": "#319",
+   "fixed": "#322",
    "note": "The share at or above 250 of 255 in a 60 px square round the sun. At #319 the disc alone reached white (0.007). With the dazzle the core fills 0.535. The upper limit leaves room for its rays in the square."
   },
   {
@@ -6812,6 +6813,7 @@
     }
    ],
    "bad": "#319",
+   "fixed": "#322",
    "note": "The same square above a heap. At #319, 0.006. With the dazzle but the shadow interpolated between the heights of the map, still 0.006. With the depth from the eye itself, 0.232."
   }
  ]
