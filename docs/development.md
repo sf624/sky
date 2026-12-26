@@ -210,13 +210,14 @@ Pillow and is not run there.
 **The look invariants.** `node tools/sky.mjs look` renders the views of
 the flaws the owner reported (`tools/look.json`), one still each, and
 measures each against absolute limits. No base is needed, so a flaw
-that was merged once is still flagged afterwards. It takes some 20
-minutes on the GPU. Run it before pushing any change of the page
+that was merged once is still flagged afterwards. Allow an hour on a shared desktop
+GPU for one page. Run it before pushing any change of the page
 (`index.html`, `sky.css`, `js/`, `glsl/`, `data/`), and put its lines (`PASS`, `FAIL`, `KNOWN`) and its last
 line (`look: 9 PASS, 5 KNOWN, 0 FAIL at <commit>`) in the pull
 request's description. `check` runs it first. A pull request that
 changes the picture also carries the contact sheet of the registry,
-before | after (`look --sheet --base origin/main`, one picture), with
+before | after (`look --sheet --base origin/main`, one picture with each
+step of a sweep beside its base at the same step), with
 what changed described in words, and shows it to the owner. It is a
 local test: it needs a GPU to run in that time. The measures, and what
 each cannot tell, are in

@@ -109,9 +109,11 @@ CI runs it for pull requests with the label `refactor` (see [What CI checks](../
 
 The last line is the one to paste into a pull request: `look: 9 PASS, 5 KNOWN, 0 FAIL at efd2b2f` (`+changes` when the page's files, `index.html`, `sky.css`, `js/`, `glsl/` or `data/`, have uncommitted changes). Exit status 0 when no entry is `FAIL` or `PASS?`.
 
-The limits are absolute: no base is needed, and a flaw that was merged is still flagged after. They are set from the stills of the bad and the fixed pull requests (`bad`, `fixed`: `#N`), with a margin both ways; they change only on purpose, in a commit that says why. `--page REV` renders a commit (exported like a base): `look --page REV --only overcast-rows-11km` shows the proof of an entry, REV being the last commit of its pull request on main (`gh pr view N --json mergeCommit -q .mergeCommit.oid`). `--from DIR` measures the stills of an earlier run again, without Chrome (to try a limit). `--sheet` writes `sheet.png`, the stills of every entry in one picture; with `--base REV`, each row is base | page (`look --sheet --base origin/main` for a pull request).
+The limits are absolute: no base is needed, and a flaw that was merged is still flagged after. They are set from the stills of the bad and the fixed pull requests (`bad`, `fixed`: `#N`), with a margin both ways; they change only on purpose, in a commit that says why. `--page REV` renders a commit (exported like a base): `look --page REV --only overcast-rows-11km` shows the proof of an entry, REV being the last commit of its pull request on main (`gh pr view N --json mergeCommit -q .mergeCommit.oid`). `--from DIR` measures the stills of an earlier run again, without Chrome (to try a limit). `--sheet` writes `sheet.png`, a grid of stills labelled by entry and sweep value. With `--base REV` each pair is base | page (`look --sheet --base origin/main` for a pull request).
+The grid groups entries that share a query and a size. Each value in a sweep stays beside its counterpart in the base.
+Thumbnails fit a square up to 640 px wide. Their size falls as the list grows, so the sheet and its copy in the PNG writer fit the queue's memory limit. The stills used for measurement keep their full resolution.
 
-It takes some 20 minutes on the GPU for the 86 entries (166 stills with their sweeps; 2026-11-27, with other work on the machine). It is not meant for SwiftShader: there the stills take minutes each, and the limits were set on the GPU.
+The 238 entries (368 distinct stills with their sweeps) took 59 minutes on a desktop GPU shared with two other renders. Allow twice the time with `--sheet --base REV`. With `--from DIR` only the base needs rendering. It is not meant for SwiftShader: there the stills take minutes each, and the limits were set on the GPU.
 
 An entry whose query sets `speed` is not a still: its 46 frames are flown (stars dragged in flight, for example).
 
@@ -239,7 +241,7 @@ A file may also hold a list of such scripts: they run one after another in the s
 | `SKY_CHROME_LIBS` | Directories put before `LD_LIBRARY_PATH` for Chrome, where it lacks system libraries. |
 | `SKY_WRAP` | The queue for heavy runs: a path to a program that runs its arguments (like `heavy`). Default: `~/.claude/bin/heavy` if it exists. `none`: no queue. |
 | `SKY_MEMORY_MAX` | The memory cap under the queue (default `3G`). |
-| `SKY_TIMEOUT` | The time limit in seconds (defaults: trace 900, stills 2400, look 3600, check 5400, drive 900, perf 300). |
+| `SKY_TIMEOUT` | The time limit in seconds (defaults: trace 900, stills 2400, look 5400 for one page or 10800 for two, check 5400, drive 900, perf 300). |
 | `SKY_READY_MS` | How long to wait for the page to be ready (default 180000). |
 | `SKY_LAND_MS` | How long to wait for the land's tiles (`?land=1`) to be on and drawn (default 60000). |
 | `SKY_LAND_TILES` | The folder the land's level 2 is served from (`K/IX_IY.webp`; see [The land's tiles](#the-lands-tiles)). Default `tools/land`. `net`: the index as it is, level 2 from the data site. |
