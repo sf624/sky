@@ -68,6 +68,9 @@ export function judge(entry, img, still = null) {
 }
 const fmt = (v) => (Math.abs(v) >= 100 ? v.toFixed(0) : Math.abs(v) >= 10 ? v.toFixed(1) : v.toFixed(3));
 
+// Rendering and sheet layout must agree on which stills are interchangeable.
+const stillKey = (q, { w, h }) => stillQuery(q) + ' ' + w + 'x' + h;
+
 // Renders the stills of the entries into dir (NAME.png; one render per distinct query). Returns errors by name.
 export async function render(session, root, list, size, dir, reg = loadRegistry()) {
   fs.mkdirSync(dir, { recursive: true });
@@ -81,14 +84,14 @@ export async function render(session, root, list, size, dir, reg = loadRegistry(
     for (const st of stillsOf(e)) {
       const png = path.join(dir, st.file);
       // (An entry may give a size of its own, `size`: the stars drawn at two sizes, for example.)
-      const q = stillQuery(st.q), sz = e.size ? parseSize(e.size) : size, key = `${q} ${sz.w}x${sz.h}`;
+      const sz = e.size ? parseSize(e.size) : size, key = stillKey(st.q, sz);
       if (done.has(key)) {
         fs.copyFileSync(done.get(key), png);
         fs.copyFileSync(exposureFile(done.get(key)), exposureFile(png));
         continue;
       }
       const t0 = Date.now();
-      const r = await runView(session, root, { name: e.name, q, frames: reg.frames, ms: reg.ms }, sz, { png });
+      const r = await runView(session, root, { name: e.name, q: stillQuery(st.q), frames: reg.frames, ms: reg.ms }, sz, { png });
       fs.writeFileSync(exposureFile(png), JSON.stringify({ exposure: r.exposure, balance: r.balance }) + '\n');
       if (r.errors.length) errors[e.name] = (errors[e.name] || []).concat(r.errors);
       done.set(key, png);
@@ -121,6 +124,27 @@ export function report(list, dir, errors = {}, at = '') {
   return count.FAIL + count['PASS?'] === 0;
 }
 
+// One view per still, including each value of a sweep. Group by the same key as render: two entries can
+// share a still but a camera of another size needs its own. Keep paths here so we can read one PNG at a time.
+export function sheetViews(list, size, dir, baseDir) {
+  const views = new Map();
+  for (const e of list) {
+    const { w, h } = e.size ? parseSize(e.size) : size;
+    for (const [i, st] of stillsOf(e).entries()) {
+      const key = stillKey(st.q, { w, h });
+      const label = e.sweep ? e.name + ' ' + e.sweep.param + ' ' + e.sweep.values[i] : e.name;
+      const view = views.get(key);
+      if (view) view.label += ', ' + label;
+      else {
+        const images = [path.join(dir, st.file)];
+        if (baseDir) images.unshift(path.join(baseDir, st.file));
+        views.set(key, { w, h, label: label + (e.size ? ' ' + e.size : ''), images });
+      }
+    }
+  }
+  return [...views.values()];
+}
+
 // The command. opt: { page, at (the commit, for the summary), base, baseName, only, size, dir, from, sheet }.
 export async function look(session, opt) {
   const reg = loadRegistry();
@@ -144,17 +168,11 @@ export async function look(session, opt) {
       await render(session, opt.base, list, opt.size, baseDir, reg);
     }
     const file = path.join(dir, 'sheet.png');
-    // One row per still: entries that share a query share a row.
-    const rows = new Map();
-    for (const e of list) {
-      const q = stillQuery(e.q) + (e.sweep ? ' sweep' : '');
-      if (rows.has(q)) { rows.get(q).names.push(e.name); continue; }
-      const of = (d) => stillsOf(e).map((st) => readPng(path.join(d, st.file)));
-      rows.set(q, { names: [e.name], images: [...(baseDir ? of(baseDir) : []), ...of(dir)] });
-    }
-    const cols = baseDir ? `   (base ${opt.baseName || ''} | page ${opt.at || ''})` : '';
-    writePng(file, sheet([...rows.values()].map((r) => ({ label: r.names.join(', ') + cols, images: r.images }))));
-    console.log(`sheet: ${file}${baseDir ? ' (each row: base | page)' : ''}`);
+    const views = sheetViews(list, opt.size, dir, baseDir);
+    const sides = ['page ' + (opt.at || '')];
+    if (baseDir) sides.unshift('base ' + (opt.baseName || ''));
+    writePng(file, sheet(views, { read: readPng, sides }));
+    console.log(`sheet: ${file}${baseDir ? ' (each pair: base | page)' : ''}`);
   }
   console.log(`time: ${((Date.now() - t0) / 1000).toFixed(0)} s`);
   return ok;

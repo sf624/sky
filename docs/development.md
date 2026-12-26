@@ -216,7 +216,8 @@ minutes on the GPU. Run it before pushing any change of the page
 line (`look: 9 PASS, 5 KNOWN, 0 FAIL at <commit>`) in the pull
 request's description. `check` runs it first. A pull request that
 changes the picture also carries the contact sheet of the registry,
-before | after (`look --sheet --base origin/main`, one picture), with
+before | after (`look --sheet --base origin/main`, one picture with each
+step of a sweep beside its base at the same step), with
 what changed described in words, and shows it to the owner. It is a
 local test: it needs a GPU to run in that time. The measures, and what
 each cannot tell, are in
