@@ -40,9 +40,9 @@ common:       --page DIR (the page to test; default: this repository)
 environment:  SKY_GPU=1 (the GPU; default SwiftShader), SKY_CHROME, SKY_CHROME_LIBS, SKY_WRAP, SKY_TIMEOUT, SKY_WIN_CHROME`;
 
 // Commands that start Chrome, and their time limits (s).
-// look: 64 entries took 519 s alone at 1280x720 on the GPU (e18ddb1); 83 entries, some of them sweeps of a dozen
-// views, ran past 1200 s beside another GPU run. The list grows with every flaw fixed.
-const LIMITS = { trace: 900, stills: 2400, look: 3600, check: 5400, proof: 5400, drive: 900, perf: 300, smoke: 300, glsl: 900 };
+// One pass of look (238 entries, 368 distinct views) took 59 minutes alongside two other
+// GPU runs. A comparison sheet renders two pages unless --from supplies one of them.
+const LIMITS = { trace: 900, stills: 2400, look: 5400, check: 5400, proof: 5400, drive: 900, perf: 300, smoke: 300, glsl: 900 };
 
 // The options that take no value: `--mobile --dpr 2.6` took '--dpr' as the value of --mobile, and the DPR stayed 1.
 const FLAGS = new Set(['mobile', 'no-gpu', 'sheet', 'warm']);
@@ -65,7 +65,7 @@ function parseArgs(argv) {
 // The queue and everything under it run in a process group of their own (timeout --foreground makes no group of
 // its own), and a signal to this process goes to that whole group: Ctrl-C stops the run and frees the slot.
 // Returns a promise of the exit status, or false when the command runs here.
-function wrapped(cmd) {
+function wrapped(cmd, secs) {
   if (!LIMITS[cmd] || process.env.SKY_WRAPPED) return false;
   const mode = process.env.SKY_WRAP || 'auto';
   if (mode === 'none') return false;
@@ -74,7 +74,6 @@ function wrapped(cmd) {
     if (mode !== 'auto') throw new Error(`SKY_WRAP=${mode}: no such file`);
     return false;
   }
-  const secs = limit(cmd);
   const cap = which('systemd-run') ? ['systemd-run', '--user', '--scope', '-q', '-p', `MemoryMax=${process.env.SKY_MEMORY_MAX || '3G'}`,
     '-p', 'MemorySwapMax=0', '-p', 'TasksMax=500', '-p', `RuntimeMaxSec=${secs + 30}`] : [];
   console.error(`${cmd}: queued through ${heavy} (it waits for a free slot)`);
@@ -94,7 +93,6 @@ function commitOf(spec) {
   return head + (git('status', '--porcelain', '--', 'index.html', 'sky.css', 'js', 'glsl', 'data').stdout.trim() ? '+changes' : '');
 }
 const lookOptions = (opt) => ({ only: opt.only });
-const limit = (cmd) => +(process.env.SKY_TIMEOUT || LIMITS[cmd]);
 
 async function main() {
   let [cmd, ...rest] = process.argv.slice(2);
@@ -116,11 +114,13 @@ async function main() {
     const { look } = await import('./lib/look.mjs');
     return (await look(null, { ...lookOptions(opt), from: path.resolve(opt.from) })) ? 0 : 1;
   }
-  const queued = wrapped(cmd);
+  const twice = cmd === 'look' && 'sheet' in opt && opt.base && !opt.from;
+  const secs = +(process.env.SKY_TIMEOUT || LIMITS[cmd] * (twice ? 2 : 1));
+  const queued = wrapped(cmd, secs);
   if (queued) return await queued;
   for (const sig of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(sig, () => process.exit(130));
   if (LIMITS[cmd]) {
-    setTimeout(() => { console.error(`${cmd}: time limit of ${limit(cmd)} s reached`); process.exit(124); }, limit(cmd) * 1000).unref();
+    setTimeout(() => { console.error(`${cmd}: time limit of ${secs} s reached`); process.exit(124); }, secs * 1000).unref();
   }
   // --page: a directory, or (for look) a git revision exported like a base.
   const rev = cmd === 'look' && opt.page && !fs.existsSync(opt.page);
