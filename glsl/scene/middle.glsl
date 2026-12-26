@@ -347,7 +347,16 @@ float midCells(vec3 p, float h, float t, vec2 x, vec2 xw, float ws, vec4 wm, vec
   // depth, a low dome was all base, some 3 deep whatever its size; and the noise took 0.6 of a heap, now 0.3.)
   float rise = max(0.5 * (1.0 - t0) * max(ew, 0.0) / tall, 0.06);
   float top = max(near2, smoothstep(t0 - 0.1 * over, t0 + rise * (1.0 - 0.6 * over), t));
-  float heap = (1.0 + 1.2 * near2) * mix(0.25, 1.0, smoothstep(0.1, 0.6, length(p))) * smoothstep(-0.05, 0.1, d) * (d + mix(1.0, MID_FLOOR_MORE.x, smoothstep(0.0, 0.5, fl) * (1.0 - rk * smoothstep(0.2, 1.0, ew0 - fl))) * (0.5 * (er - 0.5) - 0.3 * (1.0 - er))) / (1.0 - 0.3 * (1.0 - er));
+  // Thin a heap round the eye on the viewing ray. The map, kept while
+  // the eye moves, must not carry that thinning along with its columns.
+  // With it the light through the heap jumped when the map was redrawn,
+  // each half kilometre in flight.
+#ifdef MID_MAP
+  const float byEye = 1.0;
+#else
+  float byEye = mix(0.25, 1.0, smoothstep(0.1, 0.6, length(p)));
+#endif
+  float heap = (1.0 + 1.2 * near2) * byEye * smoothstep(-0.05, 0.1, d) * (d + mix(1.0, MID_FLOOR_MORE.x, smoothstep(0.0, 0.5, fl) * (1.0 - rk * smoothstep(0.2, 1.0, ew0 - fl))) * (0.5 * (er - 0.5) - 0.3 * (1.0 - er))) / (1.0 - 0.3 * (1.0 - er));
   heap *= mix(smoothstep(0.0, 0.6, d), 1.0, max(max(near2, over), smoothstep(t0 + 0.4 * rise, t0 + 1.6 * rise, t)));
   float rim = smoothstep(0.05, 0.65, dB), thin = 1.0 - smoothstep(0.05, 0.6, dB), fb = 0.5;
   // (The base's floor: at the cell's own depth under its widest level in its body, bowl; higher towards its rim.)
@@ -514,9 +523,14 @@ float midSlant(vec3 p, int n, float f, out float m) {
   return col / float(n);
 }
 float midShadow(vec3 p, int n, float f) {
-  if (uMid.x <= 0.0 || length(p) - RG > uMid.z + 0.5 * uMid.w) return 0.0;
+  if (uMid.x <= 0.0) return 0.0;
+  // The map holds the whole column. The eye can be inside it. Count
+  // the part still above it, tapering at both ends as the cloud does.
+  // Cutting the shadow off halfway made the glare flash on in a frame.
+  float left = (uMid.z + uMid.w - (length(p) - RG)) / uMid.w;
+  if (left <= 0.0) return 0.0;
   float m, col = midSlant(p, n, f, m);
-  return col / m;
+  return smoothstep(0.0, 1.0, left) * col / m;
 }
 
 // (The scene adds both where it reads the low clouds' shadow, once each:
