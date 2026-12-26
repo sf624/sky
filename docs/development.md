@@ -130,7 +130,7 @@ weather of the list sets it, and these win over the weather):
 | Parameter | Range | Default | Meaning |
 |---|---|---|---|
 | `midform` | 0 to 1 | 1 | 0 a sheet (altostratus), 1 cells (altocumulus); between them both, each by its share |
-| `midbase` | 5 to 9 | 5.2 | The layer's base, km |
+| `midbase` | 1.5 to 9 | 5.2 | The layer's base, km. Drawn no lower than the low clouds reach: 5 with towers among heaps, some 2.4 over a closed deck (`cloud=1`), less over a thin one (`low.depth`); see [design.md](design.md#middle-clouds) |
 | `middepth` | 0.1 to 2.5 | 1.2 - 0.8 `midform` | The layer's depth, km |
 | `midrolls` | 0 to 1 | 0.5 | How many of the map's regions stand in rolls (altocumulus undulatus, streets): 0 none (cells alone), 0.5 about half, 1 all |
 
