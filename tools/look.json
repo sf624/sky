@@ -6768,6 +6768,7 @@
     }
    ],
    "bad": "#319",
+   "fixed": "#324",
    "note": "The view of the climb with the base and the eye both raised by 3 km. The contrast against a 25 px mean counts the edges across the wisps, clear of the sun and of the deck below."
   }
  ]
