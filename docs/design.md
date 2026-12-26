@@ -4385,7 +4385,15 @@ half; 0 none; 1 all.
 - **What lies under it.** The low clouds: the sun's light by the layer's
   depth towards it (read at two places within 150 m, anew each frame), the
   sky's as a slab lets it through, and a share of what the layer scatters
-  downwards. The depth towards the light is that along its slanting way
+  downwards. For the sky and the light scattered down, take the mean
+  over twelve directions (`SKY_DIRS`) to the middle of the layer,
+  weighted by their cosines to the vertical. Spread them by the golden
+  angle out to three times the height from the low cloud to that middle,
+  with the column at each smoothed over a kilometre. The column straight
+  up alone drew the gaps between cells as blue patches with sharp edges
+  on the low cloud. The directions stay fixed, since changing them each
+  frame showed as grain under a deck in flight. The depth towards the
+  light is that along its slanting way
   through the layer (`midSlant`): the mean of the columns at four places
   along the way, drawn anew each frame by the golden ratio, over the
   light's cosine. The way is 4.6 km long through an altocumulus 0.4 km deep
