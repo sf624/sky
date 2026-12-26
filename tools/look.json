@@ -6747,6 +6747,27 @@
    ],
    "bad": "#302",
    "fixed": "#309"
+  },
+  {
+   "name": "mid-climb-clear-3.5km",
+   "q": "date=172&lat=35&cirrus=0.2&res=1&quality=high&time=15&cloud=1&low.form=1&low.smooth=0.8&mid=0.75&midbase=2.6&alt=3.5&yaw=45&pitch=-8",
+   "reported": "2026-12-22",
+   "wrong": "on a climb through two layers the middle one still stood overhead at 3.5 km even with its base set to 2.6 km (#311)",
+   "measures": [
+    {
+     "measure": "meanColour",
+     "of": "bg",
+     "region": [
+      0.1,
+      0,
+      0.8,
+      0.16
+     ],
+     "min": 1.6
+    }
+   ],
+   "bad": "#319",
+   "note": "Blue over green in linear light across the top of the frame. At #319 the base stopped at 5 km and the eye saw grey cloud (1.04). With the layer below the eye it sees blue sky (2.75)."
   }
  ]
 }
