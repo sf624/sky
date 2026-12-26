@@ -4424,7 +4424,14 @@ half; 0 none; 1 all.
   altostratus was a dark blue band, and the layer over it, reddened by the
   long way, brown-pink. The sea: its shadow
   (`midShadow`), and its base in the mirror (`midMirror`, see
-  [The sea](#the-sea)). The glare of the sun is dimmed by it.
+  [The sea](#the-sea)). The same shadow dims the glare of the sun.
+  From inside the layer the column fades by the fraction of its height
+  still above the eye, with a smooth step from the base to the top.
+  Cutting the shadow off at half height made the glare appear in one
+  frame. In the view a heap thins out within 600 m of the eye. Leave
+  that thinning out of the map. Otherwise it stays behind as the eye
+  moves and the next draw of the map, about every 500 m, moves it back
+  at once. The light in the picture jumped on every such draw.
 - **In the scene** the layers are sorted by distance (`tOrd`, `iOrd`) and
   joined nearest first. Within 2 km of the layer the scene reads the mean
   of the pass over three by three pixels for cloud nearer than 2 km, and
