@@ -860,9 +860,9 @@ void main() {
                 * top * glareShape(deg * deg + r2);
     float dim = 1.0;
 //[ middle clouds
-    if (dot(uLight, gd) > 0.999) dim = mix(1.0, exp(-cloudShadow(o) - midShadow(o, 4, 0.5)), uLightShare);   // the map is this light's
+    if (dot(uLight, gd) > 0.999) dim = mix(1.0, exp(-eyeShadow() - midShadow(o, 4, 0.5)), uLightShare);   // the map is this light's
 //| without
-    if (dot(uLight, gd) > 0.999) dim = mix(1.0, exp(-cloudShadow(o)), uLightShare);   // the map is this light's
+    if (dot(uLight, gd) > 0.999) dim = mix(1.0, exp(-eyeShadow()), uLightShare);   // the map is this light's
 //]
     // The thin cloud towards the light (ciGlare: read above; 0 without it).
     dim *= exp(-(j == 0 ? ciGlare.x : ciGlare.y));
