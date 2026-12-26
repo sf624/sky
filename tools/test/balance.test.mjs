@@ -29,7 +29,9 @@ const smooth = x => { const f = Math.min(1, Math.max(0, x)); return f * f * (3 -
 function load(text = TEXT) {
   const AIR = slice(text, '// ---------- The atmosphere (the same model as the shader) ----------', '// Axes: x west, y up, z south.');
   const BALANCE = slice(text, '  // The white balance (uBalance)', "  // A camera's saturation (uSaturation)");
-  const HELPERS = ['  const RAD =', '  const NIGHT =', '  const smooth01 =', '  const midUniform ='].map(s => lineOf(text, s)).join('');
+  const HELPERS = ['  const RAD =', '  const NIGHT =', '  const smooth01 =', '  const midUniform ='].map(s => lineOf(text, s)).join('')
+    // (midUniform's least base, over the low clouds; a page from before it has none.)
+    + (text.includes('  const lowTop =') ? slice(text, '  const ramp =', "  // The middle layer's record within its bounds") : '');
   const state = { cloud: 1, alt: 0.3, sun: [0, 1, 0], sunOn: 1, moon: [0, -1, 0], moonI: 0, haze: 1, mid: 0,
     midLayer: { form: 1, base: 5.2, depth: null }, low: { base: 0, depth: 1, form: 0, smooth: 0, towers: 1 } };
   const src = 'const moonAirFor = () => 1;\n' + HELPERS + AIR + BALANCE +

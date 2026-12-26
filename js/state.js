@@ -15,15 +15,35 @@ import { RAD, CRUISE } from './constants.js';
   // depth maps, the look of the frame).
   const lowUniform = () => [state.low.base, state.low.depth, state.low.form, state.low.smooth];
   const lowKey = () => [...lowUniform(), state.low.towers].join();
-  // The middle layer's record within its bounds (setMid), as the low layer's. Its base is at least the low shell's
-  // top (CT in fs), so that the two never share a place.
-  const MID_RANGE = { form: [0, 1], base: [5, 9], depth: [0.1, 2.5], rolls: [0, 1] };
+  // How high the low clouds may reach, km: the least base of the middle layer. Set over the tops that fs's own map of
+  // them (uTops) gives over the whole weather map, 256 km, for amounts of 0.01 to 1 and records of every kind. Over the
+  // highest level of the bases (0.9 km and the record's), by what stands there at most, as fs goes from heaps to a sheet
+  // (by the amount and the record's form together): a sheet, 1.45 km times the depth; heaps, the tallest dome or the
+  // layer's own, and the reach of their heads; towers among them, the shell's top. From one to the next in ramps, each
+  // over the tops all along it: at once, the middle layer jumped by up to 2.7 km as the slider moved. (With hardly any
+  // low cloud the ramp starts at no height, so that a clear sky lets the layer down: there, under an amount of 0.05, a
+  // rare heap may stand in it.)
+  const ramp = (from, to, x) => Math.min(1, Math.max(0, (x - from) / (to - from)));
+  const lowTop = () => {
+    const { base, depth, form, towers } = state.low, x = state.cloud + form, level = 0.9 + base;
+    const sheet = level + 1.45 * depth + 0.03, heaps = Math.max(sheet, level + Math.max(2.3, 1.8 * depth) + 0.72);
+    // A tower grows with the share allowed it (TW_HEIGHT.y in fs), with 0.6 km for the heads (CF_OUT) and the
+    // map's 50 m margin. Taking the full shell for any share over zero made the base jump by more than 1 km.
+    const tower = Math.min(5, level + 3.7 * towers + 0.65);
+    const withTowers = ramp(0.7, 0.6, x) * ramp(0.15, 0.3, state.cloud);
+    const top = sheet + (heaps - sheet) * ramp(0.9, 0.72, x);
+    return Math.min(5, ramp(0, 0.05, state.cloud) * (top + Math.max(tower - top, 0) * withTowers));
+  };
+  // The middle layer's record within its bounds (setMid), as the low layer's. Its base is drawn no lower than the low
+  // clouds reach (lowTop, in midUniform), so that the two share no place: the scene sorts whole layers, by their mean
+  // distances along the ray.
+  const MID_RANGE = { form: [0, 1], base: [1.5, 9], depth: [0.1, 2.5], rolls: [0, 1] };
   const setMid = mid => {
     for (const k in MID_RANGE) if (k in mid) state.midLayer[k] = Math.min(MID_RANGE[k][1], Math.max(MID_RANGE[k][0], mid[k]));
   };
   // The record as fs takes it (uMid, with the amount), and as a key for what is built from the layer.
   // (A depth not given goes with the form: a sheet's 1.2 km, the cells' 0.4.)
-  const midUniform = () => [state.mid, state.midLayer.form, state.midLayer.base, state.midLayer.depth ?? 1.2 - 0.8 * state.midLayer.form];
+  const midUniform = () => [state.mid, state.midLayer.form, Math.max(state.midLayer.base, lowTop()), state.midLayer.depth ?? 1.2 - 0.8 * state.midLayer.form];
   const midKey = () => [...midUniform(), state.midLayer.rolls].join();
   const state = {
     time: 15, day: 80, moonAge: 13, haze: 1, yaw: 45 * RAD, pitch: -8 * RAD,
@@ -59,4 +79,4 @@ import { RAD, CRUISE } from './constants.js';
   };
   let builtHaze = null;
   const setBuiltHaze = v => { builtHaze = v; };
-export { setLow, lowUniform, lowKey, MID_RANGE, setMid, midUniform, midKey, state, setBuiltHaze, builtHaze };
+export { setLow, lowUniform, lowKey, lowTop, MID_RANGE, setMid, midUniform, midKey, state, setBuiltHaze, builtHaze };

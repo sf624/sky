@@ -4010,6 +4010,22 @@ over it (`state.midLayer`, `uMid` and `uMidRolls` in `fs`). `midrolls`
 says how many of the map's regions stand in rolls: 0.5 at first, about
 half; 0 none; 1 all.
 
+- **How low it may lie.** `midbase` takes 1.5 to 9 km. The base drawn is
+  no lower than the low clouds reach at their amount and record (`lowTop`
+  in `js/state.js`, in `midUniform`), because the scene sorts whole layers
+  by their mean distances along the ray, and two that share a place have
+  no right order. `lowTop` is 1.5 to 3.1 km over a sheet by its depth
+  (2.4 at the page's record), 3.9 over heaps and up to 5 with towers
+  among them. The towers count by their height at the share allowed
+  them (`low.towers`), up to the top of the shell. A base of 5 km or
+  more is always drawn as given. It was set over the map of the tops (`uTops`) of the whole
+  weather map at amounts from 0.01 to 1. As the low clouds' slider moves,
+  it goes from one to the next in ramps, and a layer that lies lower
+  rises and sinks with it. Under an amount of 0.05 the ramp starts from
+  no height, so that the layer may lie at 1.5 km in a clear sky: there a
+  rare heap may stand in it. The record keeps the base asked for.
+  Before, the base was never under 5 km.
+
 - **Only where there are any.** A page that never shows middle clouds
   compiles and draws what it did before they existed, call for call. In
   the text of `fs`, their lines stand between a line `//[ middle clouds`
