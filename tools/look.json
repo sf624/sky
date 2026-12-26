@@ -4805,6 +4805,13 @@
    "note": "A deck straight down from 70 km over a border of the cells (157 km from the start, half way through the hand-over to the turned map). The longest straight run of strong edges: 90 px at #194, 44 px with the blend kept; at 100 and 200 km 54 and 53 against 39 and 40; natural decks from orbit 30 to 55."
   },
   {
+   "name": "cirrus-cleared-sky-11km",
+   "q": "alt=11&cirrus=0&at=3000,1000&date=80&time=16.5&yaw=72&pitch=8",
+   "reported": "2026-12-01",
+   "wrong": "the clear sky beside the sun at the same place as cirrus-cleared-glow-11km, the control with the cirrus slider at zero",
+   "measures": []
+  },
+  {
    "name": "cirrus-cleared-glow-11km",
    "q": "alt=11&cirrus=1&at=3000,1000&date=80&time=16.5&yaw=72&pitch=8",
    "reported": "2026-12-01",
@@ -4819,12 +4826,25 @@
       0.05
      ],
      "p": 50,
+     "against": "cirrus-cleared-sky-11km",
+     "min": 0.98,
+     "max": 1.02
+    },
+    {
+     "measure": "lumaPct",
+     "region": [
+      0.6,
+      0.32,
+      0.025,
+      0.05
+     ],
+     "p": 50,
      "max": 110
     }
    ],
    "bad": "#194",
    "fixed": "#194",
-   "note": "The sky just beside the sun (24 degrees up), 3000 km from the start, cirrus 1, where the weather at large leaves none: 158.8 at #194, 93.2 fixed, as with cirrus 0 (93.2)."
+   "note": "At 3000 km the weather leaves no cirrus. At #194 this patch next to the sun was 158.8 against 93.2 with cirrus off, then 93.2 either way. The camera now burns out the patch even in clear sky. Compare the same patch with cirrus off (1.00 fixed, 1.07 with the old glow restored). Keep the limit of 110 farther out, beyond the white core."
   },
   {
    "name": "orbit-clear-sea-cloud-0.4-400km",
@@ -6747,6 +6767,83 @@
    ],
    "bad": "#302",
    "fixed": "#309"
+  },
+  {
+   "name": "sun-dazzle-11km",
+   "q": "alt=11&cloud=0.4&cirrus=0.15&haze=1&date=172&time=15.9308&lat=35&yaw=105.965&pitch=14&quality=max&res=1",
+   "reported": "2026-12-22",
+   "wrong": "a high sun looked like a small disc with a sharp edge over the clouds (#311)",
+   "measures": [
+    {
+     "measure": "cover",
+     "label": "white core",
+     "region": [
+      0.391406,
+      0.076389,
+      0.046875,
+      0.083333
+     ],
+     "cloudLuma": 250,
+     "min": 0.25,
+     "max": 0.75
+    }
+   ],
+   "bad": "#319",
+   "fixed": "#322",
+   "note": "The share at or above 250 of 255 in a 60 px square round the sun. At #319 the disc alone reached white (0.007). With the dazzle the core fills 0.535. The upper limit leaves room for its rays in the square."
+  },
+  {
+   "name": "sun-dazzle-3km",
+   "q": "alt=3&cloud=0.4&cirrus=0.1&haze=1&date=172&time=18.5420&lat=35&yaw=125.781&pitch=0&quality=max&res=1",
+   "reported": "2026-12-22",
+   "wrong": "just clear of a heap, the sun at 7 degrees had no dazzle (#311)",
+   "measures": [
+    {
+     "measure": "cover",
+     "label": "white core",
+     "region": [
+      0.377344,
+      0.354167,
+      0.046875,
+      0.083333
+     ],
+     "cloudLuma": 250,
+     "min": 0.1,
+     "max": 0.5
+    }
+   ],
+   "bad": "#319",
+   "fixed": "#322",
+   "note": "The same square above a heap. At #319, 0.006. With the dazzle but the shadow interpolated between the heights of the map, still 0.006. With the depth from the eye itself, 0.232."
+  },
+  {
+   "name": "mid-glare-climb-5.63km",
+   "q": "date=300&time=8.2&lat=35&at=-52.76%2C93.665&heading=78&yaw=-12&pitch=2&climb=7.4&cloud=1&mid=0.76&midform=1&midbase=5.12&middepth=1.02&cirrus=0&haze=1&res=1&quality=max&speed=500&midrolls=0.15",
+   "sweep": {
+    "param": "alt",
+    "values": [
+     5.585,
+     5.588,
+     5.59,
+     5.593
+    ]
+   },
+   "reported": "2026-12-27",
+   "wrong": "in a climb the glare brightened in one frame when the eye passed half the height of the middle cloud",
+   "measures": [
+    {
+     "measure": "lumaRise",
+     "region": [
+      0,
+      0,
+      0.0625,
+      0.1111
+     ],
+     "max": 19
+    }
+   ],
+   "fixed": "#322",
+   "note": "The upper left 80 by 80 pixels at the end of a short flight. The four starting heights put the eye on either side of 5.63 km at the end. The first version of the glare in #322 made the jump visible."
   }
  ]
 }

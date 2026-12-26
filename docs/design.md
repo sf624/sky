@@ -24,8 +24,7 @@ served over HTTP (see "Running the page" in
 | (no id) | JS | `SkySound`: the background sound (see [Sound](#sound)). |
 | `js/*.js` | JS modules | Everything else: `js/main.js` and the modules it imports (below). They run once the page is parsed, and `main.js` starts the loading. A `modulepreload` link in the head for each file starts every fetch at once. The classic scripts above define globals they read (`TEXT`, `WEATHERS`, `LANG`, `applyLanguage`, `SkySound`). |
 
-The fragment shaders, each a file of `glsl/` that holds the shader's text
-(the scene's a root that includes its parts, below; until December 2026
+The fragment shaders, each with a root file in `glsl/` (until December 2026
 each was a `<script type="x-shader/x-fragment">` block of `index.html`,
 with the id in the second column). The renderer
 links each by that name (`link('fs')`); `js/shaders.js` gives the file of
@@ -47,9 +46,15 @@ fetch while the page is parsed. The vertex shader of every program is a string i
 | `mean.glsl` | `mean` | Joins each new frame of the aircraft's view to the picture so far. |
 | `show.glsl` | `show` | Copies that picture to the canvas, with dither. |
 | `enlarge.glsl` | `enlarge` | Shows that picture on a canvas with more pixels, enlarged and sharpened, with dither (at `high` and `max`; see [The drawing size](#the-drawing-size)). |
+| `dazzle.glsl` | `dazzle` | Adds light round a bright sun to the finished picture on the canvas. |
 | `meter.glsl` | `meter` | Meters the picture for the exposure, block by block. |
 
-The scene's shader is a root and 28 parts in `glsl/scene/` (step 5 of
+Three shaders include `glsl/tone.glsl`. The scene applies the tone curve
+and display power (`toned`), the meter undoes them (`untoned`), and the
+sun's dazzle does both. Each root includes it once. The page fetches
+the file only once.
+
+The scene also has 28 parts in `glsl/scene/` (step 5 of
 [#4](https://github.com/sf624/sky/issues/4), December 2026). The root,
 `glsl/scene.glsl`, holds the `#version` line, one line
 `#include "scene/….glsl"` for each part, the blank lines between the
@@ -69,8 +74,8 @@ ends in one newline. A missing file, a file included twice, a cycle or a
 malformed include line fails the loading, with the file's name, as a
 failed fetch does. The joiner does not run the preprocessor: every program
 gets the same joined text, and `fragment()` applies `midLines` and the
-defines to it, as it did to the one file. The other nine shaders include
-nothing; the joiner gives a file's own text.
+defines to it, as it did to the one file. For a root without includes,
+the joiner gives the file's own text.
 
 The joined text keeps each file's own line numbers for the compiler's
 messages. `assemble` returns the files in the order they were included
@@ -307,7 +312,7 @@ The JS then runs once, at load, and does little:
    function: it waits a frame (`nextFrame`) wherever it would otherwise
    hold the main thread or wait for the GPU. Its steps:
    - `getContext`, and the extensions.
-   - Every program (`fs`, `noise`, `ice`, `waves`, `mean`, `show`, `enlarge`, `meter`) is
+   - Every program (`fs`, `noise`, `ice`, `waves`, `far`, `mean`, `show`, `enlarge`, `dazzle`, `meter`) is
      compiled and linked at once, and nothing asks how it went yet. With
      `KHR_parallel_shader_compile`, the GPU process compiles them on threads
      of its own; the page asks `COMPLETION_STATUS_KHR` once a frame. Without
@@ -350,8 +355,8 @@ The JS then runs once, at load, and does little:
      100 ms (up to 64 pieces of the ice) and halves over 250 ms. The GPU process draws the whole
      browser, and a slow GPU given seconds of work at once would freeze it.
    - `prime`: the first frame is drawn as the first frame will draw it
-     (`render` as a probe, which then puts its state back), and `show` once
-     without a pixel (the scissor). Some drivers finish a program only at
+     (`render` as a probe, which then puts its state back), and the programs that show the picture
+     once without a pixel (the scissor). Some drivers finish a program only at
      its first draw, which can take a second: that happens now. ANGLE on
      Direct3D 11 (Chrome and Edge on Windows) compiles a program at link
      for one target, and again at its first draw into two or more, while
@@ -3236,7 +3241,13 @@ What reads the light's map:
   compiler).
   And `seaThrough` reads it for the light that the clouds let down onto
   the water diffusely (see [The sea](#the-sea));
-- the glare: the clouds towards the sun dim it (`cloudShadow(o)`);
+- the glare of the light that casts the shadows. Here the map's first
+  texel at layer 0 holds the optical depth from the eye towards the light
+  (`eyeShadow`). A frame that leaves this layer in place redraws just
+  that texel. Its 96 steps grow along the ray, with the finest detail
+  near the eye. Interpolating between the map's heights, 275 m apart,
+  took in cloud below the eye. The sun could be clear of a cloud for
+  seconds before the glare came through.
 - the clouds' own light: past its own steps towards the light (`tauCM`), and
   `tauB` past its first three steps, as the depth between two places on a
   line of light. The steps near each point see the cloud in finer detail
@@ -4413,7 +4424,14 @@ half; 0 none; 1 all.
   altostratus was a dark blue band, and the layer over it, reddened by the
   long way, brown-pink. The sea: its shadow
   (`midShadow`), and its base in the mirror (`midMirror`, see
-  [The sea](#the-sea)). The glare of the sun is dimmed by it.
+  [The sea](#the-sea)). The same shadow dims the glare of the sun.
+  From inside the layer the column fades by the fraction of its height
+  still above the eye, with a smooth step from the base to the top.
+  Cutting the shadow off at half height made the glare appear in one
+  frame. In the view a heap thins out within 600 m of the eye. Leave
+  that thinning out of the map. Otherwise it stays behind as the eye
+  moves and the next draw of the map, about every 500 m, moves it back
+  at once. The light in the picture jumped on every such draw.
 - **In the scene** the layers are sorted by distance (`tOrd`, `iOrd`) and
   joined nearest first. Within 2 km of the layer the scene reads the mean
   of the pass over three by three pixels for cloud nearer than 2 km, and
@@ -5852,7 +5870,8 @@ disc alone, a white ring stood at the limb. Before #267, the moon had no
 glare: only the stars' limit (below) took its glare in the eye into
 account.
 
-So the sun reads as a disc in clear air: from 4 to 40 km the picture
+In the scene, before the last draw on the canvas, the sun reads as
+a disc in clear air. From 4 to 40 km the picture
 leaves white 0.25 to 0.3 degrees from its centre (the disc is 0.267),
 with a glow that is down to a tenth of the way to white within 2 to 3
 degrees with the default haze. Haze widens the glow through the air's own
@@ -5864,6 +5883,29 @@ On the horizon the disc is a dim red disc, below white. It is drawn within 26 de
 (`mu > 0.9`), where it is 2e-5 of its value at the disc, and added
 to `L` and to `G` alone: `G` already holds the sun's disc or its glitter,
 which `L` has.
+
+**The sun on the canvas.** A second effect, the dazzle of a bright
+sun, spreads well past the disc. It follows how much sunlight reaches
+the eye through the air and all three layers of clouds. A red sun near
+the horizon can still have a sharp rim. In clear daylight the centre
+burns out to white, its rim breaks up into short rays, and a fainter
+veil falls off with the square of the angle. The strength of the core
+and veil goes with the square of the light at the eye (`reach`), the
+rays with its cube. The opening of the exposure as the sun sets would
+otherwise bring the rays back. The widths and levels were chosen by
+eye against photographs.
+
+The scene already finds this light for the glare. Its first three pixels
+also find it when looking elsewhere and pass its three channels in the
+frame's alpha, divided by `SUN_CODE`. The mean takes the metering levels
+in that corner from two rows up. The dazzle itself never enters the
+meter. It is drawn over the canvas after `show` or `enlarge`, so the
+rays stay fixed to the eye as the view turns. Putting them in the mean
+over frames made them trail behind the sun. The shader reads the
+picture, undoes its display power, tone curve and look, adds light and
+puts those back. It outputs the share of each channel's remaining room
+to white to fill. Blending that with the canvas (`ONE`,
+`ONE_MINUS_SRC_COLOR`) keeps the detail from the enlargement.
 
 Before, the glare was `0.3 / (t^2 + 0.3)`: a flat top half a degree wide,
 46 times the present glare at 1 degree, 78 times at 2 and 116 at 5. It ran into
@@ -6997,7 +7039,7 @@ At the end of `main`:
    out of a moonless sky, and fade under a moon because the moonlit sky
    lies over them and the curve is gentler there.
 6. Tone mapping, channel by channel: `1 - exp(-col)` up to the knee
-   `SHOULDER.x` = 0.75 (of the looked value: about 191 of 255 after the
+   `SHOULDER.x` in `glsl/tone.glsl` = 0.75 (of the looked value: about 191 of 255 after the
    display power), and above it `1 - exp(-k) (1 + (col - k) / m)^-m`,
    `m` = `SHOULDER.y` = 1.5: a shoulder that falls off as a power, meeting
    the curve below with the same value and slope. Then the display power
@@ -7054,7 +7096,7 @@ textures for it, each with a second texture beside it (`aux`):
   the frame's size, drawn before it and read by the scene at its pixel
   (three layers once the page has middle clouds: their pass is the third);
 - `shot`: the new frame, drawn by `fs`: the colour with the level in alpha
-  (`outColor`), and the distance of what each pixel shows as its depth
+  (the sunlight at the eye in the first three pixels, `outColor`), and the distance of what each pixel shows as its depth
   (`gl_FragDepth`, a 32-bit float texture: one target, see the loading);
 - two `pictures` that take turns: the one so far is read while the next is
   drawn by `mean`; then `show` copies the new one to the canvas, or
@@ -7761,7 +7803,8 @@ ms each for the tops; measured drawing them every frame), which a moving
 slider pays on each frame, as it pays the shadow map.
 
 Units 6 to 9 hold the frame and the picture so far for `mean`; `show`,
-`enlarge` and `meter` read unit 6. Unit 15 holds the ice's age while the cirrus's
+`enlarge` and `meter` read unit 6. For `dazzle`, unit 6 holds the picture
+and unit 7 the frame. Unit 15 holds the ice's age while the cirrus's
 textures are built. Units 19, 21 and 26 hold the stages of the rolls' map
 while it is grown (R16F), unit 28 their Laplacian and unit 5 what steers
 it (RGBA16F): 17 MB at 1024 texels square, freed when the map is made. Units 16 and 17 hold the passes before the scene

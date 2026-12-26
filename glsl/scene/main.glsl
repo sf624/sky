@@ -188,7 +188,11 @@ void main() {
   // outside the air (of sunlight), and the depth of the thin cloud towards
   // each (ciGlare: x the sun's, y the moon's), read in the loop below.
   float gTop = uSunI * SUN_L * PI * SUN_R * SUN_R;
-  bvec2 glares = bvec2(gTop > 0.0 && dot(d, uSun) > 0.9 && raySphere(o, uSun, RG).y < 0.0,
+  // (The frame's first three pixels work out the sun's wherever they look:
+  // they hand its light at the eye to the shader "dazzle", see the level.)
+  bool post = gl_FragCoord.y < 1.0 && gl_FragCoord.x < 3.0;
+  vec3 sunHere = vec3(0.0);
+  bvec2 glares = bvec2(gTop > 0.0 && (post || dot(d, uSun) > 0.9) && raySphere(o, uSun, RG).y < 0.0,
                        uMoonTop > 0.0 && dot(d, uMoon) > 0.9 && raySphere(o, uMoon, RG).y < 0.0);
   bool glareCi = uCirrus > 0.0 && uAlt < CI_HI;
   vec2 ciGlare = vec2(0.0);
@@ -860,9 +864,9 @@ void main() {
                 * top * glareShape(deg * deg + r2);
     float dim = 1.0;
 //[ middle clouds
-    if (dot(uLight, gd) > 0.999) dim = mix(1.0, exp(-cloudShadow(o) - midShadow(o, 4, 0.5)), uLightShare);   // the map is this light's
+    if (dot(uLight, gd) > 0.999) dim = mix(1.0, exp(-eyeShadow() - midShadow(o, 4, 0.5)), uLightShare);   // the map is this light's
 //| without
-    if (dot(uLight, gd) > 0.999) dim = mix(1.0, exp(-cloudShadow(o)), uLightShare);   // the map is this light's
+    if (dot(uLight, gd) > 0.999) dim = mix(1.0, exp(-eyeShadow()), uLightShare);   // the map is this light's
 //]
     // The thin cloud towards the light (ciGlare: read above; 0 without it).
     dim *= exp(-(j == 0 ? ciGlare.x : ciGlare.y));
@@ -872,6 +876,10 @@ void main() {
     vec3 ol = gAir.y > 0.0 ? depthToTop(o + gd * max(gAir.x, 0.0), gd) : vec3(0.0);
     vec4 tl[3];
     for (int k = 0; k < 3; k++) tl[k] = dim * exp(-(uBR[k] * ol.x + extM * uMA[k] * ol.y + uBO[k] * ol.z));
+    if (j == 0) sunHere = uSunI * uBalance * max(vec3(
+      dot(uWR[0], tl[0]) + dot(uWR[1], tl[1]) + dot(uWR[2], tl[2]),
+      dot(uWG[0], tl[0]) + dot(uWG[1], tl[1]) + dot(uWG[2], tl[2]),
+      dot(uWB[0], tl[0]) + dot(uWB[1], tl[1]) + dot(uWB[2], tl[2])), 0.0);
     // (The disc's mean light at the eye as the disc's own, above, but
     // through what dims the glare.)
     float seen = discSeen(uExposure * lightY(tl) * (top / (PI * r * r) + (j == 0 ? 0.0 : EARTHSHINE)));
@@ -1006,13 +1014,7 @@ void main() {
     float pivot = LOOK_PIVOT * pow(DARK_PIVOT / LOOK_PIVOT, dark);
     looked = mix(looked, col * pow(yl, n - 1.0) * pow(pivot, uLook - n), rodShare);
   }
-  // Tone mapping: 1 - exp(-col) up to the knee (SHOULDER.x); above it the
-  // shoulder falls off as a power (SHOULDER.y) instead of exponentially, so
-  // that lit cloud keeps its gradation some two stops further up, and only
-  // far brighter light (the sun's glow, glints) runs into white. The two
-  // meet with the same value and slope.
-  col = 1.0 - exp(-min(looked, SHOULDER.x)) * pow(1.0 + max(looked - SHOULDER.x, 0.0) / SHOULDER.y, vec3(-SHOULDER.y));
-  col = pow(col, vec3(1.0 / 2.2));                   // display encoding
+  col = toned(looked);
   // How far is what this pixel shows? As far as the clouds, if they hide
   // enough of what is behind or give enough of its light, or else as far
   // as the sea; the sky is infinitely far. A thin sheet counts when nothing
@@ -1101,4 +1103,6 @@ void main() {
   // would be too dark. So round up or down at random, anew each frame:
   // then the mean over the frames is right. The same for the level.
   outColor = floor(clamp(vec4(col, level), 0.0, 1.0) * uSteps + hash(gl_FragCoord.xy + 31.7 * uPass)) / uSteps;
+  // The dazzle reads this frame alone. Dithering these three values makes all its rays flicker together.
+  if (post) outColor.a = sunHere[int(gl_FragCoord.x)] / SUN_CODE;
 }

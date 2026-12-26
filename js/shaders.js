@@ -8,7 +8,7 @@ import { assemble } from './glsl.js';
   // relative to glsl/.
   const SHADERS = {
     noise: 'noise.glsl', rolls: 'rolls.glsl', ice: 'ice.glsl', waves: 'waves.glsl', far: 'far.glsl',
-    fs: 'scene.glsl', mean: 'mean.glsl', show: 'show.glsl', enlarge: 'enlarge.glsl', meter: 'meter.glsl',
+    fs: 'scene.glsl', mean: 'mean.glsl', show: 'show.glsl', enlarge: 'enlarge.glsl', dazzle: 'dazzle.glsl', meter: 'meter.glsl',
   };
   // The files that a shader's file includes (#include lines, joined by
   // assemble in glsl.js), by that file, relative to glsl/. They are listed
@@ -19,6 +19,7 @@ import { assemble } from './glsl.js';
     'scene.glsl': [
       'scene/head.glsl',
       'scene/air.glsl',
+      'tone.glsl',
       'scene/night.glsl',
       'scene/light.glsl',
       'scene/air-table.glsl',
@@ -46,6 +47,8 @@ import { assemble } from './glsl.js';
       'scene/pass/middle.glsl',
       'scene/main.glsl',
     ],
+    'dazzle.glsl': ['tone.glsl'],
+    'meter.glsl': ['tone.glsl'],
   };
   // Every shader file the page fetches, relative to glsl/ (a file of a
   // subfolder as 'scene/sea.glsl'): each shader's own, then the files it

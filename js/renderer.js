@@ -539,6 +539,7 @@ import { landSayPlace } from './labels.js';
     if (state.alt > CELLS_KM) cellsLink();
     // The two passes of the enlargement, where the level has it (see the
     // shader "enlarge" and shownSize).
+    const dazzle = link('dazzle');   // the sun's, over the canvas (see the shader)
     const enlarge = Q.enlarge && !NO_ENLARGE ? [link('enlarge'), link('enlarge', '#define SHARPEN')] : null;
     gl.flush();
 
@@ -1409,6 +1410,10 @@ import { landSayPlace } from './labels.js';
     gl.useProgram(show);
     gl.uniform1i(gl.getUniformLocation(show, 'uPicture'), 6);
     const uSize = gl.getUniformLocation(show, 'uSize'), uDither = gl.getUniformLocation(show, 'uDither');
+    // The sun's dazzle (the shader "dazzle"): the picture and the last frame.
+    const D = Object.fromEntries(['uSize', 'uSun', 'uTan', 'uLook'].map(n => [n, gl.getUniformLocation(dazzle, n)]));
+    gl.useProgram(dazzle);
+    ['uPicture', 'uFrame'].forEach((n, i) => gl.uniform1i(gl.getUniformLocation(dazzle, n), 6 + i));
     // The enlargement's: its programs' uniforms, and the texture of the
     // canvas's size its first pass draws into (made when first needed).
     const E = enlarge && { size: enlarge.map(p => gl.getUniformLocation(p, 'uSize')), sharp: gl.getUniformLocation(enlarge[1], 'uSharp'),
@@ -2371,7 +2376,9 @@ import { landSayPlace } from './labels.js';
       const columnKey = v.cloud > 0 ? [v.cloud, lowKey(), turned].join() : '';
       const maps = [[shadowMap, shade, state.light, shadeRest], [columnMap, columnKey, [0, 1, 0], columnKey]];
       const shiftOf = at => [wrapped(state.drift[0] - at[0]), wrapped(state.drift[1] - at[1])];
-      const drawLayer = (m, dir, layer) => {
+      let eyeDrawn = false;
+      // (eye: only the corner texel, the depth from the eye itself; see eyeShadow in fs.)
+      const drawLayer = (m, dir, layer, eye = false) => {
         gl.bindFramebuffer(gl.FRAMEBUFFER, m.target);
         gl.framebufferTextureLayer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, m.texture, 0, layer);
         gl.viewport(0, 0, m.size, m.size);
@@ -2388,9 +2395,16 @@ import { landSayPlace } from './labels.js';
         gl.uniform1f(L.uCloud, v.cloud);
         gl.uniform4fv(L.uLow, lowUniform());
         gl.uniform1f(L.uLowTowers, state.low.towers);
+        if (eye) {
+          gl.enable(gl.SCISSOR_TEST);
+          gl.scissor(0, 0, 1, 1);
+        }
         gl.drawArrays(gl.TRIANGLES, 0, 3);
+        if (eye) gl.disable(gl.SCISSOR_TEST);
         gl.useProgram(prog);
         gl.bindFramebuffer(gl.FRAMEBUFFER, shot.target);
+        if (eye) return;
+        if (!m.column && layer === 0) eyeDrawn = true;
         m.at[layer] = [state.drift[0], state.drift[1]];
         if (m.old) m.old[layer] = false;
       };
@@ -2455,6 +2469,7 @@ import { landSayPlace } from './labels.js';
         else if (stale) drawLayer(...stale);
         else if (midBy > SHADOW_STALE) drawMid();
       }
+      if (shade && !eyeDrawn && !benchSkip.maps) drawLayer(shadowMap, state.light, 0, true);
       // (Where things were when each layer was drawn, for every program
       // that reads the maps.)
       const frame = [...each, ...(lut ? [['uniform1f', 'uLutScale', lutScale(v.alt)], ['uniform3fv', 'uLutLight', lutLight(v.alt)]] : []), ...maps.map(([m]) => ['uniform2fv', m.column ? 'uColumnShift' : 'uShadowShift', m.at.flatMap(shiftOf)]),
@@ -2577,6 +2592,24 @@ import { landSayPlace } from './labels.js';
         gl.uniform2f(uSize, canvas.width, canvas.height);
         gl.uniform1f(uDither, fine ? 1 : 0);
         gl.drawArrays(gl.TRIANGLES, 0, 3);
+      }
+      // Over it the sun's dazzle, while the sun may be within 26 degrees of
+      // the view (0.9 in the shader).
+      const sunSeen = [0, 1, 2].map(i => cam[3 * i] * state.sun[0] + cam[3 * i + 1] * state.sun[1] + cam[3 * i + 2] * state.sun[2]);
+      const corner = Math.atan(Math.tan(v.fov / 2) * Math.hypot(1, gl.drawingBufferWidth / gl.drawingBufferHeight));
+      if (state.sunOn > 0 && Math.acos(Math.min(sunSeen[2], 1)) < corner + Math.acos(0.9)) {
+        gl.useProgram(dazzle);
+        bind(6, cur.colour);
+        bind(7, shot.colour);
+        gl.activeTexture(gl.TEXTURE0);
+        gl.uniform2f(D.uSize, gl.drawingBufferWidth, gl.drawingBufferHeight);
+        gl.uniform3fv(D.uSun, sunSeen);
+        gl.uniform1f(D.uTan, Math.tan(v.fov / 2));
+        gl.uniform1f(D.uLook, shownWith.look);
+        gl.enable(gl.BLEND);
+        gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_COLOR);
+        gl.drawArrays(gl.TRIANGLES, 0, 3);
+        gl.disable(gl.BLEND);
       }
       gl.useProgram(prog);
       turn = 1 - turn;
@@ -2743,13 +2776,14 @@ import { landSayPlace } from './labels.js';
       meterPicture(pictures[turn], null);
       // And show, which only the second frame draws: into the meter's
       // blocks (8 bits, as the canvas), without a pixel (the scissor).
-      // (And the enlargement's two passes, where the level has them.)
+      // (And the enlargement's two passes, where the level has them, and
+      // the sun's dazzle.)
       gl.bindFramebuffer(gl.FRAMEBUFFER, blocks.target);
       gl.useProgram(show);
       gl.enable(gl.SCISSOR_TEST);
       gl.scissor(0, 0, 0, 0);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
-      for (const p of enlarge || []) {
+      for (const p of [...(enlarge || []), dazzle]) {
         gl.useProgram(p);
         gl.drawArrays(gl.TRIANGLES, 0, 3);
       }
