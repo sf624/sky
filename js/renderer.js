@@ -2371,7 +2371,9 @@ import { landSayPlace } from './labels.js';
       const columnKey = v.cloud > 0 ? [v.cloud, lowKey(), turned].join() : '';
       const maps = [[shadowMap, shade, state.light, shadeRest], [columnMap, columnKey, [0, 1, 0], columnKey]];
       const shiftOf = at => [wrapped(state.drift[0] - at[0]), wrapped(state.drift[1] - at[1])];
-      const drawLayer = (m, dir, layer) => {
+      let eyeDrawn = false;
+      // (eye: only the corner texel, the depth from the eye itself; see eyeShadow in fs.)
+      const drawLayer = (m, dir, layer, eye = false) => {
         gl.bindFramebuffer(gl.FRAMEBUFFER, m.target);
         gl.framebufferTextureLayer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, m.texture, 0, layer);
         gl.viewport(0, 0, m.size, m.size);
@@ -2388,9 +2390,16 @@ import { landSayPlace } from './labels.js';
         gl.uniform1f(L.uCloud, v.cloud);
         gl.uniform4fv(L.uLow, lowUniform());
         gl.uniform1f(L.uLowTowers, state.low.towers);
+        if (eye) {
+          gl.enable(gl.SCISSOR_TEST);
+          gl.scissor(0, 0, 1, 1);
+        }
         gl.drawArrays(gl.TRIANGLES, 0, 3);
+        if (eye) gl.disable(gl.SCISSOR_TEST);
         gl.useProgram(prog);
         gl.bindFramebuffer(gl.FRAMEBUFFER, shot.target);
+        if (eye) return;
+        if (!m.column && layer === 0) eyeDrawn = true;
         m.at[layer] = [state.drift[0], state.drift[1]];
         if (m.old) m.old[layer] = false;
       };
@@ -2455,6 +2464,7 @@ import { landSayPlace } from './labels.js';
         else if (stale) drawLayer(...stale);
         else if (midBy > SHADOW_STALE) drawMid();
       }
+      if (shade && !eyeDrawn && !benchSkip.maps) drawLayer(shadowMap, state.light, 0, true);
       // (Where things were when each layer was drawn, for every program
       // that reads the maps.)
       const frame = [...each, ...(lut ? [['uniform1f', 'uLutScale', lutScale(v.alt)], ['uniform3fv', 'uLutLight', lutLight(v.alt)]] : []), ...maps.map(([m]) => ['uniform2fv', m.column ? 'uColumnShift' : 'uShadowShift', m.at.flatMap(shiftOf)]),
