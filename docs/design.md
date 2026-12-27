@@ -4272,7 +4272,10 @@ half; 0 none; 1 all.
   the distance, but ten at least through the layer where the ray crosses
   it; strides of 2.5 steps through clear air only where the
   column has no cloud near (`midGap`), and back a stride when one lands in
-  cloud. (Without the ten, a step from 20 km over the layer and more was
+  cloud. Outside the layer a shallow ray takes longer steps in the
+  thinnest wisps, too. Inside it these stay short. A change of stride
+  on a wisp near the eye showed as a fine line along its edge.
+  (Without the ten, a step from 20 km over the layer and more was
   longer than the ray's whole way through it: a ray met a cell in some
   frames and none in others, and from 40 km the cells were a dim
   grey-blue grain with a checker of pixels in it, where from 11 km they
@@ -4283,8 +4286,11 @@ half; 0 none; 1 all.
   to 10.
 - **The light**, from optical depths alone: three steps towards the light
   in a sheet and two among cells (each 3 to 5 times the one before, by
-  the form), then the rest of the
-  column aslant, on the side the light comes from (over the place or under
+  the form), then the rest of the column aslant. At a cell's edge
+  count the steps in by degrees with density, in both the depth and the
+  distance before the column takes over. Otherwise that distance jumps
+  from zero to the length of two steps and the layer seen from inside
+  has hard outlines across it. The column is taken on the side the light comes from (over the place or under
   it, mixed over 3 degrees each way of the light's level: switched there, a
   straight seam crossed the layer while the sun stood at 0 degrees, and
   the cirrus's side, lit from above or through, had the same); scattered once, an aureole and two wider octaves through
