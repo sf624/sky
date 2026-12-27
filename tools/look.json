@@ -6844,6 +6844,28 @@
    ],
    "fixed": "#322",
    "note": "The upper left 80 by 80 pixels at the end of a short flight. The four starting heights put the eye on either side of 5.63 km at the end. The first version of the glare in #322 made the jump visible."
+  },
+  {
+   "name": "sun-in-gap-5.54km",
+   "q": "date=300&time=8.2&lat=32.9&at=-34.23089%2C-70.19960&heading=73&yaw=-14&pitch=5&climb=7.4&cloud=1&mid=0.7&midform=1&midbase=5.095&middepth=1.25&cirrus=0&haze=0.75&res=1&quality=max&alt=5.543488&midrolls=0",
+   "reported": "2026-12-27",
+   "wrong": "the sun showed as a small white dot through a hole in a middle cloud as the column still cast a deep shadow (#311)",
+   "measures": [
+    {
+     "measure": "cover",
+     "label": "white core",
+     "region": [
+      0.060156,
+      0.063889,
+      0.046875,
+      0.083333
+     ],
+     "cloudLuma": 250,
+     "min": 0.24
+    }
+   ],
+   "fixed": "#322",
+   "note": "The fraction at or above 250 in a 60 by 60 square centred on the sun. The middle cloud has a clear gap here. At 5.552 km the cloud itself fills much of the square."
   }
  ]
 }

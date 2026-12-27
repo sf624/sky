@@ -1317,15 +1317,21 @@ import { landSayPlace } from './labels.js';
       const midOn = !!mid && mid.ready && state.mid > 0;
       if (stage === 1 && ((state.cirrus > 0 && ciProg) || v.cloud > 0 || midOn)) {
         // (A pixel of the passes for Q.pass by Q.pass of the frame's: see Q_PASS in fs.)
-        passes = passTarget(passes, Math.ceil(full[0] / Q.pass), Math.ceil(full[1] / Q.pass), mid && mid.ready ? 3 : 2);
+        // The middle cloud pass has one more row for rays to the sun.
+        // Allow for it once the layer is ready, even while it is off.
+        const layers = mid && mid.ready ? 3 : 2, rows = Math.ceil(full[1] / Q.pass);
+        passes = passTarget(passes, Math.ceil(full[0] / Q.pass), rows + (layers === 3 && rows < rowLimit ? 1 : 0), layers);
         // (The cirrus's may be coarser still: ciPass, Q_CI_PASS in fs.)
         const ciPass = Q.ciPass || Q.pass;
         if (ciPass > 1) gl.viewport(0, 0, Math.ceil(w / ciPass), Math.ceil(h / ciPass));
         if (state.cirrus > 0 && ciProg) pass(ciUse || ciProg, 0);
         if (ciPass !== Q.pass) gl.viewport(0, 0, Math.ceil(w / Q.pass), Math.ceil(h / Q.pass));
         if (v.cloud > 0) pass(variant(cloudUse, turned), 1);
-        if (midOn) pass(variant(mid.pass, turned), 2);
-        if (ciPass > 1) gl.viewport(0, 0, vw, vh);
+        if (midOn) {
+          gl.viewport(0, 0, Math.ceil(w / Q.pass), Math.min(passes.h, Math.ceil(h / Q.pass) + 1));
+          pass(variant(mid.pass, turned), 2);
+        }
+        if (ciPass > 1 || midOn) gl.viewport(0, 0, vw, vh);
         gl.bindFramebuffer(gl.FRAMEBUFFER, shot.target);
       }
       // The first stage of the clouds' light is the clouds' pass's, the
@@ -1351,6 +1357,7 @@ import { landSayPlace } from './labels.js';
       const status = gl.checkFramebufferStatus(gl.FRAMEBUFFER);
       if (status !== gl.FRAMEBUFFER_COMPLETE && !gl.isContextLost()) throw new Error(`The GPU cannot draw into ${what}: framebuffer status 0x${status.toString(16)}.`);
     };
+    const rowLimit = Math.min(gl.getParameter(gl.MAX_TEXTURE_SIZE), gl.getParameter(gl.MAX_VIEWPORT_DIMS)[1]);
     let passes = null;
     const passTarget = (old, w, h, layers) => {
       if (old && old.w === w && old.h === h && old.targets.length === layers) return old;

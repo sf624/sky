@@ -4424,7 +4424,8 @@ half; 0 none; 1 all.
   altostratus was a dark blue band, and the layer over it, reddened by the
   long way, brown-pink. The sea: its shadow
   (`midShadow`), and its base in the mirror (`midMirror`, see
-  [The sea](#the-sea)). The same shadow dims the glare of the sun.
+  [The sea](#the-sea)). The same shadow dims the glare in the scene.
+  The dazzle on the canvas reads rays to the disc itself (see below).
   From inside the layer the column fades by the fraction of its height
   still above the eye, with a smooth step from the base to the top.
   Cutting the shadow off at half height made the glare appear in one
@@ -5895,9 +5896,19 @@ rays with its cube. The opening of the exposure as the sun sets would
 otherwise bring the rays back. The widths and levels were chosen by
 eye against photographs.
 
-The scene already finds this light for the glare. Its first three pixels
-also find it when looking elsewhere and pass its three channels in the
-frame's alpha, divided by `SUN_CODE`. The mean takes the metering levels
+Three pixels of the scene find this light even when looking elsewhere.
+For the middle layer they read a row just past the picture in the
+middle pass. The shadow map covers a whole column. It could hide the
+sun even where a small gap in the picture showed the disc. The extra
+row marches up to 64 rays to the disc, a golden angle apart, with
+their first samples staggered. The rays turn with the sun. Reading
+the pixels near the disc instead would lose the light as the disc
+passed the edge of the frame. Average the transmission of the rays
+before the correction for the brightness of the painted sun
+(`SUN_DIM`). At the GPU's height limit the column stands in for the row.
+
+The three pixels pass the light's three channels in the frame's alpha,
+divided by `SUN_CODE`. The mean takes the metering levels
 in that corner from two rows up. The dazzle itself never enters the
 meter. It is drawn over the canvas after `show` or `enlarge`, so the
 rays stay fixed to the eye as the view turns. Putting them in the mean
@@ -7808,7 +7819,7 @@ and unit 7 the frame. Unit 15 holds the ice's age while the cirrus's
 textures are built. Units 19, 21 and 26 hold the stages of the rolls' map
 while it is grown (R16F), unit 28 their Laplacian and unit 5 what steers
 it (RGBA16F): 17 MB at 1024 texels square, freed when the map is made. Units 16 and 17 hold the passes before the scene
-(the cirrus's and the low clouds', and their depths), unit 18 the first
+(the cirrus, low clouds and middle layer, with their depths), unit 18 the first
 stage of the clouds' light (see Low clouds). Units 14 and 20 hold the clouds' depth
 maps (`uShadow`, `SHADOW` texels square, and `uColumn`, `COLUMN`; arrays
 of four layers, RGBA16F or RGBA8, linear: 33.6 and 8.4 MB in half

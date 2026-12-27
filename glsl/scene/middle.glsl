@@ -12,6 +12,9 @@
 // its share), its base and its depth (km).
 uniform vec4 uMid;
 uniform float uMidRolls;
+
+// Rays to the sun in the last row of the middle pass.
+int sunSamples() { return min(64, int(ceil(uRes.x / Q_PASS))); }
 // The map of the rolls (the shader "rolls" draws it once, see rollParts in the JS): ROLL_KM wide, a whole share of
 // the weather map, 125 m a texel. r: the pattern of the rolls, about -1 in a trough to 1 on a crest, a roll every
 // kilometre (0.75 to 1.4 km); g: how strong the rolls are at the place, 0 (none) to about 1.

@@ -254,20 +254,39 @@ void main() {
   float tmax;
   bool ground;
   viewRay(Q_PASS, Q_PASS, uJitter, o, d, tmax, ground);
+  // Measure the light going straight to the eye in one extra row
+  // (see draw in renderer.js). Use the same cloud as the picture,
+  // even in a hole much smaller than a column of the shadow map.
+  // The rays stay with the sun when it leaves the field of view.
+  bool beam = gl_FragCoord.y > ceil(uRes.y / Q_PASS);
+  float jitter = ign(gl_FragCoord.xy + 5.588238 * uPass);
+  if (beam) {
+    float n = float(sunSamples()), i = gl_FragCoord.x;
+    if (i >= n || uSunI <= 0.0) discard;
+    // Spread the rays over the disc (a golden angle apart) and
+    // stagger the start of the march. Keep both steady in flight.
+    vec3 x, y;
+    mapAxes(uSun, x, y);
+    float a = 2.39996323 * i;
+    d = normalize(uSun + SUN_R * sqrt(i / n) * (cos(a) * x + sin(a) * y));
+    float hit = raySphere(o, d, RG).x;
+    ground = hit > 0.0 && hit < 1e8;
+    jitter = fract(i * 0.41421356);
+  }
   float Tm = 1.0, tMid = -1.0, sSun = 0.0, sAmb = 0.0, tWide = 0.0;
   float lo = uMid.z, hi = uMid.z + uMid.w;
   vec2 top = eyeSphere(o, d, hi), base = eyeSphere(o, d, lo);
   bool down = base.x > 0.0 && base.x < 1e8;
   float ta = uAlt > hi ? (top.x > 0.0 && top.x < 1e8 ? top.x : 1e9) : uAlt < lo ? (ground ? 1e9 : base.y) : 0.0;
   float reach = marchReach(400.0, hi), tb = min(uAlt >= lo && down ? base.x : top.y, reach);
-  if (uMid.x > 0.0 && tb > ta) midClouds(o, d, ta, tb, min(min(top.y, 2.0 * tb), reach), ign(gl_FragCoord.xy + 5.588238 * uPass), Tm, sSun, sAmb, tMid, tWide);
+  if (uMid.x > 0.0 && tb > ta) midClouds(o, d, ta, tb, min(min(top.y, 2.0 * tb), reach), jitter, Tm, sSun, sAmb, tMid, tWide);
   // The sun's disc through the layer. The picture's sun is SUN_DIM times
   // dimmer than the real one (SUN_L against ISUN over the disc's solid
   // angle), white on the screen all the same; so through cloud it stays
   // white as long as the real one would, to a depth of ln SUN_DIM, 5, and
   // fades from there: a small white disc in a grey veil up to a depth of 10.
   const float SUN_DIM = ISUN / (PI * SUN_R * SUN_R) / SUN_L;
-  if (length(cross(d, uSun)) < SUN_R + 0.0004 && dot(d, uSun) > 0.0) Tm = min(Tm * SUN_DIM, 1.0);
+  if (!beam && length(cross(d, uSun)) < SUN_R + 0.0004 && dot(d, uSun) > 0.0) Tm = min(Tm * SUN_DIM, 1.0);
   outMid = floatBitsToUint(vec4(tMid, sSun, sAmb, tWide));
   gl_FragDepth = Tm;
 }
