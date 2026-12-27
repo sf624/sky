@@ -5907,6 +5907,91 @@
    "note": "Flown: 46 frames of 50 ms at 500 km/h, climbing 6.5 degrees. The region is the blue opening, upper right. #307: 19.1; fixed: 2.2. A march could start past the mist round the eye. What grain is left inside dense cloud comes from the light's random directions, and is as on #307. From issue #311."
   },
   {
+   "name": "wet-deck-mist-0.35km",
+   "q": "weather=overcast&cloud=1&cirrus=0.05&date=300&time=8.3&lat=35&heading=60&yaw=-30&pitch=-3&climb=6.5&speed=0&res=1&quality=max&low.form=1&low.smooth=1&low.wet=1&at=-69.7610,90.1380&alt=0.35",
+   "reported": "2026-12-22",
+   "wrong": "#311, below a closed layer in rain the air is too clear and the sea stays sharp for kilometres",
+   "measures": [
+    {
+     "measure": "texture",
+     "region": [
+      0.19,
+      0.525,
+      0.64,
+      0.148
+     ],
+     "k1": 1,
+     "k2": 12,
+     "max": 0.015
+    }
+   ],
+   "bad": "#319",
+   "fixed": "#327",
+   "note": "On the first part of the climb, the strip of sea below the horizon. In the absence of mist the fine contrast of the waves was 0.032 on #319. With the whole lower sheet wet it is 0.005. The same overcast without wetness keeps the waves."
+  },
+  {
+   "name": "wet-deck-noon-0.765km",
+   "q": "date=300&time=12&lat=35&at=-61.047,34.746&heading=81&yaw=-15&pitch=5&climb=7.4&cloud=1&low.form=1&low.smooth=0.85&low.depth=0.81&mid=0.68&midform=1&middepth=1.04&cirrus=0&haze=1&res=1&quality=max&low.wet=1&speed=0&alt=0.765&midrolls=0.4",
+   "reported": "2026-12-27",
+   "wrong": "#311, a thin dark line of sea crosses the last gap between the clouds and the mist in the climb at noon",
+   "measures": [
+    {
+     "measure": "texture",
+     "region": [
+      0.19,
+      0.525,
+      0.64,
+      0.148
+     ],
+     "k1": 1,
+     "k2": 12,
+     "max": 0.015
+    },
+    {
+     "measure": "lineDip",
+     "region": [
+      0.625,
+      0.545,
+      0.36,
+      0.235
+     ],
+     "tilt": 0.14,
+     "cols": 12,
+     "k": 20,
+     "bright": false,
+     "max": 0.025
+    }
+   ],
+   "bad": "#319",
+   "fixed": "#327",
+   "note": "On #319 the distant sea had a contrast of 0.047. In a first trial of the mist a ray through two clouds put the light of the near one behind the mist. The dip near the right edge was 0.32. Giving each sample its own share of the transmitted light brings the texture below 0.002 and removes the dip."
+  },
+  {
+   "name": "wet-deck-base-0.83km",
+   "q": "weather=overcast&cloud=1&cirrus=0.05&date=300&time=8.3&lat=35&heading=60&yaw=-30&pitch=-3&climb=6.5&speed=0&res=1&quality=max&low.form=1&low.smooth=1&low.wet=1&at=-66.1160,92.2424&alt=0.83",
+   "reported": "2026-12-22",
+   "wrong": "#311, on entering the layer the level cloud base meets the sea along a straight line across the whole view",
+   "measures": [
+    {
+     "measure": "lineDip",
+     "region": [
+      0.15,
+      0.35,
+      0.7,
+      0.285
+     ],
+     "tilt": 0.112,
+     "cols": 12,
+     "k": 5,
+     "bright": true,
+     "max": 0.025
+    }
+   ],
+   "bad": "#319",
+   "fixed": "#327",
+   "note": "A bright line along the sloping horizon near the mean base. On #319 the contrast is 0.081. With a wet uneven base and its mist the line disappears. The mark tests the line, not the scale or shape of the rags."
+  },
+  {
    "name": "land-coast-line-11km",
    "q": "land=1&date=227&cirrus=0&cloud=0&lat=-0.3&lon=-49.2&time=12&alt=11&pitch=-45&yaw=180",
    "land": [
