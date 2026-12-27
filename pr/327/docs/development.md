@@ -176,9 +176,10 @@ monospace text appears at the top left, over a dark backing, and the title is hi
   ratio, the quality level drawn, the time between frames (smoothed; `at rest` when nothing is drawn) and the exposure (log2);
 - the query line: every parameter that shapes the picture, with the values now (date, time, clock,
   `lat`, `lon`, `alt`, the place `at`, `yaw`, `pitch`, `heading`, `bank`, `climb`, `speed`, `cloud`,
-  `mid`, `cirrus`, `haze`, `wind`, `moon`, `quality`, `pixels`, `hud`, `lang`, the middle layer's
-  `midform`, `midbase`, `middepth` and `midrolls` where they are not their first values (a weather
-  sets them), and `res` when it was given);
+  `mid`, `cirrus`, `haze`, `wind`, `moon`, `quality`, `pixels`, `hud`, `lang` and `res` when given).
+  It includes the low layer's `low.*` settings and the middle layer's `midform`, `midbase`,
+  `middepth` and `midrolls` when they differ from their defaults. The low layer keeps the
+  values in use after the limits on depth, towers and wetness have been applied;
 - a `Copy URL` button, which puts the whole address on the clipboard.
 
 To see what a screenshot showed, type its query line after `?`, add `speed=0` (the line has the
@@ -214,13 +215,14 @@ Pillow and is not run there.
 **The look invariants.** `node tools/sky.mjs look` renders the views of
 the flaws the owner reported (`tools/look.json`), one still each, and
 measures each against absolute limits. No base is needed, so a flaw
-that was merged once is still flagged afterwards. It takes some 20
-minutes on the GPU. Run it before pushing any change of the page
+that was merged once is still flagged afterwards. Allow an hour on a shared desktop
+GPU for one page. Run it before pushing any change of the page
 (`index.html`, `sky.css`, `js/`, `glsl/`, `data/`), and put its lines (`PASS`, `FAIL`, `KNOWN`) and its last
 line (`look: 9 PASS, 5 KNOWN, 0 FAIL at <commit>`) in the pull
 request's description. `check` runs it first. A pull request that
 changes the picture also carries the contact sheet of the registry,
-before | after (`look --sheet --base origin/main`, one picture), with
+before | after (`look --sheet --base origin/main`, one picture with each
+step of a sweep beside its base at the same step), with
 what changed described in words, and shows it to the owner. It is a
 local test: it needs a GPU to run in that time. The measures, and what
 each cannot tell, are in
