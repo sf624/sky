@@ -12,7 +12,16 @@ const views = {
   south: 'alt=2.2&at=40.3,61.7&yaw=180&pitch=-5&expo=-1.062',
 };
 
+// The light pass (stage 0) has its own program. Take the uniforms
+// from the frame (stage 1), or the single program on older pages.
+// This function also runs in the tab, so it must be self-contained.
+export function isCloudFrame(src) {
+  const stage = /^#define CLOUD_STAGE (\S+)/m.exec(src);
+  return /^#define CLOUD_PASS\b/m.test(src) && !/^#define CELLS\b/m.test(src) && (!stage || stage[1] === '1.0');
+}
+
 const record = `(() => {
+  const isCloudFrame = ${isCloudFrame.toString()};
   const programs = [], proto = WebGL2RenderingContext.prototype, link = proto.linkProgram;
   proto.linkProgram = function(p) { programs.push([this, p]); return link.call(this, p); };
   window.cloudProgram = () => {
@@ -22,12 +31,11 @@ const record = `(() => {
       const shaders = gl.getAttachedShaders(p);
       const of = type => shaders.find(s => gl.getShaderParameter(s, gl.SHADER_TYPE) === type);
       const src = gl.getShaderSource(of(gl.FRAGMENT_SHADER));
-      const defs = src.split('\\n');
-      if (defs.includes('#define CLOUD_PASS') && !defs.includes('#define CELLS')) {
+      if (isCloudFrame(src)) {
         matches.push([gl, p, of(gl.VERTEX_SHADER), src]);
       }
     }
-    if (matches.length !== 1) throw Error('Expected one low cloud program');
+    if (matches.length !== 1) throw Error('Expected one low cloud frame program, found ' + matches.length);
     return matches[0];
   };
 })();`;
