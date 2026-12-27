@@ -1,7 +1,16 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { capture, frame } from '../ref/cloud-grid.mjs';
+import { capture, frame, isCloudFrame } from '../ref/cloud-grid.mjs';
 import { HEIGHT, RANGE, RATE, solver } from '../ref/cloud-mc.mjs';
+
+test('the grid uses the frame program, not its light pass or the orbital view', () => {
+  const cloud = '#version 300 es\n#define CLOUD_PASS\n';
+  const frame = cloud + '#define CLOUD_STAGE 1.0\n';
+  const light = cloud + '#define CLOUD_STAGE 0.0\n';
+  const orbit = cloud + '#define CELLS\n';
+  assert.deepEqual([light, frame, orbit, '#define SKY_LIGHT\n'].filter(isCloudFrame), [frame]);
+  assert.deepEqual([cloud, orbit].filter(isCloudFrame), [cloud]); // Before the two stages were split.
+});
 
 test('cloud reference uses the actual camera axes, sun and eye, even with padding', () => {
   // A south-facing camera. Sun from the right and above, grid z to the left.
