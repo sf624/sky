@@ -125,6 +125,11 @@ float marchReach(float near, float top) {
   return mix(near, max(near, graze), orbitShare());
 }
 
+// Depth tolerance in km for the lighting maps (uLightMap).
+float mapNear(float t) {
+  return 0.04 * t + 0.03;
+}
+
 // A complete miss in the first stage. A ray that ends at the sea can
 // vouch for another such ray, but only a ray that went on past the
 // horizon can tell us that the sky is clear beyond a nearby cloud.
@@ -300,7 +305,7 @@ void clouds(vec3 o, vec3 d, float ta, float tb, float jitter,
   float one = 0.0, many = 0.0, amb = 0.0, lean = 0.0, pend = 0.0;
   bool lit = false, fog = true, waiting = false;
   float under = 0.0, TcLit = 1.0, TcIn = 1.0, tIn = 0.0, tauStar = 0.0, TcStar = 0.0, tE = 0.0, cavE = 0.0, tauAt = 0.0, wIn = 0.0, tsIn = 0.0;
-  float above = 0.0;
+  float above = 0.0, tOut = 0.0;
   // The march stops at each point that needs the light worked out, and
   // works it out after its loop: the pixels that the GPU runs together
   // then work out their light together. Inside the loop, each pixel that
@@ -317,7 +322,7 @@ void clouds(vec3 o, vec3 d, float ta, float tb, float jitter,
         // (A cloud still waiting for its point takes the light of the last
         // sample.)
         need = waiting;
-        tE = t - came;
+        tE = fPrev > 0.0 || pend <= wIn ? t - came : (tsum - tsIn) / (pend - wIn);
         tauAt = log(TcIn / max(Tc, 1e-30));
         break;
       }
@@ -345,6 +350,9 @@ void clouds(vec3 o, vec3 d, float ta, float tb, float jitter,
         walk = 3;
         continue;
       }
+      // The smallest steps linger in a loose fringe. Allow a longer step
+      // there. Leave the distant march and a plain sheet alone.
+      float slowRim = smoothstep(0.65, 1.0, formAt) * (1.0 - smoothstep(0.014, 0.044, ds));
       // Under a base, which has no fine noise, the fine steps are no finer
       // than dsAir: rays that graze it crept along it.
       float dsIn = mix(ds, dsAir, smoothstep(0.0, 0.1, fb));
@@ -355,6 +363,8 @@ void clouds(vec3 o, vec3 d, float ta, float tb, float jitter,
         // In a faint fringe (a shred) a step may be as long as takes a
         // seventh of the light, up to dsAir.
         next = clamp(2.0 * f, FINE * dsIn, max(mix(dsAir, dsIn, smoothstep(0.1, 0.6, Tc)), min(dsAir, 0.15 / max(den, 1e-3))));
+        // Limit the extra distance in the cloud by its optical depth.
+        next = max(next, min(ds, 0.12 / max(den, 1e-3)) * slowRim);
         a = 1.0 - exp(-den * next);
         float t0 = t;
         if (!lit) {
@@ -378,17 +388,17 @@ void clouds(vec3 o, vec3 d, float ta, float tb, float jitter,
 #else
             tauStar = -log(1.0 - ign(gl_FragCoord.xy + 5.588238 * uPass + 31.0) * (1.0 - exp(-LIGHT_TAU)));
 #endif
-            // (The first stage keeps only the slow parts, which change
-            // little over those metres: it takes them at the entry, and
-            // marches no deeper. Deeper, it cost 0.4 ms under a deck.)
-            // (The first stage takes the light a depth of 1 in: at the place
-            // the ray came in, the faint fringe of a soft cloud, it was the
-            // light of a wisp, or of a crease behind one, and the second
-            // stage drew thin dark lines along the lobes of near tops.)
-            if (uStage == 0.0) tauStar = 1.0;
+            // Stage 0 samples sheets at optical depth one. At the entry
+            // the light of the faint fringe drew dark lines around lobes.
+            // In heaps, always sampling at depth one left contours on
+            // shaded flanks. Spread those samples uniformly from 0.4 to
+            // 1.6 using the same draw as stage 1. The full range of
+            // stage 1 gave the shade more grain.
+            if (uStage == 0.0) tauStar = 1.0 + (1.2 * (1.0 - exp(-tauStar)) / (1.0 - exp(-LIGHT_TAU)) - 0.6) * smoothstep(0.5, 0.7, formAt);
             TcStar = TcIn * exp(-tauStar);
           }
         }
+        tOut = t + next;
         float w = Tc * a;
         wsum += w;
         tsum += w * t;
@@ -425,19 +435,28 @@ void clouds(vec3 o, vec3 d, float ta, float tb, float jitter,
           sLean += seen * lean;
         }
       } else {
-        // Out of the cloud: a cloud whose point the ray did not reach (a
-        // thin one) takes the light where the ray left it.
-        if (waiting) {
+        // Take the light of a thin cloud at its centre by weight. A ray
+        // can meet a loose shred just before a heap. In heaps, keep gaps
+        // shorter than the map can resolve in the same cloud. Otherwise
+        // the shred can light a pale vein on the flank. A mixed sheet can
+        // have a broad, flat flank in that light. Separate the shreds
+        // there, easing towards a full gap only for the tallest heaps.
+        bool gone = fog || t - tOut >= mapNear(tIn) * smoothstep(0.7, 0.92, formAt);
+        if (waiting && gone) {
           need = true;
           // (The ray left the cloud before the depth chosen: the light is
           // worked out at the middle of what it met there, by weight. At the
           // place it left, a ray that grazed a lobe took the light of the
           // lobe's far side for the whole of its way through it: with the
           // sun behind the eye every lobe before another had a dark outline.)
-          tE = pend > wIn ? (tsum - tsIn) / (pend - wIn) : t - came * f / (f - fPrev);
+          // A very thin shred can round to zero weight. If the gap
+          // lasted several steps, both samples can now be in air. The
+          // last step in cloud gives a finite fallback even on a plateau.
+          if (pend > wIn) tE = (tsum - tsIn) / (pend - wIn);
+          else tE = fPrev > 0.0 ? t - came * f / (f - fPrev) : tOut;
           tauAt = log(TcIn / max(Tc, 1e-30));
         }
-        lit = false;
+        if (gone) lit = false;
         fog = false;
         // (Over an even sheet, the record's smooth, the steps far off are no shorter than ds: a ray that skims its
         // level top for tens of km crept along it, ran out of steps, and showed the sea in a dark band under the
@@ -502,6 +521,8 @@ void clouds(vec3 o, vec3 d, float ta, float tb, float jitter,
           float rise = max(0.0, d.y + (t + COARSE * dsAir) / RG);
           next = max(next, min((-overBase - baseDrop(formAt) - 0.01 * formAt) / (rise + 0.02), COARSE * dsAir));
         }
+        // In air, still stop at the next lead.
+        next = max(next, 1.42 * ds * slowRim);
         next = min(next, lead);
         lead = 1e9;
         if (walk > 0) {
@@ -640,7 +661,7 @@ void clouds(vec3 o, vec3 d, float ta, float tb, float jitter,
         // energy, against 1.0): see below.
         vec3 xIn = d * tIn;
         vec4 A = vec4(0.0), B = vec4(0.0), Box = vec4(0.0);
-        float ws = 0.0, wBox = 0.0, valid = 0.0, tol = 0.04 * tIn + 0.03;
+        float ws = 0.0, wBox = 0.0, valid = 0.0, tol = mapNear(tIn);
         for (int l = 0; l < 4; l++) {
           vec4 way = uMapWay[l];
           vec3 view = uMapView[l], q = xIn + vec3(way.x, way.y - dot(2.0 * xIn.xz + way.xz, way.xz) / (2.0 * (RG + uAlt + xIn.y)), way.z);

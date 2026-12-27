@@ -906,6 +906,56 @@ export function fray(img, { region: box, k = 6, t } = {}) {
   return smooth ? outline(R.l) / smooth : 0;
 }
 
+// Whole silhouettes against a bright sky. A crop can cut one cloud into
+// several pieces, so leave out anything touching the edge. Ignore specks.
+export function darkPieces(img, { region: box, t = 110, area = 25 } = {}) {
+  const { w, h, l } = region(img, box), labels = new Int32Array(w * h);
+  const sizes = blobs(Uint8Array.from(l, (y) => y <= t), w, h, labels);
+  const cut = new Set();
+  for (let x = 0; x < w; x++) {
+    cut.add(labels[x]);
+    cut.add(labels[(h - 1) * w + x]);
+  }
+  for (let y = 0; y < h; y++) {
+    cut.add(labels[y * w]);
+    cut.add(labels[(y + 1) * w - 1]);
+  }
+  return sizes.filter((size, i) => size >= area && !cut.has(i + 1)).length;
+}
+
+// outlineWidth: how wide the outlines are, in px. Round each pixel, over a box of 2 opt.k + 1 px (k default 12), the
+// darkest and the brightest luma stand for the two sides of an outline, where they differ by at least opt.t levels
+// (default 50). The measure is the area of the pixels between a quarter and three quarters of the way from the one to
+// the other, over the length of the half-way line (the steps between a pixel over it and a neighbour under it). A hard
+// edge drawn with one pixel of anti-aliasing: about 1 and less; a cumulus from a few km in a photograph 1280 px wide:
+// 3.6 to 3.8. Folds and shadows with that much contrast count too.
+export function outlineWidth(img, { region: box, k = 12, t = 50 } = {}) {
+  const { w, h, l } = region(img, box);
+  // (The box's extreme, along the rows and then along the columns; sign 1 for the largest, -1 for the smallest.)
+  const extreme = (src, sign) => {
+    const run = (from, n, rows, dx, dy) => {
+      const to = new Float32Array(w * h);
+      for (let y = 0; y < rows; y++) for (let x = 0; x < n; x++) {
+        let m = -Infinity;
+        for (let j = Math.max(0, x - k); j <= Math.min(n - 1, x + k); j++) m = Math.max(m, from[y * dy + j * dx]);
+        to[y * dy + x * dx] = m;
+      }
+      return to;
+    };
+    return run(run(Float32Array.from(src, (v) => sign * v), w, h, 1, w), h, w, w, 1).map((v) => sign * v);
+  };
+  const hi = extreme(l, 1), lo = extreme(l, -1), at = (i) => (l[i] - lo[i]) / Math.max(hi[i] - lo[i], 1);
+  let area = 0, length = 0;
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const i = y * w + x, f = at(i);
+    if (hi[i] - lo[i] < t) continue;
+    if (f > 0.25 && f < 0.75) area++;
+    if (x && (f >= 0.5) !== (at(i - 1) >= 0.5)) length++;
+    if (y && (f >= 0.5) !== (at(i - w) >= 0.5)) length++;
+  }
+  return length ? area / length : 0;
+}
+
 // Foam on a sea, for the measures below: each pixel's luminance (linear: the levels undone with the power 2.2
 // the page encodes with) over the water's, the median of its row and of the 8 rows either side of it (the water
 // pales with distance, row by row). For views without the sun's glitter, whose sparkles would count as foam.
@@ -1095,4 +1145,4 @@ export function straightRun(img, { region: box, pct = 80, tol = 8, gap = 3, step
   return best;
 }
 
-export const MEASURES = { blobRelief, tileRepeat, straightRun, fray, foamCover, foamLight, foamRepeat, foamBig, foamWays, foamLong, lumaPct, brightColour, meanColour, cover, coverRise, coverFall, exposureStep, balanceStep, lumaRise, flatPlate, clumping, regularity, spectrumPeak, detailScale, specksCv, speckDensity, grain, pixelPairs, verticalWalls, edgeRatio, relief, blobSize, lineDip, columnJump, patchStops, stars, starLight, starColour, starShape, texture, fringe, rollEven, rollLong };
+export const MEASURES = { darkPieces, blobRelief, tileRepeat, straightRun, fray, outlineWidth, foamCover, foamLight, foamRepeat, foamBig, foamWays, foamLong, lumaPct, brightColour, meanColour, cover, coverRise, coverFall, exposureStep, balanceStep, lumaRise, flatPlate, clumping, regularity, spectrumPeak, detailScale, specksCv, speckDensity, grain, pixelPairs, verticalWalls, edgeRatio, relief, blobSize, lineDip, columnJump, patchStops, stars, starLight, starColour, starShape, texture, fringe, rollEven, rollLong };
