@@ -5505,6 +5505,49 @@
    "fixed": "#204"
   },
   {
+   "name": "base-low-sun-join-0.3km",
+   "q": "date=80&time=17.43&alt=0.3&cloud=0.7&cirrus=0.2&yaw=-95&pitch=8&speed=0&quality=high",
+   "reported": "2026-12-22",
+   "wrong": "a pale blue patch with a crisp outline across the warmer underside of a broken layer (#314)",
+   "measures": [
+    {
+     "measure": "flatPlate",
+     "region": [
+      0.48,
+      0.05,
+      0.23,
+      0.21
+     ],
+     "over": 12,
+     "max": 0.018
+    },
+    {
+     "measure": "meanColour",
+     "of": "bg",
+     "region": [
+      0.48,
+      0.05,
+      0.23,
+      0.21
+     ],
+     "max": 1
+    },
+    {
+     "measure": "texture",
+     "region": [
+      0.48,
+      0.05,
+      0.23,
+      0.21
+     ],
+     "max": 0.026
+    }
+   ],
+   "note": "The upper middle of the base at a low sun. Test the area of the largest smooth patch 12 levels brighter than its surroundings, the blue over green of the region, and the local contrast there. On #319 these were 0.031, 1.106 and 0.052. Lighting both sides alike but keeping their separate back depths turned the plate dark and left contrast at 0.036. With one depth at the base the measures are 0.005, 0.849 and 0.017.",
+   "bad": "#319",
+   "fixed": "#326"
+  },
+  {
    "name": "base-ovals-day-0.3km",
    "q": "alt=0.3&cloud=0.7&date=172&time=15&pitch=30&yaw=270&speed=0",
    "reported": "2026-12-02",
