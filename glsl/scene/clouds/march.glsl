@@ -234,6 +234,13 @@ void clouds(vec3 o, vec3 d, float ta, float tb, float jitter,
   // share, up to 60 m out: in thin cloud round the eye, a ray that landed
   // past it never saw it, and its neighbour that landed in it went back and
   // drew it, so the mist broke into dots of clear sky and grey.
+  // A ray leaving a thin patch can meet the same deck again far
+  // off towards the horizon. A tenth of the light from there can
+  // put the patch behind ten km of mist. In the second pass weight the
+  // light and distance by the transmission through mist as thick
+  // as at the eye.
+  // The map still uses ordinary distances to find the light.
+  float loss = 0.0, firstMist = -1.0, arrived = 0.0, arriving = 0.0;
   bool within = ta <= 0.0;
   float lead = within ? jitter * COARSE * dsAir : 1e9;
   float t = ta + jitter * (within ? FINE * ds : COARSE * dsAir), wsum = 0.0, tsum = 0.0, formSum = 0.0, beyond = 1e9;
@@ -277,6 +284,7 @@ void clouds(vec3 o, vec3 d, float ta, float tb, float jitter,
   // clear air, and slow down to a pixel's worth near a cloud, so that its
   // edge comes out crisp. came: the step that led here.
   bool inFog = false;   // the eye is in a cloud
+  float wetHere = 0.0;
   float fPrev = 1.0, came = within ? ds : COARSE * dsAir;
   int walk = 0;
   float skipped = 0.0;
@@ -319,7 +327,13 @@ void clouds(vec3 o, vec3 d, float ta, float tb, float jitter,
       p = d * t;
       f = cloudField(p, lod, true, y, bump, body, edge, lump, q, fb);
       if (f > 0.0) cavE = heapCav;
-      if (f > 0.0 && within) inFog = true;
+      if (f > 0.0 && within) {
+        inFog = true;
+        wetHere = uWet * (1.0 - formAt);
+      }
+      if (within && uStage > 0.5 && uWet > 0.0 && uCloud > 0.4) {
+        loss = mistBase(deckCover(vec2(0.0)), formAt) * mistLevel(overBase);
+      }
       within = false;
       if (f > 0.0 && came > 1.5 * ds) {
         // Strode into a cloud: go back and walk, though not to before the
@@ -378,6 +392,14 @@ void clouds(vec3 o, vec3 d, float ta, float tb, float jitter,
         float w = Tc * a;
         wsum += w;
         tsum += w * t;
+        float seen = w;
+        if (loss > 0.0) {
+          // The first sample sets the origin, so that the weights
+          // stay large enough to divide by, even in very thick mist.
+          if (firstMist < 0.0 && w > 0.0) firstMist = t;
+          seen *= exp(-min(40.0, loss * max(t - firstMist, 0.0)));
+          arrived += seen;
+        }
         // In the cloud round the eye the ray can end at the base with
         // a whole deck still overhead. Keep its two-stream light intact
         // by giving those samples the same weight as a heap.
@@ -387,6 +409,7 @@ void clouds(vec3 o, vec3 d, float ta, float tb, float jitter,
         // step cost 0.3 ms of the frame.)
         if (waiting) {
           pend += w;
+          arriving += seen;
           if (Tc <= TcStar) {
             // The point: where in this step the depth reaches it.
             float tau0 = log(TcIn / (Tc + w)), tau1 = log(TcIn / max(Tc, 1e-30));
@@ -396,10 +419,10 @@ void clouds(vec3 o, vec3 d, float ta, float tb, float jitter,
             break;
           }
         } else {
-          sOne += w * one;
-          sMany += w * many;
-          sAmb += w * amb;
-          sLean += w * lean;
+          sOne += seen * one;
+          sMany += seen * many;
+          sAmb += seen * amb;
+          sLean += seen * lean;
         }
       } else {
         // Out of the cloud: a cloud whose point the ray did not reach (a
@@ -477,7 +500,7 @@ void clouds(vec3 o, vec3 d, float ta, float tb, float jitter,
         // heap (10 m). The turned maps from orbit can be steeper.
         if (Q_MARCH >= 3.0 && uAlt <= ORBIT_KM.x) {
           float rise = max(0.0, d.y + (t + COARSE * dsAir) / RG);
-          next = max(next, min((-overBase - 0.01 * formAt) / (rise + 0.02), COARSE * dsAir));
+          next = max(next, min((-overBase - baseDrop(formAt) - 0.01 * formAt) / (rise + 0.02), COARSE * dsAir));
         }
         next = min(next, lead);
         lead = 1e9;
@@ -1152,7 +1175,7 @@ void clouds(vec3 o, vec3 d, float ta, float tb, float jitter,
       if (fog) under = colUnder;
       slabLevel *= smoothstep(0.4, 0.7, above / max(colUnder + above, 1e-3));
       float mu0 = clamp(sunUp, 0.0, 1.0), tDown = (1.0 + COLUMN * under) / (1.0 + COLUMN * (above + under));
-      vec2 deck = fog ? throughDeck(mu0, tDown, dot(d, upL), COLUMN * under / (1.0 + COLUMN * under))
+      vec2 deck = fog ? throughDeck(mu0, tDown, dot(d, upL), (COLUMN * under + 0.3 * uWet * (1.0 - formAt)) / (1.0 + COLUMN * under))
                       : throughDeck(mu0, tDown, max(dot(d, upL), 0.0), 0.0);
       float below = fog ? 1.0 : basal * smoothstep(2.0, 6.0, above);
       // From below a deck shows dark cells with bright rims. Make each
@@ -1228,11 +1251,12 @@ void clouds(vec3 o, vec3 d, float ta, float tb, float jitter,
       float low = 1.0 - smoothstep(0.05, 0.35, uLight.y);
       lean = (1.0 - below) * low * SKYV.x * skyDark * 2.356 * skyLean;
       // The samples that waited for this point take its light.
-      sOne += pend * one;
-      sMany += pend * many;
-      sAmb += pend * amb;
-      sLean += pend * lean;
+      sOne += arriving * one;
+      sMany += arriving * many;
+      sAmb += arriving * amb;
+      sLean += arriving * lean;
       pend = 0.0;
+      arriving = 0.0;
       waiting = false;
     }
     fPrev = f;
@@ -1243,12 +1267,27 @@ void clouds(vec3 o, vec3 d, float ta, float tb, float jitter,
   if (Tc < CLOUD_MIN_T) Tc = 0.0;
   if (uStage > 0.5 && wsum > 0.0) {
     tBar = tsum / wsum;
+    // Put the cloud where the same share gets through. At very low
+    // extinction the log loses precision, so keep the ordinary mean.
+    // The sky pass applies the mist once, over that distance. Divide
+    // the light here by the same share to keep its colour.
+    if (loss > 0.0 && arrived > 0.0) {
+      float share = min(arrived / wsum, 1.0);
+      float depth = firstMist - log(share) / max(loss, 1e-5);
+      tBar = mix(tBar, min(tBar, depth), smoothstep(0.0, 0.01, loss));
+      sOne /= share;
+      sMany /= share;
+      sAmb /= share;
+      sLean /= share;
+    }
     // In cloud round the eye, all pixels show it some 20 m off, and in
     // flight the mean moved every pixel's past by the same way: the strip
     // that each frame uncovers kept its edge across the picture, in faint
     // upright bands. The distance strays there by a fifth from pixel to
     // pixel, within what the mean takes for the same thing.
-    if (inFog) tBar *= exp2(0.5 * hash(gl_FragCoord.xy + 2.37 * uPass + 41.7) - 0.25);
+    // Dense mist already separates the light of near and far patches.
+    // Large changes of the distance here broke the mist into moving dots.
+    if (inFog) tBar *= exp2(mix(0.5, 0.075, wetHere) * (hash(gl_FragCoord.xy + 2.37 * uPass + 41.7) - 0.5));
     // A thin sheet lets light escape before it scatters again. Looking
     // down with the light high, keep (1 - t) / (1 + 12 t) of the multiple
     // term (fit to traced paths, see design.md). Use the whole ray, with

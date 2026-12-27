@@ -105,6 +105,7 @@ part's lines, so an error on it names a line past the root's end.
 | `clouds/maps.glsl` | The clouds' depth maps: their uniforms, axes and reads (`mapAt`, `mapDepth`). |
 | `middle.glsl` | The middle clouds, whole: their uniforms, rolls, cells, sheet, density, columns and light. The root's middle clouds' markers stand around its include line. |
 | `clouds/shadows.glsl` | `cloudShadow`, `lightSpread`, `columnDepth`, the sea's shadow and light under the clouds (`seaShadow`, `seaThrough`), the shadow map's texel (`SHADOW_MAP`). |
+| `clouds/mist.glsl` | `mistFor`, `mistStep`, `mistShare`, the light and thickness of the mist beside a wet low layer. |
 | `clouds/march.glsl` | `throughDeck`, `skyThrough`, `hg`, `airRun`, `marchReach`, and `clouds()`: the low clouds' march and light, one function of some 1,000 lines. |
 | `sea.glsl` | The sea: `SEA`, its body's colour, `skyAt`, the waves' slopes, the glitter, the tilt of the footprint, `addSea`. |
 | `land.glsl` | The land probe (`?land=1`): its tiles, spectra, `landAt`, `addLand`. The root's `#ifdef LAND` stands around its include line. |
@@ -1674,10 +1675,9 @@ the joins between its kinds drew flat-topped blocks, walls and rims.)
     0.025). Where they stand is the field's own business (Towers, below).
   - `depth`: a sheet's 0.3 to 1.4 km (G and R); a heap's 0.6 to 1.8 km, most of them under 1 km (G squared: deeper, a heap
     before the sun was two lobes one on the other).
-- **The layer's record** (`state.low` in the JS; `uLow`, `uLowTowers`): five
-  values beside the amount that `cloudLayer` and the sheet's shape take
-  from the page, not from constants. As the page opens they are 0, 1, 0, 0
-  and 1, and the picture is the one described here. No control sets them
+- **The layer's record** (`state.low` in the JS, `uLow`, `uLowTowers` and `uWet`). Six
+  values beside the amount describe the layer. As the page opens they
+  are 0, 1, 0, 0, 1 and 0. No control sets them
   yet (test parameters do, see
   [development.md](development.md#url-parameters)); a weather will (#84).
   - `base` (0 to 2.25 km): added to `level`.
@@ -1718,6 +1718,53 @@ the joins between its kinds drew flat-topped blocks, walls and rims.)
       near the eye left the billows of the fine noise unshaded within a few
       km under a low sun: a flat zone that met the textured sheet in an
       arc). From below, the cells of the base show 0.3 as much.
+  - `wet` (0 to 1) runs from dry weather to rain. The base of a wet
+    sheet hangs lower under its clumps. Its two noises already read for
+    shape (`n` and `m`) move it by up to `baseDrop`, 145 m in rain.
+    The distance falls with the square of the share of sheet, to zero
+    among heaps. The first test of height and the stride up to the layer
+    allow for that drop. Both the veil that closes the gaps and the
+    smoothing of the fine noise fade from this local base. Fading only
+    one left a level line across the view on the way into cloud.
+    - The mist (`mist.glsl`) depends on the share of sheet and the
+      square of its cover, and on `haze` to the power 0.65. At `haze` 1,
+      in rain under a whole sheet, the extinction at its mean base is
+      9 per km. At a distance x below the base divide this by
+      `1 + x / MIST_X` (`MIST_X` = 18 m). Above the base the mist dies
+      away in 120 m as cloud takes over. On the tops a thinner mist
+      reaches 2.05 per km over a smooth sheet in rain, a twentieth
+      of it over cells. It falls by a factor of e each 320 m upward
+      and each 30 m downward. Neither mist changes the exposure rule.
+      The column map and picture share `uWet` and the layer key.
+    - `mistStep` takes the mean extinction between the heights at the
+      ends of a piece of the ray, from an integral at each end. Below
+      2 m of height difference it uses the middle height. `mistShare`
+      weighs both lights where air and mist share a path. The lower
+      mist takes the light of the base, also on the sea's reflected ray.
+      The upper mist takes diffuse light. A second forward lobe gave
+      a gold band across the horizon in the direction of a low sun.
+    - On the table path, split the ray in the mist at 1.5, 4.5, 13.5,
+      40.5 and 121.5 km, as well as at the layers. Each cut reads the
+      table at its own distance, including the last sample in shade.
+      One interval out to the horizon coloured the mist with the light
+      at the far end. A cut leaves the next cloud layer to be taken
+      when the ray actually reaches it. In the intervals that the mist
+      divides, each one gets a quarter of the usual shadow samples
+      (at least two), with the same spacing law within it. A cloud
+      before the first cut gets all the samples as usual.
+    - Close to the base a ray can cross a nearby cloud and then meet
+      the same deck again far away. Where the ray just misses the sea
+      the second cloud can put the mean distance kilometres into fog,
+      leaving a dark line along the horizon. In the second pass in
+      mist, take the mean of the shares of light that get through the
+      mist instead. For each contribution at distance `t` with weight
+      `w` take `w * exp(-loss * (t - firstMist))`, using the extinction
+      at the eye and measuring from the first cloudy sample. Give each
+      light the same weights. Divide their sums by the mean share so
+      that the mist on the final ray, applied once at the distance
+      given by that share, leaves the right amount of each light.
+      As the extinction drops below 0.01 per km, ease back to the
+      ordinary mean distance to avoid loss of precision in the log.
   - An even or a thin sheet (`even`: `smooth`, or twice what `depth` is
     under 1) has a level top, and on it the depth over the light's first
     two steps (`tauF`) was all or nothing: the first step's middle, 25 m
@@ -2365,7 +2412,10 @@ grows with them.
   thin at rest. In a cloud round the eye, the distance given to the mean
   (`tBar`) strays by up to a fifth from pixel to pixel: with one distance
   for all, the strip uncovered by each frame kept its edge in the mean as
-  a faint upright band.
+  a faint upright band. In a sheet in rain the variation falls to
+  about 3% each way. The mist makes the light sensitive to that
+  distance and a larger variation breaks it into moving dots.
+  In heaps and in a dry layer the variation stays as before.
 - The plan must not jump where the end of the ray does: a ray that meets
   the sea is planned as if the sea were a mirror and the ray went on up to
   `CT`. So a cloud in front of the horizon looks the same above and below

@@ -1291,6 +1291,7 @@ import { landSayPlace } from './labels.js';
         ['uniform1f', 'uCloud', v.cloud],
         ['uniform4fv', 'uLow', lowUniform()],
         ['uniform1f', 'uLowTowers', state.low.towers],
+        ['uniform1f', 'uWet', state.low.wet],
         ['uniform1f', 'uWind', state.wind],
         ['uniform2fv', 'uDrift', state.drift],
         ['uniform2fv', 'uPlace', state.place],
@@ -1672,7 +1673,7 @@ import { landSayPlace } from './labels.js';
     // (Of the map's program p, into L: its uniforms, and its textures' units. Also for its program with CELLS.)
     const shadowUniforms = (p, L) => {
       gl.useProgram(p);
-      for (const n of ['uRes', 'uAlt', 'uDir', 'uColumnMap', 'uLayer', 'uDrift', 'uPlace', 'uBigOn', 'uCloud', 'uLow', 'uLowTowers']) L[n] = gl.getUniformLocation(p, n);
+      for (const n of ['uRes', 'uAlt', 'uDir', 'uColumnMap', 'uLayer', 'uDrift', 'uPlace', 'uBigOn', 'uCloud', 'uLow', 'uLowTowers', 'uWet']) L[n] = gl.getUniformLocation(p, n);
       gl.uniform1i(gl.getUniformLocation(p, 'uNoise'), 2);
       gl.uniform1i(gl.getUniformLocation(p, 'uHeads'), 22);
       gl.uniform1i(gl.getUniformLocation(p, 'uTower'), 30);
@@ -2385,6 +2386,7 @@ import { landSayPlace } from './labels.js';
         gl.uniform2fv(L.uDrift, state.drift);
         gl.uniform2fv(L.uPlace, state.place);
         gl.uniform2f(L.uBigOn, bigOn(v.alt), turned);
+        gl.uniform1f(L.uWet, state.low.wet);
         gl.uniform1f(L.uCloud, v.cloud);
         gl.uniform4fv(L.uLow, lowUniform());
         gl.uniform1f(L.uLowTowers, state.low.towers);

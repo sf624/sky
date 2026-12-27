@@ -29,6 +29,7 @@ import { assemble } from './glsl.js';
       'scene/middle.glsl',
       'scene/clouds/shadows.glsl',
       'scene/clouds/march.glsl',
+      'scene/clouds/mist.glsl',
       'scene/sea.glsl',
       'scene/land.glsl',
       'scene/cirrus/sheets.glsl',
