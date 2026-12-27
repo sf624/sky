@@ -25,6 +25,7 @@
 #include "scene/clouds/shadows.glsl"
 
 #include "scene/clouds/march.glsl"
+#include "scene/clouds/mist.glsl"
 
 #include "scene/sea.glsl"
 

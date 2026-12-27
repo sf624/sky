@@ -55,6 +55,7 @@ import { wrap, loaded, update } from './loop.js';
   const WEATHER_SLIDERS = ['cloud', 'mid', 'cirrus', 'haze', 'wind'];
   // (Not named in a weather: no cloud of that layer, the haze and the wind as at first, the record as at first.)
   const WEATHER_FIRST = { cloud: 0, mid: 0, cirrus: 0, haze: +haze.defaultValue, wind: +wind.defaultValue }, MID_FIRST = { ...state.midLayer };
+  const LOW_FIRST = { ...state.low };
   const weatherList = document.getElementById('weather'), weatherOut = document.getElementById('weatherOut');
   // chosen: { w, values: the sliders after their rounding, mid: the record, random } or null.
   let chosen = null;
@@ -132,7 +133,7 @@ import { wrap, loaded, update } from './loop.js';
     }
   }
   for (const id in sliders) if (params.has(id)) document.getElementById(id).value = params.get(id);
-  // The low layer's record, for tests (low.base, low.depth, low.form, low.smooth, low.towers): no control sets it yet.
+  // The low layer's record, for tests. A query can set each field (low.base, low.wet and so on).
   {
     const low = {};
     for (const k in state.low) if (params.has('low.' + k) && isFinite(parseFloat(params.get('low.' + k)))) low[k] = parseFloat(params.get('low.' + k));
@@ -427,4 +428,4 @@ import { wrap, loaded, update } from './loop.js';
       toNow();
     }, () => { hereButton.title = TEXT[LANG].hereFailed; }, { timeout: 20000, maximumAge: 600000 });
   });
-export { sliders, readInputs, MID_FIRST, showWeather, weatherAt, pixels, setAltitude, rate, playing, pace, setLast, schedule, setPlaying, toNow };
+export { sliders, readInputs, LOW_FIRST, MID_FIRST, showWeather, weatherAt, pixels, setAltitude, rate, playing, pace, setLast, schedule, setPlaying, toNow };

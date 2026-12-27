@@ -128,6 +128,8 @@ float topsH;
 // Worley noise erodes its edge (cloudField). The field is CF_K times that
 // density before it is clamped: nought at the surface, negative outside
 // (roughly the distance in km, for the strides).
+// How far the rags of a low sheet can hang under its base, in dry weather and in rain (km).
+float baseDrop(float form) { return 0.145 * uWet * (1.0 - form) * (1.0 - form); }
 const float CF_K = 0.5;             // the field per unit of density
 const float CF_FULL = 0.18;         // the density (0 to 1) at which a cloud is as dense as SIGMA
 const float CF_ERODE = 0.5;         // how much density the fine noise takes off a sheet at most
@@ -519,4 +521,17 @@ vec4 headsEach(vec4 h, vec4 km, inout float gate) {
 float headsKm(vec4 h, vec4 km, inout float gate) {
   vec4 e = headsEach(h, km, gate);
   return e.r + e.g + e.b + e.a;
+}
+
+// Extinction per km at the base of a wet sheet, then its fraction at
+// height x above the base. Shared by the march and the air on the ray.
+const vec2 MIST = vec2(1.5, 7.0);
+const float MIST_X = 0.018, MIST_UP = 0.12, MIST_HAZE = 0.65;
+float mistBase(float cover, float form) {
+  return cover * cover * (1.0 - form) * pow(uHaze, MIST_HAZE) * MIST.x * (pow(MIST.y, uWet) - 1.0);
+}
+float mistLevel(float x) {
+  if (x < 0.0) return 1.0 / (1.0 - x / MIST_X);
+  float y = max(1.0 - x / MIST_UP, 0.0);
+  return y * y;
 }
