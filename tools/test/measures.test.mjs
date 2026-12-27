@@ -383,6 +383,33 @@ test('fray: a patch with a smooth outline scores about 1, one frayed into filame
   assert.equal(M.fray(pic(W, H, () => 100)), 0);
 });
 
+test('darkPieces counts whole silhouettes and skips the edge and small specks', () => {
+  // Two 5 by 5 squares meet at a corner. Four more touch the crop.
+  const squares = [[8, 8], [13, 13], [1, 8], [22, 8], [8, 1], [8, 22]];
+  const clouds = pic(28, 28, (x, y) => {
+    if (x === 20 && y === 18) return 20;
+    return squares.some(([a, b]) => x >= a && x < a + 5 && y >= b && y < b + 5) ? 110 : 220;
+  });
+  const region = [1 / 28, 1 / 28, 26 / 28, 26 / 28];
+  assert.equal(M.darkPieces(clouds), 6);
+  assert.equal(M.darkPieces(clouds, { region }), 2);
+  assert.equal(M.darkPieces(clouds, { region, area: 1 }), 3);
+  assert.equal(M.darkPieces(clouds, { region, t: 109 }), 0);
+  assert.equal(M.darkPieces(pic(16, 16, () => 90)), 0);
+});
+
+test('outlineWidth: a disc with a hard edge scores under 1, one with a ramp of 12 px half of that, a faint one 0', () => {
+  const W = 160, H = 120, disc = (wide, top = 200) => pic(W, H, (x, y) => {
+    const d = 35 - Math.hypot(x - W / 2, y - H / 2);
+    return 60 + (top - 60) * Math.min(1, Math.max(0, d / wide + 0.5));
+  });
+  const hard = M.outlineWidth(disc(1)), soft = M.outlineWidth(disc(12));
+  assert.ok(hard < 1, `hard: ${hard}`);
+  // (Counted in steps along the pixels' sides the half-way line of a disc is 4 / pi times its own length.)
+  assert.ok(Math.abs(soft - 6 * Math.PI / 4) < 0.7, `soft: ${soft}`);
+  assert.equal(M.outlineWidth(disc(12, 90)), 0);
+});
+
 // A sea for the foam measures: dark blue water (lighter towards the top, as with distance) and ellipses of foam.
 // Each piece: [x, y, half-length, half-width, angle in degrees, level or [r, g, b]].
 function sea(pieces, w = 320, h = 200) {

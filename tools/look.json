@@ -1096,6 +1096,102 @@
    "note": "Open. Limits from #107, the page before #104: relief at least 0.9 times its value, blobs at most 1.25 times. For the heaps of #235 (2026-12-15): relief at least 0.029 (0.0333 before; 0.0320 measured) and blobs at most 0.32 (0.154 before; 0.252 measured), as in cumulus-few-4km-down. The relief at each blob's own scale: 2.98 against main's 2.75."
   },
   {
+   "name": "cumulus-rim-dusk-0.3km",
+   "q": "date=80&time=18.3&alt=0.3&cloud=0.2&cirrus=0.7&yaw=90&pitch=10",
+   "reported": "2026-11-16",
+   "wrong": "heaps and their torn-off pieces with outlines as hard as cut paper, no thin rim that frays (#8: 'the outline is too tight, and there are no wisps')",
+   "measures": [
+    {
+     "measure": "outlineWidth",
+     "region": [
+      0.1,
+      0.1,
+      0.3,
+      0.4
+     ],
+     "min": 2.5,
+     "max": 7
+    },
+    {
+     "measure": "darkPieces",
+     "region": [
+      0.1,
+      0.1,
+      0.35,
+      0.4
+     ],
+     "min": 1,
+     "max": 3
+    },
+    {
+     "measure": "lumaPct",
+     "region": [
+      0.1,
+      0.1,
+      0.35,
+      0.4
+     ],
+     "p": 10,
+     "max": 110
+    },
+    {
+     "measure": "lumaPct",
+     "region": [
+      0.1,
+      0.1,
+      0.35,
+      0.4
+     ],
+     "p": 25,
+     "min": 115
+    }
+   ],
+   "bad": "#304",
+   "fixed": "#312",
+   "note": "Look at the loose cloud on the left against the pink sky. At #319 the edge was 1.44 px wide and five pieces stood apart. The wider box includes the whole group. Keep at least a tenth of that box dark and most of the sky clear. The number of silhouettes does not measure how round they are."
+  },
+  {
+   "name": "cumulus-gap-1.28km",
+   "q": "date=80&time=14&lat=35&alt=1.28&at=97.25,88.89&cloud=0.5&cirrus=0&mid=0&wind=0&yaw=0&pitch=-90&quality=max&res=1",
+   "reported": "2026-12-28",
+   "wrong": "a fringe around a tiny, very flat dome filled a clear lane with scraps, hundreds of metres outside the disc",
+   "measures": [
+    {
+     "measure": "lumaPct",
+     "region": [
+      0.35,
+      0.35,
+      0.3,
+      0.4
+     ],
+     "p": 95,
+     "max": 135
+    }
+   ],
+   "bad": "trial of #312 without the distance bound",
+   "fixed": "#312",
+   "note": "Look straight down at the blue sea in the middle, away from the sun glitter. A narrow fringe on a cloud must not grow a new cloud here."
+  },
+  {
+   "name": "cumulus-crowns-crisp-3km",
+   "q": "date=80&time=14&alt=3&cloud=0.5&cirrus=0.2&yaw=120&pitch=-6",
+   "reported": "2026-12-15",
+   "wrong": "heaps soft all over, like a picture out of focus: a thin rim belongs on flanks and loose pieces, not on the rising heads (a guard for #8's rim; the owner's report of a blurred picture is #254)",
+   "measures": [
+    {
+     "measure": "outlineWidth",
+     "region": [
+      0.0,
+      0.35,
+      1.0,
+      0.15
+     ],
+     "max": 3.3
+    }
+   ],
+   "note": "The row of crowns against the sky: 2.69 px on main at #319. Keep the tops sharp when thinning the loose pieces."
+  },
+  {
    "name": "dusk-eye-line-1.5km",
    "q": "date=327&time=16.75&alt=1.5&at=46.18,-22.87&yaw=120&pitch=6&cloud=0.5",
    "reported": "2026-11-23",
