@@ -762,16 +762,17 @@ export function starColour(img, { region: box, k = 4, t = 12, tMax = 40, r = 1, 
   return s[1] > 0 ? (of === 'rg' ? s[0] : s[2]) / s[1] : 0;
 }
 
-// starShape: how drawn out the brightest points of light are. For each of the opt.n (default 12) points of
+// starShape: the shape of the brightest points of light. For each of the opt.n (default 12) points of
 // `stars` that stand furthest over their surroundings (opt.t default 30), in a window of (2r+1)^2 px (opt.r
 // default 6): the luma over the median of the window's rim, where it is at least a quarter of the point's own;
 // the ratio of the long axis of its second moments to the short one (each at least 0.08 px^2, about a
-// pixel's). The median over the points: a point 1.1 to 1.4, a streak 2 and more.
-export function starShape(img, { region: box, k = 4, t = 30, n = 12, r = 6 } = {}) {
+// pixel's). The median over the points: a point 1.1 to 1.4, a streak 2 and more. With of: 'radius', take
+// the RMS distance from the light's centroid in pixels. This catches a soft spot even when it stays round.
+export function starShape(img, { region: box, k = 4, t = 30, n = 12, r = 6, of = 'ratio' } = {}) {
   const R = region(img, box), { w, h, l } = R;
   const pts = lightPoints(R, k, t).filter((p) => p.x >= r && p.y >= r && p.x < w - r && p.y < h - r);
   pts.sort((a, b) => b.over - a.over);
-  const ratios = [];
+  const values = [];
   for (const p of pts.slice(0, n)) {
     const rim = [];
     for (let d = -r; d <= r; d++) rim.push(l[(p.y - r) * w + p.x + d], l[(p.y + r) * w + p.x + d], l[(p.y + d) * w + p.x - r], l[(p.y + d) * w + p.x + r]);
@@ -784,9 +785,9 @@ export function starShape(img, { region: box, k = 4, t = 30, n = 12, r = 6 } = {
     }
     const cx = sx / s, cy = sy / s, a = sxx / s - cx * cx, c = syy / s - cy * cy, b = sxy / s - cx * cy;
     const m = (a + c) / 2, q = Math.sqrt(((a - c) / 2) ** 2 + b * b);
-    ratios.push(Math.sqrt(Math.max(m + q, 1e-6) / Math.max(m - q, 0.08)));
+    values.push(of === 'radius' ? Math.sqrt(Math.max(a + c, 0)) : Math.sqrt(Math.max(m + q, 1e-6) / Math.max(m - q, 0.08)));
   }
-  return median(ratios);
+  return median(values);
 }
 
 // texture: the contrast of detail some 5 to 50 px across, against the light round about: the luma, cleared of

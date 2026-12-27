@@ -336,6 +336,18 @@ test('starShape: points near 1, dotted streaks well over 2', () => {
   assert.ok(M.starShape(streaks) > 2.5, `streaks ${M.starShape(streaks)}`);
 });
 
+test('starShape radius measures a round blur in pixels about its centroid', () => {
+  const radius = (img) => M.starShape(img, { of: 'radius' });
+  const spot = (width, sky) => pic(40, 40, (x, y) => sky + (x >= 15 && x < 15 + width && y >= 15 && y < 15 + width ? 120 : 0));
+  assert.equal(radius(spot(1, 30)), 0);
+  // Four equally bright pixels straddle the centre. Each lies half a pixel from it along both axes.
+  assert.ok(Math.abs(radius(spot(2, 10)) - Math.SQRT1_2) < 1e-6);
+  assert.equal(M.starShape(spot(2, 10)), M.starShape(spot(4, 60)));
+  assert.ok(radius(spot(4, 60)) > 2 * radius(spot(2, 10)));
+  assert.equal(radius(spot(4, 60)), radius(spot(4, 5)));
+  assert.equal(radius(spot(0, 30)), 0);
+});
+
 test('judge: a measure against another entry\'s still is their ratio', () => {
   const a = pic(20, 20, () => 40), b = pic(20, 20, () => 20);
   const e = { name: 'up', measures: [{ measure: 'lumaPct', against: 'level', max: 1.5 }] };

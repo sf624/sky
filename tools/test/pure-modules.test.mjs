@@ -113,6 +113,50 @@ test('exposure: smooth01 eases from 0 to 1, luminance of white is 1, NIGHT a sma
   assert.ok(E.NIGHT > 0 && E.NIGHT < 1e-6, E.NIGHT);
 });
 
+test('exposure: extra sensitivity to stars follows dark adaptation throughout the frame', t => {
+  const { state } = M.state;
+  const { alt, elev } = state;
+  t.after(() => Object.assign(state, { alt, elev }));
+  const { starGapFor, shownFor } = M.exposure;
+  const { STAR_EXPO, NIGHT_OPEN } = M.constants;
+  // Daylight on Earth with black space above it. Neither moon nor dusk can raise a star to night exposure.
+  state.alt = 400;
+  state.elev = 7.47;
+  assert.deepEqual(starGapFor(-0.302), [0, 0]);
+  // Once the sun has set, the exposure still has to open up.
+  state.elev = -30;
+  assert.deepEqual(starGapFor(5.5), [0, 0]);
+  const half = starGapFor(7.25), mid = shownFor(7.25);
+  assert.deepEqual(half, [(STAR_EXPO - mid) / 2, (NIGHT_OPEN - mid) / 2]);
+  for (const e of [9, 12, 15, 18]) {
+    const shown = shownFor(e);
+    assert.deepEqual(starGapFor(e), [Math.max(0, STAR_EXPO - shown), NIGHT_OPEN - shown]);
+  }
+});
+
+test('exposure: the Earth can be in twilight while the sun still shines on the observer', t => {
+  const { state } = M.state;
+  const { alt, elev } = state;
+  const { starGapFor, shownFor } = M.exposure;
+  const { STAR_EXPO, NIGHT_OPEN } = M.constants;
+  for (const _ of M.atmosphere.buildDepths());
+  t.after(() => Object.assign(state, { alt, elev }));
+  const e = 9;
+  const full = () => [STAR_EXPO - shownFor(e), NIGHT_OPEN - shownFor(e)];
+  state.alt = 400;
+  // Facing the sun above the limb. The meter opens up for the dark Earth below.
+  state.elev = -19;
+  assert.deepEqual(starGapFor(e), [0, 0]);
+  state.elev = -21;
+  starGapFor(e).forEach((gap, i) => assert.ok(gap > 0 && gap < full()[i], gap));
+  state.elev = -23;
+  assert.deepEqual(starGapFor(e), full());
+  // At cruise the same sun has long since set.
+  state.alt = 11;
+  state.elev = -19;
+  assert.deepEqual(starGapFor(e), full());
+});
+
 test("exposure: the night eye's sky level (seenOf) leaves out what is black to the eye, smoothly", () => {
   const { seenOf, DARK } = M.exposure;
   const { DUSK_SHARE, BAND, DARK_SPAN } = M.constants;
