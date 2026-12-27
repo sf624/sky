@@ -1578,6 +1578,29 @@
    "note": "The brightest cells at one exposure: 82 bad, 110 fixed, as the fair weather's cumulus (110)."
   },
   {
+   "name": "mid-wisps-inside-5km",
+   "q": "date=300&time=8.2&lat=35&heading=78&yaw=-12&pitch=2&climb=7.4&cloud=1&low.form=1&low.smooth=0.8&low.depth=0.8&mid=0.68&midform=1&midbase=5.2&middepth=0.7&cirrus=0&haze=2.5&res=1&quality=max&at=-54.37221,93.32179&alt=5.37504",
+   "reported": "2026-12-22",
+   "wrong": "hard outlines across thin cloud seen from inside a layer of cells (#311)",
+   "measures": [
+    {
+     "measure": "grain",
+     "label": "local contrast",
+     "k": 12,
+     "region": [
+      0.09,
+      0.095,
+      0.78,
+      0.395
+     ],
+     "max": 0.36
+    }
+   ],
+   "bad": "#319",
+   "fixed": "#324",
+   "note": "The view of the climb with the base and the eye both raised by 3 km. The contrast against a 25 px mean counts the edges across the wisps, clear of the sun and of the deck below."
+  },
+  {
    "name": "mid-form-sheet-to-cells-11km-down",
    "q": "date=172&time=15.5&cirrus=0&cloud=0&alt=11&yaw=0&pitch=-60&mid=0.8",
    "sweep": {
