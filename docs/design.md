@@ -7360,6 +7360,32 @@ its share, `astray` (1 minus the sheet's share of the light), goes with
 the distance, in the fraction of the frame's depth below the next code
 (`0.75 / 65536` times the share, kept to 1/256 of a step).
 
+A wisp of middle cloud by the eye can cross many pixels in one frame.
+Against the sky, within 300 m, a pixel starts to follow it in earnest
+when it hides 15 percent of the sky and moves with it at 50 percent.
+Holding the sky still up to that first point drew a sharp arc on a
+soft edge in flight. Let the fainter part move a little too. Its share
+of the motion grows from zero to 0.08 times the distance in kilometres,
+as the fraction hidden goes from zero to 0.15. This leaves the pixel
+at least 12.5 km away while the wisp is faint, even when the wisp
+itself is only metres away. Following all its motion left dots beside
+the cirrus. Take less of the motion where cirrus gives more of the
+light. By 1 km the usual rule by light and opacity applies.
+
+Near the sun or moon, a close cloud can hide the disc and give a
+bright patch of its own. The peak of the light scattered forwards
+follows the direction of the light. Moving it with the cloud drew the
+peak out along the flight. Reduce the cloud's share of the motion in
+that patch. The effect is strongest within 800 m of the eye and 3.6
+degrees of the light, where the cloud hides at least 55 percent of
+the sky. It fades to zero by 3.5 km, 16 degrees or 15 percent hidden.
+
+At the centre retain one percent of the motion and let the mean check
+the old samples against the new frame (`midAstray`). With no motion
+at all, the old light stayed too long as a wisp crossed the disc.
+The check falls off as the cube of the strength of the effect.
+Applying it across the whole patch brought back grain in the cloud.
+
 A star stays put, and so does a pixel that its light fills: by the
 stars' share of the pixel's light (`starL` against `L`), from 0.05 to
 0.25, the pixel's nearness falls to none. The cloud in front, which

@@ -1814,6 +1814,70 @@
    "note": "Flown: 46 frames of 50 ms at 900 km/h. The median elongation of the 12 brightest points. main 8446078: 4.33 (each frame the mean copied a star a cloud's step further, where a pixel's past was read at the cloud's place and found sky); the fix: 1.43; a still at the place reached: 1.12, a flight without the middle clouds 1.17."
   },
   {
+   "name": "mid-wisp-flight-6.37km",
+   "q": "date=300&time=8.2&lat=36.345&at=-80.2975132,60.1166738&heading=73&yaw=-16&pitch=3&climb=7.4&cloud=1&low.form=1&low.smooth=0.85&low.depth=0.77&mid=0.7&midform=1&midbase=5.935&middepth=1.25&cirrus=0&haze=0.75&res=1&quality=max&speed=500&alt=6.33518976&midrolls=0",
+   "reported": "2026-12-27",
+   "wrong": "#311, in flight a soft edge of middle cloud against the sky draws a sharp arc that is missing at rest",
+   "measures": [
+    {
+     "measure": "texture",
+     "region": [
+      0.364,
+      0.067,
+      0.312,
+      0.334
+     ],
+     "k1": 1,
+     "k2": 15,
+     "max": 0.012
+    }
+   ],
+   "bad": "#319",
+   "fixed": "#325",
+   "note": "At 500 km/h in a climb, the clear sky between the cells. A wisp close to the eye runs across it. The contrast of its edge was 0.022 on #319. Look for a sharp cut across the bright hole in the sky."
+  },
+  {
+   "name": "mid-glow-flight-5.45km",
+   "q": "date=300&time=8.2&lat=32.9&at=-80.9516921,59.9166713&heading=73&yaw=-14&pitch=5&climb=7.4&cloud=1&low.form=1&low.smooth=0.85&low.depth=0.77&mid=0.7&midform=1&midbase=5.095&middepth=1.25&cirrus=0&haze=0.75&res=1&quality=max&speed=500&alt=5.40634465&midrolls=0",
+   "reported": "2026-12-28",
+   "wrong": "the glow through a wisp slid off the sun during the climb at 500 km/h (#311)",
+   "measures": [
+    {
+     "measure": "lumaPct",
+     "region": [
+      0.076,
+      0.092,
+      0.015,
+      0.026
+     ],
+     "p": 50,
+     "min": 240
+    },
+    {
+     "measure": "lumaPct",
+     "region": [
+      0.076,
+      0.092,
+      0.015,
+      0.026
+     ],
+     "p": 50,
+     "against": "mid-glow-flight-5.45km",
+     "againstRegion": [
+      0.047,
+      0.078,
+      0.015,
+      0.026
+     ],
+     "label": "sun over trail",
+     "min": 1.01
+    }
+   ],
+   "bad": "#319",
+   "fixed": "#325",
+   "note": "Compare the centre of the glow with the patch 37 pixels to its left and 10 up. The median luma at the sun was 223 on main, less than at the trail. At rest it is 255 and about 3 percent above that patch."
+  },
+  {
    "name": "stars-through-cirrus-moon-0.3km-flown",
    "q": "weather=cirrus&date=80&alt=0.3&time=20.5&moon=14.75&yaw=24&pitch=50&speed=900",
    "reported": "2026-11-26",
