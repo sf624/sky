@@ -18,6 +18,17 @@ float cloudShadow(vec3 p) {
   return cloudShadow(p, vec2(0.0));
 }
 
+// The optical depth from the eye itself towards the light, for the glare:
+// the corner texel of the light's map, drawn each frame (see shadowTexel).
+// The map holds the depth from 16 heights 275 m apart, and a read between
+// two of them mixes in the cloud under the eye: flying just over a deck or
+// a heap, the sun stood in the clear and its glare was missing.
+float eyeShadow() {
+  if (uCloud <= 0.0) return 0.0;
+  float e = texelFetch(uShadow, ivec3(0), 0).x;
+  return SHADOW_ENC * e / max(1.0 - e, 1e-4);
+}
+
 // How far a read of the light's map at p is spread across the light (km),
 // over a disc: by how much the map's texel there is longer one way than the
 // other. Far from the eye a texel is drawn out along one axis of the plane:
@@ -138,9 +149,10 @@ float seaThrough(vec3 p, float jitter) {
 uniform vec3 uDir;
 uniform float uColumnMap, uLayer;
 const float SHADOW_DS = 0.2;
-vec4 shadowTexel(vec2 w, vec3 dir, vec3 ax, vec3 ay, int layer) {
+// fromEye: the line through the eye, from the eye on (see eyeShadow).
+vec4 shadowTexel(vec2 w, vec3 dir, vec3 ax, vec3 ay, int layer, bool fromEye) {
   float scale = uColumnMap == 0.0 ? shadowScale() : SHADOW_K;
-  vec2 v = scale * w / (1.0 - abs(w));
+  vec2 v = fromEye ? vec2(0.0) : scale * w / (1.0 - abs(w));
   vec3 q = vec3(0.0, RG + uAlt, 0.0) + v.x * ax + v.y * ay;
   float top = raySphere(q, dir, RG + CT).y;
   // Where the line rises through the base, and through the layer's heights.
@@ -151,18 +163,29 @@ vec4 shadowTexel(vec2 w, vec3 dir, vec3 ax, vec3 ay, int layer) {
     c = raySphere(q, dir, RG + CB + (CT - CB) * float(4 * layer + k) / float(SHADOW_N));
     s[k] = c.y > c.x ? c.y : -dot(q, dir);
   }
+  if (fromEye) {
+    start = max(start, 0.0);
+    s = vec4(start);
+  }
   if (top <= s.x) return vec4(0.0);
   vec2 texel = mapTexel(v, uRes, scale);
-  int steps = int(clamp((CT - CB) / max(dir.y, 0.01) / SHADOW_DS, 24.0, 96.0));
+  int steps = fromEye ? 96 : int(clamp((CT - CB) / max(dir.y, 0.01) / SHADOW_DS, 24.0, 96.0));
   float ds = (top - start) / float(steps);
   float lod = max(log2(0.5 * max(0.5 * ds, max(texel.x, texel.y)) / TEXEL_KM), 0.0);
   // The depth from the layer's lowest height to each of its heights
   // (below), and to the tops (sum).
   float sum = 0.0;
   vec4 below = vec4(0.0);
-  for (int i = max(int(floor((s.x - start) / ds)), 0); i < steps; i++) {
+  for (int i = fromEye ? 0 : max(int(floor((s.x - start) / ds)), 0); i < steps; i++) {
     float a = start + float(i) * ds;
-    float den = cloudDensity(q - eye() + dir * (a + 0.5 * ds), lod, false);
+    if (fromEye) {
+      // (Finer near the eye: the steps grow evenly along the line, and the
+      // field is smoothed over each step's own half.)
+      a = start + (top - start) * float(i * i) / float(steps * steps);
+      ds = (top - start) * float(2 * i + 1) / float(steps * steps);
+      lod = max(log2(0.25 * ds / TEXEL_KM), 0.0);
+    }
+    float den = cloudDensity(q - eye() + dir * (a + 0.5 * ds), lod, fromEye);
     below += den * clamp(s - a, 0.0, ds);
     sum += den * ds;
   }

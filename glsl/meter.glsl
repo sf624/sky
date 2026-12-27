@@ -2,6 +2,7 @@
 precision highp float;
 precision highp int;
 precision highp sampler2D;
+#include "tone.glsl"
 
 // The exposure meter: each pixel of this small target is a block of the
 // picture, and holds the mean of its level (log2 of the luminance before
@@ -12,7 +13,7 @@ precision highp sampler2D;
 // the three, 8 bits each): the white balance reads the picture's colour in
 // twilight (balanceFor in the JS). At each point the picture's colour as
 // shown is undone step by step, as fs's main made it: the display power,
-// the tone curve (SHOULDER, as in fs), the look's power, the saturation and
+// the tone curve (untoned), the look's power, the saturation and
 // the balance the frame was drawn with. So the colour read does not hang on
 // the balance shown, as the level does not. Light is held at PICTURE_CLIP
 // on the tone curve's way in (0.95 of white), channel by channel: the sun's
@@ -26,14 +27,10 @@ uniform float uLook;          // the power of its look
 uniform float uSaturation;    // its saturation
 out vec4 outColor;
 
-const vec2 SHOULDER = vec2(0.75, 1.5);   // the tone curve's knee and the power of its shoulder, as in fs
 const float PICTURE_CLIP = 3.0;
 
 vec3 sensed(vec3 shown) {
-  vec3 left = max(1.0 - pow(max(shown, 0.0), vec3(2.2)), 1e-6);
-  float k = SHOULDER.x, m = SHOULDER.y;
-  vec3 lo = -log(left), hi = k + m * (pow(left * exp(k), vec3(-1.0 / m)) - 1.0);
-  vec3 x = min(mix(lo, hi, step(1.0 - exp(-k), 1.0 - left)), PICTURE_CLIP);
+  vec3 x = min(untoned(shown), PICTURE_CLIP);
   vec3 c = pow(x, vec3(1.0 / uLook));
   float y = dot(c, vec3(0.2126, 0.7152, 0.0722));
 #ifdef WEAK_LOOK
