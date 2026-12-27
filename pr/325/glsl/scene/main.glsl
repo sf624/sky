@@ -1058,6 +1058,15 @@ void main() {
       share = mix(share, smoothstep(0.4, 0.9, hid), 1.0 - smoothstep(1.0, 4.0, tMid));
       if (share > 0.0) midAstray = Tm;
     }
+    // The bright core of light scattered through nearby cloud follows the
+    // light's direction. Carrying it along with the wisp left a pale trail.
+    // Keep a little parallax so the mean can still reject older, darker
+    // samples. Confine that rejection to the core to limit grain around it.
+    if (midLit && tMid < 3.5) {
+      float core = (1.0 - smoothstep(0.8, 3.5, tMid)) * smoothstep(0.96, 0.998, dot(d, uLight)) * smoothstep(0.15, 0.55, hid);
+      share *= 1.0 - 0.99 * core;
+      midAstray = max(midAstray, core * core * core);
+    }
     float inv = mix(tSeen > 0.0 ? 1.0 / tSeen : 0.0, 1.0 / tMid, share);
     tSeen = inv > 0.0 ? 1.0 / inv : -1.0;
   }

@@ -7107,6 +7107,20 @@ itself is only metres away. Following all its motion left dots beside
 the cirrus. Take less of the motion where cirrus gives more of the
 light. By 1 km the usual rule by light and opacity applies.
 
+Near the sun or moon, a close cloud can hide the disc and give a
+bright patch of its own. The peak of the light scattered forwards
+follows the direction of the light. Moving it with the cloud drew the
+peak out along the flight. Reduce the cloud's share of the motion in
+that patch. The effect is strongest within 800 m of the eye and 3.6
+degrees of the light, where the cloud hides at least 55 percent of
+the sky. It fades to zero by 3.5 km, 16 degrees or 15 percent hidden.
+
+At the centre retain one percent of the motion and let the mean check
+the old samples against the new frame (`midAstray`). With no motion
+at all, the old light stayed too long as a wisp crossed the disc.
+The check falls off as the cube of the strength of the effect.
+Applying it across the whole patch brought back grain in the cloud.
+
 A star stays put, and so does a pixel that its light fills: by the
 stars' share of the pixel's light (`starL` against `L`), from 0.05 to
 0.25, the pixel's nearness falls to none. The cloud in front, which
