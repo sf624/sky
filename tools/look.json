@@ -7077,6 +7077,104 @@
    ],
    "fixed": "#322",
    "note": "The fraction at or above 250 in a 60 by 60 square centred on the sun. The middle cloud has a clear gap here. At 5.552 km the cloud itself fills much of the square."
+  },
+  {
+   "name": "stars-sunward-400km",
+   "q": "date=172&time=18.5&clock=solar&lat=35&lon=135&alt=400&at=3.293,2.6&yaw=113.93&pitch=-2.03&heading=51.7&bank=0&climb=0&speed=900&cloud=0.5&mid=0&cirrus=0.4&haze=1&wind=6&moon=6&quality=high&pixels=wqhd&hud=0&lang=ja&res=1",
+   "size": "3840x1977",
+   "reported": "2026-12-28",
+   "wrong": "stars all round the sun with the exposure set for the sunlit Earth (#332)",
+   "measures": [
+    {
+     "measure": "stars",
+     "label": "above the sun",
+     "region": [
+      0.4,
+      0.055,
+      0.2,
+      0.184
+     ],
+     "max": 0
+    },
+    {
+     "measure": "stars",
+     "label": "off axis",
+     "region": [
+      0.75,
+      0.05,
+      0.235,
+      0.51
+     ],
+     "max": 0
+    },
+    {
+     "measure": "lumaPct",
+     "label": "sun",
+     "region": [
+      0.488,
+      0.345,
+      0.011,
+      0.018
+     ],
+     "min": 245
+    }
+   ],
+   "bad": "#331",
+   "fixed": "#333",
+   "note": "At 400 km the 2007 × 1033 picture fills a 3840 × 1977 canvas. Count points at least 12 levels over the sky in two boxes clear of the rays. On #331 the counts per 10 000 pixels were 0.250 and 0.880. Both fall to zero with the solar core still at 255. The test clock advances by 50 ms per frame, so res=1 holds the drawing size seen at 60 Hz."
+  },
+  {
+   "name": "stars-focus-400km",
+   "q": "date=172&time=0&clock=solar&lat=35&lon=135&alt=400&at=3.293,2.6&yaw=113.93&pitch=-2.03&heading=51.7&bank=0&climb=0&speed=900&cloud=0.5&mid=0&cirrus=0.4&haze=1&wind=6&moon=0&quality=high&pixels=wqhd&hud=0&lang=ja&res=1",
+   "size": "3840x1977",
+   "reported": "2026-12-28",
+   "wrong": "the point of a star is soft and spreads out towards the side of the screen (#332)",
+   "measures": [
+    {
+     "measure": "stars",
+     "label": "visible points",
+     "region": [
+      0.02,
+      0.05,
+      0.96,
+      0.46
+     ],
+     "min": 0.68
+    },
+    {
+     "measure": "starShape",
+     "label": "radius across sky",
+     "region": [
+      0.02,
+      0.05,
+      0.96,
+      0.46
+     ],
+     "of": "radius",
+     "n": 96,
+     "r": 9,
+     "min": 0.72,
+     "max": 1.56
+    },
+    {
+     "measure": "starShape",
+     "label": "radius at edge",
+     "region": [
+      0.75,
+      0.05,
+      0.235,
+      0.51
+     ],
+     "of": "radius",
+     "n": 96,
+     "r": 9,
+     "min": 0.72,
+     "max": 1.72
+    }
+   ],
+   "bad": "#331",
+   "fixed": "#333",
+   "note": "At midnight under a new moon, with the same camera and canvas as stars-sunward-400km. On #331 the RMS radii of the bright points on the enlarged canvas were 1.77 and 2.20 pixels. The fix gives 1.41 and 1.37. Count stars in the same area to keep a dim sky from passing as sharper."
   }
  ]
 }

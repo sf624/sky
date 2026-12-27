@@ -781,8 +781,9 @@ void main() {
     //   all of it under MESOPIC.x, none from MESOPIC.y, a smoothstep in its
     //   log, as for the rods' share below), at the night eye's exposure
     //   (NIGHT_OPEN, uStarGap.y), where that shows the star brighter than
-    //   the exposure does. In nautical twilight the exposure shows the sky
-    //   dark, as a camera does, and stars by their light alone came out 1.5
+    //   the exposure does. Both lifts in uStarGap follow the adaptation
+    //   of the whole view (starGapFor). In nautical twilight the exposure
+    //   shows a dark sky. Stars by their light alone came out 1.5
     //   to 2.5 magnitudes short of Crumey's limit for the sky drawn; the
     //   eye, adapted to the dusk, sees them. As the night falls the exposure
     //   rises past it and takes over, so a star only brightens; at night
@@ -806,8 +807,8 @@ void main() {
     vec4 st[3];
     for (int k = 0; k < 3; k++) st[k] = vec4(0.0);
     // Measure the star's spot in frame pixels. A reference pixel spans
-    // the same angle as one of a 900-row frame. Keep that angle on a
-    // finer grid. On a coarser grid the core first falls with spot, then
+    // the same angle as one of a 900-row frame. On a coarser grid
+    // the core first falls with spot, then
     // (720 to 450 rows) we blend into a narrower, brighter spot so
     // that faint stars still stand out through the night's tone curve.
     // Only those near the limit need the extra gain at very low
@@ -824,6 +825,9 @@ void main() {
     float faint = 1.0 + 0.1 * (1.0 - smoothstep(0.2, 0.4, spot));
     float strong = mix(0.6, 1.0, spot);
     float narrow = mix(1.0, pow(spot, 0.4), coarse);
+    // A circular spot on the sky stretches near the edges of the view.
+    // From 720 to 1035 rows blend into a round core in screen pixels.
+    float fine = smoothstep(0.8, 1.15, ref / pix);
     ivec2 cell = starCell(c);
     for (int s = 0; s < SLOTS; s++) {
       vec4 t = texelFetch(uStars, ivec2(cell.x * SLOTS + s, cell.y), 0);
@@ -846,27 +850,37 @@ void main() {
       float w = core * exp(lf - dot(e, e) / (rad * rad));
       vec3 sl = uSky * t.xyz;                        // the star in local axes
       float ahead = dot(sl, uCam[2]);
-      // A tight Gaussian gains light when centred on a ray and loses
-      // it between rays. The first harmonic of its sampled sum in each
-      // axis has amplitude 2 exp(-(PI r)^2), r in pixels. Include the
-      // projection off axis. Leave some variation to keep the peaks of
-      // faint stars, and bound the gain below five even on a tiny grid.
-      // A weight below .0002 therefore cannot reach the .001 cut.
-      if (correction > 0.0 && w > 0.0002 && ahead > 0.0) {
+      // Both corrections use the distance from this sample to the star
+      // on the screen. Their ranges do not overlap. Both gains stay
+      // below five, so a weight below .0002 cannot reach the .001 cut.
+      if ((fine > 0.0 || correction > 0.0) && w > 0.0002 && ahead > 0.0) {
         vec2 slope = vec2(dot(sl, uCam[0]), dot(sl, uCam[1])) / ahead;
         vec2 delta = gl_FragCoord.xy + uJitter - 0.5 * uRes - slope / pix;
-        float radius = PI * rad / (pix * ahead);
-        vec2 ripple = 2.0 * exp(-radius * radius * (1.0 + slope * slope));
-        vec2 weight = 1.0 + min(ripple, vec2(0.9)) * cos(2.0 * PI * delta);
-        w /= mix(1.0, weight.x * weight.y, correction);
+        if (fine > 0.0) {
+          // The old spot covered about 2.5 times the area on average in
+          // a 16:9 frame. Keep the gain even across the view as we pan.
+          // Faint stars need less gain through the night's steep curve.
+          float radius = 0.82 * rad / pix;
+          float focus = gain * mix(1.7, 2.5, bright);
+          w = mix(w, focus * exp(lf - dot(delta, delta) / (radius * radius)), fine);
+        } else {
+          // A tight Gaussian gains light when centred on a ray and loses
+          // it between rays. The first harmonic of its sampled sum in each
+          // axis has amplitude 2 exp(-(PI r)^2), r in pixels. Include the
+          // projection off axis. Leave some variation to keep faint peaks.
+          float radius = PI * rad / (pix * ahead);
+          vec2 ripple = 2.0 * exp(-radius * radius * (1.0 + slope * slope));
+          vec2 weight = 1.0 + min(ripple, vec2(0.9)) * cos(2.0 * PI * delta);
+          w /= mix(1.0, weight.x * weight.y, correction);
+        }
       }
       if (w > 1e-3) {
         float tilt = floor(t.w) / 63.0 * 8.0 - 4.0;  // blue to red
         for (int k = 0; k < 3; k++) st[k] += amp * w * pow(uWL[k], vec4(tilt));
       }
     }
-    // The stars: the core of a star of magnitude 6.5 is STAR_GAIN times the
-    // airglow's radiance, each magnitude brighter STAR_LN_MAG brighter.
+    // At the reference gain the core of a star of magnitude 6.5 is
+    // STAR_GAIN times the airglow's radiance.
     float stars = uNight * STAR_GAIN * free;
     for (int k = 0; k < 3; k++) {
       G[k] += tk[k] * sun;

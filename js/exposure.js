@@ -788,8 +788,14 @@ import { horizonDip } from './astronomy.js';
   // one exposure, and at the Earth's the stars of a dark sky above 20 km
   // were all but gone); at dusk, the night eye's (NIGHT_OPEN), not the
   // dusk's, which shows the sky dark. What the eye loses of them, main in
-  // fs takes off.
-  const starGapFor = e => [Math.max(0, STAR_EXPO - shownFor(e)), NIGHT_OPEN - shownFor(e)];
+  // fs takes off. Give those extra stops only as the whole eye adapts
+  // to the dark. Space above the sunlit Earth is black even at noon.
+  function starGapFor(e) {
+    // The meter can open for the dark Earth while the sun still shines
+    // above its limb. For stars use the sky's own daylight limit (down = 0).
+    const eye = nightEyeFor(Math.min(e, dayEye(e, 0))), shown = shownFor(e);
+    return [eye * Math.max(0, STAR_EXPO - shown), eye * (NIGHT_OPEN - shown)];
+  }
   function exposureAt(st, elev, d) {
     const low = Math.max(st.low + d, NIGHT_LEVEL), high = st.high + d, mid = Math.max(st.mid + d, NIGHT_LEVEL);
     // By day the key holds the exposure down no further than to show at
