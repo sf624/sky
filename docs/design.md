@@ -2903,8 +2903,7 @@ takes in the slope of its heads.
   moon is 0.7 times as bright as before, on a moonless night 0.35 times;
   the fog by day is a tenth darker and neutral grey (it was bluish), at
   dusk a quarter darker and slate grey (it was sky blue).
-- *Seen from below*, the lower part of a cloud (`basal`, faded out where
-  the layer's form is that of heaps) under more than
+- *Seen from below*, the lower part of a closed deck (`based`) under more than
   2 to 6 of depth (`below`) shows the light that came down through the
   cloud, of the sun and of the sky, spread out (`throughDeck`, which the
   sea's mirror uses too): a slab lets through `tDown = 1 / (1 + COLUMN
@@ -2957,36 +2956,40 @@ takes in the slope of its heads.
   point at a depth of 3.5, against 97 at 1). Drawn that deep in one frame
   in twenty-five, those frames left the mean over about ten frames in
   flight a grain of dark dots on the bases (2.7 % of the luma).
-  The *level* of the sun's light scattered many times, where the cloud has
-  depth overhead (2 to 6, as `below`), goes by the layer's form alone
-  (`formSheet`: 1 up to a form of 0.5, 0 from 0.7, the range over which
-  `basal` fades), which changes over kilometres and with the slider, not
-  by the base's field, which changes over a few hundred metres. The slab's
-  level is that of the light leaving its base downwards, so it holds only
-  for a place seen from below (the view's cosine to the up from 0 to
-  0.25, as the slab's own view factor counts it; seen from above or from
-  the side, the lower walls and rims of a sheet took it too: by day pale
-  flat patches along the edges of the gaps, at a low sun darker specks),
-  and only in the lower part of the column (`above` over the whole column
-  at the place, by the map of the columns, from 0.4 to 0.7), where a base
-  is (else the hollows between the heads of an overcast seen from above
-  took the slab's light from below, and the deck from 11 km turned blue
-  between its heads, a field of dark specks). Where the
-  layer is a sheet, the light marched at a base is brought to the slab's
-  level (times `deck.x` over `dSlab`, the marched light's formula at the
-  slab's depth towards the light, `above / sunUp`: it keeps its relief),
-  as the deck's light is; among heaps (a form of 0.7 and more: at `cloud`
-  0.65 it is 0.7 to 0.8), the deck's light takes the marched level, and
-  as `basal` is 0 there, they draw as before, bit for bit. Forced to one
-  or the other on the same pixels, the two lights then agree within 0.79
-  to 1.24 times (p10 to p90) under `cloud` 0.65 to 0.9 at 15 h; they were
-  1.5 to 2 times apart at the median and up to 3, and where `basal` met
-  its contours they drew pale ovals and arcs on the bases at `cloud` 0.7
-  by day (#197). (With the sun low the sky's part still differs: the
-  deck's is 0.64 to 1.05 of the marched one.) Under a layer of `cloud` 0.7
-  the sheet between the heaps comes out brighter for it (a quarter of the
-  view, by 1.2 to 1.5 times at the median); from `cloud` 0.8 the bases do
-  not change.
+  The bottom of a mixed layer can be a heap one metre beyond where
+  it was a piece of sheet. The sheet's field (`basal`) ends there. It
+  used to set the share of light from a slab and the share from the
+  march, and the two gave the base quite different colours (#314).
+  Even with one share over both, the optical depth behind the light
+  sample (`tauB`) changed abruptly where the ray left one body for the
+  other. The outline remained, dark where it had been pale.
+  - At low sun use the same weight over both bases. Keep `basal` where it is
+    larger, including the view along a sheet. Else judge a base by
+    how much of the column lies above the sample (0.4 to 0.7 of it),
+    how steeply the view looks up (cosine 0 to 0.25) and the layer's
+    form (`formSheet`, all at 0.5 and below, none at 0.7 and above).
+    A wall seen from the side and a rim seen from above keep their
+    relief. A single read of the column at its foot gives `colUnder`
+    for both the weight and the light inside the cloud.
+  - Under a low sun, the share of a slab (`closed`) goes from all at
+    form 0.1 to none at 0.45. A closed deck has the level of a slab.
+    Multiply the diffuse term by `deck.x / dSlab`, where `dSlab` is
+    the same term with a slab's depth towards the light, `above /
+    sunUp`. This keeps the relief. The sky lights the slab too.
+  - In a mixed base keep the light that reaches the sides of both
+    bodies. For the depth behind the point take 0.7 divided by the
+    light's cosine to the up (at least 0.1). The depth *towards*
+    the light varies with the actual folds. Scale the diffuse light by
+    `1 + 2 mu0 (1 - tDown)`. Give both lights 0.65 of the cells'
+    relief. The factors are a fit to views from below.
+  - A higher light crosses fewer gaps in the layer. Between 10 and
+    48 degrees (`upright`) move from light entering at the sides to
+    light from above. Under a high sun a closed sheet takes the
+    weight `basal`. In a broken layer (form 0.1 to 0.45) keep the
+    column weight on both sides of the join and taper it from the
+    base to zero 45 m above it (`floorShare`). Over a wider region the
+    light of the slab left pale ovals across the folds. The sides of
+    the heaps keep their relief at the level of the slab.
 - *The colour under a thick deck by day.* The base was brighter and
   warmer than in photographs. Leaving out the forward lobe (`ms`) under
   the deck took away much of the extra light but little of the warmth.

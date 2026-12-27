@@ -544,6 +544,17 @@ void clouds(vec3 o, vec3 d, float ta, float tb, float jitter,
       // 2 to 8 times the heaps' from the sun and 1 to 4 times from the sky:
       // the patches stayed, pale on the heaps' dark bases.)
       float basal = smoothstep(0.0, 0.1, max(fb, fbIn)) * (1.0 - smoothstep(0.5, 0.7, formAt));
+      // A deep sheet takes its light through a slab. In a broken
+      // layer with a low sun, light enters the sides of the heaps and
+      // the sheet alike. As the light climbs from 10 to 48 degrees,
+      // it crosses fewer gaps on the way down through the layer.
+      float upright = smoothstep(0.17, 0.74, sunUp);
+      float broken = smoothstep(0.1, 0.45, formAt);
+      float closed = 1.0 - (1.0 - upright) * broken;
+      // Seen from below in high sun, a broken cloud takes the
+      // light of a slab only in its lowest 45 m. Across the whole
+      // bottom this light left pale ovals over the darker folds.
+      float floorShare = 1.0 - smoothstep(0.0, 0.045, overBase);
       // How far up a heap this light falls. Take the form and height here,
       // before the steps towards the light read the field at other places.
       float wall = smoothstep(0.5, 0.7, formAt) * smoothstep(0.12, 0.55, overBase);
@@ -782,7 +793,7 @@ void clouds(vec3 o, vec3 d, float ta, float tb, float jitter,
         // pixels nearby whose own share of that light is less, where a base
         // goes over into a cloud's inside. Left at 0 there, it drew a thin
         // dark line along such an edge under a deck: issue #197.)
-        under0 = fog || uStage > 0.5 && basal * smoothstep(2.0, 6.0, above) > 0.999;
+        under0 = fog || uStage > 0.5 && closed * basal * (1.0 - upright * broken) * smoothstep(2.0, 6.0, above) > 0.999;
         sunSide = uSun - dot(uSun, upL) * upL;
         sunSide /= max(length(sunSide), 1e-4);
         u1 = ign(gl_FragCoord.xy + 5.588238 * uPass + 61.0);
@@ -803,7 +814,21 @@ void clouds(vec3 o, vec3 d, float ta, float tb, float jitter,
       // base: on the side of a heap, under a bulge of it, the sheet made the
       // light's path run through all of the bulge, and with the sun low such
       // places were black pits on lit cloud.
-      float slabbed = sunUp > 0.0 ? smoothstep(8.0, 14.0, above) * basal : 0.0;
+      // A low sun can light a base across the join of a heap and a
+      // piece of sheet. The sheet's own weight (basal) ends there.
+      // Spread that light over the foot of the column on both sides.
+      // A heap seen side on keeps the light of a wall. As the sun rises,
+      // narrow the region in a broken layer to the very bottom.
+      float formSheet = fog ? 1.0 : 1.0 - smoothstep(0.5, 0.7, formAt);
+      float seenUnder = fog ? 0.0 : formSheet * smoothstep(0.0, 0.25, dot(d, upL)), colUnder = 0.0;
+      if (fog || seenUnder * smoothstep(2.0, 6.0, above) > UNSEEN(0.0)) {
+        vec3 pa = ps + eye();
+        colUnder = max(columnDepth(pa * (RG + CB) / length(pa)) - columnDepth(pa), 0.0);
+      }
+      float atBottom = smoothstep(0.4, 0.7, above / max(colUnder + above, 1e-3));
+      float foot = seenUnder * atBottom;
+      float based = mix(max(basal, foot), mix(basal, foot * floorShare, broken), upright);
+      float slabbed = sunUp > 0.0 ? smoothstep(8.0, 14.0, above) * based * closed : 0.0;
       bool slab = slabbed == 1.0;
       // One loop, with six reads for the slope on a lit wall where needed,
       // then up to LIGHT_STEPS for the light. The sky's two directions
@@ -854,7 +879,7 @@ void clouds(vec3 o, vec3 d, float ta, float tb, float jitter,
       // clouds soften. The stray grows with the depth the light has come
       // through (STRAY_TAU): light that went far through a cloud comes from
       // a wide part of it.
-      bool skyOn = !mapped && !under0, backOn = uStage > 0.5 && !fog && basal * smoothstep(2.0, 6.0, above) <= 0.999, wantF = tauF < 0.0 && !slab, wantCM = !mapped && !slab;
+      bool skyOn = !mapped && !under0, backOn = uStage > 0.5 && !fog && closed * based * smoothstep(2.0, 6.0, above) <= 0.999, wantF = tauF < 0.0 && !slab, wantCM = !mapped && !slab;
       float overMap = smoothstep(0.25, 0.45, uLight.y);
       // (By a hash of its own: by interleaved gradient noise the mean kept a diagonal hatch, as for offB above. And as
       // a vector chosen with offL below: added to the steps' place in a term of its own, with a factor of 0, the
@@ -1045,7 +1070,13 @@ void clouds(vec3 o, vec3 d, float ta, float tb, float jitter,
       // through. It is less where less cloud surrounds the point (dark: a
       // rim, a billow that stands out). The constants come from a Monte
       // Carlo of spheres (see design.md).
-      float dark = mix(DARK, 1.0, P), kb = MSD.y * tauB;
+      // In a mixed base, the depth behind the point (tauB) can jump
+      // when the march leaves the sheet for a heap. Seen from below,
+      // take it from the light's angle through a common depth of 0.7.
+      // A grazing beam counts at most ten times the upright depth.
+      // The forward path still carries the folds and their light.
+      float bottom = fog ? 0.0 : based * (1.0 - closed) * smoothstep(2.0, 6.0, above);
+      float dark = mix(DARK, 1.0, P), kb = MSD.y * mix(tauB, 0.7 / max(0.1, sunUp), bottom);
       float ms = MS1.x * hg(mu, MS1.y) * exp(-MS1.z * tauS) * (MS_UP + kb) / (1.0 + kb);
       float diffuse = MSD.x / (4.0 * PI) * dark * (MSD.z + kb) / (1.0 + MSD.y * tauCM + kb);
       // In a crease on the lit side, between heads that shade it, less of
@@ -1104,32 +1135,9 @@ void clouds(vec3 o, vec3 d, float ta, float tb, float jitter,
         float litFace = face * exp(-MS1.z * tauCM) * seen;
         diffuse *= 1.0 + litFace * (1.5 * projection - 1.0);
       }
-      // The level of the sun's light scattered many times, where the cloud
-      // has depth overhead, goes by the layer's form alone (formSheet: 1 up
-      // to a form of 0.5, 0 from 0.7, the range over which basal fades),
-      // which changes over kilometres and with the slider: where the layer
-      // is a sheet, the slab's level (throughDeck) for the light marched at
-      // a base as for the deck's light; among heaps, the marched level for
-      // both, as before. So the two lights agree on both sides of a base's
-      // outline (within 1.3 times by day). (basal, by the base's field,
-      // changes over a few hundred metres: with the deck's light at the
-      // slab's level and the marched light beside it at its own, two to
-      // three times apart at the same depth, its contours drew pale ovals
-      // and arcs on the bases under a layer of cloud 0.7 by day: issue
-      // #197.)
-      // The slab's level is that of the light leaving its base downwards,
-      // so only for a place seen from below (the view's cosine to the up
-      // from 0 to 0.25, as the slab's own view factor counts it), and only
-      // in the lower part of the column over the sea (above over all of it,
-      // from 0.4 to 0.7), where a base is: both change over hundreds of
-      // metres or more, not as the base's field. (Seen from above or from
-      // the side, the lower walls and rims of a sheet took it too: by day
-      // pale flat patches along the gaps' edges, at a low sun darker
-      // specks. Without the column's part, the hollows between the heads of
-      // an overcast seen from above, under 2 to 6 of depth, took the slab's
-      // light from below: the deck from 11 km turned blue between its
-      // heads, a field of dark specks.)
-      float formSheet = fog ? 1.0 : 1.0 - smoothstep(0.5, 0.7, formAt);
+      // How far the light of a slab spreads over the bottoms of the
+      // heaps, by height, form and angle. Keep the light of the march
+      // on a wall seen from the side and a rim seen from above (#197).
       float slabLevel = fog ? 0.0 : baseSlab(formSheet, above, dot(d, upL));
       // Seen from below, a cloud under more of itself shows the light that
       // came down through it, the sun's and the sky's, spread out
@@ -1141,20 +1149,13 @@ void clouds(vec3 o, vec3 d, float ta, float tb, float jitter,
       // it near the top to 1 / (1 + COLUMN above) at the base, as the depth
       // under the place (under) is to the whole. (It was lit as a surface,
       // and the fog was a dark, flat grey.)
-      // (One read of the column at the base serves both. UNSEEN: the
-      // branch changes nothing where slabLevel is 0, and Direct3D's
-      // compiler would run it at every light point.)
-      float colUnder = 0.0;
-      if (fog || slabLevel > UNSEEN(0.0)) {
-        vec3 pa = ps + eye();
-        colUnder = max(columnDepth(pa * (RG + CB) / length(pa)) - columnDepth(pa), 0.0);
-      }
+      // colUnder was read once at the base for the two weights.
       if (fog) under = colUnder;
-      slabLevel *= smoothstep(0.4, 0.7, above / max(colUnder + above, 1e-3));
+      slabLevel *= atBottom;
       float mu0 = clamp(sunUp, 0.0, 1.0), tDown = (1.0 + COLUMN * under) / (1.0 + COLUMN * (above + under));
       vec2 deck = fog ? throughDeck(mu0, tDown, dot(d, upL), COLUMN * under / (1.0 + COLUMN * under))
                       : throughDeck(mu0, tDown, max(dot(d, upL), 0.0), 0.0);
-      float below = fog ? 1.0 : basal * smoothstep(2.0, 6.0, above);
+      float below = fog ? 1.0 : based * smoothstep(2.0, 6.0, above);
       // From below a deck shows dark cells with bright rims. Make each
       // read at a fixed height in the noise. Crossing from one layer to
       // the next drew long straight lines at the bends of the GPU's filter.
@@ -1186,14 +1187,25 @@ void clouds(vec3 o, vec3 d, float ta, float tb, float jitter,
         cells = mix(1.0, shade, 1.0 - smoothstep(2.0, 6.0, tE));
         cells += 0.7 * uLow.w * (1.0 - cells);
       }
-      // The marched light keeps its relief over the level of a march at the
-      // slab's depth (dSlab: diffuse with the depth towards the light that
-      // of a flat sheet, above / sunUp, as slabbed sets it). (below holds
-      // formSheet already, through basal: the deck's light at the slab's
-      // level goes with about its square between forms of 0.5 and 0.7.)
+      // For a deck, scale the diffuse light to what comes out of a
+      // flat slab, keeping the relief. dSlab is the diffuse term with
+      // a flat slab's depth above / sunUp towards the light.
       float dSlab = MSD.x / (4.0 * PI) * dark * (MSD.z + kb) / (1.0 + MSD.y * above / max(sunUp, 0.05) + kb) * crease;
-      many = ms + mix(diffuse * mix(1.0, cells * deck.x / dSlab, slabLevel), mix(diffuse, cells * deck.x, formSheet), below);
-      // The sky's light, by how much of the sky the place sees; less where
+      float level = deck.x / dSlab, slabSky = fog ? 1.0 : below * closed;
+      // Under a broken layer keep the light from the sides in both
+      // bodies. Give back some of the sun's light scattered into the
+      // underside, by the height of the sun and the share of the beam
+      // held back. The numbers are a fit to views from below. The
+      // thinner shadows of the cells fall on both sources of light.
+      float baseShade = mix(1.0, cells, 0.65);
+      float openBase = baseShade * (1.0 + 2.0 * mu0 * (1.0 - tDown));
+      // At low sun use one level on both sides of the join (#314).
+      // With the sun overhead the broken layer takes the level of a
+      // slab, keeping its relief above the very bottom.
+      float fromSide = diffuse * mix(1.0, mix(openBase, cells * level, closed), max(below, slabLevel));
+      float fromTop = mix(diffuse * mix(1.0, cells * level, slabLevel), mix(diffuse, cells * deck.x, formSheet), below);
+      many = ms + (fog ? cells * deck.x : mix(fromSide, fromTop, upright));
+      // The sky's light, by how much of the sky the place sees. Less where
       // less cloud surrounds the point, as the sun's light scattered many
       // times.
       float skyDark = mix(SKYV.z, 1.0, P);
@@ -1207,7 +1219,7 @@ void clouds(vec3 o, vec3 d, float ta, float tb, float jitter,
       // heaps', the two lights drew pale ovals and arcs, most with the sun
       // low.) The moon's, the night sky's and the middle clouds' light on a
       // deck go through this share too (main: sAmb), and changed with it.
-      amb = mix(SKYV.x * sky * skyDark, cells * deck.y, below);
+      amb = mix(SKYV.x * sky * skyDark * mix(1.0, baseShade, below), cells * deck.y, slabSky);
       // Under a thick deck by day the beam still dominated the light,
       // even with its forward lobe taken out. The base came out bright
       // and warm. Give the sky more weight as less light gets through.
@@ -1226,7 +1238,7 @@ void clouds(vec3 o, vec3 d, float ta, float tb, float jitter,
       // with the mean light alone. (3 pi / 4: a wall towards the sun's side
       // gets as much as it did by its normal.)
       float low = 1.0 - smoothstep(0.05, 0.35, uLight.y);
-      lean = (1.0 - below) * low * SKYV.x * skyDark * 2.356 * skyLean;
+      lean = (1.0 - slabSky) * low * SKYV.x * skyDark * 2.356 * skyLean;
       // The samples that waited for this point take its light.
       sOne += pend * one;
       sMany += pend * many;
