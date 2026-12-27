@@ -864,7 +864,22 @@ void main() {
                 * top * glareShape(deg * deg + r2);
     float dim = 1.0;
 //[ middle clouds
-    if (dot(uLight, gd) > 0.999) dim = mix(1.0, exp(-eyeShadow() - midShadow(o, 4, 0.5)), uLightShare);   // the map is this light's
+    if (dot(uLight, gd) > 0.999) {   // the map is this light's
+      float above;
+      int row = int(ceil(uRes.y / Q_PASS));
+      if (post && j == 0 && uMid.x > 0.0 && row < textureSize(uPassDepth, 0).y) {
+        // Only these three pixels carry the sun's light to dazzle.
+        // Read the transmission of the disc before the middle pass
+        // brightens the sun it paints on the screen.
+        int n = sunSamples();
+        above = 0.0;
+        for (int i = 0; i < n; i++) above += texelFetch(uPassDepth, ivec3(i, row, 2), 0).r;
+        above /= float(n);
+      } else {
+        above = exp(-midShadow(o, 4, 0.5));
+      }
+      dim = mix(1.0, exp(-eyeShadow()) * above, uLightShare);
+    }
 //| without
     if (dot(uLight, gd) > 0.999) dim = mix(1.0, exp(-eyeShadow()), uLightShare);   // the map is this light's
 //]
