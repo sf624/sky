@@ -14,7 +14,7 @@ in full: its range, its limits and what it does exactly. To start, the
 - [What fades](#what-fades)
 - [The panel](#the-panel): [time](#time-and-play), [place and clock](#place-clock-and-moon),
   [weather](#weather), [altitude](#altitude), [speed](#speed),
-  [clouds](#clouds), [sound](#sound-and-volume), [resolution and quality](#resolution-and-quality)
+  [clouds](#clouds), [sound](#sound-and-volume), [drawing resolution and quality](#drawing-resolution-and-quality)
 - [The address](#the-address)
 - [What it needs](#what-it-needs)
 - [How the picture is made](#how-the-picture-is-made)
@@ -84,7 +84,9 @@ view 60 degrees to the left (drag to the right) to look ahead.
 ## The debug box
 
 **I** shows or hides a debug box with the build and the address that draws
-this view again. `?debug=1` in the address shows it too. Use it to report a
+this view again. `?debug=1` in the address shows it too. It also gives the
+size the picture is drawn at (`picture`), which follows your choice of
+[drawing resolution](#drawing-resolution-and-quality). Use it to report a
 flaw with a screenshot.
 
 ## Language
@@ -240,9 +242,9 @@ and the sea pass below. At 0 the aircraft stands still.
   silent; it comes back with the picture. The browser remembers the choice.
 - **Volume**: 0 to 100 % (50 % at first). The browser remembers it.
 
-### Resolution and quality
+### Drawing resolution and quality
 
-- **Resolution**: the most pixels the view may draw: Full HD, WQHD (the
+- **Drawing resolution**: the most pixels the view may draw: Full HD, WQHD (the
   default) or 4K. Low, Medium and High draw a share of it (High: Full HD's
   worth at WQHD), so the choice acts at every level. The browser remembers
   the choice. The page never draws
@@ -284,11 +286,11 @@ A view can also be given in the address, for example
   measured on an RTX 3090 (the first view, flying):
   - 1920×1080: about 5.5 ms
   - 2560×1440: about 9.3 ms
-  - 3840×2160 (resolution 4K): about 19 ms
+  - 3840×2160 (drawing resolution 4K): about 19 ms
 
   While the aircraft flies, every frame is drawn. Laptops and phones will be
   slower. When frames are slow, the page draws fewer pixels while the view
-  moves. Setting the speed to 0, the resolution to Full HD, or a lower
+  moves. Setting the speed to 0, the drawing resolution to Full HD, or a lower
   quality makes it lighter.
 
   To see what the page costs on a device, add `?stats` to the address: a

@@ -460,8 +460,16 @@ import { landSayPlace } from './labels.js';
     // (With the middle clouds' lines if the page starts with middle clouds: see `mid`.)
     const midFirst = state.mid > 0;
     const prog = link('fs', '', midFirst);
-    // fs as the low clouds' pass (see CLOUD_PASS).
-    const cloudProg = link('fs', '#define CLOUD_PASS');
+    // Let the compiler discard the other stage of the cloud pass in each
+    // draw. The frame program is the key to its light program.
+    // From orbit the one program with CELLS still draws both stages.
+    const cloudLights = new Map();
+    const linkClouds = (defs, mid = false) => {
+      const frame = link('fs', defs + '\n#define CLOUD_STAGE 1.0', mid);
+      cloudLights.set(frame, link('fs', defs + '\n#define CLOUD_STAGE 0.0', mid));
+      return frame;
+    };
+    const cloudProg = linkClouds('#define CLOUD_PASS');
     // The middle clouds' programs, all of fs with their lines: the scene
     // that joins them in, their pass (see MID_PASS) and the map of their
     // depth straight up (see MID_MAP). On a page that starts with middle
@@ -1322,7 +1330,8 @@ import { landSayPlace } from './labels.js';
       // The first stage of the clouds' light is the clouds' pass's, the
       // sky's light on the clouds skyProg's (into the bound framebuffer).
       // (The scene with the middle clouds only while there are any.)
-      const p = variant(stage === 0 ? cloudUse : stage === 2 ? skyProg : stage === 3 ? (midOn ? mid.air : airProg) : sceneUse !== prog ? sceneUse : midOn ? mid.scene : prog, turned);
+      let p = variant(stage === 0 ? cloudUse : stage === 2 ? skyProg : stage === 3 ? (midOn ? mid.air : airProg) : sceneUse !== prog ? sceneUse : midOn ? mid.scene : prog, turned);
+      if (stage === 0) p = cloudLights.get(p) || p;
       gl.useProgram(p);
       set(p, view);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
@@ -1836,7 +1845,7 @@ import { landSayPlace } from './labels.js';
     };
     C('uniform1i', 'uPasses', 16);
     C('uniform1i', 'uPassDepth', 17);
-    for (const p of [ciProg, cloudProg, skyProg, airProg, topsProg]) if (p) fixedFor(p);
+    for (const p of [ciProg, cloudProg, ...cloudLights.values(), skyProg, airProg, topsProg]) if (p) fixedFor(p);
     // The middle clouds, once their programs are compiled: the fixed
     // uniforms, the map's own, and a fifth layer in the light's map for
     // their depth straight up (the map is made anew, and drawn again).
@@ -2057,10 +2066,11 @@ import { landSayPlace } from './labels.js';
       return m;
     };
     // The uniforms of the four maps (see uMapCam in fs), for the view v.
-    const lightMapUniforms = (m, v) => {
+    const lightMapUniforms = (m, v, jitter, align) => {
       const cams = new Float32Array(36), ways = new Float32Array(16), views = new Float32Array(12);
       // (The pixel of each 2 by 2 whose ray each layer draws: all four in turn: see `layer` in drawFrame.)
       const shift = l => [(l ^ l >> 1) & 1, l >> 1 & 1];
+      const shifts = [0, 1, 2, 3].flatMap(shift);
       m.drawn.forEach((d, l) => {
         // (A layer not drawn since the view or the light changed (its w 0):
         // a camera and a frame that the shader can work with all the same.
@@ -2071,12 +2081,16 @@ import { landSayPlace } from './labels.js';
           views.set([1, 1, 1], 3 * l);
           return;
         }
+        // Stage 1 subtracts this frame's jitter from the projection.
+        // Put each layer's ray at the place it sampled in its own pixel.
+        shifts[2 * l] += align * (d.mapJitter[0] - jitter[0]);
+        shifts[2 * l + 1] += align * (d.mapJitter[1] - jitter[1]);
         cams.set(d.cam, 9 * l);
         ways.set([wrapped(state.drift[0] - d.drift[0]), v.alt - d.alt, wrapped(state.drift[1] - d.drift[1]), 1], 4 * l);
         views.set([d.w, d.h, d.tan], 3 * l);
       });
       return [['uniform1i', 'uMapNew', m.newest], ['uniform2fv', 'uMapNewShift', shift(m.newest)], ['uniformMatrix3fv', 'uMapCam', false, cams],
-        ['uniform4fv', 'uMapWay', ways], ['uniform3fv', 'uMapView', views], ['uniform2fv', 'uMapShift', [0, 1, 2, 3].flatMap(shift)]];
+        ['uniform4fv', 'uMapWay', ways], ['uniform3fv', 'uMapView', views], ['uniform2fv', 'uMapShift', shifts]];
     };
     let light = null;
     // The new frame, and two pictures that take turns: the one so far is
@@ -2259,8 +2273,13 @@ import { landSayPlace } from './labels.js';
       // lowest bits, and with the frame's jitter each layer's rays fell in
       // one quarter of their pixels across.
       const layer = k % 4, own = (k >> 2) + 1;
+      const mapJitter = [halton(own, 2) - 0.5, halton(own, 3) - 0.5];
+      // In a half-size frame the four layer grids can show up as
+      // paired pixels along cloud edges. Let each layer fill twice
+      // after motion or a light change, then ease in the correction.
+      const align = Q.frame < 1 ? Math.min(1, Math.max(0, (Math.min(still, relit) - 8) / SETTLE)) : 0;
       const each = [['uniform2f', 'uJitter', ...jitter], ['uniform1f', 'uPass', pass],
-        ['uniform2f', 'uMapJitter', halton(own, 2) - 0.5, halton(own, 3) - 0.5], ['uniform1f', 'uMapSoft', mapSoft],
+        ['uniform2f', 'uMapJitter', ...mapJitter], ['uniform1f', 'uMapSoft', mapSoft],
         ...(Q.ciPass > 1 ? [['uniform2f', 'uPassJitter', halton(k, 5) - 0.5, halton(k, 7) - 0.5]] : []),
         // (The middle clouds' record, once they are built, an amount of 0 too: the scene of a page that began with
         // them reads it. uSteps: the scene's own program has it set below.)
@@ -2444,24 +2463,28 @@ import { landSayPlace } from './labels.js';
       // The first stage of the clouds' light, then the frame, which reads it.
       // (benchRepeat, benchSkip: ?stats=bench3 only.)
       for (let r = 0; r < benchRepeat; r++) {
-        if (v.cloud > 0 && !benchSkip.light && !(benchSkip.lightOdd && drawn % 2)) {
+        const update = v.cloud > 0 && !benchSkip.light && !(benchSkip.lightOdd && drawn % 2);
+        if (update) {
           light = lightMap(light, full[0], full[1]);
           // (The maps drawn before the view jumped or the light changed are
           // not read.)
           if (reset || lit) light.drawn.fill(null);
           light.newest = layer;
-          light.drawn[layer] = { cam, drift: [state.drift[0], state.drift[1]], alt: v.alt, w, h, tan: Math.tan(v.fov / 2) };
+          light.drawn[layer] = { cam, mapJitter, drift: [state.drift[0], state.drift[1]], alt: v.alt, w, h, tan: Math.tan(v.fov / 2) };
+        }
+        const uniforms = light ? [...frame, ...lightMapUniforms(light, v, jitter, align)] : frame;
+        if (update) {
           gl.bindFramebuffer(gl.FRAMEBUFFER, light.targets[layer]);
           gl.activeTexture(gl.TEXTURE18);
           gl.bindTexture(gl.TEXTURE_2D_ARRAY, null);
           gl.activeTexture(gl.TEXTURE0);
-          draw(v, cam, w, h, [...frame, ...lightMapUniforms(light, v)], 0, Math.ceil(w / (2 * Q.pass)), Math.ceil(h / (2 * Q.pass)));
+          draw(v, cam, w, h, uniforms, 0, Math.ceil(w / (2 * Q.pass)), Math.ceil(h / (2 * Q.pass)));
           gl.activeTexture(gl.TEXTURE18);
           gl.bindTexture(gl.TEXTURE_2D_ARRAY, light.texture);
           gl.activeTexture(gl.TEXTURE0);
         }
         gl.bindFramebuffer(gl.FRAMEBUFFER, shot.target);
-        draw(v, cam, w, h, light ? [...frame, ...lightMapUniforms(light, v)] : frame, 1);
+        draw(v, cam, w, h, uniforms, 1);
       }
 
       lap('frame');
@@ -2651,14 +2674,19 @@ import { landSayPlace } from './labels.js';
     // a frame draws its passes and its scene, and which it skips.)
     render.variants = async list => {
       const made = {};
-      for (const [name, pass, defs] of list) made[name] = link('fs', (pass ? `#define ${pass}\n` : '') + defs, midFirst);
-      const progs = programs.slice(-list.length);
+      const first = programs.length;
+      for (const [name, pass, defs] of list) {
+        const text = (pass ? `#define ${pass}\n` : '') + defs;
+        made[name] = pass === 'CLOUD_PASS' ? linkClouds(text, midFirst) : link('fs', text, midFirst);
+      }
+      const progs = programs.slice(first);
       for (let i = 0; i < 900 && parallel && progs.some(([p]) => !gl.getProgramParameter(p, parallel.COMPLETION_STATUS_KHR)); i++) await new Promise(r => setTimeout(r, 100));
       for (const [name] of list) {
-        const p = made[name], entry = progs.find(([q]) => q === p);
         try {
-          check(entry);
-          fixedFor(p);
+          for (const p of [made[name], cloudLights.get(made[name])]) if (p) {
+            check(progs.find(([q]) => q === p));
+            fixedFor(p);
+          }
         } catch (err) {
           delete made[name];
         }

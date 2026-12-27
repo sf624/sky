@@ -30,7 +30,7 @@ float airDeck = 0.0;
 // scattered once (times `direct`: less in the shadow of a cloud), plus what
 // was already scattered (the table).
 void addLight(vec3 p, float r, float h, vec3 od, vec4 dens, float scM, float extM,
-              vec3 dir, float gain, float direct, float sky, vec3 phase, vec3 view, in vec4 Tv[3], inout vec4 L[3]) {
+              vec3 dir, float gain, float direct, vec2 sky, vec3 phase, vec3 view, in vec4 Tv[3], inout vec4 L[3]) {
   vec4 ms[3];
   float mus = dot(p, dir) / r;
   multiScatter(h, mus, ms);
@@ -55,14 +55,18 @@ void addLight(vec3 p, float r, float h, vec3 od, vec4 dens, float scM, float ext
   // The aerosol scatters it by its own phase function too, forwards: its
   // share by the view, from its table (msHaze), between the same four
   // wavelengths.
-  q = msHaze(h, mus, ch, cv);
+  // A gap preserves the angular distribution of the open sky.
+  // The light through an overcast has already scattered in the
+  // cloud. Giving it the same forward peak painted a bright
+  // orange line on the horizon even under a closed deck.
+  q = mix(msHaze(h, mus, ch, cv), vec4(1.0), sky.y);
   vec4 haze[3] = vec4[3](mix(q.xxxx, q.yyyy, vec4(0.0, 0.25, 0.5, 0.75)), mix(q.yyyy, q.zzzz, vec4(0.0, 1.0, 2.0, 3.0) / 3.0),
                          mix(q.zzzz, q.wwww, vec4(0.25, 0.5, 0.75, 1.0)));
   bool lit = raySphere(p, dir, RG).y < 0.0;          // not behind the planet
   vec3 odl = lit ? od + depthToTop(p, dir) : vec3(0.0);
   for (int k = 0; k < 3; k++) {
     vec4 sc = uBR[k] * dens.x, sm = scM * uMA[k];
-    vec4 a = Tv[k] * (sc * (1.0 + shape[k]) + sm * haze[k]) * ms[k] * sky;
+    vec4 a = Tv[k] * (sc * (1.0 + shape[k]) + sm * haze[k]) * ms[k] * sky.x;
     if (lit) {
 //[ middle clouds
       vec4 tl = exp(-(uBR[k] * odl.x + extM * uMA[k] * odl.y + uBO[k] * odl.z));

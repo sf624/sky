@@ -297,16 +297,21 @@
     // the sharp lobe is a few degrees wide).
     const PH_FINE = 16384, tM = new Float64Array(PH_FINE + 2), tU = new Float64Array(PH_FINE + 2);
     for (let k = 0; k <= PH_FINE + 1; k++) { const mu = Math.cos(Math.PI * Math.min(k, PH_FINE) / PH_FINE); tM[k] = phaseM(mu); tU[k] = phaseUp(mu); }
+    // Each band and sun angle uses the same two sets of azimuths.
+    const azimuths = cut => Float64Array.from({ length: NP * cut }, (_, i) =>
+      Math.cos(Math.PI * (Math.floor(i / cut) + (i % cut + 0.5) / cut) / NP));
+    const near = azimuths(PH_NEAR), far = azimuths(PH_CUT);
     for (let i = 0; i < NMU; i++) {
       const mus = msMu(i), sx = Math.sqrt(1 - mus * mus);
       for (let a = 0; a < NT; a++) for (let b = 0; b < NP; b++) {
         const yc = band(a + 0.5), sc = Math.sqrt(1 - yc * yc), pc = Math.PI * (b + 0.5) / NP;
         const cut = sc * Math.cos(pc) * sx + yc * mus > 0.64 - 2 / NT ? PH_NEAR : PH_CUT;
+        const cos = cut === PH_NEAR ? near : far;
         let r = 0, m = 0, u = 0;
         for (let p = 0; p < cut; p++) {
           const dy = band(a) + (band(a + 1) - band(a)) * (p + 0.5) / cut, st = Math.sqrt(1 - dy * dy);
           for (let q = 0; q < cut; q++) {
-            const cg = st * Math.cos(Math.PI * (b + (q + 0.5) / cut) / NP) * sx + dy * mus;
+            const cg = st * cos[b * cut + q] * sx + dy * mus;
             const at = Math.acos(Math.min(1, Math.max(-1, cg))) * PH_FINE / Math.PI, k0 = Math.floor(at), f = at - k0;
             r += phaseR(cg); m += tM[k0] + (tM[k0 + 1] - tM[k0]) * f; u += tU[k0] + (tU[k0 + 1] - tU[k0]) * f;
           }
@@ -466,11 +471,12 @@
               // comes from the lit air towards the sun, scattered forwards.
               const cg = dx * sx + dy * mus, kp = ((i * NT + a) * NP + b) * 3;
               const pR = cellPhase[kp], pM = cellPhase[kp + 1], pU = cellPhase[kp + 2];
+              const offset = (a * NP + b) * NW;
               const hit = pathHit[q] === 1, tmax = pathEnd[q];
               for (let s = 0; s < NS; s++) {
                 const k = q * NS + s, rr = ptR[k], h = ptH[k], cs = (ptX[k] * sx + ptY[k] * mus) / rr;
                 const dB = ptB[k], dR = ptRay[k], dM = ptM[k];
-                const lit = pass === 0 && sunDepth(rr, cs, ds);
+                if (pass === 0 && !sunDepth(rr, cs, ds)) continue;
                 if (pass > 0) {
                   // The order before is scattered on towards the point by each phase function, not evenly.
                   const cv = ptV[k], ss = Math.sqrt(Math.max(1 - cs * cs, 1e-12));
@@ -478,22 +484,17 @@
                   readShape(h, cs, (cg - cs * cv) / ss, cv);
                 }
                 for (let w = 0; w < NW; w++) {
-                  let v = 0;
+                  let v;
                   if (pass === 0) {
-                    if (lit) v = wa * Math.exp(-(BR[w] * (ptO0[k] + ds[0]) + bMew[w] * (ptO1[k] + ds[1]) + BO[w] * (ptO2[k] + ds[2])))
-                              * (BR[w] * dR * pR + bMw[w] * (dB * pM + (dM - dB) * pU));
+                    v = wa * Math.exp(-(BR[w] * (ptO0[k] + ds[0]) + bMew[w] * (ptO1[k] + ds[1]) + BO[w] * (ptO2[k] + ds[2])))
+                      * (BR[w] * dR * pR + bMw[w] * (dB * pM + (dM - dB) * pU));
                   } else {
                     v = wa * ptT[k * NW + w] * here[w] * (BR[w] * dR * (1 + sh[w]) + bMw[w] * dM * hz[w]);
                   }
                   if (v > 0) {
                     L2[w] += v;
-                    Ld[(a * NP + b) * NW + w] += v / wa;
+                    Ld[offset + w] += v;
                     U[w] += v * up;
-                    XH[w] += v * dx;
-                    XV[w] += v * dy;
-                    QH[w] += v * dx * dx;
-                    QV[w] += v * dy * dy;
-                    QC[w] += v * dx * dy;
                   }
                 }
               }
@@ -509,15 +510,22 @@
                     ? wa * Math.exp(-(BR[w] * (endO0[q] + ds[0]) + bMew[w] * (endO1[q] + ds[1]) + BO[w] * (endO2[q] + ds[2]))) * c * ALBEDO / Math.PI
                     : wa * endT[q * NW + w] * 4 * ALBEDO * (ord[pass - 1].U[i0 * NW + w] * f0 + ord[pass - 1].U[(i0 + 1) * NW + w] * f1);
                   L2[w] += v;
-                  Ld[(a * NP + b) * NW + w] += v / wa;
-                  XH[w] += v * dx;
-                  XV[w] += v * dy;
-                  QH[w] += v * dx * dx;
-                  QV[w] += v * dy * dy;
-                  QC[w] += v * dx * dy;
+                  Ld[offset + w] += v;
                 }
               }
-              if (pass > 0) for (let w = 0; w < NW; w++) Ld[(a * NP + b + 1) * NW + w] = Ld[(a * NP + b) * NW + w];
+              // The direction is the same for every point and the ground on this ray.
+              // Take its moments once, then remove its weight for the aerosol below.
+              // L2 and U keep their sample order for the camera's white balance.
+              for (let w = 0; w < NW; w++) {
+                const v = Ld[offset + w];
+                XH[w] += v * dx;
+                XV[w] += v * dy;
+                QH[w] += v * dx * dx;
+                QV[w] += v * dy * dy;
+                QC[w] += v * dx * dy;
+                Ld[offset + w] = v / wa;
+                if (pass > 0) Ld[offset + NW + w] = Ld[offset + w];
+              }
             }
           }
           const cell = j * NMU + i;

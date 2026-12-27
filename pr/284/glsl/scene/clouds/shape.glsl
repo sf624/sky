@@ -467,6 +467,8 @@ float cloudField(vec3 p, float lod, bool fine, out float y, out float bump, out 
       // pale flat plates on the base from below.)
       heapCav = (CAV.y * heads / (0.7 * CF_FINE_OUT) + CAV.z * big / (CF_OUT - CF_FINE_OUT)) * smoothstep(0.05, 0.3, overBase);
       heads += big;
+      // Keep the displacement after easing and adding the fine heads, for the slope of a lit wall (clouds).
+      heapHeads = heads;
       float km = min(heapKm + min(heads, max(overBase, 0.0)), overBase - CF_RAG * (1.0 - exp(-min(heads, 0.0) * min(heads, 0.0) / (CF_RAG * CF_RAG)))) / CF_EDGE;
       dn = max(dn, km < 0.0 ? 0.8 * km : km);
     }

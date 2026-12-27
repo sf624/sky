@@ -1,10 +1,21 @@
-// The optical depth of the clouds from p towards the light.
-float cloudShadow(vec3 p) {
-  return mapDepth(uShadow, shX, shY, uShadowShift, p, 0.0);
+// The lines of the light's 256-square map on Low are 313 m apart at
+// the eye. A cloud between them can hide the sun and still let its
+// glare through. Bring them to 78 m under the clouds, giving the
+// distant sea its share of the map again as we climb through them.
+float shadowScale() {
+#if Q_LITE
+  return mix(10.0, SHADOW_K, smoothstep(CB, CT, uAlt));
+#else
+  return SHADOW_K;
+#endif
 }
-// The same along the line off (km) across the light from p's, at p's height.
+// The optical depth towards the light at p's height, along the line
+// off (km) across the light from p's.
 float cloudShadow(vec3 p, vec2 off) {
-  return mapDepth(uShadow, shX, shY, uShadowShift, p, 0.0, off);
+  return mapDepth(uShadow, shX, shY, uShadowShift, p, off, shadowScale());
+}
+float cloudShadow(vec3 p) {
+  return cloudShadow(p, vec2(0.0));
 }
 
 // How far a read of the light's map at p is spread across the light (km),
@@ -19,7 +30,7 @@ float cloudShadow(vec3 p, vec2 off) {
 // the eye a texel is square, and the spread nil.
 float lightSpread(vec3 p) {
   vec3 x = p - vec3(0.0, RG + uAlt, 0.0);
-  vec2 t = mapTexel(vec2(dot(x, shX), dot(x, shY)), vec2(textureSize(uShadow, 0).xy));
+  vec2 t = mapTexel(vec2(dot(x, shX), dot(x, shY)), vec2(textureSize(uShadow, 0).xy), shadowScale());
   return abs(t.x - t.y);
 }
 // A line across the light from p's, for a read of the light's map: at the
@@ -33,7 +44,7 @@ vec2 acrossLight(vec3 p, float u, float a) {
 float columnDepth(vec3 p) {
   vec3 ax, ay;
   mapAxes(vec3(0.0, 1.0, 0.0), ax, ay);
-  return mapDepth(uColumn, ax, ay, uColumnShift, p, 0.0);
+  return mapDepth(uColumn, ax, ay, uColumnShift, p, vec2(0.0), SHADOW_K);
 }
 
 // The same on the sea, with soft edges. The sun is a disc, and the light
@@ -128,7 +139,8 @@ uniform vec3 uDir;
 uniform float uColumnMap, uLayer;
 const float SHADOW_DS = 0.2;
 vec4 shadowTexel(vec2 w, vec3 dir, vec3 ax, vec3 ay, int layer) {
-  vec2 v = SHADOW_K * w / (1.0 - abs(w));
+  float scale = uColumnMap == 0.0 ? shadowScale() : SHADOW_K;
+  vec2 v = scale * w / (1.0 - abs(w));
   vec3 q = vec3(0.0, RG + uAlt, 0.0) + v.x * ax + v.y * ay;
   float top = raySphere(q, dir, RG + CT).y;
   // Where the line rises through the base, and through the layer's heights.
@@ -140,7 +152,7 @@ vec4 shadowTexel(vec2 w, vec3 dir, vec3 ax, vec3 ay, int layer) {
     s[k] = c.y > c.x ? c.y : -dot(q, dir);
   }
   if (top <= s.x) return vec4(0.0);
-  vec2 texel = mapTexel(v, uRes);
+  vec2 texel = mapTexel(v, uRes, scale);
   int steps = int(clamp((CT - CB) / max(dir.y, 0.01) / SHADOW_DS, 24.0, 96.0));
   float ds = (top - start) / float(steps);
   float lod = max(log2(0.5 * max(0.5 * ds, max(texel.x, texel.y)) / TEXEL_KM), 0.0);

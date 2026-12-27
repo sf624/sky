@@ -53,12 +53,12 @@ The panel at the bottom changes the time, the place, the weather and the flight:
 | **Altitude**, **Speed** | 300 m to 400 km (type an exact height beside the slider); 0 to 30,000 km/h. |
 | **Clouds**, **Middle clouds**, **Thin clouds** | The amount of low cloud, middle cloud and high thin cloud. |
 | **Sound**, **Volume** | Background sound: off, airliner, near engines or wind. |
-| **Resolution**, **Quality** | The most pixels drawn, and the level of detail. Lower them on a phone or laptop. |
+| **Drawing resolution**, **Quality** | The most pixels drawn, and the level of detail. Lower them on a phone or laptop. |
 | **Language / 言語** | English or Japanese. At first, as the browser prefers. |
 
 The panel and the full-screen button fade when nothing moves; move the mouse,
 touch the screen or press a key to bring them back. The browser remembers
-the language, the HUD, the sound and its volume, the resolution and the quality.
+the language, the HUD, the sound and its volume, the drawing resolution and the quality.
 
 A view can also be given in the address, for example `?time=16.75&yaw=60&pitch=-6`.
 All the parameters are listed in [docs/development.md](docs/development.md#url-parameters).
@@ -70,7 +70,7 @@ Details of each control, its range and its limits, and how the picture is made:
 
 - A browser with WebGL2. Without it, the page says so.
 - A fast GPU. On an RTX 3090 a frame takes about 9 ms at 2560×1440. Laptops
-  and phones are slower: lower the Quality or the Resolution, or set the
+  and phones are slower: lower the Quality or the Drawing resolution, or set the
   Speed to 0.
 - A few seconds at the first start, while the page prepares the picture.
 

@@ -23,6 +23,7 @@ const float BASE_KM = 8.0;          // size of one tile of the noise
 const float TEXEL_KM = BASE_KM / 128.0;
 const float DETAIL = 7.0;           // tiles of the fine noise per tile (whole numbers: see uDrift)
 const float SIGMA = 90.0;           // extinction inside a dense cloud, per km
+const float CLOUD_MIN_T = 0.01;     // stop the march when less than this gets through
 const int CLOUD_STEPS = int(400.0 / Q_MARCH);
 // The long marches (the clouds, the air, the sky over the sea) run to
 // bounds the compiler cannot know (uRes is never negative), so that it
@@ -317,9 +318,22 @@ float bigCloud(vec2 xe) {
 float cloudAt(vec2 xe) {
   return uBigOn.x > 0.0 ? bigCloud(xe) : uCloud;
 }
+// Effective cover for diffuse light under a deck.
+float deckCover(vec2 xe) {
+  return smoothstep(0.4, 1.0, cloudAt(xe));
+}
 // What the low clouds at xe leave of the sky's light in the air under them: UNDER under a full deck.
 float underAt(vec2 xe) {
-  return mix(1.0, UNDER, smoothstep(0.4, 1.0, cloudAt(xe)));
+  return mix(1.0, UNDER, deckCover(xe));
+}
+// Sky light for the air, and how much of it arrives through
+// the low cloud. If a fraction c of the sky is covered, the air
+// receives 1 - c through gaps plus c * UNDER through cloud.
+// Treat the latter as diffuse for scattering by the haze.
+vec2 airSky(vec2 xe, float low) {
+  float covered = low > 0.0 ? low * deckCover(xe) : 0.0;
+  float light = mix(1.0, UNDER, covered);
+  return vec2(light, covered * UNDER / light);
 }
 // The share of the light on them that the sea and the low clouds at xe send back up.
 float groundAt(vec2 xe) {

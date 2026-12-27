@@ -18,6 +18,23 @@ vec2 throughDeck(float mu0, float tDown, float cv, float r) {
   return vec2(DECK_LIGHT.x * mu0 * min((0.5 + 0.75 * mu0) * tDown, 1.0) * esc / PI, DECK_LIGHT.y * tDown * esc);
 }
 
+// Slab light applies at the base of a sheet with some depth above,
+// fading out for rays that graze the underside.
+float baseSlab(float sheet, float depth, float cv) {
+  return sheet * smoothstep(2.0, 6.0, depth) * smoothstep(0.0, 0.25, cv);
+}
+
+// How much of a thick base's beam gives way to skylight, under
+// the base and in its reflection on the water.
+float baseSpread(float sun, float tDown, float slab) {
+  float day = max(sun, 0.0);
+  // Light through gaps has not crossed a slab. Count only the
+  // share of the light coming through cloud, as seen from below.
+  float cover = smoothstep(0.4, 1.0, uCloud);
+  float share = tDown * cover / mix(1.0, tDown, cover);
+  return 0.5 * day * day * slab * (1.0 - tDown) * share;
+}
+
 // What of the sky's light comes through cloud of optical depth tau to a
 // point in it, as two streams let light through a slab.
 float skyThrough(float tau) {
@@ -44,6 +61,52 @@ float airRunOf(float f, vec3 o, vec3 d, float t0, float t1, float orbit) {
 }
 float airRun(float f, vec3 o, vec3 d, float t0, float t1) { return airRunOf(f, o, d, t0, t1, orbitShare()); }
 
+const float FOLD_REACH = 0.21;   // km to either side of the sample
+// A low sun lights the side of a fold that faces it. Read the height
+// change along the light from the first pass's entry distances.
+// A fixed number of pixels lost the folds on a large canvas. Aim 210 m
+// each way on the deck, at least a pixel and a half from end to end.
+float deckSlope(vec3 d, float t, vec3 up, float mu) {
+  vec3 side = uLight - mu * up, along = normalize(side);
+  // The change in the projected point per km along the deck, in map pixels.
+  vec3 v = d * uCam, h = along * uCam;
+  float scale = 4.0 * uTan * Q_PASS / uRes.y;
+  vec2 rate = (h.xy - v.xy * (h.z / v.z)) / (scale * max(t, 0.001) * v.z);
+  vec2 off = rate * max(FOLD_REACH, 0.78 / max(length(rate), 0.001));
+  off *= 32.0 / max(32.0, max(abs(off.x), abs(off.y)));
+  vec2 at = (gl_FragCoord.xy + uJitter - uMapJitter - 0.5 - uMapNewShift) * 0.5;
+  ivec2 last = ivec2(ceil(uRes / (2.0 * Q_PASS))) - 1;
+  vec3 span = vec3(0.0);
+  for (int i = 0; i < 2; i++) {
+    float s = i == 0 ? 1.0 : -1.0;
+    vec2 loc = clamp(at + s * off, vec2(0.0), vec2(last));
+    ivec2 ij = ivec2(floor(loc));
+    vec2 w = fract(loc);
+    float hit = 0.0;
+    // The distances are packed in an integer map. Taking just the
+    // nearest made the shade flicker in flight as the map shifted.
+    for (int j = 0; j < 4; j++) {
+      ivec2 shift = ivec2(j % 2, j / 2);
+      vec2 weight = mix(1.0 - w, w, vec2(shift));
+      float entry = unpackHalf2x16(texelFetch(uLightMap, ivec3(min(ij + shift, last), uMapNew), 0).x).x;
+      if (entry <= 0.0) return 0.0;
+      hit += entry * weight.x * weight.y;
+    }
+    vec2 pixel = (loc * 2.0 + 0.5 + uMapNewShift + uMapJitter) * Q_PASS;
+    vec3 ray = normalize(uCam * vec3((2.0 * pixel - uRes) * (uTan / uRes.y), 1.0));
+    span += s * hit * ray;
+  }
+  // Count less of a short pair at the frame's edge. Dropping it altogether
+  // left a straight line across the cloud. Fade out where the two rays
+  // reach different banks, or their spacing no longer resolves the folds.
+  float rise = dot(span, up), width = length(span - rise * up);
+  float weight = smoothstep(0.05, 0.13, width) * (1.0 - smoothstep(0.45, 0.8, width))
+               * (1.0 - smoothstep(0.55, 1.0, abs(rise) / max(width, 0.001)));
+  float facing = clamp(dot(span, along) / max(width, 2.0 * FOLD_REACH), 0.0, 1.0);
+  float slope = -rise * length(side) / max(length(span), 2.0 * FOLD_REACH);
+  return weight * facing * clamp(slope / max(0.20, mu), -1.0, 1.0);
+}
+
 // How far from the eye a march through a layer of cloud whose top is at
 // height top (km) goes: near km, as tuned up to ORBIT_KM.x; from orbit, as
 // far as a ray can meet that top, past the limb (2540 km from 400 km). Up
@@ -60,6 +123,14 @@ float airRun(float f, vec3 o, vec3 d, float t0, float t1) { return airRunOf(f, o
 float marchReach(float near, float top) {
   float graze = sqrt(uAlt * (2.0 * RG + uAlt)) + sqrt(top * (2.0 * RG + top));
   return mix(near, max(near, graze), orbitShare());
+}
+
+// A complete miss in the first stage. A ray that ends at the sea can
+// vouch for another such ray, but only a ray that went on past the
+// horizon can tell us that the sky is clear beyond a nearby cloud.
+// In order: -2 ran out of steps, -1.5 reached the sea, -1 went on.
+float cloudMiss(bool ground) {
+  return Q_GAP == 1 && ground ? -1.5 : -1.0;
 }
 
 // The clouds along the ray from ta to tb: what gets through them (Tc), the
@@ -81,7 +152,8 @@ void clouds(vec3 o, vec3 d, float ta, float tb, float jitter,
   // and a cloud in front of the horizon looks the same above and below it.
   float plan = tb;
   vec2 sea = raySphere(o, d, RG);
-  if (sea.x > 0.0 && sea.x < 1e8) {
+  bool ground = sea.x > 0.0 && sea.x < 1e8;
+  if (ground) {
     vec3 pg = o + d * sea.x;
     plan = min(sea.x + raySphere(pg, reflect(d, normalize(pg)), RG + CT).y, uAlt > ORBIT_KM.x ? marchReach(600.0, CT) : 600.0);
   }
@@ -122,6 +194,17 @@ void clouds(vec3 o, vec3 d, float ta, float tb, float jitter,
   // (By the pixel's footprint over the height it looks down, and by the march's finest step in a cloud, both where the
   // ray enters the layer, km: see HEAP_LOD.)
   heapHold = smoothstep(HEAP_HOLD.x, HEAP_HOLD.y, 0.8 * pix * max(ta, 0.0) * upCos) * (1.0 - smoothstep(HEAP_HOLD.z, HEAP_HOLD.w, FINE * ds));
+  // Looking down on a deck, Low's long steps blurred the folds in the
+  // light map and left dark pits between the heads. Halve the step's
+  // share of the filter width and of the spacing towards the light.
+  // Keep the stride along the view. With shorter strides the map ran
+  // out of steps and showed the sea through the deck on shallow rays.
+  // Fade out as the first spacing towards the light at the top of
+  // the layer reaches 90 to 135 m. Finer reads far above made spots.
+  float nearby = 1.0 - smoothstep(HEAP_HOLD.z, HEAP_HOLD.w, 0.6 * ds);
+  float lightWidth = Q_LITE == 1 && uStage == 0.0
+    ? 1.0 - 0.5 * nearby * smoothstep(0.0, 0.1, -d.y) * smoothstep(0.5, 0.85, uCloud + uLow.z)
+    : 1.0;
   // The march shakes the noise of the tile too, near the eye (see
   // cloudShape): read through the GPU's filter its surfaces are facets 62 m
   // across, and from inside a cloud's fringe the fog showed them as flat
@@ -144,7 +227,16 @@ void clouds(vec3 o, vec3 d, float ta, float tb, float jitter,
   // near 2/3, left gaps along one axis in 39 frames: 2.8.)
   shake = fract(vec3(hash(gl_FragCoord.xy + 13.1), hash(gl_FragCoord.yx + 15.3), hash(gl_FragCoord.xy + 19.7))
                 + uPass * vec3(0.618034, 0.4142136, 0.7320508)) - 0.5;
-  float t = ta + jitter * COARSE * dsAir, wsum = 0.0, tsum = 0.0, beyond = 1e9;
+  // An eye inside the layer reads the field right before it first, and
+  // strides from there (lead: the first stride in clear air, a share of a
+  // stride new for each pixel and frame, so that the places after it are
+  // spread as they are for an eye outside). The march used to start at that
+  // share, up to 60 m out: in thin cloud round the eye, a ray that landed
+  // past it never saw it, and its neighbour that landed in it went back and
+  // drew it, so the mist broke into dots of clear sky and grey.
+  bool within = ta <= 0.0;
+  float lead = within ? jitter * COARSE * dsAir : 1e9;
+  float t = ta + jitter * (within ? FINE * ds : COARSE * dsAir), wsum = 0.0, tsum = 0.0, formSum = 0.0, beyond = 1e9;
   // The first stage's rays round this pixel (3 by 3 of them, 6 pixels
   // across) met no cloud before the nearest that one of them met: the
   // clear air before it is not marched again, and the ray starts a little
@@ -158,7 +250,7 @@ void clouds(vec3 o, vec3 d, float ta, float tb, float jitter,
     for (int k = 0; k < 9; k++) {
       float a = unpackHalf2x16(texelFetch(uLightMap, ivec3(clamp(c + ivec2(k % 3, k / 3) - 1, ivec2(0), last), uMapNew), 0).x).x;
       if (a >= 0.0) near = min(near, a);
-      else if (a > -1.5) missed = 0.0;
+      else if (a >= cloudMiss(ground)) missed = 0.0;
       hit = max(hit, a);
     }
     if (hit < 0.0) t = tb;
@@ -173,12 +265,19 @@ void clouds(vec3 o, vec3 d, float ta, float tb, float jitter,
     beyond = missed + 1.2 * hit + 2.0;
 #endif
     float s = 0.95 * near - 0.03;
-    if (s > t) t = s + jitter * COARSE * max(DS_MIN, s * min(DS_REL * (1.0 + s / L), rel));
+    // (No further than that nearest cloud: near the eye a share of a whole
+    // stride went past a thin one.)
+    if (s > t) {
+      t = s + jitter * min(COARSE * max(DS_MIN, s * min(DS_REL * (1.0 + s / L), rel)), near - s);
+      lead = 1e9;
+      within = false;
+    }
   }
   // The field tells how far the next surface is, roughly: stride through
   // clear air, and slow down to a pixel's worth near a cloud, so that its
   // edge comes out crisp. came: the step that led here.
-  float fPrev = 1.0, came = COARSE * dsAir;
+  bool inFog = false;   // the eye is in a cloud
+  float fPrev = 1.0, came = within ? ds : COARSE * dsAir;
   int walk = 0;
   float skipped = 0.0;
   // The light is worked out at a point inside each cloud, not on its
@@ -206,7 +305,7 @@ void clouds(vec3 o, vec3 d, float ta, float tb, float jitter,
     vec3 p;
     vec4 q;
     for (; i < LONG_N(CLOUD_STEPS); i++) {
-      if (t >= tb || Tc < 0.01 || (Q_GAP == 1 && t > beyond && fPrev < 0.0 && !waiting)) {
+      if (t >= tb || Tc < CLOUD_MIN_T || (Q_GAP == 1 && t > beyond && fPrev < 0.0 && !waiting)) {
         // (A cloud still waiting for its point takes the light of the last
         // sample.)
         need = waiting;
@@ -216,10 +315,12 @@ void clouds(vec3 o, vec3 d, float ta, float tb, float jitter,
       }
       ds = max(DS_NEAR, t * min(DS_REL * (1.0 + t / L), rel));
       dsAir = max(DS_MIN, ds);
-      lod = log2(max(0.8 * pix * t, 0.2 * ds) / TEXEL_KM);
+      lod = log2(max(0.8 * pix * t, 0.2 * ds * lightWidth) / TEXEL_KM);
       p = d * t;
       f = cloudField(p, lod, true, y, bump, body, edge, lump, q, fb);
       if (f > 0.0) cavE = heapCav;
+      if (f > 0.0 && within) inFog = true;
+      within = false;
       if (f > 0.0 && came > 1.5 * ds) {
         // Strode into a cloud: go back and walk, though not to before the
         // start (with the eye in a cloud, that would put the cloud behind
@@ -277,6 +378,10 @@ void clouds(vec3 o, vec3 d, float ta, float tb, float jitter,
         float w = Tc * a;
         wsum += w;
         tsum += w * t;
+        // In the cloud round the eye the ray can end at the base with
+        // a whole deck still overhead. Keep its two-stream light intact
+        // by giving those samples the same weight as a heap.
+        formSum += w * (fog ? 1.0 : formAt);
         Tc *= 1.0 - a;
         // (The depths are compared as what gets through: a log at every
         // step cost 0.3 ms of the frame.)
@@ -315,6 +420,18 @@ void clouds(vec3 o, vec3 d, float ta, float tb, float jitter,
         // level top for tens of km crept along it, ran out of steps, and showed the sea in a dark band under the
         // horizon. Only beyond 12 to 30 km: nearer, such steps left a thin ring on the sheet seen from 11 km.)
         next = clamp(-0.6 * f, mix(FINE, 1.0, uLow.w * (1.0 - formAt) * smoothstep(12.0, 30.0, t)) * dsIn, COARSE * dsAir);
+        // A ray that skims the tops of a deck can spend all its steps there
+        // (400 on Max, 100 on Low), and what lies beyond is lost to it. Where
+        // all nine rays of the first stage round a pixel ran out, the second
+        // skips the cloud altogether: from just over a closed deck the sea
+        // showed through in a band before the horizon, with square corners.
+        // Keep the fine search nearby. From 40 to 60% of the budget, raise
+        // the shortest step in clear air to the usual full stride. A stride
+        // into a cloud still steps back and walks (above). (Both stages: with
+        // the first alone, a ray that met a crest and went on over the tops
+        // behind it ran out in the second, and left dark specks and dashes.)
+        float stride = smoothstep(0.4, 0.6, float(i) / float(CLOUD_STEPS));
+        next = max(next, mix(FINE * dsIn, COARSE * dsAir, stride));
         // Under a sheet's top as it stands without its domes but over the top sunk between them (sheetGap, km over it),
         // a ray going down steps as far as takes it 0.8 of the way down to the sunk top: the field there is the
         // sheet's density, near 0, and the march crept through that band at its finest steps, with the domes read at
@@ -354,6 +471,16 @@ void clouds(vec3 o, vec3 d, float ta, float tb, float jitter,
           vec4 room = min((heightAt(p) - top) / max(-dy, 1e-4), vec4(0.25, 0.5, 1.0, 2.0) / sqrt(max(1.0 - dy * dy, 1e-6)));
           next = max(next, max(max(room.x, room.y), max(room.z, room.w)) - jitter * COARSE * dsAir);
         }
+        // Just below the base a grazing ray can spend all its steps in
+        // clear air on Low and Mid. Allow for its rise over the sphere,
+        // a fall of the base by 20 m per km and the fine noise under a
+        // heap (10 m). The turned maps from orbit can be steeper.
+        if (Q_MARCH >= 3.0 && uAlt <= ORBIT_KM.x) {
+          float rise = max(0.0, d.y + (t + COARSE * dsAir) / RG);
+          next = max(next, min((-overBase - 0.01 * formAt) / (rise + 0.02), COARSE * dsAir));
+        }
+        next = min(next, lead);
+        lead = 1e9;
         if (walk > 0) {
           next = min(next, ds);
           walk--;
@@ -376,7 +503,7 @@ void clouds(vec3 o, vec3 d, float ta, float tb, float jitter,
       // (Not over an even sheet, the record's smooth: its billows are those of the fine noise at every distance, and
       // with short steps near the eye they no longer shaded one another there: under a low sun the sheet was flat
       // within a few km, textured beyond, and the two met in an arc.)
-      float step = max(clamp(0.00625 * tE, mix(LIGHT_MIN, 0.05, uLow.w), 0.05), 0.6 * ds);
+      float step = max(clamp(0.00625 * tE, mix(LIGHT_MIN, 0.05, uLow.w), 0.05), 0.6 * ds * lightWidth);
       // even: a sheet that is smooth or thin by its record (low.smooth, low.depth under 1). On its level top the depth
       // over the light's first two steps (tauF) is all or nothing as the first step's middle falls inside the cloud or
       // over it, and that follows the angle of the view: from 11 km a ring round the eye, darker inside, with blocks.
@@ -420,6 +547,10 @@ void clouds(vec3 o, vec3 d, float ta, float tb, float jitter,
       // How far up a heap this light falls. Take the form and height here,
       // before the steps towards the light read the field at other places.
       float wall = smoothstep(0.5, 0.7, formAt) * smoothstep(0.12, 0.55, overBase);
+      // A low light behind the eye, on a heap tall enough for its heads to rise clear of the base.
+      // The same angles at which tauF drops out of the crease, below.
+      float face = wall * smoothstep(CF_OUT, 2.0 * CF_OUT, overBase)
+                 * smoothstep(0.6, 0.95, -dot(d, uLight)) * (1.0 - smoothstep(0.25, 0.45, sunUp));
       // The slow parts of the light change little across the picture: the
       // depth towards the light
       // past its first two steps (tauCM, with the long shadows), the depth
@@ -443,15 +574,14 @@ void clouds(vec3 o, vec3 d, float ta, float tb, float jitter,
       if (uStage > 0.5) {
         // The four maps (see uLightMap): where each saw the place at which
         // this ray enters the cloud (the eye's way since taken in, as in the
-        // shader "mean"). A texel stands for the frame pixel its ray went
-        // through, wherever in it the ray fell: this pixel takes the texels
-        // within a pixel of where its own middle lay in that map's frame,
-        // by a tent a pixel wide either way (over the four maps those add
-        // up to 1 everywhere), where they met the cloud at the same distance
-        // from their eye. At rest that is the one texel whose ray went
-        // through this pixel, and the four maps are one of the frame's full
-        // size; in flight it is that map read bilinearly where the clouds
-        // have gone. Where less than MAP_HELD of it met this cloud (after
+        // shader "mean"). Take the nearest texel of each layer by a
+        // tent a pixel wide either way, where the ray met the cloud at
+        // the same distance from its own eye. At rest the four maps
+        // give one texel per pixel. As a half-size frame settles the
+        // shifts also take in where each ray crossed its pixel, so the
+        // weights may no longer add up to one. In flight read the map
+        // bilinearly where the clouds have gone.
+        // Where less than MAP_HELD of it met this cloud (after
         // the view changed, at outlines that the eye's way has uncovered),
         // the last map read round this pixel makes up the rest. (One map
         // read so each frame, its grid moved from frame to frame: the mean
@@ -675,9 +805,10 @@ void clouds(vec3 o, vec3 d, float ta, float tb, float jitter,
       // places were black pits on lit cloud.
       float slabbed = sunUp > 0.0 ? smoothstep(8.0, 14.0, above) * basal : 0.0;
       bool slab = slabbed == 1.0;
-      // The marches of the light, as one loop of LIGHT_STEPS reads of the
-      // field: the sky's two directions (steps 0 to 9, five each), the depth
-      // away from the light (tauB, 10 to 15) and towards it (16 to 25). Each
+      // One loop, with six reads for the slope on a lit wall where needed,
+      // then up to LIGHT_STEPS for the light. The sky's two directions
+      // (steps 0 to 9, five each), the depth away from the light (tauB,
+      // 10 to 15) and towards it (16 to 25) all read the same field. Each
       // call of cloudDensity is a copy of the field for Direct3D's compiler
       // (ANGLE on Windows), which took far longer over four loops, each with
       // its call. (The way on to the map of the shadow is a loop of its own,
@@ -739,12 +870,26 @@ void clouds(vec3 o, vec3 d, float ta, float tb, float jitter,
       int i0 = wantF ? 0 : 2, i1 = wantCM ? 10 : 2;
       // (To bounds the compiler cannot know, as the long marches: unrolled, the field's code stood 26 times here,
       // and every line added to it made the scene's programs that much longer to compile.)
-      for (int n = 0; n < LONG_N(LIGHT_STEPS); n++) {
-        int j = n < 10 ? n % 5 : n < 16 ? n - 10 : n - 16;
+      // At the entry, on each axis, a first step either way. Use the same fine heads as for the light
+      // over that step. The broad face alone, over 70 m either way, left the small heads flat near the eye.
+      vec3 slope = vec3(0.0);
+      float span = min(step, DARK_KM);
+      // First, so that the same read leaves formAt for formSheet below. With backOn the first three
+      // steps away from the light always read the field.
+      int first = backOn && face > 0.0 ? -6 : 0;
+      for (int n = first; n < LONG_N(LIGHT_STEPS); n++) {
+        int j = n < 0 ? n + 6 : n < 10 ? n % 5 : n < 16 ? n - 10 : n - 16;
         vec3 x;
         float l, wt;
         bool fine, moved = false;
-        if (n < 10) {
+        vec3 axis = vec3(0.0);
+        if (n < 0) {
+          axis = (j < 2 ? vec3(1, 0, 0) : j < 4 ? vec3(0, 1, 0) : vec3(0, 0, 1)) * (j % 2 == 0 ? 1.0 : -1.0);
+          x = d * tIn + span * axis;
+          l = max(lod, kl - 1.0);
+          fine = true;
+          wt = 1.0;
+        } else if (n < 10) {
           if (!skyOn || (n >= 5 && behind)) continue;
           if (j == 0) {
             w = (n == 0 ? 1.0 : -1.0) * (h.x * eastL + h.y * northL) + sqrt(1.0 - u1) * upL;
@@ -772,7 +917,11 @@ void clouds(vec3 o, vec3 d, float ta, float tb, float jitter,
           wt = dl;
         }
         float dt = n < 16 || j >= i0 ? cloudDensity(x, l, fine) * wt : 0.0;
-        if (n < 10) {
+        if (n < 0) {
+          // The outward slope of the signed field. A read outside the heap can return the distance
+          // for no heap at all. Count no farther than the width of the pair.
+          slope -= axis * clamp(heapKm + heapHeads, -2.0 * span, 2.0 * span);
+        } else if (n < 10) {
           tw += dt;
           sw += dw;
           dw *= 3.0;
@@ -886,7 +1035,7 @@ void clouds(vec3 o, vec3 d, float ta, float tb, float jitter,
       float tauS = tauF + tauCM;
       one = p0 * exp(-tauS);
       // Light scattered many times, from the depths towards the light
-      // (tauS, tauCM) and away from it (tauB) alone, no normals: a lobe of
+      // (tauS, tauCM) and away from it (tauB): a lobe of
       // the first few orders (Wrenninge et al. 2013), which fades slowly
       // with the depth towards the light and builds up with the cloud
       // behind the place; and light that went into the whole mass and comes
@@ -942,6 +1091,19 @@ void clouds(vec3 o, vec3 d, float ta, float tb, float jitter,
         ms *= cavK;
         diffuse *= cavK;
       }
+      // With a low light behind the eye, a deep heap has much the same depth over a whole head, from
+      // crown to edge. Let its returning light follow the slopes it lights and the eye sees. Their mean
+      // cosine on the projected disc of a sphere, light behind eye, is 2/3. Only on the exposed part
+      // (tauCM), and in proportion to how much of the face the eye sees. At a grazing edge or with no
+      // clear slope, keep the light of the mass. Otherwise a wisp ahead of a lit wall turned dark grey.
+      if (face > 0.0) {
+        float size = length(slope);
+        vec3 normal = slope / max(size, span);
+        float seen = max(dot(normal, -d), 0.0);
+        float projection = 0.5 * (max(dot(normal, uLight), 0.0) + seen);
+        float litFace = face * exp(-MS1.z * tauCM) * seen;
+        diffuse *= 1.0 + litFace * (1.5 * projection - 1.0);
+      }
       // The level of the sun's light scattered many times, where the cloud
       // has depth overhead, goes by the layer's form alone (formSheet: 1 up
       // to a form of 0.5, 0 from 0.7, the range over which basal fades),
@@ -968,7 +1130,7 @@ void clouds(vec3 o, vec3 d, float ta, float tb, float jitter,
       // light from below: the deck from 11 km turned blue between its
       // heads, a field of dark specks.)
       float formSheet = fog ? 1.0 : 1.0 - smoothstep(0.5, 0.7, formAt);
-      float slabLevel = fog ? 0.0 : formSheet * smoothstep(2.0, 6.0, above) * smoothstep(0.0, 0.25, dot(d, upL));
+      float slabLevel = fog ? 0.0 : baseSlab(formSheet, above, dot(d, upL));
       // Seen from below, a cloud under more of itself shows the light that
       // came down through it, the sun's and the sky's, spread out
       // (throughDeck): a slab of optical depth above lets through 1 / (1 +
@@ -993,22 +1155,35 @@ void clouds(vec3 o, vec3 d, float ta, float tb, float jitter,
       vec2 deck = fog ? throughDeck(mu0, tDown, dot(d, upL), COLUMN * under / (1.0 + COLUMN * under))
                       : throughDeck(mu0, tDown, max(dot(d, upL), 0.0), 0.0);
       float below = fog ? 1.0 : basal * smoothstep(2.0, 6.0, above);
-      // From below, a deck shows its cells: thick middles darker, thin rims
-      // lighter, by up to half (at a fifth, a base seen from just under it
-      // was a smooth blur), some 600 m and 100 m across (Worley cells of the
-      // noise, read at 3.5 and 10 times the tile's frequency: texels of 18
-      // and 6 m, whose facets do not show). They are read in one level layer
-      // of the noise: a base is nearly level, and where it crossed from one
-      // layer to the next the bends of the GPU's filter drew long straight
-      // lines. (Beyond a few km they fade: seen so far aslant, they made
-      // streaks.)
+      // From below a deck shows dark cells with bright rims. Make each
+      // read at a fixed height in the noise. Crossing from one layer to
+      // the next drew long straight lines at the bends of the GPU's filter.
+      // Fade beyond a few km, where the cells seen aslant made streaks.
       float cells = 1.0;
       if ((below > 0.0 || slabLevel > 0.0) && !fog) {
-        vec3 qs = q.xyz + vec3(ps.x - p.x, heightAt(ps) - heightAt(p), ps.z - p.z) / BASE_KM;
-        vec4 cn = textureLod(uNoise, vec3(qs.x * 3.5, 0.37, qs.z * 3.5), max(lod + 1.8, 0.0));
-        float cell = 0.65 * cn.g * (2.0 - cn.g) + 0.35 * textureLod(uNoise, vec3(qs.x * 10.0, 0.61, qs.z * 10.0), max(lod + 3.3, 0.0)).g;
+        // Take the pattern at the entry. The light point moves tens of
+        // metres along the ray from frame to frame and smeared the small
+        // cells into streaks. Undo the lean in q over that short step.
+        vec3 entry = d * tIn - p;
+        vec2 baseAt = q.xz + (entry.xz - entry.y * CF_LEAN) / BASE_KM;
+        vec4 wide = textureLod(uNoise, vec3(baseAt.x * 3.5, 0.37, baseAt.y * 3.5), max(lod + 1.8, 0.0));
+        vec4 fine = textureLod(uNoise, vec3(baseAt.x * 10.0, 0.61, baseAt.y * 10.0), max(lod + 3.3, 0.0));
+        // In a thick deck, shade the small folds too. The wide cells bend
+        // the finest ones. Centre the shade near the mean of the mixed
+        // noise and let it approach its limits smoothly. Clipping the
+        // rims across a closed deck left flat patches between round blobs.
+        vec2 fold = baseAt + 0.012 * (wide.ba - 0.46) + 0.005 * (fine.ba - 0.46);
+        vec4 tips = textureLod(uNoise, vec3(fold.x * 33.0, 0.13, fold.y * 33.0), max(lod + 5.0, 0.0));
+        float cell = dot(0.50 * wide + 0.32 * fine + 0.18 * tips, vec4(0.42, 0.28, 0.18, 0.12));
+        float thick = 6.0 * (cell - 0.51);
+        // Keep the bright rims in proportion to the light that gets
+        // through. Without them a thin sheet beside a sunlit heap came
+        // out too dark and left a bright oval on the heap's side.
+        float rim = 0.65 * wide.g * (2.0 - wide.g) + 0.35 * fine.g;
+        float shade = mix(1.0 - 0.65 * thick * inversesqrt(1.0 + thick * thick),
+                          clamp(exp(-5.5 * (rim - 0.66)), 0.5, 1.6), tDown);
         // (An even sheet, the record's smooth, shows 0.3 of them: a ceiling faintly mottled.)
-        cells = mix(1.0, clamp(exp(-5.5 * (cell - 0.66)), 0.5, 1.6), 1.0 - smoothstep(2.0, 6.0, tE));
+        cells = mix(1.0, shade, 1.0 - smoothstep(2.0, 6.0, tE));
         cells += 0.7 * uLow.w * (1.0 - cells);
       }
       // The marched light keeps its relief over the level of a march at the
@@ -1033,6 +1208,15 @@ void clouds(vec3 o, vec3 d, float ta, float tb, float jitter,
       // low.) The moon's, the night sky's and the middle clouds' light on a
       // deck go through this share too (main: sAmb), and changed with it.
       amb = mix(SKYV.x * sky * skyDark, cells * deck.y, below);
+      // Under a thick deck by day the beam still dominated the light,
+      // even with its forward lobe taken out. The base came out bright
+      // and warm. Give the sky more weight as less light gets through.
+      // Apply it to both kinds of base together, or the outline of one
+      // shows against the other. The half and the square are a fit by
+      // eye to photographs. The square leaves low sunlight nearly alone.
+      float spread = baseSpread(dot(upL, uSun), tDown, slabLevel);
+      many *= 1.0 - spread;
+      amb *= 1.0 + spread;
       // With the sun low, the sky's light comes more from the sun's side
       // (the glow) than from the other: what sees the sky on that side gets
       // more of it, warm, and what sees it on the other side less, the blue
@@ -1056,11 +1240,43 @@ void clouds(vec3 o, vec3 d, float ta, float tb, float jitter,
     t += next;
     i++;
   }
-  if (Tc < 0.01) Tc = 0.0;
-  if (wsum > 0.0) tBar = tsum / wsum;
+  if (Tc < CLOUD_MIN_T) Tc = 0.0;
+  if (uStage > 0.5 && wsum > 0.0) {
+    tBar = tsum / wsum;
+    // In cloud round the eye, all pixels show it some 20 m off, and in
+    // flight the mean moved every pixel's past by the same way: the strip
+    // that each frame uncovers kept its edge across the picture, in faint
+    // upright bands. The distance strays there by a fifth from pixel to
+    // pixel, within what the mean takes for the same thing.
+    if (inFog) tBar *= exp2(0.5 * hash(gl_FragCoord.xy + 2.37 * uPass + 41.7) - 0.25);
+    // A thin sheet lets light escape before it scatters again. Looking
+    // down with the light high, keep (1 - t) / (1 + 12 t) of the multiple
+    // term (fit to traced paths, see design.md). Use the whole ray, with
+    // t continuous at the march's cutoff. For heaps and at grazing
+    // angles the view and the light can cross quite different masses.
+    vec3 up = normalize(o + tBar * d);
+    float sheet = 1.0 - smoothstep(0.5, 0.7, formSum / wsum);
+    float topLight = smoothstep(0.25, 0.75, dot(up, uLight)) * smoothstep(0.0, 0.8, -dot(up, d));
+    float through = max(Tc - CLOUD_MIN_T, 0.0) / (1.0 - CLOUD_MIN_T);
+    sMany *= 1.0 - sheet * topLight * (13.0 * through) / (1.0 + 12.0 * through);
+    // From above, on the thick part of a sheet. The longer steps used
+    // from far away lose more of the shade between the folds.
+    float mu = dot(up, uLight), view = -dot(up, d);
+    if (sheet > 0.0 && view > 0.55 && mu > 0.06 && mu < 0.82 && through < 0.10) {
+      float sun = smoothstep(0.06, 0.20, mu) * (1.0 - smoothstep(0.45, 0.82, mu));
+      float face = sheet * smoothstep(0.55, 0.90, view) * (1.0 - smoothstep(0.005, 0.10, through));
+      // Divide out the quality factor. Otherwise Low gets the gain
+      // of a distant deck at cruise height, making the troughs too dark.
+      float gain = mix(0.25, 0.59, smoothstep(0.06, 0.16, ds / Q_MARCH));
+      // If the step exceeds the reach, the uncertainty in the hit
+      // distances can dominate the rise. At Low the shade shimmered.
+      gain *= min(1.0, FOLD_REACH / ds);
+      sMany *= 1.0 + gain * sun * face * deckSlope(d, tBar, up, mu);
+    }
+  }
   // (Only the first stage, which returns above, keeps a light. -2: its
   // march ran out of steps before the end of the ray, so it did not see
   // that the rest is clear: see Q_GAP.)
-  mapA = vec4(Q_GAP == 1 && t < tb ? -2.0 : -1.0);
+  mapA = vec4(Q_GAP == 1 && t < tb ? -2.0 : cloudMiss(ground));
   mapB = vec4(0.0);
 }

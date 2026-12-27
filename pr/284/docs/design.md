@@ -43,7 +43,7 @@ fetch while the page is parsed. The vertex shader of every program is a string i
 | `ice.glsl` | `ice` | Draws the cirrus's map, ice and way once, at start or when cirrus is first shown (see [Cirrus](#cirrus)). |
 | `waves.glsl` | `waves` | Draws the map of the waves on the sea once, at start. |
 | `far.glsl` | `far` | Draws the map of far (`uFar` in `fs`, see `cloudLayer`) once, when the weather map is made: the weather map smoothed over tens of km. |
-| `scene.glsl` | `fs` | The scene: air, clouds, sea, cirrus, sun, moon, stars. Compiled five more times, each `main` a program of its own: with `CLOUD_PASS` defined, the low clouds along each ray and the first stage of their light, drawn before the scene (see [Low clouds](#low-clouds)); with `CIRRUS_PASS`, the cirrus along each ray, drawn before the scene (see [Cirrus](#cirrus)); with `SHADOW_MAP`, the clouds' depth maps; with `TOPS_MAP`, the map of the tops and the warped weather map; with `SKY_LIGHT`, the sky's light on the clouds. On a page with middle clouds, more programs with their lines in the text (see [Middle clouds](#middle-clouds)). |
+| `scene.glsl` | `fs` | The scene draws air, clouds, sea, cirrus, sun, moon and stars. Its other `main` functions have programs of their own. `CLOUD_PASS` draws the [low clouds](#low-clouds) in two stages before the scene, with separate programs for the stages except in the view from orbit. `CIRRUS_PASS` draws the [cirrus](#cirrus) before the scene. `SHADOW_MAP` makes the clouds' depth maps, `TOPS_MAP` the map of the tops and `SKY_LIGHT` the sky's light on the clouds. On a page with middle clouds, more programs with their lines in the text (see [Middle clouds](#middle-clouds)). |
 | `mean.glsl` | `mean` | Joins each new frame of the aircraft's view to the picture so far. |
 | `show.glsl` | `show` | Copies that picture to the canvas, with dither. |
 | `enlarge.glsl` | `enlarge` | Shows that picture on a canvas with more pixels, enlarged and sharpened, with dither (at `high` and `max`; see [The drawing size](#the-drawing-size)). |
@@ -96,7 +96,7 @@ part's lines, so an error on it names a line past the root's end.
 |---|---|
 | `head.glsl` | Precision, the quality knobs (`Q_*`) and their defaults, the passes' macros (`CLOUD_FRAME`, `CI_JIT`, `PASS_PIX`), the uniforms, the outputs of each program, the light map's bits (`halfBits`, `halfPair`, `lightMapAt`). |
 | `air.glsl` | The air's constants, and with them the eye's and the night's (`STAR_*`, `GLOW_*`, `GLARE`, `DISC_SEEN`, `MOON_R`, `GRID`, `SLOTS`); `glareShape`, `discSeen`, `raySphere`, the density profiles, `depthToTop`, the scattering tables (`msTable`, `multiScatter`, `msHaze`, `ciSky`). |
-| `night.glsl` | `hash3`, `noise3`, the star catalogue's cells, the Milky Way, the zodiacal light, `glowSeen`. |
+| `night.glsl` | `hash3`, `noise3`, the moon's disc (`moonPixel`), the star catalogue's cells, the Milky Way, the zodiacal light, `glowSeen`. |
 | `light.glsl` | The phase functions; the light the air scatters towards the eye (`addLight`, `addSharp`, `lightOnce`); `airDeck`. |
 | `air-table.glsl` | `tAir`, `lutD`, `lutRay`; the air's table (`Q_AIR_LUT`, `AIR_LUT`): its axes, slices and reads. |
 | `helpers.glsl` | Small functions the later parts use: the planet's shadow (`shadowSpan`), `hash`, `ign`, the view from the aircraft (`eyeSphere`, `airIn`, `orbitShare`), the airglow's depth, `ihash`. |
@@ -170,7 +170,7 @@ select).
 | `panel.js` | Dragging to look around, the overlays that get out of the sky's way (`showIntro`, `wake`), the language, full screen. |
 | `startview.js` | The first view from the address (`?time`, `?moon`, `?now`, `?rate`, `?play`, the place and the attitude), run once. |
 | `quality.js` | The loading bar, `?stats` (its overlay and the bench), the quality levels and their automatic choice, `load` (it waits for the shaders' and data files first), `fail`, `fall` and `restart`. |
-| `debug.js` | `?debug=1` and the I key: the build, the address that draws this view again, the renderer, the canvas and the frame time, in a corner (`setDebug`). |
+| `debug.js` | `?debug=1` and the I key: the build, the address that draws this view again, the renderer, the size drawn, the canvas and the frame time, in a corner (`setDebug`). |
 | `main.js` | The entry: it imports every module in the order in which they run, fills the three hooks, asks for the shaders' and data files (`shadersLoaded`), and starts the loading after the first paint (`load`, which waits for the files, then the first frame). |
 
 There is one canvas, `#sky`, the hero: the view from an aircraft. Clouds,
@@ -1002,8 +1002,12 @@ be times the scattering coefficient there. It is made order by order:
   scattered towards the point, and with sunlight bounced off the ground
   (`ALBEDO` = 0.07). 16 bands of height, narrower near the horizon (edges
   at `x |x|` for even `x`), each counted by its share of the sphere, times
-  8 directions over half the sphere, mirrored; 14 steps each. In twilight
-  that light comes from the lit air low on the horizon: 8 even bands, the
+  8 directions over half the sphere, mirrored, with 14 steps each.
+  The mean light and the light from above accumulate sample by sample.
+  All 14 samples and any light from the ground have the same direction,
+  so their sum enters the first and second angular moments once per ray.
+  The aerosol uses that sum divided by the ray's weight.
+  In twilight that light comes from the lit air low on the horizon: 8 even bands, the
   nearest 3.6 degrees off it, missed most of it, and the sky of nautical
   twilight came out 3 to 5 times too dark. The phase functions are the
   means over each direction's cell (`cellPhases`: 48 x 48 points where
@@ -1138,7 +1142,9 @@ towards the glow), and the height, even in the signed root of the cosine
 from the vertical (0, 3.6, 14.5 and 34 degrees either side of level, and
 straight up and down). One texel a view, the shape's four wavelengths;
 `addLight` reads the four views about its own (`msHaze`) and takes the
-mean light times that share for the aerosol. No factor is fitted.
+mean light times that share for the aerosol in the open. For the
+part of the light that arrives through a low deck it takes the mean
+alone (see `airSky` below).
 Each order of the table has its own table of views (the gatherings
 above), and the sum of the orders' views, the series' among them, is
 the table's. (Until issue #40 only the light scattered once and, under
@@ -2314,6 +2320,19 @@ grows with them.
   the near part no longer took from the budget). With 160, rays that pass under a deck towards the horizon ran
   out of steps before they met it, and the sky behind showed as a thin
   pale-blue line.
+- A ray that skims the tops of clouds can spend all its steps
+  (`CLOUD_STEPS`: 400 at `max`, 333 at `high`, 133 at `mid`, 100 at `low`)
+  in clear air near their surface. When all nine rays of the first stage
+  round a pixel do this, the second stage skips the cloud: a band of sea
+  cut through a heap (the `heap-gap-low-1.8km` view in `tools/look.json`),
+  and a closed deck seen from up to some 600 m over its tops stopped short
+  of the horizon, with square corners (`deck-reaches-horizon-1.5km`). In
+  clear air both stages raise their minimum step from `FINE * dsIn` to
+  `COARSE * dsAir` with a smooth step from 40 to 60% of that budget.
+  A ray landing in a cloud still goes back and walks. A long step can
+  miss a thin fringe. Against a march with four times the steps, no more
+  than 0.004% of the pixels just over the deck differ by over 25 levels at
+  `max` (1.8% before).
 - Seen from far above, the steps are no longer than `DS_UP` = 0.4 km of
   height (`upStep`, from the ray's slope where it enters the shell): from
   400 km, 45 degrees down, steps of a share of the distance were 2.5 km
@@ -2336,6 +2355,17 @@ grows with them.
   the distance grows by a few km of some hundreds. (As a cap on each step
   the picture was the same, but the frame over a deck at 0.5 km took 1.15x
   as long on Direct3D 11.)
+- With the eye inside the clouds' layer, the march reads the field within
+  a third of a fine step of the eye, and only its first stride through
+  clear air is a random share of a whole one. It used to start at that
+  share, up to 60 m out: of two neighbouring rays in a thin mist, one
+  landed past it and saw clear sky, the other landed in it, stepped back
+  and drew it, so that the mist broke into dots in flight
+  (`fog-veil-grain-1.2km-flown` in `tools/look.json`) and came out too
+  thin at rest. In a cloud round the eye, the distance given to the mean
+  (`tBar`) strays by up to a fifth from pixel to pixel: with one distance
+  for all, the strip uncovered by each frame kept its edge in the mean as
+  a faint upright band.
 - The plan must not jump where the end of the ray does: a ray that meets
   the sea is planned as if the sea were a mirror and the ray went on up to
   `CT`. So a cloud in front of the horizon looks the same above and below
@@ -2343,7 +2373,16 @@ grows with them.
 - In clear air the field tells roughly how far the next surface is: steps
   of `0.6 * |f|`, between `FINE * ds` and `COARSE * dsAir`. A long stride
   that lands inside a cloud steps back, and the next three steps in clear
-  air are at most `ds`, so edges come out crisp. Under a sheet's top as it
+  air are at most `ds`, so edges come out crisp.
+  Just below the base the ray can use up all its steps (100 on Low,
+  133 on Mid) in clear air while the base stays a few metres overhead.
+  On those two settings, up to `ORBIT_KM.x`, it can also step up to
+  that base at the ray's steepest rise over the stride, allowing for
+  a fall of 20 m per km in the base and up to 10 m of fine noise
+  below a heap. The same limit of `COARSE * dsAir` and the same
+  step back apply. From orbit the base can be steeper where the
+  weather map turns.
+  Under a sheet's top as it
   stands without its domes but over the top sunk between them
   (`sheetGap`, how far over it, from the profile solved for the field's
   0), a ray going down steps 0.5 to 0.8 of the way down to the sunk top
@@ -2361,9 +2400,19 @@ grows with them.
   `dsAir` where little does; in a faint fringe as long as takes a seventh
   of the light, up to `dsAir`.
 - The detail of the noise read (`lod`) follows the pixel's footprint at
-  that distance, or a fifth of the step if that is larger. From far
-  above, the reads of a heap's shape (its heads large and small, the
-  sharpness of its edge) keep a level of detail: no coarser than
+  that distance, or a fifth of the step if that is larger. On `low`,
+  looking down on a nearby deck, the first stage uses a tenth. It also
+  halves the part of the first step towards the light set by the view
+  step (from 0.6 to 0.3 of it). With the wider filter the folds ran
+  together, and with the longer steps the gaps between them went dark.
+  The change fades in as the layer goes from heaps to sheet, and out
+  towards the horizon. It also fades out as the original spacing
+  towards the light at entry grows from 90 to 135 m. Far above the
+  deck, finer reads made spots. The stride along the view keeps its
+  range. Shortening that too left holes in the deck seen at a shallow
+  angle from 2.3 km.
+- From far above, the reads of a heap's shape (its heads large and small,
+  the sharpness of its edge) keep a level of detail: no coarser than
   `HEAP_LOD` = -2.4, as finely as from 11 km at 720 lines, and the mean
   over frames takes a pixel's share of each heap, as a camera does. Read
   at the pixel's own level, a heap's heads were smoothed to their mean
@@ -2453,14 +2502,21 @@ grows with them.
   less in every view, the same picture. (Round 12, rebased on main with
   the night's work, took a third longer for the same reason.)
 
-**Two stages.** The light is most of the cost, and much of it changes
-slowly across the picture. So the hero draws the low clouds' pass
-(`CLOUD_PASS`) twice a frame (`uStage`): stage 0, at half the width and
-height, marches each ray to the first cloud it meets and keeps the slow
-parts of its light there (`uLightMap`: seven half floats, two to each of
-four 32-bit integers, rounded towards zero as the GPU rounds into a
-target of half floats: the distance where the ray entered that cloud, the
-depth towards the light past its first two steps with the long shadows,
+**Two stages.** Much of the light changes slowly across the picture.
+The hero draws the low clouds' pass (`CLOUD_PASS`) twice a frame.
+At every quality level, `linkClouds` compiles each stage separately, with
+`uStage` set by `CLOUD_STAGE`. This lets the compiler leave out the other
+stage's work, including all the reads of the light map in the program
+that draws it. The two draws use the same textures and sample positions
+as before. In the view from orbit (`CELLS`), both draws use one program
+and `uStage` is a uniform.
+
+Stage 0 draws at half the width and height. It marches each ray to the
+first cloud it meets and keeps the slow parts of its light there
+(`uLightMap`: seven half floats, two to each of four 32-bit integers,
+rounded towards zero as the GPU rounds into a target of half floats:
+the distance where the ray entered that cloud, the depth towards the
+light past its first two steps with the long shadows,
 the depth straight up (`above`), how much of the sky the place sees, the
 sky's lean towards the sun's side, the depth towards the light over its
 first two steps, and over its own steps past those without the map of the
@@ -2475,16 +2531,25 @@ was, and the frame's size (`uMapCam`, `uMapWay`, `uMapView`); a jump of
 the view or a change of the light makes the older layers unread. Stage 1
 draws the picture and, at a cloud's light, finds where each layer saw
 the place at which its ray enters the cloud (the eye's way since taken
-in, as in the shader `mean`), as a frame pixel less this frame's jitter:
-a texel stands for the pixel its ray went through, wherever in it the
-ray fell. It takes the texels within a pixel of there, by a tent a pixel
-wide either way (over the four layers those add up to 1 everywhere),
-whose ray entered the cloud at the same distance from its own eye
-(within 4 % plus 30 m: a bilateral upsampling, after Kopf et al. 2007).
-At rest that is the one texel whose ray went through the pixel: the four
-layers are a map of the frame's full size, at a quarter of its cost a
-frame. In flight it is that map read bilinearly where the clouds have
-gone. The values kept are of places on the cloud (the depths towards the
+in, as in the shader `mean`), as a frame pixel less this frame's jitter.
+It takes the nearest texel of each layer by a tent one pixel wide
+either way if that ray entered the cloud at the same distance from
+its own eye (within 4 % plus 30 m, a bilateral upsampling after Kopf
+et al. 2007). In flight that reads the map bilinearly where the
+clouds have gone. At rest the four layers give one texel per pixel,
+at a quarter of the cost of drawing the whole map each frame.
+
+In half-size frames (Low and Mid) a step every second pixel showed
+on cloud edges as the picture settled. Each layer has a jitter of
+its own. After eight still frames with the same light, ease the
+difference between each layer's jitter and the frame's into its
+offset (`uMapShift`) over `SETTLE` frames. The tent then follows
+the sample within its pixel. Its weights can sum to more or less
+than one. The new layer keeps its integer offset (`uMapNewShift`)
+for drawing and for the separate soft read, which already accounts
+for both jitters.
+
+The values kept are of places on the cloud (the depths towards the
 light and up, the sky the place sees); only the distance is the eye's,
 and it is checked against the place's distance from that layer's eye.
 The tent gives `tauF`, the crisp shadows of the small billows, which
@@ -2536,14 +2601,19 @@ neighbours on the GPU wait. Stage 1 also starts its rays later: the first
 stage's rays round a pixel (3 by 3 of them, 6 pixels across) met no cloud
 before the nearest that one of them met, so the clear air before it is not
 marched again (the ray starts at 95 % of that distance less 30 m, a share
-of a stride further for each pixel and frame); and where none of them met
+of a stride further for each pixel and frame, but not past that distance);
+and where none of them met
 any cloud, nor does this ray (a cloud that all of them miss is under 2
 pixels wide; a few specks of a pixel or two go, from 11 km). Together
 these took a third off the second stage among the heaps and under a deck.
-At `low`, `high` and `max` (`Q_GAP`), where one of those rays met no cloud, the ray also
-ends once it is clear of the farthest cloud that the others met, by a
-fifth of that distance and 2 km: what lies beyond, the ray that met none
-has found clear a pixel or two away. Rays that slipped past the edge of
+At `low`, `high` and `max` (`Q_GAP`), the ray can also end once it is
+clear of the farthest cloud the others met, by a fifth of that distance
+and 2 km. One neighbour must have found the air clear beyond it.
+A first-stage ray that ran out of steps (`-2`) cannot tell us that.
+A ray that met no cloud on its way to the sea (`-1.5`) counts only for
+another ray to the sea. A ray going on above the horizon needs one that
+went on too (`-1`, see `cloudMiss`). Otherwise the sun can shine through
+the foot of a closed deck in a narrow orange line. Rays that slipped past the edge of
 a near cloud marched on towards the horizon, up to `CLOUD_STEPS` steps,
 and the GPU runs a pixel with its neighbours: a block of 8 by 8 pixels
 took as long as its slowest. Counted at `low` on a phone's screen (411 x
@@ -2569,8 +2639,9 @@ Stage 1 keeps what the scene takes of the clouds (`tBar`, the sun's light
 on them, the sky's and its lean, as their bits, and `Tc` as the depth) in
 the second layer of `uPasses` (see [The hero's mean over frames](#the-heros-mean-over-frames)).
 
-**The light** is worked out from optical depths alone, at points inside
-each cloud, not on its surface; no normal of the field enters it.
+**The light** is worked out from optical depths at points inside each
+cloud. For a low light behind the eye the return from a lit wall also
+takes in the slope of its heads.
 
 - *Where.* Light comes to the eye from the first few metres of a dense
   cloud (a mean free path is 11 m at `SIGMA` = 90 per km). So each cloud
@@ -2718,6 +2789,25 @@ each cloud, not on its surface; no normal of the field enters it.
   undersides, already dark, keep their light. The form and height are
   those of the view's march, before the steps for light read the field
   elsewhere. This uses the same depths as the light of the mass.
+- *With a low light behind the eye* (#63). Over a deep, lit wall the
+  depths towards the light and into the cloud say little about which
+  way a head faces. Take the outward slope of the heap with its heads
+  where the eye's ray enters, from three pairs of reads a first step
+  either way on the axes (at most `DARK_KM` = 70 m). The field's signed
+  distance counts up to the span of a pair. The normal falls to zero
+  where the three differences together are shorter than one step.
+  Let `v` and `s` be its positive cosines with the eye and the light.
+  Replace a share `v exp(−MS1.z tauCM)` of the return (`diffuse`) by that
+  share times `1.5 (s + v) / 2`. This estimates the light projected on a
+  head by the mean of the two directions. Both cosines average 2/3 on
+  the projected disc of a sphere with the light behind the eye. The
+  share falls in shadow and at a grazing edge, where the light that
+  went round the head matters more. Applied in full even there, this
+  turned a wisp in front of the heap into a grey patch. Use the angles
+  over which the crease leaves out `tauF`, fade out from 0.25 to 0.45
+  in the light's sine and come in over the height of one to two heads'
+  reaches above the base (`CF_OUT`, 600 m). The six extra reads only
+  run there in the second stage, in the loop of the light's marches.
 - *On a heap, crowns and seams* (`heapCav`, `CAV`): the light scattered
   many times goes from `CAV.x` = 0.62 in a seam between heads to 1 on a
   crown, over its mean (`CAV_MEAN` = 0.77, set so that a heap's light is
@@ -2729,11 +2819,11 @@ each cloud, not on its surface; no normal of the field enters it.
   the picture was the same, at a field's read more per pixel). Elsewhere
   (sheets, decks, where no heap is) it is 1, and over a heap's lowest
   50 to 300 m, its flat base, it fades out (there the crowns lit more
-  were pale flat plates on the base from below). The depth towards the light cannot tell a
-  crown from a seam on a mass 2 km thick (the multiple scattering
-  saturates with the cloud behind the place): without it a tall heap was
-  evenly lit, a waxen mass from 4 km. It knows no sun direction: it acts
-  as the heads' occlusion of the light that has gone round the heap, on
+  were pale flat plates on the base from below). A crown and a seam on
+  a mass 2 km thick can both have little depth towards the light and
+  much behind them. Without this term a tall heap was evenly lit, a
+  waxen mass from 4 km. This term is independent of the sun's direction.
+  It acts as the heads' occlusion of the light that has gone round the heap, on
   the shaded side and from below too. (Steeper, 1.8 and 1.2, crowns
   became bright patches with straight edges.)
 - *The sky's light*: how much of the sky the place sees (`sky`): the light
@@ -2825,27 +2915,39 @@ each cloud, not on its surface; no normal of the field enters it.
   against photographs; the sky's part none, plus the 6 % the sea sends
   back up: `DECK_LIGHT` = (0.5, 1.06), defined in the script, which
   compiles `fs` with it (`glslFloat`: the shader gets the script's numbers
-  as they are) and takes the same for the white balance's light under a
-  deck (see [Exposure and the tone curve](#exposure-and-the-tone-curve), the white balance).
+  as they are). The white balance takes these same gains, before the
+  local changes for the depth and folds of the base (see
+  [Exposure and the tone curve](#exposure-and-the-tone-curve)).
   (Until #205 the shader had its own `BELOW` = 0.5 and the balance did not
-  take it.) The base's light and the balance's light under a deck are one
-  source now; the other lights under a deck are not, and are older: the
-  light that the deck lets down onto the sea (`seaThrough`, below) takes
-  the sun's part without `DECK_LIGHT.x`, twice the base's share, and the
-  meter's mean of the low clouds for the air under them (`LOW_BEAM`,
-  `LOW_SKY`, see the meter) is a third model. So a base follows the depth over each place: dark under thick
+  take it.) The light that the deck lets
+  down onto the sea (`seaThrough`, below) takes the sun's part without
+  `DECK_LIGHT.x`, twice the base's share in the slab. The meter has a
+  third model for the air under low clouds (`LOW_BEAM`, `LOW_SKY`).
+  The base follows the depth over each place, dark under thick
   cells and rolls, light under thin parts. `above`, the depth straight up:
   the map of the columns (`columnDepth`, see [The clouds'
   shadow](#the-clouds-shadow)), the mean of two columns up to `SPREAD` =
   150 m to either side at angles new each frame (light spreads sideways on
   its way down through a deck). (Until
-  round 20 of #33 each point marched its columns, seven steps each.) From below, a deck also shows its cells: Worley cells of
-  the noise read at 3.5 and 10 times the tile's frequency (some 600 m and
-  100 m across), darker in the thick middle of a cell and lighter at its
-  thin rim, by up to half and 60 % more, fading beyond 2 to 6 km (so far
-  aslant they made streaks); they are read in one level layer of the
-  noise (where a read crossed from one layer to the next, the bends of
-  the GPU's filter drew long straight lines).
+  round 20 of #33 each point marched its columns, seven steps each.)
+
+  From below a deck also shows folds smaller than the columns resolve.
+  The shader reads the noise at 3.5, 10 and 33 times the tile's frequency
+  (the largest cells about 570, 200 and 60 m across). Each read stays at
+  one height in the noise. Crossing between heights drew long straight
+  lines at the bends of the GPU's filter. The pattern follows the entry
+  into the cloud (`tIn`). At the light point, which moves along the ray
+  each frame, the smallest folds blurred into streaks.
+
+  In thin parts the Worley cells of the two larger sizes have dark
+  middles and bright rims. Their light runs from 0.5 to 1.6 times the
+  light of the column. Across a thick deck this left round blobs on a
+  flat base. There the shader mixes Perlin-Worley and Worley noise at
+  all three sizes. The larger cells bend the smallest ones and the
+  light approaches its limits (0.35 and 1.65) smoothly. The two patterns
+  blend by the light that gets through (`tDown` for the bright rims).
+  Both fade from 2 to 6 km away, where the cells seen aslant made streaks.
+
   Whether the point is in the lower part goes by the field at the point
   or where the ray came into the cloud, whichever is more (`fbIn`): the
   point lies at a depth drawn anew each frame, and some tens of metres
@@ -2885,6 +2987,31 @@ each cloud, not on its surface; no normal of the field enters it.
   the sheet between the heaps comes out brighter for it (a quarter of the
   view, by 1.2 to 1.5 times at the median); from `cloud` 0.8 the bases do
   not change.
+- *The colour under a thick deck by day.* The base was brighter and
+  warmer than in photographs. Leaving out the forward lobe (`ms`) under
+  the deck took away much of the extra light but little of the warmth.
+  The shader gives the sky more weight as less light gets through.
+  It multiplies the sky's part (`amb`) by `1 + spread` and the
+  sun's light scattered many times (`many`, including the lobe) by
+  `1 - spread`. The two parts have different brightnesses. With the
+  sun high the latter is much brighter, so the base dims too.
+  After the marched light blends with the slab's, both take the
+  same change. Its strength (`spread`) starts at `slabLevel` times
+  the share of light held back by the column (`1 - tDown`), times
+  half the square of the sine of the sun's height when above the
+  horizon. This is a fit to photographs. The square keeps the change
+  small at a low sun. There is none at night or looking down on the
+  deck.
+  Light from a gap does not pass through the column. The shader
+  scales the change by the share of light coming through cloud.
+  For effective cover `c` (a smooth step from 40 to 100% on the
+  low cloud control), that is `c × tDown` out of
+  `1 − c + c × tDown`. This keeps the change small under the last
+  pieces of a broken deck, even where individual heaps are thick.
+  The reflection on the sea follows the same rule. The light
+  scattered once, the light falling on the water and the estimate
+  for the white balance keep their own values. The dimmer deck can
+  raise the exposure.
 - *Inside a cloud* (the eye in it), the light is that of two streams in a
   slab, one down and one back up: the stream down goes from about all of
   it near the top to `tDown` at the base, as the depth under the place
@@ -2896,9 +3023,64 @@ each cloud, not on its surface; no normal of the field enters it.
   darker looking down, the same grey all round deep in a thick deck.
 
 `clouds` returns what gets through (`Tc`), the light per unit of sunlight
-scattered once (`sOne`) and many times (`sMany`), per unit of skylight
-(`sAmb`; `sLean`: its part on faces towards the sun's side), and the mean distance it comes from (`tBar`). `main` turns them
-into the spectrum `C` at `tBar`: sunlight through the air above (and
+scattered once (`sOne`) and many times (`sMany`), the light per unit of
+skylight (`sAmb`, with `sLean` its part on faces towards the sun), and
+the mean distance it comes from (`tBar`).
+
+Looking down with the light high, the thin edges of a deck returned
+nearly as much multiple light as its thick parts. More light escapes
+there before scattering again. Before adding `sOne` and `sMany`, the
+cloud pass keeps `(1 - t) / (1 + 12 t)` of `sMany`. Here `t` is the
+transmission of the whole ray, scaled from 0 at the march's cutoff
+(`CLOUD_MIN_T`, 1 %) to 1 in clear air. The thick parts keep their light.
+The 12 is empirical, from comparing the relative light at different
+optical depths with [traced paths in a broken deck](https://github.com/sf624/sky/issues/216#issuecomment-7891154943).
+Heaps already come close to the paths at their edges. The correction
+fades out as the layer turns to heaps, from a form of 0.5 to 0.7.
+The march averages the form along the ray with the same weights as
+the distance. If the eye is in cloud, the samples up to the first
+clear air count as form 1. The light there already takes account of
+the depth overhead. A short path down to the base can otherwise
+darken the fog underneath a thick deck.
+The ray through the layer tells less about the path of
+the light as either direction nears the horizon. Two smooth steps
+also weight the correction, from 0 to 0.8 on the cosine from
+straight down and from 0.25 to 0.75 on the sine of the elevation of
+the sun (or the moon at night), both at the cloud.
+
+With the light low, the side of a fold facing the light catches more
+of it. On top of a thick sheet the march misses some of this difference,
+especially with the long steps from high above. The cloud pass estimates
+the slope along the light (`deckSlope`) from two entry distances in
+the current light map. It projects 210 m each way along the local
+horizontal. At each end it interpolates the four nearest distances,
+then turns the result back into a point in space. A missing entry
+at either end cancels the estimate. Taking just the nearest distance
+made the shade flicker as the map shifted.
+A fixed number of pixels lost the folds when the canvas grew. The
+offset has a floor of 0.78 map pixels to separate the samples and a
+limit of 32 in either axis. At a frame edge it uses a shorter pair
+with less weight. The estimate dies away across steep jumps, gaps
+and spans wider than the folds (450 to 800 m).
+
+The change in light is proportional to the rise towards the light
+with its sign reversed, divided by the slant distance (at least
+420 m), times the cotangent of the light's elevation (with a floor
+of 0.2 on the sine). It scales `sMany` by up to ±25 % at a step of
+60 m or less, rising to ±59 % at 160 m. For this rise use the last
+step divided by `Q_MARCH`. Using the step directly made the folds
+too dark at cruise height on Low.
+When the actual step exceeds 210 m the gain falls in proportion
+to 210 m divided by that step on every quality level. The error in
+the entry distances can then be large next to the height change,
+and the shading flickered in flight on Low. The gains are empirical,
+from comparing local contrast with
+[traced paths in the same clouds](https://github.com/sf624/sky/issues/216#issuecomment-7907019877).
+The change fades out near the horizon, with a high light, on a
+slanting view, and as transmission rises from 0.5 to 10 % on the
+scale above. It shares the thin sheet correction's weight for form.
+
+`main` turns the light into the spectrum `C` at `tBar`: sunlight through the air above (and
 through the cirrus, its shadow), plus skylight from the
 table of the sky's light on the clouds (`cloudSky`, see
 [The air](#the-air)), plus airglow.
@@ -2931,9 +3113,16 @@ the heap, from 0.3 km a straight cut across it.)
 - **The plane.** A map lies on a plane across its lines, through the
   eye, with axes from `mapAxes` (the light's are `shX` and `shY`,
   `shadowAxes`). Each texel is a line. The plane is warped,
-  `x / (SHADOW_K + |x|)` per axis with `SHADOW_K` = 40 km: a texel of the
-  light's map is 78 m wide at the eye, 310 m at 40 km, 1.25 km at 120 km
-  (the column's twice that), and the map's edge is infinitely far. So the
+  `x / (scale + |x|)` per axis. The usual scale `SHADOW_K` is 40 km.
+  A texel of the 1024-wide light map is 78 m wide at the eye, 310 m at
+  40 km and 1.25 km at 120 km. The 512-wide column map's is twice that.
+  On Low the light map is 256 wide. At the usual scale its lines could
+  miss a cloud hiding the sun from the eye and let the glare through.
+  Below the clouds `shadowScale` gives it a 10 km scale, bringing the
+  lines to 78 m apart at the eye at the cost of coarser shadows far out
+  on the sea. From `CB` to `CT` the scale returns smoothly to 40 km.
+  The column and the middle clouds keep their scale throughout.
+  At any scale the map's edge is infinitely far. So the
   map has no edge to fade at: far shadows blur into a mean shade. Across
   the light, a low sun's long shadows take few texels: a shadow 100 km long
   on the sea under a sun 3 degrees high is 5 km long on the plane.
@@ -3057,9 +3246,19 @@ What reads the light's map:
   a height's spacing along the light.
 
 The light of the sky in the air below 2 km is dimmed by the cloud amount
-at the place (`underAt`, by `cloudAt`), to `UNDER` = 30 % under a full
-deck: else the air under a deck, a hundred km of it towards the horizon,
-glowed as a pale-blue band.
+at the place (`deckCover`, by `cloudAt`), to `UNDER` = 30 % under a full
+deck. Otherwise the air under a deck, a hundred km of it towards the
+horizon, glowed as a pale-blue band.
+
+The aerosol scatters this light according to how it got there. For
+effective cover `c` at that height, `1 − c` of the open sky's light
+comes through gaps and `c × UNDER` through the cloud. `airSky` gives
+their sum and the share of the sum that came through the cloud. The
+gaps keep the open sky's forward peak (`msHaze`). Scattering in a
+thick cloud spreads the light over the sky. For this part the march
+and the air table use the mean in every direction. Keeping the
+forward peak on both parts drew an orange line under a closed deck
+towards a low sun. The beam still takes the cloud's shadow.
 
 With middle clouds, the light's map has a fifth layer, their depth
 straight up, and the air, the sea, the low clouds and the glare read
@@ -3303,22 +3502,47 @@ their shade from it (see [Middle clouds](#middle-clouds)).
 - **Clouds in the mirror.** The waves too small to show (`s2r`) spread
   what the sea mirrors over some ten to twenty degrees each way, so the
   sea shows the mean light of a wide patch of the clouds, never their
-  single cells. Four directions stand for the spread: the slopes of the
-  footprint plus or minus `sigma` along and across the view, each weighed
-  by how much of its facets the eye sees (more of those tilted towards
-  it, so the mirror shows a higher, brighter part of an overcast). Each
+  single cells. Four facets stand for the spread, at every quality level,
+  drawn anew for each pixel and frame (`mirrorSlope`): their slopes are
+  normal numbers round the footprint's, of spread `sigma`, along the view
+  only of those that face the eye (one from each quarter of that part),
+  and across it a quarter apart. Each is weighed by its area as the eye
+  sees it times its reflectance (`mirrorWeight`), and the mean of the
+  reflectance over the same facets takes the place of the fitted factor
+  above, so that the sea shows the mean of light times reflectance. Seen
+  aslant, that smears a cloud over some tens of degrees of height, as a
+  rough sea does. A base is seen through the air under it: what the air
+  takes of the base's light, its own light gives back (`haze`, dimmed
+  under the clouds). So a base low in the sky mirrors as light as it is
+  drawn: under an altostratus at noon 0.09 to 0.11 of the unit from 3 to
+  8 degrees up, where the sky as drawn has 0.08 to 0.09 and the mirror
+  without that light had 0.03 to 0.07. That matters for the waves: a face
+  turned away from the eye mirrors more (Fresnel) but a lower part of the
+  sky, and with a base far too dark there the two cancelled: under a
+  closed sheet the near waves had next to no relief. (Until December 2026 they were four fixed slopes, plus or minus
+  `sigma` along and across the view. Near the horizon the two turned away
+  from the eye counted for nothing, and the other two mirrored one height
+  of the sky, some 18 degrees: each cloud and each gap at that height
+  stood in the sea as a patch with a cut edge, an island, or a blue lake
+  under an overcast. Low and Mid drew one of the four at each pixel and
+  frame: with the slopes spread, that left grain in flight.) Each
   reads the cloud straight up through the shell where it meets the
   clouds' middle (four reads, from 0.2 km under to 1.8 km over it),
   smoothed over the patch it stands for (the spread of a quarter of the
   slopes at that distance and slant: kilometres towards the horizon), with
   the edge of the field as narrow as near (widened with the smoothing, it
   let nearly all the light through a deck far off, and the sea towards
-  the horizon mirrored a white sky). From that depth: what is left of the
-  sky behind it, and the base's light there as `clouds` draws it
-  (`throughDeck`, the sun's part times `DECK_LIGHT.x`; the sky's part as the
-  scene draws it on a deck: `2 cloudSky` at the base times the white
+  the horizon mirrored a white sky). From that depth the mirror takes
+  what is left of the sky behind it and the base's light from the slab.
+  It uses `throughDeck`, the sun's part times `DECK_LIGHT.x` and the
+  sky's part from `2 cloudSky` at the base times the white
   surface's light there, `uSkyLight`, by the moon `SKY_UNIT` times `2
-  cloudSky`, and the night sky's own light), seen aslant. (Until #204 the
+  cloudSky`, and the night sky's own light, seen aslant. Under a thick
+  deck by day the reflection gives the sky more weight just as the base
+  does (`baseSpread`). The mirror sees the bottom of the layer, so it
+  takes the depth of the whole column and the lowest form value among
+  the four samples in cloud. It leaves out the folds of the base.
+  (Until #204 the
   sky's part was `2 multiScatter` at sea level, the air's mean light
   there, while the deck itself was drawn in `2 cloudSky`. Kept so after
   #204 moved the deck to the clouds' unit, the sea under an overcast deck
@@ -5223,6 +5447,24 @@ all dimmed and reddened by the air:
   the dark side is about 1e-4 of the full moon's surface (`EARTHSHINE` over
   the full moon's mean, 0.039 per steradian). Before, it was 1e-6 at
   every phase.
+- **A small moon** (`moonPixel` in `night.glsl`). The disc fades inside
+  the limb over 1.5 frame pixels, up to 0.37 of its radius (about
+  1.5 pixels at 1080 rows). The radius on Low at 365 × 206 is 0.78
+  of a pixel. The full 1.5-pixel fade used to dim even the centre.
+  Keep the centre sample while one pixel spans at most 0.4 of the
+  radius. From there to 0.95 of the radius, blend to a 3 × 3 mean
+  over the pixel. The spread of the rays is scaled by the cosine
+  from the camera axis. Each ray has its own surface normal
+  and illumination. Take the mean albedo for the seas in the small
+  disc, and the noise of the surface in the resolved one.
+  The mean includes the sky in front. A thin white crescent
+  averaged in radiance can turn a whole pixel white. Approximate
+  the screen response by `sqrt(y / (1 + y))`, with `y` the exposed
+  luminance times 0.6. The factor sets the shoulder of this
+  approximation. Average in that curve, invert it and subtract
+  the background. The resulting disc light still goes through the
+  same air and screen curve as the sky. Average the fraction of
+  background hidden by the disc separately, in area.
 - **A body's disc as the eye sees it** (`discSeen`). The eye that looks at
   the moon adapts to it: a thin crescent is dazzling, and the earthshine
   beside it, some thousand times fainter, is a grey disc; on a screen with
@@ -5408,45 +5650,48 @@ all dimmed and reddened by the air:
   (`starCell`). A star is a point, with a colour from its
   B-V index (Ballesteros's temperature, then a tilt of the spectrum) and a
   compressed brightness (a "look": `STAR_LN_MAG` = 0.645 in ln per
-  magnitude, 0.7 of the real ratio). The brightest get diffraction spikes
-  fixed to the screen. At every hour the core of a star of magnitude 6.5
+  magnitude, 0.7 of the real ratio). It is a round spot at every
+  brightness: no diffraction spikes, as the sun has none. A bright star
+  looks larger because more of its Gaussian stands over the sky. At every hour the core of a star of magnitude 6.5
   is `STAR_GAIN` = 20 times the radiance of the airglow, about its true
   brightness spread over its spot (below). The air dims a star by its own
   transmission, the light of the sky lies over it, and the exposure and
   the night's tone curve decide which show: on a moonless night from
   cruise the faintest of the catalogue just show, in twilight fewer, the
   brightest first.
-- **A star's spot.** A star's light is the same at every drawing size. Its
-  spot has a fixed angle: a pixel of a picture `STAR_ROWS` = 900 rows
-  high (4.6 arcminutes; a radius of 0.7 of that, a touch wider for the
-  brightest), and so do the spikes. A picture of 900 rows or more shows
-  the same spot, merely sampled finer (at 2160 rows it is 2.4 pixels
-  across). Where a pixel of the frame is coarser, the spot is that pixel,
-  so that a star does not flicker in flight (a spot of the picture's
-  pixel did at `mid`, where the frame is half the picture across). A
-  little coarser (a picture of 720 rows), its core falls with the pixel's
-  size, not its area: the night's tone curve squares a faint core, and a
-  core taken down by the area showed a fifth less light. Twice as coarse
-  or more (the frame of `mid` and `low`, 360 and 200 rows at 1600 x 900),
-  the core stays as at 900 rows and the spot narrows to `spot^0.4` of the
-  pixel (`spot` being `STAR_ROWS`' pixel over the frame's); between the
-  two (`spot` 0.8 to 0.5) the two laws are blended. A spot as wide as the
-  coarse pixel, enlarged to the picture, came out so soft and faint that
-  a sixth (`low`) to a half (`mid`) as many stars stood out; a narrower
-  spot (`spot^0.5`) flickered more in flight. Measured in four views
-  (moonless from 11 and 0.3 km, a half moon, late twilight under a
-  gibbous moon), the stars' light as shown, taken at the same angle a
-  pixel (binned to 1280 pixels across), is 1.0 to 1.25 times that at
-  1600 x 900 at 2560 x 1440, 3840 x 2160 (with `pixels=4k` or enlarged
-  from WQHD) and a device pixel ratio of 2, and 1.15 to 1.4 at 1280 x
-  720; the count of stars 12 levels over the sky is within 10 % (in
-  twilight 0.9 to 1.2). At `mid` and `low` (moonless and in twilight)
-  the count is 0.8 to 1.1 times that at 1600 x 900 `high` and the light
-  2.4 to 3 times, the stars a little softer. Before, the spot was a
-  pixel of the frame at every size with the same core: the light shown
-  fell to a fifth at 2160 rows (in twilight a quarter of the stars stood
-  12 levels over the sky) and was 1.6 to 1.8 times at 720 rows and 4 to
-  5 times at `low` and `mid`, as large bright blobs.
+- **A star's spot.** The reference angle is one pixel of a frame
+  `STAR_ROWS` = 900 rows high (4.6 arcminutes). The Gaussian radius is
+  about 0.7 of that, a little more for the brightest stars (0.94 at
+  magnitude -1.5). A frame of 900 rows or more samples this spot directly. At 720 rows the core has 0.8 of its strength.
+  The night's tone curve nearly squares a faint core, so reducing it by
+  the ratio of pixel areas would lose too much light.
+- **On a coarse grid.** Let `spot` be the reference angle divided by the
+  angle of a frame pixel, at most 1. From 720 down to 450 rows we blend
+  into a spot whose radius scales as `spot^0.4` in frame pixels. Below
+  450 rows the core of a star of apparent magnitude 3 or brighter has
+  strength `0.6 + 0.4 × spot`. At magnitude 5 or fainter it has full
+  strength, with a boost of up to 10% between 360 and 180 rows. The
+  transition uses the magnitude after the adjustment for dusk or moonlight.
+  This keeps the faint points visible while limiting the extra light
+  from a bright spot enlarged to the final picture.
+- **In motion.** On a coarse grid the sum of a sampled Gaussian depends
+  on where the star falls between rays. In one dimension the first
+  harmonic of the sum, relative to its mean, is
+  `2 exp(−π²r²) cos(2πx)`, for a profile `exp(−x²/r²)` with radius `r`
+  and offset `x` in pixels. We use the star's projected offset from the
+  jittered ray and include the widening away from the screen centre.
+  The horizontal and vertical first harmonics give an approximate factor
+  `(1 + hx)(1 + hy)`. We cap each amplitude at 0.9 and divide the core by
+  a blend from 1 towards this factor, reaching 80% at 450 rows. On the
+  smallest frames the correction costs too many faint peaks after tone
+  mapping, so it drops smoothly from 80% at about 203 rows to zero at 153.
+  (A window of 160 × 304 on `low` draws 152 rows. At dusk 54 of its stars
+  stand 12 levels over the sky, against 56 at 900 rows. With the correction
+  in full they were 36.)
+  The check at 800 pixels across compares the moonless sky from 11 km
+  with the same view at 1600 × 900 on `high`. The measured light at
+  `mid` and `low` is still about 2.2 and 2.8 times that reference. The
+  counts of points 12 levels over the sky are about 1.2 times as high.
 - **Stars under a moon, and at dusk.** There the exposure alone is not enough. The
   eye sees the dim moonlit Earth and the stars at once; a screen has one
   exposure, and at the moonlit world's (the moon's limit, `moonEye`, and
@@ -6512,12 +6757,13 @@ At the end of `main`:
      there: 1.47 at 0.5, 1.31 at 0.6, 1.08 at 0.7, 0.97 at 0.8, 0.89 at
      0.9) and with the eye's height through the deck (0.87 up to 0.8 km,
      0.90 at 1, 1.06 at 1.5, and 1.196 at 2 km, over the tops, as before).
-     The light the balance takes and the base as drawn agree with the sun
-     low (blue over red 1.257 and 1.259, linear); by day the base is
-     warmer (0.83 against 0.90: there the forward lobe of the light
-     marched in the cloud, `ms`, is added to the deck's light, and the
-     beam at the base is redder by 4 %), and the deck by day is 0.94 to
-     0.97 as shown (0.97 to 0.99 before). Until #205 the balance took the
+     The estimate is for the mean light through the slab. When #207
+     set the balance, the base had nearly the same colour with the sun
+     low (blue over red 1.257 and 1.259, linear). By day it was warmer
+     (0.83 against 0.90) because of the forward lobe (`ms`) and the
+     redder beam at the base. The local change to the light under a
+     thick deck now brings blue over red as shown from 0.98 to 1.06 at
+     noon from 0.3 km looking 30 degrees up. Until #205 the balance took the
      sun's light without the gain and on the level sea, mixed into the
      estimate with the rest: under the closed deck with the sun 8.6
      degrees up blue over red 0.93 against the base's 1.26, so the
@@ -7200,7 +7446,6 @@ asks which level it is.
 | `Q_SHADOW_TAPS` | 2 | 4 | 6 | 8 |
 | `Q_CI_STEPS` | 0 | 6 | 10 | 12 |
 | `Q_SKY_NS` | 3 | 5 | 8 | 8 |
-| `Q_MIRROR` | 1 | 1 | 4 | 4 |
 | `Q_LITE` | 1 | 0 | 0 | 0 |
 | `Q_MICRO`, `Q_FIBRES`, `Q_SPARKLE`, `Q_CI_SHADE` | 0 | 1 | 1 | 1 |
 | `Q_GOLD` | 1 | 1 | 0 | 0 |
@@ -7286,10 +7531,7 @@ asks which level it is.
   around it), `Q_CI_STEPS` (the cirrus's march near the eye; 0: no march, every
   ray reads each deck flat, as rays farther off do), `Q_WARP_MIP`
   (the level of the moved map's texels, 2 for 1024), `Q_SKY_NS` (the
-  air's samples of the sky that the sea mirrors, `skyAt`), `Q_MIRROR`
-  (the clouds the sea mirrors: all four directions of a pixel, or one,
-  drawn by their weights anew each frame: the mean over the frames is the
-  same), `Q_LITE` (the first stage of the clouds' light reads the sky one
+  air's samples of the sky that the sea mirrors, `skyAt`), `Q_LITE` (the first stage of the clouds' light reads the sky one
   way and the column once, as the second does), and three that leave out
   what a small picture does not show: `Q_MICRO` (the billows finer than
   the fine noise, near the eye), `Q_FIBRES` (the cirrus's fibres: `ciFibre`

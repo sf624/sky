@@ -167,8 +167,9 @@ monospace text appears at the top left, over a dark backing, and the title is hi
 
 - the build: the commit, and on a pull request's preview its number (`9041c58 PR #12`; `dev` on a
   local copy). The Pages workflow replaces the `dev` of `<meta name="build">` when it publishes;
-- the GPU's name, the canvas's size in pixels and in CSS px, the device pixel ratio, the quality level
-  drawn, the time between frames (smoothed; `at rest` when nothing is drawn) and the exposure (log2);
+- the GPU's name, the size the picture is drawn at (`picture`, as in `?stats`; smaller while the view
+  moves, where the drawing scale is down), the canvas's size in pixels and in CSS px, the device pixel
+  ratio, the quality level drawn, the time between frames (smoothed; `at rest` when nothing is drawn) and the exposure (log2);
 - the query line: every parameter that shapes the picture, with the values now (date, time, clock,
   `lat`, `lon`, `alt`, the place `at`, `yaw`, `pitch`, `heading`, `bank`, `climb`, `speed`, `cloud`,
   `mid`, `cirrus`, `haze`, `wind`, `moon`, `quality`, `pixels`, `hud`, `lang`, the middle layer's
@@ -182,7 +183,7 @@ within a few levels: the clouds' lighting of a settled flight and of a fresh loa
 The exposure is metered afresh; the overlay shows the one in use, and `expo=` pins it. The size of the
 canvas comes from the window and the device pixel ratio, which an address cannot set. While time
 plays (`play=1`), the time shown is the one at that moment. `window.__debug()` returns `{ build, query,
-url, renderer, canvas, css, dpr, quality, choice, frameMs, exposure }` for the tools. Off, the overlay
+url, renderer, picture, canvas, css, dpr, quality, choice, frameMs, exposure }` for the tools. Off, the overlay
 holds no element and does no work: the picture is the same.
 
 ## Judging a change
@@ -209,13 +210,14 @@ Pillow and is not run there.
 **The look invariants.** `node tools/sky.mjs look` renders the views of
 the flaws the owner reported (`tools/look.json`), one still each, and
 measures each against absolute limits. No base is needed, so a flaw
-that was merged once is still flagged afterwards. It takes some 20
-minutes on the GPU. Run it before pushing any change of the page
+that was merged once is still flagged afterwards. Allow an hour on a shared desktop
+GPU for one page. Run it before pushing any change of the page
 (`index.html`, `sky.css`, `js/`, `glsl/`, `data/`), and put its lines (`PASS`, `FAIL`, `KNOWN`) and its last
 line (`look: 9 PASS, 5 KNOWN, 0 FAIL at <commit>`) in the pull
 request's description. `check` runs it first. A pull request that
 changes the picture also carries the contact sheet of the registry,
-before | after (`look --sheet --base origin/main`, one picture), with
+before | after (`look --sheet --base origin/main`, one picture with each
+step of a sweep beside its base at the same step), with
 what changed described in words, and shows it to the owner. It is a
 local test: it needs a GPU to run in that time. The measures, and what
 each cannot tell, are in
@@ -969,12 +971,15 @@ The shaders must run on any WebGL2. The code keeps these rules:
   Direct3D 11 the copy held (the page with that mix and with the cure
   drew within one level of each other). Let the call write arrays of
   their own, zeroed before it (`Ls`, `Gs`), and add them by weight.
-- **`fs` is six programs.** `makeSky` compiles it again with
-  `CLOUD_PASS` defined: that `main` draws the low clouds along each ray
-  (`clouds`, both stages of their light) before the scene, which reads
-  them; with `SHADOW_MAP`: the clouds' depth maps (the shadow and the
-  columns) with the same cloud field; with `TOPS_MAP` (the map of the
-  tops). A change to the field changes all
+- **`fs` has several programs.** With `CLOUD_PASS` defined, its `main`
+  draws the low clouds along each ray (`clouds`, both stages of their
+  light) before the scene, which reads them. `linkClouds` compiles
+  the two stages separately (`CLOUD_STAGE`) at every level, including the
+  variants measured by `?stats=bench3`. Look up the light program in
+  `cloudLights` after selecting the variant for the view. The one with
+  `CELLS` still takes both stages. `SHADOW_MAP` makes the clouds' depth
+  maps (the shadow and the columns) with the same cloud field and
+  `TOPS_MAP` makes the map of the tops. A change to the field changes all
   of these, and the scene's (the sea reads it). The depth maps' program
   has its uniforms set apart (`S` in `makeSky`): a new uniform that the
   cloud field reads must be set there too. With `CIRRUS_PASS`: the cirrus
@@ -1281,7 +1286,8 @@ page does (`ERROR: scene/sea.glsl:43: 'x' : undeclared identifier`). It
 fails on any error or warning not listed with its reason in `GLSL_KNOWN`
 (`tools/lib/glsl.mjs`), on a known one that no longer comes, and when the
 states leave out a shader, a level, or a name that a root asks for
-(`#ifdef X`). It does not see the programs made only on demand by
+(`#ifdef X`). It also checks that each level links both stages of the
+low clouds outside the view from orbit. It does not see programs made only by
 `?stats=bench3`, nor the defines that depend on the GPU: the texts are those
 of the machine that runs it (on SwiftShader, `Q_ROLL_KM` at every level and
 seven targets for the air's table, `Q_LUT_MRT 7`). glslang knows nothing

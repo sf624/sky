@@ -38,9 +38,6 @@ precision highp int;
 #ifndef Q_SKY_NS
 #define Q_SKY_NS 8        // samples of the air in the sky the sea mirrors (skyAt)
 #endif
-#ifndef Q_MIRROR
-#define Q_MIRROR 4        // the clouds the sea mirrors: 4 directions a pixel, or 1 drawn among them (see addSea)
-#endif
 #ifndef Q_LITE
 #define Q_LITE 0          // 1: the first stage of the clouds' light reads the sky one way, and one column (see clouds)
 #endif
@@ -242,19 +239,26 @@ uniform highp sampler2DArray uPassDepth;
 // program again, while the GPU process waits, at its first draw into more
 // than one target, and this program takes seconds to compile.)
 uniform float uSteps;
-// The light of the clouds is worked out in two stages, both by the low
-// clouds' pass. Stage 0 draws a quarter of the pixels (half the width and
-// the height) and keeps, for the first cloud each ray meets, the parts of
+// The low clouds' pass works out their light in two stages. Each has
+// its own program (CLOUD_STAGE) except where CELLS is in use.
+// Stage 0 draws a quarter of the pixels (half the width and the height)
+// and keeps, for the first cloud each ray meets, the parts of
 // its light that change slowly across the picture: seven values as half
 // floats, two to an integer (uLightMap; see lightMap); stage 1 draws the
 // picture and takes them from there (see clouds); stage 2 is the sky's
 // light on the clouds (SKY_LIGHT).
+#ifdef CLOUD_STAGE
+const float uStage = CLOUD_STAGE;
+#else
 uniform float uStage;
+#endif
 // The first stage's last four maps, the layers of uLightMap: layer l's rays
-// went through one of the four frame pixels of each 2 by 2, uMapShift[l] (0
-// or 1 across and up), so that together the four sample every pixel.
-// uMapNew: the layer drawn last (by this frame's first stage), and its
-// shift (uMapNewShift). For each layer, the camera it was drawn
+// went through one of the four frame pixels of each 2 by 2, so that
+// together the four sample every pixel. uMapShift[l] is the offset
+// (0 or 1 across and up) plus, as a half-size frame settles, the
+// jitter of that layer less this frame's jitter. uMapNew is the layer
+// drawn last. Its uMapNewShift stays at the integer offset in both
+// stages. For each layer, the camera it was drawn
 // with (uMapCam), how far the eye has moved since, km (uMapWay.xyz; w: 1
 // where it may be read, 0 where it is from before the view or the light
 // changed), and the frame's size and tan(vertical fov / 2) then (uMapView).
