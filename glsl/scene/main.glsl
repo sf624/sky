@@ -1122,12 +1122,11 @@ void main() {
   //    (round 5), the haze of a cell about the eye drew the sea and the
   //    heaps under it out along the flight in ripples, and lay over all the
   //    view below;
-  //  - before the sky, within 1 km (by degrees from 0.3 km) from 0.15 to
-  //    0.5: a wisp 50 m from the eye that hid a twentieth still moved its
-  //    pixel as a thing at 1 km, and left dots of the cirrus's light beside
-  //    the cirrus; and less where cirrus behind gives more light than it
-  //    does (a streak of cirrus was dragged along by a cell's rim, in a
-  //    comb).
+  //  - against the sky, within 300 m, from 0.15 to 0.5 as before,
+  //    but let the faint part move a little too. It left a sharp arc
+  //    on the soft edge in flight. Ease back to the usual rule by 1 km.
+  //    Where cirrus behind gives more light, follow the wisp less.
+  //    Its rim otherwise dragged the cirrus along in a comb.
   // What shows through counts as astray, as the light behind the cirrus
   // (see below): there the past is held to this frame around the pixel.
   float midAstray = 0.0;
@@ -1135,12 +1134,24 @@ void main() {
     float lm = dot(M[1], vec4(1.0)), hid = 1.0 - Tm, lit = lm / max(dot(L[1], vec4(1.0)), 1e-30);
     float share = smoothstep(0.05, 0.15, max(hid, 2.0 * lit));
     if (tSeen < 0.0) {
-      share = mix(share, smoothstep(0.15, 0.5, hid), 1.0 - smoothstep(0.3, 1.0, tMid));
+      // Hold the faint part to an apparent distance of at least 12.5 km.
+      float faint = 0.08 * tMid * smoothstep(0.0, 0.15, hid);
+      float nearShare = max(faint, smoothstep(0.15, 0.5, hid));
+      share = mix(share, nearShare, 1.0 - smoothstep(0.3, 1.0, tMid));
       if (tHigh > 0.0) share *= smoothstep(0.3, 0.7, lm / max(lm + Tm * dot(H[1], vec4(1.0)), 1e-30));
       if (share > 0.0) midAstray = clamp(1.0 - lit, 0.0, 1.0);
     } else {
       share = mix(share, smoothstep(0.4, 0.9, hid), 1.0 - smoothstep(1.0, 4.0, tMid));
       if (share > 0.0) midAstray = Tm;
+    }
+    // The bright core of light scattered through nearby cloud follows the
+    // light's direction. Carrying it along with the wisp left a pale trail.
+    // Keep a little parallax so the mean can still reject older, darker
+    // samples. Confine that rejection to the core to limit grain around it.
+    if (midLit && tMid < 3.5) {
+      float core = (1.0 - smoothstep(0.8, 3.5, tMid)) * smoothstep(0.96, 0.998, dot(d, uLight)) * smoothstep(0.15, 0.55, hid);
+      share *= 1.0 - 0.99 * core;
+      midAstray = max(midAstray, core * core * core);
     }
     float inv = mix(tSeen > 0.0 ? 1.0 / tSeen : 0.0, 1.0 / tMid, share);
     tSeen = inv > 0.0 ? 1.0 / inv : -1.0;
