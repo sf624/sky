@@ -72,6 +72,13 @@ float cloudShape(vec3 p, float lod, bool fine, out float y, out vec4 q, out floa
 #else
   Layer a = cloudLayer(x, lod, cloud);
 #endif
+  // As the low clouds clear, the middle layer can sink faster than the last few
+  // heaps. Sample their whole height in the room left above each base. Clipping
+  // them at the ceiling left flat white tops. The original tops still bound them.
+  if (uLowLimit.x < CT) {
+    if (h >= uLowLimit.x) return -9.0;
+    h += uLowLimit.y * max(h - a.level, 0.0) / max(uLowLimit.x - a.level, 0.001);
+  }
 #endif
   overBase = h - a.level;
   formAt = a.form;

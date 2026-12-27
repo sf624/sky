@@ -4144,6 +4144,47 @@ over it (`state.midLayer`, `uMid` and `uMidRolls` in `fs`). `midrolls`
 says how many of the map's regions stand in rolls: 0.5 at first, about
 half; 0 none; 1 all.
 
+- **Base height.** `midbase` sets the requested height from 1.5 to 9 km.
+  The renderer sorts entire layers by their mean distance along each
+  ray. Where two layers overlap, that order can be wrong. To keep the
+  layers apart, `midUniform` in `js/state.js` raises the base to the
+  estimated top of the low clouds (`lowTop`) when necessary. It keeps
+  the requested height so the middle layer can sink again when the
+  low clouds clear.
+
+  With the usual low cloud settings, the estimate is about 2.4 km
+  for a closed deck, 3.9 km for heaps and up to 5 km with towers.
+  It varies with the depth of the deck and the allowed height of the
+  towers (`low.towers`). A request of 5 km or higher always stands.
+  The bounds come from the map of cloud tops (`uTops`) across the
+  256 km weather map. Smooth transitions between bounds keep the
+  middle layer steady as the slider moves. Below 0.05 cover the
+  estimate falls to zero as the sky clears. Even at a cover of 0.02
+  a few isolated heaps can still stand more than 3 km high.
+
+  To leave room for the middle layer, `cloudShape` fits these heaps
+  into the space between their local base and the base of the
+  middle layer. `uLowLimit` gives the ceiling and the extra height
+  in km. The field samples a taller column in the space available,
+  so that each heap keeps its crown as the ceiling falls. Clipping
+  the tops at the ceiling left flat white plates. The light maps
+  sample the same field. The original map of tops still bounds it.
+  With the middle layer off or at 5 km and above, the low clouds
+  have the full shell to themselves.
+
+  Raising the low base also raises the lowest allowed middle base
+  (1.5 km). Without this allowance the ceiling can descend below
+  the last heaps and erase them altogether. Keep the full lift
+  even at the first step of low cover (0.01). Ease it back to zero
+  over that last step. With the low layer off, its base is ignored.
+
+  Both layers can be sparse. At the first step of the middle cloud
+  slider (0.01), start that layer above the few remaining low heaps.
+  Otherwise they could lose more than 2 km of height in one step.
+  Ease the middle layer down to its usual bound by 0.1. Also release
+  it as the low cover drops below 0.01 or below the middle cover
+  if that is even less. With no low cloud the requested height holds.
+
 - **Only where there are any.** A page that never shows middle clouds
   compiles and draws what it did before they existed, call for call. In
   the text of `fs`, their lines stand between a line `//[ middle clouds`
