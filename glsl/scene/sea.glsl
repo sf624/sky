@@ -576,7 +576,9 @@ void addSea(vec3 pg, vec3 d, float t, vec3 od, float betaM, float extM, float vi
   // (The factor is fitted to Schlick's form of the reflectance, which is a
   // fifth too low about 45 degrees: times Fresnel's own over it, where that
   // is over 1.)
-  float cm = max(dot(nr, -d), 0.0);
+  // A rounded dot product just above 1 makes the base of the power negative.
+  // Bound the cosine for the footprint and for each of its four facets below.
+  float cm = clamp(dot(nr, -d), 0.0, 1.0);
   float Fm = (0.02 + 0.98 * pow(1.0 - cm, 5.0 * exp(-2.69 * sigma)) / (1.0 + 22.7 * pow(sigma, 1.5))) * max(waterOverSchlick(cm), 1.0);
   // (The lift is the level sea's: the slope of the footprint then turns the
   // mirrored direction by its whole angle. Lifted after the turn, as
@@ -641,7 +643,7 @@ void addSea(vec3 pg, vec3 d, float t, vec3 od, float betaM, float extM, float vi
     for (int j = 0; j < 4; j++) {
       vec2 o = slope + sigma * mirrorSlope(j, jit, turned, ua);
       vec3 nk = normalize(n - o.x * ex - o.y * ez);
-      float ca = max(dot(nk, -d), 0.0), wk = mirrorWeight(ca);
+      float ca = clamp(dot(nk, -d), 0.0, 1.0), wk = mirrorWeight(ca);
       seenArea += ca;
       vec3 uk = reflect(d, nk);
       uk = normalize(uk + max(0.03 - dot(uk, n), 0.0) * n);

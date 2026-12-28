@@ -3575,7 +3575,11 @@ their shade from it (see [Middle clouds](#middle-clouds)).
   is over 1 (`waterOverSchlick`: the factor is fitted to Schlick's form,
   which is too low from 30 to 65 degrees from the face's normal: 0.0221
   against 0.0288 at 45 degrees; beyond 67 degrees Schlick's is the
-  higher, and the factor stays as fitted). Rough water mirrors a higher part
+  higher, and the factor stays as fitted). For both the footprint and its
+  four facets the shader clamps the cosine to [0, 1] before raising one
+  minus the cosine to a power. A dot product rounded just above 1 could
+  otherwise give an undefined result near normal incidence.
+  Rough water mirrors a higher part
   of the sky than a level sea: the level sea's mirrored direction is
   lifted by `LIFT` = 0.3 of the vertical, and the slope of the footprint
   then turns it by its whole angle. Before, the direction was lifted
