@@ -171,16 +171,14 @@ export class Session {
 class Page {
   constructor(session, targetId, sessionId, opt) {
     Object.assign(this, { session, targetId, sessionId, opt, errors: [], warnings: [], crashed: null, requests: new Set(), lastRequest: 0 });
-    // Settles with an error when the page's renderer crashes or Chrome goes away: every call waiting on this page
-    // fails then, instead of waiting for the time limit.
-    this.gone = new Promise((_, reject) => { this.fail = reject; });
-    this.gone.catch(() => {});
+    // When the renderer crashes or Chrome goes away, fail just the calls still waiting on this page.
+    this.waiting = new Set();
     this.handler = (m) => {
       const crash = (m.sessionId === sessionId && m.method === 'Inspector.targetCrashed')
         || (m.method === 'Target.targetCrashed' && m.params.targetId === targetId);
       if (m.method === 'sky.chromeDied' || crash) {
         this.crashed = m.method === 'sky.chromeDied' ? session.chrome.dead() : new Error(`the page crashed: ${this.url || ''}`);
-        this.fail(this.crashed);
+        for (const fail of this.waiting) fail(this.crashed);
         return;
       }
       if (m.sessionId !== sessionId) return;
@@ -207,9 +205,17 @@ class Page {
     session.chrome.on(this.handler);
   }
 
-  send(method, params) {
-    if (this.crashed) return Promise.reject(this.crashed);
-    return Promise.race([this.session.chrome.send(method, params, this.sessionId), this.gone]);
+  async send(method, params) {
+    if (this.crashed) throw this.crashed;
+    // Racing every call against one long-lived promise kept all the settled races
+    // and their results (including whole frames) alive until the page closed.
+    const { promise, reject } = Promise.withResolvers();
+    this.waiting.add(reject);
+    try {
+      return await Promise.race([this.session.chrome.send(method, params, this.sessionId), promise]);
+    } finally {
+      this.waiting.delete(reject);
+    }
   }
 
   async eval(expression) {
