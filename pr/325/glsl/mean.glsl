@@ -103,6 +103,15 @@ void main() {
     weight = 0.5;
   }
 #endif
+  // (The level of the frame's first three pixels is the sunlight at the eye,
+  // for the shader "dazzle": here the level two rows up stands for it.)
+  if (here.y < 2 && here.x < 5) {
+    float level = texelFetch(uFrame, ivec2(here.x, 2), 0).a;
+    col.a = level;
+#ifdef UPSCALE
+    filtered.a = level;
+#endif
+  }
   // The code, and the share of the pixel's light that is not as far as it
   // says (astray: the sky behind a thin sheet, see the other shader).
   float raw = texelFetch(uFrameAux, here, 0).r * 65536.0;

@@ -3,6 +3,8 @@
 
 #include "scene/air.glsl"
 
+#include "tone.glsl"
+
 #include "scene/night.glsl"
 
 #include "scene/light.glsl"
@@ -23,6 +25,7 @@
 #include "scene/clouds/shadows.glsl"
 
 #include "scene/clouds/march.glsl"
+#include "scene/clouds/mist.glsl"
 
 #include "scene/sea.glsl"
 
