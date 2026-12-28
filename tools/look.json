@@ -3865,6 +3865,45 @@
    "note": "Straight down a pixel is 0.5 m (the upper part of the picture: the lower holds the glitter's edge). Half of the foam lay in pieces larger than 1026 px (18 m across) on main at #163; 126 px (6 m) now. A photograph from an aircraft, its scale estimated within a factor of 2: 3 m."
   },
   {
+   "name": "sea-foam-wind-0.3km-down",
+   "q": "date=172&lat=35&lon=135&weather=clear&time=7&wind=15&alt=0.3&yaw=90&pitch=-90",
+   "reported": "2026-12-28 (#11, strong wind)",
+   "wrong": "at 15 m/s the faint streaks cling to the groups of breakers and show too little of the wind",
+   "measures": [
+    {
+     "measure": "foamWind",
+     "region": [
+      0,
+      0,
+      1,
+      0.42
+     ],
+     "wind": 63.435,
+     "label": "faint foam along the wind",
+     "ceiling": 8,
+     "min": 0.2,
+     "max": 0.49
+    },
+    {
+     "measure": "foamWind",
+     "region": [
+      0,
+      0,
+      1,
+      0.42
+     ],
+     "wind": 63.435,
+     "label": "bright crests along the wind",
+     "k": 16,
+     "min": -0.26,
+     "max": 0.18
+    }
+   ],
+   "bad": "after #325",
+   "fixed": null,
+   "note": "At yaw 90° the wind axis projects to (1, 2). Read the part above the glitter. Faint pieces should favour the wind without all pointing the same way. Bright pieces still run in many directions."
+  },
+  {
    "name": "sea-whitecaps-one-way-0.3km-down",
    "q": "date=172&lat=35&lon=135&weather=clear&time=7&wind=15&alt=0.3&yaw=90&pitch=-90",
    "reported": "2026-11-28 (#11, item 3 of the audit)",
