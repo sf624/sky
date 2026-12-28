@@ -2632,13 +2632,22 @@ In heaps a fixed depth also left contours in the shade. The sampling
 depth now varies uniformly from 0.4 to 1.6 in each pixel and frame.
 The range widens as the form rises from 0.5 to 0.7.
 
-Each map stores the light of the first cloud along its ray. A small
-sunlit shred in front of a shaded heap could cast a pale line across
-the flank. Both stages now treat short gaps between shreds as part of
-one cloud. The maximum gap starts at zero for form 0.7 and reaches
-the map's depth tolerance at form 0.92 (`mapNear`, 30 m plus 4% of the
-entry distance). A larger gap in a mixed sheet could flatten a sunlit
-flank near the eye. If the ray leaves a thin cloud before reaching
+Each map stores the light of the first cloud along its ray. A sunlit
+shred just in front of a shaded cloud can give its light to the cloud
+behind it, leaving a pale line on a flank or in a hollow. In heaps
+both stages count short gaps between shreds as part of one cloud.
+The maximum gap grows from zero at form 0.7 to the map's depth
+tolerance at form 0.92 (`mapNear`, 30 m plus 4% of the entry distance).
+
+Looking down at a sheet, stage 0 also bridges gaps up to that
+tolerance, capped at the 70 m scale of the local shading (`DARK_KM`)
+so that separate banks stay apart at a distance. The limit fades to
+zero as the vertical component of the ray rises from −0.1 to zero and
+as the form rises from 0 to 0.5. Stage 1
+still lights the shreds separately where it takes its own samples.
+Bridging gaps in mixed forms could flatten a sunlit flank near the eye.
+
+If the ray leaves a thin cloud before reaching
 the chosen depth, use the mean position of the samples, weighted by
 their contribution. At the exit a grazing ray could pick up the light
 from the far side of a lobe.
