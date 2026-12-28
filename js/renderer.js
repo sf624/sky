@@ -2230,9 +2230,10 @@ import { landSayPlace } from './labels.js';
       const look = [state.time, state.day, state.moonAge, state.lat, state.lon, state.clock, state.haze, builtHaze, state.wind, state.cirrus, altSeen, v.cloud, lowKey(), midOn ? midKey() : '', turned].join();
       const moved = flying || (!reset && cam.some((c, i) => c !== camPast[i]));
       const lit = !reset && look !== lookPast;
-      if (!reset && !moved && !lit && !adapting && !tinting && !landEasing && calm >= settleFrames + RELIGHT) return midWait || cellsWait || easing;   // settled (the frames go on, undrawn, while the middle clouds' programs compile)
+      // A benchmark needs new pictures even after the camera has come to rest.
+      if (!pinnedScale && !reset && !moved && !lit && !adapting && !tinting && !landEasing && calm >= settleFrames + RELIGHT) return midWait || cellsWait || easing;   // settled (the frames go on, undrawn, while the middle clouds' programs compile)
       if (moved || lit) lastStir = now;
-      const small = now - lastStir < 150 ? scale : 1;
+      const small = pinnedScale || (now - lastStir < 150 ? scale : 1);
       // The picture (pw by ph), and the frame (w by h): smaller by the
       // level's `frame` (see UPSCALE in the shader "mean").
       // (A frame smaller than the picture: the picture stays at the
@@ -2642,7 +2643,7 @@ import { landSayPlace } from './labels.js';
       // more. Gaps longer than a quarter of a second are not frames (the
       // page was hidden).
       const wall = Date.now();
-      if (chained && small === scale && wall - clock < 250) {
+      if (chained && !pinnedScale && small === scale && wall - clock < 250) {
         span += wall - clock;
         count++;
         timed(wall - clock, small);
@@ -2687,7 +2688,7 @@ import { landSayPlace } from './labels.js';
         }
         span = count = 0;
       }
-      chained = flying || adapting || tinting || calm < settleFrames + RELIGHT || midWait;
+      chained = !!pinnedScale || flying || adapting || tinting || calm < settleFrames + RELIGHT || midWait;
       sizes = { shown: [W, H], picture: [pw, ph], frame: [w, h], passes: [Math.ceil(w / Q.pass), Math.ceil(h / Q.pass)], light: [Math.ceil(w / (2 * Q.pass)), Math.ceil(h / (2 * Q.pass))],
         scale: small, level: levelName };
       return chained;
@@ -2749,10 +2750,14 @@ import { landSayPlace } from './labels.js';
       cloudUse = cloud || cloudProg;
       ciUse = cirrus || null;
     };
-    // (?stats=bench: the drawing scale held at s, or let go with 0.)
+    // ?stats=bench and bench3: wake a settled page and keep drawing at s.
+    // Leave the automatic scale alone. On release discard the test pictures
+    // (a smaller frame or a different shader) and let the view settle again.
     render.pin = s => {
+      if (pinnedScale && !s) restart = true;
       pinnedScale = s;
-      if (s) scale = s;
+      chained = false;
+      if (wake) wake();
     };
 
     // The first frame, drawn before it is asked for, as it will be drawn
