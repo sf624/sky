@@ -1,3 +1,8 @@
+// Slant the noise with height and bend it around the dome (RAG_KM).
+// Integer horizontal frequencies preserve the map's period.
+vec3 ragPlace(vec3 q) {
+  return vec3(2.0 * q.x + q.z + RAG_SLANT / BASE_KM * overBase + RAG_BEND * heapKm, RAG_FLAT * q.y, RAG_LONG * (2.0 * q.z - q.x) - RAG_BEND * heapKm);
+}
 float cloudShape(vec3 p, float lod, bool fine, out float y, out vec4 q, out float body, out float lump, out float base) {
   float lodH = heapLod(lod, fine);
 #ifdef TOPS_MAP
@@ -16,6 +21,7 @@ float cloudShape(vec3 p, float lod, bool fine, out float y, out vec4 q, out floa
   heapKm = -9.0;
   heapMix = 0.0;
   heapAll = false;
+  heapRag = 0.0;
   // (These too are set at every call, though cloudField reads them only where they are set below. Else the compiler
   // keeps each from the call before through every loop that reads the field: on Direct3D 11, under heaps at 0.3 km,
   // the frame took a quarter longer. Knob, swirl and sheetF are set below. Not heapGate: set here too, it moved a few pixels by a few levels on this machine's GL.)
@@ -329,25 +335,52 @@ float cloudShape(vec3 p, float lod, bool fine, out float y, out vec4 q, out floa
     vec3 U = max(1.0 - (c.gba - thr) / (CF_FBM * CF_SLOPE * rmax), 0.0), W = vec3(max(overBase, 0.0)) / hm;
     vec3 E = sqrt(U * U + W * W);
     vec3 km = mix(hm, (1.0 - E) * E / max(sqrt(U * U / (rmax * rmax) + W * W / (hm * hm)), 1e-4), step(1e-3, E));
+    // A very flat dome can seem close even far outside its disc.
+    // The first-order estimate above can approach the height over
+    // the base there, putting a fringe in an empty lane. The smallest
+    // dome fits in a cylinder. Its surface is at least as far away as
+    // the cylinder, even above the rim.
+    if (km.z < 0.0) {
+      vec2 gap = vec2((U.z - 1.0) * rmax.z, overBase - hm.z);
+      km.z = min(km.z, -length(max(gap, 0.0)));
+    }
     // (The seams between heads go in by a share of the dome's height here at most: its core is whole, no pit goes
     // through it.)
-    vec3 top = hm * sqrt(max(1.0 - U * U, 0.0));
+    // Ease the height in at the rim. The square root of the ellipsoid
+    // alone made the depth of the seams rise abruptly there.
+    vec3 rim = max(1.0 - U * U, 0.0), top = hm * rim / sqrt(rim + CF_BRIM);
 #ifdef TOPS_MAP
     // (The map of the tops: as high as the domes within the heads' reach of the place, and the heads on them.)
     vec3 Uo = max(U - CF_OUT / rmax, 0.0), to = hm * sqrt(max(1.0 - Uo * Uo, 0.0));
     float tall = max(to.x, max(to.y, to.z));
     return max(topsOld, tall > 0.0 ? a.level + tall + CF_OUT - sink + 0.03 + 0.06 * a.depth - h : -9.0);
 #endif
-    // (The nearest dome and its height here, picked without indexing: Direct3D compiles an index into a vector as a
-    // loop.)
-    vec2 near = km.x >= km.y && km.x >= km.z ? vec2(km.x, top.x) : km.y >= km.z ? vec2(km.y, top.y) : vec2(km.z, top.z);
-    float nearW = CF_FIT_W * (km.x >= km.y && km.x >= km.z ? rmax.x : km.y >= km.z ? rmax.y : rmax.z);
+    // (The nearest dome; and its height here and its width, which size the heads, as a mean over the domes that come
+    // within CF_JOIN km of being the nearest. Taken from the nearest alone, the heads' sizes jumped where two domes
+    // meet, by up to half a km: a flat wall through the heap, with a straight edge.)
+    float nearest = max(km.x, max(km.y, km.z));
+    vec3 share = max(km - nearest + CF_JOIN, 0.0);
+    share *= share / dot(share, share);
+    vec2 near = vec2(nearest, dot(share, top));
+    float nearW = CF_FIT_W * dot(share, rmax);
+    // (How much of the place is a small heap's, under some 1.5 km wide (little), and how much a scrap's, under some 0.7 km
+    // (heapRag): by the same cells smoothed over some 2 km, those of 2 km over 1 km, which are over the threshold in a
+    // wide disc and under it in a small one. The 500 m cells' heaps are scraps.)
+    float little = 0.0;
+    if (nearest > -RAG_REACH.x && nearest < RAG_REACH.y) {
+      vec3 at = vec3(0.5 * q.x, off.y + 0.11, 0.5 * q.z);
+      vec2 broad = vec2(textureLod(uNoise, at, 4.0).g, textureLod(uNoise, at, 3.0).b) - thr.xy;
+      little = 1.0 - dot(share.xy, smoothstep(RAG_LITTLE.xy, RAG_LITTLE.zw, broad));
+      heapRag = 1.0 - dot(share.xy, smoothstep(RAG_SIZE.xy, RAG_SIZE.zw, broad));
+    }
     // (A tower is a heap of its own shape: its heads are the heaps', at their full size.)
     // (Its heads go over into the heaps' where a heap's dome stands out of it, within 150 m either way: switched at
     // the line where the two meet, the heads' sizes jumped there, and the dome ended in a flat face.)
     float tw = smoothstep(-0.15, 0.15, towerKm - near.x + sink);
     vec4 hd = CF_HEAD * mix(vec4(1.0), TW_HEAD, tw);
     heapDeep = mix(CF_SEAMS.x + CF_SEAMS.y * near.y, 9.0, tw);
+    heapRag *= 1.0 - tw;
+    little *= 1.0 - tw;
     near = vec2(max(near.x, towerKm + sink), mix(near.y, TW_SEAM, tw));
     // (How far the large heads stand out, by the tallest dome here: 0.28 km on a heap under 0.8 km, as before the tall
     // heaps, to CF_OUT - CF_FINE_OUT on one of 2 km. The march reads the heads within that and the fine heads' share:
@@ -364,10 +397,25 @@ float cloudShape(vec3 p, float lod, bool fine, out float y, out vec4 q, out floa
     // their floor: clamped all together, that floor was the dome itself, smooth, wherever two large seams met.)
     // (Not from so far that a texel of the read is a head and more: they are smoothed away there, and fade out before.)
     if (heapKm > -heapReach && heapKm < heapIn + heapReach && lodH < 3.5) {
-      vec4 hk = (1.0 - smoothstep(2.5, 3.5, lodH)) * headsEach(textureLod(uHeads, q.xyz + shake * (shaken / 128.0), max(lodH, 0.0)), hd * vec4(vec2(smoothstep(0.0, 0.4, heapUp)), vec2(smoothstep(0.0, 0.2, heapUp))), heapGate);
-      vec4 fit = mix(smoothstep(0.5, 1.0, nearW / vec4(2.0, 1.0, 0.5, 0.25)), vec4(1.0, 1.0, TW_SMALL, TW_SMALL), tw);
-      heapSmall = mix(smoothstep(0.5, 1.0, nearW / 0.285), TW_SMALL, tw);
-      heapHeads = max(dot(hk.rg, fit.rg), -heapIn) + dot(hk.ba, fit.ba);
+      if (heapRag < 1.0) {
+        vec4 hk = (1.0 - heapRag) * (1.0 - smoothstep(2.5, 3.5, lodH)) * headsEach(textureLod(uHeads, q.xyz + shake * (shaken / 128.0), max(lodH, 0.0)), hd * vec4(vec2(smoothstep(0.0, 0.4, heapUp)), vec2(smoothstep(0.0, 0.2, heapUp))), heapGate);
+        vec4 fit = mix(smoothstep(0.5, 1.0, nearW / vec4(2.0, 1.0, 0.5, 0.25)), vec4(1.0, 1.0, TW_SMALL, TW_SMALL), tw);
+        // Damp positive offsets far from a small dome. Large heads
+        // there could hang in the air as separate balls.
+        hk.rgb = mix(hk.rgb, min(hk.rgb, 0.0), little * smoothstep(0.03, 0.2, -heapKm));
+        heapHeads = max(dot(hk.rg, fit.rg), -heapIn);
+        heapHeads += dot(hk.ba, fit.ba);
+      }
+      // Keep fine heads on the dome to give its lit side relief. Fade
+      // them outside the dome, where they made round lumps on the rim.
+      heapSmall = (1.0 - heapRag * mix(1.0, RAG_PLAIN, smoothstep(-0.12, 0.0, heapKm))) * mix(smoothstep(0.5, 1.0, nearW / 0.285), TW_SMALL, tw);
+      if (little > 0.0) {
+        // A small heap's own shape (see RAG_KM).
+        vec4 r = textureLod(uNoise, ragPlace(q.xyz), max(lodH, 0.0) + 2.0);
+        // (Outside the dome it adds less and less: else the scraps of the 500 m cells lay all over the sea.)
+        float add = RAG_KM * mix(0.4 * little, 1.0, heapRag) * (r.r - RAG_MEAN);
+        heapHeads += (add > 0.0 ? add * smoothstep(-RAG_REACH.z, 0.0, heapKm) : add) - heapRag * RAG_LOW * smoothstep(0.1, 0.8, overBase);
+      }
     }
     sheetF = f;
     // (Outside the heads' reach the march may stride farther: the field falls faster there.)
@@ -445,6 +493,12 @@ float cloudField(vec3 p, float lod, bool fine, out float y, out float bump, out 
       }
 #endif
     }
+    // A small heap: finer shreds of the same noise.
+    float shred = RAG_SHRED;
+    if (fine && heap && heapRag > 0.0 && heapKm < heapIn + heapReach) {
+      shred = dot(textureLod(uNoise, 4.0 * ragPlace(q.xyz), lod + 4.0).gba, vec3(0.5, 0.3, 0.2));
+      heads += heapRag * RAG_FINE * (shred - RAG_SHRED);
+    }
     // A sheet is eroded (a remap: its thin places go first). A heap is
     // carved about its surface by CF_KNOB of density, some 200 m from the
     // deepest crease to the highest head (heads stand out where the noise is
@@ -473,11 +527,29 @@ float cloudField(vec3 p, float lod, bool fine, out float y, out float bump, out 
       float big = heapHeads >= 0.0 ? outL * (1.0 - exp(-heapHeads / outL)) : -heapDeep * (1.0 - exp(heapHeads / heapDeep));
       // (For the light, see CAV: none over the lowest 50 to 300 m, the flat base. There the heads' crowns, lit more, were
       // pale flat plates on the base from below.)
+      // (Where the larger heads do not come near, the fine ones make no crumbs in the air.)
+      if (heads > 0.0) heads *= smoothstep(-RAG_CRUMB, -0.02, heapKm + big);
       heapCav = (CAV.y * heads / (0.7 * CF_FINE_OUT) + CAV.z * big / (CF_OUT - CF_FINE_OUT)) * smoothstep(0.05, 0.3, overBase);
       heads += big;
       // Keep the displacement after easing and adding the fine heads, for the slope of a lit wall (clouds).
       heapHeads = heads;
-      float km = min(heapKm + min(heads, max(overBase, 0.0)), overBase - CF_RAG * (1.0 - exp(-min(heads, 0.0) * min(heads, 0.0) / (CF_RAG * CF_RAG)))) / CF_EDGE;
+      // Keep the upper, broad part of a dome crisp. Dry air mixes into a low
+      // flank or a scrap outside the dome. Extend the surface by at most 80 m
+      // to keep its thinning edge connected. A distant fringe is too small
+      // to resolve and makes the march search a long way through clear air.
+      float loose = 1.0 - smoothstep(0.35, 0.92, overBase - heapRag + 0.7 * big) * smoothstep(-0.16, 0.0, heapKm + big);
+      float resolve = 1.0 - smoothstep(1.5, 5.5, length(p));
+      float side = heapKm + min(heads, max(overBase, 0.0)) + 0.08 * resolve * loose * smoothstep(0.0, 0.3, overBase);
+      float km = min(side, overBase - CF_RAG * (1.0 - exp(-min(heads, 0.0) * min(heads, 0.0) / (CF_RAG * CF_RAG)))) / CF_EDGE;
+      loose *= resolve;
+      // The same shreds that move the edge break up the thin water there.
+      // Ease back to the full slope on the inside of the fringe.
+      float wet = loose <= 0.0 ? 1.0 : clamp(side / max(1e-5, 0.075 * loose) - 2.5 * loose * (shred - RAG_SHRED), 0.0, 1.0);
+      float thin = max(0.0, wet * wet - 0.002);
+      if (km > 0.0 && wet < 1.0) {
+        float shallow = min(km, CF_FULL / CF_SHARP * thin);
+        km = mix(shallow, km, smoothstep(0.78, 1.0, wet));
+      }
       dn = max(dn, km < 0.0 ? 0.8 * km : km);
     }
     // (Where a pixel is wider than that edge, only as sharp as a pixel and

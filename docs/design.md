@@ -2173,6 +2173,12 @@ seen from far above.)
   (`heapKm`: `(1 - E) E` over the gradient's length, `E` the ellipsoid's
   own measure). Discs that overlap keep their domes, with a cleft
   between; the nearest of the three sizes counts.
+  In the 500 m cells a dome can be much wider than it is tall. Far
+  outside its disc the distance estimate can then be as small as the
+  height above the base. A thin fringe can fill a clear lane. Bound
+  the distance from below by the distance to the cylinder enclosing
+  the dome. Its radius is the disc radius and its top is level with
+  the crown. Above and outside the rim both gaps count.
 - **Heads** (`uHeads`, see [Textures made at start](#textures-made-at-start)):
   round heads on jittered lattices, the height of a ball's surface, meeting
   in sharp creases. Before drawing the four sizes into the texture,
@@ -2203,7 +2209,14 @@ seen from far above.)
   the heap lets it fit: whole where `CF_FIT_W` = 2/3 of the widest disc
   its cell may have (`rmax`) is at least the head's size, none where under
   half that. So a small heap keeps knobbly heads of its own size, and a
-  heap of 4 km bears the heads of 2 km. (Fitted by the dome's height over
+  heap of 4 km bears the heads of 2 km. Where domes meet, the width
+  that sets the head size and the height that limits the seams are
+  weighted means. For each dome within `CF_JOIN` (200 m) of the nearest,
+  the weight is the square of the remaining distance to that cutoff.
+  `CF_BRIM` (0.05) eases in the height at the edge of a disc. Using
+  only the nearest dome made the displacement jump at the join. These
+  jumps showed through the thin rim as cracks, plates and an arch.
+  (Fitted by the dome's height over
   the place, the large heads shrank on a large heap's flat rim, and a tall
   heap needed them larger again by its height: soft walls with small
   lumps.)
@@ -2223,6 +2236,25 @@ seen from far above.)
   cones, the Worley cells of the noise, heads were soft lobes. Clamped all
   together, the seams' floor was the dome itself, smooth wherever two
   large seams met.)
+- **Small heaps and loose pieces** (`RAG_*`). On a thin dome, two
+  hollows between heads can meet. A row of separate round heads survives
+  where a single heap should be. To see how small a heap is here, read
+  the noise that made the discs again, smoothed over 2 and 1 km. The
+  margin over each threshold at this place counts, since even a large
+  disc can end in a narrow tip. Take the same shares of the nearby domes
+  as for the heads. Where a tower takes over, the change fades away.
+  Two ranges of that margin control the shape.
+  - At a narrow place (`RAG_LITTLE`), stretched noise shapes the
+    surface. Keep the depth of the seams to preserve the dark hollows.
+    The further it stands outside the dome the less it can add, down to
+    nothing at 250 m. It can always cut in.
+  - On a smaller piece (`RAG_SIZE`, `heapRag`), that noise takes over
+    from the large heads. It changes faster upwards than across, slants
+    with height and bends round the dome with the depth in it
+    (`ragPlace`). It lowers the highest parts by up to 100 m. Finer
+    noise at the same slant frays the outline. Outside the surface of
+    the larger heads, new growth from fine heads tapers off from 20 to
+    120 m (`RAG_CRUMB`).
 - **The base** is level, at the layer's `level`, and not smooth: the seams
   reach up into it by up to `CF_RAG` = 80 m, eased in and out (cut off at
   that, the hollows had flat roofs with hard edges: angular patches from
@@ -2230,6 +2262,24 @@ seen from far above.)
 - **The density** rises from the surface over `CF_EDGE` = 0.25 km, times
   `CF_SHARP` as the towers' does. Outside the heads' reach the field falls
   twice as fast as the distance (the march strides by it).
+- **The rim of a loose piece.** The rising head of a broad heap
+  keeps a sharp edge. Dry air mixes into its lower flanks and the
+  pieces outside the dome. To see where that happens, look at the
+  height over the base and the depth inside the large heads. Small
+  pieces lose up to 1 km of the height term (`heapRag`).
+  - Move this part of the surface out by up to 80 m, easing in
+    over the first 300 m of height. The pieces stay connected.
+    Over the outer 75 m water comes in with the square of the
+    depth. The fine noise of the shreds breaks up that transition.
+    The density returns to the full slope near the inner edge.
+  - The extra width falls away between 1.5 and 5.5 km from the
+    viewer. Distant scraps keep their shape. Carrying the thin part
+    out to the horizon made many more rays search for cloud.
+  - At short steps in a heap, allow the march in a faint fringe to
+    advance a full step up to an optical depth of 0.12. In the air
+    beside it the minimum step can grow by a factor of 1.42. Fade
+    that allowance as the ordinary step grows from 14 to 44 m.
+    The nearest mapped cloud still limits the step in air.
 - **With sheets and towers**: a union (`max` of the fields). The sheet's
   shape (with main's old heaps' share) is held back where the form is near
   1 (`keep`: 1 below `form` 0.6, 0 at 1). From a slider of 0.575 to 0.75
@@ -2575,7 +2625,25 @@ light past its first two steps with the long shadows,
 the depth straight up (`above`), how much of the sky the place sees, the
 sky's lean towards the sun's side, the depth towards the light over its
 first two steps, and over its own steps past those without the map of the
-clouds' shadow, `tauN`, and over those of them within 175 m, `tauNn`), taken an optical depth of 1 into the cloud. (Until #77, where the ray entered it: for a cloud with a soft edge that is its faint fringe, the light there was that of a wisp or of a crease behind one, and stage 1 drew thin dark lines along the lobes of near tops.) A ray that leaves a cloud before the depth its light was to be taken at takes it at the middle, by weight, of what it met there: at the place it left, a ray that grazed a lobe took the light of the lobe's far side. Stage 0 keeps its last four maps, the layers of one texture
+clouds' shadow, `tauN`, and over those of them within 175 m, `tauNn`).
+Stage 0 samples light at optical depth one in a sheet. Sampling at the
+entry lit the faint fringe and drew dark lines around nearby lobes.
+In heaps a fixed depth also left contours in the shade. The sampling
+depth now varies uniformly from 0.4 to 1.6 in each pixel and frame.
+The range widens as the form rises from 0.5 to 0.7.
+
+Each map stores the light of the first cloud along its ray. A small
+sunlit shred in front of a shaded heap could cast a pale line across
+the flank. Both stages now treat short gaps between shreds as part of
+one cloud. The maximum gap starts at zero for form 0.7 and reaches
+the map's depth tolerance at form 0.92 (`mapNear`, 30 m plus 4% of the
+entry distance). A larger gap in a mixed sheet could flatten a sunlit
+flank near the eye. If the ray leaves a thin cloud before reaching
+the chosen depth, use the mean position of the samples, weighted by
+their contribution. At the exit a grazing ray could pick up the light
+from the far side of a lobe.
+
+Stage 0 keeps its last four maps, the layers of one texture
 (`uLightMap`). Each frame it draws one of them, and its ray of a block of
 2 by 2 pixels goes through one of the four, all four in turn
 (`uMapShift`: layers 0 to 3, (0, 0), (1, 0), (1, 1), (0, 1)), at a jitter
@@ -2589,7 +2657,7 @@ the place at which its ray enters the cloud (the eye's way since taken
 in, as in the shader `mean`), as a frame pixel less this frame's jitter.
 It takes the nearest texel of each layer by a tent one pixel wide
 either way if that ray entered the cloud at the same distance from
-its own eye (within 4 % plus 30 m, a bilateral upsampling after Kopf
+its own eye (within `mapNear`, 4 % plus 30 m, a bilateral upsampling after Kopf
 et al. 2007). In flight that reads the map bilinearly where the
 clouds have gone. At rest the four layers give one texel per pixel,
 at a quarter of the cost of drawing the whole map each frame.
@@ -2704,8 +2772,10 @@ takes in the slope of its heads.
   cloud between 0 and `LIGHT_TAU` = 4.5, drawn per pixel and frame as the
   light seen through the cloud falls off (`e^-tau`, by interleaved gradient
   noise). The samples before the point wait for its light (their weight is
-  kept, `pend`); the later ones take it. A cloud the ray leaves before the
-  point (a thin one) is lit where the ray leaves it. The mean over the
+  kept in `pend`). Later samples use the same light. For a thin cloud
+  the ray can leave before it reaches the chosen depth. Use the weighted
+  mean position in that case, with the same rule for small gaps as
+  in the lighting maps above. The mean over the
   frames is the integral of the light through the cloud's first few
   metres, as the eye sees them. (Two strata, 0 to 1.5 and 1.5 to 4.5, each
   with its point, cost 0.6 to 0.8 ms more among the heaps; with one, the
