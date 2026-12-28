@@ -91,16 +91,24 @@ void main() {
 #else
   ivec2 here = ivec2(gl_FragCoord.xy);
 #endif
+  // The code, and the share of the pixel's light that is not as far as it
+  // says (astray: the sky behind a thin sheet, see the other shader).
+  float raw = texelFetch(uFrameAux, here, 0).r * 65536.0;
   vec4 col = texelFetch(uFrame, here, 0);
 #ifdef UPSCALE
-  // While the view moves, the frame read through the GPU's filter where its
-  // rays fell, all pixels alike: all of a frame's rays fall at the same place
-  // in their pixels, and weighed by it, the picture's pixels took turns
-  // following the noisy frames, in a fine grid that showed in flight.
+  // Ground and clouds move past one another. A weight that followed
+  // the jitter there made a fine grid in flight, so use the GPU's filter.
+  // Open sky (the last distance code) moves with the camera alone. Keep
+  // the nearest ray and its weight as at rest, once there is a past.
+  // Filtering a star here and again in the past blurred it twice.
   vec4 filtered = textureLod(uFrame, clamp(fp - uJitter, vec2(0.5), fsize - 0.5) / tsize, 0.0);
+  bool skyMoves = uTrust > 1.0 && uTrust < 62.5 && raw >= 65535.0;
   if (uTrust < 62.5) {
-    col = filtered;
-    weight = 0.5;
+    col.a = filtered.a;
+    if (!skyMoves) {
+      col.rgb = filtered.rgb;
+      weight = 0.5;
+    }
   }
 #endif
   // (The level of the frame's first three pixels is the sunlight at the eye,
@@ -112,9 +120,6 @@ void main() {
     filtered.a = level;
 #endif
   }
-  // The code, and the share of the pixel's light that is not as far as it
-  // says (astray: the sky behind a thin sheet, see the other shader).
-  float raw = texelFetch(uFrameAux, here, 0).r * 65536.0;
   float code = floor(raw) / 65535.0, astray = fract(raw) / 0.75;
   float inv = nearness(code);
   // Things at different distances pass each other as the eye moves: by
@@ -198,6 +203,9 @@ void main() {
     // pixel's past was.
     ivec2 last = ivec2(size) - 1;
     vec4 lo = vec4(1e9), hi = vec4(-1e9);
+#ifdef UPSCALE
+    vec3 linearPast = vec3(0.0);
+#endif
     float codeWas = 0.0;
     for (int k = 0; k < 4; k++) {
       ivec2 t = clamp(ivec2(i) + ivec2(k & 1, k >> 1), ivec2(0), last);
@@ -207,8 +215,18 @@ void main() {
       vec4 aux = texelFetch(uPastAux, t, 0);
       vec2 g = mix(1.0 - f, f, vec2(k & 1, k >> 1));
       n += g.x * g.y * 64.0 * aux.b;
+#ifdef UPSCALE
+      linearPast += g.x * g.y * c.rgb;
+#endif
       codeWas += g.x * g.y * decode(aux.rg);
     }
+#ifdef UPSCALE
+    // In a turn the same point goes through this filter frame after
+    // frame. Put back a third of what the cubic kept over a bilinear
+    // read, before the clamp. With little weight for the new ray, ease
+    // off to limit the gain on the past (see design.md).
+    if (skyMoves) was.rgb += min(1.0 / 3.0, 2.0 * weight) * (was.rgb - linearPast);
+#endif
     was = clamp(was, lo, hi);
     // Is the past what the pixel shows now? Not if it was nearer or further
     // by enough to slip a fraction of a pixel since. Then the past only
