@@ -299,6 +299,56 @@
    "note": "Look across the nearest third of the deck. Check contrast at the scale of the folds and bound the grain separately. On Max in the same picture the texture reads .035."
   },
   {
+   "name": "deck-white-ridges-1.5km",
+   "q": "weather=overcast&cloud=1&cirrus=0.05&date=300&time=8.3&lat=35&at=-61.036891%2C95.1748534&alt=1.4992001&speed=0&climb=0&heading=60&yaw=-30&pitch=-3&quality=max&res=1&expo=-1.367186",
+   "reported": "2026-12-28",
+   "wrong": "thin white ridges in the darker hollows just above an overcast deck (#311)",
+   "measures": [
+    {
+     "measure": "grain",
+     "label": "hollow",
+     "region": [
+      0.457,
+      0.794,
+      0.187,
+      0.187
+     ],
+     "k": 3,
+     "min": 0.85,
+     "max": 1.6
+    },
+    {
+     "measure": "grain",
+     "label": "sunlit tops",
+     "region": [
+      0.596,
+      0.486,
+      0.187,
+      0.187
+     ],
+     "k": 3,
+     "min": 2.6,
+     "max": 3.9
+    },
+    {
+     "measure": "lumaPct",
+     "label": "hollow median",
+     "region": [
+      0.457,
+      0.794,
+      0.187,
+      0.187
+     ],
+     "p": 50,
+     "min": 125,
+     "max": 156
+    }
+   ],
+   "bad": "after #325",
+   "fixed": null,
+   "note": "The dry climb at 73 seconds, stopped at the recorded position and exposure. Check the narrow lines in the foreground hollow and keep the relief of the brighter tops beyond it."
+  },
+  {
    "name": "deck-hollows-low-5km",
    "q": "alt=5&date=172&time=15&cloud=1&pitch=-75&yaw=165&cirrus=0&res=1&speed=0&quality=low",
    "size": "640x360",
