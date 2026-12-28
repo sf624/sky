@@ -4144,6 +4144,47 @@ over it (`state.midLayer`, `uMid` and `uMidRolls` in `fs`). `midrolls`
 says how many of the map's regions stand in rolls: 0.5 at first, about
 half; 0 none; 1 all.
 
+- **Base height.** `midbase` sets the requested height from 1.5 to 9 km.
+  The renderer sorts entire layers by their mean distance along each
+  ray. Where two layers overlap, that order can be wrong. To keep the
+  layers apart, `midUniform` in `js/state.js` raises the base to the
+  estimated top of the low clouds (`lowTop`) when necessary. It keeps
+  the requested height so the middle layer can sink again when the
+  low clouds clear.
+
+  With the usual low cloud settings, the estimate is about 2.4 km
+  for a closed deck, 3.9 km for heaps and up to 5 km with towers.
+  It varies with the depth of the deck and the allowed height of the
+  towers (`low.towers`). A request of 5 km or higher always stands.
+  The bounds come from the map of cloud tops (`uTops`) across the
+  256 km weather map. Smooth transitions between bounds keep the
+  middle layer steady as the slider moves. Below 0.05 cover the
+  estimate falls to zero as the sky clears. Even at a cover of 0.02
+  a few isolated heaps can still stand more than 3 km high.
+
+  To leave room for the middle layer, `cloudShape` fits these heaps
+  into the space between their local base and the base of the
+  middle layer. `uLowLimit` gives the ceiling and the extra height
+  in km. The field samples a taller column in the space available,
+  so that each heap keeps its crown as the ceiling falls. Clipping
+  the tops at the ceiling left flat white plates. The light maps
+  sample the same field. The original map of tops still bounds it.
+  With the middle layer off or at 5 km and above, the low clouds
+  have the full shell to themselves.
+
+  Raising the low base also raises the lowest allowed middle base
+  (1.5 km). Without this allowance the ceiling can descend below
+  the last heaps and erase them altogether. Keep the full lift
+  even at the first step of low cover (0.01). Ease it back to zero
+  over that last step. With the low layer off, its base is ignored.
+
+  Both layers can be sparse. At the first step of the middle cloud
+  slider (0.01), start that layer above the few remaining low heaps.
+  Otherwise they could lose more than 2 km of height in one step.
+  Ease the middle layer down to its usual bound by 0.1. Also release
+  it as the low cover drops below 0.01 or below the middle cover
+  if that is even less. With no low cloud the requested height holds.
+
 - **Only where there are any.** A page that never shows middle clouds
   compiles and draws what it did before they existed, call for call. In
   the text of `fs`, their lines stand between a line `//[ middle clouds`
@@ -7318,6 +7359,32 @@ glare and the sun behind the sheet) stays put but moves with the pixel;
 its share, `astray` (1 minus the sheet's share of the light), goes with
 the distance, in the fraction of the frame's depth below the next code
 (`0.75 / 65536` times the share, kept to 1/256 of a step).
+
+A wisp of middle cloud by the eye can cross many pixels in one frame.
+Against the sky, within 300 m, a pixel starts to follow it in earnest
+when it hides 15 percent of the sky and moves with it at 50 percent.
+Holding the sky still up to that first point drew a sharp arc on a
+soft edge in flight. Let the fainter part move a little too. Its share
+of the motion grows from zero to 0.08 times the distance in kilometres,
+as the fraction hidden goes from zero to 0.15. This leaves the pixel
+at least 12.5 km away while the wisp is faint, even when the wisp
+itself is only metres away. Following all its motion left dots beside
+the cirrus. Take less of the motion where cirrus gives more of the
+light. By 1 km the usual rule by light and opacity applies.
+
+Near the sun or moon, a close cloud can hide the disc and give a
+bright patch of its own. The peak of the light scattered forwards
+follows the direction of the light. Moving it with the cloud drew the
+peak out along the flight. Reduce the cloud's share of the motion in
+that patch. The effect is strongest within 800 m of the eye and 3.6
+degrees of the light, where the cloud hides at least 55 percent of
+the sky. It fades to zero by 3.5 km, 16 degrees or 15 percent hidden.
+
+At the centre retain one percent of the motion and let the mean check
+the old samples against the new frame (`midAstray`). With no motion
+at all, the old light stayed too long as a wisp crossed the disc.
+The check falls off as the cube of the strength of the effect.
+Applying it across the whole patch brought back grain in the cloud.
 
 A star stays put, and so does a pixel that its light fills: by the
 stars' share of the pixel's light (`starL` against `L`), from 0.05 to

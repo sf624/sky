@@ -1,6 +1,7 @@
 // ---------- The middle clouds ----------
-// A second shell, over the low clouds' (its base at CT or higher, so the two
-// never share a place): altocumulus and altostratus, a density from the
+// A second shell for altocumulus and altostratus. Its base can lie below
+// CT, the top of the low shell. The JS uses lowTop to keep this base
+// above the estimated tops of the low clouds. The density comes from
 // noise (cells, a sheet, or both: midCells, midSheet), marched in a pass of
 // its own (MID_PASS, midClouds) and joined to the scene as a third layer.
 // These lines are in the programs only on a page that has middle clouds:

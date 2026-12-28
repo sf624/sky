@@ -16,15 +16,51 @@ import { RAD, CRUISE } from './constants.js';
   const lowUniform = () => [state.low.base, state.low.depth, state.low.form, state.low.smooth];
   const lowKey = () => [...lowUniform(), state.low.towers, state.low.wet].join();
   // The middle layer's record within its bounds (setMid), as the low layer's. Its base is at least the low shell's
-  // top (CT in fs), so that the two never share a place.
-  const MID_RANGE = { form: [0, 1], base: [5, 9], depth: [0.1, 2.5], rolls: [0, 1] };
+  // estimated cloud top (lowTop, km). The renderer sorts whole layers by their mean distance along the ray.
+  // The estimate follows the tallest clouds on the 256 km map (uTops). Blend the bounds as heaps give way to
+  // a sheet, so that moving the cloud slider does not make the upper layer jump. Below 0.05 cover, ease the
+  // estimate down to zero as the sky clears. Keep the last heaps below the middle layer with lowLimit.
+  const ramp = (from, to, x) => Math.min(1, Math.max(0, (x - from) / (to - from)));
+  const lowPeak = () => {
+    const { base, depth, form, towers } = state.low, x = state.cloud + form, level = 0.9 + base;
+    const sheet = level + 1.45 * depth + 0.03, heaps = Math.max(sheet, level + Math.max(2.3, 1.8 * depth) + 0.72);
+    // TW_HEIGHT.y scales with the allowed share of towers. Allow 0.6 km for the heads (CF_OUT) and
+    // 50 m for the map's margin. Assuming full height at any nonzero share made the base jump over 1 km.
+    const tower = Math.min(5, level + 3.7 * towers + 0.65);
+    const withTowers = ramp(0.7, 0.6, x) * ramp(0.15, 0.3, state.cloud);
+    const top = sheet + (heaps - sheet) * ramp(0.9, 0.72, x);
+    return Math.min(5, top + Math.max(tower - top, 0) * withTowers);
+  };
+  const lowTop = () => ramp(0, 0.05, state.cloud) * lowPeak();
+  const midBase = () => {
+    // Lift the floor with the low base, even for the first step of low cover.
+    // The estimated top alone can sink below a thin, high sheet as it clears.
+    const top = lowTop(), lift = state.mid > 0 ? state.low.base * ramp(0, 0.01, state.cloud) : 0;
+    const base = Math.max(state.midLayer.base, top, MID_RANGE.base[0] + lift);
+    if (state.mid === 0 || state.mid >= 0.1 || state.cloud >= 0.05) return base;
+    // With only a few low heaps, keep the first trace of middle cloud above them.
+    // Otherwise touching the middle slider can lower their tops by over 2 km at once.
+    // Let the middle layer settle as it grows, or as the last low cloud clears.
+    const hold = ramp(0.1, 0.01, state.mid) * ramp(0, Math.min(state.mid, 0.01), state.cloud);
+    return base + hold * Math.max(0, lowPeak() - base);
+  };
+  // Keep the requested height here and apply the bound in midUniform, since the low weather can change.
+  const MID_RANGE = { form: [0, 1], base: [1.5, 9], depth: [0.1, 2.5], rolls: [0, 1] };
   const setMid = mid => {
     for (const k in MID_RANGE) if (k in mid) state.midLayer[k] = Math.min(MID_RANGE[k][1], Math.max(MID_RANGE[k][0], mid[k]));
   };
-  // The record as fs takes it (uMid, with the amount), and as a key for what is built from the layer.
-  // (A depth not given goes with the form: a sheet's 1.2 km, the cells' 0.4.)
-  const midUniform = () => [state.mid, state.midLayer.form, state.midLayer.base, state.midLayer.depth ?? 1.2 - 0.8 * state.midLayer.form];
+  // The record for fs (uMid) and for the cache. With no depth specified, use 1.2 km for a sheet and 0.4 for cells.
+  const midUniform = () => [state.mid, state.midLayer.form, midBase(), state.midLayer.depth ?? 1.2 - 0.8 * state.midLayer.form];
   const midKey = () => [...midUniform(), state.midLayer.rolls].join();
+  // Sparse cover can still leave a few tall heaps. To keep them under the middle layer as
+  // lowTop falls, give the field the ceiling and how much height it must fit under it, in km.
+  // Changes affect the shadow and column maps. The original map of tops is still an upper bound.
+  const lowLimit = () => {
+    if (state.mid === 0 || state.midLayer.base >= 5) return [5, 0];
+    const limit = midBase();
+    return [limit, Math.max(0, lowPeak() - limit)];
+  };
+  const lowLightKey = () => [lowKey(), ...lowLimit()].join();
   const state = {
     time: 15, day: 80, moonAge: 13, haze: 1, yaw: 45 * RAD, pitch: -8 * RAD,
     elev: 0, sun: [0, 1, 0], sunOn: 1, moon: [0, 1, 0], moonI: 0, sky: new Float32Array(9),
@@ -60,4 +96,4 @@ import { RAD, CRUISE } from './constants.js';
   };
   let builtHaze = null;
   const setBuiltHaze = v => { builtHaze = v; };
-export { setLow, lowUniform, lowKey, MID_RANGE, setMid, midUniform, midKey, state, setBuiltHaze, builtHaze };
+export { setLow, lowUniform, lowKey, lowTop, lowLimit, lowLightKey, MID_RANGE, setMid, midUniform, midKey, state, setBuiltHaze, builtHaze };

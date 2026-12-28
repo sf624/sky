@@ -1,7 +1,7 @@
 import { RAD, OBLIQUITY, ORBIT_KM, CELLS_KM, CELLS_EASE, AIR_LOOK, QUALITY, NOISE, WEATHER, FAR_MAP, TOWER, TOWERS, towerLobes, ICE, ICE_SOFT, ICE_PIECE, ROLLS, ROLLS_SOFT, ROLL_TEXEL, ROLL, ROLL_STAGES, ROLL_STEPS, ROLL_DRAWS, CI_MAP, WEATHER_KM, SETTLE, IN_MOTION, RELIGHT, wayHeld, MIN_SCALE, SCALE_AIM, SCALE_SLOW, SCALE_ROOM, SCALE_FULL, SCALE_GROW, SCALE_SOON, SCALE_BELOW, SCALE_HOLD, SCALE_HOLD_MAX, METER, LOG_RANGE, METER_MS, METER_LAG, TOPS_SPAN, SUN_NEAR, SUN_SHARE, ADAPT_FAST, ADAPT_SLOW, ADAPT_STOP, ADAPT_START, ADAPT_TRACK } from './constants.js';
 import { drawnSize, devicePixels, shownSize } from './sizes.js';
 import { RG, WL, BR, MA, BO, W, WS, DEPTH_MU, DEPTH_R, depths, buildDepths, NMU, NH, MS_GROUPS, msData, HZ_NA, HZ_NE, hazeData, buildMultiScatter } from './atmosphere.js';
-import { lowUniform, lowKey, midUniform, midKey, state, setBuiltHaze, builtHaze } from './state.js';
+import { lowUniform, lowKey, lowLimit, lowLightKey, midUniform, midKey, state, setBuiltHaze, builtHaze } from './state.js';
 import { GRID, SLOTS, starData, buildStars } from './stars.js';
 import { NIGHT, smooth01, ciLightsFor, DAY_BALANCE, alongLine, PICTURE_WHITE, pictureShare, placeOn, BALANCE_TIME, BALANCE_STILL, lumOf, DECK_LIGHT, SKY_UNIT, meets, litHaze, litBy, dayLights, balanceFor, DAY_SATURATION, saturationFor, nightEyeFor, nightGreyFor, nightDarkFor, shownFor, ISUN, CD, ROD_HALF, MESOPIC, moonLux, starMoonFor, starGapFor, airLevel, moonAirFor, exposureFor } from './exposure.js';
 import { fixedScale, NO_ENLARGE, LAND_ON, GREYS_ON } from './flags.js';
@@ -1290,6 +1290,7 @@ import { landSayPlace } from './labels.js';
         ['uniform1f', 'uMoonTop', state.moonI],
         ['uniform1f', 'uAlt', v.alt],
         ['uniform1f', 'uCloud', v.cloud],
+        ['uniform2fv', 'uLowLimit', lowLimit()],
         ['uniform4fv', 'uLow', lowUniform()],
         ['uniform1f', 'uLowTowers', state.low.towers],
         ['uniform1f', 'uWet', state.low.wet],
@@ -1684,6 +1685,7 @@ import { landSayPlace } from './labels.js';
     const S = {};
     // (Of the map's program p, into L: its uniforms, and its textures' units. Also for its program with CELLS.)
     const shadowUniforms = (p, L) => {
+      L.uLowLimit = gl.getUniformLocation(p, 'uLowLimit');
       gl.useProgram(p);
       for (const n of ['uRes', 'uAlt', 'uDir', 'uColumnMap', 'uLayer', 'uDrift', 'uPlace', 'uBigOn', 'uCloud', 'uLow', 'uLowTowers', 'uWet']) L[n] = gl.getUniformLocation(p, n);
       gl.uniform1i(gl.getUniformLocation(p, 'uNoise'), 2);
@@ -2379,9 +2381,10 @@ import { landSayPlace } from './labels.js';
       // only the light's way has changed (rest: the rest), leaves the light's
       // layers stale (m.old), each drawn again in its turn, a layer a frame,
       // for this frame's light: drawn at once, the frame took some 2 ms more.)
+      const lowLight = lowLightKey();
       const [shade, shadeRest] = placed(() => v.cloud > 0 && state.lightI > 0
-        ? [[v.alt, v.cloud, lowKey(), ...state.light, turned].join(), [v.alt, v.cloud, lowKey(), turned, state.light === state.sun].join()] : ['', '']);
-      const columnKey = v.cloud > 0 ? [v.cloud, lowKey(), turned].join() : '';
+        ? [[v.alt, v.cloud, lowLight, ...state.light, turned].join(), [v.alt, v.cloud, lowLight, turned, state.light === state.sun].join()] : ['', '']);
+      const columnKey = v.cloud > 0 ? [v.cloud, lowLight, turned].join() : '';
       const maps = [[shadowMap, shade, state.light, shadeRest], [columnMap, columnKey, [0, 1, 0], columnKey]];
       const shiftOf = at => [wrapped(state.drift[0] - at[0]), wrapped(state.drift[1] - at[1])];
       let eyeDrawn = false;
@@ -2402,6 +2405,7 @@ import { landSayPlace } from './labels.js';
         gl.uniform2f(L.uBigOn, bigOn(v.alt), turned);
         gl.uniform1f(L.uWet, state.low.wet);
         gl.uniform1f(L.uCloud, v.cloud);
+        gl.uniform2fv(L.uLowLimit, lowLimit());
         gl.uniform4fv(L.uLow, lowUniform());
         gl.uniform1f(L.uLowTowers, state.low.towers);
         if (eye) {

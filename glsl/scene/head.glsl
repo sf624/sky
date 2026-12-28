@@ -166,6 +166,8 @@ uniform vec2 uDrift;
 uniform vec2 uPlace;
 uniform vec2 uBigOn;
 uniform float uCirrus;  // amount of high, thin cloud: 0 (none) to 1
+// Ceiling for the low clouds and how far the tallest could reach above it (km). Normally (CT, 0).
+uniform vec2 uLowLimit;
 // The low layer's record (state.low in the JS; see cloudLayer). x: km added to the level of the bases; y: a factor
 // on the depth; z: the form's bias, added to the amount that turns heaps into a sheet (-1: heaps at every amount,
 // 1: a sheet); w: how smooth a sheet is (0: cells, 1: an even sheet). As the page opens: 0, 1, 0, 0.
