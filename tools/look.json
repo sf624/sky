@@ -6770,6 +6770,140 @@
    "note": "The view of stars-size-twilight-1280 drawn at 2560 x 1440, over it. main at #48: light 0.214, count 0.350; the fix: 0.96 and 1.17."
   },
   {
+   "name": "stars-in-flight-low",
+   "q": "date=200&time=23&alt=11&moon=0&yaw=10&pitch=25&cloud=0&cirrus=0&speed=900&heading=0&bank=25&res=1&hud=0&quality=low",
+   "reported": "2026-12-28",
+   "wrong": "Stars spread out and faint ones disappear in flight at Low (#49, #73).",
+   "measures": [
+    {
+     "measure": "starShape",
+     "label": "radius in flight",
+     "region": [
+      0.03,
+      0.04,
+      0.94,
+      0.48
+     ],
+     "k": 6,
+     "t": 20,
+     "n": 40,
+     "r": 8,
+     "of": "radius",
+     "min": 1.6,
+     "max": 2.25
+    },
+    {
+     "measure": "starShape",
+     "label": "axis ratio",
+     "region": [
+      0.03,
+      0.04,
+      0.94,
+      0.48
+     ],
+     "k": 6,
+     "t": 20,
+     "n": 40,
+     "r": 8,
+     "max": 1.52
+    },
+    {
+     "measure": "stars",
+     "label": "visible points",
+     "region": [
+      0.03,
+      0.04,
+      0.94,
+      0.48
+     ],
+     "min": 4.2
+    },
+    {
+     "measure": "starLight",
+     "label": "integrated light",
+     "region": [
+      0.03,
+      0.04,
+      0.94,
+      0.48
+     ],
+     "k": 6,
+     "r": 6,
+     "min": 112,
+     "max": 178
+    }
+   ],
+   "bad": "after #325",
+   "note": "A turn at 900 km/h. Measure the top half of the sky. Count points and check their light as well as their width, so that losing the faint stars cannot make the picture pass."
+  },
+  {
+   "name": "stars-in-flight-mid",
+   "q": "date=200&time=23&alt=11&moon=0&yaw=10&pitch=25&cloud=0&cirrus=0&speed=900&heading=0&bank=25&res=1&hud=0&quality=mid",
+   "reported": "2026-12-28",
+   "wrong": "Stars spread out and faint ones disappear in flight at Mid (#49, #73).",
+   "measures": [
+    {
+     "measure": "starShape",
+     "label": "radius in flight",
+     "region": [
+      0.03,
+      0.04,
+      0.94,
+      0.48
+     ],
+     "k": 6,
+     "t": 20,
+     "n": 40,
+     "r": 8,
+     "of": "radius",
+     "min": 1.05,
+     "max": 1.45
+    },
+    {
+     "measure": "starShape",
+     "label": "axis ratio",
+     "region": [
+      0.03,
+      0.04,
+      0.94,
+      0.48
+     ],
+     "k": 6,
+     "t": 20,
+     "n": 40,
+     "r": 8,
+     "max": 1.52
+    },
+    {
+     "measure": "stars",
+     "label": "visible points",
+     "region": [
+      0.03,
+      0.04,
+      0.94,
+      0.48
+     ],
+     "min": 6.6
+    },
+    {
+     "measure": "starLight",
+     "label": "integrated light",
+     "region": [
+      0.03,
+      0.04,
+      0.94,
+      0.48
+     ],
+     "k": 6,
+     "r": 6,
+     "min": 70,
+     "max": 107
+    }
+   ],
+   "bad": "after #325",
+   "note": "A turn at 900 km/h. Measure the top half of the sky. Count points and check their light as well as their width, so that losing the faint stars cannot make the picture pass."
+  },
+  {
    "name": "stars-size-dark-1600",
    "q": "date=200&time=23&moon=0&yaw=0&pitch=25&cloud=0&cirrus=0&quality=high",
    "size": "1600x900",

@@ -7505,15 +7505,38 @@ pixel off), and the mean counts these weights instead of frames (B of
 so that small weights still count). Over the frames the rays fall all
 over each pixel, and a still comes out as sharp as the picture's own
 size: what the frame draws in a quarter of the pixels, the picture holds
-in all of them, after some four times as many frames. While anything
-moves (`uTrust` under 63), the frame is read through the GPU's filter
-where its rays fell instead, with the weight 0.5, the same for every
-pixel: weighed by their distance, all pixels of the picture that lie in
-the same place of a frame's pixels followed that frame's noise together,
-and a fine grid of them showed on clouds in flight. A pixel without a past
-takes the filtered frame, as half a frame's worth. The trust in motion is
-`(IN_MOTION - 1) * frame` (4.5 at half size) in these weights, about the
-same time as at full size. The `doubt` check reads the frame's 3 by 3
+in all of them, after some four times as many frames.
+
+In flight (`uTrust` below 63), a ray that meets the ground or a cloud
+takes the frame through the GPU's filter where its rays fell, with
+weight 0.5. With the weights above, all pixels at the same place in a
+frame's pixels followed that frame's noise together. A fine grid showed
+on moving clouds. The trust in motion is `(IN_MOTION - 1) * frame`
+(4.5 at half size) in these weights, about the same time as at full size.
+
+In open sky (distance code 65535) the view turns without parallax.
+Filtering the frame spread a star over more pixels and lost faint
+ones at Low and Mid. With `uTrust` above 1, keep the nearest ray and
+its weight in flight too. The level in A still takes the GPU's filter.
+A pixel with no past still takes the filtered frame.
+
+In motion the past of that sky gets a sharper read too. The four
+texels for the clamp give the bilinear value `B`. To the Catmull-Rom
+value `C` add `a (C - B)`, then clamp as before. With `a` fixed at
+1/3 some waves could grow when the new ray had little weight. Use
+`a = min(1/3, 2 w)`, where `w` is that ray's weight.
+
+For a uniform shift and weight, before the clamp, a wave of angular
+frequency `k` at a fraction `f` of a pixel has `C = B (1 + u)` in one
+dimension, where `u = f (1 - f) (1 - cos k)` and `|B| = sqrt(1 - 2 u)`.
+For a given sum of the two axes' `u`, the gain is largest when they are
+equal, say `t`. It is then `1 + 2 a t - (1 + a) (3 t² + 2 t³)`, at most
+`1 + a² / (3 (1 + a))`. Since `a ≤ 2 w` and `a ≤ 1/3`, the extra gain is
+at most `w / 6`. The mean multiplies the old picture by at most
+`4.5 / (4.5 + w)`, so the combined gain stays below one. This checks a uniform shift.
+The jitter, the turning view and cloud edges still need a flight test.
+
+The `doubt` check reads the frame's 3 by 3
 round the nearest ray.
 
 A frame of a third or two fifths of the picture per side left a grid on
