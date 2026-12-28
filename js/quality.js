@@ -136,23 +136,34 @@ import { showPicture } from './sound.js';
         if (c.cirrus) want.push([name + ' cirrus', 'CIRRUS_PASS', defs(c.cirrus)]);
       }
       const made0 = await render.variants(want);
-      const before = render.sizes() ? render.sizes().scale : 1;
-      render.pin(1);
       const kept = { cloud: state.cloud, cirrus: state.cirrus };
-      // One configuration: set, measured, and put back.
+      measure = null;
+      render.pin(1);
+      try {
+        await compare(made0, timer, kept);
+      } finally {
+        Object.assign(state, kept);
+        if (render) {
+          render.bench(1);
+          render.use();
+          render.pin(0);
+        }
+        stats.frames = [];
+        stats.js = [];
+        update();
+      }
+    };
+    const compare = async (made0, timer, kept) => {
+      // Each configuration starts with the original weather.
       const one = async (c, label) => {
         B.lines = [label];
+        Object.assign(state, kept);
         if ('cloud' in c) state.cloud = c.cloud;
         if ('cirrus' in c) state.cirrus = c.cirrus;
         render.use(c.made && c.made.scene, c.made && c.made.clouds, c.made && c.made.cirrus);
         render.bench(K, c.skip);
         update();
-        const ms = await time();
-        render.bench(1);
-        render.use();
-        Object.assign(state, kept);
-        update();
-        return ms;
+        return time();
       };
       // K, on "as is" after a settling run of it (see BENCH3_CAP).
       let K = 1, base = await one({}, 'bench3: settling');
@@ -173,11 +184,6 @@ import { showPicture } from './sound.js';
         const b = await one({ ...c, made }, `bench3 ${i + 1}/${BENCH3.length}: ${name}`);
         rows.push(`${name} ${b.toFixed(1)} (${b - a >= 0 ? '+' : ''}${(b - a).toFixed(1)})`);
       }
-      // (The drawing scale as it was, and the frames since.)
-      render.pin(before);
-      render.pin(0);
-      stats.frames = [];
-      stats.js = [];
       B.lines = [`bench3, ms a frame at scale 1 (+/- against as is just before), K = ${K}, as is ${base.toFixed(1)} (timer query ${timer ? 'yes' : 'no'}):`];
       for (let i = 0; i < rows.length; i += 2) B.lines.push('  ' + rows.slice(i, i + 2).join(', '));
     };
@@ -187,6 +193,7 @@ import { showPicture } from './sound.js';
     const run = async () => {
       while (!stats.first || !render || !render.pin) await new Promise(r => setTimeout(r, 500));
       await new Promise(r => setTimeout(r, 3000));
+      measure = null;
       for (const sc of BENCH_SCALES) {
         render.pin(sc);
         await new Promise(r => setTimeout(r, BENCH_MS - 2000));
