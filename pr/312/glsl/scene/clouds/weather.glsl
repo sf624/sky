@@ -109,10 +109,8 @@ float heapKm = -9.0, heapMix = 0.0, heapHeads = 0.0, heapGate = 1.0, heapIn = 0.
 // between its heads, 0 elsewhere. And how far out of the domes the heads are read (heapOut and the fine heads' share).
 float heapCav = 0.0, heapReach = 0.6;
 bool heapAll = false;
-// The water of a heap (see RIM_KM): how firm the place is, 0 to 1; how far inside the surface of its heads of 2 and 1 km
-// alone, km; its share of the full water; and how far the heads move the noise that tears its rim.
-float heapFirm = 1.0, heapBody = 0.0, heapWater = 1.0;
-vec3 heapStir = vec3(0.0);
+// How much the place is a small heap's (see RAG_KM), 0 to 1.
+float heapRag = 0.0;
 // Whether the field is read for the column map (see columnDepth): there it holds the sheet's alone, no heaps.
 float columnOnly = 0.0;
 
@@ -132,6 +130,8 @@ float topsH;
 // Worley noise erodes its edge (cloudField). The field is CF_K times that
 // density before it is clamped: nought at the surface, negative outside
 // (roughly the distance in km, for the strides).
+// How far the rags of a low sheet can hang under its base, in dry weather and in rain (km).
+float baseDrop(float form) { return 0.145 * uWet * (1.0 - form) * (1.0 - form); }
 const float CF_K = 0.5;             // the field per unit of density
 const float CF_FULL = 0.18;         // the density (0 to 1) at which a cloud is as dense as SIGMA
 const float CF_ERODE = 0.5;         // how much density the fine noise takes off a sheet at most
@@ -250,18 +250,16 @@ const float CF_OUT = 0.6, CF_FINE_OUT = 0.2;
 const vec3 CAV = vec3(0.62, 1.2, 0.8);
 const float CAV_MEAN = 0.77;
 const float CF_EDGE = 0.25;         // a heap's density per km inside its surface is 1 over this (times CF_SHARP)
-// A heap's rim. Dry air mixes in at the edges of a cumulus: its rising heads are firm, full of water some metres behind
-// their surface, and its flanks, its small neighbours and its torn-off pieces thin out into haze and rags. The water
-// comes in with the square of the depth, over RIM_KM where the place is not firm at all, and the fine noise tears it: by
-// RIM_TEAR of that depth per unit of the noise about its mean, RIM_MEAN. The surface stands RIM_OUT km farther out there,
-// about as much as looks lost. The noise is drawn out upwards (dry air sinks along the sides), and moved by the heads.
-// Firm goes by the height in the heap (from none to whole over RIM_UP, as a share of its dome's; a tower's as if RIM_TOWER
-// km high), plus RIM_HEAD per km that the large heads stand out; less where the dome is narrow (RIM_SIZE, as nearW in
-// cloudShape, km), and not where a piece hangs outside the large heads (RIM_LOOSE, km: heapBody).
-// (The water is a factor of its own: the field, which the march strides by, stays that of the hard surface. Through a
-// thin rim one sees into the heap: the heads must have no steps behind the surface, see CF_JOIN.)
-const float RIM_KM = 0.18, RIM_TEAR = 2.5, RIM_MEAN = 0.46, RIM_OUT = 0.08, RIM_HEAD = 0.6, RIM_STIR = 0.3, RIM_TOWER = 2.0;
-const vec2 RIM_UP = vec2(0.3, 0.7), RIM_SIZE = vec2(0.3, 1.2), RIM_LOOSE = vec2(-0.22, -0.06);
+// Small heaps are torn, not made of heads. The seams between the heads go in by some 0.3 km in all: a dome thinner than that
+// was eaten up but for the tops of its two to five heads, a bunch of balls. A small heap's surface is moved by the
+// Perlin-Worley noise instead, by RAG_KM km per unit about its mean, drawn out along the wind's shear, flat, and slanted
+// (RAG_LONG and RAG_FLAT: how much finer it is across and upwards; RAG_SLANT: km along per km of height); and less stands high up
+// (RAG_LOW). RAG_SIZE: how far the smoothed cells are over the disc's threshold in a small and in a large heap. RAG_CRUMB: how far, km, outside
+// the surface of a heap's larger heads its fine ones still add to it.
+const float RAG_KM = 1.1, RAG_MEAN = 0.64, RAG_LONG = 2.0, RAG_FLAT = 5.0, RAG_SLANT = 2.0, RAG_LOW = 0.1, RAG_CRUMB = 0.12, RAG_FINE = 0.4, RAG_SHRED = 0.46;
+const float RAG_PLAIN = 0.3, RAG_BEND = 0.4;
+const vec3 RAG_REACH = vec3(0.35, 0.9, 0.25);
+const vec4 RAG_SIZE = vec4(-0.1, -0.05, -0.05, -0.02), RAG_LITTLE = vec4(-0.05, 0.0, 0.01, 0.06);
 const float CF_SWIRL = 0.3;         // how far the base shape's noise moves the fine noise's place, in its tiles (low in a cloud)
 // Towers (towering cumulus): one may stand in each cell of TW_CELL km of the weather map (a whole share of it), a model
 // of stacked turrets (uTower, TW_N of them in boxes of 96 texels, the tower's height over TW_TOP a side), where the air rises
@@ -538,4 +536,17 @@ vec4 headsEach(vec4 h, vec4 km, inout float gate) {
 float headsKm(vec4 h, vec4 km, inout float gate) {
   vec4 e = headsEach(h, km, gate);
   return e.r + e.g + e.b + e.a;
+}
+
+// Extinction per km at the base of a wet sheet, then its fraction at
+// height x above the base. Shared by the march and the air on the ray.
+const vec2 MIST = vec2(1.5, 7.0);
+const float MIST_X = 0.018, MIST_UP = 0.12, MIST_HAZE = 0.65;
+float mistBase(float cover, float form) {
+  return cover * cover * (1.0 - form) * pow(uHaze, MIST_HAZE) * MIST.x * (pow(MIST.y, uWet) - 1.0);
+}
+float mistLevel(float x) {
+  if (x < 0.0) return 1.0 / (1.0 - x / MIST_X);
+  float y = max(1.0 - x / MIST_UP, 0.0);
+  return y * y;
 }

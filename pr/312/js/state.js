@@ -4,7 +4,7 @@ import { RAD, CRUISE } from './constants.js';
   // of the low clouds ends at CT = 5 km in fs, and what stands higher is cut off flat: so a lifted base takes from
   // the depth (the highest heap's dome and its heads, 1.8 km times the depth and 0.28 km over a base 0.3 km above
   // the level), and it has no towers (2.1 to 3.7 km over the base, whose height is not a field yet).
-  const LOW_RANGE = { base: [0, 2.25], depth: [0.4, 1.5], form: [-1, 1], smooth: [0, 1], towers: [0, 1] };
+  const LOW_RANGE = { base: [0, 2.25], depth: [0.4, 1.5], form: [-1, 1], smooth: [0, 1], towers: [0, 1], wet: [0, 1] };
   const LOW_TOP = 5 - 0.6 - 0.3 - 0.28 - 0.02, LOW_TOWER_BASE = 0.1;
   const setLow = low => {
     for (const k in LOW_RANGE) if (k in low) state.low[k] = Math.min(LOW_RANGE[k][1], Math.max(LOW_RANGE[k][0], low[k]));
@@ -14,7 +14,7 @@ import { RAD, CRUISE } from './constants.js';
   // The record as fs takes it (uLow), and as a key for what is built from the layer (the map of the tops, the
   // depth maps, the look of the frame).
   const lowUniform = () => [state.low.base, state.low.depth, state.low.form, state.low.smooth];
-  const lowKey = () => [...lowUniform(), state.low.towers].join();
+  const lowKey = () => [...lowUniform(), state.low.towers, state.low.wet].join();
   // The middle layer's record within its bounds (setMid), as the low layer's. Its base is at least the low shell's
   // top (CT in fs), so that the two never share a place.
   const MID_RANGE = { form: [0, 1], base: [5, 9], depth: [0.1, 2.5], rolls: [0, 1] };
@@ -41,8 +41,9 @@ import { RAD, CRUISE } from './constants.js';
     // The low layer's record, beside its amount (cloud): what cloudLayer in fs makes a layer of (uLow, uLowTowers).
     // base: km added to the level of the bases; depth: a factor on the depth; form: a bias on the amount that turns
     // heaps into a sheet (-1: heaps at every amount, 1: a sheet); smooth: how even a sheet is; towers: the share of
-    // the towers that grow. These values are the page's: with them the picture is as it was before the record.
-    low: { base: 0, depth: 1, form: 0, smooth: 0, towers: 1 },
+    // the towers that grow. A closed sheet can run into mist below it (wet, uWet in the shader).
+    // Zero gives a dry overcast, one gives rain.
+    low: { base: 0, depth: 1, form: 0, smooth: 0, towers: 1, wet: 0 },
     // The middle clouds: their amount (the panel's slider; 0: none, and nothing of them is built until it is raised),
     // and the layer's record beside it, what midDensity in fs makes the layer of (uMid, uMidRolls). form: 0 a sheet
     // (altostratus) to 1 cells (altocumulus); base, km; depth, km (null: by the form, see midUniform); rolls: how

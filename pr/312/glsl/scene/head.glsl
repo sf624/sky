@@ -38,9 +38,6 @@ precision highp int;
 #ifndef Q_SKY_NS
 #define Q_SKY_NS 8        // samples of the air in the sky the sea mirrors (skyAt)
 #endif
-#ifndef Q_MIRROR
-#define Q_MIRROR 4        // the clouds the sea mirrors: 4 directions a pixel, or 1 drawn among them (see addSea)
-#endif
 #ifndef Q_LITE
 #define Q_LITE 0          // 1: the first stage of the clouds' light reads the sky one way, and one column (see clouds)
 #endif
@@ -173,6 +170,7 @@ uniform float uCirrus;  // amount of high, thin cloud: 0 (none) to 1
 // on the depth; z: the form's bias, added to the amount that turns heaps into a sheet (-1: heaps at every amount,
 // 1: a sheet); w: how smooth a sheet is (0: cells, 1: an even sheet). As the page opens: 0, 1, 0, 0.
 uniform vec4 uLow;
+uniform float uWet;   // how wet the air under a closed low layer is (0: a dry overcast, 1: rain; see mistFor)
 uniform float uLowTowers;   // the record's towers: the share of them that the layer lets grow (1 as the page opens)
 // Cloud noise, repeating. R: Perlin-Worley; G, B, A: Worley at rising frequencies.
 uniform sampler3D uNoise;

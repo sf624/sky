@@ -188,7 +188,11 @@ void main() {
   // outside the air (of sunlight), and the depth of the thin cloud towards
   // each (ciGlare: x the sun's, y the moon's), read in the loop below.
   float gTop = uSunI * SUN_L * PI * SUN_R * SUN_R;
-  bvec2 glares = bvec2(gTop > 0.0 && dot(d, uSun) > 0.9 && raySphere(o, uSun, RG).y < 0.0,
+  // (The frame's first three pixels work out the sun's wherever they look:
+  // they hand its light at the eye to the shader "dazzle", see the level.)
+  bool post = gl_FragCoord.y < 1.0 && gl_FragCoord.x < 3.0;
+  vec3 sunHere = vec3(0.0);
+  bvec2 glares = bvec2(gTop > 0.0 && (post || dot(d, uSun) > 0.9) && raySphere(o, uSun, RG).y < 0.0,
                        uMoonTop > 0.0 && dot(d, uMoon) > 0.9 && raySphere(o, uMoon, RG).y < 0.0);
   bool glareCi = uCirrus > 0.0 && uAlt < CI_HI;
   vec2 ciGlare = vec2(0.0);
@@ -272,22 +276,37 @@ void main() {
     // The middle clouds shade the low ones: the sun's light by their depth
     // towards it, the sky's as a slab lets it through.
     vec3 pc = o + d * tBar;
-    // (The sun's light through places scattered within 150 m round it, anew each frame, as the sea's shadow is read:
+    // The sun's light through places scattered within 150 m round it, anew each frame, as the sea's shadow is read:
     // the low cloud itself spreads the light as far; each the mean along the light's slanting way through the layer,
     // at four places drawn anew each frame by the golden ratio, which covers the way evenly within a few frames (midSlant;
-    // the step of 4.71 pixels a frame repeats every five frames: the way's four places drew four thin bands). The sky's and the layer's own come from all of it overhead:
-    // through the column smoothed over a kilometre. Read at the place alone, a heap wore the cells' outlines as a map.)
+    // the step of 4.71 pixels a frame repeats every five frames: the way's four places drew four thin bands).
     float jit = ign(gl_FragCoord.xy + 4.71 * uPass + 23.0), along = fract(ign2(gl_FragCoord.xy) + 0.618034 * mod(uPass, 4096.0)), midLitS = 0.0;
     for (int i = 0; i < 2 + int(min(uRes.x, 0.0)); i++) {
       float a = 6.2832 * jit + 2.39996 * float(i), ri = 0.15 * sqrt((float(i) + jit) / 2.0);
       midLitS += exp(-midLight(pc + ri * vec3(cos(a), 0.0, sin(a)), 0.5, 4, fract(along + 0.5 * float(i))));
     }
-    float col = midColumns(pc).z, sky = 1.0 / (1.0 + COLUMN * col), slant = max(dot(normalize(pc), uLight), 0.06);
+    // The sky and the layer's own light come from the whole sky above the cloud. A single column overhead,
+    // even smoothed over a kilometre, drew the gaps between cells as blue patches with sharp edges on the deck.
+    // Sample the sky by its cosine on the horizontal (u is the squared sine of the angle from the vertical),
+    // out to three times the height over the cloud. Turn by the golden angle, the same way in every frame:
+    // drawing the directions anew each time put a grain on the bases in flight.
+    const int SKY_DIRS = 12;
+    float over = max(uMid.z + 0.5 * uMid.w - heightAt(d * tBar), 0.3);
+    float sky = 0.0, down = 0.0, slant = max(dot(normalize(pc), uLight), 0.06);
+    for (int i = 0; i < SKY_DIRS + int(min(uRes.x, 0.0)); i++) {
+      float u = 0.9 * (float(i) + 0.5) / float(SKY_DIRS), a = 2.39996 * float(i);
+      float r = over * sqrt(u / (1.0 - u));
+      float col = midColumns(pc + r * vec3(cos(a), 0.0, sin(a))).z;
+      sky += 1.0 / (1.0 + COLUMN * col);
+      down += max(midThrough(col, slant) - exp(-col / slant), 0.0);
+    }
+    sky /= float(SKY_DIRS);
+    down /= float(SKY_DIRS);
     for (int k = 0; k < 3; k++) C[k] *= sky;
     ciCloud -= log(max(0.5 * midLitS, 1e-6));
     // (And what of the sun's light they scatter on downwards lights the low clouds as a sky does.)
     // (Half of it: the other half lights them from the sun's side, with the light that came straight through; see midLight.)
-    midDown = 0.5 * cloudAmb * slant / PI * max(midThrough(col, slant) - exp(-col / slant), 0.0);
+    midDown = 0.5 * cloudAmb * slant / PI * down;
   }
 //]
   if (cloudLit) {
@@ -315,6 +334,9 @@ void main() {
   // wide (the air, the sea, the clouds), which the thin cloud's diffraction
   // lets through by CI_FWD of what it takes.
   float prev = 0.0, vis = 1.0, visX = 1.0;
+  // The mist under a low deck (see mistFor), from tMist on: grey, so what
+  // lies beyond a piece of it is dimmed through vis and visX.
+  float tMist = mistFor(o, d, tmax);
   bool cloudsFirst = tHigh < 0.0 || (tBar > 0.0 && tBar <= tHigh);
   float tSecond = cloudsFirst ? tHigh : tBar;
   float tLayer = cloudsFirst ? tBar : tHigh;         // the next layer; negative: none
@@ -379,47 +401,87 @@ void main() {
     }
     bool shade = sb0 > sa0;
     float tA = 0.0;
+    // A single interval from the deck to the horizon gives the mist
+    // the colour of the far end, in particular the bright ring of the
+    // low sun. Split the first stretch in the mist more finely, even
+    // where no layer cuts the ray. The table gives the light to each cut.
+    const int MIST_CUTS = 5;
+    int cuts = 0;
+    float cut = mistOf.x > 0.0 ? tMist + 1.5 : 1e9;
 //[ middle clouds
-    for (int s = 0; s < 4; s++) {
-      float tEnd = s == 3 ? tmax : tLayer;
-      bool atLayer = s < 3 && tEnd < tmax;
+    for (int s = 0; s < LONG_N(4 + MIST_CUTS); s++) {
+      bool atLayer = layer < 3 && tLayer < tmax;
 //| without
-    for (int s = 0; s < 3; s++) {
-      float tEnd = s == 2 ? tmax : tLayer;
-      bool atLayer = s < 2 && tEnd < tmax;
+    for (int s = 0; s < LONG_N(3 + MIST_CUTS); s++) {
+      bool atLayer = layer < 2 && tLayer < tmax;
 //]
-      if (!atLayer) tEnd = tmax;
+      float tEnd = atLayer ? tLayer : tmax;
+      bool atCut = cuts < MIST_CUTS && cut < tEnd;
+      if (atCut) tEnd = cut;
       // (The ray's end from its own slice: mixed from the slices of distance
       // on either side, a ray that met the sea between them lost the light
       // of the dense air near its end.)
-      vec2 zf = atLayer ? lutZ(tEnd) : vec2(LUT_END, 1.0);
+      vec2 zf = atLayer || atCut ? lutZ(tEnd) : vec2(LUT_END, 1.0);
       airSlice(uv, zf.x, zf.y, false, sh, Lb, odb);
-      for (int k = 0; k < 3; k++) L[k] += visX * max(Lb[k] - La[k], 0.0);
+      // The mist of this piece: its own light, through the air before it
+      // (that up to where it starts), and what it leaves of the air's (the
+      // mean over the part of the way that lies in it).
+      vec4 mist = mistStep(d, max(tA, tMist), tEnd);
+      float left = exp(-mist.z), before = clamp((tMist - tA) / max(tEnd - tA, 1e-4), 0.0, 1.0);
+      vec4 airX[3];
+      for (int k = 0; k < 3; k++) {
+        airX[k] = vec4(visX);
+        if (mist.z > 0.0) {
+          vec4 oa = uBR[k] * od.x + extM * uMA[k] * od.y + uBO[k] * od.z, ob = uBR[k] * odb.x + extM * uMA[k] * odb.y + uBO[k] * odb.z;
+          vec4 thick = max((1.0 - before) * (ob - oa), vec4(0.0));
+          airX[k] *= mix(mistShare(thick, vec4(mist.w)), vec4(1.0), before);
+          vec4 escape = mistShare(vec4(mist.z), thick);
+          L[k] += visX * exp(-mix(oa, ob, before)) * escape * (mist.x * mistJ[k] + mist.y * mistK[k]);
+        }
+      }
+      for (int k = 0; k < 3; k++) L[k] += airX[k] * max(Lb[k] - La[k], 0.0);
       float a = max(tA, sa0), b = min(tEnd, sb0);
       if (shade && b > a) {
         // (The light scattered once in each piece: the table's at its end
         // less at its start; at the ray's end, from its own slice.)
         zf = lutZ(a);
         airSlice(uv, zf.x, zf.y, true, sh, Sc, odx);
-        for (int m = 0; m < Q_LUT_SHADE; m++) {
-          float f = (float(m) + shaftJitter) / float(Q_LUT_SHADE), ts = a + (b - a) * f * f;
+        // Where mist already splits the way to the horizon, share
+        // the reads of the shadow between the shorter intervals.
+        // A ray that reaches its cloud before the first cut, and
+        // every dry ray, keep all the reads.
+        int pieces = atCut || cuts > 0 ? max(2, Q_LUT_SHADE / 4) : Q_LUT_SHADE;
+        for (int m = 0; m < pieces; m++) {
+          float f = (float(m) + shaftJitter) / float(pieces), ts = a + (b - a) * f * f;
           float h = length(o + d * ts) - RG;
           // (The thin cloud's shade on the low air too, as the march takes it.)
 //[ middle clouds
-          float lit = mix(1.0, exp(-cloudShadow(o + d * ts, acrossLight(o + d * ts, (float(m) + acrossJit) / float(Q_LUT_SHADE), 6.2832 * acrossJit + 2.39996 * float(m))) - midLight(o + d * ts, MID_AIR, 1, 0.5)) * mix(1.0, ciShade, 1.0 - smoothstep(0.6, 2.0, h)), uLightShare);
+          float lit = mix(1.0, exp(-cloudShadow(o + d * ts, acrossLight(o + d * ts, (float(m) + acrossJit) / float(pieces), 6.2832 * acrossJit + 2.39996 * float(m))) - midLight(o + d * ts, MID_AIR, 1, 0.5)) * mix(1.0, ciShade, 1.0 - smoothstep(0.6, 2.0, h)), uLightShare);
 //| without
-          float lit = mix(1.0, exp(-cloudShadow(o + d * ts, acrossLight(o + d * ts, (float(m) + acrossJit) / float(Q_LUT_SHADE), 6.2832 * acrossJit + 2.39996 * float(m)))) * mix(1.0, ciShade, 1.0 - smoothstep(0.6, 2.0, h)), uLightShare);
+          float lit = mix(1.0, exp(-cloudShadow(o + d * ts, acrossLight(o + d * ts, (float(m) + acrossJit) / float(pieces), 6.2832 * acrossJit + 2.39996 * float(m)))) * mix(1.0, ciShade, 1.0 - smoothstep(0.6, 2.0, h)), uLightShare);
 //]
           float mean = shadeMean(o + d * ts, h);
-          f = float(m + 1) / float(Q_LUT_SHADE);
-          zf = m + 1 == Q_LUT_SHADE && b >= tEnd && !atLayer ? vec2(LUT_END, 1.0) : lutZ(a + (b - a) * f * f);
+          // (Through the mist before it: weighed as the whole piece, the sunlit air far beyond a deck's edge shone at the horizon.
+          // What the table's light had of the piece, airX, goes in full: else the sun's glow came through a closed deck.)
+          float seen = visX * exp(-mist.w * clamp((ts - max(tA, tMist)) / max(tEnd - max(tA, tMist), 1e-4), 0.0, 1.0));
+          f = float(m + 1) / float(pieces);
+          zf = m + 1 == pieces && b >= tEnd && !atLayer && !atCut ? vec2(LUT_END, 1.0) : lutZ(a + (b - a) * f * f);
           airSlice(uv, zf.x, zf.y, true, sh, Sd, odx);
-          for (int k = 0; k < 3; k++) L[k] += visX * (lit / mean - 1.0) * max(Sd[k] - Sc[k], 0.0);
+          for (int k = 0; k < 3; k++) L[k] += (mist.z > 0.0 ? seen * lit / mean - airX[k] : vec4(visX * (lit / mean - 1.0))) * max(Sd[k] - Sc[k], 0.0);
           Sc = Sd;
         }
       }
       tA = tEnd;
       od = odb;
+      vis *= left;
+      visX *= left;
+      if (atCut) {
+        if (visX < 1e-6) break;
+        La = Lb;
+        cuts++;
+        cut = tMist + (cut - tMist) * 3.0;
+        continue;
+      }
       if (!atLayer) break;
 //[ middle clouds
       int which = layer == 0 ? iOrd.x : layer == 1 ? iOrd.y : iOrd.z;
@@ -491,6 +553,9 @@ void main() {
     vec4 dens = densities(h) * vec4(dt, dt, dt, 1.0);
     od += 0.5 * dens.xyz;
     float scM = betaM * dens.y;
+    // The mist of this step (see the table's way): the air's light in it counts by the mean of what gets through.
+    vec4 mist = mistStep(d, max(prev - dt, tMist), prev);
+    float seen = visX * (mist.z > 1e-4 ? (1.0 - exp(-mist.z)) / mist.z : 1.0);
     for (int k = 0; k < 3; k++) {
       Tv[k] = exp(-(uBR[k] * od.x + extM * uMA[k] * od.y + uBO[k] * od.z));
     }
@@ -532,15 +597,23 @@ void main() {
 //[ middle clouds
     airDeck = sunLight ? midDeck(h, dot(p, uSun) / r, p.xz) : 0.0;
 //]
-    if (uSunI > 0.0) addLight(p, r, h, od, dens, scM, extM, uSun, uSunI * visX, sunLight ? direct : 1.0, sky, phaseSun, d, Tv, L);
+    if (uSunI > 0.0) addLight(p, r, h, od, dens, scM, extM, uSun, uSunI * seen, sunLight ? direct : 1.0, sky, phaseSun, d, Tv, L);
 //[ middle clouds
     airDeck = sunLight ? 0.0 : midDeck(h, dot(p, uMoon) / r, p.xz);
 //]
-    if (uMoonI > 0.0) addLight(p, r, h, od, dens, scM, extM, uMoon, uMoonI * visX, sunLight ? 1.0 : direct, sky, phaseMoon, d, Tv, L);
+    if (uMoonI > 0.0) addLight(p, r, h, od, dens, scM, extM, uMoon, uMoonI * seen, sunLight ? 1.0 : direct, sky, phaseMoon, d, Tv, L);
 //[ middle clouds
     airDeck = 0.0;
 //]
     od += 0.5 * dens.xyz;
+    if (mist.z > 0.0) {
+      float left = exp(-mist.z);
+      // (Through the air to where the step starts, as on the table's way: a step to the sky is 8 km long, and through
+      // half of it the mist came out brown over the horizon.)
+      for (int k = 0; k < 3; k++) L[k] += visX * (mist.x * mistJ[k] + mist.y * mistK[k]) * Tv[k] * exp(0.5 * (uBR[k] * dens.x + extM * uMA[k] * dens.y + uBO[k] * dens.z));
+      vis *= left;
+      visX *= left;
+    }
     if (atLayer) {
 //[ middle clouds
       int which = layer == 0 ? iOrd.x : layer == 1 ? iOrd.y : iOrd.z;
@@ -860,9 +933,24 @@ void main() {
                 * top * glareShape(deg * deg + r2);
     float dim = 1.0;
 //[ middle clouds
-    if (dot(uLight, gd) > 0.999) dim = mix(1.0, exp(-cloudShadow(o) - midShadow(o, 4, 0.5)), uLightShare);   // the map is this light's
+    if (dot(uLight, gd) > 0.999) {   // the map is this light's
+      float above;
+      int row = int(ceil(uRes.y / Q_PASS));
+      if (post && j == 0 && uMid.x > 0.0 && row < textureSize(uPassDepth, 0).y) {
+        // Only these three pixels carry the sun's light to dazzle.
+        // Read the transmission of the disc before the middle pass
+        // brightens the sun it paints on the screen.
+        int n = sunSamples();
+        above = 0.0;
+        for (int i = 0; i < n; i++) above += texelFetch(uPassDepth, ivec3(i, row, 2), 0).r;
+        above /= float(n);
+      } else {
+        above = exp(-midShadow(o, 4, 0.5));
+      }
+      dim = mix(1.0, exp(-eyeShadow()) * above, uLightShare);
+    }
 //| without
-    if (dot(uLight, gd) > 0.999) dim = mix(1.0, exp(-cloudShadow(o)), uLightShare);   // the map is this light's
+    if (dot(uLight, gd) > 0.999) dim = mix(1.0, exp(-eyeShadow()), uLightShare);   // the map is this light's
 //]
     // The thin cloud towards the light (ciGlare: read above; 0 without it).
     dim *= exp(-(j == 0 ? ciGlare.x : ciGlare.y));
@@ -872,6 +960,10 @@ void main() {
     vec3 ol = gAir.y > 0.0 ? depthToTop(o + gd * max(gAir.x, 0.0), gd) : vec3(0.0);
     vec4 tl[3];
     for (int k = 0; k < 3; k++) tl[k] = dim * exp(-(uBR[k] * ol.x + extM * uMA[k] * ol.y + uBO[k] * ol.z));
+    if (j == 0) sunHere = uSunI * uBalance * max(vec3(
+      dot(uWR[0], tl[0]) + dot(uWR[1], tl[1]) + dot(uWR[2], tl[2]),
+      dot(uWG[0], tl[0]) + dot(uWG[1], tl[1]) + dot(uWG[2], tl[2]),
+      dot(uWB[0], tl[0]) + dot(uWB[1], tl[1]) + dot(uWB[2], tl[2])), 0.0);
     // (The disc's mean light at the eye as the disc's own, above, but
     // through what dims the glare.)
     float seen = discSeen(uExposure * lightY(tl) * (top / (PI * r * r) + (j == 0 ? 0.0 : EARTHSHINE)));
@@ -1006,13 +1098,7 @@ void main() {
     float pivot = LOOK_PIVOT * pow(DARK_PIVOT / LOOK_PIVOT, dark);
     looked = mix(looked, col * pow(yl, n - 1.0) * pow(pivot, uLook - n), rodShare);
   }
-  // Tone mapping: 1 - exp(-col) up to the knee (SHOULDER.x); above it the
-  // shoulder falls off as a power (SHOULDER.y) instead of exponentially, so
-  // that lit cloud keeps its gradation some two stops further up, and only
-  // far brighter light (the sun's glow, glints) runs into white. The two
-  // meet with the same value and slope.
-  col = 1.0 - exp(-min(looked, SHOULDER.x)) * pow(1.0 + max(looked - SHOULDER.x, 0.0) / SHOULDER.y, vec3(-SHOULDER.y));
-  col = pow(col, vec3(1.0 / 2.2));                   // display encoding
+  col = toned(looked);
   // How far is what this pixel shows? As far as the clouds, if they hide
   // enough of what is behind or give enough of its light, or else as far
   // as the sea; the sky is infinitely far. A thin sheet counts when nothing
@@ -1101,4 +1187,6 @@ void main() {
   // would be too dark. So round up or down at random, anew each frame:
   // then the mean over the frames is right. The same for the level.
   outColor = floor(clamp(vec4(col, level), 0.0, 1.0) * uSteps + hash(gl_FragCoord.xy + 31.7 * uPass)) / uSteps;
+  // The dazzle reads this frame alone. Dithering these three values makes all its rays flicker together.
+  if (post) outColor.a = sunHere[int(gl_FragCoord.x)] / SUN_CODE;
 }

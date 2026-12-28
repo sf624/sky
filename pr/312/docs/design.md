@@ -24,8 +24,7 @@ served over HTTP (see "Running the page" in
 | (no id) | JS | `SkySound`: the background sound (see [Sound](#sound)). |
 | `js/*.js` | JS modules | Everything else: `js/main.js` and the modules it imports (below). They run once the page is parsed, and `main.js` starts the loading. A `modulepreload` link in the head for each file starts every fetch at once. The classic scripts above define globals they read (`TEXT`, `WEATHERS`, `LANG`, `applyLanguage`, `SkySound`). |
 
-The fragment shaders, each a file of `glsl/` that holds the shader's text
-(the scene's a root that includes its parts, below; until December 2026
+The fragment shaders, each with a root file in `glsl/` (until December 2026
 each was a `<script type="x-shader/x-fragment">` block of `index.html`,
 with the id in the second column). The renderer
 links each by that name (`link('fs')`); `js/shaders.js` gives the file of
@@ -47,9 +46,15 @@ fetch while the page is parsed. The vertex shader of every program is a string i
 | `mean.glsl` | `mean` | Joins each new frame of the aircraft's view to the picture so far. |
 | `show.glsl` | `show` | Copies that picture to the canvas, with dither. |
 | `enlarge.glsl` | `enlarge` | Shows that picture on a canvas with more pixels, enlarged and sharpened, with dither (at `high` and `max`; see [The drawing size](#the-drawing-size)). |
+| `dazzle.glsl` | `dazzle` | Adds light round a bright sun to the finished picture on the canvas. |
 | `meter.glsl` | `meter` | Meters the picture for the exposure, block by block. |
 
-The scene's shader is a root and 28 parts in `glsl/scene/` (step 5 of
+Three shaders include `glsl/tone.glsl`. The scene applies the tone curve
+and display power (`toned`), the meter undoes them (`untoned`), and the
+sun's dazzle does both. Each root includes it once. The page fetches
+the file only once.
+
+The scene also has 28 parts in `glsl/scene/` (step 5 of
 [#4](https://github.com/sf624/sky/issues/4), December 2026). The root,
 `glsl/scene.glsl`, holds the `#version` line, one line
 `#include "scene/….glsl"` for each part, the blank lines between the
@@ -69,8 +74,8 @@ ends in one newline. A missing file, a file included twice, a cycle or a
 malformed include line fails the loading, with the file's name, as a
 failed fetch does. The joiner does not run the preprocessor: every program
 gets the same joined text, and `fragment()` applies `midLines` and the
-defines to it, as it did to the one file. The other nine shaders include
-nothing; the joiner gives a file's own text.
+defines to it, as it did to the one file. For a root without includes,
+the joiner gives the file's own text.
 
 The joined text keeps each file's own line numbers for the compiler's
 messages. `assemble` returns the files in the order they were included
@@ -105,6 +110,7 @@ part's lines, so an error on it names a line past the root's end.
 | `clouds/maps.glsl` | The clouds' depth maps: their uniforms, axes and reads (`mapAt`, `mapDepth`). |
 | `middle.glsl` | The middle clouds, whole: their uniforms, rolls, cells, sheet, density, columns and light. The root's middle clouds' markers stand around its include line. |
 | `clouds/shadows.glsl` | `cloudShadow`, `lightSpread`, `columnDepth`, the sea's shadow and light under the clouds (`seaShadow`, `seaThrough`), the shadow map's texel (`SHADOW_MAP`). |
+| `clouds/mist.glsl` | `mistFor`, `mistStep`, `mistShare`, the light and thickness of the mist beside a wet low layer. |
 | `clouds/march.glsl` | `throughDeck`, `skyThrough`, `hg`, `airRun`, `marchReach`, and `clouds()`: the low clouds' march and light, one function of some 1,000 lines. |
 | `sea.glsl` | The sea: `SEA`, its body's colour, `skyAt`, the waves' slopes, the glitter, the tilt of the footprint, `addSea`. |
 | `land.glsl` | The land probe (`?land=1`): its tiles, spectra, `landAt`, `addLand`. The root's `#ifdef LAND` stands around its include line. |
@@ -307,7 +313,7 @@ The JS then runs once, at load, and does little:
    function: it waits a frame (`nextFrame`) wherever it would otherwise
    hold the main thread or wait for the GPU. Its steps:
    - `getContext`, and the extensions.
-   - Every program (`fs`, `noise`, `ice`, `waves`, `mean`, `show`, `enlarge`, `meter`) is
+   - Every program (`fs`, `noise`, `ice`, `waves`, `far`, `mean`, `show`, `enlarge`, `dazzle`, `meter`) is
      compiled and linked at once, and nothing asks how it went yet. With
      `KHR_parallel_shader_compile`, the GPU process compiles them on threads
      of its own; the page asks `COMPLETION_STATUS_KHR` once a frame. Without
@@ -350,8 +356,8 @@ The JS then runs once, at load, and does little:
      100 ms (up to 64 pieces of the ice) and halves over 250 ms. The GPU process draws the whole
      browser, and a slow GPU given seconds of work at once would freeze it.
    - `prime`: the first frame is drawn as the first frame will draw it
-     (`render` as a probe, which then puts its state back), and `show` once
-     without a pixel (the scissor). Some drivers finish a program only at
+     (`render` as a probe, which then puts its state back), and the programs that show the picture
+     once without a pixel (the scissor). Some drivers finish a program only at
      its first draw, which can take a second: that happens now. ANGLE on
      Direct3D 11 (Chrome and Edge on Windows) compiles a program at link
      for one target, and again at its first draw into two or more, while
@@ -1674,10 +1680,9 @@ the joins between its kinds drew flat-topped blocks, walls and rims.)
     0.025). Where they stand is the field's own business (Towers, below).
   - `depth`: a sheet's 0.3 to 1.4 km (G and R); a heap's 0.6 to 1.8 km, most of them under 1 km (G squared: deeper, a heap
     before the sun was two lobes one on the other).
-- **The layer's record** (`state.low` in the JS; `uLow`, `uLowTowers`): five
-  values beside the amount that `cloudLayer` and the sheet's shape take
-  from the page, not from constants. As the page opens they are 0, 1, 0, 0
-  and 1, and the picture is the one described here. No control sets them
+- **The layer's record** (`state.low` in the JS, `uLow`, `uLowTowers` and `uWet`). Six
+  values beside the amount describe the layer. As the page opens they
+  are 0, 1, 0, 0, 1 and 0. No control sets them
   yet (test parameters do, see
   [development.md](development.md#url-parameters)); a weather will (#84).
   - `base` (0 to 2.25 km): added to `level`.
@@ -1718,6 +1723,53 @@ the joins between its kinds drew flat-topped blocks, walls and rims.)
       near the eye left the billows of the fine noise unshaded within a few
       km under a low sun: a flat zone that met the textured sheet in an
       arc). From below, the cells of the base show 0.3 as much.
+  - `wet` (0 to 1) runs from dry weather to rain. The base of a wet
+    sheet hangs lower under its clumps. Its two noises already read for
+    shape (`n` and `m`) move it by up to `baseDrop`, 145 m in rain.
+    The distance falls with the square of the share of sheet, to zero
+    among heaps. The first test of height and the stride up to the layer
+    allow for that drop. Both the veil that closes the gaps and the
+    smoothing of the fine noise fade from this local base. Fading only
+    one left a level line across the view on the way into cloud.
+    - The mist (`mist.glsl`) depends on the share of sheet and the
+      square of its cover, and on `haze` to the power 0.65. At `haze` 1,
+      in rain under a whole sheet, the extinction at its mean base is
+      9 per km. At a distance x below the base divide this by
+      `1 + x / MIST_X` (`MIST_X` = 18 m). Above the base the mist dies
+      away in 120 m as cloud takes over. On the tops a thinner mist
+      reaches 2.05 per km over a smooth sheet in rain, a twentieth
+      of it over cells. It falls by a factor of e each 320 m upward
+      and each 30 m downward. Neither mist changes the exposure rule.
+      The column map and picture share `uWet` and the layer key.
+    - `mistStep` takes the mean extinction between the heights at the
+      ends of a piece of the ray, from an integral at each end. Below
+      2 m of height difference it uses the middle height. `mistShare`
+      weighs both lights where air and mist share a path. The lower
+      mist takes the light of the base, also on the sea's reflected ray.
+      The upper mist takes diffuse light. A second forward lobe gave
+      a gold band across the horizon in the direction of a low sun.
+    - On the table path, split the ray in the mist at 1.5, 4.5, 13.5,
+      40.5 and 121.5 km, as well as at the layers. Each cut reads the
+      table at its own distance, including the last sample in shade.
+      One interval out to the horizon coloured the mist with the light
+      at the far end. A cut leaves the next cloud layer to be taken
+      when the ray actually reaches it. In the intervals that the mist
+      divides, each one gets a quarter of the usual shadow samples
+      (at least two), with the same spacing law within it. A cloud
+      before the first cut gets all the samples as usual.
+    - Close to the base a ray can cross a nearby cloud and then meet
+      the same deck again far away. Where the ray just misses the sea
+      the second cloud can put the mean distance kilometres into fog,
+      leaving a dark line along the horizon. In the second pass in
+      mist, take the mean of the shares of light that get through the
+      mist instead. For each contribution at distance `t` with weight
+      `w` take `w * exp(-loss * (t - firstMist))`, using the extinction
+      at the eye and measuring from the first cloudy sample. Give each
+      light the same weights. Divide their sums by the mean share so
+      that the mist on the final ray, applied once at the distance
+      given by that share, leaves the right amount of each light.
+      As the extinction drops below 0.01 per km, ease back to the
+      ordinary mean distance to avoid loss of precision in the log.
   - An even or a thin sheet (`even`: `smooth`, or twice what `depth` is
     under 1) has a level top, and on it the depth over the light's first
     two steps (`tauF`) was all or nothing: the first step's middle, 25 m
@@ -2121,6 +2173,12 @@ seen from far above.)
   (`heapKm`: `(1 - E) E` over the gradient's length, `E` the ellipsoid's
   own measure). Discs that overlap keep their domes, with a cleft
   between; the nearest of the three sizes counts.
+  In the 500 m cells a dome can be much wider than it is tall. Far
+  outside its disc the distance estimate can then be as small as the
+  height above the base. A thin fringe can fill a clear lane. Bound
+  the distance from below by the distance to the cylinder enclosing
+  the dome. Its radius is the disc radius and its top is level with
+  the crown. Above and outside the rim both gaps count.
 - **Heads** (`uHeads`, see [Textures made at start](#textures-made-at-start)):
   round heads on jittered lattices, the height of a ball's surface, meeting
   in sharp creases. Before drawing the four sizes into the texture,
@@ -2151,16 +2209,14 @@ seen from far above.)
   the heap lets it fit: whole where `CF_FIT_W` = 2/3 of the widest disc
   its cell may have (`rmax`) is at least the head's size, none where under
   half that. So a small heap keeps knobbly heads of its own size, and a
-  heap of 4 km bears the heads of 2 km. Where domes meet, that width and
-  the dome's height that bounds the seams are a mean over the domes that
-  come within `CF_JOIN` = 0.2 km of being the nearest, by the square of
-  what is left of it; and the height comes in by degrees from a disc's
-  rim (`CF_BRIM` = 0.05). (Taken from the nearest dome alone, the heads'
-  displacement jumped along the line where two domes meet, by up to
-  0.29 km from one 2 m texel to the next on cuts through the heaps of the
-  0.3 and 3 km views; now by at most 0.04 km. Behind the hard surface the
-  steps seldom showed; through a thin rim they were cracks, plates and
-  a free arch.) (Fitted by the dome's height over
+  heap of 4 km bears the heads of 2 km. Where domes meet, the width
+  that sets the head size and the height that limits the seams are
+  weighted means. For each dome within `CF_JOIN` (200 m) of the nearest,
+  the weight is the square of the remaining distance to that cutoff.
+  `CF_BRIM` (0.05) eases in the height at the edge of a disc. Using
+  only the nearest dome made the displacement jump at the join. These
+  jumps showed through the thin rim as cracks, plates and an arch.
+  (Fitted by the dome's height over
   the place, the large heads shrank on a large heap's flat rim, and a tall
   heap needed them larger again by its height: soft walls with small
   lumps.)
@@ -2180,6 +2236,25 @@ seen from far above.)
   cones, the Worley cells of the noise, heads were soft lobes. Clamped all
   together, the seams' floor was the dome itself, smooth wherever two
   large seams met.)
+- **Small heaps and loose pieces** (`RAG_*`). On a thin dome, two
+  hollows between heads can meet. A row of separate round heads survives
+  where a single heap should be. To see how small a heap is here, read
+  the noise that made the discs again, smoothed over 2 and 1 km. The
+  margin over each threshold at this place counts, since even a large
+  disc can end in a narrow tip. Take the same shares of the nearby domes
+  as for the heads. Where a tower takes over, the change fades away.
+  Two ranges of that margin control the shape.
+  - At a narrow place (`RAG_LITTLE`), stretched noise shapes the
+    surface. Keep the depth of the seams to preserve the dark hollows.
+    The further it stands outside the dome the less it can add, down to
+    nothing at 250 m. It can always cut in.
+  - On a smaller piece (`RAG_SIZE`, `heapRag`), that noise takes over
+    from the large heads. It changes faster upwards than across, slants
+    with height and bends round the dome with the depth in it
+    (`ragPlace`). It lowers the highest parts by up to 100 m. Finer
+    noise at the same slant frays the outline. Outside the surface of
+    the larger heads, new growth from fine heads tapers off from 20 to
+    120 m (`RAG_CRUMB`).
 - **The base** is level, at the layer's `level`, and not smooth: the seams
   reach up into it by up to `CF_RAG` = 80 m, eased in and out (cut off at
   that, the hollows had flat roofs with hard edges: angular patches from
@@ -2187,22 +2262,24 @@ seen from far above.)
 - **The density** rises from the surface over `CF_EDGE` = 0.25 km, times
   `CF_SHARP` as the towers' does. Outside the heads' reach the field falls
   twice as fast as the distance (the march strides by it).
-- **The rim** (`RIM_*`, the heaps and the towers). Dry air mixes in at the
-  edges of a cumulus: its rising heads are firm, and its flanks, its small
-  neighbours and its torn-off pieces thin out. How firm a place is
-  (`heapFirm`, 0 to 1) goes by its height in the heap, as a share of the
-  dome's (from 0 to 1 over 0.3 to 0.7, `RIM_UP`), more on large heads that
-  stand out (`RIM_HEAD`), less in a narrow heap (`RIM_SIZE`), and is 0 in
-  a loose piece: one outside the surface that the heads of 2 and 1 km make
-  alone (`RIM_LOOSE`). Where a place is not firm the water comes in with
-  the square of the depth, over `RIM_KM` = 0.18 km, torn by the fine noise
-  (`RIM_TEAR` = 2.5 of that depth per unit of it), and the surface stands
-  up to `RIM_OUT` = 80 m farther out, about as much as looks lost. The
-  water (`heapWater`) is a factor on the extinction, not on the field:
-  the field, by which the march strides, is that of the hard surface, so crowns are as crisp as before. It is whole again
-  where the depth in the dome nears `heapDeep`, from which the heads are
-  read no more. (A field that itself rose slowly at the rim made every
-  heap soft, or showed the steps above. Decks have no rim of this kind.)
+- **The rim of a loose piece.** The rising head of a broad heap
+  keeps a sharp edge. Dry air mixes into its lower flanks and the
+  pieces outside the dome. To see where that happens, look at the
+  height over the base and the depth inside the large heads. Small
+  pieces lose up to 1 km of the height term (`heapRag`).
+  - Move this part of the surface out by up to 80 m, easing in
+    over the first 300 m of height. The pieces stay connected.
+    Over the outer 75 m water comes in with the square of the
+    depth. The fine noise of the shreds breaks up that transition.
+    The density returns to the full slope near the inner edge.
+  - The extra width falls away between 1.5 and 5.5 km from the
+    viewer. Distant scraps keep their shape. Carrying the thin part
+    out to the horizon made many more rays search for cloud.
+  - At short steps in a heap, allow the march in a faint fringe to
+    advance a full step up to an optical depth of 0.12. In the air
+    beside it the minimum step can grow by a factor of 1.42. Fade
+    that allowance as the ordinary step grows from 14 to 44 m.
+    The nearest mapped cloud still limits the step in air.
 - **With sheets and towers**: a union (`max` of the fields). The sheet's
   shape (with main's old heaps' share) is held back where the form is near
   1 (`keep`: 1 below `form` 0.6, 0 at 1). From a slider of 0.575 to 0.75
@@ -2345,15 +2422,19 @@ grows with them.
   the near part no longer took from the budget). With 160, rays that pass under a deck towards the horizon ran
   out of steps before they met it, and the sky behind showed as a thin
   pale-blue line.
-- On Low and Mid the first stage has 100 and 133 steps respectively.
-  A ray skimming a cloud can spend them all in clear air near its
-  surface. When all nine rays round a pixel do this, the second stage
-  skips the cloud and a band of sea can cut through a heap (the
-  `heap-gap-low-1.8km` view in `tools/look.json`). In clear air the
-  first stage raises its minimum step from `FINE * dsIn` to
+- A ray that skims the tops of clouds can spend all its steps
+  (`CLOUD_STEPS`: 400 at `max`, 333 at `high`, 133 at `mid`, 100 at `low`)
+  in clear air near their surface. When all nine rays of the first stage
+  round a pixel do this, the second stage skips the cloud: a band of sea
+  cut through a heap (the `heap-gap-low-1.8km` view in `tools/look.json`),
+  and a closed deck seen from up to some 600 m over its tops stopped short
+  of the horizon, with square corners (`deck-reaches-horizon-1.5km`). In
+  clear air both stages raise their minimum step from `FINE * dsIn` to
   `COARSE * dsAir` with a smooth step from 40 to 60% of that budget.
   A ray landing in a cloud still goes back and walks. A long step can
-  miss a thin fringe. The second stage keeps the original steps.
+  miss a thin fringe. Against a march with four times the steps, no more
+  than 0.004% of the pixels just over the deck differ by over 25 levels at
+  `max` (1.8% before).
 - Seen from far above, the steps are no longer than `DS_UP` = 0.4 km of
   height (`upStep`, from the ray's slope where it enters the shell): from
   400 km, 45 degrees down, steps of a share of the distance were 2.5 km
@@ -2376,6 +2457,20 @@ grows with them.
   the distance grows by a few km of some hundreds. (As a cap on each step
   the picture was the same, but the frame over a deck at 0.5 km took 1.15x
   as long on Direct3D 11.)
+- With the eye inside the clouds' layer, the march reads the field within
+  a third of a fine step of the eye, and only its first stride through
+  clear air is a random share of a whole one. It used to start at that
+  share, up to 60 m out: of two neighbouring rays in a thin mist, one
+  landed past it and saw clear sky, the other landed in it, stepped back
+  and drew it, so that the mist broke into dots in flight
+  (`fog-veil-grain-1.2km-flown` in `tools/look.json`) and came out too
+  thin at rest. In a cloud round the eye, the distance given to the mean
+  (`tBar`) strays by up to a fifth from pixel to pixel: with one distance
+  for all, the strip uncovered by each frame kept its edge in the mean as
+  a faint upright band. In a sheet in rain the variation falls to
+  about 3% each way. The mist makes the light sensitive to that
+  distance and a larger variation breaks it into moving dots.
+  In heaps and in a dry layer the variation stays as before.
 - The plan must not jump where the end of the ray does: a ray that meets
   the sea is planned as if the sea were a mirror and the ray went on up to
   `CT`. So a cloud in front of the horizon looks the same above and below
@@ -2530,14 +2625,25 @@ light past its first two steps with the long shadows,
 the depth straight up (`above`), how much of the sky the place sees, the
 sky's lean towards the sun's side, the depth towards the light over its
 first two steps, and over its own steps past those without the map of the
-clouds' shadow, `tauN`, and over those of them within 175 m, `tauNn`), taken an optical depth of 1 into the cloud. (Until #77, where the ray entered it: for a cloud with a soft edge that is its faint fringe, the light there was that of a wisp or of a crease behind one, and stage 1 drew thin dark lines along the lobes of near tops.) A ray that leaves a cloud before the depth its light was to be taken at takes it at the middle, by weight, of what it met there: at the place it left, a ray that grazed a lobe took the light of the lobe's far side.
-Among heaps the depth is drawn anew each frame, from 0.4 to 1.6, and a
-gap shorter than the distances the maps tell apart (`mapNear`: 4 % plus
-30 m) does not end a cloud, in either stage: through a thin rim a ray
-meets shreds just before the body of a heap, and a map holds the light of
-the first cloud its ray met. (Ended at every gap, the body beside took
-the light of a sunlit shred: pale veins with sharp edges on the shaded
-flanks. At a depth of just 1, the contours of that depth showed.) Stage 0 keeps its last four maps, the layers of one texture
+clouds' shadow, `tauN`, and over those of them within 175 m, `tauNn`).
+Stage 0 samples light at optical depth one in a sheet. Sampling at the
+entry lit the faint fringe and drew dark lines around nearby lobes.
+In heaps a fixed depth also left contours in the shade. The sampling
+depth now varies uniformly from 0.4 to 1.6 in each pixel and frame.
+The range widens as the form rises from 0.5 to 0.7.
+
+Each map stores the light of the first cloud along its ray. A small
+sunlit shred in front of a shaded heap could cast a pale line across
+the flank. Both stages now treat short gaps between shreds as part of
+one cloud. The maximum gap starts at zero for form 0.7 and reaches
+the map's depth tolerance at form 0.92 (`mapNear`, 30 m plus 4% of the
+entry distance). A larger gap in a mixed sheet could flatten a sunlit
+flank near the eye. If the ray leaves a thin cloud before reaching
+the chosen depth, use the mean position of the samples, weighted by
+their contribution. At the exit a grazing ray could pick up the light
+from the far side of a lobe.
+
+Stage 0 keeps its last four maps, the layers of one texture
 (`uLightMap`). Each frame it draws one of them, and its ray of a block of
 2 by 2 pixels goes through one of the four, all four in turn
 (`uMapShift`: layers 0 to 3, (0, 0), (1, 0), (1, 1), (0, 1)), at a jitter
@@ -2618,7 +2724,8 @@ neighbours on the GPU wait. Stage 1 also starts its rays later: the first
 stage's rays round a pixel (3 by 3 of them, 6 pixels across) met no cloud
 before the nearest that one of them met, so the clear air before it is not
 marched again (the ray starts at 95 % of that distance less 30 m, a share
-of a stride further for each pixel and frame); and where none of them met
+of a stride further for each pixel and frame, but not past that distance);
+and where none of them met
 any cloud, nor does this ray (a cloud that all of them miss is under 2
 pixels wide; a few specks of a pixel or two go, from 11 km). Together
 these took a third off the second stage among the heaps and under a deck.
@@ -2665,9 +2772,10 @@ takes in the slope of its heads.
   cloud between 0 and `LIGHT_TAU` = 4.5, drawn per pixel and frame as the
   light seen through the cloud falls off (`e^-tau`, by interleaved gradient
   noise). The samples before the point wait for its light (their weight is
-  kept, `pend`); the later ones take it. A cloud the ray leaves before the
-  point (a thin one) is lit where the ray leaves it (among heaps not at a
-  gap shorter than `mapNear`, see the maps of the light above). The mean over the
+  kept in `pend`). Later samples use the same light. For a thin cloud
+  the ray can leave before it reaches the chosen depth. Use the weighted
+  mean position in that case, with the same rule for small gaps as
+  in the lighting maps above. The mean over the
   frames is the integral of the light through the cloud's first few
   metres, as the eye sees them. (Two strata, 0 to 1.5 and 1.5 to 4.5, each
   with its point, cost 0.6 to 0.8 ms more among the heaps; with one, the
@@ -2920,8 +3028,7 @@ takes in the slope of its heads.
   moon is 0.7 times as bright as before, on a moonless night 0.35 times;
   the fog by day is a tenth darker and neutral grey (it was bluish), at
   dusk a quarter darker and slate grey (it was sky blue).
-- *Seen from below*, the lower part of a cloud (`basal`, faded out where
-  the layer's form is that of heaps) under more than
+- *Seen from below*, the lower part of a closed deck (`based`) under more than
   2 to 6 of depth (`below`) shows the light that came down through the
   cloud, of the sun and of the sky, spread out (`throughDeck`, which the
   sea's mirror uses too): a slab lets through `tDown = 1 / (1 + COLUMN
@@ -2974,36 +3081,40 @@ takes in the slope of its heads.
   point at a depth of 3.5, against 97 at 1). Drawn that deep in one frame
   in twenty-five, those frames left the mean over about ten frames in
   flight a grain of dark dots on the bases (2.7 % of the luma).
-  The *level* of the sun's light scattered many times, where the cloud has
-  depth overhead (2 to 6, as `below`), goes by the layer's form alone
-  (`formSheet`: 1 up to a form of 0.5, 0 from 0.7, the range over which
-  `basal` fades), which changes over kilometres and with the slider, not
-  by the base's field, which changes over a few hundred metres. The slab's
-  level is that of the light leaving its base downwards, so it holds only
-  for a place seen from below (the view's cosine to the up from 0 to
-  0.25, as the slab's own view factor counts it; seen from above or from
-  the side, the lower walls and rims of a sheet took it too: by day pale
-  flat patches along the edges of the gaps, at a low sun darker specks),
-  and only in the lower part of the column (`above` over the whole column
-  at the place, by the map of the columns, from 0.4 to 0.7), where a base
-  is (else the hollows between the heads of an overcast seen from above
-  took the slab's light from below, and the deck from 11 km turned blue
-  between its heads, a field of dark specks). Where the
-  layer is a sheet, the light marched at a base is brought to the slab's
-  level (times `deck.x` over `dSlab`, the marched light's formula at the
-  slab's depth towards the light, `above / sunUp`: it keeps its relief),
-  as the deck's light is; among heaps (a form of 0.7 and more: at `cloud`
-  0.65 it is 0.7 to 0.8), the deck's light takes the marched level, and
-  as `basal` is 0 there, they draw as before, bit for bit. Forced to one
-  or the other on the same pixels, the two lights then agree within 0.79
-  to 1.24 times (p10 to p90) under `cloud` 0.65 to 0.9 at 15 h; they were
-  1.5 to 2 times apart at the median and up to 3, and where `basal` met
-  its contours they drew pale ovals and arcs on the bases at `cloud` 0.7
-  by day (#197). (With the sun low the sky's part still differs: the
-  deck's is 0.64 to 1.05 of the marched one.) Under a layer of `cloud` 0.7
-  the sheet between the heaps comes out brighter for it (a quarter of the
-  view, by 1.2 to 1.5 times at the median); from `cloud` 0.8 the bases do
-  not change.
+  The bottom of a mixed layer can be a heap one metre beyond where
+  it was a piece of sheet. The sheet's field (`basal`) ends there. It
+  used to set the share of light from a slab and the share from the
+  march, and the two gave the base quite different colours (#314).
+  Even with one share over both, the optical depth behind the light
+  sample (`tauB`) changed abruptly where the ray left one body for the
+  other. The outline remained, dark where it had been pale.
+  - At low sun use the same weight over both bases. Keep `basal` where it is
+    larger, including the view along a sheet. Else judge a base by
+    how much of the column lies above the sample (0.4 to 0.7 of it),
+    how steeply the view looks up (cosine 0 to 0.25) and the layer's
+    form (`formSheet`, all at 0.5 and below, none at 0.7 and above).
+    A wall seen from the side and a rim seen from above keep their
+    relief. A single read of the column at its foot gives `colUnder`
+    for both the weight and the light inside the cloud.
+  - Under a low sun, the share of a slab (`closed`) goes from all at
+    form 0.1 to none at 0.45. A closed deck has the level of a slab.
+    Multiply the diffuse term by `deck.x / dSlab`, where `dSlab` is
+    the same term with a slab's depth towards the light, `above /
+    sunUp`. This keeps the relief. The sky lights the slab too.
+  - In a mixed base keep the light that reaches the sides of both
+    bodies. For the depth behind the point take 0.7 divided by the
+    light's cosine to the up (at least 0.1). The depth *towards*
+    the light varies with the actual folds. Scale the diffuse light by
+    `1 + 2 mu0 (1 - tDown)`. Give both lights 0.65 of the cells'
+    relief. The factors are a fit to views from below.
+  - A higher light crosses fewer gaps in the layer. Between 10 and
+    48 degrees (`upright`) move from light entering at the sides to
+    light from above. Under a high sun a closed sheet takes the
+    weight `basal`. In a broken layer (form 0.1 to 0.45) keep the
+    column weight on both sides of the join and taper it from the
+    base to zero 45 m above it (`floorShare`). Over a wider region the
+    light of the slab left pale ovals across the folds. The sides of
+    the heaps keep their relief at the level of the slab.
 - *The colour under a thick deck by day.* The base was brighter and
   warmer than in photographs. Leaving out the forward lobe (`ms`) under
   the deck took away much of the extra light but little of the warmth.
@@ -3253,7 +3364,13 @@ What reads the light's map:
   compiler).
   And `seaThrough` reads it for the light that the clouds let down onto
   the water diffusely (see [The sea](#the-sea));
-- the glare: the clouds towards the sun dim it (`cloudShadow(o)`);
+- the glare of the light that casts the shadows. Here the map's first
+  texel at layer 0 holds the optical depth from the eye towards the light
+  (`eyeShadow`). A frame that leaves this layer in place redraws just
+  that texel. Its 96 steps grow along the ray, with the finest detail
+  near the eye. Interpolating between the map's heights, 275 m apart,
+  took in cloud below the eye. The sun could be clear of a cloud for
+  seconds before the glare came through.
 - the clouds' own light: past its own steps towards the light (`tauCM`), and
   `tauB` past its first three steps, as the depth between two places on a
   line of light. The steps near each point see the cloud in finer detail
@@ -3519,10 +3636,30 @@ their shade from it (see [Middle clouds](#middle-clouds)).
 - **Clouds in the mirror.** The waves too small to show (`s2r`) spread
   what the sea mirrors over some ten to twenty degrees each way, so the
   sea shows the mean light of a wide patch of the clouds, never their
-  single cells. Four directions stand for the spread: the slopes of the
-  footprint plus or minus `sigma` along and across the view, each weighed
-  by how much of its facets the eye sees (more of those tilted towards
-  it, so the mirror shows a higher, brighter part of an overcast). Each
+  single cells. Four facets stand for the spread, at every quality level,
+  drawn anew for each pixel and frame (`mirrorSlope`): their slopes are
+  normal numbers round the footprint's, of spread `sigma`, along the view
+  only of those that face the eye (one from each quarter of that part),
+  and across it a quarter apart. Each is weighed by its area as the eye
+  sees it times its reflectance (`mirrorWeight`), and the mean of the
+  reflectance over the same facets takes the place of the fitted factor
+  above, so that the sea shows the mean of light times reflectance. Seen
+  aslant, that smears a cloud over some tens of degrees of height, as a
+  rough sea does. A base is seen through the air under it: what the air
+  takes of the base's light, its own light gives back (`haze`, dimmed
+  under the clouds). So a base low in the sky mirrors as light as it is
+  drawn: under an altostratus at noon 0.09 to 0.11 of the unit from 3 to
+  8 degrees up, where the sky as drawn has 0.08 to 0.09 and the mirror
+  without that light had 0.03 to 0.07. That matters for the waves: a face
+  turned away from the eye mirrors more (Fresnel) but a lower part of the
+  sky, and with a base far too dark there the two cancelled: under a
+  closed sheet the near waves had next to no relief. (Until December 2026 they were four fixed slopes, plus or minus
+  `sigma` along and across the view. Near the horizon the two turned away
+  from the eye counted for nothing, and the other two mirrored one height
+  of the sky, some 18 degrees: each cloud and each gap at that height
+  stood in the sea as a patch with a cut edge, an island, or a blue lake
+  under an overcast. Low and Mid drew one of the four at each pixel and
+  frame: with the slopes spread, that left grain in flight.) Each
   reads the cloud straight up through the shell where it meets the
   clouds' middle (four reads, from 0.2 km under to 1.8 km over it),
   smoothed over the patch it stands for (the spread of a quarter of the
@@ -4269,7 +4406,10 @@ half; 0 none; 1 all.
   the distance, but ten at least through the layer where the ray crosses
   it; strides of 2.5 steps through clear air only where the
   column has no cloud near (`midGap`), and back a stride when one lands in
-  cloud. (Without the ten, a step from 20 km over the layer and more was
+  cloud. Outside the layer a shallow ray takes longer steps in the
+  thinnest wisps, too. Inside it these stay short. A change of stride
+  on a wisp near the eye showed as a fine line along its edge.
+  (Without the ten, a step from 20 km over the layer and more was
   longer than the ray's whole way through it: a ray met a cell in some
   frames and none in others, and from 40 km the cells were a dim
   grey-blue grain with a checker of pixels in it, where from 11 km they
@@ -4280,8 +4420,11 @@ half; 0 none; 1 all.
   to 10.
 - **The light**, from optical depths alone: three steps towards the light
   in a sheet and two among cells (each 3 to 5 times the one before, by
-  the form), then the rest of the
-  column aslant, on the side the light comes from (over the place or under
+  the form), then the rest of the column aslant. At a cell's edge
+  count the steps in by degrees with density, in both the depth and the
+  distance before the column takes over. Otherwise that distance jumps
+  from zero to the length of two steps and the layer seen from inside
+  has hard outlines across it. The column is taken on the side the light comes from (over the place or under
   it, mixed over 3 degrees each way of the light's level: switched there, a
   straight seam crossed the layer while the sun stood at 0 degrees, and
   the cirrus's side, lit from above or through, had the same); scattered once, an aureole and two wider octaves through
@@ -4382,7 +4525,15 @@ half; 0 none; 1 all.
 - **What lies under it.** The low clouds: the sun's light by the layer's
   depth towards it (read at two places within 150 m, anew each frame), the
   sky's as a slab lets it through, and a share of what the layer scatters
-  downwards. The depth towards the light is that along its slanting way
+  downwards. For the sky and the light scattered down, take the mean
+  over twelve directions (`SKY_DIRS`) to the middle of the layer,
+  weighted by their cosines to the vertical. Spread them by the golden
+  angle out to three times the height from the low cloud to that middle,
+  with the column at each smoothed over a kilometre. The column straight
+  up alone drew the gaps between cells as blue patches with sharp edges
+  on the low cloud. The directions stay fixed, since changing them each
+  frame showed as grain under a deck in flight. The depth towards the
+  light is that along its slanting way
   through the layer (`midSlant`): the mean of the columns at four places
   along the way, drawn anew each frame by the golden ratio, over the
   light's cosine. The way is 4.6 km long through an altocumulus 0.4 km deep
@@ -4410,7 +4561,15 @@ half; 0 none; 1 all.
   altostratus was a dark blue band, and the layer over it, reddened by the
   long way, brown-pink. The sea: its shadow
   (`midShadow`), and its base in the mirror (`midMirror`, see
-  [The sea](#the-sea)). The glare of the sun is dimmed by it.
+  [The sea](#the-sea)). The same shadow dims the glare in the scene.
+  The dazzle on the canvas reads rays to the disc itself (see below).
+  From inside the layer the column fades by the fraction of its height
+  still above the eye, with a smooth step from the base to the top.
+  Cutting the shadow off at half height made the glare appear in one
+  frame. In the view a heap thins out within 600 m of the eye. Leave
+  that thinning out of the map. Otherwise it stays behind as the eye
+  moves and the next draw of the map, about every 500 m, moves it back
+  at once. The light in the picture jumped on every such draw.
 - **In the scene** the layers are sorted by distance (`tOrd`, `iOrd`) and
   joined nearest first. Within 2 km of the layer the scene reads the mean
   of the pass over three by three pixels for cloud nearer than 2 km, and
@@ -5849,7 +6008,8 @@ disc alone, a white ring stood at the limb. Before #267, the moon had no
 glare: only the stars' limit (below) took its glare in the eye into
 account.
 
-So the sun reads as a disc in clear air: from 4 to 40 km the picture
+In the scene, before the last draw on the canvas, the sun reads as
+a disc in clear air. From 4 to 40 km the picture
 leaves white 0.25 to 0.3 degrees from its centre (the disc is 0.267),
 with a glow that is down to a tenth of the way to white within 2 to 3
 degrees with the default haze. Haze widens the glow through the air's own
@@ -5861,6 +6021,39 @@ On the horizon the disc is a dim red disc, below white. It is drawn within 26 de
 (`mu > 0.9`), where it is 2e-5 of its value at the disc, and added
 to `L` and to `G` alone: `G` already holds the sun's disc or its glitter,
 which `L` has.
+
+**The sun on the canvas.** A second effect, the dazzle of a bright
+sun, spreads well past the disc. It follows how much sunlight reaches
+the eye through the air and all three layers of clouds. A red sun near
+the horizon can still have a sharp rim. In clear daylight the centre
+burns out to white, its rim breaks up into short rays, and a fainter
+veil falls off with the square of the angle. The strength of the core
+and veil goes with the square of the light at the eye (`reach`), the
+rays with its cube. The opening of the exposure as the sun sets would
+otherwise bring the rays back. The widths and levels were chosen by
+eye against photographs.
+
+Three pixels of the scene find this light even when looking elsewhere.
+For the middle layer they read a row just past the picture in the
+middle pass. The shadow map covers a whole column. It could hide the
+sun even where a small gap in the picture showed the disc. The extra
+row marches up to 64 rays to the disc, a golden angle apart, with
+their first samples staggered. The rays turn with the sun. Reading
+the pixels near the disc instead would lose the light as the disc
+passed the edge of the frame. Average the transmission of the rays
+before the correction for the brightness of the painted sun
+(`SUN_DIM`). At the GPU's height limit the column stands in for the row.
+
+The three pixels pass the light's three channels in the frame's alpha,
+divided by `SUN_CODE`. The mean takes the metering levels
+in that corner from two rows up. The dazzle itself never enters the
+meter. It is drawn over the canvas after `show` or `enlarge`, so the
+rays stay fixed to the eye as the view turns. Putting them in the mean
+over frames made them trail behind the sun. The shader reads the
+picture, undoes its display power, tone curve and look, adds light and
+puts those back. It outputs the share of each channel's remaining room
+to white to fill. Blending that with the canvas (`ONE`,
+`ONE_MINUS_SRC_COLOR`) keeps the detail from the enlargement.
 
 Before, the glare was `0.3 / (t^2 + 0.3)`: a flat top half a degree wide,
 46 times the present glare at 1 degree, 78 times at 2 and 116 at 5. It ran into
@@ -6994,7 +7187,7 @@ At the end of `main`:
    out of a moonless sky, and fade under a moon because the moonlit sky
    lies over them and the curve is gentler there.
 6. Tone mapping, channel by channel: `1 - exp(-col)` up to the knee
-   `SHOULDER.x` = 0.75 (of the looked value: about 191 of 255 after the
+   `SHOULDER.x` in `glsl/tone.glsl` = 0.75 (of the looked value: about 191 of 255 after the
    display power), and above it `1 - exp(-k) (1 + (col - k) / m)^-m`,
    `m` = `SHOULDER.y` = 1.5: a shoulder that falls off as a power, meeting
    the curve below with the same value and slope. Then the display power
@@ -7051,7 +7244,7 @@ textures for it, each with a second texture beside it (`aux`):
   the frame's size, drawn before it and read by the scene at its pixel
   (three layers once the page has middle clouds: their pass is the third);
 - `shot`: the new frame, drawn by `fs`: the colour with the level in alpha
-  (`outColor`), and the distance of what each pixel shows as its depth
+  (the sunlight at the eye in the first three pixels, `outColor`), and the distance of what each pixel shows as its depth
   (`gl_FragDepth`, a 32-bit float texture: one target, see the loading);
 - two `pictures` that take turns: the one so far is read while the next is
   drawn by `mean`; then `show` copies the new one to the canvas, or
@@ -7443,7 +7636,6 @@ asks which level it is.
 | `Q_SHADOW_TAPS` | 2 | 4 | 6 | 8 |
 | `Q_CI_STEPS` | 0 | 6 | 10 | 12 |
 | `Q_SKY_NS` | 3 | 5 | 8 | 8 |
-| `Q_MIRROR` | 1 | 1 | 4 | 4 |
 | `Q_LITE` | 1 | 0 | 0 | 0 |
 | `Q_MICRO`, `Q_FIBRES`, `Q_SPARKLE`, `Q_CI_SHADE` | 0 | 1 | 1 | 1 |
 | `Q_GOLD` | 1 | 1 | 0 | 0 |
@@ -7529,10 +7721,7 @@ asks which level it is.
   around it), `Q_CI_STEPS` (the cirrus's march near the eye; 0: no march, every
   ray reads each deck flat, as rays farther off do), `Q_WARP_MIP`
   (the level of the moved map's texels, 2 for 1024), `Q_SKY_NS` (the
-  air's samples of the sky that the sea mirrors, `skyAt`), `Q_MIRROR`
-  (the clouds the sea mirrors: all four directions of a pixel, or one,
-  drawn by their weights anew each frame: the mean over the frames is the
-  same), `Q_LITE` (the first stage of the clouds' light reads the sky one
+  air's samples of the sky that the sea mirrors, `skyAt`), `Q_LITE` (the first stage of the clouds' light reads the sky one
   way and the column once, as the second does), and three that leave out
   what a small picture does not show: `Q_MICRO` (the billows finer than
   the fine noise, near the eye), `Q_FIBRES` (the cirrus's fibres: `ciFibre`
@@ -7762,11 +7951,12 @@ ms each for the tops; measured drawing them every frame), which a moving
 slider pays on each frame, as it pays the shadow map.
 
 Units 6 to 9 hold the frame and the picture so far for `mean`; `show`,
-`enlarge` and `meter` read unit 6. Unit 15 holds the ice's age while the cirrus's
+`enlarge` and `meter` read unit 6. For `dazzle`, unit 6 holds the picture
+and unit 7 the frame. Unit 15 holds the ice's age while the cirrus's
 textures are built. Units 19, 21 and 26 hold the stages of the rolls' map
 while it is grown (R16F), unit 28 their Laplacian and unit 5 what steers
 it (RGBA16F): 17 MB at 1024 texels square, freed when the map is made. Units 16 and 17 hold the passes before the scene
-(the cirrus's and the low clouds', and their depths), unit 18 the first
+(the cirrus, low clouds and middle layer, with their depths), unit 18 the first
 stage of the clouds' light (see Low clouds). Units 14 and 20 hold the clouds' depth
 maps (`uShadow`, `SHADOW` texels square, and `uColumn`, `COLUMN`; arrays
 of four layers, RGBA16F or RGBA8, linear: 33.6 and 8.4 MB in half
