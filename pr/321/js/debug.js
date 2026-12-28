@@ -3,7 +3,7 @@ import { MID_RANGE, state } from './state.js';
 import { params } from './flags.js';
 import { yearGiven, YEAR } from './celestial.js';
 import { heroCanvas, render, debug } from './loop.js';
-import { MID_FIRST, pixels } from './controls.js';
+import { LOW_FIRST, MID_FIRST, pixels } from './controls.js';
 import { hudOn } from './hud.js';
 import { named, choice, level } from './quality.js';
   // ---------- Debug ----------
@@ -28,6 +28,9 @@ import { named, choice, level } from './quality.js';
       quality: level || (named(choice) ? choice : 'auto'), pixels: pixels.value,
       hud: hudOn ? 1 : 0, lang: LANG,
     };
+    // Keep the low layer as setLow left it. Rounding its base can change
+    // the depth limit or put the layer on the other side of the tower limit.
+    for (const k in state.low) if (state.low[k] !== LOW_FIRST[k]) q['low.' + k] = state.low[k];
     // (The middle layer's record, where it is not as at first: a weather sets it.)
     for (const k in MID_RANGE) if (state.midLayer[k] !== MID_FIRST[k] && state.midLayer[k] !== null) q['mid' + k] = rounded(state.midLayer[k], 3);
     if (params.has('res')) q.res = params.get('res');

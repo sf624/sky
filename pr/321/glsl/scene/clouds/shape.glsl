@@ -66,6 +66,13 @@ float cloudShape(vec3 p, float lod, bool fine, out float y, out vec4 q, out floa
 #else
   Layer a = cloudLayer(x, lod, cloud);
 #endif
+  // As the low clouds clear, the middle layer can sink faster than the last few
+  // heaps. Sample their whole height in the room left above each base. Clipping
+  // them at the ceiling left flat white tops. The original tops still bound them.
+  if (uLowLimit.x < CT) {
+    if (h >= uLowLimit.x) return -9.0;
+    h += uLowLimit.y * max(h - a.level, 0.0) / max(uLowLimit.x - a.level, 0.001);
+  }
 #endif
   overBase = h - a.level;
   formAt = a.form;
@@ -168,7 +175,7 @@ float cloudShape(vec3 p, float lod, bool fine, out float y, out vec4 q, out floa
   // old bound, the march stepped through clear air with the whole shape worked out at each step.)
   if (heapMix <= 0.0) tTop -= CF_DOMES.x * CF_DOME_MEAN.y * smoothstep(-1.75, -0.25, lod) * (1.0 - a.form) * (1.0 - uLow.w);
   if (t >= tTop && towerKm < -CF_OUT) return max(-(t - tTop) * a.depth - 0.02, towerKm + 0.5 * CF_OUT);
-  if (overBase <= -0.1) return base;
+  if (overBase <= -max(0.1, baseDrop(a.form))) return base;
 #endif
   // (big, domed: a sheet's domes, below.)
   float rise = 0.0, big = 0.0, domed = 0.0;
@@ -215,6 +222,11 @@ float cloudShape(vec3 p, float lod, bool fine, out float y, out vec4 q, out floa
     // (UNSEEN: at a form of 1 a sheet's terms mix to nothing, so Direct3D's compiler dropped this branch, and every read
     // of the heaps' field read the sheet's too: the first stage of the clouds took a quarter longer.)
     if (a.form < UNSEEN(1.0)) {
+      // The sheet hangs lower under its clumps and gathers in the mist in wet weather.
+      // The same two scales of noise as the sheet, through the depth of the cloud.
+      float rag = clamp(2.7 * (0.68 * n.r + 0.32 * m.r - 0.46) + 0.36 * (n.a - 0.5), -0.55, 1.0);
+      float drop = baseDrop(a.form) * rag;
+      base = mix(8.0, 3.0, uWet * (1.0 - a.form)) * (overBase + drop);
       // A sheet: packed cells at every size from 8 km to 500 m (the Worley
       // cells themselves, which meet in creases: thin lines where two large
       // cells meet, and breaks where the amount is low). The small cells are
@@ -392,7 +404,10 @@ float cloudField(vec3 p, float lod, bool fine, out float y, out float bump, out 
   // falls on it through; a heap is as wide as deep, light leaves it by its sides, and its base is darker: lit so, a
   // heap's base was a bright patch with the column map's texels in it.)
   fb = (heapMix > 0.0 ? sheetF : f) - base;
-  float under = min(CF_K * veil, base);
+  // Fade both the veil and the smoothing from the local, ragged base.
+  // Either one alone leaves a level line across the view on entering.
+  float wet = uWet * (1.0 - formAt);
+  float under = min(CF_K * veil * mix(1.0, smoothstep(0.0, 0.3, base), wet), base);
   edge = CF_K * CF_FULL;
   bump = 0.0;
   bool heap = heapMix > 0.0 && heapKm > -heapReach && base > -0.05;
@@ -443,7 +458,7 @@ float cloudField(vec3 p, float lod, bool fine, out float y, out float bump, out 
     // under 0.2, creases go in elsewhere; its mean is 0.54): billows on its
     // whole outside, a cauliflower.
     e = clamp(e, 0.0, 1.0);
-    float er = CF_ERODE * e * (1.0 - 0.75 * uLow.w);
+    float er = CF_ERODE * e * (1.0 - 0.75 * uLow.w * mix(1.0, smoothstep(0.0, 0.45, base), wet));
     float dn = mix((max(co, 0.0) / CF_K - er) / (1.0 - er), co / CF_K - CF_KNOB * ((carve ? e : 0.54) - 0.2), formAt);
     // A heap is dense right behind its surface (a sheet thickens slowly):
     // what is left after the carving is CF_SHARP times as dense, up to 1.

@@ -117,12 +117,16 @@ and the towers to what fits under the top of the low clouds' shell.
 | `low.form` | -1 to 1 | 0 | A bias on the amount that turns heaps into a sheet: -1 heaps at every amount, 1 a sheet |
 | `low.smooth` | 0 to 1 | 0 | How even a sheet is: 0 cells (stratocumulus), 1 one even sheet with long swells (stratus) |
 | `low.towers` | 0 to 1 | 1 | The share of the towers that grow; 0 with `low.base` over 0.1 |
+| `low.wet` | 0 to 1 | 0 | Mist under and over the low sheet and variation in its base, from dry to rainy |
 
 Stratus, for tests: `cloud=1&low.form=1&low.smooth=1`, with `low.base` and
 `low.depth` as they are (a base at 0.75 to 0.9 km, the lowest the shell
 holds, and a sheet some 0.6 km deep, an optical depth of about 20). With
 `cloud` from 0.6 to 0.9 the sheet has gaps. `low.depth=0.5` gives a thin
-sheet, greyer from above and lighter from below.
+sheet, greyer from above and lighter from below. To fly into a wet
+sheet, try `cloud=1&low.form=1&low.smooth=0.6&low.wet=1&alt=0.35&climb=7&speed=500`.
+The mist changes what can be seen through the air. There are no drops
+on the glass.
 
 The middle layer's record, likewise for tests (no control sets it; a
 weather of the list sets it, and these win over the weather):
@@ -130,7 +134,7 @@ weather of the list sets it, and these win over the weather):
 | Parameter | Range | Default | Meaning |
 |---|---|---|---|
 | `midform` | 0 to 1 | 1 | 0 a sheet (altostratus), 1 cells (altocumulus); between them both, each by its share |
-| `midbase` | 1.5 to 9 | 5.2 | The layer's base, km. Drawn no lower than the low clouds reach: 5 with towers among heaps, some 2.4 over a closed deck (`cloud=1`), less over a thin one (`low.depth`); see [design.md](design.md#middle-clouds) |
+| `midbase` | 1.5 to 9 | 5.2 | Requested base in km. The [low clouds](design.md#middle-clouds) can raise it to about 2.4 km over a closed deck and up to 5 km over towers. As the sky clears, the last low clouds shrink to fit underneath. |
 | `middepth` | 0.1 to 2.5 | 1.2 - 0.8 `midform` | The layer's depth, km |
 | `midrolls` | 0 to 1 | 0.5 | How many of the map's regions stand in rolls (altocumulus undulatus, streets): 0 none (cells alone), 0.5 about half, 1 all |
 
@@ -172,9 +176,10 @@ monospace text appears at the top left, over a dark backing, and the title is hi
   ratio, the quality level drawn, the time between frames (smoothed; `at rest` when nothing is drawn) and the exposure (log2);
 - the query line: every parameter that shapes the picture, with the values now (date, time, clock,
   `lat`, `lon`, `alt`, the place `at`, `yaw`, `pitch`, `heading`, `bank`, `climb`, `speed`, `cloud`,
-  `mid`, `cirrus`, `haze`, `wind`, `moon`, `quality`, `pixels`, `hud`, `lang`, the middle layer's
-  `midform`, `midbase`, `middepth` and `midrolls` where they are not their first values (a weather
-  sets them), and `res` when it was given);
+  `mid`, `cirrus`, `haze`, `wind`, `moon`, `quality`, `pixels`, `hud`, `lang` and `res` when given).
+  It includes the low layer's `low.*` settings and the middle layer's `midform`, `midbase`,
+  `middepth` and `midrolls` when they differ from their defaults. The low layer keeps the
+  values in use after the limits on depth, towers and wetness have been applied;
 - a `Copy URL` button, which puts the whole address on the clipboard.
 
 To see what a screenshot showed, type its query line after `?`, add `speed=0` (the line has the
@@ -210,13 +215,14 @@ Pillow and is not run there.
 **The look invariants.** `node tools/sky.mjs look` renders the views of
 the flaws the owner reported (`tools/look.json`), one still each, and
 measures each against absolute limits. No base is needed, so a flaw
-that was merged once is still flagged afterwards. It takes some 20
-minutes on the GPU. Run it before pushing any change of the page
+that was merged once is still flagged afterwards. Allow an hour on a shared desktop
+GPU for one page. Run it before pushing any change of the page
 (`index.html`, `sky.css`, `js/`, `glsl/`, `data/`), and put its lines (`PASS`, `FAIL`, `KNOWN`) and its last
 line (`look: 9 PASS, 5 KNOWN, 0 FAIL at <commit>`) in the pull
 request's description. `check` runs it first. A pull request that
 changes the picture also carries the contact sheet of the registry,
-before | after (`look --sheet --base origin/main`, one picture), with
+before | after (`look --sheet --base origin/main`, one picture with each
+step of a sweep beside its base at the same step), with
 what changed described in words, and shows it to the owner. It is a
 local test: it needs a GPU to run in that time. The measures, and what
 each cannot tell, are in
@@ -427,19 +433,23 @@ request; an `undecided` view is not a pass: run it again (`--views`,
 `--rounds`). See
 [tools/README.md](../tools/README.md#frame-time-on-direct3d-11-d3dperf).
 
-Each frame of the hero is six draws: the first stage of the clouds'
-light (the low clouds' pass, `fs` with `CLOUD_PASS` and `uStage` 0, a
-quarter of the pixels), the cirrus's pass and the low clouds' (with
-`CIRRUS_PASS`, `CLOUD_PASS`), the scene (`fs`) into the frame texture,
-`mean`, and `show` (the passes only with their clouds; at `high` and `max`
-on a canvas with more pixels than the picture, the two draws of `enlarge`
-instead of `show`); at most every 100 ms a
-fifth, the exposure `meter` (64 x 36 texels, 0.01 ms at 1920 x 1080, measured
-November 2026; reading it back costs about 2 ms of the main thread here,
-none of the GPU's); and a frame that needs a new map of the clouds'
-shadow draws it first (see
-[design.md](design.md#the-clouds-shadow)). The two draws of `fs` are
-nearly all of it; the numbers below for the scene are their sum. Measured on an
+Each frame draws the scene (`fs`) into the frame texture, then `mean`
+and `show`. At `high` and `max` when the canvas is larger than the picture,
+two draws of `enlarge` take the place of `show`. A sun close enough to the
+view adds `dazzle` over the finished canvas. The clouds have their own
+passes before the scene, each only with its layer. For low clouds the
+first stage of the light (`fs` with `CLOUD_PASS` and `uStage` 0) draws a
+quarter of the pixels.
+
+The exposure `meter` runs at most every 100 ms (64 x 36 texels, 0.01 ms
+at 1920 x 1080, measured November 2026). Reading it back costs about 2 ms
+of the main thread here. A frame that needs a new map of the clouds'
+shadow draws it first. Between updates a single texel records the depth
+from the eye to the light (see
+[design.md](design.md#the-clouds-shadow)).
+
+The numbers below for the scene sum the two draws of `fs` at the time of
+the measurement. Measured on an
 NVIDIA RTX 3090 (median GPU time per frame, default view, flying), in
 November 2026. The page had a scroll bar then, so the drawing sizes are
 those of 2560 x 1440 and 3840 x 2160 windows less a scroll bar; the first
@@ -753,10 +763,9 @@ page`, 1898 x 982, one run each, before the last cuts) `low` 13.2 s, `mid`
 
 ## GLSL rules
 
-The fragment shaders are the files of `glsl/`, one a shader (the table of
-names and files is in [design.md](design.md#the-page)); edit a shader there.
-Each file holds the shader's text from its `#version` line and ends in a
-newline; the renderer hands on the text without its first and last
+Each fragment shader has a root in `glsl/` (see the table of
+[names and files](design.md#the-page)). Its text starts with the
+`#version` line and ends in a newline. The renderer hands on the text without its first and last
 whitespace (`trim()`), then the defines after the `#version` line and
 `#line 2 0` after them (`withDefines`), so that the file's lines keep their
 numbers. A new
@@ -767,7 +776,10 @@ of `index.html`; a unit test checks that the list, the folder and the links
 agree, and that every name the renderer links is listed. `.gitattributes` keeps them at LF line ends. The
 vertex shader is a string in `js/renderer.js` (`VS`).
 
-The scene's shader, `fs`, is the root `glsl/scene.glsl` and 28 parts in
+A file that several shaders include stands directly in `glsl/`, like
+`tone.glsl` for the scene, meter and dazzle. List it once in the parts
+of each root that includes it and preload it once. The scene's own
+parts, 28 files below the root `glsl/scene.glsl`, are in
 `glsl/scene/` (the table of the parts is in
 [design.md](design.md#the-page)). The loader joins them into one text
 before anything is compiled (`assemble`, `js/glsl.js`), and that one text
@@ -788,7 +800,7 @@ that the root includes before every part that uses it.
 - **An include line** is a whole line `#include "scene/x.glsl"`, at the
   start of the line, with the name relative to `glsl/`, in double quotes
   and nothing after it. Any other `#include` fails the loading, and so do a
-  file included twice and a file that is not there.
+  file included twice in one shader and a file that is not there.
 - **A new part** is a new file under `glsl/scene/`, its include line in
   the root, its name in `SHADER_PARTS` of `js/shaders.js` in the order of
   the root's includes, and a `preload` link in the head of `index.html`

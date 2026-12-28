@@ -671,6 +671,14 @@ void addSea(vec3 pg, vec3 d, float t, vec3 od, float betaM, float extM, float vi
       float slab = baseSlab(1.0 - smoothstep(0.5, 0.7, form), tv, ck);
       float spread = baseSpread(dot(n, uSun), tDown, slab);
       vec2 deck = throughDeck(max(c, 0.0), tDown, ck, 0.0) * vec2(1.0 - spread, 1.0 + spread);
+      // The mist between sea and cloud along the reflected ray. The column to the
+      // base divided by the cosine, with the same angular light as the view above.
+      wsum += wk;
+      if (mistOf.x > 0.0) {
+        float wm = wk * (1.0 - exp(mistLaw(0.0, true).x / ck));
+        for (int k = 0; k < 3; k++) mir[k] += wm * mistJ[k] * (mistEscape(ck) / mistView);
+        wk -= wm;
+      }
       float sk = exp(-tv / ck);
       vec4 tb[3];
       for (int k = 0; k < 3; k++) tb[k] = exp(-(uBR[k] * olb.x + extM * uMA[k] * olb.y) / ck);
@@ -695,7 +703,6 @@ void addSea(vec3 pg, vec3 d, float t, vec3 od, float betaM, float extM, float vi
       for (int k = 0; k < 3; k++) mir[k] += wk * mix(mix(down.y * haze[k], deck.x * lit[k], tb[k]), S[k], sk);
       wSky += wk * (1.0 - sk) * deck.y * thr;
 //]
-      wsum += wk;
     }
     // The sky's light through the base, as main draws it on a deck: 2
     // cloudSky at the base, times the white surface's light there
