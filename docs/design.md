@@ -3769,14 +3769,22 @@ their shade from it (see [Middle clouds](#middle-clouds)).
     the long band's as it is at the place. What that read hides is in B
     of the map, whatever the GPU's filter. A patch has no sharp edge, and
     some lie where no crest breaks now.
-    - A **lace** of thin foam as dense as that share (`FOAM.y` = 0.18 of
-      the light, grey-white): where a noise (R of layer 1, in a frame
-      along the wind, a whole number of tiles each way so that it repeats;
-      `U^2 / 8` m to a tile) is over the threshold that such a share
-      passes. The tiles are drawn out along the wind, once at 10 m/s to
-      three times at 20: marbled in a breeze, towards streaks at a gale.
-      Its mean over a footprint is the share again (`keep`: how much of
-      the noise the footprint keeps).
+    - A **lace** of thin foam on the surface (`FOAM.y` = 0.18 of
+      the light, grey-white). In a breeze its cover follows `dens`.
+      As the wind rises from 10 to 15 m/s, blend in up to a quarter
+      of the mean cover (`AGED * white`). This lets streaks run through
+      the gaps between groups of breakers. The bubbles below the
+      surface still follow `dens`.
+      - The streaks are the parts of a noise field (R of layer 1)
+        above the threshold for that cover (`drift`). A tile spans
+        about `U^2 / 8` m across the wind. Its length along the wind
+        grows from one width at 10 m/s to four at 20 m/s. Fit a whole
+        number of tiles each way so the pattern repeats with the map.
+        The mean over a large footprint tends to `drift` as the noise
+        loses contrast (`keep` is the fraction of variance left).
+      - Aerial observations distinguish breaking crests across the wind
+        from streaks along it ([Kerman and Szeto, 1994](https://doi.org/10.1080/07055900.1994.9649511)).
+        The blend and the stretch are choices for the picture.
     - Under it the **plume** of bubbles that the breaker left in the
       water: smooth, `FOAM.z` = 0.08 of the light times `PLUME`, the
       colour of white light that has gone some 3 m through clear water
