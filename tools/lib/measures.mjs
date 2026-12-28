@@ -972,7 +972,9 @@ function foamRatio(img, box) {
 }
 // Its pieces: the connected parts (4 neighbours) of the pixels over k times the water. For each, its area (px),
 // how drawn out it is (the long axis of its second moments over the short one) and which way (radians).
-function foamPieces({ w, h, ratio }, k) {
+function foamPieces({ w, h, ratio }, k, ceiling = Infinity) {
+  // Cut out the bright cores before joining neighbours. foamRatio makes a fresh array for each call.
+  if (ceiling < Infinity) for (let i = 0; i < ratio.length; i++) if (ratio[i] > ceiling) ratio[i] = 0;
   const seen = new Uint8Array(w * h), out = [], stack = [];
   for (let i = 0; i < seen.length; i++) {
     if (seen[i] || !(ratio[i] > k)) continue;
@@ -1049,6 +1051,15 @@ export function foamWays(img, { region: box, k = 1.6, min = 12, long = 1.5 } = {
   const p = foamPieces(foamRatio(img, box), k).filter((q) => q.area >= min && q.long >= long);
   if (p.length < 8) return 0;
   return Math.hypot(mean(p.map((q) => Math.cos(2 * q.way))), mean(p.map((q) => Math.sin(2 * q.way))));
+}
+
+// foamWind: the alignment of those axes with the wind in the image (degrees clockwise from the right).
+// Along the wind scores 1, across it -1. Isolate faint streaks by omitting pixels above ceiling times the water.
+export function foamWind(img, { region: box, wind, k = 1.6, ceiling, area = 12, long = 1.5 } = {}) {
+  const p = foamPieces(foamRatio(img, box), k, ceiling).filter((q) => q.area >= area && q.long >= long);
+  if (p.length < 8) return 0;
+  const angle = wind * Math.PI / 180;
+  return mean(p.map((q) => Math.cos(2 * (q.way - angle))));
 }
 
 // foamLong: how drawn out the white pieces are: the median of the long axis over the short one, of the pieces of
@@ -1146,4 +1157,4 @@ export function straightRun(img, { region: box, pct = 80, tol = 8, gap = 3, step
   return best;
 }
 
-export const MEASURES = { darkPieces, blobRelief, tileRepeat, straightRun, fray, outlineWidth, foamCover, foamLight, foamRepeat, foamBig, foamWays, foamLong, lumaPct, brightColour, meanColour, cover, coverRise, coverFall, exposureStep, balanceStep, lumaRise, flatPlate, clumping, regularity, spectrumPeak, detailScale, specksCv, speckDensity, grain, pixelPairs, verticalWalls, edgeRatio, relief, blobSize, lineDip, columnJump, patchStops, stars, starLight, starColour, starShape, texture, fringe, rollEven, rollLong };
+export const MEASURES = { darkPieces, blobRelief, tileRepeat, straightRun, fray, outlineWidth, foamCover, foamLight, foamRepeat, foamBig, foamWays, foamWind, foamLong, lumaPct, brightColour, meanColour, cover, coverRise, coverFall, exposureStep, balanceStep, lumaRise, flatPlate, clumping, regularity, spectrumPeak, detailScale, specksCv, speckDensity, grain, pixelPairs, verticalWalls, edgeRatio, relief, blobSize, lineDip, columnJump, patchStops, stars, starLight, starColour, starShape, texture, fringe, rollEven, rollLong };

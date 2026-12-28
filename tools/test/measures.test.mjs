@@ -454,6 +454,16 @@ test('foamWays, foamLong: pieces drawn out one way score 1, every way near 0', (
   assert.ok(M.foamLong(round) < 1.15, `round ${M.foamLong(round)}`);
 });
 
+test('foamWind separates faint streaks along the wind from bright crests across it', () => {
+  const mixed = sea(grid((x, y, i) => i % 2 ? [x, y, 15, 5, 20, 100] : [x, y, 15, 5, 110, 250]));
+  assert.ok(Math.abs(M.foamWind(mixed, { wind: 20 })) < 0.05);
+  assert.ok(M.foamWind(mixed, { wind: 20, ceiling: 8 }) > 0.95);
+  assert.ok(M.foamWind(mixed, { wind: 200, ceiling: 8 }) > 0.95);
+  assert.ok(M.foamWind(mixed, { wind: 20, k: 16 }) < -0.95);
+  assert.equal(M.foamWind(mixed, { wind: 20, area: 300 }), 0);
+  assert.equal(M.foamWind(sea([]), { wind: 20 }), 0);
+});
+
 test('foamRepeat: foam that stands again one tile on scores high at that shift, scattered foam near 0', () => {
   // Pieces at places drawn by lot in a tile of 80 px, the tile laid four times along the rows; and the same count of pieces all over.
   const rnd = (i) => { let n = Math.imul(i + 1, 374761393); n = Math.imul(n ^ (n >>> 13), 1274126177); return ((n ^ (n >>> 16)) >>> 0) / 4294967296; };

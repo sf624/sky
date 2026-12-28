@@ -483,12 +483,11 @@ void addSea(vec3 pg, vec3 d, float t, vec3 od, float betaM, float extM, float vi
   // to 20 along the wind in a strong wind, a little down the wind: the
   // crest has run on; with LONG0 of the long band's slope) that is over a lower threshold, AGED of the cover on average
   // (dens). A patch has no sharp edge, and some lie where no crest breaks
-  // now. Of it, a lace of thin foam (FOAM.y) as dense as that share: where
-  // a noise (R of layer 1, in a frame along the wind, drawn out along it
-  // the more the wind blows: marbled in a breeze, streaks at a gale) is
-  // over the threshold that such a share passes; and under it the bubbles
-  // the breaker left in the water, a smooth pale blue-green (FOAM.z times
-  // PLUME). Before, a breaker was a white blob of
+  // now. A noise field (R of layer 1) above the threshold for drift
+  // gives a lace of surface foam (FOAM.y). The wind stretches the
+  // pattern into streaks in a gale. Bubbles left in the water give a
+  // smooth pale blue-green (FOAM.z times PLUME).
+  // Before, a breaker was a white blob of
   // a size and place drawn by lot in a cell of a grid, the same comet
   // everywhere: a head with a combed trail up the wind.
   float white = min(2.95e-6 * pow(wind, 3.52), 1.0);
@@ -517,17 +516,21 @@ void addSea(vec3 pg, vec3 d, float t, vec3 od, float betaM, float extM, float vi
     vec2 sb = 8.0 * wb.rg - 4.0;
     float dens = tail((sqrt(DOWN * (1.0 + LONG0 * LONG0 + GROUP.y)) * tailAt(AGED * white) - LONG0 * long0.x + dot(sb, WIND) - sqrt(DOWN * GROUP.y) * some)
                       / max(sqrt(DOWN * (LONG0 * LONG0 * long0.y + max(8.0 * wb.b - dot(sb, sb), 0.0) + GROUP.y * (1.0 - gk))), 0.08));
-    float lace = dens;
-    if (steep.z < 1.0 && dens > 1e-3) {
+    // Wind draws the thin surface foam away from the crests. Move up
+    // to a quarter of its cover out of the breaking wave groups and
+    // into the gaps as streaks. Keep the submerged bubbles with dens.
+    float drift = mix(dens, AGED * white, 0.25 * smoothstep(10.0, 15.0, uWind));
+    float lace = drift;
+    if (steep.z < 1.0 && drift > 1e-3) {
       // The noise in a frame along the wind (a whole number of tiles along
       // it and across it in the weather map: it repeats), some U^2 / 8 m
       // wide; keep: the share of its variance that the footprint keeps.
-      float kc = max(round(WEATHER_KM / (2.7e-4 * w2)), 1.0), ka = max(round(kc / mix(1.0, 3.0, smoothstep(10.0, 20.0, uWind))), 1.0);
+      float kc = max(round(WEATHER_KM / (2.7e-4 * w2)), 1.0), ka = max(round(kc / mix(1.0, 4.0, smoothstep(10.0, 20.0, uWind))), 1.0);
       vec2 ja = vec2(ka * (2.0 * fa.x + fa.y), kc * (2.0 * fa.y - fa.x)) / WEATHER_KM, jc = vec2(ka * (2.0 * fc.x + fc.y), kc * (2.0 * fc.y - fc.x)) / WEATHER_KM;
       float wl = max(length(ja), length(jc)), ws = max(min(length(ja), length(jc)), wl / 8.0);
       float keep = inversesqrt((1.0 + 453.0 * wl * wl) * (1.0 + 453.0 * ws * ws));
       float nl = textureGrad(uWaves, vec3(vec2(ka * (2.0 * x.x + x.y), kc * (2.0 * x.y - x.x)) / WEATHER_KM, 1.0), ja, jc).r;
-      lace = tail((tailAt(clamp(dens, 1e-4, 0.9999)) - 8.5 * (nl - 0.5)) / max(sqrt(1.0 - keep), 0.15));
+      lace = tail((tailAt(clamp(drift, 1e-4, 0.9999)) - 8.5 * (nl - 0.5)) / max(sqrt(1.0 - keep), 0.15));
     }
     foam = vec2(FOAM.x * fresh + FOAM.y * lace * (1.0 - fresh), FOAM.z * dens * (1.0 - fresh));
   }
