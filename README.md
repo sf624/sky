@@ -48,7 +48,7 @@ The panel at the bottom changes the time, the place, the weather and the flight:
 | **Time**, **Date**, **Clock** | The time of day and the day of the year, in local solar time or UTC. |
 | **Latitude**, **Longitude** | Where you are. The longitude counts only on the UTC clock. |
 | **Moon** | The age of the moon, 0 to 29.5 days. |
-| **Weather** | Eight weathers, or a random one (the die). The address keeps it, to share the sky. |
+| **Weather** | Nine skies, including **Rain clouds** for mist under a low ceiling. The die picks from the other eight. |
 | **Haze**, **Wind at sea** | A whiter horizon; a wider glare of the sun on the sea, and whitecaps. |
 | **Altitude**, **Speed** | 300 m to 400 km (type an exact height beside the slider); 0 to 30,000 km/h. |
 | **Clouds**, **Middle clouds**, **Thin clouds** | The amount of low cloud, middle cloud and high thin cloud. |
