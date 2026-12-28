@@ -827,9 +827,17 @@ import { horizonDip } from './astronomy.js';
     // highlights some three stops under the cloud's) keeps the dim view's
     // level; and as the sun's light on the clouds fades, the dim view's rule
     // is the stronger again, long before twilight.
-    const white = WHITE - lit - Math.max(DIM * Math.max(0, DAY_HIGH - lit), from * st.beam * TOPS_DIM * Math.max(0, st.cloud - lit));
+    // Under a wet deck the eye adapts to the daylight that gets through.
+    const white = WHITE - lit - Math.max(DIM * Math.max(0, DAY_HIGH - lit - st.loss), from * st.beam * TOPS_DIM * Math.max(0, st.cloud - lit));
     const floor = Math.min(key, KEY + MID_GAP - EYE * mid - DEEP * (1 - EYE) * (mid - NIGHT_LEVEL));
-    const byDay = Math.max(Math.min(key, white), Math.min(floor, white + FLOOR_OVER * Math.max(0, DAY_HIGH - lit)));
+    let byDay = Math.max(Math.min(key, white), Math.min(floor, white + FLOOR_OVER * Math.max(0, DAY_HIGH - lit)));
+    // With little contrast, showing the mist at mid-grey makes a low
+    // ceiling look like dusk. Lift the median towards a pale grey. Ease
+    // back to the usual highlight limit as a gap lets in light.
+    if (st.mist > 0) {
+      const flat = smooth01((2.2 - (high - low)) / 1.2) * smooth01((DAY_HIGH - mid) / 1.5);
+      byDay += st.mist * flat * Math.max(0, (KEY + WHITE) / 2 - mid - byDay);
+    }
     // The eye's limit (see NIGHT_OPEN), on the sky's level as the eye sees
     // it (st.seen: what is black to the eye left out, see seenOf), but
     // never darker than the darkest night sky (darkestOf).
@@ -992,12 +1000,19 @@ import { horizonDip } from './astronomy.js';
       sum += w;
       from += w * below[i];
     }
-    const st = { low: share(LOW_SHARE), high: bandOf(q, 1 - HIGH_SHARE, HIGH_BAND), mid: share(0.5), sky: share(DUSK_SHARE), seen: seenOf(q, DUSK_SHARE, BAND),
+    // Like mistFor, weight a wet sheet by the square of its cover. The
+    // mean layer above the eye (lowOver) vanishes as we climb through it.
+    const wet = state.low.wet * lowCover() ** 2 * lowDeck() * lowOver(state.alt);
+    const day = smooth01((state.elev - DUSK[1]) / (DUSK[0] - DUSK[1]));
+    const loss = -day * Math.log2(1 - (1 - LOW_BEAM) * wet);
+    const mist = wet * smooth01((state.elev - DUSK[0]) / DUSK[0]);
+    const st = { loss, mist, low: share(LOW_SHARE), high: bandOf(q, 1 - HIGH_SHARE, HIGH_BAND), mid: share(0.5), sky: share(DUSK_SHARE), seen: seenOf(q, DUSK_SHARE, BAND),
                  peak: bandOf(q, 1 - PEAK_SHARE, 0), lit: bandOf(lit, 1 - HIGH_SHARE, HIGH_BAND), below: sum > 0 ? from / sum : 1,
                  cloud: sunlitLevel(TOPS_KM, state.elev) - TOPS_LIT, beam: beamOnSea() };
     const E = exposureOf(st);
     // How far the view looks down, block by block alike (for dayEye).
     const down = below.reduce((a, b) => a + b, 0) / below.length;
-    return Math.min(E, dayEye(E, down), moonEye(E));
+    // Compare with the sun above the sheet, then return to the light below.
+    return Math.min(E, dayEye(E - loss, down) + loss, moonEye(E));
   }
 export { NIGHT, smooth01, ciLightsFor, DAY_BALANCE, alongLine, PICTURE_WHITE, pictureShare, placeOn, BALANCE_TIME, BALANCE_STILL, lumOf, DECK_LIGHT, SKY_UNIT, meets, litHaze, litBy, dayLights, balanceFor, DAY_SATURATION, saturationFor, nightEyeFor, nightGreyFor, nightDarkFor, shownFor, ISUN, CD, ROD_HALF, MESOPIC, moonLux, starMoonFor, starGapFor, airLevel, moonAirFor, seenOf, DARK, darkestOf, exposureFor };

@@ -191,12 +191,15 @@ time (see the next section).
 list. Each has an id (its name in the address), its names in English and
 Japanese, a weight, the values of the sliders it sets (`cloud`, `mid`,
 `cirrus`, `haze`, `wind`; one not named goes to 0, or for `haze` and
-`wind` to its first value), the middle layer's record (`midform`,
+`wind` to its first value), the low layer (`low`), the middle layer (`midform`,
 `midbase`, `middepth`, `midrolls`, as in the address; not named, its first
 values) and a place on the weather map (`at`, km; 0,0 if not named). A
 value is a number or `[low, usual, high]`. The list's options and their
-text are made from the table. It holds only what the page draws soundly
-today: there is no stratus (`low.smooth`) in it, and no `low.*` field.
+text are made from the table. Rain clouds (`rain`) pairs a wet sheet
+(`low.form=1`, `low.smooth=0.85`, `low.depth=0.77`, `low.wet=1`) with
+a broken middle layer starting at 2.095 km. Its weight is zero so the die
+still gives the same skies for old seeds. Each new choice restores the
+defaults of any fields it leaves out.
 
 - Chosen from the list, a weather sets its usual values and moves the
   aircraft to its place. The place jumps, so the picture starts again
@@ -214,16 +217,16 @@ today: there is no stratus (`low.smooth`) in it, and no `low.*` field.
   lowbias32. The same seed gives the same weather, values and place. The
   ranges are those under which each weather was looked at, so a draw
   stays a real combination of layers, not noise over the sliders.
-- The list shows the weather while the five sliders and the record hold
+- The list shows the weather while the five sliders and both layers hold
   what it set (after the sliders' rounding); once one is moved it shows
   "custom", an option that is hidden and disabled otherwise. Without
   `weather` in the address, it shows the weather whose usual values the
-  sliders and the record hold: the page's first values are those of
+  sliders and both layers hold: the page's first values are those of
   "Partly cloudy" (`mixed`, cumulus and cirrus).
 - A choice in the panel writes `weather` (and `seed`) into the address
   with `history.replaceState`, and takes out the parameters it sets
   (`cloud`, `mid`, `cirrus`, `haze`, `wind`, `midform`, `midbase`,
-  `middepth`, `midrolls`, `at`), so that the address can be shared.
+  `middepth`, `midrolls`, `low.*`, `at`), so that the address can be shared.
   `?weather=random` without a seed only adds the seed drawn.
 - Nothing changes the weather by itself: the time-lapse leaves it.
 
@@ -290,11 +293,11 @@ script.
 
 The JS then runs once, at load, and does little:
 
-1. **Inputs.** `weather` sets the sliders of a weather, the middle
-   layer's record and the place (see [Weathers](#weathers)). Then URL
+1. **Inputs.** `weather` sets the sliders of a weather, both layers
+   and the place (see [Weathers](#weathers)). Then URL
    parameters with the id of a slider set that slider's value (the
    browser clamps it to the slider's range and step): they win over the
-   weather, as `midform` and the others and `at` do. Then
+   weather, as `low.*`, `midform` and the others and `at` do. Then
    `readInputs()` copies the sliders into `state`. `now`, `rate` and `play`
    then act as the now button, the select and the play button, but the
    time does not run yet (see below). `alt`, `yaw`, `pitch`, `heading`, `bank`,
@@ -1682,9 +1685,9 @@ the joins between its kinds drew flat-topped blocks, walls and rims.)
     before the sun was two lobes one on the other).
 - **The layer's record** (`state.low` in the JS, `uLow`, `uLowTowers` and `uWet`). Six
   values beside the amount describe the layer. As the page opens they
-  are 0, 1, 0, 0, 1 and 0. No control sets them
-  yet (test parameters do, see
-  [development.md](development.md#url-parameters)); a weather will (#84).
+  default to 0, 1, 0, 0, 1 and 0. Rain clouds sets four of them (see
+  [Weathers](#weathers)). Each can be set in the
+  [address](development.md#url-parameters).
   - `base` (0 to 2.25 km): added to `level`.
   - `depth` (a factor, 0.4 to 1.5): on `depth`, a sheet's and a heap's.
   - `form` (-1 to 1): a bias added to the slider and the region inside the
@@ -6300,7 +6303,7 @@ to 0.011 stops over 20 frames from place to place. The band of glow
   their mean, `LOW_BEAM` under a whole deck as `litBy` takes it, and
   none under a whole middle sheet), where that is more than the dim
   view's own lowering: `white = WHITE - lit - max(DIM * max(0, DAY_HIGH
-  - lit), from * beam * TOPS_DIM * max(0, cloud - lit))`. Under a deck
+  - lit - loss), from * beam * TOPS_DIM * max(0, cloud - lit))`. Under a deck
   the sea is dim for want of the sun, not for being haze: without
   `beam` the view under an overcast from 0.5 km came out 5.5 levels
   darker, a deck seen straight down from 11 km 0.13 stops lower and a
@@ -6373,6 +6376,21 @@ to 0.011 stops over 20 frames from place to place. The band of glow
   air or cloud, the floor stays under white, and nothing changes: 135
   views at 0.3, 4 and 11 km, by day, at dusk and at night, within 0.05
   stops;
+- **Daylight under a wet deck.** A wet sheet keeps out most of the
+  direct sunlight. The usual highlight rule and the cap from the Sun
+  (`dayEye`) made even a white mist look dark. For those two limits
+  allow for the light lost in the deck. Weight the deck by `low.wet`
+  times the square of the mean cover (as in `mistFor`), the fraction
+  in a sheet (`lowDeck`) and the fraction above the eye (`lowOver`).
+  From a dry or clear sky to a closed wet deck the beam falls from 1
+  to `LOW_BEAM`. The difference in stops (`loss`) fades out with
+  daylight as the Sun drops from 8° to 1°.
+  With mist filling the view, raise the median at most to halfway
+  between `KEY` and `WHITE` in stops. Use the same deck weight. Ease
+  in from 8° to 16° of solar elevation. Give the median full weight
+  1.5 stops below `DAY_HIGH` or dimmer, none at `DAY_HIGH`. As the
+  difference between `high` and `low` widens from 1 to 2.2 stops,
+  ease this lift out so a sunlit opening keeps its detail.
 - in twilight another exposure takes over, blended in as the sun goes
   from `DUSK` = 8 to 1 degrees (a smoothstep, times `sunOn`): one set
   by the sky, the level that the brighter third of the picture passes
