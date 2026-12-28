@@ -3984,7 +3984,8 @@ fetches nothing more.
   wants are on and drawn at their full fade (`ready`; `loading` meanwhile
   and while a tile waits to be tried again, `failed` when one was given
   up; not there without `?land=1`).
-  While a tile comes and fades in, the frames go on as while the exposure
+  The tile index on its own changes no pixel. Its arrival leaves the
+  running mean alone. While a tile fades in, the frames go on as while the exposure
   moves (`landEasing`): the picture follows within a few frames, and its
   mean over frames is not started again (counted as a change of the look,
   each tile restarted it, and a flight showed the clouds' grain for half a
@@ -4051,8 +4052,15 @@ fetches nothing more.
   there (their fades in time, 0 for one not there), so that no line shows
   along the edge of the tiles published, beside a tile that failed, or
   while one loads (from 3 km over the edge of level 2's test tiles at
-  22.5 E, a step of 4.3 levels along a straight line before). Where the
-  footprint is smaller than a texel, the mask through a cubic B-spline
+  22.5 E, a step of 4.3 levels along a straight line before).
+  At close range a join can still show between two loaded tiles. WebP
+  keeps the mask exactly but can give the same border texel slightly
+  different colours. On level 2, `landRead` blends the copies over two
+  texels on each side, in both directions at a corner. It samples the
+  same ground in both images, including in the reads round a coast.
+  A missing image contributes nothing. The extra reads fade out as the
+  footprint grows from half a texel to two texels along its longer axis.
+  Where the footprint is smaller than a texel, the mask through a cubic B-spline
   (four bilinear reads, after Sigg and Hadwiger, 2005), whose half is a
   smooth curve: read bilinearly it bent at every texel's edge, and from 11
   km a coast was a chain of straight pieces 7 km long. The latitude comes
