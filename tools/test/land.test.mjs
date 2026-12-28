@@ -173,3 +173,38 @@ test('the land\'s windows keep their tiles while the eye goes back and forth ove
     }
   }
 });
+
+// As each part of the map comes in, the renderer must keep a settled
+// frame for the index and follow a fading image with fresh frames.
+test('the index keeps the running mean and a new tile wakes the renderer', () => {
+  const text = pageText(PAGE);
+  const part = (from, until) => {
+    const i = text.indexOf(from), j = text.indexOf(until, i);
+    assert.ok(i >= 0 && j > i, from);
+    return text.slice(i, j);
+  };
+  const step = new Function('land', 'lookPast', 'wind', `
+    const LAND_ON = true, state = { wind }, builtHaze = 0, altSeen = 3;
+    const v = { cloud: 0 }, lowKey = () => '', midOn = false, turned = 0;
+    const reset = false;
+    ${part('const landEasing =', 'if (LAND_ON) landSay(')}
+    ${part('const look = [state.time,', 'const moved =')}
+    ${part('const lit = !reset && look', '\n')}
+    return { look, lit, landEasing };
+  `);
+  const land = { state: 'loading', version: 0, seen: 0, fading: 0 };
+  const { look } = step(land, '', 6);
+  for (const state of ['ready', 'failed']) {
+    land.state = state;
+    assert.deepEqual(step(land, look, 6), { look, lit: false, landEasing: false });
+  }
+  land.state = 'ready';
+  land.version++;
+  assert.deepEqual(step(land, look, 6), { look, lit: false, landEasing: true });
+  assert.equal(land.seen, land.version);
+  land.fading = 1;
+  assert.equal(step(land, look, 6).landEasing, true);
+  land.fading = 0;
+  assert.equal(step(land, look, 6).landEasing, false);
+  assert.equal(step(land, look, 12).lit, true);
+});

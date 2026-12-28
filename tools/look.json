@@ -7357,6 +7357,41 @@
    "bad": "#331",
    "fixed": "#333",
    "note": "At midnight under a new moon, with the same camera and canvas as stars-sunward-400km. On #331 the RMS radii of the bright points on the enlarged canvas were 1.77 and 2.20 pixels. The fix gives 1.41 and 1.37. Count stars in the same area to keep a dim sky from passing as sharper."
+  },
+  {
+   "name": "land-tile-join-3km",
+   "q": "land=1&date=227&time=12&lat=-1.3021&lon=-49.5&alt=3&yaw=180&pitch=-89&cloud=0&cirrus=0&quality=high&res=1",
+   "land": [
+    "2/28_20",
+    "2/29_20"
+   ],
+   "reported": "2026-12-03",
+   "wrong": "#201, a fine tile ends in a straight line across a forest near the mouth of the Amazon",
+   "measures": [
+    {
+     "measure": "columnJump",
+     "region": [
+      0.375,
+      0.125,
+      0.25,
+      0.75
+     ],
+     "max": 0.55
+    },
+    {
+     "measure": "meanColour",
+     "region": [
+      0.375,
+      0.125,
+      0.25,
+      0.75
+     ],
+     "of": "bg",
+     "max": 0.92
+    }
+   ],
+   "bad": "after #325",
+   "note": "Look almost straight down on the meridian at 49.5 W. The largest step between mean column levels was about 1.5 before sharing the border colour. The colour check keeps open water from passing as forest."
   }
  ]
 }
