@@ -7357,6 +7357,27 @@
    "bad": "#331",
    "fixed": "#333",
    "note": "At midnight under a new moon, with the same camera and canvas as stars-sunward-400km. On #331 the RMS radii of the bright points on the enlarged canvas were 1.77 and 2.20 pixels. The fix gives 1.41 and 1.37. Count stars in the same area to keep a dim sky from passing as sharper."
+  },
+  {
+   "name": "rain-under-cloud-0.35km",
+   "q": "date=300&time=8.2&lat=32.9&alt=0.35&at=-96.198,55.256&heading=73&yaw=-14&pitch=5&speed=0&cloud=1&low.form=1&low.smooth=0.85&low.depth=0.77&low.wet=1&mid=0.7&midform=1&midbase=2.095&middepth=1.25&midrolls=0&cirrus=0&haze=0.75&res=1&quality=max",
+   "reported": "2026-12-28",
+   "wrong": "#311, daytime mist beneath a low wet sheet and a middle layer looks dark grey during the first part of the climb",
+   "measures": [
+    {
+     "measure": "lumaPct",
+     "region": [
+      0.09,
+      0.07,
+      0.72,
+      0.22
+     ],
+     "min": 160,
+     "max": 222
+    }
+   ],
+   "bad": "#325",
+   "note": "Keep the low ceiling pale and leave room for detail in it. The explicit layers also work on builds before the Rain clouds menu item."
   }
  ]
 }

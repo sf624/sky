@@ -82,7 +82,7 @@ These are read directly.
 | `stick` | none | `1`: shows the steering stick, which otherwise shows only on a touch screen (`pointer: coarse`) |
 | `hud` | stored choice, else off | `1`: shows the HUD, `0`: hides it (see [design.md](design.md#the-hud)). Not stored; the panel's switch and `H` store their choice |
 | `at` | `0,0` | Starting place, `x,z` in km: on the weather map wrapped to 0 to 256, on the weather at large (see [design.md](design.md#low-clouds), `bigCloud`) to -4096 to 4096. Below 40 km the weather at large leaves the cloud whole within 1250 km of 0,0 |
-| `weather` | none | A weather of the panel's list, by its id: `clear`, `fair`, `mixed`, `overcast`, `cirrus`, `altocumulus`, `ac-cumulus`, `altostratus` (see `WEATHERS` and [design.md](design.md#weathers)). It sets `cloud`, `mid`, `cirrus`, `haze`, `wind`, the middle layer's record and the place; those parameters, given with it, win. `random` draws one from `seed`. Another value counts as none |
+| `weather` | none | A weather of the panel's list, by its id: `clear`, `fair`, `mixed`, `overcast`, `rain`, `cirrus`, `altocumulus`, `ac-cumulus`, `altostratus` (see `WEATHERS` and [design.md](design.md#weathers)). It sets `cloud`, `mid`, `cirrus`, `haze`, `wind`, the low and middle layers and the place. Explicit values override the weather. `random` uses `seed` and skips `rain`. Another value counts as none |
 | `seed` | drawn at random | With `weather=random`: a whole number that gives the weather, its values and its place. Without it, the page draws a seed and adds it to the address |
 | `pixels` | stored choice, else `wqhd` | The hero's drawing limit: `fhd`, `wqhd` or `4k`. Not stored |
 | `enlarge` | on | `0`: the canvas stays as large as the picture at every level, and the browser stretches it to the screen, as before the page enlarged it itself at `high` and `max` (see [design.md](design.md#the-drawing-size)). For comparing on a screen finer than the drawing limit |
@@ -105,8 +105,8 @@ These are read directly.
 
 With `date` and no `moon`, the moon's age follows the given date.
 
-These are for tests only: they set the low layer's record (see
-[design.md](design.md#low-clouds)), which no control sets yet. Their names
+These test parameters override the low layer's settings (see
+[design.md](design.md#low-clouds)), including those of `weather=rain`. Their names
 and ranges may change. The page clamps each to its range, and the depth
 and the towers to what fits under the top of the low clouds' shell.
 
@@ -117,14 +117,14 @@ and the towers to what fits under the top of the low clouds' shell.
 | `low.form` | -1 to 1 | 0 | A bias on the amount that turns heaps into a sheet: -1 heaps at every amount, 1 a sheet |
 | `low.smooth` | 0 to 1 | 0 | How even a sheet is: 0 cells (stratocumulus), 1 one even sheet with long swells (stratus) |
 | `low.towers` | 0 to 1 | 1 | The share of the towers that grow; 0 with `low.base` over 0.1 |
-| `low.wet` | 0 to 1 | 0 | Mist under and over the low sheet and variation in its base, from dry to rainy |
+| `low.wet` | 0 to 1 | 0 | Mist under and over the low sheet, variation in its base and exposure in the shade below it by day, from dry to rainy |
 
 Stratus, for tests: `cloud=1&low.form=1&low.smooth=1`, with `low.base` and
 `low.depth` as they are (a base at 0.75 to 0.9 km, the lowest the shell
 holds, and a sheet some 0.6 km deep, an optical depth of about 20). With
 `cloud` from 0.6 to 0.9 the sheet has gaps. `low.depth=0.5` gives a thin
 sheet, greyer from above and lighter from below. To fly into a wet
-sheet, try `cloud=1&low.form=1&low.smooth=0.6&low.wet=1&alt=0.35&climb=7&speed=500`.
+sheet, try `weather=rain&alt=0.35&climb=7&speed=500`.
 The mist changes what can be seen through the air. There are no drops
 on the glass.
 

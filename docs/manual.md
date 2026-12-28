@@ -161,13 +161,18 @@ flight.
 
 - **Weather**: a list of weathers: Clear, Fair weather (small cumulus),
   Partly cloudy (cumulus and cirrus: the page's first sky), Overcast,
-  Cirrus, Altocumulus, Two layers (altocumulus over cumulus) and Altostratus
-  (a grey sheet over low cloud). Choosing one sets Clouds, Middle clouds,
+  Rain clouds, Cirrus, Altocumulus, Two layers (altocumulus over cumulus)
+  and Altostratus (a grey sheet over low cloud). Choosing one sets Clouds, Middle clouds,
   Thin clouds, Haze and Wind at sea, and moves the aircraft to a place on
   the weather map.
 
-  The die beside it draws a weather at random, with values that vary a
-  little within it, and shows "random".
+  Choose **Rain clouds** to fly in mist below a low sheet of cloud. A
+  second, broken layer starts about 2 km up. Try lowering the altitude to
+  300 m, then climbing through both layers. There are no falling raindrops.
+  **Overcast** keeps the air below the clouds dry.
+
+  The die picks from the other eight options, varies the values a little
+  and shows "random". Choose **Rain clouds** directly from the list.
 
   The sliders stay usable. Once one is moved, the list shows "Custom".
 

@@ -44,18 +44,19 @@ import { wrap, loaded, update } from './loop.js';
     });
   }
   // ---------- Weather ----------
-  // A weather of WEATHERS sets the sliders of WEATHER_SLIDERS, the middle
-  // layer's record and the place: chosen from the list, its usual values;
+  // A weather of WEATHERS sets the sliders of WEATHER_SLIDERS, the low
+  // and middle layers and the place: chosen from the list, its usual values;
   // drawn by the die, a weather by weight and values within its ranges, from
-  // a seed. The list shows the weather while the sliders and the record hold
+  // a seed. The list shows the weather while the sliders and both layers hold
   // what it set, and "custom" once one is moved. Nothing changes by itself: a
   // time-lapse keeps the weather. In the address, ?weather=NAME or
-  // ?weather=random&seed=N; the sliders' own parameters, the middle layer's
-  // (midform, ...) and at= win over it.
+  // ?weather=random&seed=N; the sliders, low.*, midform and the
+  // other middle layer fields, and at= win over it.
   const WEATHER_SLIDERS = ['cloud', 'mid', 'cirrus', 'haze', 'wind'];
   // (Not named in a weather: no cloud of that layer, the haze and the wind as at first, the record as at first.)
   const WEATHER_FIRST = { cloud: 0, mid: 0, cirrus: 0, haze: +haze.defaultValue, wind: +wind.defaultValue }, MID_FIRST = { ...state.midLayer };
   const LOW_FIRST = { ...state.low };
+  const lowMatches = w => Object.keys(LOW_FIRST).every(k => state.low[k] === (w.low?.[k] ?? LOW_FIRST[k]));
   const weatherList = document.getElementById('weather'), weatherOut = document.getElementById('weatherOut');
   // chosen: { w, values: the sliders after their rounding, mid: the record, random } or null.
   let chosen = null;
@@ -89,17 +90,18 @@ import { wrap, loaded, update } from './loop.js';
     return { w, ...weatherValues(w, next), at: [Math.floor(next() * WEATHER_KM), Math.floor(next() * WEATHER_KM)] };
   }
   const sliderValues = () => Object.fromEntries(WEATHER_SLIDERS.map(id => [id, +document.getElementById(id).value]));
-  // Sets the sliders and the middle layer's record, and keeps what they hold.
+  // Sets the sliders and both layers. Each weather starts with fresh defaults.
   // (A depth not given goes with the form: null, as at first.)
   function setWeather(w, values, mid, random) {
     for (const id of WEATHER_SLIDERS) document.getElementById(id).value = values[id];
+    setLow({ ...LOW_FIRST, ...w.low });
     Object.assign(state.midLayer, MID_FIRST);
     setMid(Object.fromEntries(Object.entries(mid).filter(([, x]) => x !== null)));
     chosen = { w, values: sliderValues(), mid: { ...state.midLayer }, random };
   }
   function showWeather() {
     const now = sliderValues();
-    const same = chosen && WEATHER_SLIDERS.every(id => now[id] === chosen.values[id])
+    const same = chosen && lowMatches(chosen.w) && WEATHER_SLIDERS.every(id => now[id] === chosen.values[id])
       && Object.keys(MID_RANGE).every(k => state.midLayer[k] === chosen.mid[k]);
     weatherList.value = same ? chosen.w.id : 'custom';
     weatherList.lastChild.hidden = same;
@@ -110,7 +112,11 @@ import { wrap, loaded, update } from './loop.js';
   // load, a draw without a seed only adds its seed.
   function weatherAddress(name, seed, atLoad) {
     const q = new URLSearchParams(location.search);
-    if (!atLoad) for (const id of [...WEATHER_SLIDERS, ...Object.keys(MID_RANGE).map(k => 'mid' + k), 'at', 'seed']) q.delete(id);
+    if (!atLoad) {
+      for (const id of [...WEATHER_SLIDERS, 'at', 'seed']) q.delete(id);
+      for (const k in LOW_FIRST) q.delete('low.' + k);
+      for (const k in MID_RANGE) q.delete('mid' + k);
+    }
     q.set('weather', name);
     if (seed !== undefined) q.set('seed', seed);
     try { history.replaceState(history.state, '', '?' + q.toString().replace(/%2C/g, ',') + location.hash); } catch (err) {}
@@ -133,7 +139,7 @@ import { wrap, loaded, update } from './loop.js';
     }
   }
   for (const id in sliders) if (params.has(id)) document.getElementById(id).value = params.get(id);
-  // The low layer's record, for tests. A query can set each field (low.base, low.wet and so on).
+  // A query can override each field of the low layer (low.base, low.wet and so on).
   {
     const low = {};
     for (const k in state.low) if (params.has('low.' + k) && isFinite(parseFloat(params.get('low.' + k)))) low[k] = parseFloat(params.get('low.' + k));
@@ -146,16 +152,16 @@ import { wrap, loaded, update } from './loop.js';
     setMid(mid);
   }
   // Without a weather in the address, the list shows one whose usual values
-  // the sliders and the record hold (the page's first values are one), else
+  // the sliders and both layers hold (the page's first values are one), else
   // "custom".
   if (!chosen) {
     const now = sliderValues(), w = WEATHERS.find(w => {
       const v = weatherValues(w);
-      return WEATHER_SLIDERS.every(id => v.values[id] === now[id]) && Object.keys(MID_RANGE).every(k => v.mid[k] === state.midLayer[k]);
+      return lowMatches(w) && WEATHER_SLIDERS.every(id => v.values[id] === now[id]) && Object.keys(MID_RANGE).every(k => v.mid[k] === state.midLayer[k]);
     });
     if (w) chosen = { w, values: now, mid: { ...state.midLayer }, random: false };
   }
-  // A weather chosen in the panel: the sliders, the record, and the place (a
+  // A weather chosen in the panel: the sliders, the layers, and the place (a
   // jump: the picture starts again without its past). Middle clouds raised
   // from 0 are built as when their slider is raised (midWanted).
   function toWeather(w, values, mid, at, random, seed) {
