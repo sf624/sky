@@ -107,16 +107,43 @@ float landHas(int k, vec2 i, out int layer) {
   return e.w < 0.0 || any(notEqual(e.xy, i)) ? 0.0 : e.z;
 }
 
+// Two copies of the same pixels can differ by a few levels after WebP
+// compression. Near a join, read both at the same place in their shared
+// border. At a corner the two weights multiply. Use the same mix for the
+// coast samples as for the centre, and keep the lossless mask from here.
+vec4 landRead(int k, vec2 tile, vec2 f, vec2 blend, vec2 uv, float layer, vec2 ga, vec2 gc) {
+  vec4 m = textureGrad(uLand, vec3(uv, layer), ga, gc);
+  if (blend.x + blend.y > UNSEEN(0.0)) {
+    vec2 side = sign(f - 0.5);
+    float total = 1.0;
+    for (int n = 0; n < LONG_N(3); n++) {
+      vec2 o = n == 0 ? vec2(side.x, 0.0) : n == 1 ? vec2(0.0, side.y) : side;
+      float w = n == 0 ? blend.x : n == 1 ? blend.y : blend.x * blend.y;
+      vec2 next = tile + o;
+      if (w > 0.0 && next.y >= 0.0 && next.y < 0.5 * LAND_COLS[k]) {
+        int at;
+        if (landHas(k, next, at) > 0.0 && uLandSlot[at].w > 0.5) {
+          vec2 shift = o * (LAND_C / (LAND_C + 2.0 * LAND_B));
+          m.rgb += w * textureGrad(uLand, vec3(uv - shift, float(at)), ga, gc).rgb;
+          total += w;
+        }
+      }
+    }
+    m.rgb /= total;
+  }
+  return m;
+}
+
 vec4 landLevel(int k, vec2 p, vec2 ga, vec2 gc, out float a, out float tx, out float img, out vec3 wat, out float pw) {
   float deg = LAND_DEG[k], cols = LAND_COLS[k];
   // (f from the row as held at the poles: at a pole t.y is the rows' end,
   // the last row's far edge, not the next row's near one.)
-  vec2 t = p / deg, i = floor(t);
-  i.y = clamp(i.y, 0.0, cols * 0.5 - 1.0);
-  vec2 f = t - i;
-  i.x -= cols * floor((i.x + 0.5) / cols);
+  vec2 t = p / deg, tile = floor(t);
+  tile.y = clamp(tile.y, 0.0, cols * 0.5 - 1.0);
+  vec2 f = t - tile;
+  tile.x -= cols * floor((tile.x + 0.5) / cols);
   int layer;
-  a = landHas(k, i, layer);
+  a = landHas(k, tile, layer);
   vec4 e = uLandSlot[layer];
   img = 0.0;
   wat = LAND_SEA;
@@ -138,7 +165,7 @@ vec4 landLevel(int k, vec2 p, vec2 ga, vec2 gc, out float a, out float tx, out f
       float sx = o.x < 0.0 ? lo.x : o.x > 0.0 ? hi.x : 0.0, sy = o.y < 0.0 ? lo.y : o.y > 0.0 ? hi.y : 0.0;
       float w = o.x == 0.0 ? sy : o.y == 0.0 ? sx : max(sx, sy);
       int l;
-      if (n != 4 && w < 1.0) a *= mix(landHas(k, i + o, l), 1.0, w);
+      if (n != 4 && w < 1.0) a *= mix(landHas(k, tile + o, l), 1.0, w);
     }
   }
   if (k > 0) {
@@ -155,7 +182,15 @@ vec4 landLevel(int k, vec2 p, vec2 ga, vec2 gc, out float a, out float tx, out f
   img = 1.0;
   float s = 1.0 / (LAND_C + 2.0 * LAND_B), per = LAND_C * s / deg;
   vec2 uv = (LAND_B + f * LAND_C) * s;
-  vec4 m = textureGrad(uLand, vec3(uv, float(layer)), ga * per, gc * per);
+  // Only the finest tiles at close range. A neighbour's weight relative
+  // to this tile is one on the join and zero two texels into the tile.
+  vec2 blend = vec2(0.0);
+  if (k == 2 && tx < UNSEEN(2.0)) {
+    vec2 edge = min(f, 1.0 - f) * LAND_C;
+    vec2 w = (1.0 - smoothstep(-2.0, 2.0, edge)) * (1.0 - smoothstep(0.5, 2.0, tx));
+    blend = w / (1.0 - w);
+  }
+  vec4 m = landRead(k, tile, f, blend, uv, float(layer), ga * per, gc * per);
   // Where the footprint is smaller than a texel, the mask is read through a
   // cubic B-spline (four bilinear reads, after Sigg and Hadwiger, 2005):
   // read bilinearly, the line where it crosses a half bends at every
@@ -200,7 +235,7 @@ vec4 landLevel(int k, vec2 p, vec2 ga, vec2 gc, out float a, out float tx, out f
     vec3 cl = ka * m.rgb, cw = kw * wat;
     for (int i = 0; i < LONG_N(4); i++) {
       vec2 o = (i < 2 ? o1 : o2) * ((i & 1) == 0 ? 1.0 : -1.0);
-      vec4 r = textureGrad(uLand, vec3(uv + o, l), ra, rc);
+      vec4 r = landRead(k, tile, f, blend, uv + o, l, ra, rc);
       float a8 = pow(r.a, 8.0), w8 = pow(1.0 - r.a, 8.0);
       cl += a8 * r.rgb; ka += a8;
       cw += w8 * r.rgb; kw += w8;
