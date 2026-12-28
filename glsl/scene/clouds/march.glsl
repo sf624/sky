@@ -435,13 +435,18 @@ void clouds(vec3 o, vec3 d, float ta, float tb, float jitter,
           sLean += seen * lean;
         }
       } else {
-        // Take the light of a thin cloud at its centre by weight. A ray
-        // can meet a loose shred just before a heap. In heaps, keep gaps
-        // shorter than the map can resolve in the same cloud. Otherwise
-        // the shred can light a pale vein on the flank. A mixed sheet can
-        // have a broad, flat flank in that light. Separate the shreds
-        // there, easing towards a full gap only for the tallest heaps.
-        bool gone = fog || t - tOut >= mapNear(tIn) * smoothstep(0.7, 0.92, formAt);
+        // A sunlit shred can light a pale vein across the cloud behind
+        // it. Keep short gaps in a heap within the same cloud. Looking
+        // down on a sheet, do this only for the light map and only up
+        // to the scale of the local shading. Leave mixed forms apart
+        // or a sunlit flank near the eye can go flat.
+        float tol = mapNear(tIn);
+        float gap = tol * smoothstep(0.7, 0.92, formAt);
+        if (uStage == 0.0) {
+          float sheet = 1.0 - smoothstep(0.0, 0.5, formAt);
+          gap = max(gap, sheet * smoothstep(0.0, 0.1, -d.y) * min(tol, DARK_KM));
+        }
+        bool gone = fog || t - tOut >= gap;
         if (waiting && gone) {
           need = true;
           // (The ray left the cloud before the depth chosen: the light is
