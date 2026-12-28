@@ -5736,21 +5736,40 @@ all dimmed and reddened by the air:
   (`starCell`). A star is a point, with a colour from its
   B-V index (Ballesteros's temperature, then a tilt of the spectrum) and a
   compressed brightness (a "look": `STAR_LN_MAG` = 0.645 in ln per
-  magnitude, 0.7 of the real ratio). It is a round spot at every
-  brightness: no diffraction spikes, as the sun has none. A bright star
-  looks larger because more of its Gaussian stands over the sky. At every hour the core of a star of magnitude 6.5
-  is `STAR_GAIN` = 20 times the radiance of the airglow, about its true
-  brightness spread over its spot (below). The air dims a star by its own
-  transmission, the light of the sky lies over it, and the exposure and
-  the night's tone curve decide which show: on a moonless night from
-  cruise the faintest of the catalogue just show, in twilight fewer, the
-  brightest first.
-- **A star's spot.** The reference angle is one pixel of a frame
-  `STAR_ROWS` = 900 rows high (4.6 arcminutes). The Gaussian radius is
-  about 0.7 of that, a little more for the brightest stars (0.94 at
-  magnitude -1.5). A frame of 900 rows or more samples this spot directly. At 720 rows the core has 0.8 of its strength.
+  magnitude, 0.7 of the real ratio). The sun has diffraction spikes.
+  A star has a smooth core. The brighter it is, the more of that core
+  stands out against the sky. `STAR_GAIN` sets the reference peak for a
+  star of magnitude 6.5 to 20 times the radiance of the airglow. The
+  air dims it by its transmission. The sky, the exposure and the tone
+  curve determine whether the star shows. On a moonless night from
+  cruise the faintest stars of the catalogue just show. The brightest
+  ones come out first at dusk.
+- **A star's spot.** The reference angle is the central pixel of a
+  `STAR_ROWS` = 900 row frame (4.6 arcminutes). The reference Gaussian
+  radius is 0.7 of this angle for a faint star, rising to about 0.9
+  for the brightest. At 720 rows the core has 0.8 of its strength.
   The night's tone curve nearly squares a faint core, so reducing it by
   the ratio of pixel areas would lose too much light.
+- **On a fine grid.** A circular spot on the celestial sphere projects
+  to an ellipse near the edge of a wide view. Enlarging the picture
+  for a high density display made the long axis conspicuous. From 720
+  to 1035 rows a smoothstep blends into a round Gaussian in **frame
+  pixels**. We project the centre of the star through the camera and
+  measure from the jittered sample, as in the motion correction below.
+  The radius is 0.82 of the reference radius at the centre of the
+  picture. The gain depends on the star's apparent magnitude and stays
+  the same as a turn carries the star across the frame.
+
+  The old projection spread a star's light over about 1.7 times the
+  central area on average across the 62° vertical field in a 16:9
+  frame. The ratio of projected area to solid angle in units of the
+  focal length is `xy / atan(xy / sqrt(1 + x² + y²))` for half widths
+  `x` and `y` on the image plane. With the smaller radius this gives
+  a peak factor of about `1.7 / 0.82²` or 2.5. For a faint star the
+  night's steep power curve calls for less gain, about `2.5^(1/1.7)`
+  or 1.7. The same brightness range as on a coarse grid blends the
+  two. These are approximations for the picture as shown. Clipping
+  still costs the brightest stars some light.
 - **On a coarse grid.** Let `spot` be the reference angle divided by the
   angle of a frame pixel, at most 1. From 720 down to 450 rows we blend
   into a spot whose radius scales as `spot^0.4` in frame pixels. Below
@@ -5814,6 +5833,20 @@ all dimmed and reddened by the air:
   reads it). So a moonless night is drawn as before, bit for bit, and a
   quarter moon or more in full. It hangs on the light at the eye and the
   sky behind each star, not on where the view points.
+  Both exposure adjustments are in stops. `starGapFor` scales them
+  by the same dark adaptation as the rods (`nightEyeFor`), from zero
+  at an exposure of 5.5 or less to full at 9. The local light still
+  sets the limiting magnitude of a star. The exposure of the whole
+  view decides how far the eye can open. From 400 km, black space
+  beside the sun meets the local test for deep twilight even while
+  the Earth is sunlit. At an exposure near −0.3 the old rule gave
+  those stars about 17 extra stops. The daylight view now gets none.
+  At sunset in orbit the meter can open for the dark Earth while
+  the sun still shines on the observer. For the stars alone, limit
+  that adaptation to what the sunlight allows for a view of the sky
+  (`dayEye` with `down` zero). The same twilight on the ground
+  can have direct sunlight above it at one altitude and none at
+  another. The exposure of the Earth itself stays as before.
   The stars at dusk follow the same law. In nautical twilight (the sun 10
   to 12 degrees down) the exposure shows the sky dark, as a camera does,
   and stars by their light alone came out 1.5 to 2.5 magnitudes short of
@@ -5832,7 +5865,8 @@ all dimmed and reddened by the air:
   share faded out by the night's light, as the moon's is, dimmed the stars
   by up to a third for a while in that hand-over.) At night the exposure
   shows every star brighter than this law, and nothing changes. Measured
-  at 1600 x 900 (stars at least 10 degrees up, each with the air's
+  before the change to the fine grid at 1600 x 900 (stars at least 10
+  degrees up, each with the air's
   extinction, 0.25 magnitudes per air mass at sea level), the faintest
   stars standing 12 levels over the sky are within half a magnitude of
   the model at the sun 12 and 14.7 degrees down, and at 10 degrees down
@@ -5840,8 +5874,8 @@ all dimmed and reddened by the air:
   magnitude); before, 1 to over 2.5 short. The sun 8 degrees down shows
   the first stars to about magnitude 2 to 3, 7 degrees down the brightest
   (to about 0.5), 6 degrees down and higher no more than before. Nothing
-  changes by day, at sunset or at night (the sun 18 degrees down and
-  lower).
+  changed in those ground and cruise views at sunset or at night (the
+  sun 18 degrees down and lower).
   Measured on stills (480x270, the faintest 0.25-magnitude bin in which at
   least half the stars stand 12 levels over the ring round them), the
   limits come near the estimates (Crumey's fit for the page's moonlit
