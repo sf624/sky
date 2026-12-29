@@ -17,6 +17,7 @@ uniform mat3 uCam;      // columns: right, up, forward
 uniform float uTan;     // tan(vertical fov / 2)
 uniform float uAlt;     // altitude of the eye, km
 uniform mat3 uCamPast;  // the camera a frame ago
+uniform float uTanPast; // and the lens of that frame
 uniform vec2 uResPast;  // the size of the picture so far
 uniform vec3 uWay;      // how far the eye has moved since, km
 uniform float uTrust;   // the most frames a pixel's past may count for
@@ -83,7 +84,7 @@ vec2 whence(vec2 pixel, float inv) {
     q += vec3(uWay.x, uWay.y - dot(2.0 * q.xz + uWay.xz, uWay.xz) / (2.0 * (RG + uAlt + q.y)), uWay.z);
   }
   q = q * uCamPast;
-  return q.z > 0.0 ? 0.5 + 0.5 * q.xy / (q.z * uTan) * vec2(uResPast.y / uResPast.x, 1.0) : vec2(-1.0);
+  return q.z > 0.0 ? 0.5 + 0.5 * q.xy / (q.z * uTanPast) * vec2(uResPast.y / uResPast.x, 1.0) : vec2(-1.0);
 }
 
 void main() {

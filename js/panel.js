@@ -1,4 +1,5 @@
 import { RAD } from './constants.js';
+import { pitchLimit } from './cupola.js';
 import { fieldOfView } from './camera.js';
 import { state } from './state.js';
 import { showLabels, hero, panel, fsButton, langSelect } from './labels.js';
@@ -13,14 +14,15 @@ import { steers } from './steering.js';
   // at the Earth under the eye).
   let drag = null;
   heroCanvas.addEventListener('pointerdown', e => {
-    drag = { x: e.clientX, y: e.clientY, yaw: state.yaw, pitch: state.pitch };
+    drag = { x: e.clientX, y: e.clientY, yaw: state.yaw, pitch: state.pitch, fov: fieldOfView() };
     heroCanvas.setPointerCapture(e.pointerId);
   });
   heroCanvas.addEventListener('pointermove', e => {
     if (!drag) return;
-    const k = fieldOfView() / heroCanvas.clientHeight;
+    const k = drag.fov / heroCanvas.clientHeight;
     state.yaw = drag.yaw - (e.clientX - drag.x) * k;
-    state.pitch = Math.min(90 * RAD, Math.max(-90 * RAD, drag.pitch + (e.clientY - drag.y) * k));
+    const aim = drag.pitch + (e.clientY - drag.y) * k;
+    state.pitch = state.cupola ? pitchLimit(aim) : Math.min(90 * RAD, Math.max(-90 * RAD, aim));
     update();
   });
   const endDrag = () => { drag = null; };

@@ -62,6 +62,7 @@ import { RAD, CRUISE } from './constants.js';
   };
   const lowLightKey = () => [lowKey(), ...lowLimit()].join();
   const state = {
+    cupola: false,
     time: 15, day: 80, moonAge: 13, haze: 1, yaw: 45 * RAD, pitch: -8 * RAD,
     elev: 0, sun: [0, 1, 0], sunOn: 1, moon: [0, 1, 0], moonI: 0, sky: new Float32Array(9),
     alt: CRUISE, cloud: 0.5, wind: 6, light: [0, 1, 0], lightI: 1, lightShare: 1,

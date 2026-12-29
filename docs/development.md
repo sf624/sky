@@ -65,6 +65,7 @@ debug overlay shows them so).
 | `haze` | 0 to 6, 0.05 | 1 | Multiplier on the aerosol (an optical depth of 0.09 at 550 nm at 1, a clear day; see [The air](design.md#the-air)) |
 | `wind` | 1 to 15, 0.5 | 6 | Wind over the sea, m/s |
 | `alt` | 0.3 to 400, any | 11 | Altitude of the eye, km. The slider is even in km (20 m a step) up to 13 km and even in log(h) above (0.57 % a step); the value beside it takes a number typed in m or km (a bare number from 300 on is metres) |
+| `cupola` | 0 or 1 | 0 | [ISS Cupola](manual.md#iss-cupola). At 1 start level at 400 km, heading 0, looking straight down. `heading` turns the station. `yaw` (default the heading) and `pitch` (−90 to 0) point the eye. `speed` defaults to 27600 km/h in this view. |
 | `speed` | 0 to 30000 | 900 | Speed, km/h. 0 stands still, and drawing stops once the picture is clean. Up to 3000 rounded to 50 (as when the slider ended there); above, as given. The slider: steps of 50 up to 1000, then 40 steps even in log up to 30 000 |
 | `cloud` | 0 to 1, 0.01 | 0.5 | Amount of low cloud |
 | `mid` | 0 to 1, 0.01 | 0 | Amount of middle cloud (altocumulus, altostratus; see [design.md](design.md#middle-clouds)). Nothing of it is compiled until it is over 0 |
@@ -442,7 +443,8 @@ request; an `undecided` view is not a pass: run it again (`--views`,
 Each frame draws the scene (`fs`) into the frame texture, then `mean`
 and `show`. At `high` and `max` when the canvas is larger than the picture,
 two draws of `enlarge` take the place of `show`. A sun close enough to the
-view adds `dazzle` over the finished canvas. The clouds have their own
+view adds `dazzle` over the finished canvas. In the station view the last
+draw adds the [Cupola](design.md#iss-cupola). The clouds have their own
 passes before the scene, each only with its layer. For low clouds the
 first stage of the light (`fs` with `CLOUD_PASS` and `uStage` 0) draws a
 quarter of the pixels.
@@ -1295,7 +1297,7 @@ npx eslint                # every file; or npx eslint js/hud.js
 **glslang** checks the shaders outside the browser:
 `node tools/sky.mjs glsl` starts the page in headless Chrome at each
 quality level and in a few states (cirrus and middle clouds on and off,
-the land, over orbit's 30 km), records every text the page hands to the
+the land, views above 30 km and the Cupola), records every text the page hands to the
 compiler (the vertex shader, and each program's fragment shader with its
 defines and with or without the middle clouds' lines), and runs
 `glslangValidator -S frag` (or `-S vert`) on each distinct text alone. The
