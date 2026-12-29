@@ -1499,6 +1499,49 @@
    "note": "flatPlate with a threshold for a grey film over a dark sea (luma 80, relief under 2): 0.058 with the film, 0.010 without."
   },
   {
+   "name": "broken-deck-lip-2.5km",
+   "q": "date=319&alt=2.5&cloud=0.75&time=13&pitch=-30",
+   "reported": "2026-12-02 (#8)",
+   "wrong": "A smooth, glossy lip along the gap over the sea on the left. The cloud looks like melted wax.",
+   "measures": [
+    {
+     "measure": "flatPlate",
+     "region": [
+      0.12,
+      0.52,
+      0.32,
+      0.35
+     ],
+     "luma": 80,
+     "grad": 2,
+     "max": 0.027
+    },
+    {
+     "measure": "lumaPct",
+     "region": [
+      0.12,
+      0.52,
+      0.32,
+      0.35
+     ],
+     "p": 50,
+     "min": 94
+    },
+    {
+     "measure": "grain",
+     "region": [
+      0.12,
+      0.52,
+      0.32,
+      0.35
+     ],
+     "max": 2.55
+    }
+   ],
+   "bad": "main after #352",
+   "note": "Limit the largest flat patch in the light grey cloud. Keep cloud in the gap and check for grain so a hole or a scattering of specks cannot pass for a rougher edge."
+  },
+  {
    "name": "tower-dusk-line-3km",
    "q": "date=172&time=18.9&alt=3&at=33,53.9&yaw=35&pitch=3&cloud=0.5",
    "reported": "2026-11-24",
