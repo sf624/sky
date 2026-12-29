@@ -762,6 +762,21 @@ export function starColour(img, { region: box, k = 4, t = 12, tMax = 40, r = 1, 
   return s[1] > 0 ? (of === 'rg' ? s[0] : s[2]) / s[1] : 0;
 }
 
+// In a pair of pictures of the same sky, how far did the bright points
+// move? The median distance to the nearest peak in the other picture,
+// in both directions. A few faint stars can come or go between scales.
+export function starDrift(imgs, { region: box, k = 4, t = 20, n = 12 } = {}) {
+  if (imgs.length !== 2 || imgs[0].w !== imgs[1].w || imgs[0].h !== imgs[1].h) {
+    throw new Error('starDrift needs two pictures of the same size');
+  }
+  const peaks = (img) => lightPoints(region(img, box), k, t).sort((p, q) => q.over - p.over);
+  const [a, b] = imgs.map(peaks);
+  if (a.length < n || b.length < n) return Infinity;
+  const offsets = (from, to) => from.slice(0, n).map((p) =>
+    to.reduce((d, q) => Math.min(d, Math.hypot(q.x - p.x, q.y - p.y)), Infinity));
+  return median([...offsets(a, b), ...offsets(b, a)]);
+}
+
 // starShape: the shape of the brightest points of light. For each of the opt.n (default 12) points of
 // `stars` that stand furthest over their surroundings (opt.t default 30), in a window of (2r+1)^2 px (opt.r
 // default 6): the luma over the median of the window's rim, where it is at least a quarter of the point's own;
@@ -1157,4 +1172,4 @@ export function straightRun(img, { region: box, pct = 80, tol = 8, gap = 3, step
   return best;
 }
 
-export const MEASURES = { darkPieces, blobRelief, tileRepeat, straightRun, fray, outlineWidth, foamCover, foamLight, foamRepeat, foamBig, foamWays, foamWind, foamLong, lumaPct, brightColour, meanColour, cover, coverRise, coverFall, exposureStep, balanceStep, lumaRise, flatPlate, clumping, regularity, spectrumPeak, detailScale, specksCv, speckDensity, grain, pixelPairs, verticalWalls, edgeRatio, relief, blobSize, lineDip, columnJump, patchStops, stars, starLight, starColour, starShape, texture, fringe, rollEven, rollLong };
+export const MEASURES = { darkPieces, blobRelief, tileRepeat, straightRun, fray, outlineWidth, foamCover, foamLight, foamRepeat, foamBig, foamWays, foamWind, foamLong, lumaPct, brightColour, meanColour, cover, coverRise, coverFall, exposureStep, balanceStep, lumaRise, flatPlate, clumping, regularity, spectrumPeak, detailScale, specksCv, speckDensity, grain, pixelPairs, verticalWalls, edgeRatio, relief, blobSize, lineDip, columnJump, patchStops, stars, starLight, starColour, starDrift, starShape, texture, fringe, rollEven, rollLong };

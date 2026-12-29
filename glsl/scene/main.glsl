@@ -820,7 +820,8 @@ void main() {
     // of 153 rows or fewer (a window some 300 high at `low`) needs those
     // for its faint stars to show at all: none there, all of it from
     // about 203 rows.
-    float correction = 0.8 * coarse * smoothstep(0.17, 0.225, spot);
+    float roundness = coarse * smoothstep(0.17, 0.225, spot);
+    float correction = 0.8 * roundness;
     float gain = mix(spot, 1.0, coarse);
     float faint = 1.0 + 0.1 * (1.0 - smoothstep(0.2, 0.4, spot));
     float strong = mix(0.6, 1.0, spot);
@@ -851,9 +852,10 @@ void main() {
       vec3 sl = uSky * t.xyz;                        // the star in local axes
       float ahead = dot(sl, uCam[2]);
       // Both corrections use the distance from this sample to the star
-      // on the screen. Their ranges do not overlap. Both gains stay
-      // below five, so a weight below .0002 cannot reach the .001 cut.
-      if ((fine > 0.0 || correction > 0.0) && w > 0.0002 && ahead > 0.0) {
+      // on the screen. Their ranges do not overlap. On a coarse grid the
+      // gain is at most 4^0.4 / 0.2, so a weight below .00009 cannot pass
+      // the .001 cut. The fine grid has a smaller gain.
+      if ((fine > 0.0 || correction > 0.0) && w > 0.00009 && ahead > 0.0) {
         vec2 slope = vec2(dot(sl, uCam[0]), dot(sl, uCam[1])) / ahead;
         vec2 delta = gl_FragCoord.xy + uJitter - 0.5 * uRes - slope / pix;
         if (fine > 0.0) {
@@ -864,12 +866,20 @@ void main() {
           float focus = gain * mix(1.7, 2.5, bright);
           w = mix(w, focus * exp(lf - dot(delta, delta) / (radius * radius)), fine);
         } else {
-          // A tight Gaussian gains light when centred on a ray and loses
-          // it between rays. The first harmonic of its sampled sum in each
-          // axis has amplitude 2 exp(-(PI r)^2), r in pixels. Include the
-          // projection off axis. Leave some variation to keep faint peaks.
-          float radius = PI * rad / (pix * ahead);
-          vec2 ripple = 2.0 * exp(-radius * radius * (1.0 + slope * slope));
+          // The projection stretches the spot along the slope. Shorten
+          // just that axis, to match the transverse radius. Restore the
+          // lost light with some allowance for the night's steep curve.
+          float radius = rad / (pix * ahead);
+          float axis2 = 1.0 + roundness * dot(slope, slope);
+          float stretch = dot(delta, slope) * ahead / radius;
+          w *= pow(min(axis2, 4.0), 0.4) * exp(-roundness * stretch * stretch);
+          // The remaining stretch affects the first harmonic of the
+          // sampled light. Estimate it after a mild power curve, then
+          // undo the power on the amplitude to correct the linear light.
+          vec2 spread = (1.0 - roundness) * slope * slope / axis2;
+          const float power = 1.2;
+          float r = PI * radius;
+          vec2 ripple = (2.0 / power) * exp(-r * r * (1.0 + spread) / power);
           vec2 weight = 1.0 + min(ripple, vec2(0.9)) * cos(2.0 * PI * delta);
           w /= mix(1.0, weight.x * weight.y, correction);
         }

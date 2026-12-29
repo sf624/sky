@@ -7636,6 +7636,46 @@
    ],
    "bad": "#325",
    "note": "Keep the low ceiling pale and leave room for detail in it. The explicit layers also work on builds before the Rain clouds menu item."
+  },
+  {
+   "name": "stars-scale-low-11km",
+   "q": "date=200&time=23&alt=11&moon=0&yaw=10&pitch=25&cloud=0&cirrus=0&speed=900&heading=0&bank=0&hud=0&quality=low",
+   "size": "1600x900",
+   "sweep": {
+    "param": "res",
+    "values": [
+     0.81,
+     1
+    ]
+   },
+   "reported": "2026-12-29",
+   "wrong": "Stars shift sideways on Low when the frame grows to full size after a turn (#49, #73).",
+   "measures": [
+    {
+     "measure": "starDrift",
+     "label": "left edge, px",
+     "region": [
+      0,
+      0.05,
+      0.24,
+      0.9
+     ],
+     "max": 1.5
+    },
+    {
+     "measure": "starDrift",
+     "label": "right edge, px",
+     "region": [
+      0.76,
+      0.05,
+      0.24,
+      0.9
+     ],
+     "max": 1.5
+    }
+   ],
+   "bad": "#345",
+   "note": "Two scales at the same point in flight. On #345 the median shifts were 4 pixels at the left and 3 at the right. Check both edges as well as the centre."
   }
  ]
 }

@@ -27,6 +27,21 @@ test('constants: the angles, the quality levels in order, the drawing limits, th
   assert.ok(C.ALT_MIN < C.CRUISE && C.CRUISE < C.ALT_MAX);
 });
 
+test('sizes: the smaller frame covers the picture at its vertical scale', () => {
+  const { frameSize } = M.sizes;
+  assert.deepEqual(frameSize([730, 411], 0.5), [366, 206]);
+  assert.deepEqual(frameSize([730, 411], 0.81 * 0.5), [295, 166]);
+  assert.deepEqual(frameSize([720, 1280], 0.5), [360, 640]);
+  for (const size of [[1, 1], [412, 915], [730, 411], [894, 335]]) {
+    const [w, h] = size, [width, height] = frameSize(size, 0.5);
+    for (const scale of [0.5, 0.6, 0.81, 1]) {
+      const [x, y] = frameSize(size, scale * 0.5);
+      assert.ok(x > 0 && y > 0 && x <= width && y <= height);
+      assert.ok((x - 1) * h < w * y && w * y <= x * h);
+    }
+  }
+});
+
 test('sizes: the drawn size keeps to the drawing limit, which the setter changes', () => {
   const { setHeroPixels, drawnSize, shownSize } = M.sizes, { HERO_PIXELS } = M.constants;
   globalThis.window = { devicePixelRatio: 2 };
