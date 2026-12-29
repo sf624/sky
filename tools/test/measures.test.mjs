@@ -326,6 +326,17 @@ test('starColour: the colour of the faint points\' light over their surroundings
   assert.equal(M.starColour(pic(200, 50, (x, y) => (x === 20 && y === 25 ? [120, 160, 220] : sky)), { scale: 200 }), 0);
 });
 
+test('starDrift measures peak motion even when the stars change brightness', () => {
+  const sky = (dx, dy, bright) => pic(80, 40, (x, y) =>
+    [12, 36, 64].includes(x - dx) && y === 16 + dy ? (x < 30 ? bright : 130) : 8);
+  const a = sky(0, 0, 230), b = sky(3, -4, 90);
+  assert.equal(M.starDrift([a, sky(0, 0, 90)], { n: 3 }), 0);
+  for (const pair of [[a, b], [b, a]]) assert.equal(M.starDrift(pair, { n: 3 }), 5);
+  assert.equal(M.starDrift([a, b], { n: 4 }), Infinity);
+  assert.throws(() => M.starDrift([a]), /two pictures/);
+  assert.throws(() => M.starDrift([a, pic(80, 39, () => 0)]), /same size/);
+});
+
 test('starShape: points near 1, dotted streaks well over 2', () => {
   // Gaussian points of a pixel and a half across, and the same points copied four times, 4 px apart along a slope.
   const at = (list) => (x, y) => 8 + list.reduce((s, [px, py, v]) => s + v * Math.exp(-((x - px) ** 2 + (y - py) ** 2) / 0.6), 0);

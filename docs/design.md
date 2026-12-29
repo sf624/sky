@@ -152,7 +152,7 @@ select).
 | Module | What it holds |
 |---|---|
 | `constants.js` | Geometry, flight, texture, meter and exposure constants; the quality levels (`QUALITY`, `LEVELS`); `towerLobes`. |
-| `sizes.js` | The drawing limit (`heroPixels`), the drawn and shown sizes of a canvas. |
+| `sizes.js` | The drawing limit (`heroPixels`), the drawn and shown sizes of a canvas, the size of a smaller frame. |
 | `atmosphere.js` | The model of the air and its tables: depths, multiple scattering, haze (see [The air](#the-air)). |
 | `state.js` | The low and middle layers' records, `state` (the view, the light, the weather), `builtHaze`. |
 | `astronomy.js` | Directions, the sun, sidereal time, the clocks, the moon's place, `horizonDip`. |
@@ -5918,12 +5918,27 @@ all dimmed and reddened by the air:
   transition uses the magnitude after the adjustment for dusk or moonlight.
   This keeps the faint points visible while limiting the extra light
   from a bright spot enlarged to the final picture.
+
+  Towards the sides, shorten the long axis of the projected spot. For
+  a star at slope `s` on the image plane its transverse radius `r` is the
+  angular radius divided by the angle of a pixel at the centre and by
+  the cosine of the angle off axis. The long radius is `r √(1 + s·s)`.
+  Let `c` go from 0 to 1 with the motion correction below. Multiplying
+  the Gaussian by `exp(−c (x·s)² / ((1 + s·s) r²))`, for offset `x` in
+  pixels, divides the long radius by `√A` with `A = 1 + c s·s`. At full
+  strength the spot is round. Restore some of the lost light with a
+  peak gain of `min(A, 4)^0.4`. The gain stays below the square root to
+  allow for the night's tone curve.
 - **In motion.** On a coarse grid the sum of a sampled Gaussian depends
   on where the star falls between rays. In one dimension the first
   harmonic of the sum, relative to its mean, is
   `2 exp(−π²r²) cos(2πx)`, for a profile `exp(−x²/r²)` with radius `r`
-  and offset `x` in pixels. We use the star's projected offset from the
-  jittered ray and include the widening away from the screen centre.
+  and offset `x` in pixels. Use the star's offset from the jittered
+  ray. For each axis multiply `r²` by `1 + (1 − c) sᵢ² / A` to include
+  the remaining stretch in that direction. A power curve `p` narrows
+  the displayed spot, dividing its squared radius by `p`. We approximate
+  the curve by `p = 1.2` and divide the amplitude by `p` too, a first
+  order correction to the light before the curve.
   The horizontal and vertical first harmonics give an approximate factor
   `(1 + hx)(1 + hy)`. We cap each amplitude at 0.9 and divide the core by
   a blend from 1 towards this factor, reaching 80% at 450 rows. On the
@@ -7539,7 +7554,15 @@ distance went back to the sea sooner, the light would stay on the sea
 and trail behind a near cloud in flight, in streaks.
 
 **A frame smaller than the picture** (`UPSCALE`, the levels with `frame`
-under 1). All the rays of a frame cross their pixels at the same place,
+under 1). The camera measures both axes in units of the height.
+`frameSize` rounds the number of rows and takes just enough columns
+to cover the picture at that scale. `mean` lines up the centres of
+the frame and the picture. It maps the distance from the centre
+along either axis by the ratio of their heights. Stretching the frame
+to fit the width would move stars near the sides whenever rounding
+changed the aspect ratio, for instance as a turn came to a stop.
+
+All the rays of a frame cross their pixels at the same place,
 `uJitter`, which `mean` is given too. At rest (`uTrust` 63), each pixel of
 the picture takes the ray that fell nearest its middle, weighed by how near
 (`exp(-2 d^2)`, `d` in the picture's pixels: 1 on the middle, 0.13 a
