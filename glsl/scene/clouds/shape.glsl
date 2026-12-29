@@ -312,10 +312,9 @@ float cloudShape(vec3 p, float lod, bool fine, out float y, out vec4 q, out floa
     // stand in the sheet: the march's stride by it would not see them.
     if (d <= 0.0 && heapMix <= 0.0) sheetGap = max(t + dip - (1.0 + rise) * pow(max(1.0 - (1.0 - am) / max(shape, 1e-3), 0.0), 1.0 / k), 0.0) * a.depth;
   }
-  // And a veil lies at the base of a closed sheet, which the fine noise
-  // does not erode: through the thinnest places between cells one sees
-  // grey cloud, not the sea (pits through a sheet were dark specks from far
-  // above). Only under a sheet that the fine noise cannot take away (its
+  // Keep a veil at the base of a closed sheet. Between cells one sees
+  // grey cloud through the thinnest places. Holes down to the sea were
+  // dark specks from far above. Keep it only under a thick enough sheet (its
   // field over a third of what it may be at most, as a closed deck's is at
   // its base everywhere): where the cover was closing and the sheet thin,
   // the noise took the sheet and left the veil, a smooth film of haze with
@@ -524,6 +523,14 @@ float cloudField(vec3 p, float lod, bool fine, out float y, out float bump, out 
     // (Less CF_CUT first: the thinnest of it, a skirt of specks smaller
     // than a step of the march, was a grain in the air round a tower.)
     dn -= CF_CUT * mix(0.5, 1.0, formAt);
+    // A sheet breaking up into heaps can lose its surface and leave
+    // a smooth, bright lip along a gap. Thin the veil there with the
+    // same carving as the cloud above it, before sharpening the edge.
+    // Keep the veil whole between the cells of an unbroken sheet.
+    if (under > 0.0) {
+      float broken = smoothstep(0.0, 0.16, formAt);
+      under *= mix(1.0, smoothstep(-0.18, 0.2, dn), broken);
+    }
     if (heapMix > 0.0) {
       // A heap: the heads move the dome's surface, in km (none at the base, which is flat).
       // (Nor do they stand out farther than they are high over the base: a heap widens upwards from a flat base, and

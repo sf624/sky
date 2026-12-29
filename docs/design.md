@@ -1975,9 +1975,13 @@ the joins between its kinds drew flat-topped blocks, walls and rims.)
   `CF_FLOOR` = 0.6 under the shape closes the cover instead: the amount
   takes no more, and a closed sheet keeps the relief of its top. A veil
   lies at the base of a closed sheet (`CF_VEIL`: density 0.4, fading over
-  the lowest 0.3 of the depth), which the fine noise does not erode:
-  through the thinnest places one sees grey cloud, not the sea. (Pits
-  through a sheet were dark specks from far above.) The veil lies only
+  the lowest 0.3 of the depth). Through the thinnest places between cells
+  one sees grey cloud. Holes down to the sea looked like dark specks from
+  far above. As the sheet breaks into heaps (`formAt` from 0 to 0.16),
+  the fine noise also thins the veil. Its density follows the field
+  after erosion, before sharpening (`smoothstep` from −0.18 to 0.2).
+  A smooth lip of cloud used to show where the noise had cut back the
+  cloud above it at the edge of a gap. The veil lies only
   under a sheet that the fine noise cannot take away (its field before the
   noise over 0.28 to 0.33 of the amount; a closed deck's is over 0.33 at
   its base everywhere): where the cover was closing and the sheet thin, the
