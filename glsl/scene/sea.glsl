@@ -275,17 +275,20 @@ float mirrorWeight(float c) { return c * (0.02 + 0.98 * pow(1.0 - c, 5.0)) * wat
 // that grid and the next for the widths between), from a hash of the cell.
 // They stay put on the sea: a still holds still, and in flight the grain
 // moves with the water.
-vec2 tiltCell(vec2 c, float n, float k) {
+vec3 tiltCell(vec2 c, float n, float k) {
   c -= n * floor((c + 0.5) / n);                     // the map repeats (by hand: see the GLSL rules on mod)
   uint h = ihash(uint(c.x) + ihash(uint(c.y) + ihash(uint(k) + 0x51ed27u)));
   // Each the sum of two bytes: a triangle, near enough to a Gaussian once eight cells are mixed.
   vec4 b = vec4(h & 255u, (h >> 8u) & 255u, (h >> 16u) & 255u, h >> 24u);
-  return (vec2(b.x + b.y, b.z + b.w) - 255.0) / 104.51;
+  // Swapping either pair leaves the tilt alone. The order of the two
+  // bytes gives a sign with mean zero even at a given tilt.
+  float contrast = (sign(b.x - b.y) + sign(b.z - b.w)) * 0.707107;
+  return vec3((vec2(b.x + b.y, b.z + b.w) - 255.0) / 104.51, contrast);
 }
-vec2 footprintTilt(vec2 x, float width) {
+vec3 footprintTilt(vec2 x, float width) {
   // Up to cells of 2 km (FACET 2^12: beyond, a cell is no whole share of the map).
   float level = clamp(log2(width / FACET), 0.0, 12.0), k0 = floor(level), f = level - k0;
-  vec2 sum = vec2(0.0);
+  vec3 sum = vec3(0.0);
   // The four cells around the place in each of the two grids, in one loop
   // whose bound the compiler cannot know: one copy of the cell for
   // Direct3D's compiler, not eight (some 230 instructions fewer).
@@ -451,8 +454,14 @@ void addSea(vec3 pg, vec3 d, float t, vec3 od, float betaM, float extM, float vi
   // sees the faces turned towards it). The cells are as wide as the
   // footprint is long: seen aslant they are streaks along the horizon, a
   // pixel high, as the crests one behind the other are.
-  few = min(few, 0.22 * cv * cv);
-  vec2 grain = footprintTilt(x, GRAIN_CELL * along), tilt = sqrt(0.5 * few) * grain;
+  // In sunlight give a quarter less of the variance to the tilt, which
+  // otherwise shows as a grainy ring around a smooth centre. The moon
+  // has its own sparkles. uLightI is uLightShare for the sun and at
+  // most 2.5e-6 times as much for the moon (see celestial).
+  bool sunGlitter = uLightI > 0.5 * uLightShare;
+  few = min(sunGlitter ? 0.75 * few : few, 0.22 * cv * cv);
+  vec3 grain = footprintTilt(x, GRAIN_CELL * along);
+  vec2 tilt = sqrt(0.5 * few) * grain.xy;
   float s2g = s2r - few;
 
   // Whitecaps: foam where the waves drawn break, and where they broke.
@@ -553,7 +562,14 @@ void addSea(vec3 pg, vec3 d, float t, vec3 od, float betaM, float extM, float vi
     float ch = max(dot(hv, n), 1e-3);
     vec2 zh = -vec2(dot(hv, ex), dot(hv, ez)) / ch - slope - tilt;
     float F = 0.02 + 0.98 * pow(1.0 - clamp(dot(hv, -d), 0.0, 1.0), 5.0);
-    float glint = F * exp(-dot(zh, zh) / s2g)
+    float z = exp(-dot(zh, zh) / s2g);
+    // Even two patches with the same mean tilt can have different
+    // numbers of faces pointing at the sun. Vary the centre as well as
+    // the sides of the bell, keeping its integral and its variance
+    // (see design). The variation dies away with the tilt.
+    float contrast = sunGlitter ? min(0.6, 1.85 * sqrt(few / s2r)) * clamp(grain.z, -1.0, 1.0) : 0.0;
+    float density = z * (1.0 + contrast * (0.5 + z * (4.5 * z - 4.0)));
+    float glint = F * density
                 / (4.0 * PI * s2g * max(cv, 1e-3) * ch * ch * ch * ch)
                 / (1.0 + waveShade(max(cv, 1e-3), s2) + waveShade(c, s2));
 #if Q_SPARKLE
