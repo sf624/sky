@@ -738,7 +738,7 @@ void addSea(vec3 pg, vec3 d, float t, vec3 od, float betaM, float extM, float vi
     // where the sea showed.)
     if (wSky.x + wSky.y + wSky.z > UNSEEN(0.0)) {
       vec4 dSky[3], cS[3], cM[3];
-      for (int k = 0; k < 3; k++) dSky[k] = SKY_UNIT * 0.5 * uNight * pow(uWL[k], vec4(-3.0));
+      for (int k = 0; k < 3; k++) dSky[k] = SKY_UNIT * 0.5 * (uNight * pow(uWL[k], vec4(-3.0)) + (uAurora > 0.0 ? uAurLight[k] : vec4(0.0)));
       if (uSunI > 0.0) {
         cloudSky(CB, dot(n, uSun), cS);
         for (int k = 0; k < 3; k++) dSky[k] += 2.0 * uSunI * uSkyEnc * textureLod(uSkyLight, vec2(0.5 / 16.0, (float(k) + 0.5) / 3.0), 0.0) * cS[k];
@@ -766,6 +766,12 @@ void addSea(vec3 pg, vec3 d, float t, vec3 od, float betaM, float extM, float vi
   // Under a cloud less light comes down to the water, of any kind.
   for (int k = 0; k < 3; k++) {
     vec4 sky = uSunI * msS[k] + uMoonI * msM[k];
+    if (uAurora > 0.0) {
+      sky += 0.25 * uAurLight[k];
+      // (Its mirror image, without form: of the sky some 15 degrees and
+      // more over the horizon, as the waves are turned, dim there through the air.)
+      L[k] += T[k] * relief * Fm * down.y * (0.07 + 0.35 * max(-d.y, 0.0)) * aurFrom(k, normalize(vec3(d.x, max(-d.y, 0.0) + 0.25, d.z)));
+    }
     L[k] += T[k] * (relief * Fm * mix(mir[k], S[k], seen) + down.y * 1.6 * (SEA_BODY(k) + foam.x + foam.y * PLUME[k]) * sky);
   }
 }

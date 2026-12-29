@@ -42,6 +42,7 @@ fetch while the page is parsed. The vertex shader of every program is a string i
 | `ice.glsl` | `ice` | Draws the cirrus's map, ice and way once, at start or when cirrus is first shown (see [Cirrus](#cirrus)). |
 | `waves.glsl` | `waves` | Draws the map of the waves on the sea once, at start. |
 | `far.glsl` | `far` | Draws the map of far (`uFar` in `fs`, see `cloudLayer`) once, when the weather map is made: the weather map smoothed over tens of km. |
+| `aurora.glsl` | `aurora` | Integrates [auroral light](#aurora) along the camera rays before the scene. |
 | `scene.glsl` | `fs` | The scene draws air, clouds, sea, cirrus, sun, moon and stars. Its other `main` functions have programs of their own. `CLOUD_PASS` draws the [low clouds](#low-clouds) in two stages before the scene, with separate programs for the stages except in the view from orbit. `CIRRUS_PASS` draws the [cirrus](#cirrus) before the scene. `SHADOW_MAP` makes the clouds' depth maps, `TOPS_MAP` the map of the tops and `SKY_LIGHT` the sky's light on the clouds. On a page with middle clouds, more programs with their lines in the text (see [Middle clouds](#middle-clouds)). |
 | `mean.glsl` | `mean` | Joins each new frame of the aircraft's view to the picture so far. |
 | `show.glsl` | `show` | Copies that picture to the canvas, with dither. |
@@ -156,9 +157,10 @@ select).
 | `atmosphere.js` | The model of the air and its tables: depths, multiple scattering, haze (see [The air](#the-air)). |
 | `state.js` | The low and middle layers' records, `state` (the view, the light, the weather), `builtHaze`. |
 | `astronomy.js` | Directions, the sun, sidereal time, the clocks, the moon's place, `horizonDip`. |
+| `aurora.js` | The magnetic frame, oval boundaries, activity and light for the [aurora](#aurora). |
 | `stars.js` | The star texture, built from the catalogue's bytes (`buildStars(bin)`, `data/stars.bin`). |
 | `exposure.js` | Exposure, white balance, saturation, the eye. |
-| `flags.js` | What the address asks for at load: `?res`, `?enlarge=0`, `?land=1`, `?greys=0`; the address's parameters (`params`) and the record of `?stats` (`stats`). |
+| `flags.js` | What the address asks for at load: `?res`, `?enlarge=0`, `?land=1`, `?greys=0` and `?aurora`. Also the address's parameters (`params`) and the record of `?stats` (`stats`). |
 | `world.js` | The share of orbit, the weather at large, the land's place and axes, `farElev`. |
 | `celestial.js` | `celestial()`: the sun, the moon and the lights in `state`; the year asked for (`?year=`). |
 | `camera.js` | The camera of a view from the aircraft (`cameraOf`), the aircraft's own axes (`airframe`), and the view of the moment (`view`). |
@@ -674,8 +676,9 @@ the overlays; it takes no pointer, so a drag on it turns the eye.
   first) the time is local solar time: the sun is highest at 12:00 (due
   south north of the tropics), and the sun moves evenly along the ecliptic
   (`OBLIQUITY` = 23.44 degrees), at longitude 0 on day 80 (up to 1.5
-  degrees from the real sun). The longitude does not matter there: at the
-  same solar time the sky is the same at every longitude.
+  degrees from the real sun). At a fixed latitude, date and solar time,
+  changing the longitude moves the magnetic poles but leaves the sun,
+  moon and stars in place.
 - On the UTC clock (`?clock=utc`) the date and the time are a moment in
   UTC, and the observer stands at `state.lon` (135 degrees east at first).
   `sunAndSidereal` gives the sun's longitude and the local sidereal time
@@ -6230,6 +6233,61 @@ faint ring round a high sun. At 40 km, under the higher exposure, it ran
 into white 6 degrees round a high sun, inside a pale disc with a hard
 edge 26 degrees from the sun.
 
+## Aurora
+
+`auroraFor` in `js/aurora.js` places the eye in a magnetic frame.
+The axis is fixed at the [WMM2025 geomagnetic pole](https://www.ncei.noaa.gov/products/wandering-geomagnetic-poles)
+(80.85° N, 72.76° W). We use that geographic latitude on Sky's sphere.
+The projection of the Earth's rotation axis gives a fixed reference
+meridian even when the eye crosses a pole. Magnetic noon faces the sun.
+The flight advances the observer around the sphere, keeping track of
+the distance travelled across each wrap of the weather map.
+
+The three boundaries are Starkov's Fourier series in magnetic local
+time, evaluated with the coefficients in [Sigernes et al. (2011),
+Table 1](https://aurora.unis.no/doc/Sigernes_Oval.pdf#page=2).
+The outer boundary of the diffuse oval gives a conservative first
+test against the horizon. A second check samples that boundary around
+the oval. Activity varies smoothly with the simulated date and time
+unless `aurora` sets a Kp value. The two ends of the simulated year
+meet in value and slope. A shorter cycle modulates the brightness
+even at fixed Kp. These cycles give reproducible views without a
+forecast service.
+
+The renderer defers linking `aurora.glsl` until the oval is within
+reach and the estimated peak at the current exposure can show. While
+it links, the rest of the sky draws as usual. An active pass takes 64
+steps per ray at half the frame's width and height. It walks only the
+part of the ray between 88 and 500 km above the surface.
+
+Following [Lawlor and Genetti](https://www.cs.uaf.edu/~olawlor/papers/2010/aurora/lawlor_aurora_2010.pdf),
+we separate the light distribution along the oval from the emission
+profile with height. Each sample follows the dipole field to its
+footprint at 110 km. Five folded
+sheets on that surface give both the rays converging overhead and the
+long arcs seen from orbit. We integrate each sheet across a step to
+keep narrow rays from blinking as the eye moves.
+
+The [colours and forms of aurora](https://www.spaceweather.gov/content/aurora-tutorial)
+guide the height profiles. Green comes mostly from oxygen at 557.7 nm.
+A high red veil at 630.0 nm extends beyond the bright sheets in a storm.
+Nitrogen bands give the lower edge its violet tint. `auroraAt` reads
+two contributions per colour in kilorayleighs. The nearer part can
+lie between the eye and Earth in orbit. Clouds and air attenuate the
+farther part, and Earth hides it. The Moon lies beyond both.
+
+The scene converts these intensities to its twelve wavelength bands.
+Faint emission gets a larger gain than a bright core and the meter
+counts a fifth of the direct light. This is a camera rendering. For
+ambient light, 32 directions give the clouds and the surface an average
+colour and a direction. The sea uses this estimate for the light on
+the water. Individual curtains have no mirror image.
+
+The pattern moves during flight and clock playback, at up to 60 times
+real time. In motion, the temporal mean gives less weight to old sky
+pixels where the new radiance disagrees. Holding the flight and clock
+still lets the picture settle.
+
 ## Exposure and the tone curve
 
 The exposure follows the picture, as the eye or a camera's automatic
@@ -7446,7 +7504,8 @@ textures for it, each with a second texture beside it (`aux`):
   with `CIRRUS_PASS` and `CLOUD_PASS`), the two layers of a texture of
   RGBA32UI on unit 16 and of their depths (32-bit floats) on unit 17, of
   the frame's size, drawn before it and read by the scene at its pixel
-  (three layers once the page has middle clouds: their pass is the third);
+  (the third layer holds the middle clouds and a fourth holds the aurora
+  while it is visible, even without middle clouds);
 - `shot`: the new frame, drawn by `fs`: the colour with the level in alpha
   (the sunlight at the eye in the first three pixels, `outColor`), and the distance of what each pixel shows as its depth
   (`gl_FragDepth`, a 32-bit float texture: one target, see the loading);

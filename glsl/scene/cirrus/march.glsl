@@ -579,7 +579,7 @@ void cirrusLight(vec3 o, vec3 d, float extM, float tHigh, uvec3 bits, out vec4 H
   }
   // The sky's light (ciSky), the night's glow, and the light from below.
   for (int k = 0; k < 3; k++)
-    H[k] = a * ((1.0 - CI_FWD) * (uSunI * msS[k] + uMoonI * msM[k] + uNight * pow(uWL[k], vec4(-3.0))) + B[k]);
+    H[k] = a * ((1.0 - CI_FWD) * (uSunI * msS[k] + uMoonI * msM[k] + uNight * pow(uWL[k], vec4(-3.0)) + (uAurora > 0.0 ? aurFrom(k, d) : vec4(0.0))) + B[k]);
   // Towards the sun the sheet sends far more light than the sky round it
   // (thirty to fifty times, ten degrees off), more than the screen can
   // show: on the screen its thick and thin parts would be one white glow.

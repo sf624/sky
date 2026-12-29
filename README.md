@@ -19,7 +19,9 @@ and the stars, from the way light scatters.
 <a href="https://sf624.github.io/sky/?date=172&lat=35&time=18.5&alt=400&yaw=111.7&pitch=-12&cloud=0.5"><img src="docs/images/orbit.jpg" width="49%" alt="Rays around the sun and a thin blue band along the curve of the Earth, seen from 400 km"></a>
 </p>
 
-Click a picture to open the page with that view.
+Click a picture to open the page with that view. On a dark night near
+either magnetic pole you can also [watch the aurora from 11 km](https://sf624.github.io/sky/?date=351&time=22&lat=69.6&lon=24&moon=0&alt=11&yaw=180&pitch=14&cloud=0.4&cirrus=0&speed=900).
+The activity varies with the date and time in the simulation.
 
 ## How to use it
 
@@ -46,7 +48,7 @@ The panel at the bottom changes the time, the place, the weather and the flight:
 | **Now (clock)** | Today's date and the present time, in real time. |
 | **Here and now (pin)** | The sky where you are, now. The browser asks first; the place is sent nowhere. |
 | **Time**, **Date**, **Clock** | The time of day and the day of the year, in local solar time or UTC. |
-| **Latitude**, **Longitude** | Where you are. The longitude counts only on the UTC clock. |
+| **Latitude**, **Longitude** | Where you are. Longitude places you relative to the auroral oval on either clock. |
 | **Moon** | The age of the moon, 0 to 29.5 days. |
 | **Weather** | Nine skies, including **Rain clouds** for mist under a low ceiling. The die picks from the other eight. |
 | **Haze**, **Wind at sea** | A whiter horizon; a wider glare of the sun on the sea, and whitecaps. |

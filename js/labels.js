@@ -53,9 +53,8 @@ import { YEAR } from './celestial.js';
       : e < -6 ? T.nautical : e < -0.4 ? T.civil : e < 6 ? (state.sun[0] < 0 ? T.morning : T.evening) : T.day);
     latOut.textContent = T.latText(state.lat);
     lonOut.textContent = T.lonText(state.lon);
-    // On the solar clock the longitude changes nothing: it waits for the UTC clock.
-    lon.disabled = state.clock !== 'utc';
-    lon.parentNode.title = lon.disabled ? T.lonSolar : '';
+    // Longitude places us relative to the magnetic poles on either clock.
+    lon.parentNode.title = state.clock === 'solar' ? T.lonSolar : '';
     // On the UTC clock the moon is the moon of the moment: its age is shown, not set.
     moon.disabled = state.clock === 'utc';
     moon.parentNode.title = moon.disabled ? T.moonUTC : '';

@@ -63,6 +63,7 @@ void main() {
         // would leave nothing of the red.
         vec4 sky = unit * max(2.0 * sAmb * msS[k] + 4.0 * sLean * lhS[k], 0.5 * sAmb * msS[k]);
         C[k] = uSunI * sky + SKY_UNIT * sAmb * (2.0 * uMoonI * msM[k] + 0.5 * uNight * pow(uWL[k], vec4(-3.0)));
+        if (uAurora > 0.0) C[k] += SKY_UNIT * sAmb * 0.5 * aurFrom(k, d);
       }
     }
   }
@@ -132,6 +133,7 @@ void main() {
         // (The sky's unit from its table's highest height, CT.)
         vec4 unit = uSkyEnc * textureLod(uSkyLight, vec2(15.5 / 16.0, (float(k) + 0.5) / 3.0), 0.0);
         M[k] = uSunI * unit * 2.0 * sAmb * msS[k] + SKY_UNIT * sAmb * (2.0 * uMoonI * msM[k] + 0.5 * uNight * pow(uWL[k], vec4(-3.0)));
+        if (uAurora > 0.0) M[k] += SKY_UNIT * sAmb * 0.5 * aurFrom(k, d);
       }
     }
   }
@@ -909,6 +911,30 @@ void main() {
   if (glowNear > 0.0) {
     for (int k = 0; k < 3; k++) L[k] += uNight * glowNear * pow(uWL[k], vec4(-3.0));
   }
+  // The aurora, behind the clouds and the air (far: a ray to space alone)
+  // or before all of it (near: only from a height within or over it).
+  // Dimmed by the air as the other glows of the night, and lifted as they
+  // are where it is faint (glowSeen), but down to its own light at some
+  // AUR_SEEN kR only: at the other glows' level a bright moonless arc of
+  // 10 kR was drawn no brighter than the Milky Way.
+  float aurL = 0.0, aurKr = 0.0;
+  vec3 aurora = vec3(0.0);                           // as linear sRGB
+  if (uAurora > 0.0) {
+    vec3 an, af;
+    auroraAt(an, af);
+    if (ground || vis <= 0.0) af = vec3(0.0);
+    aurKr = dot(an + af, vec3(1.0, 0.3, 0.3));
+    vec2 aurSeen = vec2(AUR_GAIN.y + (AUR_GAIN.x - AUR_GAIN.y) / (1.0 + aurKr / AUR_SEEN), 1.0 - 0.5 / (1.0 + AUR_S10 * aurKr / GLOW_AIR));
+    // The Moon is behind both parts of a curtain, even on the unlit side of its disc.
+    for (int k = 0; k < 3; k++) {
+      vec4 depth = uBR[k] * od.x + extM * uMA[k] * od.y + uBO[k] * od.z;
+      vec4 al = (uAurLines[k] * an.x + uAurLines[k + 3] * an.y + uAurLines[k + 6] * an.z
+               + visX * exp(-aurSeen.y * depth) * (uAurLines[k] * af.x + uAurLines[k + 3] * af.y + uAurLines[k + 6] * af.z)) * aurSeen.x;
+      L[k] += al;
+      aurora += ISUN * vec3(dot(uWR[k], al), dot(uWG[k], al), dot(uWB[k], al));
+      aurL += dot(al, vec4(1.0));
+    }
+  }
   // Glare: light of the sun strayed inside the eye or the lens. Its shape is
   // the eye's, the CIE general disability glare function (CIE 146:2002;
   // Vos, 2003): a veiling luminance of 10 / t^3 + 5 / t^2 times the
@@ -1006,6 +1032,14 @@ void main() {
     dot(uWR[0], L[0]) + dot(uWR[1], L[1]) + dot(uWR[2], L[2]),
     dot(uWG[0], L[0]) + dot(uWG[1], L[1]) + dot(uWG[2], L[2]),
     dot(uWB[0], L[0]) + dot(uWB[1], L[1]) + dot(uWB[2], L[2]));
+  if (uAurora > 0.0) {
+    float y = max(dot(aurora, vec3(0.2126, 0.7152, 0.0722)), 0.0);
+    float lo = min(min(aurora.r, aurora.g), aurora.b);
+    float a = y / max(y - min(0.0, lo), 1.0e-18);
+    vec3 rgb = mix(vec3(y), aurora, a * 0.75);
+    col += rgb - aurora;
+    aurora = rgb;
+  }
   col = max(col, 0.0);                               // colours outside sRGB
   // The eye at night (after Krawczyk, Myszkowski and Seidel, 2005). Below
   // a few cd/m2 the rods take over from the cones, and colours fade into
@@ -1019,12 +1053,26 @@ void main() {
   // grey, not tan. Their grey is a little blue, as the night looks (the
   // "blue shift" of Jensen et al., 2001), but less: neutral grey read as a
   // black and white photograph.
+  // (Not the aurora, nor what it lights: they are drawn as photographs
+  // show them, in the lines' own colours and with the camera's gentler
+  // curve, by the share of the pixel's light that is theirs. What the
+  // aurora lights: as far as the pixel is no brighter than a white cloud
+  // under it.)
+  float aurShare = 0.0;
+  if (uAurora > 0.0) {
+    float on = (ground ? 1.0 : 1.0 - visX) * SKY_UNIT * 0.5 * dot(aurFrom(0, d) + aurFrom(1, d) + aurFrom(2, d), vec4(1.0));
+    // (The stars' light apart: with it, a faint star lowered the share and
+    // came out as a dark dot on the aurora.)
+    float stars = clamp(ISUN * dot(max(starRGBS.rgb, 0.0), vec3(1.0)) / max(dot(col, vec3(1.0)), 1e-30), 0.0, 0.999);
+    aurShare = clamp((aurL + on) / max(dot(L[0] + L[1] + L[2], vec4(1.0)) * (1.0 - stars), 1e-30), 0.0, 1.0);
+  }
   float rodShare = 0.0;
   if (uNightEye > 0.0) {
     float rods = ISUN * (dot(uWS[0], L[0]) + dot(uWS[1], L[1]) + dot(uWS[2], L[2]));
     float cd = CD * dot(col, vec3(0.2126, 0.7152, 0.0722));
     float wide = 1.0 - smoothstep(log(MESOPIC.x), log(MESOPIC.y), log(max(cd, 1e-12)));
     rodShare = uNightEye * mix(ROD_HALF / (ROD_HALF + cd), wide, uNightGrey);
+    if (uAurora > 0.0) rodShare *= 1.0 - aurShare;
     // A full moon's sky is dark but blue to the eye, where a quarter moon's
     // is grey: at the top of the rods' range the grey of blue light turns
     // blue (ROD_BLUE), as its luminance goes from SKY_BLUE.x to SKY_BLUE.y.
@@ -1058,6 +1106,9 @@ void main() {
     dot(uWG[0], G[0]) + dot(uWG[1], G[1]) + dot(uWG[2], G[2]),
     dot(uWB[0], G[0]) + dot(uWB[1], G[1]) + dot(uWB[2], G[2])));
   float metered = dot(col, vec3(0.2126, 0.7152, 0.0722)) - (1.0 - METER_GLINT) * glintY;
+  // (The aurora too: metered in full, a storm's came out darker on the
+  // screen than a quiet night's.)
+  if (uAurora > 0.0) metered -= (1.0 - AUR_METER) * dot(aurora, vec3(0.2126, 0.7152, 0.0722));
   float level = (log2(max(metered, 1e-30)) - uLogRange.x) / (uLogRange.y - uLogRange.x);
   col *= uExposure;
   // No shoulder that keeps the hue: each channel meets the curve below on
@@ -1219,6 +1270,9 @@ void main() {
 //[ middle clouds
   astray = max(astray, midAstray);
 //]
+  // The aurora moves by itself: a pixel of the sky counts its light as
+  // astray (see `uMoving` in "mean").
+  if (uAurora > 0.0 && tSeen < 0.0) astray = clamp(2.0 * aurL / max(dot(L[0] + L[1] + L[2], vec4(1.0)), 1e-30), 0.0, 1.0);
   // A star stays put, and a pixel that its light fills stays with it, by
   // its share of the light from 0.05 to 0.25: the cloud in front, which
   // gives the rest, is soft. Moved with a sheet by what the sheet hides,

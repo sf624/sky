@@ -90,8 +90,8 @@ import { RAD, CRUISE } from './constants.js';
     // date or the time is set.
     dayShift: 0,
     // The place, in degrees (north and east), and the clock the date and the
-    // time are read on: 'solar' (local solar time; the longitude does not
-    // matter) or 'utc' (see celestial).
+    // time are read on: 'solar' (local solar time) or 'utc' (see celestial).
+    // The auroral oval uses the longitude on both clocks.
     lat: 35, lon: 135, clock: 'solar',
   };
   let builtHaze = null;
