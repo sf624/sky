@@ -589,9 +589,15 @@ float cloudField(vec3 p, float lod, bool fine, out float y, out float bump, out 
 // higher up).
 float cloudExtinction(float f, float lod, float y, float body, float edge) {
   float x = clamp(f / edge, 0.0, 1.0);
-  float up = pow(max(y * (CT - CB), 0.0), 2.0 / 3.0);
+  float height = y * (CT - CB);
+  float up = pow(max(height, 0.0), 2.0 / 3.0);
+  // Let the sea fade through the base of a dry sheet. Move some water
+  // from the first few metres to just above them. A wet sheet already
+  // has a fringe of falling drops below the base.
+  float dry = clamp(0.07 + height * (0.3 / 0.09), 0.07, 0.37);
+  float sheet = clamp(up, mix(dry, 0.3, uWet), 1.2);
   // (Heaps are denser than a sheet: the air in them rises faster.)
-  return SIGMA * x * mix(clamp(up, 0.3, 1.2), clamp(1.6 * up, 0.6, 1.2), formAt);
+  return SIGMA * x * mix(sheet, clamp(1.6 * up, 0.6, 1.2), formAt);
 }
 
 // Extinction (per km) at p. fine: with the fine noise.
