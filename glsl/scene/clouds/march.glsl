@@ -248,7 +248,7 @@ void clouds(vec3 o, vec3 d, float ta, float tb, float jitter,
   float loss = 0.0, firstMist = -1.0, arrived = 0.0, arriving = 0.0;
   bool within = ta <= 0.0;
   float lead = within ? jitter * COARSE * dsAir : 1e9;
-  float t = ta + jitter * (within ? FINE * ds : COARSE * dsAir), wsum = 0.0, tsum = 0.0, formSum = 0.0, beyond = 1e9;
+  float t = ta + jitter * (within ? FINE * ds : COARSE * dsAir), wsum = 0.0, tsum = 0.0, formSum = 0.0, dipSum = 0.0, beyond = 1e9;
   // The first stage's rays round this pixel (3 by 3 of them, 6 pixels
   // across) met no cloud before the nearest that one of them met: the
   // clear air before it is not marched again, and the ray starts a little
@@ -414,6 +414,7 @@ void clouds(vec3 o, vec3 d, float ta, float tb, float jitter,
         // a whole deck still overhead. Keep its two-stream light intact
         // by giving those samples the same weight as a heap.
         formSum += w * (fog ? 1.0 : formAt);
+        dipSum += w * (fog ? 0.0 : sheetDip);
         Tc *= 1.0 - a;
         // (The depths are compared as what gets through: a log at every
         // step cost 0.3 ms of the frame.)
@@ -1339,6 +1340,19 @@ void clouds(vec3 o, vec3 d, float ta, float tb, float jitter,
     // From above, on the thick part of a sheet. The longer steps used
     // from far away lose more of the shade between the folds.
     float mu = dot(up, uLight), view = -dot(up, d);
+    // Looking across a sheet, the deeper folds see less of the light
+    // and the sky. Average their dip along the ray so that one step in
+    // a crease cannot darken the whole cloud. Fade into the slope below.
+    if (sheet > 0.0 && view > 0.05 && view < 0.90 && mu > 0.0) {
+      float across = smoothstep(0.05, 0.35, view) * (1.0 - smoothstep(0.55, 0.90, view));
+      // Stop shading the creases before they shrink to dark specks.
+      float resolved = 1.0 - smoothstep(1.0 / 64.0, 1.0 / 32.0, pix * tBar);
+      float shade = resolved * sheet * across * smoothstep(0.0, 0.06, mu) * smoothstep(0.0, 0.36, dipSum / wsum);
+      sOne *= 1.0 - 0.36 * shade;
+      sMany *= 1.0 - 0.38 * shade;
+      sAmb *= 1.0 - 0.13 * shade;
+      sLean *= 1.0 - 0.13 * shade;
+    }
     if (sheet > 0.0 && view > 0.55 && mu > 0.06 && mu < 0.82 && through < 0.10) {
       float sun = smoothstep(0.06, 0.20, mu) * (1.0 - smoothstep(0.45, 0.82, mu));
       float face = sheet * smoothstep(0.55, 0.90, view) * (1.0 - smoothstep(0.005, 0.10, through));
