@@ -7354,10 +7354,23 @@ light (red over blue 1.27 on its crests and 0.73 in its troughs after the
 balance, with the light of PR #219): the camera made it cream and blue
 (1.26 and 0.62 as shown), where photographs show grey-white with grey
 shade (1.09 to 1.18 and 0.76 to 0.79); with the law, about 1.14 and 0.74.
-The sky and the sea from high up, strong colours, do not move. The lit
-cloud of a sunset keeps its colour: the saturation is gone by then, and
-with it the law's effect. The meter's undoing (see above) follows the
-law as far as the weight can be told from the picture.
+The sky and the sea from high up, strong colours, do not move.
+
+With the sun about 6° up, even a cream cloud top can reach the top
+of that range and turn bright yellow. For warm, bright parts of the low
+clouds the camera widens the range by up to 2.5 times. A spread of 0.75
+then gets the same treatment as 0.3. The widening grows smoothly with
+the log of red over blue (0 to 0.4 after saturation), the luminance
+(0.25 to 0.8 before saturation) and the opacity of the cloud still
+visible through any layers in front of it. Seen from below, the edges
+of the cloud keep their warmth. The widening starts at eye level and
+grows smoothly to its full weight 650 m below the horizontal through
+the eye. Use the mean distance to the cloud along the ray for that drop.
+Blue shadows keep the usual range. At sunset the saturation is gone
+and with it the law's effect.
+
+The meter estimates the weight from the finished colour as before.
+It cannot recover how much of a pixel came from low cloud.
 
 ## The hero's mean over frames
 

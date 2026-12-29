@@ -1081,6 +1081,8 @@ void main() {
   // clouds): the night eye's view has black in it, the dark sea and the
   // sky away from the moon, where the gentler curve left a grey veil.
   vec3 looked = pow(col, vec3(uLook));
+  // Low cloud seen through any cirrus in front. Also used for tSeen below.
+  float wCloud = tBar > 0.0 ? (1.0 - Tc) * (cloudsFirst ? 1.0 : Th) : 0.0;
 #ifdef WEAK_LOOK
   // The weak-colour law (on by default; ?greys=0 turns it off): by day the camera's push of colour (the saturation
   // and the per-channel power) deepens strong colours only. A colour near
@@ -1094,7 +1096,17 @@ void main() {
   // lavenders and pinks were set with it, against photographs.
   vec3 spread = log(max(col, 1e-9));
   spread -= (spread.r + spread.g + spread.b) / 3.0;
-  float strong = smoothstep(WEAK_LOOK.x, WEAK_LOOK.y, length(spread));
+  // Under a low sun even a cream cloud top can cross the whole range
+  // above. Widen it for warm, bright low cloud seen from above, in
+  // proportion to how much shows through the layers in front. Leave
+  // the blue shadows and the warm edges seen against the sky alone.
+  float below = smoothstep(0.0, 0.65, -d.y * tBar);
+  float litLow = wCloud * smoothstep(0.25, 0.8, y0) * below;
+//[ middle clouds
+  if (tMid > 0.0 && tMid < tBar) litLow *= Tm;
+//]
+  float warm = smoothstep(0.0, 0.4, spread.r - spread.b);
+  float strong = smoothstep(WEAK_LOOK.x, WEAK_LOOK.y, length(spread) / (1.0 + 1.5 * warm * litLow));
   col = max(y0 + mix(1.0, uSaturation, strong) * (plain - y0), 0.0);
   lum = dot(col, vec3(0.2126, 0.7152, 0.0722));
   col = mix(col, vec3(lum), 0.85 * smoothstep(1.0, 6.0, lum));
@@ -1117,7 +1129,6 @@ void main() {
   // enough of what is behind or give enough of its light, or else as far
   // as the sea; the sky is infinitely far. A thin sheet counts when nothing
   // else is there, or when it hides the rest.
-  float wCloud = tBar > 0.0 ? (1.0 - Tc) * (cloudsFirst ? 1.0 : Th) : 0.0;
   float wHigh = tHigh > 0.0 ? (1.0 - Th) * (cloudsFirst ? Tc : 1.0) : 0.0;
   // A wisp that hides little of the dark sea still gives much of the
   // light. Counted as sea, that light would stay on the sea while the
