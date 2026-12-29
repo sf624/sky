@@ -2521,9 +2521,19 @@ grows with them.
   The change fades in as the layer goes from heaps to sheet, and out
   towards the horizon. It also fades out as the original spacing
   towards the light at entry grows from 90 to 135 m. Far above the
-  deck, finer reads made spots. The stride along the view keeps its
-  range. Shortening that too left holes in the deck seen at a shallow
-  angle from 2.3 km.
+  deck, finer reads made spots.
+- On `low` the first stage also takes shorter steps in cloud when
+  looking down at a deck. This brings out the lit faces between dark
+  hollows. Leave the stride in clear air alone. On hitting cloud, cut
+  `ds` by up to 70 % before deciding how far to walk back. Return to
+  the usual length between 15 and 50 % of the step budget. Limit the
+  view step used to set the spacing towards the light to 50 m before
+  applying its share and the usual lower bound.
+  Both changes fade in as the downward component of the ray goes
+  from 0.1 to 0.3. Shortening the stride on shallower rays too left
+  holes in the deck seen from 2.3 km. They also fade in with cover
+  as above, and out as the view step at entry grows from 450 to
+  800 m. At orbital heights the deck keeps its old spacing.
 - From far above, the reads of a heap's shape (its heads large and small,
   the sharpness of its edge) keep a level of detail: no coarser than
   `HEAP_LOD` = -2.4, as finely as from 11 km at 720 lines, and the mean

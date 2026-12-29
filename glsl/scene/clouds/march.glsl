@@ -202,11 +202,17 @@ void clouds(vec3 o, vec3 d, float ta, float tb, float jitter,
   // Looking down on a deck, Low's long steps blurred the folds in the
   // light map and left dark pits between the heads. Halve the step's
   // share of the filter width and of the spacing towards the light.
-  // Keep the stride along the view. With shorter strides the map ran
-  // out of steps and showed the sea through the deck on shallow rays.
+  // On shallow rays keep the stride along the view. With shorter
+  // strides the map ran out of steps and showed the sea through.
   // Fade out as the first spacing towards the light at the top of
   // the layer reaches 90 to 135 m. Finer reads far above made spots.
   float nearby = 1.0 - smoothstep(HEAP_HOLD.z, HEAP_HOLD.w, 0.6 * ds);
+  // Steeper rays can afford a closer look at the first cloud they
+  // hit. Leave the long steps at orbital heights alone.
+  float fineTop = Q_LITE == 1 && uStage == 0.0
+    ? smoothstep(0.1, 0.3, -d.y) * smoothstep(0.5, 0.85, uCloud + uLow.z)
+      * (1.0 - smoothstep(0.45, 0.8, ds))
+    : 0.0;
   float lightWidth = Q_LITE == 1 && uStage == 0.0
     ? 1.0 - 0.5 * nearby * smoothstep(0.0, 0.1, -d.y) * smoothstep(0.5, 0.85, uCloud + uLow.z)
     : 1.0;
@@ -340,6 +346,12 @@ void clouds(vec3 o, vec3 d, float ta, float tb, float jitter,
         loss = mistBase(deckCover(vec2(0.0)), formAt) * mistLevel(overBase);
       }
       within = false;
+      // Walk back closer to the surface and take smaller steps in
+      // cloud. Restore the full stride by halfway through the budget.
+      if (fineTop > 0.0 && f > 0.0) {
+        ds *= 1.0 - 0.7 * fineTop * (1.0 - smoothstep(0.15, 0.5, float(i) / float(CLOUD_STEPS)));
+        dsAir = max(DS_MIN, ds);
+      }
       if (f > 0.0 && came > 1.5 * ds) {
         // Strode into a cloud: go back and walk, though not to before the
         // start (with the eye in a cloud, that would put the cloud behind
@@ -553,7 +565,10 @@ void clouds(vec3 o, vec3 d, float ta, float tb, float jitter,
       // (Not over an even sheet, the record's smooth: its billows are those of the fine noise at every distance, and
       // with short steps near the eye they no longer shaded one another there: under a low sun the sheet was flat
       // within a few km, textured beyond, and the two met in an arc.)
-      float step = max(clamp(0.00625 * tE, mix(LIGHT_MIN, 0.05, uLow.w), 0.05), 0.6 * ds * lightWidth);
+      // Even if the view took a long step out of the cloud, start
+      // the walk towards the light close to the fold it came from.
+      float step = max(clamp(0.00625 * tE, mix(LIGHT_MIN, 0.05, uLow.w), 0.05),
+                       0.6 * min(ds, mix(ds, 0.05, fineTop)) * lightWidth);
       // even: a sheet that is smooth or thin by its record (low.smooth, low.depth under 1). On its level top the depth
       // over the light's first two steps (tauF) is all or nothing as the first step's middle falls inside the cloud or
       // over it, and that follows the angle of the view: from 11 km a ring round the eye, darker inside, with blocks.
