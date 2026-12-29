@@ -30,6 +30,7 @@ float cloudShape(vec3 p, float lod, bool fine, out float y, out vec4 q, out floa
   sheetGap = -1.0;
   heapHeads = 0.0;
   heapCav = 0.0;
+  sheetDip = 0.0;
   heapIn = 0.0;
   heapDeep = 9.0;
   heapOut = CF_OUT - CF_FINE_OUT;
@@ -295,13 +296,15 @@ float cloudShape(vec3 p, float lod, bool fine, out float y, out vec4 q, out floa
   // under it by no more than the knobs that the fine noise raises where the form is high (see cloudField): from the
   // field over 0 alone, such knobs kept the top undipped just over it, and could stand over a crease.
   if (d > -0.2 * CF_KNOB * a.form && domed > 0.0) {
-    float fade = smoothstep(-1.75, -0.25, lod), fall = mix(CF_DOME_MEAN.x, CF_DOME_MEAN.y, big);
+    float meanFall = mix(CF_DOME_MEAN.x, CF_DOME_MEAN.y, big);
+    float fade = smoothstep(-1.75, -0.25, lod), fall = meanFall;
     if (fade < 1.0) {
       vec3 v = 2.0 * textureLod(uHeads, q.xyz, max(lod, 0.0)).rgb - 1.0;
       vec3 hs = clamp(0.5 * (mix(v, v * v, step(0.0, v)) + 1.0), 0.0, 1.0);
       float dome = max(mix(CF_DOME_W.x, CF_DOME_W.y, big) * hs.r, max(mix(CF_DOME_W.z, CF_DOME_W.w, big) * hs.g, CF_DOME_B * hs.b));
       fall = mix(pow(1.0 - dome, CF_DOMES.y), fall, fade);
     }
+    sheetDip = (fall - meanFall) * domed;
     float dip = CF_DOMES.x * fall * domed;
     prof = 1.0 - pow(max((t + dip) / (1.0 + rise), 0.0), k);
     d = shape * prof - (1.0 - am);
