@@ -105,6 +105,8 @@ vec3 swirl = vec3(0.0);
 // A heap (cloudShape): how far inside its dome the place is, km (negative outside); how much of the layer there is such heaps;
 // how far its heads of 1 km to 125 m move its surface out, km; and how much the smallest of them lets finer ones do.
 float heapKm = -9.0, heapMix = 0.0, heapHeads = 0.0, heapGate = 1.0, heapIn = 0.0, heapDeep = 9.0, heapSmall = 1.0, heapOut = 0.28, sheetF = -9.0;
+// A sheet's dip between domes, relative to its mean (in units of CF_DOMES.x).
+float sheetDip = 0.0;
 // For the light (see CAV): on a heap's surface, whether the place is on a crown (towards 1) or in a seam (towards -1)
 // between its heads, 0 elsewhere. And how far out of the domes the heads are read (heapOut and the fine heads' share).
 float heapCav = 0.0, heapReach = 0.6;

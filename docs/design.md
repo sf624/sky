@@ -3188,6 +3188,25 @@ also weight the correction, from 0 to 0.8 on the cosine from
 straight down and from 0.25 to 0.75 on the sine of the elevation of
 the sun (or the moon at night), both at the cloud.
 
+Looking across a bank, the hollows between the domes receive less
+light than the tops. The march knows how far each dome sinks below
+its crown (`dip` in the profile above). It subtracts the local mean
+dip, in units of `CF_DOMES.x`, and averages the difference along the
+ray with the same weights as the form. A crown in front can thus
+hide a hollow. Far away the profile itself uses the mean and the
+difference vanishes. No extra texture read is needed.
+
+For this estimate of shade the weights are empirical. From a mean
+difference of 0 to 0.36 the direct and multiple terms lose up to 36%
+and 38% respectively. The light of the sky and its lean lose up to
+13%. The shade applies to sheets, with the same weight by form as
+above. It fades in as the light rises (sine 0 to 0.06) and as the
+eye looks down (cosine from straight down 0.05 to 0.35). From 0.55
+to 0.90 it gives way to the slope estimate below. The narrow shadows
+can leave dark specks in the distance. Fade this estimate out as the
+width of a pixel of the cloud pass at the mean distance grows from
+1/64 to 1/32 km.
+
 With the light low, the side of a fold facing the light catches more
 of it. On top of a thick sheet the march misses some of this difference,
 especially with the long steps from high above. The cloud pass estimates
