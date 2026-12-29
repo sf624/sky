@@ -39,7 +39,7 @@ test('Copy URL keeps a wet layer, including the limits imposed by the height of 
   const env = {
     state, LOW_FIRST: first, MID_RANGE, MID_FIRST: state.midLayer, RAD: Math.PI / 180,
     rounded: (x, n) => +x.toFixed(n), level: 'high', pixels: { value: 'auto' }, hudOn: false,
-    LANG: 'en', params: new URLSearchParams(), yearGiven: false,
+    LANG: 'en', params: new URLSearchParams(), yearGiven: false, auroraKp: null,
   };
   const query = new Function(...Object.keys(env), text.slice(start, end) + 'return debugQuery();');
   const copied = () => new URLSearchParams(query(...Object.values(env)).join('&'));
@@ -53,4 +53,10 @@ test('Copy URL keeps a wet layer, including the limits imposed by the height of 
   for (const [k, v] of q) if (k.startsWith('low.')) low[k.slice(4)] = Number(v);
   setLow(low);
   assert.equal(lowKey(), expected);
+  assert.equal(q.has('aurora'), false);
+  for (const kp of [0, 5.5]) {
+    env.auroraKp = kp;
+    assert.equal(copied().get('aurora'), String(kp));
+    assert.equal(copied().get('low.wet'), '0.75');
+  }
 });

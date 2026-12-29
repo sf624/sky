@@ -92,6 +92,23 @@ float milkyWay(vec3 c) {
   return (0.8 + 3.0 * near * near) * exp(-b * b / (0.02 + 0.03 * near)) * (0.25 + 1.5 * clouds * clouds);
 }
 
+// The aurora of this pixel, kR of its green, red and violet: before the
+// ray's lowest point (near) and past it (far). From its pass
+// (glsl/aurora.glsl), smoothly between the four rays round this one.
+void auroraAt(out vec3 near, out vec3 far) {
+  vec2 p = (gl_FragCoord.xy + uJitter) / uAurora - uJitter - 0.5, f = fract(p);
+  ivec2 i = ivec2(floor(p)), last = ivec2(ceil(uRes / uAurora)) - 1;
+  near = vec3(0.0);
+  far = vec3(0.0);
+  for (int k = 0; k < 4; k++) {
+    ivec2 c = ivec2(k & 1, k >> 1);
+    uvec4 u = texelFetch(uPasses, ivec3(clamp(i + c, ivec2(0), last), 3), 0);
+    vec2 g = unpackHalf2x16(u.x), r = unpackHalf2x16(u.y), v = unpackHalf2x16(u.z), w = mix(1.0 - f, f, vec2(c));
+    near += w.x * w.y * vec3(g.x, r.x, v.x);
+    far += w.x * w.y * vec3(g.y, r.y, v.y);
+  }
+}
+
 // The zodiacal light: sunlight scattered by the dust between the planets,
 // in S10 (stars of the 10th magnitude per square degree), from x, the cosine
 // of the angle from the sun, and y, the sine of the ecliptic latitude. A fit

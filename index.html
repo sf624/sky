@@ -15,6 +15,7 @@
 <link rel="modulepreload" href="js/atmosphere.js">
 <link rel="modulepreload" href="js/state.js">
 <link rel="modulepreload" href="js/astronomy.js">
+<link rel="modulepreload" href="js/aurora.js">
 <link rel="modulepreload" href="js/stars.js">
 <link rel="modulepreload" href="js/exposure.js">
 <link rel="modulepreload" href="js/flags.js">
@@ -44,6 +45,7 @@
 <link rel="preload" as="fetch" href="glsl/ice.glsl" crossorigin>
 <link rel="preload" as="fetch" href="glsl/waves.glsl" crossorigin>
 <link rel="preload" as="fetch" href="glsl/far.glsl" crossorigin>
+<link rel="preload" as="fetch" href="glsl/aurora.glsl" crossorigin>
 <link rel="preload" as="fetch" href="glsl/scene.glsl" crossorigin>
 <link rel="preload" as="fetch" href="glsl/scene/head.glsl" crossorigin>
 <link rel="preload" as="fetch" href="glsl/scene/air.glsl" crossorigin>
@@ -261,7 +263,7 @@ const TEXT = {
     rate: '時間の進む速さ', rate1: '実時間', rate60: '1分/秒', rate600: '10分/秒', rate960: '16分/秒', rate3600: '1時間/秒',
     time: '時刻', date: '日付', moon: '月', haze: '大気の霞', wind: '海上の風',
     lat: '緯度', lon: '経度', clock: '時計', clockSolar: '太陽時', clockUTC: '協定世界時 (UTC)',
-    lonSolar: '時計が UTC のときに使う',
+    lonSolar: '太陽時でも、経度によってオーロラの見える方向が変わります',
     landLine: (lat, lon, clock) => '真下: ' + TEXT.ja.latText(lat) + ' ' + TEXT.ja.lonText(lon) + ' · 現地太陽時 ' + clock,
     moonUTC: '時計が UTC のときは、その日時の本当の月になる',
     latText: l => (l < 0 ? '南緯 ' : l > 0 ? '北緯 ' : '') + Math.abs(l).toFixed(1) + '°',
@@ -302,7 +304,7 @@ const TEXT = {
     rate: 'Speed of time', rate1: 'real time', rate60: '1 min/s', rate600: '10 min/s', rate960: '16 min/s', rate3600: '1 h/s',
     time: 'Time', date: 'Date', moon: 'Moon', haze: 'Haze', wind: 'Wind at sea',
     lat: 'Latitude', lon: 'Longitude', clock: 'Clock', clockSolar: 'Solar time', clockUTC: 'UTC',
-    lonSolar: 'Used when the clock is UTC',
+    lonSolar: 'Longitude changes where you see the aurora even on solar time',
     landLine: (lat, lon, clock) => 'Under the eye: ' + TEXT.en.latText(lat).replace(' ', '') + ' ' + TEXT.en.lonText(lon).replace(' ', '') + ' · ' + clock + ' local solar time',
     moonUTC: 'On the UTC clock, the real moon of the date and time',
     latText: l => Math.abs(l).toFixed(1) + '°' + (l < 0 ? ' S' : l > 0 ? ' N' : ''),
