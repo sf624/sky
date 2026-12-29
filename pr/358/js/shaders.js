@@ -7,7 +7,7 @@ import { assemble } from './glsl.js';
   // Each shader by the name the renderer links it by, and its file,
   // relative to glsl/.
   const SHADERS = {
-    noise: 'noise.glsl', rolls: 'rolls.glsl', ice: 'ice.glsl', waves: 'waves.glsl', far: 'far.glsl',
+    noise: 'noise.glsl', rolls: 'rolls.glsl', ice: 'ice.glsl', waves: 'waves.glsl', far: 'far.glsl', aurora: 'aurora.glsl',
     fs: 'scene.glsl', mean: 'mean.glsl', show: 'show.glsl', enlarge: 'enlarge.glsl', dazzle: 'dazzle.glsl', meter: 'meter.glsl',
     wing: 'wing.glsl', pane: 'pane.glsl',
   };

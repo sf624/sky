@@ -14,7 +14,7 @@ in full: its range, its limits and what it does exactly. To start, the
 - [Language](#language)
 - [What fades](#what-fades)
 - [The panel](#the-panel): [time](#time-and-play), [place and clock](#place-clock-and-moon),
-  [weather](#weather), [altitude](#altitude), [speed](#speed),
+  [aurora](#aurora), [weather](#weather), [altitude](#altitude), [speed](#speed),
   [clouds](#clouds), [sound](#sound-and-volume), [drawing resolution and quality](#drawing-resolution-and-quality)
 - [The address](#the-address)
 - [What it needs](#what-it-needs)
@@ -65,21 +65,41 @@ Choose **Off** to hide the wing and glass without moving the camera.
 Clear the box to keep the wing and its exposure without the reflections
 and scattered light. Under a wet ceiling, the camera at the window adjusts
 to the dimmer light. Choose **Off** under **Wing** to restore the open
-view. **Copy URL** includes the seat and glass setting when a wing is
+view. **Copy URL** includes the seat, wing position and glass settings when a wing is
 visible. The browser does not remember the seat on a fresh visit.
 Try `?wing=left&heading=73&alt=0.5&speed=500&climb=7` for a
 departure, or `?wing=right&pane=0` to see the opposite wing without glass.
 
-The wing is a model of a transport aircraft.
-Mist hides the tip before the nearer parts.
-At night a little red light falls on the left tip, green on the right.
-The wing moves with the aircraft and bends in a turn. It has no effect on
-the controls or the flight path.
+The wing is based on a Boeing 767-300 without winglets.
+It flexes a little in flight. In mist the tip fades first.
+At night you can see a white light at the back of the tip. The paint
+picks up a faint red tint on the left wing and green on the right.
+The wing has no effect on the controls or the flight path.
 
-The flaps retract as the aircraft climbs or speeds up.
+Under **Seat**, choose **Over the wing** for a closer view. Use
+**Wing position** to compare the same wing at four stages.
+
+- **Retracted** hides the front of the flap under the wing.
+- **Takeoff** moves the flap back and a little down. The slats at
+  the front of the wing slide forward.
+- **Approach** lowers the flap further. A second flap opens near
+  the fuselage.
+- **Touchdown** raises the spoilers while the flaps stay down.
+  This shows the shape of the wing after landing. The flight continues.
+
+To watch the whole sequence, go from **Retracted** to **Touchdown**
+during flight. The flaps extend in two stages. The spoilers rise last.
+Allow about 13 seconds. Set the speed to zero to pause partway through.
+Choosing a position at zero speed or opening a link shows it immediately.
+
+With **Auto**, the flaps and slats extend on a low, slow descent
+and retract as the aircraft climbs or speeds up. Only **Touchdown**
+raises the spoilers. Try the [right window on approach](https://sf624.github.io/sky/?wing=right&row=wing&flaps=landing&alt=0.65&speed=300&heading=125&pane=0&lang=en)
+and change `flaps=landing` to `flaps=ground` to raise them.
+
 [Watch the flaps from the left window](https://sf624.github.io/sky/?date=200&lat=35&time=15.1&alt=1.36&wing=left&pitch=2&climb=7.4&heading=125&speed=500&cloud=0&cirrus=0&haze=0.96&quality=high&lang=en).
 The aircraft is flying at 500 km/h as it climbs from 1,360 m.
-The narrow slot along the back of the wing closes over about 30 seconds.
+Watch the flaps slide back into the wing over about 30 seconds.
 
 To [record a flight](../tools/README.md#record-a-flight) from a checkout,
 run `SKY_GPU=1 node tools/sky.mjs record --out left.webm` for a ten-second
@@ -112,9 +132,9 @@ You see it when you look ahead, and it slides out of view as you look aside:
   more so the higher you fly (0.6 degrees at 300 m, 3.4 degrees at 11 km).
 - the bank around the marker (marks at 10, 20, 30, 45 and 60 degrees).
 
-Looking ahead, the two parts make one display. The page starts looking out
-of a window to the right, where only the first part is in view. Turn the
-view 60 degrees to the left (drag to the right) to look ahead.
+Looking ahead, the two parts make one display. The initial view is
+60 degrees to the right of the heading. Only the first part is visible
+there. Drag to the right to look ahead.
 
 ## The debug box
 
@@ -176,9 +196,8 @@ flight.
   first). The sun, the moon and the stars take their paths for that place:
   the midnight sun and the polar night, the southern stars.
 - **Longitude**: 180 degrees west to 180 degrees east (135 degrees east at
-  first). It matters only on the UTC clock, so it is greyed out on the solar
-  clock: at the same local solar time, the sky is the same at every
-  longitude.
+  first). Moving it changes where the aurora can appear. On UTC it also
+  changes the positions of the sun, moon and stars.
 - **Clock**:
   - **Solar time** (at first): the time is the place's local solar time.
   - **UTC**: the date and the time are UTC, and the longitude says where you
@@ -191,6 +210,24 @@ flight.
   places the moon on the sun's path through the sky (the ecliptic), that
   many days ahead of the sun. On the UTC clock it is greyed out and shows
   the age of the real moon.
+
+### Aurora
+
+Try [a December night over northern Europe](https://sf624.github.io/sky/?date=351&time=22&lat=69.6&lon=24&moon=0&alt=11&yaw=180&pitch=14&cloud=0.4&cirrus=0&speed=900).
+Look north above the clouds. Drag up to follow the folds overhead,
+or take the altitude to 400 km and look down towards the horizon.
+You can [look for the southern lights in June](https://sf624.github.io/sky/?date=172&time=23&lat=-67&lon=140&moon=0&alt=0.3&yaw=180&pitch=25&cloud=0&cirrus=0&aurora=4&speed=900) too.
+Stop the flight and pause the clock to hold the curtains still.
+
+The oval follows the Earth's magnetic poles. Change the longitude even
+on solar time to see different parts of it. Moonlight can wash out the
+fainter bands and thick cloud can hide them entirely.
+
+Sky simulates changes in activity from the date and time. It has no
+live space weather feed. Try adding `&aurora=5` to the northern Europe
+address. In the southern example, change the value of `aurora=4`.
+Higher values, up to 9, spread the oval towards the equator.
+`aurora=0` turns the effect off. **Copy URL** keeps an explicit setting.
 
 ### Weather
 

@@ -13,6 +13,8 @@ import { countMemory, countDraws, midLines } from './gl.js';
 import { shaderText, shaderFiles, starBytes } from './shaders.js';
 import { withDefines, nameLog } from './glsl.js';
 import { landSayPlace } from './labels.js';
+import { auroraFor, auroraClock, LINES } from './aurora.js';
+import { playing, pace } from './controls.js';
   const WEAK_CHROMA = [0.3, 0.8];
   // Three smooth reflectance spectra (blue, green and red bands that sum to
   // 1), mixed so that each, in the sun, has the linear sRGB of one channel
@@ -1199,6 +1201,7 @@ import { landSayPlace } from './labels.js';
     C('uniform4fv', 'uWL', new Float32Array(WL.map(l => l / 550)));
     C('uniform4fv', 'uMA', new Float32Array(MA));
     C('uniform1f', 'uNight', NIGHT);
+    C('uniform4fv', 'uAurLines', new Float32Array(LINES.flatMap(l => [...l])));
     C('uniform3f', 'uEcliptic', 0, -Math.sin(OBLIQUITY), Math.cos(OBLIQUITY));
     C('uniform4fv', 'uWR', new Float32Array(W[0]));
     C('uniform4fv', 'uWG', new Float32Array(W[1]));
@@ -1262,6 +1265,21 @@ import { landSayPlace } from './labels.js';
     // number, the depth maps' shifts) besides the view's. For the frame
     // (stage 1), the passes first, the cirrus's and the low clouds' (see
     // passTarget), then the frame into shot (see render).
+    // The aurora of this frame (auroraFor), or null; its pass's program, linked the first time one can show (the
+    // frames go on without it until it is compiled). A pixel of the pass for AURORA_PASS by AURORA_PASS of the frame's.
+    const AURORA_PASS = 2;
+    let aurora = null, auroraProg = null, auroraReady = false;
+    const auroraWanted = () => {
+      if (auroraReady) return false;
+      if (!auroraProg) {
+        auroraProg = link('aurora', `#define STEPS 64\n#define AURORA_PASS ${AURORA_PASS.toFixed(1)}`);
+        gl.flush();
+      }
+      if (!through([auroraProg])) return true;
+      checked([auroraProg]);
+      auroraReady = true;
+      return false;
+    };
     const draw = (v, cam, w, h, each, stage, vw = w, vh = h) => {
       const turned = cellsShare(v.alt);
       if (tableHaze !== builtHaze) {
@@ -1291,6 +1309,8 @@ import { landSayPlace } from './labels.js';
         ['uniform2fv', 'uStarGap', starGapFor(logE ?? firstE)],
         ['uniform1f', 'uMoonLux', state.moonI > 0 ? moonLux() : 0],
         ['uniform1f', 'uMoonTop', state.moonI],
+        ['uniform1f', 'uAurora', aurora ? AURORA_PASS : 0],
+        ...(aurora ? [['uniform4fv', 'uAurLight', aurora.light], ['uniform3f', 'uAurTo', ...aurora.from]] : []),
         ['uniform1f', 'uAlt', v.alt],
         ['uniform1f', 'uCloud', v.cloud],
         ['uniform2fv', 'uLowLimit', lowLimit()],
@@ -1320,12 +1340,12 @@ import { landSayPlace } from './labels.js';
         gl.drawArrays(gl.TRIANGLES, 0, 3);
       };
       const midOn = !!mid && mid.ready && state.mid > 0;
-      if (stage === 1 && ((state.cirrus > 0 && ciProg) || v.cloud > 0 || midOn)) {
+      if (stage === 1 && ((state.cirrus > 0 && ciProg) || v.cloud > 0 || midOn || aurora)) {
         // (A pixel of the passes for Q.pass by Q.pass of the frame's: see Q_PASS in fs.)
         // The middle cloud pass has one more row for rays to the sun.
         // Allow for it once the layer is ready, even while it is off.
-        const layers = mid && mid.ready ? 3 : 2, rows = Math.ceil(full[1] / Q.pass);
-        passes = passTarget(passes, Math.ceil(full[0] / Q.pass), rows + (layers === 3 && rows < rowLimit ? 1 : 0), layers);
+        const layers = aurora ? 4 : mid && mid.ready ? 3 : 2, rows = Math.ceil(full[1] / Q.pass);
+        passes = passTarget(passes, Math.ceil(full[0] / Q.pass), rows + (layers >= 3 && rows < rowLimit ? 1 : 0), layers);
         // (The cirrus's may be coarser still: ciPass, Q_CI_PASS in fs.)
         const ciPass = Q.ciPass || Q.pass;
         if (ciPass > 1) gl.viewport(0, 0, Math.ceil(w / ciPass), Math.ceil(h / ciPass));
@@ -1336,7 +1356,14 @@ import { landSayPlace } from './labels.js';
           gl.viewport(0, 0, Math.ceil(w / Q.pass), Math.min(passes.h, Math.ceil(h / Q.pass) + 1));
           pass(variant(mid.pass, turned), 2);
         }
-        if (ciPass > 1 || midOn) gl.viewport(0, 0, vw, vh);
+        if (aurora) {
+          gl.viewport(0, 0, Math.ceil(w / AURORA_PASS), Math.ceil(h / AURORA_PASS));
+          gl.bindFramebuffer(gl.FRAMEBUFFER, passes.targets[3]);
+          gl.useProgram(auroraProg);
+          set(auroraProg, [...view.filter(u => ['uRes', 'uCam', 'uTan', 'uAlt'].includes(u[1])), ...each.filter(u => ['uJitter', 'uPass'].includes(u[1])), ...aurora.uniforms]);
+          gl.drawArrays(gl.TRIANGLES, 0, 3);
+        }
+        if (ciPass > 1 || midOn || aurora) gl.viewport(0, 0, vw, vh);
         gl.bindFramebuffer(gl.FRAMEBUFFER, shot.target);
       }
       // The first stage of the clouds' light is the clouds' pass's, the
@@ -1414,7 +1441,7 @@ import { landSayPlace } from './labels.js';
     const uSteps = U('uSteps');
     const M = {};
     gl.useProgram(mean);
-    for (const n of ['uRes', 'uCam', 'uTan', 'uAlt', 'uCamPast', 'uResPast', 'uWay', 'uTrust', 'uSteps', 'uPass', ...(Q.frame < 1 ? ['uJitter', 'uFrameRes'] : [])]) {
+    for (const n of ['uRes', 'uCam', 'uTan', 'uAlt', 'uCamPast', 'uResPast', 'uWay', 'uTrust', 'uSteps', 'uPass', 'uMoving', ...(Q.frame < 1 ? ['uJitter', 'uFrameRes'] : [])]) {
       M[n] = gl.getUniformLocation(mean, n);
     }
     // Texture units 6 to 9: the new frame and the picture so far.
@@ -2123,7 +2150,7 @@ import { landSayPlace } from './labels.js';
       gl.bindTexture(gl.TEXTURE_2D, texture);
     };
     // No cabin programs or extra framebuffers for the ordinary view.
-    let seat = null, seatPast = 0;
+    let seat = null, seatPast = 0, flapsPast;
     function cabinTarget(width, height) {
       if (!state.seat) {
         if (seat) seat.clear();
@@ -2138,7 +2165,7 @@ import { landSayPlace } from './labels.js';
       return seat.target(width, height);
     }
     // What the last frame showed, to tell what has changed since.
-    let camPast = null, driftPast = [0, 0], altPast = 0, lookPast = '';
+    let camPast = null, fovPast = 0, driftPast = [0, 0], altPast = 0, lookPast = '';
     // The altitude the picture is of: in flight a climb moves the eye
     // (way[1]), and the past is moved along with it as over the sea; a jump
     // of the altitude in flight of more than CLIMB_STEP besides the flight's
@@ -2200,6 +2227,7 @@ import { landSayPlace } from './labels.js';
       // smaller while the view moves stretched).
       const W = gl.drawingBufferWidth, H = gl.drawingBufferHeight;
       seatPast = state.seat * (state.pane ? 2 : 1);
+      flapsPast = state.flaps;
       const outside = cabinTarget(W, H);
       if (E && (W > dw || H > dh)) {
         const b = enlarged(W, H);
@@ -2292,12 +2320,18 @@ import { landSayPlace } from './labels.js';
       // Start again without a past: at first, when the canvas has changed,
       // and when the place jumps (a weather chosen in the panel moves it;
       // a frame of flight goes at most 0.83 km: 30 000 km/h for 0.1 s).
-      const reset = restart || !camPast || fitted === 2 || Math.hypot(way[0], way[2]) > 1;
+      // Changing rows also changes the lens, even with the view fixed.
+      const reset = restart || !camPast || fitted === 2 || v.fov !== fovPast || Math.hypot(way[0], way[2]) > 1;
       restart = false;
       const flying = state.speed > 0;
       if (reset || !flying || Math.abs(way[1] - (state.climbed - climbedPast)) > CLIMB_STEP) altSeen = v.alt;
       // (The middle clouds: none until they are built, see midWanted.)
       const midWait = state.mid > 0 && midWanted(), midOn = !!mid && mid.ready && state.mid > 0;
+      auroraClock(dt, playing, pace);
+      aurora = auroraFor(v.alt, logE ?? firstE);
+      const auroraWait = !!aurora && auroraWanted();
+      if (auroraWait) aurora = null;
+      const auroraMoves = !!aurora && (flying || playing);
       // (The programs with CELLS: from CELLS_KM up, see cellsWanted; their share's ease goes on a frame at a time.)
       const cellsWait = v.alt > CELLS_KM && cellsWanted(now);
       if (cells && cells.ready) cells.ease = Math.min(1, (now - cells.since) / CELLS_EASE);
@@ -2314,19 +2348,19 @@ import { landSayPlace } from './labels.js';
       // On a still sky, entering or leaving a seat can change the meter
       // under a wet deck. Changing the glass alone only needs a new display.
       const wetSeat = state.low.wet > 0 && state.seat !== 0;
-      const look = [wetSeat, state.time, state.day, state.moonAge, state.lat, state.lon, state.clock, state.haze, builtHaze, state.wind, state.cirrus, altSeen, v.cloud, lowKey(), midOn ? midKey() : '', turned].join();
+      const look = [!!aurora, wetSeat, state.time, state.day, state.moonAge, state.lat, state.lon, state.clock, state.haze, builtHaze, state.wind, state.cirrus, altSeen, v.cloud, lowKey(), midOn ? midKey() : '', turned].join();
       const moved = flying || (!reset && cam.some((c, i) => c !== camPast[i]));
       const lit = !reset && look !== lookPast;
       // A benchmark needs new pictures even after the camera has come to rest.
-      // A seated passenger can switch sides or toggle the window after
-      // the sky has settled, without moving the aircraft.
+      // The flaps, the glass and the choice of seat can change after
+      // the sky has settled. Redraw the cabin over the same sky.
       const seatNow = state.seat * (state.pane ? 2 : 1);
       if (!pinnedScale && !reset && !moved && !lit && !adapting && !tinting && !landEasing && calm >= settleFrames + RELIGHT) {
-        if (seatNow !== seatPast) {
+        if (seatNow !== seatPast || (state.seat && state.flaps !== flapsPast)) {
           present(pictures[1 - turn], v, cam);
           if (pictured) pictured(now);
         }
-        return midWait || cellsWait || easing;
+        return midWait || cellsWait || auroraWait || easing;
       }
       if (moved || lit) lastStir = now;
       const small = pinnedScale || (now - lastStir < 150 ? scale : 1);
@@ -2636,8 +2670,10 @@ import { landSayPlace } from './labels.js';
       gl.uniform1f(M.uTrust, trust);
       gl.uniform1f(M.uSteps, steps);
       gl.uniform1f(M.uPass, pass);
+      gl.uniform1f(M.uMoving, auroraMoves ? 1 : 0);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
       camPast = cam;
+      fovPast = v.fov;
       driftPast = [state.drift[0], state.drift[1]];
       altPast = v.alt;
       climbedPast = state.climbed;
@@ -2731,7 +2767,7 @@ import { landSayPlace } from './labels.js';
         }
         span = count = 0;
       }
-      chained = !!pinnedScale || flying || adapting || tinting || calm < settleFrames + RELIGHT || midWait;
+      chained = !!pinnedScale || flying || adapting || tinting || calm < settleFrames + RELIGHT || midWait || auroraWait;
       sizes = { shown: [gl.drawingBufferWidth, gl.drawingBufferHeight], picture: [pw, ph], frame: [w, h], passes: [Math.ceil(w / Q.pass), Math.ceil(h / Q.pass)], light: [Math.ceil(w / (2 * Q.pass)), Math.ceil(h / (2 * Q.pass))],
         scale: small, level: levelName };
       return chained;
@@ -2820,9 +2856,9 @@ import { landSayPlace } from './labels.js';
     // after the exposure, and with cirrus every first picture was drawn up
     // to six times: four in the default view.)
     const probe = () => {
-      const kept = [then, restart, lastStir, calm, relit, drawn, camPast, driftPast, altPast, climbedPast, altSeen, lookPast, turn];
+      const kept = [then, restart, lastStir, calm, relit, drawn, camPast, fovPast, driftPast, altPast, climbedPast, altSeen, lookPast, turn];
       const more = render(true, performance.now(), true);
-      [then, restart, lastStir, calm, relit, drawn, camPast, driftPast, altPast, climbedPast, altSeen, lookPast, turn] = kept;
+      [then, restart, lastStir, calm, relit, drawn, camPast, fovPast, driftPast, altPast, climbedPast, altSeen, lookPast, turn] = kept;
       return more;
     };
     const PRIME_DRAWS = 6;                   // at most

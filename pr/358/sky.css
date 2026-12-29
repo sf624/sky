@@ -84,7 +84,7 @@
     font-size: 13px;
     letter-spacing: .06em;
   }
-  .panel label { display: block; }
+  .panel label:not([hidden]) { display: block; }
   /* The time row: play, now, the rate, then the time slider; the slider
      goes to a line of its own when the row is too narrow for its label. */
   .panel .time { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; }

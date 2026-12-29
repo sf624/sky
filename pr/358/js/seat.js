@@ -1,5 +1,5 @@
 import { airframe } from './camera.js';
-import { SPAN, STRIDE, wingGeometry, wingPose } from './wing.js';
+import { SPAN, HINGE, INNER, OUTER, SWEEP, SLAT_SWEEP, STRIDE, wingPaths, wingGeometry, wingPose } from './wing.js';
 
 // Positive z is forward. The lens, orientation and aspect are the very
 // ones that drew the sky. Project the aircraft independently of the
@@ -12,27 +12,56 @@ layout(location = 2) in vec2 panel;
 layout(location = 3) in vec4 joint;
 uniform mat3 uBody;
 uniform vec2 uLens;
-uniform float uSide, uFlap, uBend;
+uniform float uSide, uBend;
+uniform vec4 uPath[9];
+uniform float uRow, uFlap;
+out float vStation;
 out vec3 vPoint, vNormal;
 out vec2 vPanel;
+// Turn about a swept hinge and slide along its perpendicular.
+// d and y are measured from the local pivot, before the wing bends.
+void movePart(inout vec3 p, inout vec3 n, vec3 track, vec3 axis, vec4 path) {
+  float y = p.y - axis.x, d = (p.z - axis.y) * track.z;
+  p += track * (-path.y * d - path.x * y - path.z * axis.z);
+  p.y += path.x * d - path.y * y - path.w * axis.z;
+  float along = dot(n, track), vertical = n.y;
+  n += track * (-path.y * along - path.x * vertical);
+  n.y += path.x * along - path.y * vertical;
+}
 void main() {
   vec3 p = at, n = normal;
-  float span = -at.x / ${SPAN.toFixed(1)};
-  // Face, cap and underside of the flap, fairing, inboard panel and cap.
-  if (panel.y == 1.0 || panel.y == 4.0 || panel.y == 5.0 || panel.y == 6.0 || panel.y == 8.0 || panel.y == 9.0) {
-    // Fowler motion. Move aft on tracks while the chord turns down.
-    float amount = uFlap * (panel.y > 7.5 ? 0.81 : 1.0);
-    float a = amount * 0.233;
-    mat2 turn = mat2(cos(a), -sin(a), sin(a), cos(a));
-    p.yz = joint.xy + turn * joint.zw - vec2(0.026, 0.315) * amount * (1.2 - 0.68 * span);
-    if (panel.y == 6.0) p.y += uFlap * 0.145 * smoothstep(0.74, 1.0, panel.x);
-    if (panel.y > 7.5) p.z += 0.09 * uFlap;
-    n.yz = turn * n.yz;
+  vStation = -at.x;
+  int part = int(joint.w);
+  if (part > 0) {
+    vec3 track = vec3(0.0, 0.0, 1.0);
+    if (part == 1 || part == 5) track = vec3(-${Math.sin(SWEEP)}, 0.0, ${Math.cos(SWEEP)});
+    if (part == 7 || part == 8) track = vec3(-${Math.sin(SLAT_SWEEP)}, 0.0, ${Math.cos(SLAT_SWEEP)});
+    if (part == 3) {
+      // The short trailing flap first turns on the inboard flap.
+      vec3 pivot = joint.xyz - vec3(0.10, 1.232, 0.0) * joint.z;
+      movePart(p, n, track, pivot, uPath[3]);
+      part = 2;
+    }
+    vec3 axis = joint.xyz;
+    if (part == 7 || part == 8) {
+      // Seal at takeoff. The extra stroke on approach opens a slot.
+      float width = part == 7 ? 0.735 : 0.613;
+      float curve = 0.13 * joint.z + 0.02 * width;
+      vec4 slat = uPath[part];
+      axis.z = width;
+      movePart(p, n, track, axis, vec4(slat.xyz, 0.0));
+      p.y -= uFlap * (joint.z - curve * (1.0 - uFlap)) + slat.w * joint.z;
+    } else {
+      movePart(p, n, track, axis, uPath[part]);
+    }
   }
-  n.x += n.y * 2.0 * span * uBend / ${SPAN.toFixed(1)};
+  float span = -p.x / ${SPAN.toFixed(2)};
+
+  n.x += n.y * 2.0 * span * uBend / ${SPAN.toFixed(2)};
   p.y += span * span * uBend;
   p.x *= -uSide;
   n.x *= -uSide;
+  p += uRow * vec3(0.12 * uSide, 0.36, -5.35);
   vPoint = p;
   vNormal = normalize(n);
   vPanel = panel;
@@ -50,9 +79,10 @@ function bodyCamera(v, cam, sun) {
 
 function makeSeat(gl, bind, wing, pane) {
   const locations = (prog, names) => Object.fromEntries(names.map(n => [n, gl.getUniformLocation(prog, 'u' + n)]));
-  const w = locations(wing, ['Body', 'Lens', 'Side', 'Flap', 'Bend', 'Light', 'Up', 'Sun', 'Time', 'Stops', 'Rain', 'Picture', 'Ranges', 'Frame']);
+  const w = locations(wing, ['Body', 'Lens', 'Side', 'Flap', 'Bend', 'Light', 'Up', 'Sun', 'Time', 'Stops', 'Rain', 'Plan', 'Path[0]', 'Row', 'Picture', 'Ranges', 'Frame']);
   const p = locations(pane, ['Size', 'Tan', 'Sun', 'Side', 'Pane', 'Body', 'Rain', 'Picture', 'Wing', 'Frame']);
   gl.useProgram(wing);
+  gl.uniform4f(w.Plan, SPAN, HINGE, INNER, OUTER);
   gl.uniform1i(w.Picture, 6);
   gl.uniform1i(w.Frame, 7);
   gl.uniform1i(w.Ranges, 8);
@@ -126,7 +156,7 @@ function makeSeat(gl, bind, wing, pane) {
   function draw(v, cam, state, sunSeen, stops, picture, frame, rain) {
     const { x, y } = scene, lens = Math.tan(v.fov / 2);
     const { body, light, up } = bodyCamera(v, cam, state.sun);
-    const { flap, bend } = wingPose(state);
+    const pose = wingPose(state);
     gl.bindFramebuffer(gl.FRAMEBUFFER, plane.target);
     gl.viewport(0, 0, plane.x, plane.y);
     gl.clearBufferfv(gl.COLOR, 0, [0, 0, 0, 0]);
@@ -140,8 +170,10 @@ function makeSeat(gl, bind, wing, pane) {
     gl.uniformMatrix3fv(w.Body, false, body);
     gl.uniform2f(w.Lens, y / (x * lens), 1 / lens);
     gl.uniform1f(w.Side, state.seat);
-    gl.uniform1f(w.Flap, flap);
-    gl.uniform1f(w.Bend, bend);
+    gl.uniform1f(w.Flap, pose.flap);
+    gl.uniform4fv(w['Path[0]'], wingPaths(pose));
+    gl.uniform1f(w.Row, state.overWing ? 1 : 0);
+    gl.uniform1f(w.Bend, pose.bend);
     gl.uniform3fv(w.Light, light);
     gl.uniform3fv(w.Up, up);
     gl.uniform3fv(w.Sun, state.sun);

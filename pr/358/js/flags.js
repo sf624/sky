@@ -23,9 +23,12 @@
   const GREYS_ON = new URLSearchParams(location.search).get('greys') !== '0';
   // A view can be given in the address: ?time=17.5&cloud=0.7&yaw=120&pitch=-10
   const params = new URLSearchParams(location.search);
+  // The address can set the activity, including zero. Preserve that choice when sharing a view.
+  const auroraParam = params.get('aurora')?.trim();
+  const auroraKp = auroraParam && Number.isFinite(+auroraParam) ? Math.min(9, Math.max(0, +auroraParam)) : null;
   const stats = params.has('stats') && params.get('stats') !== '0'
     ? { frames: [], shown: 0, shownAt: 0, gpu: [], js: [], memory: { bytes: 0 }, first: null, lost: 0, element: null, bench: params.get('stats') === 'bench' ? [] : null, bench3: params.get('stats') === 'bench3' ? { lines: ['bench3: waiting'] } : null,
         // The parts of a frame: the script's time in each (a mean over the
         // last few dozen frames), and the draws and pixels of the last frame.
         parts: { mean: new Map(), lap(name, ms) { this.mean.set(name, (this.mean.get(name) ?? ms) * 0.95 + ms * 0.05); }, draws: 0, pixels: 0 } } : null;
-export { fixedScale, NO_ENLARGE, LAND_ON, GREYS_ON, params, stats };
+export { fixedScale, NO_ENLARGE, LAND_ON, GREYS_ON, params, auroraKp, stats };

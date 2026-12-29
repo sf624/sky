@@ -1,5 +1,6 @@
 import { RAD } from './constants.js';
 import { state } from './state.js';
+import { selectFlaps } from './wing.js';
 import { params } from './flags.js';
 import { bigWrap } from './world.js';
 import { celestial } from './celestial.js';
@@ -27,25 +28,34 @@ import { BANK_MAX, CLIMB_MAX, clampTo } from './steering.js';
   // Start with the sun off to one side, where it models the clouds best.
   celestial();
   state.yaw = params.has('yaw') ? params.get('yaw') * RAD : Math.atan2(state.sun[0], state.sun[2]) + 65 * RAD;
-  if (params.has('pitch')) state.pitch = params.get('pitch') * RAD;
   // The view starts out of a window ahead and to the right of the nose.
   state.heading = params.has('heading') ? (+params.get('heading') || 0) * RAD : state.yaw - 60 * RAD;
   // Choose a seat without steering the aircraft. With an explicit yaw
   // in a link, leave the photographer's framing alone.
   const seatControl = document.getElementById('seat'), paneControl = document.getElementById('pane');
+  const seatRow = document.getElementById('row'), flapControl = document.getElementById('flaps');
   const sit = aim => {
     state.seat = seatControl.value === 'left' ? -1 : seatControl.value === 'right' ? 1 : 0;
     state.pane = paneControl.checked;
+    state.overWing = seatRow.value === 'wing';
+    seatRow.parentElement.hidden = flapControl.parentElement.hidden = !state.seat;
     paneControl.disabled = !state.seat;
     if (aim && state.seat) {
-      state.yaw = state.heading + state.seat * 85 * RAD;
-      if (Math.abs(state.pitch) > 18 * RAD) state.pitch = -4 * RAD;
+      state.yaw = state.heading + state.seat * (state.overWing ? 77.5 : 85) * RAD;
+      if (state.overWing) state.pitch = -7 * RAD;
+      else if (Math.abs(state.pitch) > 18 * RAD) state.pitch = -4 * RAD;
     }
   };
   const wing = params.get('wing');
   seatControl.value = wing === 'right' ? 'right' : wing === 'left' || wing === '1' ? 'left' : 'off';
   paneControl.checked = params.get('pane') !== '0';
+  seatRow.value = params.get('row') === 'wing' ? 'wing' : 'aft';
+  flapControl.value = [...flapControl.options].some(o => o.value === params.get('flaps')) ? params.get('flaps') : 'auto';
+  state.flaps = flapControl.value;
   sit(!params.has('yaw'));
+  if (params.has('pitch')) state.pitch = params.get('pitch') * RAD;
+  seatRow.addEventListener('change', () => { sit(true); update(); });
+  flapControl.addEventListener('change', () => { selectFlaps(state, flapControl.value); update(); });
   seatControl.addEventListener('change', () => { sit(true); update(); });
   paneControl.addEventListener('change', () => { sit(false); update(); });
   // The attitude, degrees: ?bank=20 (the right wing down), ?climb=5 (the nose up).

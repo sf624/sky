@@ -42,6 +42,7 @@ fetch while the page is parsed. The full-screen vertex shader is a string in
 | `ice.glsl` | `ice` | Draws the cirrus's map, ice and way once, at start or when cirrus is first shown (see [Cirrus](#cirrus)). |
 | `waves.glsl` | `waves` | Draws the map of the waves on the sea once, at start. |
 | `far.glsl` | `far` | Draws the map of far (`uFar` in `fs`, see `cloudLayer`) once, when the weather map is made: the weather map smoothed over tens of km. |
+| `aurora.glsl` | `aurora` | Integrates [auroral light](#aurora) along the camera rays before the scene. |
 | `scene.glsl` | `fs` | The scene draws air, clouds, sea, cirrus, sun, moon and stars. Its other `main` functions have programs of their own. `CLOUD_PASS` draws the [low clouds](#low-clouds) in two stages before the scene, with separate programs for the stages except in the view from orbit. `CIRRUS_PASS` draws the [cirrus](#cirrus) before the scene. `SHADOW_MAP` makes the clouds' depth maps, `TOPS_MAP` the map of the tops and `SKY_LIGHT` the sky's light on the clouds. On a page with middle clouds, more programs with their lines in the text (see [Middle clouds](#middle-clouds)). |
 | `mean.glsl` | `mean` | Joins each new frame of the aircraft's view to the picture so far. |
 | `show.glsl` | `show` | Copies that picture to the canvas, with dither. |
@@ -159,9 +160,10 @@ select).
 | `atmosphere.js` | The model of the air and its tables: depths, multiple scattering, haze (see [The air](#the-air)). |
 | `state.js` | The low and middle layers' records, `state` (the view, the light, the weather), `builtHaze`. |
 | `astronomy.js` | Directions, the sun, sidereal time, the clocks, the moon's place, `horizonDip`. |
+| `aurora.js` | The magnetic frame, oval boundaries, activity and light for the [aurora](#aurora). |
 | `stars.js` | The star texture, built from the catalogue's bytes (`buildStars(bin)`, `data/stars.bin`). |
 | `exposure.js` | Exposure, white balance, saturation, the eye. |
-| `flags.js` | What the address asks for at load: `?res`, `?enlarge=0`, `?land=1`, `?greys=0`; the address's parameters (`params`) and the record of `?stats` (`stats`). |
+| `flags.js` | What the address asks for at load: `?res`, `?enlarge=0`, `?land=1`, `?greys=0` and `?aurora`. Also the address's parameters (`params`) and the record of `?stats` (`stats`). |
 | `world.js` | The share of orbit, the weather at large, the land's place and axes, `farElev`. |
 | `celestial.js` | `celestial()`: the sun, the moon and the lights in `state`; the year asked for (`?year=`). |
 | `camera.js` | The camera of a view from the aircraft (`cameraOf`), the aircraft's own axes (`airframe`), and the view of the moment (`view`). |
@@ -262,8 +264,8 @@ defaults of any fields it leaves out.
   `camera(yaw, pitch)` gives the column-major `uCam`: right, up, forward.
   With the aircraft banked or climbing, `cameraOf(view)` turns it by the
   aircraft's attitude (see [Steering](#steering)).
-  `uTan` is the tangent of half the vertical field of view (`FOV` = 62
-  degrees for the hero).
+  `uTan` is the tangent of half the vertical field of view (62 degrees
+  by default and 34 over the wing).
 - **Spectra** are twelve wavelengths, 405 to 680 nm in steps of 25 (`WL`),
   stored as `vec4 X[3]`: four wavelengths per `vec4`. Loops run
   `for (int k = 0; k < 3; k++)`. `uWL` holds each wavelength divided by
@@ -533,20 +535,73 @@ on (`speedText`: 7.78 km/s at 28 000). Before, the slider ran from
 
 ## The window seat
 
-Choosing a side looks 85° from the heading. The heading and flight
-controls stay put. In metres relative to the eye, the wing runs along
+The rear seat looks 85° from the heading. The seat over the wing
+moves the eye 5.35 m forward, 0.36 m lower and 0.12 m inboard.
+It looks 77.5° to the side, 7° down, with a 34° vertical field.
+The sky, wing, HUD and drag sensitivity use the same choice of lens.
+Changing seats keeps the heading and flight controls in place. In metres relative to the eye, the wing runs along
 the aircraft's right axis or its negative. Its vertices follow a
-cambered section along a swept span. The thinner outer part curves
-up to a raked tip. Four static wicks extend from its trailing edge.
-The vertex shader turns the trailing panels about their hinges and
-translates them on their tracks. Two smooth ramps reduce flap extension,
-one from 1.42 to 1.93 km and one from 570 to 740 km/h. The product of
-the remaining fractions sets the displacement of the flap and its
-fairings. A spanwise quadratic bends the wing with load and time in
-motion. Setting speed to zero stops this clock and holds the speed
-used for bend and flap extension. A still view starts with the wing
-as at 500 km/h. The position and normal use the same bend. The projection is
-the aircraft's basis in the camera's axes, with the sky's field of view.
+cambered section along a swept span. The planform follows the
+[767-300 without winglets](https://www.boeing.com/commercial/airports/3-view).
+From the window to the tip is about 21.35 m. The quarter chord sweeps
+back about 31° on the outer panel. The reference plane rises at 6°
+([B767 basic data, appendix B](https://ansv.it/wp-content/uploads/2020/07/EI-CXO-ansv.pdf#page=72)).
+The chord, thickness and incidence decrease towards the rounded cap.
+The trailing edge changes sweep on both sides of the inner aileron.
+The exposed outboard flap tapers from about 0.87 m to 0.39 m along
+the direction of flight.
+Two tracks sit below the outboard flap and one below the inner panel.
+A short tube projects beside the flap and six static wicks extend
+from the outer trailing edge.
+
+The moving surfaces follow the description and drawings in
+[Rudolph, *High-Lift Systems on Commercial Subsonic Airliners*, §2.1.6](https://ntrs.nasa.gov/api/citations/19960052267/downloads/19960052267.pdf#page=66).
+The mesh includes the leading part of the flap under the spoiler.
+At takeoff it slides aft through about 85% of this overlap and turns
+down 15°. The links lift the nose of the flap back towards the
+spoiler as it turns. A narrow slot remains, hidden from the seat
+by the lip. Its shadow travels across the curved surface. The
+single outer flap runs normal to its leading edge,
+about 25° inboard of straight aft. On approach it turns down to 43°.
+The inner flap runs straight aft and reaches 36°. Its smaller second
+element turns another 24.5° relative to the first. The aileron between
+the flaps droops on its own hinge. The front of each fairing stays
+on the wing. The rest follows the flap.
+
+One inner and five outer slats keep their lips against the fixed
+leading edge at takeoff. As the slot opens on approach, each lip
+descends in proportion to the depth of its recess. A uniform drop
+would cut through the thinner nose near the tip.
+Two inner and four outer spoilers cover recesses above the flaps.
+Only the touchdown setting lifts all six to 60° and unloads
+the wing. See the [Boeing figures in NTSB report NYC96IA116, p. 8](https://data.ntsb.gov/carol-repgen/api/Aviation/ReportMain/GenerateNewestReport/39102/pdf#page=8).
+The scene models neither a runway nor wheel contact. Pivots, clearances,
+fairings and link shapes are visual approximations. Each vertex
+names a track and pivot. Each end of a strut can follow its own track.
+
+In automatic mode, two smooth ramps reduce flap extension, one from
+1.42 to 1.93 km and one from 570 to 740 km/h. The remaining fractions
+multiply. A nose-down attitude of about 2.3°, a speed below 320 km/h
+and a height below 530 m give the full landing setting. The extra
+stroke eases out by level flight, 425 km/h or 1.12 km.
+
+A new selection in flight starts from the current extension, even
+when a previous command is still in progress. The three strokes use
+the flight clock. For the demonstration allow six seconds to reach
+takeoff, six more for approach and 1.1 to raise the spoilers. These
+are playback timings. Retraction runs in reverse order. A link or
+a selection at zero speed sets the position immediately.
+
+After moving the parts, the vertex shader adds one quadratic bend to the
+reference shape. In straight flight it lifts the tip by about 1.2 m. This is
+a visual estimate from a [767-300 in cruise](https://mattari55.com/jal-b767flight-23years/)
+and a [closer view of a 767 wing](https://commons.wikimedia.org/wiki/File:767_Wing_%283837849595%29.jpg).
+The model has no fuel distribution or structural analysis. Banking
+adds load and the flight clock drives a small vibration. Setting speed
+to zero stops this clock and holds the speed used for bend and flap
+extension. A still view starts with the wing as at 500 km/h. The
+position and normal use the same bend. The projection uses the
+aircraft's basis in the camera's axes and the sky's field of view.
 
 The wing and the window never enter the running mean or the light
 meter. On a settled view a change of side or glass can reuse the last
@@ -576,8 +631,14 @@ visible sky in the mirror direction, falling back to the upper sky
 when the ray leaves the view. The shader undoes the tone curve to
 add this light, the direct glint and the diffuse light on the paint.
 The fuselage can shade the root and the flap shades the track fairing.
-A coloured lens and an aft light sit at the tip. As daylight
-fades their light also falls on the outer panels.
+The [767 equipment list, pp. 33-11 and 33-13](https://wwwapps2.tc.gc.ca/saf-sec-sur/2/MEL-LEM/tcbbs/mmels/B_767.pdf#page=223)
+distinguishes forward and aft position lights from the white strobes.
+The shader draws each pair of steady lamps as one small patch of
+light. The leading edge hides most of the red or green lens from
+this seat. Only a little colour reaches the top of the cap at night.
+The white aft light has a small bright core. The strobe uses the
+flight clock and starts between flashes. Lens sizes, brightness
+and the amount of spill are visual estimates.
 
 The fog between the window and the wing is an estimate. The stored
 distances describe scattering along much longer rays. A single short
@@ -685,7 +746,7 @@ the overlays; it takes no pointer, so a drag on it turns the eye.
 - **A glass fixed to the airframe.** A plane square to the nose at a
   distance of 1, with the aircraft's right and up as its axes
   (`airframe`, which `cameraOf` uses too); every point of it is projected
-  with the picture's own camera (`cameraOf`, the vertical field `FOV`, the
+  with the picture's own camera (`cameraOf`, the vertical field of view, the
   canvas's CSS size). So it sits round the nose wherever the eye looks:
   ahead it fills the middle of the view, with the eye 20 degrees aside it
   is seen 20 degrees aside (a little askew, as a glass seen at a slant),
@@ -749,8 +810,9 @@ the overlays; it takes no pointer, so a drag on it turns the eye.
   first) the time is local solar time: the sun is highest at 12:00 (due
   south north of the tropics), and the sun moves evenly along the ecliptic
   (`OBLIQUITY` = 23.44 degrees), at longitude 0 on day 80 (up to 1.5
-  degrees from the real sun). The longitude does not matter there: at the
-  same solar time the sky is the same at every longitude.
+  degrees from the real sun). At a fixed latitude, date and solar time,
+  changing the longitude moves the magnetic poles but leaves the sun,
+  moon and stars in place.
 - On the UTC clock (`?clock=utc`) the date and the time are a moment in
   UTC, and the observer stands at `state.lon` (135 degrees east at first).
   `sunAndSidereal` gives the sun's longitude and the local sidereal time
@@ -2050,9 +2112,13 @@ the joins between its kinds drew flat-topped blocks, walls and rims.)
   `CF_FLOOR` = 0.6 under the shape closes the cover instead: the amount
   takes no more, and a closed sheet keeps the relief of its top. A veil
   lies at the base of a closed sheet (`CF_VEIL`: density 0.4, fading over
-  the lowest 0.3 of the depth), which the fine noise does not erode:
-  through the thinnest places one sees grey cloud, not the sea. (Pits
-  through a sheet were dark specks from far above.) The veil lies only
+  the lowest 0.3 of the depth). Through the thinnest places between cells
+  one sees grey cloud. Holes down to the sea looked like dark specks from
+  far above. As the sheet breaks into heaps (`formAt` from 0 to 0.16),
+  the fine noise also thins the veil. Its density follows the field
+  after erosion, before sharpening (`smoothstep` from −0.18 to 0.2).
+  A smooth lip of cloud used to show where the noise had cut back the
+  cloud above it at the edge of a gap. The veil lies only
   under a sheet that the fine noise cannot take away (its field before the
   noise over 0.28 to 0.33 of the amount; a closed deck's is over 0.33 at
   its base everywhere): where the cover was closing and the sheet thin, the
@@ -2596,9 +2662,19 @@ grows with them.
   The change fades in as the layer goes from heaps to sheet, and out
   towards the horizon. It also fades out as the original spacing
   towards the light at entry grows from 90 to 135 m. Far above the
-  deck, finer reads made spots. The stride along the view keeps its
-  range. Shortening that too left holes in the deck seen at a shallow
-  angle from 2.3 km.
+  deck, finer reads made spots.
+- On `low` the first stage also takes shorter steps in cloud when
+  looking down at a deck. This brings out the lit faces between dark
+  hollows. Leave the stride in clear air alone. On hitting cloud, cut
+  `ds` by up to 70 % before deciding how far to walk back. Return to
+  the usual length between 15 and 50 % of the step budget. Limit the
+  view step used to set the spacing towards the light to 50 m before
+  applying its share and the usual lower bound.
+  Both changes fade in as the downward component of the ray goes
+  from 0.1 to 0.3. Shortening the stride on shallower rays too left
+  holes in the deck seen from 2.3 km. They also fade in with cover
+  as above, and out as the view step at entry grows from 450 to
+  800 m. At orbital heights the deck keeps its old spacing.
 - From far above, the reads of a heap's shape (its heads large and small,
   the sharpness of its edge) keep a level of detail: no coarser than
   `HEAP_LOD` = -2.4, as finely as from 11 km at 720 lines, and the mean
@@ -6305,6 +6381,61 @@ faint ring round a high sun. At 40 km, under the higher exposure, it ran
 into white 6 degrees round a high sun, inside a pale disc with a hard
 edge 26 degrees from the sun.
 
+## Aurora
+
+`auroraFor` in `js/aurora.js` places the eye in a magnetic frame.
+The axis is fixed at the [WMM2025 geomagnetic pole](https://www.ncei.noaa.gov/products/wandering-geomagnetic-poles)
+(80.85° N, 72.76° W). We use that geographic latitude on Sky's sphere.
+The projection of the Earth's rotation axis gives a fixed reference
+meridian even when the eye crosses a pole. Magnetic noon faces the sun.
+The flight advances the observer around the sphere, keeping track of
+the distance travelled across each wrap of the weather map.
+
+The three boundaries are Starkov's Fourier series in magnetic local
+time, evaluated with the coefficients in [Sigernes et al. (2011),
+Table 1](https://aurora.unis.no/doc/Sigernes_Oval.pdf#page=2).
+The outer boundary of the diffuse oval gives a conservative first
+test against the horizon. A second check samples that boundary around
+the oval. Activity varies smoothly with the simulated date and time
+unless `aurora` sets a Kp value. The two ends of the simulated year
+meet in value and slope. A shorter cycle modulates the brightness
+even at fixed Kp. These cycles give reproducible views without a
+forecast service.
+
+The renderer defers linking `aurora.glsl` until the oval is within
+reach and the estimated peak at the current exposure can show. While
+it links, the rest of the sky draws as usual. An active pass takes 64
+steps per ray at half the frame's width and height. It walks only the
+part of the ray between 88 and 500 km above the surface.
+
+Following [Lawlor and Genetti](https://www.cs.uaf.edu/~olawlor/papers/2010/aurora/lawlor_aurora_2010.pdf),
+we separate the light distribution along the oval from the emission
+profile with height. Each sample follows the dipole field to its
+footprint at 110 km. Five folded
+sheets on that surface give both the rays converging overhead and the
+long arcs seen from orbit. We integrate each sheet across a step to
+keep narrow rays from blinking as the eye moves.
+
+The [colours and forms of aurora](https://www.spaceweather.gov/content/aurora-tutorial)
+guide the height profiles. Green comes mostly from oxygen at 557.7 nm.
+A high red veil at 630.0 nm extends beyond the bright sheets in a storm.
+Nitrogen bands give the lower edge its violet tint. `auroraAt` reads
+two contributions per colour in kilorayleighs. The nearer part can
+lie between the eye and Earth in orbit. Clouds and air attenuate the
+farther part, and Earth hides it. The Moon lies beyond both.
+
+The scene converts these intensities to its twelve wavelength bands.
+Faint emission gets a larger gain than a bright core and the meter
+counts a fifth of the direct light. This is a camera rendering. For
+ambient light, 32 directions give the clouds and the surface an average
+colour and a direction. The sea uses this estimate for the light on
+the water. Individual curtains have no mirror image.
+
+The pattern moves during flight and clock playback, at up to 60 times
+real time. In motion, the temporal mean gives less weight to old sky
+pixels where the new radiance disagrees. Holding the flight and clock
+still lets the picture settle.
+
 ## Exposure and the tone curve
 
 The exposure follows the picture, as the eye or a camera's automatic
@@ -7521,7 +7652,8 @@ textures for it, each with a second texture beside it (`aux`):
   with `CIRRUS_PASS` and `CLOUD_PASS`), the two layers of a texture of
   RGBA32UI on unit 16 and of their depths (32-bit floats) on unit 17, of
   the frame's size, drawn before it and read by the scene at its pixel
-  (three layers once the page has middle clouds: their pass is the third);
+  (the third layer holds the middle clouds and a fourth holds the aurora
+  while it is visible, even without middle clouds);
 - `shot`: the new frame, drawn by `fs`: the colour with the level in alpha
   (the sunlight at the eye in the first three pixels, `outColor`), and the distance of what each pixel shows as its depth
   (`gl_FragDepth`, a 32-bit float texture: one target, see the loading);
