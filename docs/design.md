@@ -6252,7 +6252,17 @@ to 0.011 stops over 20 frames from place to place. The band of glow
   photographs show a lighter blue (about 100 to 140 of luma: p4, a
   camera). (With 0.35 that sky came out at 96 to 104 of luma in `g1`,
   but the heaps before the sun a flat white, 211 at their median; with
-  0.5, 86 to 94 and 198, their darker twentieth 142 instead of 157);
+  0.5, 86 to 94 and 198, their darker twentieth 142 instead of 157).
+  Even at half weight a gap in a bank of cloud can take over the brightest
+  3% and briefly darken the whole view. Before sorting the weighted levels
+  for `lit`, the meter softens the highlights above a knee half a stop
+  above sunlit cloud (`cloud` below), at least `DAY_HIGH`. Within 10 degrees
+  of the sun it counts an excess of x stops as x / (1 + x). The first small
+  increase counts in full. Even a very bright gap can add at most one stop.
+  The meter blends this curve with the original level in proportion to
+  the discount in stops (`-near`, one at 10 degrees and zero at 45).
+  The share of the light seen from above keeps just the angular weight.
+  The unweighted levels, including `high`, stay the same.
 - `key` = `KEY` - `EYE` * `low` (`KEY` = -1.3): as the view darkens,
   the eye opens up `EYE` = 0.85 stops for each stop, not all the way. So
   a night is darker than a day and dusk is in between, and black sea at night is exposed as

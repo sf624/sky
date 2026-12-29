@@ -991,9 +991,20 @@ import { horizonDip } from './astronomy.js';
   // below: for each block, how far it looks down (0 to 1, see TOPS_SPAN).
   function exposureFor(v, near, below) {
     const q = Float64Array.from(v).sort(), share = k => bandOf(q, k, BAND);
-    const lit = Float64Array.from(v, (x, i) => x + near[i]).sort();
-    // The share of the light seen from above, each block weighed by its
-    // light as the highlights count it (lit): the bright parts decide.
+    const cloud = sunlitLevel(TOPS_KM, state.elev) - TOPS_LIT;
+    // A gap near the sun can light up just enough blocks to set the
+    // highlights and darken the whole view. Keep the usual weight up to
+    // half a stop above sunlit cloud. Within 10 degrees (near = -1),
+    // count x stops above that knee as x / (1 + x). The slope starts
+    // at one. By 45 degrees the meter counts the full excess again.
+    const knee = Math.max(DAY_HIGH, cloud + 0.5);
+    const lit = Float64Array.from(v, (x, i) => {
+      const y = x + near[i];
+      const extra = Math.max(0, y - knee);
+      return y + Math.max(-1, near[i]) * extra * extra / (1 + extra);
+    }).sort();
+    // The share of the light seen from above keeps the angular weight
+    // alone. The bright parts still decide where the light comes from.
     let sum = 0, from = 0;
     for (let i = 0; i < v.length; i++) {
       const w = 2 ** (v[i] + near[i]);
@@ -1008,7 +1019,7 @@ import { horizonDip } from './astronomy.js';
     const mist = wet * smooth01((state.elev - DUSK[0]) / DUSK[0]);
     const st = { loss, mist, low: share(LOW_SHARE), high: bandOf(q, 1 - HIGH_SHARE, HIGH_BAND), mid: share(0.5), sky: share(DUSK_SHARE), seen: seenOf(q, DUSK_SHARE, BAND),
                  peak: bandOf(q, 1 - PEAK_SHARE, 0), lit: bandOf(lit, 1 - HIGH_SHARE, HIGH_BAND), below: sum > 0 ? from / sum : 1,
-                 cloud: sunlitLevel(TOPS_KM, state.elev) - TOPS_LIT, beam: beamOnSea() };
+                 cloud, beam: beamOnSea() };
     const E = exposureOf(st);
     // How far the view looks down, block by block alike (for dayEye).
     const down = below.reduce((a, b) => a + b, 0) / below.length;
