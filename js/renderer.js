@@ -4,7 +4,7 @@ import { drawnSize, frameSize, devicePixels, shownSize } from './sizes.js';
 import { RG, WL, BR, MA, BO, W, WS, DEPTH_MU, DEPTH_R, depths, buildDepths, NMU, NH, MS_GROUPS, msData, HZ_NA, HZ_NE, hazeData, buildMultiScatter } from './atmosphere.js';
 import { lowUniform, lowKey, lowLimit, lowLightKey, midUniform, midKey, state, setBuiltHaze, builtHaze } from './state.js';
 import { GRID, SLOTS, starData, buildStars } from './stars.js';
-import { NIGHT, smooth01, ciLightsFor, DAY_BALANCE, alongLine, PICTURE_WHITE, pictureShare, dayCloud, placeOn, BALANCE_TIME, BALANCE_STILL, lumOf, DECK_LIGHT, SKY_UNIT, meets, litHaze, litBy, dayLights, balanceFor, DAY_SATURATION, saturationFor, nightEyeFor, nightGreyFor, nightDarkFor, shownFor, ISUN, CD, ROD_HALF, MESOPIC, moonLux, starMoonFor, starGapFor, airLevel, moonAirFor, exposureFor } from './exposure.js';
+import { NIGHT, smooth01, ciLightsFor, DAY_BALANCE, alongLine, PICTURE_WHITE, pictureShare, dayCloud, warmGround, landLimit, placeOn, BALANCE_TIME, BALANCE_STILL, lumOf, DECK_LIGHT, SKY_UNIT, meets, litHaze, litBy, dayLights, balanceFor, DAY_SATURATION, saturationFor, nightEyeFor, nightGreyFor, nightDarkFor, shownFor, ISUN, CD, ROD_HALF, MESOPIC, moonLux, starMoonFor, starGapFor, airLevel, moonAirFor, exposureFor } from './exposure.js';
 import { fixedScale, NO_ENLARGE, LAND_ON, GREYS_ON } from './flags.js';
 import { orbitShare, placed, landPlace, landBearing, landWindow, landFrame, bigOn } from './world.js';
 import { cameraOf } from './camera.js';
@@ -1542,12 +1542,28 @@ import { playing, pace } from './controls.js';
       const est = [0, 0, 0], eye = nightEyeFor(logE ?? firstE), grey = nightGreyFor(logE ?? firstE);
       const seen = [0, 0, 0], white = PICTURE_WHITE / 2 ** metered;
       let light = 0, dim = 0;
+      const limit = LAND_ON && land.state === 'ready' && state.sunOn ? landLimit(state.elev) : 0;
+      let daylight = 0, warm = 0;
       for (let i = 0; i < levels.length; i++) {
         const l = 2 ** levels[i], y = lumOf(litAir.subarray(3 * i, 3 * i + 3)), cd = CD * l;
         const rods = eye * (ROD_HALF / (ROD_HALF + cd) * (1 - grey) + grey * (1 - smooth01(Math.log(cd / MESOPIC[0]) / Math.log(MESOPIC[1] / MESOPIC[0]))));
         const air = litHit[i] ? Math.min(1, ISUN * y / l) : 1, yl = litHit[i] ? lumOf(litLevel.subarray(3 * i, 3 * i + 3)) : 0;
         const red = meterBytes[4 * i + 2] / 255, blue = meterBytes[4 * i + 3] / 255, green = Math.max(0, 1 - red - blue);
         const ys = 0.2126 * red + 0.7152 * green + 0.0722 * blue, shown = Math.min(l, white);
+        if (limit > 0) {
+          // Use the highlight weights from exposureFor. Only blocks
+          // looking down can contribute to the warm share.
+          const w = l * 2 ** near[i];
+          daylight += w;
+          if (air < 1 && yl > 0 && ys > 0) {
+            const k = 3 * i;
+            const neutral = ISUN / l * (litAir[k] - litAir[k + 2]) + (1 - air) * (litLevel[k] - litLevel[k + 2]) / yl;
+            // litBy gives the irradiance over 4 pi. A white diffuse
+            // surface returns the irradiance over pi.
+            const reflectance = (1 - air) * l / (4 * ISUN * yl);
+            warm += w * below[i] * warmGround((red - blue) / ys, neutral, air, reflectance);
+          }
+        }
         light += shown;
         dim += shown * rods;
         if (ys > 0) {
@@ -1561,6 +1577,7 @@ import { playing, pace } from './controls.js';
           est[c] += l * ((1 - rods) * lit + rods);
         }
       }
+      if (daylight > 0) target -= limit * warm / daylight;
       const share = light > 0 ? pictureShare(logE ?? target) * (1 - dim / light) : 0;
       const { cover } = dayCloud();
       const picture = (share > 0 || cover > 0) && Math.min(...seen) > 0 ? { along: placeOn(seen.map((v, c) => v * DAY_BALANCE[c])), share, cover } : null;

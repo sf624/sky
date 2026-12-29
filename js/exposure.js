@@ -143,6 +143,23 @@ import { horizonDip } from './astronomy.js';
   const PICTURE_SHARE = 0.8, PICTURE_LEVEL = [3, 6.5], PICTURE_NIGHT = [9, 12], PICTURE_WHITE = 2.2;
   const pictureShare = level => PICTURE_SHARE * smooth01((level - PICTURE_LEVEL[0]) / (PICTURE_LEVEL[1] - PICTURE_LEVEL[0]))
     * (1 - smooth01((level - PICTURE_NIGHT[0]) / (PICTURE_NIGHT[1] - PICTURE_NIGHT[0])));
+
+  // In daylight a bright stretch of sand can look almost white. Estimate
+  // how much of a block is warm ground from red less blue per unit of
+  // luminance. Take out the colour expected from grey ground under the
+  // same light and the air between it and the eye. Where the air supplies
+  // most of the light the estimate of the ground's colour is unreliable.
+  // A cloud in the beam can also look warm. Discount light too
+  // bright for sand under the same sky. The apparent reflectance
+  // includes attenuation on the way up and is only an estimate.
+  function warmGround(seen, neutral, air, reflectance) {
+    const excess = (seen - neutral) / Math.max(1 - air, 0.42);
+    return smooth01((excess - 0.18) / 0.32) * smooth01((0.8 - air) / 0.3)
+      * smooth01((0.75 - reflectance) / 0.375);
+  }
+  // Close by up to half a stop. At low sun even white clouds look warm.
+  const landLimit = elev => 0.5 * smooth01((elev - 8) / 12);
+
   // The place on the line of a colour (linear sRGB of any brightness).
   const placeOn = v => {
     const lg = [Math.log(v[0]), Math.log(v[1]), Math.log(v[2])], m = (lg[0] + lg[1] + lg[2]) / 3;
@@ -1095,4 +1112,4 @@ import { horizonDip } from './astronomy.js';
     // the Sun in clear air caps the exposure even under a solid deck.
     return Math.min(E, dayEye(E - st.held, down) + st.held, moonEye(E));
   }
-export { NIGHT, smooth01, ciLightsFor, DAY_BALANCE, alongLine, PICTURE_WHITE, pictureShare, dayCloud, wingSky, placeOn, BALANCE_TIME, BALANCE_STILL, lumOf, DECK_LIGHT, SKY_UNIT, meets, litHaze, litBy, dayLights, balanceFor, DAY_SATURATION, saturationFor, nightEyeFor, nightGreyFor, nightDarkFor, shownFor, ISUN, CD, ROD_HALF, MESOPIC, moonLux, starMoonFor, starGapFor, airLevel, moonAirFor, seenOf, DARK, darkestOf, exposureFor };
+export { NIGHT, smooth01, ciLightsFor, DAY_BALANCE, alongLine, PICTURE_WHITE, pictureShare, dayCloud, wingSky, warmGround, landLimit, placeOn, BALANCE_TIME, BALANCE_STILL, lumOf, DECK_LIGHT, SKY_UNIT, meets, litHaze, litBy, dayLights, balanceFor, DAY_SATURATION, saturationFor, nightEyeFor, nightGreyFor, nightDarkFor, shownFor, ISUN, CD, ROD_HALF, MESOPIC, moonLux, starMoonFor, starGapFor, airLevel, moonAirFor, seenOf, DARK, darkestOf, exposureFor };
