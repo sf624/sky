@@ -13,6 +13,12 @@ import { HERO_PIXELS } from './constants.js';
     scale = Math.min(scale, Math.sqrt(heroPixels * Math.min(1, Q.pixels / HERO_PIXELS.wqhd) / (cw * ch)));
     return [Math.max(1, Math.round(cw * scale)), Math.max(1, Math.round(ch * scale))];
   };
+  // When the frame is smaller than the picture, both axes of the
+  // camera use the rounded height. Cover the full width of that view.
+  const frameSize = ([w, h], scale) => {
+    const rows = Math.max(1, Math.round(h * scale));
+    return [Math.ceil(w * rows / h), rows];
+  };
   // The canvas's own size for that place, where the level enlarges the
   // picture itself (`enlarge`, see the shader "enlarge"): the device pixels
   // it covers (device: as the browser counts them, else its CSS size times
@@ -46,4 +52,4 @@ import { HERO_PIXELS } from './constants.js';
     }
     return [Math.max(w, drawn[0]), Math.max(h, drawn[1])];
   };
-export { setHeroPixels, drawnSize, devicePixels, shownSize };
+export { setHeroPixels, drawnSize, frameSize, devicePixels, shownSize };

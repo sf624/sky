@@ -1,5 +1,5 @@
 import { RAD, OBLIQUITY, ORBIT_KM, CELLS_KM, CELLS_EASE, AIR_LOOK, QUALITY, NOISE, WEATHER, FAR_MAP, TOWER, TOWERS, towerLobes, ICE, ICE_SOFT, ICE_PIECE, ROLLS, ROLLS_SOFT, ROLL_TEXEL, ROLL, ROLL_STAGES, ROLL_STEPS, ROLL_DRAWS, CI_MAP, WEATHER_KM, SETTLE, IN_MOTION, RELIGHT, wayHeld, MIN_SCALE, SCALE_AIM, SCALE_SLOW, SCALE_ROOM, SCALE_FULL, SCALE_GROW, SCALE_SOON, SCALE_BELOW, SCALE_HOLD, SCALE_HOLD_MAX, METER, LOG_RANGE, METER_MS, METER_LAG, TOPS_SPAN, SUN_NEAR, SUN_SHARE, ADAPT_FAST, ADAPT_SLOW, ADAPT_STOP, ADAPT_START, ADAPT_TRACK } from './constants.js';
-import { drawnSize, devicePixels, shownSize } from './sizes.js';
+import { drawnSize, frameSize, devicePixels, shownSize } from './sizes.js';
 import { RG, WL, BR, MA, BO, W, WS, DEPTH_MU, DEPTH_R, depths, buildDepths, NMU, NH, MS_GROUPS, msData, HZ_NA, HZ_NE, hazeData, buildMultiScatter } from './atmosphere.js';
 import { lowUniform, lowKey, lowLimit, lowLightKey, midUniform, midKey, state, setBuiltHaze, builtHaze } from './state.js';
 import { GRID, SLOTS, starData, buildStars } from './stars.js';
@@ -2241,13 +2241,13 @@ import { landSayPlace } from './labels.js';
       // smaller, the picture was stretched to the screen, and blurred.)
       const [dw, dh] = drawSize;
       const pw = Q.frame < 1 ? dw : Math.max(1, Math.round(dw * small)), ph = Q.frame < 1 ? dh : Math.max(1, Math.round(dh * small));
-      const w = Q.frame < 1 ? Math.max(1, Math.round(dw * small * Q.frame)) : pw, h = Q.frame < 1 ? Math.max(1, Math.round(dh * small * Q.frame)) : ph;
+      const [w, h] = Q.frame < 1 ? frameSize(drawSize, small * Q.frame) : [pw, ph];
       // (A frame smaller than the picture is drawn into the lower left of
       // targets as large as at full scale, `full`: a change of the scale
       // then makes no new targets. Made anew at each step, as before, their
       // checks of the framebuffers waited for the GPU, some 100 ms on a
       // phone.)
-      full = Q.frame < 1 ? [Math.max(1, Math.round(dw * Q.frame)), Math.max(1, Math.round(dh * Q.frame))] : [w, h];
+      full = Q.frame < 1 ? frameSize(drawSize, Q.frame) : [w, h];
       shot = picture(shot, full[0], full[1], true);
       drew = true;
       const cur = pictures[turn] = picture(pictures[turn], pw, ph);

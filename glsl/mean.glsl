@@ -84,7 +84,12 @@ void main() {
 #ifdef UPSCALE
   // The ray of the frame that fell nearest this pixel's middle, and its
   // weight: 1 on the middle, 0.13 a pixel of the picture off.
-  vec2 fsize = uFrameRes, tsize = vec2(textureSize(uFrame, 0)), ratio = fsize / uRes, fp = gl_FragCoord.xy * ratio;
+  // The camera sets both axes from the height. When rounding the
+  // frame to whole pixels changes its aspect ratio, use the same
+  // scale on both axes and line up the centres of the two views.
+  vec2 fsize = uFrameRes, tsize = vec2(textureSize(uFrame, 0));
+  float ratio = fsize.y / uRes.y;
+  vec2 fp = (gl_FragCoord.xy - 0.5 * uRes) * ratio + 0.5 * fsize;
   ivec2 here = clamp(ivec2(floor(fp - uJitter)), ivec2(0), ivec2(fsize) - 1);
   vec2 off = (vec2(here) + 0.5 + uJitter - fp) / ratio;
   float weight = exp(-2.0 * dot(off, off)), count = -1.0;
