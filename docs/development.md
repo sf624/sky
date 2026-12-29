@@ -61,7 +61,7 @@ debug overlay shows them so).
 | `date` | 1 to 365, 1 | today | Day of the year (of `year`; a UTC date on the UTC clock) |
 | `moon` | 0 to 29.5, 0.5 | from the date | Age of the moon, days: how far it runs ahead of the sun along the ecliptic. The UTC clock ignores it: there the moon is the real moon of the moment |
 | `lat` | -90 to 90, 0.1 | 35 | Latitude of the observer, degrees, north positive |
-| `lon` | -180 to 180, 0.1 | 135 | Longitude of the observer, degrees, east positive. Only the UTC clock uses it: at a given local solar time the sky is the same at every longitude |
+| `lon` | -180 to 180, 0.1 | 135 | Longitude of the observer, degrees, east positive. Places the magnetic poles on either clock. With UTC it also places the sun, moon and stars |
 | `haze` | 0 to 6, 0.05 | 1 | Multiplier on the aerosol (an optical depth of 0.09 at 550 nm at 1, a clear day; see [The air](design.md#the-air)) |
 | `wind` | 1 to 15, 0.5 | 6 | Wind over the sea, m/s |
 | `alt` | 0.3 to 400, any | 11 | Altitude of the eye, km. The slider is even in km (20 m a step) up to 13 km and even in log(h) above (0.57 % a step); the value beside it takes a number typed in m or km (a bare number from 300 on is metres) |
@@ -74,6 +74,7 @@ These are read directly.
 
 | Parameter | Default | Meaning |
 |---|---|---|
+| `aurora` | from the date and time | Activity on the Kp scale, clamped to 0–9. Zero disables the aurora. An empty or invalid value selects simulated activity. See [Aurora](design.md#aurora). |
 | `yaw` | the sun's direction as a `yaw`, + 65 | Direction of view, degrees: 0 south, 90 west, -90 east. A larger `yaw` turns the view to the right (clockwise seen from above) |
 | `pitch` | -8 | Elevation of the view, degrees, up positive. Not clamped (a drag clamps to 90: straight up or down) |
 | `heading` | `yaw` - 60 | Direction flown at the start, degrees, as `yaw` (0 south, 90 west; the HUD shows it as a compass bearing, 180 more). The aircraft can turn from it (see [design.md](design.md#steering)) |
@@ -177,6 +178,7 @@ monospace text appears at the top left, over a dark backing, and the title is hi
 - the query line: every parameter that shapes the picture, with the values now (date, time, clock,
   `lat`, `lon`, `alt`, the place `at`, `yaw`, `pitch`, `heading`, `bank`, `climb`, `speed`, `cloud`,
   `mid`, `cirrus`, `haze`, `wind`, `moon`, `quality`, `pixels`, `hud`, `lang` and `res` when given).
+  It keeps an explicit `aurora` setting, including `0`.
   It includes the low layer's `low.*` settings and the middle layer's `midform`, `midbase`,
   `middepth` and `midrolls` when they differ from their defaults. The low layer keeps the
   values in use after the limits on depth, towers and wetness have been applied;

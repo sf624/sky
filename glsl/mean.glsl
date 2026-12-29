@@ -22,6 +22,7 @@ uniform vec3 uWay;      // how far the eye has moved since, km
 uniform float uTrust;   // the most frames a pixel's past may count for
 uniform float uSteps;   // the picture is kept in steps of 1 / uSteps
 uniform float uPass;    // the number of the frame
+uniform float uMoving;  // 1 while the sky's own light moves (the aurora): `astray` of a pixel of the sky then counts as slipped
 #ifdef UPSCALE
 // The frame is smaller than the picture (a quality level's `frame`): each
 // of its rays crosses its pixel at uJitter (in its pixels, -0.5 to 0.5),
@@ -250,6 +251,7 @@ void main() {
     float invWas = max(nearness(codeWas), invLed);
     float doubt = max(smoothstep(0.1, 0.3, parallax * max(abs(inv - invWas) - 0.2 * max(inv, invWas), 0.0)),
                       smoothstep(0.02, 0.06, parallax * astray * inv));
+    if (inv <= 0.0) doubt = max(doubt, uMoving * astray);
     if (doubt > 0.0) {
 #ifdef UPSCALE
       ivec2 edge = ivec2(uFrameRes) - 1;

@@ -139,6 +139,16 @@ uniform sampler2D uMS;
 uniform vec4 uWL[3];    // wavelength / 550 nm
 uniform vec4 uMA[3];    // the aerosol by wavelength, relative to 550 nm (ANGSTROM in the JS)
 uniform float uNight;   // radiance of the moonless night sky (airglow)
+// The aurora (see "aurora" in the JS). uAurora: 0 where none can show, and
+// nothing of it is read; else the width of a pixel of its pass in the
+// frame's (uPasses, layer 3). uAurLines: the light of 1 kR of its green,
+// red and violet; uAurLight: the mean light it sends down.
+uniform float uAurora;
+uniform vec4 uAurLines[9];
+uniform vec4 uAurLight[3];
+uniform vec3 uAurTo;       // where in the sky that light comes from: how it leans about its mean
+// The aurora's light, k of its three parts, that comes from about the direction d.
+vec4 aurFrom(int k, vec3 d) { return uAurLight[k] * max(1.0 + dot(uAurTo, d), 0.15); }
 uniform float uStarMoon;  // how far the moon sets what the eye sees of the stars: 0 without it (starMoonFor)
 uniform vec2 uStarGap;    // stops from the exposure up to the ones the eye's stars are seen at: under a moon, at dusk (starGapFor)
 uniform float uMoonLux;   // the moon's illuminance at the eye, lux (its glare in the eye)

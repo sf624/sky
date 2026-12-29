@@ -42,6 +42,10 @@ const vec2 ZODI_BAND = vec2(20.0, 2.0);   // the cone's half width as drawn, deg
 const float EARTHSHINE = 4e-6;  // the moon's dark side lit by a full Earth (of sunlight per steradian; see main)
 const float MOON_R = 0.00454;   // sine of the moon's angular radius (0.26 degrees)
 const float DISC_SEEN = 16.0;   // a body's disc is shown at most about this, in its mean (discSeen; see main)
+const float AUR_S10 = 300.0;    // S10 in 1 kR of the aurora's green line, about
+const float AUR_METER = 0.2;    // the share of its light that the meter counts
+const float AUR_SEEN = 40.0;    // kR of it at which its lift (AUR_GAIN for a faint one) has half gone
+const vec2 AUR_GAIN = vec2(5.5, 1.8);   // how far the aurora is lifted (a look): a faint one, and a bright one
 const float S10 = 6.61e-12;     // radiance of one star of the 10th magnitude per square degree, of the sun's light (V = -26.74)
 const float CD = 6650.0;        // cd/m2 of a luminance of 1 here (white paper in the sun outside the air, 133000 lux, is 1 / pi)
 const float ROD_HALF = 0.01;    // cd/m2 where the rods count as much as the cones in twilight (see main)

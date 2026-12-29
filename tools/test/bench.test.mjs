@@ -16,7 +16,7 @@ function settled() {
     const wake = () => wakes++, render = {};
     ${part('render.pin = s => {', '\n    };')}
     };
-    function frame(flying) {
+    function frame(flying, auroraWait = false) {
       const moved = flying, reset = restart, look = 0, lookPast = 0, tinting = false, adapting = false;
       const landEasing = false, midWait = false, cellsWait = false, easing = false;
       const calm = 1000, settleFrames = 64, RELIGHT = 4, now = 300;
@@ -50,4 +50,10 @@ test('a flight goes back to the scale it had before the benchmark', () => {
   assert.deepEqual(r.frame(true), { small: 0.35, chained: true });
   r.pin(0);
   assert.deepEqual(r.frame(true), before);
+});
+
+test('keep polling while the first aurora program links, even on a settled sky', () => {
+  const r = settled();
+  assert.equal(r.frame(false, true), true);
+  assert.equal(r.frame(false, false), false);
 });

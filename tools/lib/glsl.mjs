@@ -15,11 +15,11 @@ import { which } from './browser.mjs';
 // The states the page starts in, at every level of QUALITY (js/constants.js). Together they make it link each
 // program it can link at its start: the scene without and with the middle clouds; the cirrus's pass and ice; the
 // middle clouds' pass, map, air table and the rolls' draws; the programs over CELLS_KM (orbit, 30 km) with and
-// without the middle clouds; the land (LAND in every program of the scene); the camera's weak-colour law off
+// without the middle clouds; the aurora on a polar night; land (LAND in the scene); the camera's weak-colour law off
 // (greys=0: no WEAK_LOOK). coverage() checks that each name a root asks for is on in some program and off in another.
 export const GLSL_STATES = [
   { name: 'plain', q: 'cloud=0.5&mid=0&cirrus=0&alt=11&greys=0' },
-  { name: 'all', q: 'cloud=0.5&mid=0.5&cirrus=0.5&alt=40' },
+  { name: 'all', q: 'cloud=0.5&mid=0.5&cirrus=0.5&alt=40&date=355&time=23&lat=69.6&lon=19&moon=0&aurora=5' },
   { name: 'land', q: 'cloud=0.5&mid=0.5&cirrus=0.5&alt=40&land=1' },
   { name: 'land-plain', q: 'cloud=0.5&mid=0&cirrus=0&alt=40&land=1' },
 ];

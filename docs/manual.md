@@ -13,7 +13,7 @@ in full: its range, its limits and what it does exactly. To start, the
 - [Language](#language)
 - [What fades](#what-fades)
 - [The panel](#the-panel): [time](#time-and-play), [place and clock](#place-clock-and-moon),
-  [weather](#weather), [altitude](#altitude), [speed](#speed),
+  [aurora](#aurora), [weather](#weather), [altitude](#altitude), [speed](#speed),
   [clouds](#clouds), [sound](#sound-and-volume), [drawing resolution and quality](#drawing-resolution-and-quality)
 - [The address](#the-address)
 - [What it needs](#what-it-needs)
@@ -141,9 +141,8 @@ flight.
   first). The sun, the moon and the stars take their paths for that place:
   the midnight sun and the polar night, the southern stars.
 - **Longitude**: 180 degrees west to 180 degrees east (135 degrees east at
-  first). It matters only on the UTC clock, so it is greyed out on the solar
-  clock: at the same local solar time, the sky is the same at every
-  longitude.
+  first). Moving it changes where the aurora can appear. On UTC it also
+  changes the positions of the sun, moon and stars.
 - **Clock**:
   - **Solar time** (at first): the time is the place's local solar time.
   - **UTC**: the date and the time are UTC, and the longitude says where you
@@ -156,6 +155,24 @@ flight.
   places the moon on the sun's path through the sky (the ecliptic), that
   many days ahead of the sun. On the UTC clock it is greyed out and shows
   the age of the real moon.
+
+### Aurora
+
+Try [a December night over northern Europe](https://sf624.github.io/sky/?date=351&time=22&lat=69.6&lon=24&moon=0&alt=11&yaw=180&pitch=14&cloud=0.4&cirrus=0&speed=900).
+Look north above the clouds. Drag up to follow the folds overhead,
+or take the altitude to 400 km and look down towards the horizon.
+You can [look for the southern lights in June](https://sf624.github.io/sky/?date=172&time=23&lat=-67&lon=140&moon=0&alt=0.3&yaw=180&pitch=25&cloud=0&cirrus=0&aurora=4&speed=900) too.
+Stop the flight and pause the clock to hold the curtains still.
+
+The oval follows the Earth's magnetic poles. Change the longitude even
+on solar time to see different parts of it. Moonlight can wash out the
+fainter bands and thick cloud can hide them entirely.
+
+Sky simulates changes in activity from the date and time. It has no
+live space weather feed. Try adding `&aurora=5` to the northern Europe
+address. In the southern example, change the value of `aurora=4`.
+Higher values, up to 9, spread the oval towards the equator.
+`aurora=0` turns the effect off. **Copy URL** keeps an explicit setting.
 
 ### Weather
 
