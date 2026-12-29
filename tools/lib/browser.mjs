@@ -150,6 +150,28 @@ export function cleanStale() {
   }
 }
 
+// Chrome can create DevToolsActivePort before writing the two lines.
+// Give the contents the same 30 seconds that we allow for the file to appear.
+export async function waitForDevTools(file, proc) {
+  // The last line has no terminator. If Chrome appends a UUID, wait for all of it.
+  const browserPath = /^\/devtools\/browser(?:\/[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12})?$/i;
+  const until = performance.now() + 30000;
+  for (;;) {
+    if (proc.exitCode !== null || proc.signalCode !== null) return null;
+    try {
+      const [port, endpoint] = fs.readFileSync(file, 'utf8').trim().split(/\r?\n/);
+      if (/^\d+$/.test(port) && +port > 0 && +port <= 65535 && browserPath.test(endpoint)) {
+        return `ws://127.0.0.1:${port}${endpoint}`;
+      }
+    } catch (e) {
+      if (e.code !== 'ENOENT') throw e;
+    }
+    const left = until - performance.now();
+    if (left <= 0) return null;
+    await sleep(Math.min(100, left));
+  }
+}
+
 export async function launchChrome() {
   const chrome = findChrome();
   const r = renderer();
@@ -174,19 +196,19 @@ export async function launchChrome() {
   const close = () => {
     if (closed) return;
     closed = true;
+    process.off('exit', close);
     try { process.kill(-proc.pid, 'SIGKILL'); } catch {}
     try { fs.rmSync(profile, { recursive: true, force: true }); } catch {}
   };
   process.on('exit', close);
   const portFile = path.join(profile, 'DevToolsActivePort');
-  for (let i = 0; i < 300 && !fs.existsSync(portFile) && proc.exitCode === null; i++) await sleep(100);
-  if (!fs.existsSync(portFile)) {
+  const url = await waitForDevTools(portFile, proc).catch(e => { close(); throw e; });
+  if (!url) {
     close();
     const hint = /shared libraries/.test(stderr) ? '\nChrome lacks libraries: point SKY_CHROME_LIBS at them (tools/README.md).' : '';
     throw new Error(`Chrome did not start (${chrome}):\n${stderr.slice(-1500)}${hint}`);
   }
-  const [port, wsPath] = fs.readFileSync(portFile, 'utf8').trim().split('\n');
-  const ws = new WebSocket(`ws://127.0.0.1:${port}${wsPath}`);
+  const ws = new WebSocket(url);
   let id = 0;
   const pending = new Map();
   const handlers = new Set();
@@ -211,7 +233,10 @@ export async function launchChrome() {
   };
   ws.onclose = () => die('the DevTools connection closed');
   proc.on('exit', (code, sig) => die(`its process ended, ${sig || 'status ' + code}`));
-  await new Promise((resolve, reject) => { ws.onopen = resolve; ws.onerror = () => reject(new Error('CDP connection failed')); });
+  await new Promise((resolve, reject) => {
+    ws.onopen = resolve;
+    ws.onerror = () => { close(); reject(new Error('CDP connection failed')); };
+  });
   const send = (method, params = {}, sessionId) => new Promise((resolve, reject) => {
     if (dead) return reject(dead);
     if (ws.readyState !== WebSocket.OPEN) { die('the DevTools connection is not open'); return reject(dead); }
