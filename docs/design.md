@@ -3503,6 +3503,9 @@ their shade from it (see [Middle clouds](#middle-clouds)).
     none turned away, so the tilt also stays small against the slope of
     the view (an rms of a third of the view's cosine to the vertical
     along each axis).
+    For sunlight take three quarters of this share before the limit
+    on the tilt. Giving the whole share to a tilt makes the grain
+    stronger around the reflection than in the middle.
   - **Where.** Two numbers of variance 1 for each cell of a grid on the
     sea as wide as the footprint is long (`GRAIN_CELL` = 1; cells of
     0.5 m times a power of 2, read between the cells and between that
@@ -3513,6 +3516,23 @@ their shade from it (see [Middle clouds](#middle-clouds)).
     still, and in flight the grain moves with the water (the change from
     one flown frame to the next stays a fifth of the difference between
     neighbouring pixels from 11 km).
+  - **At the centre.** Tilting a bell curve changes its height most
+    on its flanks. Even for the same tilt, the few faces in a patch
+    need not mirror the sun in the same numbers. The tilt uses the
+    sums of two pairs of bytes. The sign of each difference still has
+    mean zero for any sum, since the bytes can trade places. Mix the
+    sum of the two signs divided by √2 over the same cells and limit
+    it to ±1. Call this number times `min(0.6, 1.85 √(few/s2r))`
+    the contrast `a`. It fades as the footprint holds more waves.
+    For `t` the squared distance in slope from the peak divided by `s2g`
+    and `z = exp(−t)`, multiply the density by `1 + a P(z)`, with
+    `P(z) = 0.5 − 4z + 4.5z²`. The factor stays between 0.4 and 1.6.
+    The share of the bell in a ring is `exp(−t) dt = −dz`. The integrals
+    of `P(z)` and `−log(z) P(z)` from 0 to 1 both vanish
+    (`1/2 − 4/2 + 4.5/3` and `1/2 − 4/4 + 4.5/9`). So at every tilt the
+    bell keeps its weight and spread, and the average at each slope
+    stays the same over the two orders of the bytes. The moon keeps
+    the full tilt and its own sparkles.
   - **On the glitter only.** The glitter is the light of the rare faces
     that mirror the sun: a small tilt changes their number much, most at
     the glitter's edges, where the grain is strongest, as in
@@ -3527,9 +3547,9 @@ their shade from it (see [Middle clouds](#middle-clouds)).
     4.5, 2.4); and it was up to 2 levels lighter (the Fresnel curve
     bends upwards towards grazing, so tilts to both sides do not
     cancel).
-  - **The light is the same.** The mean over many pixels is the glitter
-    as before (variances add): the meter's exposure moves by 0.015 stops
-    at most. As shown, the middle of the glitter is darker where its
+  - **With the tilt alone.** The mean over many pixels was the glitter
+    as before (variances add). The meter's exposure moved by 0.015 stops
+    at most. As shown, the middle of the glitter was darker where its
     sparkles clip at white (by 10 levels from 0.3 km at noon, 6 from
     3 km, 1.5 from 11 km).
   - Measured after (2026-11-28; the bands of sigma 0.5 to 1, 1 to 2 and
