@@ -35,6 +35,7 @@ uniform float uTan;           // tan(vertical fov / 2)
 uniform int uCabin;           // 0 exterior, 1 wing, 2 wing and glazing
 uniform sampler2D uWing;      // the wing's coverage in alpha
 uniform vec3 uWindow;         // the outward normal of the pane in camera axes
+uniform float uCovered;       // fraction of the solar disc behind an opaque frame
 uniform float uLook;          // the power of the picture's look
 out vec4 outColor;
 
@@ -74,6 +75,7 @@ float rays(float a, float t, float n, float on, vec2 wide, vec2 len, float pix, 
 
 void main() {
   vec3 light = SUN_CODE * vec3(texelFetch(uFrame, ivec2(0), 0).a, texelFetch(uFrame, ivec2(1, 0), 0).a, texelFetch(uFrame, ivec2(2, 0), 0).a);
+  light *= 1.0 - uCovered;
   float reach = dot(light, LUMA);
   if (uCabin != 0) {
     light *= 1.0 - screened(uWing, uSun, uSize, uTan);

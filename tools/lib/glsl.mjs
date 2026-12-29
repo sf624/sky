@@ -22,7 +22,7 @@ export const GLSL_STATES = [
   { name: 'plain', q: 'cloud=0.5&mid=0&cirrus=0&alt=11&greys=0' },
   { name: 'all', q: 'cloud=0.5&mid=0.5&cirrus=0.5&alt=40&wing=left&date=355&time=23&lat=69.6&lon=19&moon=0&aurora=5' },
   { name: 'land', q: 'cloud=0.5&mid=0.5&cirrus=0.5&alt=40&land=1' },
-  { name: 'land-plain', q: 'cloud=0.5&mid=0&cirrus=0&alt=40&land=1' },
+  { name: 'land-plain', q: 'cloud=0.5&mid=0&cirrus=0&alt=400&land=1&cupola=1' },
 ];
 
 // The size the page is opened at: the picture does not matter here.

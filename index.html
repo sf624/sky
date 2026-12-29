@@ -22,6 +22,7 @@
 <link rel="modulepreload" href="js/world.js">
 <link rel="modulepreload" href="js/celestial.js">
 <link rel="modulepreload" href="js/camera.js">
+<link rel="modulepreload" href="js/cupola.js">
 <link rel="modulepreload" href="js/slices.js">
 <link rel="modulepreload" href="js/gl.js">
 <link rel="modulepreload" href="js/glsl.js">
@@ -87,6 +88,7 @@
 <link rel="preload" as="fetch" href="glsl/meter.glsl" crossorigin>
 <link rel="preload" as="fetch" href="glsl/wing.glsl" crossorigin>
 <link rel="preload" as="fetch" href="glsl/pane.glsl" crossorigin>
+<link rel="preload" as="fetch" href="glsl/cupola.glsl" crossorigin>
 <link rel="preload" as="fetch" href="data/stars.bin" crossorigin>
 </head>
 <body>
@@ -134,12 +136,20 @@
         <input id="time" type="range" min="0" max="24" step="0.05" value="15">
       </label>
     </div>
-    <label class="alt">
-      <span class="row"><span data-t="alt">高度</span><input id="altOut" type="text" inputmode="decimal" enterkeyhint="done"
-        autocomplete="off" spellcheck="false" aria-label="高度（m または km）" title="高度（m または km）" data-t-label="altField" data-t-title="altField"></span>
+    <div class="alt">
+      <div class="row">
+        <label for="alt" data-t="alt">高度</label>
+        <div class="orbit">
+          <button type="button" id="cupola" aria-pressed="false" data-t="cupola" data-t-title="cupolaTitle" title="高度400 kmのISSから地球を見る">ISS キューポラ</button>
+          <button type="button" id="nadir" data-t="nadir" hidden>真下</button>
+          <button type="button" id="limb" data-t="limb" hidden>地平線</button>
+        </div>
+        <input id="altOut" type="text" inputmode="decimal" enterkeyhint="done"
+        autocomplete="off" spellcheck="false" aria-label="高度（m または km）" title="高度（m または km）" data-t-label="altField" data-t-title="altField">
+      </div>
       <input id="alt" type="range" min="0" max="1035" step="1" aria-label="高度" data-t-label="alt">
       <span class="ticks" aria-hidden="true"></span>
-    </label>
+    </div>
     <label>
       <span class="row"><span data-t="date">日付</span><output id="dateOut"></output></span>
       <input id="date" type="range" min="1" max="365" step="1">
@@ -304,6 +314,7 @@ const TEXT = {
     moonUTC: '時計が UTC のときは、その日時の本当の月になる',
     latText: l => (l < 0 ? '南緯 ' : l > 0 ? '北緯 ' : '') + Math.abs(l).toFixed(1) + '°',
     lonText: l => (Math.abs(l) >= 180 || l === 0 ? '' : l < 0 ? '西経 ' : '東経 ') + Math.abs(l).toFixed(1) + '°',
+    cupola: 'ISS キューポラ', cupolaTitle: '高度400 kmのISSから地球を見る', nadir: '真下', limb: '地平線',
     alt: '高度', altField: '高度（m または km）', speed: '速度', cloud: '雲', mid: '中層の雲', cirrus: '薄雲', pixels: '描画解像度', fhd: 'フルHD',
     quality: '画質', qualityAuto: '自動', qualityLow: '低', qualityMid: '中', qualityHigh: '高', qualityMax: '最高',
     qualityAutoAt: level => '自動（' + level + '）',
@@ -348,6 +359,7 @@ const TEXT = {
     moonUTC: 'On the UTC clock, the real moon of the date and time',
     latText: l => Math.abs(l).toFixed(1) + '°' + (l < 0 ? ' S' : l > 0 ? ' N' : ''),
     lonText: l => Math.abs(l).toFixed(1) + '°' + (Math.abs(l) >= 180 || l === 0 ? '' : l < 0 ? ' W' : ' E'),
+    cupola: 'ISS Cupola', cupolaTitle: 'Look down from the ISS at 400 km', nadir: 'Down', limb: 'Horizon',
     alt: 'Altitude', altField: 'Altitude (m or km)', speed: 'Speed', cloud: 'Clouds', mid: 'Middle clouds', cirrus: 'Thin clouds', pixels: 'Drawing resolution', fhd: 'Full HD',
     quality: 'Quality', qualityAuto: 'Auto', qualityLow: 'Low', qualityMid: 'Medium', qualityHigh: 'High', qualityMax: 'Max',
     qualityAutoAt: level => 'Auto (' + level + ')',

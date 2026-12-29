@@ -1,4 +1,5 @@
-import { HERO_PIXELS, CRUISE, ALT_MIN, ALT_LINEAR, ALT_MAX, ALT_STEP, ALT_LOG_STEPS, WEATHER_KM } from './constants.js';
+import { pitchLimit } from './cupola.js';
+import { RAD, HERO_PIXELS, CRUISE, ALT_MIN, ALT_LINEAR, ALT_MAX, ALT_STEP, ALT_LOG_STEPS, WEATHER_KM } from './constants.js';
 import { setHeroPixels } from './sizes.js';
 import { setLow, MID_RANGE, setMid, state } from './state.js';
 import { onClock, LUNATION } from './astronomy.js';
@@ -230,13 +231,13 @@ import { wrap, loaded, update } from './loop.js';
   }
   function setAltitude(h) {
     state.alt = Math.min(ALT_MAX, Math.max(ALT_MIN, h));
+    if (state.cupola && state.alt < ALT_MAX) leaveCupola();
     alt.value = altPlace(state.alt);
     altOut.value = altText(state.alt);
     update();
   }
   alt.addEventListener('input', () => {
-    state.alt = Math.min(ALT_MAX, Math.max(ALT_MIN, altAt(+alt.value)));
-    update();
+    setAltitude(altAt(+alt.value));
   });
   // A number typed in the field, in km (see above).
   const altTyped = text => {
@@ -293,6 +294,71 @@ import { wrap, loaded, update } from './loop.js';
     state.speed = typed.value !== '' && +typed.value > SPEED_OLD ? Math.min(SPEED_MAX, +typed.value) : +old.value;
   }
   speed.value = speedPlace(state.speed);
+
+  // Choose a seat without steering the aircraft. With an explicit yaw
+  // in a link, leave the photographer's framing alone.
+  const seatControl = document.getElementById('seat'), paneControl = document.getElementById('pane');
+  const seatRow = document.getElementById('row'), flapControl = document.getElementById('flaps');
+  const sit = aim => {
+    state.seat = seatControl.value === 'left' ? -1 : seatControl.value === 'right' ? 1 : 0;
+    if (state.seat && state.cupola) leaveCupola();
+    state.pane = paneControl.checked;
+    state.overWing = seatRow.value === 'wing';
+    seatRow.parentElement.hidden = flapControl.parentElement.hidden = !state.seat;
+    paneControl.disabled = !state.seat;
+    if (aim && state.seat) {
+      state.yaw = state.heading + state.seat * (state.overWing ? 77.5 : 85) * RAD;
+      if (state.overWing) state.pitch = -7 * RAD;
+      else if (Math.abs(state.pitch) > 18 * RAD) state.pitch = -4 * RAD;
+    }
+  };
+  // A separate viewpoint. Changing altitude leaves the station.
+  const cupolaButton = document.getElementById('cupola');
+  const nadirButton = document.getElementById('nadir'), limbButton = document.getElementById('limb');
+  const cruiseInOrbit = 27600;
+  let priorSpeed;
+  function cabinControls(on) {
+    state.cupola = on;
+    cupolaButton.setAttribute('aria-pressed', String(on));
+    limbButton.hidden = nadirButton.hidden = !on;
+  }
+  function leaveCupola() {
+    cabinControls(false);
+    if (state.speed === cruiseInOrbit && priorSpeed !== undefined) {
+      state.speed = priorSpeed;
+      speed.value = speedPlace(priorSpeed);
+    }
+  }
+  function aimCupola(pitch) {
+    state.yaw = state.heading;
+    state.pitch = pitch * RAD;
+    update();
+  }
+  function enterCupola(fromLink) {
+    if (state.seat) {
+      seatControl.value = 'off';
+      sit(false);
+    }
+    cabinControls(true);
+    state.bank = state.climb = 0;
+    if (fromLink && !params.has('heading')) state.heading = 0;
+    if (!fromLink || !params.has('yaw')) state.yaw = state.heading;
+    state.pitch = fromLink && params.has('pitch') ? pitchLimit(state.pitch) : -90 * RAD;
+    // A deliberate stop (including a still at ?speed=0) stays stopped.
+    priorSpeed = undefined;
+    if (state.speed > 0 && !(fromLink && params.has('speed'))) {
+      priorSpeed = state.speed;
+      state.speed = cruiseInOrbit;
+      speed.value = speedPlace(state.speed);
+    }
+    setAltitude(ALT_MAX);
+  }
+  cupolaButton.addEventListener('click', () => {
+    if (!state.cupola) enterCupola(false);
+    else { leaveCupola(); update(); }
+  });
+  nadirButton.addEventListener('click', () => aimCupola(-90));
+  limbButton.addEventListener('click', () => aimCupola(-20));
 
   // Play: the time runs at a rate, a factor of real time (960, the first
   // choice: a day in a minute and a half). It moves by the time elapsed
@@ -434,4 +500,4 @@ import { wrap, loaded, update } from './loop.js';
       toNow();
     }, () => { hereButton.title = TEXT[LANG].hereFailed; }, { timeout: 20000, maximumAge: 600000 });
   });
-export { sliders, readInputs, LOW_FIRST, MID_FIRST, showWeather, weatherAt, pixels, setAltitude, rate, playing, pace, setLast, schedule, setPlaying, toNow };
+export { sit, seatControl, seatRow, paneControl, flapControl, enterCupola, sliders, readInputs, LOW_FIRST, MID_FIRST, showWeather, weatherAt, pixels, setAltitude, rate, playing, pace, setLast, schedule, setPlaying, toNow };

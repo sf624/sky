@@ -1,5 +1,6 @@
 import { RAD, ALT_MIN, ALT_MAX } from './constants.js';
 import { state } from './state.js';
+import { pitchLimit } from './cupola.js';
 import { LAND_ON, params } from './flags.js';
 import { bigWrap, landStep } from './world.js';
 import { hero } from './labels.js';
@@ -62,6 +63,14 @@ import { sound } from './sound.js';
     roll = clampTo(roll, 1);
     pitch = clampTo(pitch, 1);
     rudder = clampTo(rudder, 1);
+    const looking = state.cupola && (roll || pitch || rudder);
+    if (state.cupola) {
+      // The station keeps its heading. The keys and the stick turn
+      // the eye between windows while the ground moves below.
+      state.yaw += clampTo(roll + rudder, 1) * ROLL_RATE * dt;
+      state.pitch = pitchLimit(state.pitch + pitch * ROLL_RATE * dt);
+      roll = pitch = rudder = 0;
+    }
     if (roll || pitch || rudder) levelling = false;
     let bank = state.bank, climb = state.climb;
     if (levelling) {
@@ -98,7 +107,7 @@ import { sound } from './sound.js';
       climbTo(state.alt + step * Math.sin(climb));
       state.climbed += state.alt - was;
     }
-    return !!(roll || pitch || rudder || levelling || limited);
+    return !!(looking || roll || pitch || rudder || levelling || limited);
   }
   // Keys steer, but not where the focus takes them: no key in a select or a
   // text field, no arrow on a slider (a letter there steers). They do not

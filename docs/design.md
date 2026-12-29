@@ -51,6 +51,7 @@ fetch while the page is parsed. The full-screen vertex shader is a string in
 | `wing.glsl` | `wing` | Shades the wing, including its moving flaps and track fairings, into a separate colour and depth buffer. |
 | `pane.glsl` | `pane` | Combines the exterior with the wing and adds the optional light on the pane. |
 | `meter.glsl` | `meter` | Meters the picture for the exposure, block by block. |
+| `cupola.glsl` | `cupola` | Draws the seven windows and the inside of the [ISS Cupola](#iss-cupola) over the finished canvas when selected. |
 
 Five shaders include `glsl/tone.glsl`. The scene applies the tone curve
 and display power (`toned`), the meter undoes them (`untoned`), and the
@@ -166,6 +167,7 @@ select).
 | `flags.js` | What the address asks for at load: `?res`, `?enlarge=0`, `?land=1`, `?greys=0` and `?aurora`. Also the address's parameters (`params`) and the record of `?stats` (`stats`). |
 | `world.js` | The share of orbit, the weather at large, the land's place and axes, `farElev`. |
 | `celestial.js` | `celestial()`: the sun, the moon and the lights in `state`; the year asked for (`?year=`). |
+| `cupola.js` | The eye, field of view, station axes, the Sun through each opening and the window draw. |
 | `camera.js` | The camera of a view from the aircraft (`cameraOf`), the aircraft's own axes (`airframe`), and the view of the moment (`view`). |
 | `slices.js` | Work done a slice at a time between frames (`slices`, `nextFrame`, `soon`) and the order of shadow layers (`shadowLayers`). |
 | `gl.js` | The counts for `?stats` (`countMemory`, `countDraws`), and `fs` with or without the middle clouds' lines (`midLines`, an empty line for each line taken out). |
@@ -265,7 +267,7 @@ defaults of any fields it leaves out.
   With the aircraft banked or climbing, `cameraOf(view)` turns it by the
   aircraft's attitude (see [Steering](#steering)).
   `uTan` is the tangent of half the vertical field of view (62 degrees
-  by default and 34 over the wing).
+  by default, 34 over the wing, variable in the [Cupola](#iss-cupola)).
 - **Spectra** are twelve wavelengths, 405 to 680 nm in steps of 25 (`WL`),
   stored as `vec4 X[3]`: four wavelengths per `vec4`. Loops run
   `for (int k = 0; k < 3; k++)`. `uWL` holds each wavelength divided by
@@ -716,6 +718,40 @@ before the renderer). A simple model, not a simulator:
   cirrus (read at `p.xz + uDrift`), the towers' grids (`state.drift`), the
   clouds' depth maps. The sea's wind is fixed in the world. The sound
   follows the speed and the altitude only.
+
+## ISS Cupola
+
+[ESA's description](https://www.esa.int/ga/articles/about-us/directorates/human-and-robotic-exploration/low-earth-orbit/international-space-station/node-3-cupola/cupola)
+gives six trapezoidal windows around a round one 80 cm across. The
+[section in the ESA fact sheet](https://wsn.spaceflight.esa.int/docs/Factsheets/4%20Cupola%20HR%20web.pdf#page=3)
+shows how the sides slope. The drawing places those panes in the
+six sides of a truncated pyramid. The central opening faces Earth.
+Allowing for the retaining ring leaves 78 cm clear in the model.
+The 76 mm recess, fittings and position of the eye are estimates
+from the views inside. All the shutters are open. The rest of the
+station and any visiting spacecraft are outside the model.
+
+- The camera still looks into the same scene. Turn its three axes and
+  the Sun into station coordinates with `station`. The axes run across
+  the track, along it and down. Turning a head changes the camera, leaving
+  the windows fixed relative to the direction of travel. The heading and
+  speed give a straight path over Sky's weather map. There is no orbit
+  calculation or live station position.
+- `eye` moves towards the round window as the viewer turns towards a side
+  window. At the same time `cupolaFov` narrows the view from 98 degrees
+  straight down to 66 degrees looking level on a wide screen. It widens
+  on a portrait screen to keep the frame in view. The HUD and drag
+  sensitivity follow the lens.
+- Trace a ray through the end plate or the closest side. The ray has
+  to clear both ends of the recess. The two distances also give the
+  visible depth along the inside wall. Its metal picks up a reflection
+  of the bright Earth and sunlight through the outer opening.
+- `admitted` tests the same two rims along the ray to the Sun before
+  `dazzle`. Approximate the nearest edge across the disc by a straight
+  line. The fraction of the disc above it fades the glare as the Sun
+  slips behind a post. The shader draws the frame last at canvas
+  resolution. The motion of the clouds and the exposure calculation
+  only see the world outside.
 
 ## The HUD
 

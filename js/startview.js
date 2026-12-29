@@ -5,7 +5,7 @@ import { params } from './flags.js';
 import { bigWrap } from './world.js';
 import { celestial } from './celestial.js';
 import { wrap, update } from './loop.js';
-import { sliders, readInputs, showWeather, weatherAt, rate, playing, setPlaying, toNow } from './controls.js';
+import { sit, seatControl, seatRow, paneControl, flapControl, enterCupola, sliders, readInputs, showWeather, weatherAt, rate, playing, setPlaying, toNow } from './controls.js';
 import { BANK_MAX, CLIMB_MAX, clampTo } from './steering.js';
 
   new ResizeObserver(update).observe(document.body);
@@ -30,23 +30,7 @@ import { BANK_MAX, CLIMB_MAX, clampTo } from './steering.js';
   state.yaw = params.has('yaw') ? params.get('yaw') * RAD : Math.atan2(state.sun[0], state.sun[2]) + 65 * RAD;
   // The view starts out of a window ahead and to the right of the nose.
   state.heading = params.has('heading') ? (+params.get('heading') || 0) * RAD : state.yaw - 60 * RAD;
-  // Choose a seat without steering the aircraft. With an explicit yaw
-  // in a link, leave the photographer's framing alone.
-  const seatControl = document.getElementById('seat'), paneControl = document.getElementById('pane');
-  const seatRow = document.getElementById('row'), flapControl = document.getElementById('flaps');
-  const sit = aim => {
-    state.seat = seatControl.value === 'left' ? -1 : seatControl.value === 'right' ? 1 : 0;
-    state.pane = paneControl.checked;
-    state.overWing = seatRow.value === 'wing';
-    seatRow.parentElement.hidden = flapControl.parentElement.hidden = !state.seat;
-    paneControl.disabled = !state.seat;
-    if (aim && state.seat) {
-      state.yaw = state.heading + state.seat * (state.overWing ? 77.5 : 85) * RAD;
-      if (state.overWing) state.pitch = -7 * RAD;
-      else if (Math.abs(state.pitch) > 18 * RAD) state.pitch = -4 * RAD;
-    }
-  };
-  const wing = params.get('wing');
+  const wing = params.get('cupola') === '1' ? null : params.get('wing');
   seatControl.value = wing === 'right' ? 'right' : wing === 'left' || wing === '1' ? 'left' : 'off';
   paneControl.checked = params.get('pane') !== '0';
   seatRow.value = params.get('row') === 'wing' ? 'wing' : 'aft';
@@ -70,4 +54,5 @@ import { BANK_MAX, CLIMB_MAX, clampTo } from './steering.js';
     state.drift = [wrap(weatherAt[0]), wrap(weatherAt[1])];
     state.place = [bigWrap(weatherAt[0]), bigWrap(weatherAt[1])];
   }
+  if (params.get('cupola') === '1') enterCupola(true);
   showWeather();

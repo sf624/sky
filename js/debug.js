@@ -39,6 +39,7 @@ import { named, choice, level } from './quality.js';
     for (const k in state.low) if (state.low[k] !== LOW_FIRST[k]) q['low.' + k] = state.low[k];
     // (The middle layer's record, where it is not as at first: a weather sets it.)
     for (const k in MID_RANGE) if (state.midLayer[k] !== MID_FIRST[k] && state.midLayer[k] !== null) q['mid' + k] = rounded(state.midLayer[k], 3);
+    if (state.cupola) q.cupola = 1;
     if (auroraKp !== null) q.aurora = auroraKp;
     if (params.has('res')) q.res = params.get('res');
     // (On the UTC clock the year makes the moment; and a year given is kept.)

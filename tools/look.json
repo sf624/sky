@@ -7525,7 +7525,12 @@
    "measures": [
     {
      "measure": "straightRun",
-     "region": [0.47, 0.5, 0.08, 0.11],
+     "region": [
+      0.47,
+      0.5,
+      0.08,
+      0.11
+     ],
      "max": 55
     }
    ],
@@ -8001,6 +8006,120 @@
    ],
    "bad": "first touchdown view on #358",
    "note": "In a bright overcast view from the right window the upper skin and the lowered flap still catch light from the cloud. Keep the back of the open spoiler in shade."
+  },
+  {
+   "name": "cupola-day-400km",
+   "q": "cupola=1&time=12&lat=0&lon=0&date=80&pitch=-90&yaw=0&heading=0&alt=400&cloud=0.55&mid=0.24&cirrus=0.24&haze=1&speed=0&hud=0&quality=high",
+   "reported": "2026-12-30",
+   "wrong": "At 400 km the station view needs a clear round window and six separate side panes (#361).",
+   "measures": [
+    {
+     "measure": "lumaPct",
+     "label": "Earth through glass",
+     "region": [
+      0.465,
+      0.55,
+      0.07,
+      0.046
+     ],
+     "p": 75,
+     "min": 45
+    },
+    {
+     "measure": "lumaPct",
+     "label": "metal",
+     "region": [
+      0.341,
+      0.472,
+      0.017,
+      0.056
+     ],
+     "p": 50,
+     "max": 58
+    },
+    {
+     "measure": "lumaPct",
+     "label": "side window",
+     "region": [
+      0.197,
+      0.31,
+      0.079,
+      0.049
+     ],
+     "p": 75,
+     "min": 54
+    }
+   ],
+   "bad": "#360",
+   "note": "Look straight down. A dark ring should separate the close view of the ocean from the view through the side window."
+  },
+  {
+   "name": "cupola-solar-400km",
+   "q": "cupola=1&time=18.7&lat=0&lon=0&date=80&pitch=-17&yaw=90&heading=90&alt=400&cloud=0.55&mid=0.24&cirrus=0.24&haze=1&speed=0&hud=0&quality=high",
+   "reported": "2026-12-30",
+   "wrong": "The Sun on the approach to sunset must still shine through the centre of a side pane (#361).",
+   "measures": [
+    {
+     "measure": "lumaPct",
+     "label": "Sun",
+     "region": [
+      0.481,
+      0.368,
+      0.038,
+      0.085
+     ],
+     "p": 98,
+     "min": 222
+    },
+    {
+     "measure": "lumaPct",
+     "label": "lower rim",
+     "region": [
+      0.48,
+      0.72,
+      0.04,
+      0.047
+     ],
+     "p": 50,
+     "max": 68
+    }
+   ],
+   "bad": "#360",
+   "note": "The same sight line as the next view. The station faces the Sun. Check for light and rays inside the middle window."
+  },
+  {
+   "name": "cupola-rib-400km",
+   "q": "cupola=1&time=18.7&lat=0&lon=0&date=80&pitch=-17&yaw=90&heading=60&alt=400&cloud=0.55&mid=0.24&cirrus=0.24&haze=1&speed=0&hud=0&quality=high",
+   "reported": "2026-12-30",
+   "wrong": "A Sun behind an opaque post must not shine through it or cast rays across the next pane (#361).",
+   "measures": [
+    {
+     "measure": "lumaPct",
+     "label": "post across the Sun",
+     "region": [
+      0.481,
+      0.368,
+      0.038,
+      0.085
+     ],
+     "p": 99,
+     "max": 90
+    },
+    {
+     "measure": "lumaPct",
+     "label": "lit limb",
+     "region": [
+      0.564,
+      0.508,
+      0.085,
+      0.068
+     ],
+     "p": 88,
+     "min": 85
+    }
+   ],
+   "bad": "#360",
+   "note": "Turn the station by 30 degrees, keeping the camera fixed. The limb remains lit on either side of the dark post."
   }
  ]
 }

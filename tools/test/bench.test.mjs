@@ -21,8 +21,10 @@ function settled() {
     const wake = () => wakes++, render = {};
     ${part('render.pin = s => {', '\n    };')}
     };
-    function frame(flying, auroraWait = false) {
-      const moved = flying, reset = restart, look = 0, lookPast = 0, tinting = false, adapting = false;
+    function frame(flying, auroraWait = false, fov = 1, fovPast = 1) {
+      const reset = restart, look = 0, lookPast = 0, tinting = false, adapting = false;
+      const v = { fov }, cam = [0, 0, 1], camPast = cam;
+      ${part('const moved = flying ||', 'const lit = !reset && look !== lookPast;')}
       const landEasing = false, midWait = false, cellsWait = false, easing = false;
       const calm = 1000, settleFrames = 64, RELIGHT = 4, now = 300;
       restart = false;
@@ -81,6 +83,14 @@ test('at rest each change of flap position redraws the wing once over the same s
   r.state.flaps = 'ground';
   assert.equal(r.frame(false), false);
   assert.equal(r.presentations(), 6);
+});
+
+test('a change of lens wakes a settled sky even when the eye keeps pointing down', () => {
+  const r = settled();
+  assert.equal(r.frame(false), false);
+  assert.notEqual(r.frame(false, false, 1.7, 1), false);
+  assert.equal(r.frame(false, false, 1.7, 1.7), false);
+  assert.notEqual(r.frame(false, false, 1, 1.7), false);
 });
 
 test('keep polling while the first aurora program links, even on a settled sky', () => {

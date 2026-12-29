@@ -9,7 +9,7 @@ import { assemble } from './glsl.js';
   const SHADERS = {
     noise: 'noise.glsl', rolls: 'rolls.glsl', ice: 'ice.glsl', waves: 'waves.glsl', far: 'far.glsl', aurora: 'aurora.glsl',
     fs: 'scene.glsl', mean: 'mean.glsl', show: 'show.glsl', enlarge: 'enlarge.glsl', dazzle: 'dazzle.glsl', meter: 'meter.glsl',
-    wing: 'wing.glsl', pane: 'pane.glsl',
+    wing: 'wing.glsl', pane: 'pane.glsl', cupola: 'cupola.glsl',
   };
   // The files that a shader's file includes (#include lines, joined by
   // assemble in glsl.js), by that file, relative to glsl/. They are listed
