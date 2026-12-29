@@ -2092,8 +2092,13 @@ the joins between its kinds drew flat-topped blocks, walls and rims.)
   deck).
 - **The extinction** (`cloudExtinction`): `SIGMA` = 90 per km times the
   density over `CF_FULL` = 0.18 (at most 1), times the water for the
-  height over the base, its 2/3 power per km: 0.3 to 1.2 in a sheet, 1.6
-  times that in a heap (0.6 to 1.2).
+  height over the base (in km) raised to the power 2/3. In a dry sheet
+  the lower bound rises from 0.07 to 0.37 over the first 90 m and then
+  stays at 0.37. This spreads the loss of contrast on entering the cloud
+  over more of the climb and leaves about the same optical depth through
+  a full column. As `uWet` rises to 1, the bound blends back to a constant
+  0.3. The upper bound is 1.2. A heap takes 1.6 times the height term,
+  clamped to 0.6 to 1.2.
 
 **Heaps** (cumulus). Where the layer's `form` is 1 and no tower stands
 (cloud up to about 0.5), the low clouds are heaps with a shape of their
