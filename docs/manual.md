@@ -148,6 +148,9 @@ size the picture is drawn at (`picture`), which follows your choice of
 [drawing resolution](#drawing-resolution-and-quality). Use it to report a
 flaw with a screenshot.
 
+With `?land=1`, **Copy URL** keeps the position and orientation reached
+in flight. The latitude and longitude in the panel still give the starting point.
+
 **The debug box and the link from Copy URL include latitude and longitude.**
 Check both before sharing, especially after using **Here and now**.
 
@@ -289,7 +292,11 @@ The elevation data has a spacing of about 1 km near the equator.
 For nearby mountains, Sky estimates the shape between samples and adds
 fine ridges and gullies to the slopes. The position and height of a peak
 may differ from the real mountain. Distant terrain uses a coarser grid.
-Use `?land=1&relief=0` for a flat map.
+Closer to the ground, Sky uses a 2017 land cover map with samples about
+110 m apart from north to south. It shows which areas are water, fields
+or towns. Sky fills in the banks, plots and rooftops. Individual buildings
+and roads can be missing or in different places. Streams narrower than a
+sample can disappear. Use `?land=1&relief=0` for a flat map without these details.
 
 - Above the cruise the sky overhead turns dark, the horizon curves and a
   thin blue band lies along it.
@@ -435,9 +442,9 @@ Serve the folder over HTTP. With Python 3, run this in the folder containing
 python3 -m http.server 8000 --bind 127.0.0.1
 ```
 
-The optional land view (`?land=1`) loads an index, colours and heights for the area
+The optional land view (`?land=1`) loads an index, colours, heights and land cover for the area
 around the aircraft, even when you look straight up. The browser requests
-detailed colour and height tiles from `sf624.github.io/sky-land/` even when you run a local
+detailed colour, height and land cover tiles from `sf624.github.io/sky-land/` even when you run a local
 copy. Their addresses identify regions on the map.
 
 ## How the picture is made

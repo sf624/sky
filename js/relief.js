@@ -9,6 +9,29 @@ const heights = Float32Array.from({length: 256}, (_, i) => {
   return 9 * (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
 });
 
+// Split the position of the eye on the ground before conversion to
+// single precision. Whole km identify the noise cells. For the 2° map
+// and the repeating parcel texture, keep the phase within one tile.
+function groundOrigin(frame, radius) {
+  const [x, y, z] = frame.subarray(3, 6);
+  const whole = [x, y, z].map(v => Math.floor(v * radius));
+  const part = [x, y, z].map((v, i) => v * radius - whole[i]);
+  const lon = Math.atan2(y, x), lat = Math.atan2(z, Math.hypot(x, y));
+  const u = (lon / Math.PI + 1) * 90, v = 45 - lat / Math.PI * 90;
+  const frac = q => q - Math.floor(q);
+  const phase = pole => {
+    // Each pole projects its hemisphere, plus a strip across the equator.
+    if (pole * z < -0.1) return [0, 0];
+    const k = 1.57 * radius / ((1 + pole*z) * 3.456);
+    return [frac(x*k), frac(y*k)];
+  };
+  return {
+    whole, part,
+    cover: [Math.floor(u) % 180, Math.floor(v), frac(u), frac(v)],
+    parcel: [...phase(1), ...phase(-1)],
+  };
+}
+
 // Only the one tile being put on needs the larger buffer for a GL upload.
 // Keep the codes for reading the height below the eye during flight.
 function reliefDecoder(size) {
@@ -250,4 +273,4 @@ function groundHeight(land, px, py, altitude = 0) {
   return h;
 }
 
-export { COLOUR_LAYERS, GLOBAL, RELIEF_LAYERS, PATCH, nextPatch, refineRelief, reliefDecoder, groundHeight, sampleRelief };
+export { COLOUR_LAYERS, GLOBAL, RELIEF_LAYERS, PATCH, nextPatch, refineRelief, reliefDecoder, groundHeight, sampleRelief, groundOrigin };

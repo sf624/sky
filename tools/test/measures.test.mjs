@@ -14,6 +14,15 @@ function pic(w, h, f) {
   }
   return { w, h, rgb };
 }
+test('waterChannels counts separate top-to-bottom rivers, excluding breaks and diagonal touches', () => {
+  const blue = [50, 85, 120];
+  const rivers = gap => pic(32, 18, (x, y) =>
+    x === 6 || (x >= 13 && x < 19 && y !== gap) || x === y + 10 ? blue : 150);
+  assert.equal(M.waterChannels(rivers(-1)), 2);
+  assert.equal(M.waterChannels(rivers(12)), 1);
+  assert.equal(M.waterChannels(rivers(12), { region: [0.38, 0, 0.41, 0.5] }), 1);
+});
+
 test('edgeBow measures a coloured silhouette independently of slope', () => {
   for (const w of [100, 101]) {
     const edge = (slope, dip) => pic(w, 120, (x, y) =>

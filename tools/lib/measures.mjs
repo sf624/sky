@@ -1010,18 +1010,19 @@ function foamRatio(img, box) {
   }
   return { R, w, h, ratio };
 }
-// Its pieces: the connected parts (4 neighbours) of the pixels over k times the water. For each, its area (px),
-// how drawn out it is (the long axis of its second moments over the short one) and which way (radians).
-function foamPieces({ w, h, ratio }, k, ceiling = Infinity) {
-  // Cut out the bright cores before joining neighbours. foamRatio makes a fresh array for each call.
+// Four-connected pieces above a threshold, with the long and short
+// axes of the second moments and the number of rows each piece spans.
+function piecesAbove({ w, h, ratio }, k, ceiling = Infinity) {
   if (ceiling < Infinity) for (let i = 0; i < ratio.length; i++) if (ratio[i] > ceiling) ratio[i] = 0;
   const seen = new Uint8Array(w * h), out = [], stack = [];
   for (let i = 0; i < seen.length; i++) {
     if (seen[i] || !(ratio[i] > k)) continue;
-    let n = 0, sx = 0, sy = 0, sxx = 0, syy = 0, sxy = 0;
+    let n = 0, sx = 0, sy = 0, sxx = 0, syy = 0, sxy = 0, top = h, bottom = -1;
     seen[i] = 1; stack.push(i);
     while (stack.length) {
       const p = stack.pop(), x = p % w, y = (p - x) / w;
+      top = Math.min(top, y);
+      bottom = Math.max(bottom, y);
       n++; sx += x; sy += y; sxx += x * x; syy += y * y; sxy += x * y;
       for (const q of [x > 0 ? p - 1 : -1, x < w - 1 ? p + 1 : -1, y > 0 ? p - w : -1, y < h - 1 ? p + w : -1]) {
         if (q >= 0 && !seen[q] && ratio[q] > k) { seen[q] = 1; stack.push(q); }
@@ -1029,9 +1030,17 @@ function foamPieces({ w, h, ratio }, k, ceiling = Infinity) {
     }
     const cxx = sxx / n - (sx / n) ** 2 + 1 / 12, cyy = syy / n - (sy / n) ** 2 + 1 / 12, cxy = sxy / n - sx * sy / (n * n);
     const t = (cxx + cyy) / 2, d = Math.sqrt(Math.max((cxx - cyy) ** 2 / 4 + cxy * cxy, 0));
-    out.push({ area: n, long: Math.sqrt((t + d) / Math.max(t - d, 1e-6)), way: 0.5 * Math.atan2(2 * cxy, cxx - cyy) });
+    out.push({ area: n, rows: bottom - top + 1, long: Math.sqrt((t + d) / Math.max(t - d, 1e-6)), way: 0.5 * Math.atan2(2 * cxy, cxx - cyy) });
   }
   return out;
+}
+
+// Count distinct blue channels that span this downward view. Tuned
+// to the clear daylight river case. A bridge can split a channel.
+export function waterChannels(img, { region: box } = {}) {
+  const { r, g, b, w, h } = region(img, box);
+  const ratio = r.map((red, i) => Number(b[i] - red > 28 && red < 121 && b[i] - g[i] > 5));
+  return piecesAbove({ w, h, ratio }, 0).filter(p => p.rows === h).length;
 }
 
 // foamCover: the share of the region, in %, whose luminance is over opt.k (default 2.2) times the water's: the
@@ -1076,7 +1085,7 @@ export function foamRepeat(img, { region: box, k = 4, shift } = {}) {
 // default 1.6, of opt.min px or more, default 4), the area, in px, that half of the foam lies in pieces larger
 // than (the median weighted by area). Straight down from 0.3 km a pixel is 0.5 m.
 export function foamBig(img, { region: box, k = 1.6, min = 4 } = {}) {
-  const a = foamPieces(foamRatio(img, box), k).map((p) => p.area).filter((v) => v >= min).sort((x, y) => x - y);
+  const a = piecesAbove(foamRatio(img, box), k).map((p) => p.area).filter((v) => v >= min).sort((x, y) => x - y);
   const total = a.reduce((s, v) => s + v, 0);
   let run = 0;
   for (const v of a) { run += v; if (run >= total / 2) return v; }
@@ -1088,7 +1097,7 @@ export function foamBig(img, { region: box, k = 1.6, min = 4 } = {}) {
 // (as unit vectors at twice the angle: a piece has no head and no tail). All one way: 1; every way: near 0.
 // With fewer than 8 such pieces: 0.
 export function foamWays(img, { region: box, k = 1.6, min = 12, long = 1.5 } = {}) {
-  const p = foamPieces(foamRatio(img, box), k).filter((q) => q.area >= min && q.long >= long);
+  const p = piecesAbove(foamRatio(img, box), k).filter((q) => q.area >= min && q.long >= long);
   if (p.length < 8) return 0;
   return Math.hypot(mean(p.map((q) => Math.cos(2 * q.way))), mean(p.map((q) => Math.sin(2 * q.way))));
 }
@@ -1096,7 +1105,7 @@ export function foamWays(img, { region: box, k = 1.6, min = 12, long = 1.5 } = {
 // foamWind: the alignment of those axes with the wind in the image (degrees clockwise from the right).
 // Along the wind scores 1, across it -1. Isolate faint streaks by omitting pixels above ceiling times the water.
 export function foamWind(img, { region: box, wind, k = 1.6, ceiling, area = 12, long = 1.5 } = {}) {
-  const p = foamPieces(foamRatio(img, box), k, ceiling).filter((q) => q.area >= area && q.long >= long);
+  const p = piecesAbove(foamRatio(img, box), k, ceiling).filter((q) => q.area >= area && q.long >= long);
   if (p.length < 8) return 0;
   const angle = wind * Math.PI / 180;
   return mean(p.map((q) => Math.cos(2 * (q.way - angle))));
@@ -1105,7 +1114,7 @@ export function foamWind(img, { region: box, wind, k = 1.6, ceiling, area = 12, 
 // foamLong: how drawn out the white pieces are: the median of the long axis over the short one, of the pieces of
 // opt.min px or more (default 12).
 export function foamLong(img, { region: box, k = 1.6, min = 12 } = {}) {
-  return median(foamPieces(foamRatio(img, box), k).filter((q) => q.area >= min).map((q) => q.long));
+  return median(piecesAbove(foamRatio(img, box), k).filter((q) => q.area >= min).map((q) => q.long));
 }
 
 // tileRepeat: a picture that shows the same tile again one tile on: the largest correlation of the luma (over the
@@ -1197,4 +1206,4 @@ export function straightRun(img, { region: box, pct = 80, tol = 8, gap = 3, step
   return best;
 }
 
-export const MEASURES = { darkPieces, blobRelief, tileRepeat, straightRun, fray, outlineWidth, foamCover, foamLight, foamRepeat, foamBig, foamWays, foamWind, foamLong, edgeBow, lumaPct, brightColour, meanColour, cover, coverRise, coverFall, exposureStep, balanceStep, lumaRise, flatPlate, clumping, regularity, spectrumPeak, detailScale, specksCv, speckDensity, grain, pixelPairs, verticalWalls, edgeRatio, relief, blobSize, lineDip, columnJump, patchStops, stars, starLight, starColour, starDrift, starShape, texture, fringe, rollEven, rollLong };
+export const MEASURES = { waterChannels, darkPieces, blobRelief, tileRepeat, straightRun, fray, outlineWidth, foamCover, foamLight, foamRepeat, foamBig, foamWays, foamWind, foamLong, edgeBow, lumaPct, brightColour, meanColour, cover, coverRise, coverFall, exposureStep, balanceStep, lumaRise, flatPlate, clumping, regularity, spectrumPeak, detailScale, specksCv, speckDensity, grain, pixelPairs, verticalWalls, edgeRatio, relief, blobSize, lineDip, columnJump, patchStops, stars, starLight, starColour, starDrift, starShape, texture, fringe, rollEven, rollLong };

@@ -87,7 +87,7 @@ WebGL 2 に対応したブラウザーと GPU が必要です。初めて開く�
 ## 開発中の機能
 
 - 宇宙から見た地表や雲、夜の地球の描写は改良中です。
-- URL に `?land=1` を付けると、山や海岸線を描く試験機能を使えます。近くの山には斜面の傾きに合わせて細かな尾根を描き足します。[雲海から顔を出す富士山を眺める](https://sf624.github.io/sky/?land=1&date=210&time=11.5&lat=35.1&lon=138.7&alt=3.4&yaw=180&pitch=-3&weather=overcast&cloud=1&mid=0&cirrus=0&speed=0&lang=ja)
+- URL に `?land=1` を付けると、山や海岸線を描く試験機能を使えます。上空から川の流れや田畑、市街地を眺められます。細かな尾根や田畑の区画、屋根の形は、地図をもとに描き足しています。[雲海から顔を出す富士山を眺める](https://sf624.github.io/sky/?land=1&date=210&time=11.5&lat=35.1&lon=138.7&alt=3.4&yaw=180&pitch=-3&weather=overcast&cloud=1&mid=0&cirrus=0&speed=0&lang=ja)
 - 既知の不具合や今後の予定は [GitHub の Issues](https://github.com/sf624/sky/issues) にまとめています。
 
 ## ライセンス
