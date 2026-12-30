@@ -8,6 +8,7 @@ in full: its range, its limits and what it does exactly. To start, the
 
 - [Looking around](#looking-around)
 - [Flying](#flying)
+- [The window seat](#the-window-seat)
 - [The HUD](#the-hud)
 - [The debug box](#the-debug-box)
 - [Language](#language)
@@ -53,6 +54,60 @@ A bank tilts the horizon. The sun stays where it is in the sky.
 At speed 0 the aircraft stands still. The bank and the climb only tilt it,
 and the rudder turns it on the spot.
 
+## The window seat
+
+Choose **Left** or **Right** under **Wing** to look out from
+a seat behind the wing. Choosing a side turns your view, keeping the
+aircraft on course. Drag as usual to look along the wing or away from it.
+Choose **Off** to hide the wing and glass without moving the camera.
+
+**Glass** adds light scattered by the pane and small reflections.
+Clear the box to keep the wing and its exposure without the reflections
+and scattered light. Under a wet ceiling, the camera at the window adjusts
+to the dimmer light. Choose **Off** under **Wing** to restore the open
+view. **Copy URL** includes the seat, wing position and glass settings when a wing is
+visible. The browser does not remember the seat on a fresh visit.
+Try `?wing=left&heading=73&alt=0.5&speed=500&climb=7` for a
+departure, or `?wing=right&pane=0` to see the opposite wing without glass.
+
+The wing is based on a Boeing 767-300 without winglets.
+It flexes a little in flight. In mist the tip fades first.
+At night you can see a white light at the back of the tip. The paint
+picks up a faint red tint on the left wing and green on the right.
+The wing has no effect on the controls or the flight path.
+
+Under **Seat**, choose **Over the wing** for a closer view. Use
+**Wing position** to compare the same wing at four stages.
+
+- **Retracted** hides the front of the flap under the wing.
+- **Takeoff** moves the flap back and a little down. The slats at
+  the front of the wing slide forward.
+- **Approach** lowers the flap further. A second flap opens near
+  the fuselage.
+- **Touchdown** raises the spoilers while the flaps stay down.
+  This shows the shape of the wing after landing. The flight continues.
+
+To watch the whole sequence, go from **Retracted** to **Touchdown**
+during flight. The flaps extend in two stages. The spoilers rise last.
+Allow about 13 seconds. Set the speed to zero to pause partway through.
+Choosing a position at zero speed or opening a link shows it immediately.
+
+With **Auto**, the flaps and slats extend on a low, slow descent
+and retract as the aircraft climbs or speeds up. Only **Touchdown**
+raises the spoilers. Try the [right window on approach](https://sf624.github.io/sky/?wing=right&row=wing&flaps=landing&alt=0.65&speed=300&heading=125&pane=0&lang=en)
+and change `flaps=landing` to `flaps=ground` to raise them.
+
+[Watch the flaps from the left window](https://sf624.github.io/sky/?date=200&lat=35&time=15.1&alt=1.36&wing=left&pitch=2&climb=7.4&heading=125&speed=500&cloud=0&cirrus=0&haze=0.96&quality=high&lang=en).
+The aircraft is flying at 500 km/h as it climbs from 1,360 m.
+Watch the flaps slide back into the wing over about 30 seconds.
+
+To [record a flight](../tools/README.md#record-a-flight) from a checkout,
+run `SKY_GPU=1 node tools/sky.mjs record --out left.webm` for a ten-second
+example. For your own view, start moving, press **I**, choose **Copy URL**
+and add `--q` followed by that address in quotes. Recording needs Node 22,
+Chrome and FFmpeg with libvpx-vp9. The output is a silent 720p video at
+60 frames a second.
+
 ## The HUD
 
 The HUD (head-up display) shows the flight in green, as the display in a
@@ -77,9 +132,9 @@ You see it when you look ahead, and it slides out of view as you look aside:
   more so the higher you fly (0.6 degrees at 300 m, 3.4 degrees at 11 km).
 - the bank around the marker (marks at 10, 20, 30, 45 and 60 degrees).
 
-Looking ahead, the two parts make one display. The page starts looking out
-of a window to the right, where only the first part is in view. Turn the
-view 60 degrees to the left (drag to the right) to look ahead.
+Looking ahead, the two parts make one display. The initial view is
+60 degrees to the right of the heading. Only the first part is visible
+there. Drag to the right to look ahead.
 
 ## The debug box
 

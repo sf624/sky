@@ -3,12 +3,13 @@ import { assemble } from './glsl.js';
   // The fragment shaders are files of glsl/ (step 4 of #4), and the star
   // catalogue is a file of data/ (step 7): fetched once, all at once, before
   // the renderer is made (load() in quality.js waits for them). The vertex
-  // shader is a string in the renderer.
+  // shaders are strings in renderer.js and seat.js.
   // Each shader by the name the renderer links it by, and its file,
   // relative to glsl/.
   const SHADERS = {
     noise: 'noise.glsl', rolls: 'rolls.glsl', ice: 'ice.glsl', waves: 'waves.glsl', far: 'far.glsl', aurora: 'aurora.glsl',
-    fs: 'scene.glsl', mean: 'mean.glsl', show: 'show.glsl', enlarge: 'enlarge.glsl', dazzle: 'dazzle.glsl', meter: 'meter.glsl', cupola: 'cupola.glsl',
+    fs: 'scene.glsl', mean: 'mean.glsl', show: 'show.glsl', enlarge: 'enlarge.glsl', dazzle: 'dazzle.glsl', meter: 'meter.glsl',
+    wing: 'wing.glsl', pane: 'pane.glsl', cupola: 'cupola.glsl',
   };
   // The files that a shader's file includes (#include lines, joined by
   // assemble in glsl.js), by that file, relative to glsl/. They are listed
@@ -48,8 +49,10 @@ import { assemble } from './glsl.js';
       'scene/pass/middle.glsl',
       'scene/main.glsl',
     ],
-    'dazzle.glsl': ['tone.glsl'],
+    'dazzle.glsl': ['tone.glsl', 'window.glsl'],
     'meter.glsl': ['tone.glsl'],
+    'wing.glsl': ['tone.glsl'],
+    'pane.glsl': ['tone.glsl', 'window.glsl'],
   };
   // Every shader file the page fetches, relative to glsl/ (a file of a
   // subfolder as 'scene/sea.glsl'): each shader's own, then the files it

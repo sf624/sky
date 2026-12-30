@@ -79,6 +79,10 @@ These are read directly.
 | `yaw` | the sun's direction as a `yaw`, + 65 | Direction of view, degrees: 0 south, 90 west, -90 east. A larger `yaw` turns the view to the right (clockwise seen from above) |
 | `pitch` | -8 | Elevation of the view, degrees, up positive. Not clamped (a drag clamps to 90: straight up or down) |
 | `heading` | `yaw` - 60 | Direction flown at the start, degrees, as `yaw` (0 south, 90 west; the HUD shows it as a compass bearing, 180 more). The aircraft can turn from it (see [design.md](design.md#steering)) |
+| `wing` | off | `left` (also `1`) or `right` for a view from a seat behind the wing. Without a `yaw` in the address the eye turns 85° towards that wing from the heading. Other values leave the wing and glass off. |
+| `row` | `aft` | With a wing showing, `wing` selects the closer view over the wing. It uses a 34° vertical field. The default yaw is 77.5° towards the wing and the default pitch is −7°. Explicit `yaw` and `pitch` take precedence. |
+| `flaps` | `auto` | A window seat follows the flight by default. Use `up`, `takeoff`, `landing` or `ground` to hold a position. Only `ground` raises the spoilers. A link starts at the chosen position. Changes in flight move the wing surfaces in sequence without changing the flight path. |
+| `pane` | 1 | `0` disables scattering and reflections while the wing is visible. |
 | `bank` | 0 | The aircraft's bank, degrees, right wing down positive, clamped to ±60. In flight it turns; at speed 0 it only tilts the view |
 | `climb` | 0 | The aircraft's climb, degrees, nose up positive, clamped to ±15. In flight the altitude changes; at speed 0 it only tilts the view |
 | `stick` | none | `1`: shows the steering stick, which otherwise shows only on a touch screen (`pointer: coarse`) |
@@ -92,7 +96,7 @@ These are read directly.
 | `lang` | stored choice, else the browser's language | The page's language: `ja` or `en`. Not stored |
 | `sound` | stored choice, else `off` | Background sound: `off`, `airliner`, `airliner-whine` (the panel's "Near engines") or `wind`. Another value counts as none given. It starts at the first click or key press. Not stored |
 | `volume` | stored choice, else 0.5 | Volume of the sound, 0 to 1 (clamped). Not stored |
-| `res` | none: dynamic | 0 to 1: fixes the hero's drawing scale while it moves, relative to the canvas (0: dynamic). At rest it is drawn in full |
+| `res` | none: dynamic | A value above 0 and up to 1 fixes the width and height of the frame in motion as a fraction of its size at rest. Zero leaves the choice to the renderer |
 | `expo` | none: the meter | The exposure, log2, held fixed (for tests: the tools compare a flight with a still at the exposure the flight ended with). `window.__exposure` reads the exposure of the last frame, and `window.__balance` its white balance (the factors on linear red, green and blue; null until the first picture is metered), which `expo` does not hold |
 | `rate` | `960` | The speed of time while playing, a factor of real time: `1` (real time), `60`, `600`, `960` or `3600`. Other values are ignored |
 | `play` | none | `1` starts playing at load |
@@ -173,8 +177,8 @@ monospace text appears at the top left, over a dark backing, and the title is hi
 
 - the build: the commit, and on a pull request's preview its number (`9041c58 PR #12`; `dev` on a
   local copy). The Pages workflow replaces the `dev` of `<meta name="build">` when it publishes;
-- the GPU's name, the size the picture is drawn at (`picture`, as in `?stats`; smaller while the view
-  moves, where the drawing scale is down), the canvas's size in pixels and in CSS px, the device pixel
+- the GPU's name, the size of the frame (`frame`, shown when it differs from `picture`),
+  the size of the accumulated picture (`picture`), the canvas in pixels and CSS px, the device pixel
   ratio, the quality level drawn, the time between frames (smoothed; `at rest` when nothing is drawn) and the exposure (log2);
 - the query line: every parameter that shapes the picture, with the values now (date, time, clock,
   `lat`, `lon`, `alt`, the place `at`, `yaw`, `pitch`, `heading`, `bank`, `climb`, `speed`, `cloud`,
@@ -191,7 +195,7 @@ within a few levels: the clouds' lighting of a settled flight and of a fresh loa
 The exposure is metered afresh; the overlay shows the one in use, and `expo=` pins it. The size of the
 canvas comes from the window and the device pixel ratio, which an address cannot set. While time
 plays (`play=1`), the time shown is the one at that moment. `window.__debug()` returns `{ build, query,
-url, renderer, picture, canvas, css, dpr, quality, choice, frameMs, exposure }` for the tools. Off, the overlay
+url, renderer, picture, frame, canvas, css, dpr, quality, choice, frameMs, exposure }` for the tools. Off, the overlay
 holds no element and does no work: the picture is the same.
 
 ## Judging a change
@@ -778,10 +782,12 @@ fetches every file it lists at once before the renderer is made, and a
 `<link rel="preload" as="fetch" href="glsl/….glsl" crossorigin>` in the head
 of `index.html`; a unit test checks that the list, the folder and the links
 agree, and that every name the renderer links is listed. `.gitattributes` keeps them at LF line ends. The
-vertex shader is a string in `js/renderer.js` (`VS`).
+full-screen vertex shader is a string in `js/renderer.js` (`VS`). The
+wing uses `wingVertex` in `js/seat.js`.
 
 A file that several shaders include stands directly in `glsl/`, like
-`tone.glsl` for the scene, meter and dazzle. List it once in the parts
+`tone.glsl` for the scene, meter, dazzle, wing and pane, or
+`window.glsl` for the pane and dazzle. List it once in the parts
 of each root that includes it and preload it once. The scene's own
 parts, 28 files below the root `glsl/scene.glsl`, are in
 `glsl/scene/` (the table of the parts is in

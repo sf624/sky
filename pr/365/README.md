@@ -28,8 +28,8 @@ Choose **Horizon** to see the curve of Earth through a side window.
 
 ## How to use it
 
-Drag the view to look around, with the mouse or a finger. The page starts
-looking out of a window to the right: drag to the right to look ahead.
+Drag the view with the mouse or a finger to look around. The view starts
+60 degrees to the right of the heading. Drag to the right to look ahead.
 
 You can also fly the aircraft, with these keys (while no control of the
 panel has the focus) or with the stick at the bottom left of a touch screen:
@@ -57,6 +57,7 @@ The panel at the bottom changes the time, the place, the weather and the flight:
 | **Haze**, **Wind at sea** | A whiter horizon; a wider glare of the sun on the sea, and whitecaps. |
 | **Altitude**, **Speed** | 300 m to 400 km (type an exact height beside the slider); 0 to 30,000 km/h. |
 | **Clouds**, **Middle clouds**, **Thin clouds** | The amount of low cloud, middle cloud and high thin cloud. |
+| **Wing**, **Glass** | Choose a left or right window. Move to the seat over the wing to see the flaps and spoilers up close. Switch off reflections separately. The wing is off at first. |
 | **Sound**, **Volume** | Background sound: off, airliner, near engines or wind. |
 | **Drawing resolution**, **Quality** | The most pixels drawn, and the level of detail. Lower them on a phone or laptop. |
 | **Language / 言語** | English or Japanese. At first, as the browser prefers. |
@@ -70,6 +71,9 @@ All the parameters are listed in [docs/development.md](docs/development.md#url-p
 
 Details of each control, its range and its limits, and how the picture is made:
 [docs/manual.md](docs/manual.md).
+
+To [record a flight](tools/README.md#record-a-flight) from a checkout,
+use Node 22, Chrome and FFmpeg with libvpx-vp9.
 
 ## What it needs
 

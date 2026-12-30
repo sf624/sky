@@ -295,6 +295,23 @@ import { wrap, loaded, update } from './loop.js';
   }
   speed.value = speedPlace(state.speed);
 
+  // Choose a seat without steering the aircraft. With an explicit yaw
+  // in a link, leave the photographer's framing alone.
+  const seatControl = document.getElementById('seat'), paneControl = document.getElementById('pane');
+  const seatRow = document.getElementById('row'), flapControl = document.getElementById('flaps');
+  const sit = aim => {
+    state.seat = seatControl.value === 'left' ? -1 : seatControl.value === 'right' ? 1 : 0;
+    if (state.seat && state.cupola) leaveCupola();
+    state.pane = paneControl.checked;
+    state.overWing = seatRow.value === 'wing';
+    seatRow.parentElement.hidden = flapControl.parentElement.hidden = !state.seat;
+    paneControl.disabled = !state.seat;
+    if (aim && state.seat) {
+      state.yaw = state.heading + state.seat * (state.overWing ? 77.5 : 85) * RAD;
+      if (state.overWing) state.pitch = -7 * RAD;
+      else if (Math.abs(state.pitch) > 18 * RAD) state.pitch = -4 * RAD;
+    }
+  };
   // A separate viewpoint. Changing altitude leaves the station.
   const cupolaButton = document.getElementById('cupola');
   const nadirButton = document.getElementById('nadir'), limbButton = document.getElementById('limb');
@@ -318,6 +335,10 @@ import { wrap, loaded, update } from './loop.js';
     update();
   }
   function enterCupola(fromLink) {
+    if (state.seat) {
+      seatControl.value = 'off';
+      sit(false);
+    }
     cabinControls(true);
     state.bank = state.climb = 0;
     if (fromLink && !params.has('heading')) state.heading = 0;
@@ -479,4 +500,4 @@ import { wrap, loaded, update } from './loop.js';
       toNow();
     }, () => { hereButton.title = TEXT[LANG].hereFailed; }, { timeout: 20000, maximumAge: 600000 });
   });
-export { enterCupola, sliders, readInputs, LOW_FIRST, MID_FIRST, showWeather, weatherAt, pixels, setAltitude, rate, playing, pace, setLast, schedule, setPlaying, toNow };
+export { sit, seatControl, seatRow, paneControl, flapControl, enterCupola, sliders, readInputs, LOW_FIRST, MID_FIRST, showWeather, weatherAt, pixels, setAltitude, rate, playing, pace, setLast, schedule, setPlaying, toNow };

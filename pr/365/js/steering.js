@@ -91,6 +91,10 @@ import { sound } from './sound.js';
     if (rate && dt) turnBy(rate * dt);
     // The way: along the heading of the middle of the frame (the chord of
     // the arc flown).
+    if (state.speed > 0) {
+      state.flown += dt;
+      state.lastSpeed = state.speed;
+    }
     const step = state.speed / 3600 * dt, h = state.heading === was ? was : (was + state.heading) / 2;
     const ahead = climb ? step * Math.cos(climb) : step;
     state.drift[0] = wrap(state.drift[0] + ahead * Math.sin(h));

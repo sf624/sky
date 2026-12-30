@@ -70,6 +70,7 @@ import { RAD, CRUISE } from './constants.js';
     // The aircraft's climb (the nose up) and bank (the right wing down), radians (see fly);
     // climbed: the height the flight itself has climbed (km, a running sum), which
     // tells the picture a climb from a jump of the altitude.
+    seat: 0, pane: true, overWing: false, flaps: 'auto', stroke: null, flown: 0, lastSpeed: 500,
     speed: 900, heading: 0, climb: 0, bank: 0, drift: [0, 0], place: [0, 0], climbed: 0, cirrus: 0.4,
     // (With ?land=1: the turn of the page's axes by the way flown from the start, and the turn the sky was last
     // placed by for the tables, and the lights as placed then: see landStep, landSky, placed.)

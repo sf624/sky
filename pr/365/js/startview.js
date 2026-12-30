@@ -1,10 +1,11 @@
 import { RAD } from './constants.js';
 import { state } from './state.js';
+import { selectFlaps } from './wing.js';
 import { params } from './flags.js';
 import { bigWrap } from './world.js';
 import { celestial } from './celestial.js';
 import { wrap, update } from './loop.js';
-import { enterCupola, sliders, readInputs, showWeather, weatherAt, rate, playing, setPlaying, toNow } from './controls.js';
+import { sit, seatControl, seatRow, paneControl, flapControl, enterCupola, sliders, readInputs, showWeather, weatherAt, rate, playing, setPlaying, toNow } from './controls.js';
 import { BANK_MAX, CLIMB_MAX, clampTo } from './steering.js';
 
   new ResizeObserver(update).observe(document.body);
@@ -27,9 +28,20 @@ import { BANK_MAX, CLIMB_MAX, clampTo } from './steering.js';
   // Start with the sun off to one side, where it models the clouds best.
   celestial();
   state.yaw = params.has('yaw') ? params.get('yaw') * RAD : Math.atan2(state.sun[0], state.sun[2]) + 65 * RAD;
-  if (params.has('pitch')) state.pitch = params.get('pitch') * RAD;
   // The view starts out of a window ahead and to the right of the nose.
   state.heading = params.has('heading') ? (+params.get('heading') || 0) * RAD : state.yaw - 60 * RAD;
+  const wing = params.get('cupola') === '1' ? null : params.get('wing');
+  seatControl.value = wing === 'right' ? 'right' : wing === 'left' || wing === '1' ? 'left' : 'off';
+  paneControl.checked = params.get('pane') !== '0';
+  seatRow.value = params.get('row') === 'wing' ? 'wing' : 'aft';
+  flapControl.value = [...flapControl.options].some(o => o.value === params.get('flaps')) ? params.get('flaps') : 'auto';
+  state.flaps = flapControl.value;
+  sit(!params.has('yaw'));
+  if (params.has('pitch')) state.pitch = params.get('pitch') * RAD;
+  seatRow.addEventListener('change', () => { sit(true); update(); });
+  flapControl.addEventListener('change', () => { selectFlaps(state, flapControl.value); update(); });
+  seatControl.addEventListener('change', () => { sit(true); update(); });
+  paneControl.addEventListener('change', () => { sit(false); update(); });
   // The attitude, degrees: ?bank=20 (the right wing down), ?climb=5 (the nose up).
   state.bank = clampTo((+params.get('bank') || 0) * RAD, BANK_MAX);
   state.climb = clampTo((+params.get('climb') || 0) * RAD, CLIMB_MAX);

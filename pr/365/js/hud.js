@@ -2,7 +2,7 @@ import { RAD } from './constants.js';
 import { state } from './state.js';
 import { LAND_ON, params } from './flags.js';
 import { landBearing } from './world.js';
-import { airframe, cameraOf, fieldOfView, view } from './camera.js';
+import { airframe, cameraOf, view } from './camera.js';
 import { altText, speedText } from './labels.js';
   // The compass bearing of a heading (0 north, 90 east): the heading is a
   // yaw, 0 towards the south and 90 degrees towards the west.
@@ -77,7 +77,7 @@ import { altText, speedText } from './labels.js';
     const box = hudCanvas.getBoundingClientRect(), w = box.width, h = box.height, dpr = window.devicePixelRatio || 1;
     if (!w || !h) return;
     const v = view(), cam = cameraOf(v);
-    const key = [w, h, dpr, ...cam, state.heading, state.bank, state.climb, state.speed, state.alt].join();
+    const key = [w, h, dpr, v.fov, ...cam, state.heading, state.bank, state.climb, state.speed, state.alt].join();
     if (key === hudDrawn) return;
     hudDrawn = key;
     const W = Math.round(w * dpr), H = Math.round(h * dpr);
@@ -88,7 +88,7 @@ import { altText, speedText } from './labels.js';
     const g = hudCanvas.getContext('2d');
     g.setTransform(1, 0, 0, 1, 0, 0);
     g.clearRect(0, 0, W, H);
-    paintHud(g, w, h, W / w, cam, airframe(v));
+    paintHud(g, w, h, W / w, cam, airframe(v), v.fov);
   }
   // The layout, in degrees (x right, y up): the size of the numbers; on the
   // glass, from the nose, the ladder's area (its half width, which is also
@@ -100,8 +100,8 @@ import { altText, speedText } from './labels.js';
   const HUD_DEG = { font: 1, ladder: [8.6, -12], rung: 4.2, gap: 1.4, reach: 16, bank: 9.3, heading: 11.3, boxes: 9.2 };
   const HUD_MIN_PX = 10, HUD_SIDE_PX = 16;
   const HUD_GREEN = '#52ff8c', HUD_EDGE = 'rgba(0, 24, 8, .62)';
-  function paintHud(g, w, h, dpr, cam, [R, U, N]) {
-    const s0 = h / 2 / Math.tan(fieldOfView() / 2);                           // px per unit of the glass, looking ahead
+  function paintHud(g, w, h, dpr, cam, [R, U, N], fov) {
+    const s0 = h / 2 / Math.tan(fov / 2);                           // px per unit of the glass, looking ahead
     // One degree of the layout: px on the screen, units of the glass.
     const u = Math.max(HUD_MIN_PX, s0 * RAD), k = u / s0;
     const D = HUD_DEG, F = D.font * k, px = 1 / dpr;

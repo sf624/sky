@@ -1,4 +1,4 @@
-import { FOV, AIR_LOOK } from './constants.js';
+import { FOV, RAD, AIR_LOOK } from './constants.js';
 import { state } from './state.js';
 import { cupolaFov } from './cupola.js';
 
@@ -33,7 +33,10 @@ import { cupolaFov } from './cupola.js';
     }
     return m;
   };
-  const fieldOfView = () => state.cupola ? cupolaFov(state.pitch, window.innerWidth / window.innerHeight) : FOV;
+  // The closer row frames the control surfaces with a narrower
+  // lens. Dragging, the HUD, the wing and the sky must all agree.
+  const fieldOfView = () => state.cupola ? cupolaFov(state.pitch, window.innerWidth / window.innerHeight)
+    : state.seat && state.overWing ? 34 * RAD : FOV;
   const view = () => ({ yaw: state.yaw, pitch: state.pitch, heading: state.heading, climb: state.climb, bank: state.bank,
     fov: fieldOfView(), alt: state.alt, cloud: state.cloud, look: AIR_LOOK });
-export { airframe, cameraOf, fieldOfView, view };
+export { airframe, cameraOf, view, fieldOfView };
