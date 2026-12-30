@@ -182,7 +182,7 @@ select).
 | `hud.js` | The head-up display (`?hud=1`, the H key), on its own 2D canvas, and `window.__hud`, `window.__flight` for the tools. |
 | `sound.js` | The page's link to `SkySound` (the sound select, the volume, the air following the altitude and the speed), and `showPicture`. |
 | `steering.js` | Steering by keys and by the stick: turning, climbing, banking, levelling off (`fly`, `steers`). |
-| `panel.js` | Dragging to look around, the overlays that get out of the sky's way (`showIntro`, `wake`), the language, full screen. |
+| `panel.js` | Opening one group of controls at a time and closing it on Escape, dragging to look around, the overlays that get out of the sky's way (`showIntro`, `wake`), the language, full screen. |
 | `startview.js` | The first view from the address (`?time`, `?moon`, `?now`, `?rate`, `?play`, the place and the attitude), run once. |
 | `quality.js` | The loading bar, `?stats` (its overlay and the bench), the quality levels and their automatic choice, `load` (it waits for the shaders' and data files first), `fail`, `fall` and `restart`. |
 | `debug.js` | `?debug=1` and the I key: the build, the address that draws this view again, the renderer, the size drawn, the canvas and the frame time, in a corner (`setDebug`). |

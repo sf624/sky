@@ -41,9 +41,12 @@ panel has the focus) or with the stick at the bottom left of a touch screen:
 | **Q E** | Turn with the rudder, without banking. |
 | **L**, or **Level** in the panel | Back to straight and level flight. |
 | **H**, or **HUD** in the panel | Show or hide the HUD: the speed, the altitude and the heading, in green. |
-| **I** | Show or hide a debug box, with the address that draws this view again. |
+| **I** | Show the debug box and copy a link to this view, even in full screen. Press again to hide it. |
 
-The panel at the bottom changes the time, the place, the weather and the flight:
+Play, the clock speed, the time and the altitude are at the bottom of the picture.
+Open **Date & place** to set the moon or use your location, **Weather** for clouds
+and wind, **Flight** for speed, the window seat or the ISS Cupola, and **Settings**
+for sound, image quality and language. Press the same button again to close it.
 
 | Control | What it does |
 |---|---|

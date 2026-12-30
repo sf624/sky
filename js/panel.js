@@ -29,6 +29,29 @@ import { steers } from './steering.js';
   heroCanvas.addEventListener('pointerup', endDrag);
   heroCanvas.addEventListener('pointercancel', endDrag);
 
+  // The four buttons stay in the same place as the controls above
+  // them change. In tab order a button leads into the group it opens.
+  const groups = panel.querySelectorAll('.reveal');
+  function expand(button) {
+    for (const b of groups) {
+      b.setAttribute('aria-expanded', String(b === button));
+      const section = document.getElementById(b.getAttribute('aria-controls'));
+      section.hidden = b !== button;
+      if (!section.hidden) section.scrollTop = 0;
+    }
+  }
+  for (const b of groups) b.addEventListener('click', () => {
+    expand(b.getAttribute('aria-expanded') === 'true' ? null : b);
+  });
+  panel.addEventListener('keydown', e => {
+    if (e.key !== 'Escape' || e.defaultPrevented) return;
+    const button = panel.querySelector('.reveal[aria-expanded=true]');
+    if (!button) return;
+    expand(null);
+    button.focus();
+    e.preventDefault();
+  });
+
   // The overlays get out of the way of the sky (see .told and .still in the
   // style). None of this draws: it only sets classes on the hero.
   const INTRO_MS = 6000, IDLE_MS = 4000;
