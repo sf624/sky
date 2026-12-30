@@ -17,7 +17,7 @@ in full: its range, its limits and what it does exactly. To start, the
   [aurora](#aurora), [weather](#weather), [altitude](#altitude), [ISS Cupola](#iss-cupola), [speed](#speed),
   [clouds](#clouds), [sound](#sound-and-volume), [drawing resolution and quality](#drawing-resolution-and-quality)
 - [The address](#the-address)
-- [What it needs](#what-it-needs)
+- [What it needs](#what-it-needs) and [running a local copy](#running-a-local-copy)
 - [How the picture is made](#how-the-picture-is-made)
 
 ## Looking around
@@ -148,6 +148,9 @@ size the picture is drawn at (`picture`), which follows your choice of
 [drawing resolution](#drawing-resolution-and-quality). Use it to report a
 flaw with a screenshot.
 
+**The debug box and the link from Copy URL include latitude and longitude.**
+Check both before sharing, especially after using **Here and now**.
+
 ## Language
 
 The page is in English or Japanese, following the browser's language:
@@ -191,11 +194,12 @@ On a small screen, scroll inside the open group to reach the last controls.
   real time, so the sky stays on the present. On the solar clock, the clock
   of your device is taken as local solar time. On the UTC clock, the moment
   is exact.
-- **Here and now (pin)**: asks your browser where you are, then shows the
-  sky there now. It sets the latitude and the longitude, turns the clock to
-  UTC and does what Now does. The browser asks you first. The place is used
-  only in the page: it is rounded to 0.1 degree, sent nowhere and not
-  stored. Nothing asks for the place unless you press this button.
+- **Here and now (pin)** asks for your location only when you press the button.
+  With your permission, Sky rounds the coordinates to the nearest 0.1 degree,
+  switches to UTC and starts the clock at the current time. It does not save
+  your location in the browser settings. Choose the weather separately.
+  With `?land=1`, the [map tiles](#running-a-local-copy) can reveal the
+  approximate position of the aircraft.
 - **Speed of time**: real time, 1 min/s, 10 min/s, 16 min/s (a day in a
   minute and a half; the first choice) or 1 h/s. In real time the sky is
   drawn again every 10 seconds and rests in between.
@@ -388,26 +392,36 @@ A view can also be given in the address, for example
 
 - A browser with WebGL2. Without it, or when the GPU cannot draw the sky
   even at Low, the page says so, with the reason in small type.
-- While the page prepares the picture (compiling its shaders can take a few
-  seconds the first time), it shows a dark sky with a line of progress. The
-  browser stays responsive meanwhile.
-- A fast GPU. The page is heavy on the GPU. Time to draw one frame,
-  measured on an RTX 3090 (the first view, flying):
-  - 1920×1080: about 5.5 ms
-  - 2560×1440: about 9.3 ms
-  - 3840×2160 (drawing resolution 4K): about 19 ms
+- The first view can take several seconds to appear while the GPU prepares
+  the shaders. The page shows progress during startup.
 
-  While the aircraft flies, every frame is drawn. Laptops and phones will be
-  slower. When frames are slow, the page draws fewer pixels while the view
-  moves. Setting the speed to 0, the drawing resolution to Full HD, or a lower
-  quality makes it lighter.
+While you fly, Sky draws a new picture every frame. If the GPU falls behind,
+Sky draws fewer pixels while the view moves. Try lowering **Quality** or
+choosing **Full HD** under **Drawing resolution**. Set **Speed** to 0 to
+stay in one place.
 
-  To see what the page costs on a device, add `?stats` to the address: a
-  small box shows the frames a second, the quality, the sizes drawn, the GPU
-  memory and the GPU's name.
+Add `?stats` to see the frame rate, quality, drawing size, estimated GPU
+memory use and the renderer name reported by your browser. The [GPU timings](development.md#gpu-time)
+from November 2026 give the cost of individual drawing passes on an RTX 3090.
+A complete frame includes other work too.
 
-The page is a single HTML file. It loads nothing else: the sound is made in
-the browser too. Only the land probe (`?land=1`) loads its tiles.
+### Running a local copy
+
+Keep the project files together. Sky loads a stylesheet, JavaScript modules,
+shaders and the star catalogue alongside `index.html`. The browser synthesizes
+the sound.
+
+Serve the folder over HTTP. With Python 3, run this in the folder containing
+`index.html` and open [http://127.0.0.1:8000/](http://127.0.0.1:8000/).
+
+```sh
+python3 -m http.server 8000 --bind 127.0.0.1
+```
+
+The optional land view (`?land=1`) loads a map index and images for the area
+around the aircraft, even when you look straight up. The browser requests
+detailed tiles from `sf624.github.io/sky-land/` even when you run a local
+copy. Their addresses identify regions on the map.
 
 ## How the picture is made
 
