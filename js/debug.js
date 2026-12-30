@@ -25,7 +25,8 @@ import { named, choice, level } from './quality.js';
       at: rounded(state.place[0], 3) + ',' + rounded(state.place[1], 3),
       yaw: deg(state.yaw), pitch: rounded(state.pitch / RAD, 2),
       heading: deg(state.heading), bank: rounded(state.bank / RAD, 2), climb: rounded(state.climb / RAD, 2),
-      speed: rounded(state.speed, 1), cloud: rounded(state.cloud, 3), mid: rounded(state.mid, 3), cirrus: rounded(state.cirrus, 3),
+      speed: rounded(state.speed, 1),
+      ...(state.localWeather ? { weather: 'local' } : { cloud: rounded(state.cloud, 3), mid: rounded(state.mid, 3), cirrus: rounded(state.cirrus, 3) }),
       haze: rounded(state.haze, 2), wind: rounded(state.wind, 1), moon: rounded(state.moonAge, 3),
       quality: level || (named(choice) ? choice : 'auto'), pixels: pixels.value,
       hud: hudOn ? 1 : 0, lang: LANG,
@@ -52,7 +53,7 @@ import { named, choice, level } from './quality.js';
     if (auroraKp !== null) q.aurora = auroraKp;
     if (params.has('res')) q.res = params.get('res');
     // (On the UTC clock the year makes the moment; and a year given is kept.)
-    if (state.clock === 'utc' || yearGiven) q.year = YEAR;
+    if (state.clock === 'utc' || yearGiven || state.localWeather) q.year = YEAR;
     return Object.entries(q).map(([k, v]) => k + '=' + v);
   }
   function debugData() {

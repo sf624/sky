@@ -172,7 +172,8 @@ uniform float uPass;
 // It wraps at the width of the weather map, which every pattern must divide.
 uniform vec2 uDrift;
 // The same way flown on the weather at large (see bigCloud), km: it wraps at BIG_KM. uBigOn (bigOn in the JS): x, 1
-// where a place in view may be thinned by it, else 0; y, in the programs with CELLS, the share of the weather map
+// where a place in view may be thinned by it, 2 for regional weather, else 0.
+// y, in the programs with CELLS, the share of the weather map
 // read turned and shifted by cell (see mapCells), 0 to 1.
 uniform vec2 uPlace;
 uniform vec2 uBigOn;

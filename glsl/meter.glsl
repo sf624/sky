@@ -21,6 +21,8 @@ precision highp sampler2D;
 // sensor that clips. (Where the rods' look took over the undoing is not
 // exact; the JS leaves the rods' share of a block out.)
 uniform sampler2D uPicture;
+uniform sampler2D uFar;
+uniform bool uRegional;
 uniform vec2 uBlocks;   // the number of blocks across and up
 uniform vec3 uBalance;        // the white balance the picture was drawn with
 uniform float uLook;          // the power of its look
@@ -52,6 +54,12 @@ vec3 sensed(vec3 shown) {
 }
 
 void main() {
+  // The spare row travels with the existing meter read. The other
+  // rows still cover the same 64 × 36 blocks of the picture.
+  if (gl_FragCoord.y > uBlocks.y) {
+    outColor = uRegional ? vec4(textureLod(uFar, vec2(0.5), 0.0).rgb, 1.0) : vec4(0.0);
+    return;
+  }
   vec2 size = vec2(textureSize(uPicture, 0));
   float sum = 0.0;
   vec3 colour = vec3(0.0);

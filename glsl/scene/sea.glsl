@@ -685,7 +685,7 @@ void addSea(vec3 pg, vec3 d, float t, vec3 od, float betaM, float extM, float vi
       // The reflected ray sees the bottom of the column. Use its full
       // depth and the most sheet-like of its cloudy samples.
       float slab = baseSlab(1.0 - smoothstep(0.5, 0.7, form), tv, ck);
-      float spread = baseSpread(dot(n, uSun), tDown, slab);
+      float spread = baseSpread(dot(n, uSun), tDown, slab, xk.xz);
       vec2 deck = throughDeck(max(c, 0.0), tDown, ck, 0.0) * vec2(1.0 - spread, 1.0 + spread);
       // The mist between sea and cloud along the reflected ray. The column to the
       // base divided by the cosine, with the same angular light as the view above.

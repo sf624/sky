@@ -6,7 +6,7 @@ import { lowUniform, lowKey, lowLimit, lowLightKey, midUniform, midKey, state, s
 import { GRID, SLOTS, starData, buildStars } from './stars.js';
 import { NIGHT, smooth01, ciLightsFor, DAY_BALANCE, alongLine, PICTURE_WHITE, pictureShare, dayCloud, warmGround, landLimit, placeOn, BALANCE_TIME, BALANCE_STILL, lumOf, DECK_LIGHT, SKY_UNIT, meets, litHaze, litBy, dayLights, balanceFor, DAY_SATURATION, saturationFor, nightEyeFor, nightGreyFor, nightDarkFor, shownFor, ISUN, CD, ROD_HALF, MESOPIC, moonLux, starMoonFor, starGapFor, airLevel, moonAirFor, exposureFor } from './exposure.js';
 import { fixedScale, NO_ENLARGE, LAND_ON, RELIEF_ON, GREYS_ON } from './flags.js';
-import { orbitShare, placed, landPlace, landBearing, landWindow, landAxes, bigOn } from './world.js';
+import { orbitShare, placed, landPlace, landBearing, landWindow, landAxes, landFrame, bigOn } from './world.js';
 import { cameraOf } from './camera.js';
 import { eye, station, admitted, cupolaPass } from './cupola.js';
 import { nextFrame, soon, slices, shadowLayers } from './slices.js';
@@ -15,7 +15,8 @@ import { prepareMiddle } from './compiler.js';
 import { shaderText, shaderFiles, starBytes } from './shaders.js';
 import { withDefines, nameLog } from './glsl.js';
 import { COLOUR_LAYERS, GLOBAL, RELIEF_LAYERS, PATCH, nextPatch, refineRelief, reliefDecoder, groundHeight, groundOrigin } from './relief.js';
-import { celestial } from './celestial.js';
+import { celestial, YEAR } from './celestial.js';
+import { climate, climateMap, monthAt } from './climate.js';
 import { landSayPlace } from './labels.js';
 import { mapNotice } from './loading.js';
 import { auroraFor, auroraClock, LINES } from './aurora.js';
@@ -1145,6 +1146,9 @@ import { playing, pace } from './controls.js';
       }
     }
 
+    let updateClimate, localWeather = false;
+    const weatherScale = alt => localWeather ? 2 : bigOn(alt);
+
     // Cloud textures: the 3D noise on unit 2, the weather map on unit 3. The
     // noise program draws them, slice by slice, and the weather map in
     // strips of 64 rows (the scissor), in batches.
@@ -1238,26 +1242,36 @@ import { playing, pace } from './controls.js';
       // out of the GPU's filter as half floats, in steps of 1 / 2048: the noise moves by up to 10 m at each.)
       {
         const draw = farProgram, target = gl.createFramebuffer();
+        // Keep the original 128² map in its own level. With land enabled,
+        // level 0 can hold a 512² map centred on the aircraft. Some scene
+        // variants already use all sixteen fragment samplers.
+        const level = LAND_ON ? 2 : 0, size = FAR_MAP << level;
+        let far;
         gl.activeTexture(gl.TEXTURE12);
         gl.bindFramebuffer(gl.FRAMEBUFFER, target);
         const floats = fullFloat && gl.getExtension('EXT_color_buffer_float');
         for (const format of [...(floats ? [gl.RGBA32F] : []), ...(fine ? [gl.RGBA16F] : []), gl.RGBA8]) {
-          const far = gl.createTexture();
+          far = gl.createTexture();
           gl.bindTexture(gl.TEXTURE_2D, far);
-          gl.texStorage2D(gl.TEXTURE_2D, 1, format, FAR_MAP, FAR_MAP);
-          for (const k of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, k, gl.LINEAR);
-          gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, far, 0);
+          gl.texStorage2D(gl.TEXTURE_2D, level + 1, format, size, size);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, level ? gl.LINEAR_MIPMAP_NEAREST : gl.LINEAR);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+          gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, far, level);
           if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE) break;
           gl.deleteTexture(far);
         }
         gl.useProgram(draw);
         gl.uniform1i(gl.getUniformLocation(draw, 'uWeather'), 3);
+        // Even unused samplers of different types need separate units.
+        gl.uniform1i(gl.getUniformLocation(draw, 'uMonths'), 2);
+        gl.uniform1i(gl.getUniformLocation(draw, 'uGround'), 3);
         gl.uniform1f(gl.getUniformLocation(draw, 'uSize'), FAR_MAP);
         gl.viewport(0, 0, FAR_MAP, FAR_MAP);
         gl.drawArrays(gl.TRIANGLES, 0, 3);
         gl.bindFramebuffer(gl.FRAMEBUFFER, null);
         gl.deleteFramebuffer(target);
-        gl.deleteProgram(draw);
+        if (LAND_ON) updateClimate = climateMap(gl, draw, far, size);
+        else gl.deleteProgram(draw);
       }
       gl.activeTexture(gl.TEXTURE2);
       smooth(gl.TEXTURE_3D);
@@ -1602,7 +1616,7 @@ import { playing, pace } from './controls.js';
         ['uniform1f', 'uWind', state.wind],
         ['uniform2fv', 'uDrift', state.drift],
         ['uniform2fv', 'uPlace', state.place],
-        ['uniform2f', 'uBigOn', bigOn(v.alt), turned],
+        ['uniform2f', 'uBigOn', weatherScale(v.alt), turned],
         ['uniform1f', 'uCirrus', state.cirrus],
         ['uniform3fv', 'uLight', state.light],
         ['uniform1f', 'uLightI', state.lightI],
@@ -1802,30 +1816,40 @@ import { playing, pace } from './controls.js';
     gl.useProgram(meter);
     gl.uniform1i(gl.getUniformLocation(meter, 'uPicture'), 6);
     gl.uniform2fv(gl.getUniformLocation(meter, 'uBlocks'), METER);
+    gl.uniform1i(gl.getUniformLocation(meter, 'uFar'), 12);
+    const meterRegional = gl.getUniformLocation(meter, 'uRegional');
+    // Only the map needs an extra row. This avoids a second GPU read
+    // for the local layer used by white balance and the wing.
+    const meterRows = METER[1] + (LAND_ON ? 1 : 0);
     const meterDrawn = ['uBalance', 'uLook', 'uSaturation'].map(name => gl.getUniformLocation(meter, name));
     gl.useProgram(prog);
     const blocks = { target: gl.createFramebuffer(), texture: gl.createTexture() };
     gl.activeTexture(gl.TEXTURE6);
     gl.bindTexture(gl.TEXTURE_2D, blocks.texture);
-    gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA8, METER[0], METER[1]);
+    gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA8, METER[0], meterRows);
     gl.bindTexture(gl.TEXTURE_2D, null);
     gl.activeTexture(gl.TEXTURE0);
     gl.bindFramebuffer(gl.FRAMEBUFFER, blocks.target);
     gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, blocks.texture, 0);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-    const meterBytes = new Uint8Array(METER[0] * METER[1] * 4);
+    const meterBytes = new Uint8Array(METER[0] * meterRows * 4);
     const levels = new Float64Array(METER[0] * METER[1]);
     // The exposure the meter last asked for (log2); the frames since the
     // blocks were drawn (null: none waiting).
     let target = null, waiting = null;
+    // An asynchronous reading can outlive a change of location or mode.
+    // Use the flight origin here so the meter keeps up during a flight.
+    let climateSite = '', meterSite;
     // The exposure the metered picture was drawn at (log2: see shownWith).
     let metered = 0;
     const readMeter = () => {
       gl.bindFramebuffer(gl.FRAMEBUFFER, blocks.target);
-      gl.readPixels(0, 0, METER[0], METER[1], gl.RGBA, gl.UNSIGNED_BYTE, meterBytes);
+      gl.readPixels(0, 0, METER[0], meterRows, gl.RGBA, gl.UNSIGNED_BYTE, meterBytes);
       levelsOf();
     };
     const levelsOf = () => {
+      const extra = 4 * levels.length;
+      if (localWeather && meterBytes[extra + 3]) state.localLow = meterBytes[extra] / 255;
       for (let i = 0; i < levels.length; i++) {
         levels[i] = LOG_RANGE[0] + (LOG_RANGE[1] - LOG_RANGE[0]) * (meterBytes[4 * i] * 256 + meterBytes[4 * i + 1]) / 65535;
       }
@@ -1917,7 +1941,7 @@ import { playing, pace } from './controls.js';
       }
       // All of it hangs on the view, the lights and the eye's height only:
       // the same in straight flight and at rest, where it is not done again.
-      const key = [...c, t, a, ...s, state.sunOn, ...state.moon, state.moonI, state.alt, state.cloud, state.haze, builtHaze].join();
+      const key = [...c, t, a, ...s, state.sunOn, ...state.moon, state.moonI, state.alt, state.localLow ?? state.cloud, state.haze, builtHaze].join();
       if (key === weighed) return;
       weighed = key;
       const r0 = RG + state.alt;
@@ -1959,8 +1983,10 @@ import { playing, pace } from './controls.js';
       // reading, some 4 ms.)
       placed(() => weigh(p));
       gl.bindFramebuffer(gl.FRAMEBUFFER, blocks.target);
-      gl.viewport(0, 0, METER[0], METER[1]);
+      gl.viewport(0, 0, METER[0], meterRows);
       gl.useProgram(meter);
+      meterSite = climateSite;
+      gl.uniform1i(meterRegional, localWeather ? 1 : 0);
       gl.uniform3fv(meterDrawn[0], shownWith.balance);
       gl.uniform1f(meterDrawn[1], shownWith.look);
       gl.uniform1f(meterDrawn[2], shownWith.saturation);
@@ -2014,14 +2040,14 @@ import { playing, pace } from './controls.js';
         gl.getBufferSubData(gl.PIXEL_PACK_BUFFER, 0, meterBytes);
         readMs = performance.now() - t0;
         gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
-        levelsOf();
+        if (meterSite === climateSite) levelsOf();
         waiting = null;
         return;
       }
       if (waiting === null || ++waiting < METER_LAG) return;
       gl.bindFramebuffer(gl.FRAMEBUFFER, blocks.target);
       gl.bindBuffer(gl.PIXEL_PACK_BUFFER, pack.buffer);
-      gl.readPixels(0, 0, METER[0], METER[1], gl.RGBA, gl.UNSIGNED_BYTE, 0);
+      gl.readPixels(0, 0, METER[0], meterRows, gl.RGBA, gl.UNSIGNED_BYTE, 0);
       gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
       pack.fence = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
       pack.frames = 0;
@@ -2628,6 +2654,17 @@ import { playing, pace } from './controls.js';
       const fitted = fit();
       if (!fitted) return false;
       if (LAND_ON) landTick(now);
+      localWeather = !!(LAND_ON && state.localWeather && climate.data);
+      const site = localWeather ? [state.lat, state.lon].join() : '';
+      if (!localWeather || site !== climateSite) state.localLow = null;
+      climateSite = site;
+      const season = localWeather ? monthAt(YEAR, state.day, state.time) : 0;
+      // The scene owns uSteps below, including on a frame that only
+      // refreshes the weather after a delayed download.
+      if (localWeather && updateClimate(landFrame(), season)) gl.useProgram(prog);
+      // Flight already shifts the light and layer maps. Invalidate them on
+      // a new origin, a change of mode or an hour of seasonal drift.
+      const region = localWeather ? [site, Math.round(season * 8760)].join() : '';
       const v = view(), cam = cameraOf(v);
       lap('start');
       poll();
@@ -2686,7 +2723,7 @@ import { playing, pace } from './controls.js';
       // On a still sky, entering or leaving a seat can change the meter
       // under a wet deck. Changing the glass alone only needs a new display.
       const wetSeat = state.low.wet > 0 && state.seat !== 0;
-      const look = [!!aurora, wetSeat, state.time, state.day, state.moonAge, state.lat, state.lon, state.clock, state.haze, builtHaze, state.wind, state.cirrus, altSeen, v.cloud, lowKey(), midOn ? midKey() : '', turned].join();
+      const look = [!!aurora, wetSeat, region, state.time, state.day, state.moonAge, state.lat, state.lon, state.clock, state.haze, builtHaze, state.wind, state.cirrus, altSeen, v.cloud, lowKey(), midOn ? midKey() : '', turned].join();
       // At rest the viewer can still enter or leave the Cupola without
       // changing the direction of the camera.
       const moved = flying || (!reset && (v.fov !== fovPast || cam.some((c, i) => c !== camPast[i])));
@@ -2795,7 +2832,7 @@ import { playing, pace } from './controls.js';
       // stronger light's azimuth (uLutLight, this frame's), and the parts made a frame apart differ by what the
       // lights' heights change in a frame. Made at once, the frame that made it took 5.4 ms more on Direct3D 11.)
       const lutSky = lut ? placed(() => [...state.sun, state.sunOn, ...state.moon, state.moonI * moonAirFor(), ...state.light, state.lightShare]).join() : '';
-      const lutRest = lut ? [state.haze, builtHaze, v.alt, v.cloud, midOn ? midKey() : '', ...(bigOn(v.alt) ? state.place.map(c => Math.round(c / 20)) : [])].join() : '';
+      const lutRest = lut ? [region, state.haze, builtHaze, v.alt, v.cloud, midOn ? midKey() : '', ...(weatherScale(v.alt) ? state.place.map(c => Math.round(c / 20)) : [])].join() : '';
       const lutKey = `${lutSky}|${lutRest}`;
       // (Draws count of the table's lut.targets from the from-th, round.)
       const drawLut = (from, count) => {
@@ -2867,7 +2904,7 @@ import { playing, pace } from './controls.js';
       // only the light's way has changed (rest: the rest), leaves the light's
       // layers stale (m.old), each drawn again in its turn, a layer a frame,
       // for this frame's light: drawn at once, the frame took some 2 ms more.)
-      const lowLight = lowLightKey();
+      const lowLight = [lowLightKey(), region].join();
       const [shade, shadeRest] = placed(() => v.cloud > 0 && state.lightI > 0
         ? [[v.alt, v.cloud, lowLight, ...state.light, turned].join(), [v.alt, v.cloud, lowLight, turned, state.light === state.sun].join()] : ['', '']);
       const columnKey = v.cloud > 0 ? [v.cloud, lowLight, turned].join() : '';
@@ -2888,7 +2925,7 @@ import { playing, pace } from './controls.js';
         gl.uniform1f(L.uLayer, layer);
         gl.uniform2fv(L.uDrift, state.drift);
         gl.uniform2fv(L.uPlace, state.place);
-        gl.uniform2f(L.uBigOn, bigOn(v.alt), turned);
+        gl.uniform2f(L.uBigOn, weatherScale(v.alt), turned);
         gl.uniform1f(L.uWet, state.low.wet);
         gl.uniform1f(L.uCloud, v.cloud);
         gl.uniform2fv(L.uLowLimit, lowLimit());
@@ -2920,7 +2957,7 @@ import { playing, pace } from './controls.js';
         gl.uniform1f(L.uAlt, v.alt);
         gl.uniform2fv(L.uDrift, state.drift);
         gl.uniform2fv(L.uPlace, state.place);
-        gl.uniform2f(L.uBigOn, bigOn(v.alt), turned);
+        gl.uniform2f(L.uBigOn, weatherScale(v.alt), turned);
         gl.uniform4fv(L.uMid, midUniform());
         gl.uniform1f(L.uMidRolls, state.midLayer.rolls);
         gl.drawArrays(gl.TRIANGLES, 0, 3);
@@ -2928,7 +2965,7 @@ import { playing, pace } from './controls.js';
         gl.bindFramebuffer(gl.FRAMEBUFFER, shot.target);
         mid.at = [state.drift[0], state.drift[1]];
       };
-      const midFor = midOn ? [midKey(), altSeen, turned].join() : '';
+      const midFor = midOn ? [midKey(), region, altSeen, turned].join() : '';
       if (midOn && midFor !== mid.for) {
         drawMid();
         mid.for = midFor;
@@ -3046,7 +3083,7 @@ import { playing, pace } from './controls.js';
       // is drawn from has not changed since, that reading stands. Else the
       // meter is read at once: the only frame that waits for the GPU.
       if (logE === null) {
-        const from = [pw, ph, w, h, cam, v.fov, v.alt, v.cloud, v.look, state.sun, state.sunOn, state.moon, state.moonI,
+        const from = [pw, ph, w, h, cam, v.fov, v.alt, v.cloud, v.look, region, state.sun, state.sunOn, state.moon, state.moonI,
           state.sky, state.haze, state.wind, state.drift, state.place, state.cirrus, state.light, state.lightI, state.lightShare, builtHaze, fine, midOn ? midKey() : ''].join();
         if (!probe) meterPicture(cur, from === primed ? null : 'now');
         if (probe) {
