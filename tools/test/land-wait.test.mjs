@@ -16,7 +16,11 @@ function landSay(land, hero) {
   const a = text.indexOf(head);
   assert.ok(a >= 0, 'landSay not found');
   const b = text.indexOf('\n    };\n', a);
-  return new Function('land', 'landHero', text.slice(a, b + 7) + 'return landSay;')(land, hero);
+  const notice = (status, unavailable) => {
+    assert.equal(status, hero.dataset.land);
+    hero.unavailable = unavailable;
+  };
+  return new Function('land', 'landHero', 'notice', text.slice(a, b + 7) + 'return landSay;')(land, hero, notice);
 }
 
 const done = () => ({ state: 'ready', queue: [], fetching: 0, putting: 0, fading: 0, failed: new Set(), tries: new Map() });
@@ -60,8 +64,10 @@ test('the page says ready only when no tile is asked for, fetched, put on or fad
   f.failed.add('2/1_1');
   landSay(f, hero)(false);
   assert.equal(hero.dataset.land, 'failed', 'a tile failed');
+  assert.equal(hero.unavailable, false);
   landSay({ ...done(), state: 'failed' }, hero)(false);
   assert.equal(hero.dataset.land, 'failed', 'no tiles.json');
+  assert.equal(hero.unavailable, true);
 });
 
 // A page that says `marks` one after another, a frame each.
