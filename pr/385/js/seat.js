@@ -14,7 +14,7 @@ layout(location = 3) in vec4 joint;
 uniform mat3 uBody;
 uniform vec2 uLens;
 uniform float uSide, uBend;
-uniform vec4 uPath[13];
+uniform vec4 uPath[19];
 uniform vec3 uEye;
 uniform float uFlap;
 out float vStation;
@@ -36,7 +36,7 @@ void main() {
   int part = int(joint.w);
   if (part > 0) {
     vec3 track = vec3(0.0, 0.0, 1.0);
-    if (part == 1 || part == 5 || part == 9 || part == 11) track = vec3(-${Math.sin(SWEEP)}, 0.0, ${Math.cos(SWEEP)});
+    if (part == 1 || part == 5 || part == 9 || part == 11 || part == 14 || part == 16) track = vec3(-${Math.sin(SWEEP)}, 0.0, ${Math.cos(SWEEP)});
     if (part == 7 || part == 8) track = vec3(-${Math.sin(SLAT_SWEEP)}, 0.0, ${Math.cos(SLAT_SWEEP)});
     if (part == 3) {
       // A low hinge carries the short aft flap on the main panel.
