@@ -81,6 +81,7 @@ These are read directly.
 | `heading` | `yaw` - 60 | Direction flown at the start, degrees, as `yaw` (0 south, 90 west; the HUD shows it as a compass bearing, 180 more). The aircraft can turn from it (see [design.md](design.md#steering)) |
 | `wing` | off | `left` (also `1`) or `right` for a view from a seat behind the wing. Without a `yaw` in the address the eye turns 85° towards that wing from the heading. Other values leave the wing and glass off. |
 | `row` | `aft` | With a wing showing, `wing` selects the closer view over the wing. It uses a 34° vertical field. The default yaw is 77.5° towards the wing and the default pitch is −7°. Explicit `yaw` and `pitch` take precedence. |
+| `wingEye` | off | Inspect a wing from a point in metres relative to the rear seat, positive right, up and forward. With `wing=right&heading=0&yaw=90&pitch=5&pane=0&wingEye=7.9,-1.58,7.48&flaps=takeoff`, look at the inboard wall of the first outer fairing. Each component must be within ±30 m. Changing seat or row restores the passenger view. |
 | `flaps` | `auto` | A window seat follows the flight by default. Use `up`, `takeoff`, `landing` or `ground` to hold a position. Only `ground` raises the spoilers. A link starts at the chosen position. Changes in flight move the wing surfaces in sequence without changing the flight path. |
 | `pane` | 1 | `0` disables scattering and reflections while the wing is visible. |
 | `bank` | 0 | The aircraft's bank, degrees, right wing down positive, clamped to ±60. In flight it turns; at speed 0 it only tilts the view |

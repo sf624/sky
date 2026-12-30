@@ -7937,6 +7937,29 @@
    "note": "Look below the flap, just behind the trailing edge. The side of the nearer cover is flat across its height. On the round cone the light fell off from top to bottom, giving a ratio near 0.35."
   },
   {
+   "name": "window-track-pin-650m",
+   "q": "date=200&time=15.1&alt=0.65&speed=0&pane=0&cloud=0&mid=0&cirrus=0&haze=0.96&heading=0&wing=right&yaw=90&pitch=5&flaps=takeoff&wingEye=7.9,-1.58,7.48",
+   "reported": "2026-12-30",
+   "wrong": "the front pin and its fork break through the inboard face of the fixed fairing near takeoff",
+   "measures": [
+    {
+     "measure": "lumaPct",
+     "label": "paint covers the pin",
+     "region": [
+      0.444,
+      0.274,
+      0.043,
+      0.055
+     ],
+     "p": 10,
+     "min": 60,
+     "max": 105
+    }
+   ],
+   "bad": "the wing in #378 viewed from below",
+   "note": "The inspection eye faces the side of the larger outer track. With the same eye on the earlier geometry the dark end of the axle reads 21. The grey side reads 84. The open pocket behind it still shows the moving linkage."
+  },
+  {
    "name": "window-approach-650m",
    "q": "date=200&lat=35&time=15.1&alt=0.65&speed=300&pane=0&cloud=0&mid=0&cirrus=0&haze=0.96&heading=125&wing=right&row=wing&flaps=landing",
    "reported": "2026-12-30",

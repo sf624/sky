@@ -33,6 +33,7 @@ import { named, choice, level } from './quality.js';
       q.wing = state.seat < 0 ? 'left' : 'right';
       if (!state.pane) q.pane = 0;
       if (state.overWing) q.row = 'wing';
+      if (state.wingEye) q.wingEye = state.wingEye.join(',');
       if (state.flaps !== 'auto') q.flaps = state.flaps;
     }
     // Keep the low layer as setLow left it. Rounding its base can change

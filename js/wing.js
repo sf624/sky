@@ -107,10 +107,15 @@ function path(degrees, aft = 0, drop = 0) {
 // units of the chord hidden under the spoiler. Approximate the linkage
 // in Rudolph, fig. 2.12. The extra digits keep the 15 degree setting,
 // 85% overlap travel and landing angles when closing the two loops.
+// The optional third coordinate locates a bearing along its hinge,
+// in metres at the larger outer track. It does not enter the planar
+// linkage. The flap travels inboard as it moves aft. Set its front
+// pin outboard in the pocket and the beam's elbow a little inboard
+// so both clear the side walls throughout the stroke.
 const outerGear = {
-  pivot: [-0.038377004, 0.024], pin: [-0.332, 0.479], drive: [-0.151, 0.223],
-  spar: [-0.289, 0.35], elbow: [0.551922279, 0.224], rod: [0.094, 0.334],
-  lug: [0.122, 0.08], stroke: [75.0822611, 13.5200789, 12.213, 10.182],
+  pivot: [-0.038377004, 0.024], pin: [-0.332, 0.479, -0.115], drive: [-0.151, 0.223, -0.05],
+  spar: [-0.289, 0.35], elbow: [0.551922279, 0.224, 0.06], rod: [0.094, 0.334],
+  lug: [0.122, 0.08, -0.06], stroke: [75.0822611, 13.5200789, 12.213, 10.182],
 };
 const innerGear = {
   pivot: [-0.171648236, -0.132906575], pin: [-0.472, 0.438], drive: [-0.2, 0.173],
@@ -561,7 +566,7 @@ function wingGeometry() {
       const x = size * scale * (side * (width - r) + ca * r);
       const depth = top + height - size * (face * (height - r) + sa * r);
       // The inboard boot has to clear the low hinge of the aft flap.
-      const h = edge[1] - x * DIHEDRAL - scale * depth * (inner ? 1.41 : 1);
+      const h = edge[1] - x * DIHEDRAL - scale * depth * (inner ? 1.55 : 1);
       const p = [-s + x, h, edge[2] + length * (1 - t) - tail * t];
       return vertex(p, t, mode, axis(x, mode));
     };
@@ -582,25 +587,28 @@ function wingGeometry() {
       }
     }
 
-    // Centre each bearing under the cover at rest. The swept tracks
-    // then carry the outer shells inboard as well as down and aft.
-    const bearing = ([aft, down], d, mode) => {
-      const x = d * cos;
-      return vertex([-s + x, y - down * reach, z + d * sin - aft * reach / cos], 0, mode, axis(x, mode));
+    // Carry both ends of each axle and the corresponding fork along
+    // the same swept hinge. The outer tracks have less room for a fork.
+    const halfWidth = scale * (inner ? 0.116 : 0.075);
+    const spacing = scale * (inner ? 1 : 0.6);
+    const gauge = scale * (inner ? 1 : 0.8);
+    const bearing = ([aft, down, bias = 0], d, mode) => {
+      const along = d + bias * scale, x = along * cos;
+      return vertex([-s + x, y - down * reach, z + along * sin - aft * reach / cos], 0, mode, axis(x, mode));
     };
     const axle = (at, mode) => {
       const rim = rows(12, 0, 2 * Math.PI);
       const end = (d, a, radius = 1) => {
-        const h = scale * 0.037 * radius / reach;
-        return bearing([at[0] + h * Math.cos(a) * cos, at[1] + h * Math.sin(a)], d * scale, mode);
+        const h = gauge * 0.037 * radius / reach;
+        return bearing([at[0] + h * Math.cos(a) * cos, at[1] + h * Math.sin(a), at[2]], d, mode);
       };
-      patch([-0.127, 0.127], rim, 7, (d, a) => end(d, a), true);
-      for (const d of [-0.127, 0.127]) patch([0, 1], rim, 7, (r, a) => end(d, a, r), d < 0);
+      patch([-halfWidth, halfWidth], rim, 7, (d, a) => end(d, a), true);
+      for (const d of [-halfWidth, halfWidth]) patch([0, 1], rim, 7, (r, a) => end(d, a, r), d < 0);
     };
     const hinge = [1.232, 0.87];
     for (const side of [-1, 1]) {
       const bar = (a, first, b, last, d, r) =>
-        tube(bearing(a, d * scale * side, first), bearing(b, d * scale * side, last), r * scale);
+        tube(bearing(a, d * spacing * side, first), bearing(b, d * spacing * side, last), r * gauge);
       bar(pivot, FIXED, pin, moving, 0.088, 0.029);
       bar(drive, arm, rod, beam, 0.046, 0.019);
       bar(spar, FIXED, elbow, beam, 0.065, 0.034);

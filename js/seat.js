@@ -15,7 +15,8 @@ uniform mat3 uBody;
 uniform vec2 uLens;
 uniform float uSide, uBend;
 uniform vec4 uPath[13];
-uniform float uRow, uFlap;
+uniform vec3 uEye;
+uniform float uFlap;
 out float vStation;
 out vec3 vPoint, vNormal;
 out vec2 vPanel;
@@ -62,7 +63,7 @@ void main() {
   p.y += span * span * uBend;
   p.x *= -uSide;
   n.x *= -uSide;
-  p += uRow * vec3(0.12 * uSide, 0.36, -5.35);
+  p -= uEye;
   vPoint = p;
   vNormal = normalize(n);
   vPanel = panel;
@@ -80,7 +81,7 @@ function bodyCamera(v, cam, sun) {
 
 function makeSeat(gl, bind, wing, pane) {
   const locations = (prog, names) => Object.fromEntries(names.map(n => [n, gl.getUniformLocation(prog, 'u' + n)]));
-  const w = locations(wing, ['Body', 'Lens', 'Side', 'Flap', 'Bend', 'Light', 'Up', 'Sun', 'Time', 'Stops', 'Rain', 'Sheet', 'Plan', 'Path[0]', 'Row', 'Picture', 'Ranges', 'Frame']);
+  const w = locations(wing, ['Body', 'Lens', 'Side', 'Flap', 'Bend', 'Light', 'Up', 'Sun', 'Time', 'Stops', 'Rain', 'Sheet', 'Plan', 'Path[0]', 'Eye', 'Picture', 'Ranges', 'Frame']);
   const p = locations(pane, ['Size', 'Tan', 'Sun', 'Side', 'Pane', 'Body', 'Rain', 'Picture', 'Wing', 'Frame']);
   gl.useProgram(wing);
   gl.uniform4f(w.Plan, SPAN, HINGE, INNER, OUTER);
@@ -173,7 +174,9 @@ function makeSeat(gl, bind, wing, pane) {
     gl.uniform1f(w.Side, state.seat);
     gl.uniform1f(w.Flap, pose.flap);
     gl.uniform4fv(w['Path[0]'], wingPaths(pose));
-    gl.uniform1f(w.Row, state.overWing ? 1 : 0);
+    if (state.wingEye) gl.uniform3fv(w.Eye, state.wingEye);
+    else if (state.overWing) gl.uniform3f(w.Eye, -0.12 * state.seat, -0.36, 5.35);
+    else gl.uniform3f(w.Eye, 0, 0, 0);
     gl.uniform1f(w.Bend, pose.bend);
     gl.uniform3fv(w.Light, light);
     gl.uniform3fv(w.Up, up);

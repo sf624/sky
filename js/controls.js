@@ -301,6 +301,7 @@ import { wrap, loaded, update } from './loop.js';
   const seatRow = document.getElementById('row'), flapControl = document.getElementById('flaps');
   const sit = aim => {
     state.seat = seatControl.value === 'left' ? -1 : seatControl.value === 'right' ? 1 : 0;
+    if (aim || !state.seat) state.wingEye = null;
     if (state.seat && state.cupola) leaveCupola();
     state.pane = paneControl.checked;
     state.overWing = seatRow.value === 'wing';
