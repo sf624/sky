@@ -69,9 +69,16 @@ export async function collect(session, root, { size, levels, states = GLSL_STATE
     const p = await session.open(root, `${st.q}&quality=${level}&speed=0`, { w: size.w, h: size.h, script: RECORD });
     try {
       // The driver stops just before frame one, which sets the exposure.
-      // Frame two shows the picture and queues the map program. We only
-      // need the sources, so there is no need to wait for any tiles.
+      // Frame two presents the sky. The map links on a later animation
+      // frame. Wait for its source, independently of tile downloads.
       await p.step(2);
+      if (st.name.startsWith('land-')) {
+        for (let frame = 2; ; frame++) {
+          if (await p.eval("window.__programs?.().some(p => p.name === 'fs (LAND_PASS)')")) break;
+          if (frame >= 10) throw new Error(`${level} ${st.name}: no LAND_PASS after ${frame} frames`);
+          await p.step(1);
+        }
+      }
       const got = await p.eval('({ programs: window.__programs ? window.__programs() : null, vertex: window.__vertexTexts() })');
       if (!got.programs) throw new Error('the page has no window.__programs');
       // (A level that does not start falls back to the one below, and says so: its programs would not be its own.)
