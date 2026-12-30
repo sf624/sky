@@ -604,8 +604,16 @@ Each of the two outboard drives has a three-piece fairing. See
 The nose stays on the wing. A rod from the drive arm tips the middle
 cover down early, then brings it back towards the nose. The joint
 opens wider at the top and narrows again, as seen in the inspection
-video. The tail travels with the flap. The drawings and footage
-constrain the motion but leave the pivot positions uncertain.
+video. The tail travels with the flap.
+
+Viewed from the fuselage, the next seam slopes aft down the side
+wall. It turns at the lower corner and runs forward across the belly
+towards the wingtip. Both rims follow this cut, including the return
+on the tail. The middle shell spans roughly a quarter to just over
+half the length of the stowed fairing, measured along its underside.
+The split and the rocker pivot are visual estimates from oblique
+views. The flap linkage sets the path of the tail, while the rocker
+sets the angle of the middle shell.
 
 The outer drive on the inboard flap also has three covers. A rod
 from the main flap sets the angle of the long middle cover. Its
