@@ -13,7 +13,7 @@ Sky は、飛行機の窓から見える空をブラウザーで再現します�
 <a href="https://sf624.github.io/sky/?land=1&date=104&time=10.8&lat=30.3&lon=31.2&alt=250&pitch=-79&yaw=180&cloud=0.05&mid=0&cirrus=0&haze=0.7&lang=ja"><img src="docs/images/sea.jpg" width="49%" alt="高度 250 km から見たナイル川のデルタ地帯と地中海"></a>
 <a href="https://sf624.github.io/sky/?date=319&time=16.9&yaw=64&pitch=-7&at=200,150&cirrus=0.18&cloud=0.56&lang=ja"><img src="docs/images/sunset.jpg" width="49%" alt="日が傾き、雲の合間から海へと伸びる光の筋"></a>
 <a href="https://sf624.github.io/sky/?date=172&time=19.46&lat=35&yaw=121&pitch=-4&cloud=0.52&cirrus=0.47&lang=ja"><img src="docs/images/twilight.jpg" width="49%" alt="夕暮れの空に浮かぶ薄紅色の雲"></a>
-<a href="https://sf624.github.io/sky/?cupola=1&land=1&date=172&lat=36&lon=138&time=13.8&heading=0&pitch=-90&cloud=0.28&mid=0&cirrus=0.08&lang=ja"><img src="docs/images/orbit.jpg" width="49%" alt="ISS キューポラの丸い窓から見下ろした日本列島"></a>
+<a href="https://sf624.github.io/sky/?cupola=1&date=80&lat=0&time=14&heading=0&pitch=-29&cloud=0.5&mid=0.2&cirrus=0.24&lang=ja"><img src="docs/images/orbit.jpg" width="49%" alt="ISS キューポラの三つの窓を通して見た地球の丸み"></a>
 <a href="https://sf624.github.io/sky/?date=355&time=23&lat=60&lon=0&moon=0&alt=400&cloud=0.5&cirrus=0&yaw=175&pitch=-18&aurora=5&lang=ja"><img src="docs/images/night.jpg" width="49%" alt="高度 400 km から見た、地球の縁に沿って弧を描く赤と緑のオーロラ"></a>
 </p>
 
