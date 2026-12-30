@@ -88,9 +88,12 @@ Under **Seat**, choose **Over the wing** for a closer view. Use
   This shows the shape of the wing after landing. The flight continues.
 
 To watch the whole sequence, go from **Retracted** to **Touchdown**
-during flight. The flaps extend in two stages. The spoilers rise last.
-Allow about 13 seconds. Set the speed to zero to pause partway through.
-Choosing a position at zero speed or opening a link shows it immediately.
+during flight. Allow about 30 seconds. The flaps slide back from under
+the wing before they turn steeply down. Near the fuselage, the rear
+section of the flap turns down further. The spoilers rise last.
+
+Set the speed to zero to pause partway through. Choosing a position
+at zero speed or opening a link shows that position immediately.
 
 With **Auto**, the flaps and slats extend on a low, slow descent
 and retract as the aircraft climbs or speeds up. Only **Touchdown**

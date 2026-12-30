@@ -13,7 +13,7 @@ in float vStation;
 uniform sampler2D uPicture, uFrame, uRanges;
 uniform mat3 uBody;
 uniform vec4 uPlan; // exposed span, chord fraction at the hinge, flap limits
-uniform vec4 uPath[9];
+uniform vec4 uPath[13];
 uniform vec2 uLens;
 uniform vec3 uLight, uUp, uSun;
 uniform vec3 uSheet; // cover, exposed diffuse light, contrast power
@@ -128,7 +128,7 @@ vec3 enamel(float s, float u, int kind, vec3 n) {
   grey *= 1.0 - 0.31 * gap(tip - 0.35, 0.009);
   // The aft portion of each fairing turns with the flap. Its service
   // joint crosses the crown and continues under the belly.
-  float collar = gap(u - 0.72, 0.0045);
+  float collar = gap(u - 0.72, 0.0045) + gap(u - 0.19, 0.004);
   float rim = gap(u - 0.737, 0.004);
   if (kind == 17) {
     float rib = gap(side, 0.026) + 0.4 * gap(abs(side) - 0.11, 0.014);
@@ -298,10 +298,11 @@ void main() {
   }
   if (kind == 1 || kind == 8 || kind == 19) {
     // The lip shades the flap and its little vanes until the
-    // slot opens. Path 2 gives the travel normal to the edge
-    // as a fraction of the original overlap on both flaps.
-    float edgeGap = u - uPlan.y + 0.109 * uPath[2].z;
-    float close = 1.0 - smoothstep(0.91, 1.065, uPath[2].z);
+    // slot opens. Undo the sweep of the outer track to measure
+    // travel as a fraction of the original overlap.
+    float travel = kind == 8 ? uPath[2].z : uPath[1].z / cos(radians(25.0));
+    float edgeGap = u - uPlan.y + 0.109 * travel;
+    float close = 1.0 - smoothstep(0.91, 1.065, travel);
     float shadow = 1.0 - smoothstep(0.003, 0.031, edgeGap);
     radiance *= 1.0 - (0.45 + 0.32 * uFlap) * shadow * close;
   }
