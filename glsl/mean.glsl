@@ -24,13 +24,18 @@ uniform float uSteps;   // the picture is kept in steps of 1 / uSteps
 uniform float uPass;    // the number of the frame
 uniform float uMoving;  // 1 while the sky's own light moves (the aurora): `astray` of a pixel of the sky then counts as slipped
 #ifdef UPSCALE
-// The frame is smaller than the picture (a quality level's `frame`): each
+// The frame may be smaller than the picture (see the renderer). Each
 // of its rays crosses its pixel at uJitter (in its pixels, -0.5 to 0.5),
 // and the picture takes each ray where it fell, by how near it fell to
 // the picture's pixel. Over the frames the rays fall all over the pixels,
 // and a still picture comes out as sharp as the picture's own size.
 uniform vec2 uJitter;
 uniform vec2 uFrameRes;   // the part of uFrame drawn (its texture is as large as at full scale)
+#ifdef KEYS
+const float frameWeight = 1.0;   // High
+#else
+const float frameWeight = 0.5;   // Low and Mid
+#endif
 #endif
 layout(location = 0) out vec4 outColor;
 layout(location = 1) out vec4 outAux;
@@ -71,8 +76,8 @@ float keys6(float x) {
 // Clouds and sea have come nearer by the eye's way since, at the same height
 // above the ground; the sky stays (the air rides with the eye). The camera
 // of that frame says which pixel it was.
-vec2 whence(float inv) {
-  vec3 q = normalize(uCam * vec3((gl_FragCoord.xy * 2.0 - uRes) * uTan / uRes.y, 1.0));
+vec2 whence(vec2 pixel, float inv) {
+  vec3 q = normalize(uCam * vec3((pixel * 2.0 - uRes) * uTan / uRes.y, 1.0));
   if (inv > 0.0) {
     q /= inv;
     q += vec3(uWay.x, uWay.y - dot(2.0 * q.xz + uWay.xz, uWay.xz) / (2.0 * (RG + uAlt + q.y)), uWay.z);
@@ -102,18 +107,20 @@ void main() {
   float raw = texelFetch(uFrameAux, here, 0).r * 65536.0;
   vec4 col = texelFetch(uFrame, here, 0);
 #ifdef UPSCALE
+  // At full size here is the pixel itself and weight is one.
   // Ground and clouds move past one another. A weight that followed
   // the jitter there made a fine grid in flight, so use the GPU's filter.
   // Open sky (the last distance code) moves with the camera alone. Keep
   // the nearest ray and its weight as at rest, once there is a past.
   // Filtering a star here and again in the past blurred it twice.
-  vec4 filtered = textureLod(uFrame, clamp(fp - uJitter, vec2(0.5), fsize - 0.5) / tsize, 0.0);
-  bool skyMoves = uTrust > 1.0 && uTrust < 62.5 && raw >= 65535.0;
-  if (uTrust < 62.5) {
+  bool smaller = ratio < 1.0 || frameWeight < 1.0;
+  vec4 filtered = smaller ? textureLod(uFrame, clamp(fp - uJitter, vec2(0.5), fsize - 0.5) / tsize, 0.0) : col;
+  bool skyMoves = smaller && uTrust > 1.0 && uTrust < 62.5 && raw >= 65535.0;
+  if (smaller && uTrust < 62.5) {
     col.a = filtered.a;
     if (!skyMoves) {
       col.rgb = filtered.rgb;
-      weight = 0.5;
+      weight = frameWeight;
     }
   }
 #endif
@@ -131,7 +138,7 @@ void main() {
   // Things at different distances pass each other as the eye moves: by
   // `parallax` pixels a frame for a difference of 1 in one over the distance.
   float parallax = length(uWay) * uRes.y / (2.0 * uTan);
-  vec2 st = whence(inv);
+  vec2 st = whence(gl_FragCoord.xy, inv);
   // If something nearer was there, this pixel may show its ragged edge,
   // where one frame hits the cloud and the next misses it. Then look where
   // that nearer thing was: for a miss, it leads to the same edge; for sea
@@ -145,7 +152,7 @@ void main() {
   if (uTrust > 0.0 && parallax > 0.0 && st == clamp(st, 0.0, 1.0)) {
     float invWas = nearness(decode(textureLod(uPastAux, st, 0.0).rg));
     if (parallax * (0.8 * invWas - inv) > 0.1) {
-      st = whence(invWas);
+      st = whence(gl_FragCoord.xy, invWas);
       invLed = invWas;
     }
   }
@@ -154,17 +161,16 @@ void main() {
   // first frame, a pixel that comes into view), this frame is the picture.
   float n = 0.0, codeNow = code;
   if (uTrust > 0.0 && st == clamp(st, 0.0, 1.0)) {
-    // Read the picture so far through a Catmull-Rom filter (nine bilinear
-    // reads: Jimenez, 2016): a bilinear read, frame after frame, would
-    // blur it.
+    // A bilinear read, frame after frame, would blur the picture.
+    // Low and Mid use Catmull-Rom in nine bilinear reads (Jimenez, 2016).
     // The weights and reads follow MJP's Tex2DCatmullRom.hlsl gist (MIT): see THIRD_PARTY_NOTICES.md.
     vec2 size = vec2(textureSize(uPast, 0));
     vec2 pos = st * size - 0.5;
     vec2 i = floor(pos), f = pos - i;
 #ifdef KEYS
-    // (KEYS, the levels that draw the frame at the picture's size: Keys'
-    // six-point cubic over 6 by 6 texels, in 25 bilinear reads, the two
-    // middle texels of each row and column in one. In flight each pixel's
+    // (High and Max use Keys' six-point cubic over 6 by 6 texels in 25
+    // bilinear reads, the two middle texels of each row and column
+    // in one. In flight each pixel's
     // past is read again every frame, and what one read loses, the next
     // loses again: through Catmull-Rom, a picture of 2560 by 1440 kept 62 %
     // of the detail 3.5 to 5 pixels across that a still at the place reached
@@ -226,7 +232,7 @@ void main() {
 #endif
       codeWas += g.x * g.y * decode(aux.rg);
     }
-#ifdef UPSCALE
+#if defined(UPSCALE) && !defined(KEYS)
     // In a turn the same point goes through this filter frame after
     // frame. Put back a third of what the cubic kept over a bilinear
     // read, before the clamp. With little weight for the new ray, ease
@@ -275,6 +281,30 @@ void main() {
     }
     n = any(isnan(was)) ? 0.0 : min(n, uTrust);
 #ifdef UPSCALE
+#ifdef KEYS
+    if (skyMoves) {
+      // The sparser rays add less weight per frame. Shorten the
+      // history with them so a turn still follows a point of light.
+      n = min(n, uTrust * ratio);
+      // The nearest ray is off centre. Use the old picture to estimate
+      // the difference in light from there to the centre. Compare two
+      // bilinear reads so the sharper cubic never feeds back into this
+      // correction. A bilinear read half a pixel off the grid mixes
+      // neighbours most (variance f * (1 - f)). On the grid no detail
+      // is lost on the way here, so leave the sample alone.
+      if (invLed == 0.0 && doubt == 0.0 && n > 1.0) {
+        vec2 sampleAt = whence(gl_FragCoord.xy + off, 0.0);
+        if (sampleAt == clamp(sampleAt, 0.0, 1.0)) {
+          vec3 there = textureLod(uPast, sampleAt, 0.0).rgb;
+          vec2 variance = f * (1.0 - f);
+          vec3 change = 4.0 * max(variance.x, variance.y) * (linearPast - there);
+          // Bound the change by the old neighbours. Always admit the
+          // new light, even if it is brighter than all four of them.
+          col.rgb = clamp(col.rgb + change, min(col.rgb, lo.rgb), max(col.rgb, hi.rgb));
+        }
+      }
+    }
+#endif
     if (n > 0.0) {
       col = mix(was, col, weight / (n + weight));
       codeNow = min(code, mix(codeWas, code, weight / (n + weight)));
@@ -293,11 +323,11 @@ void main() {
 #endif
   }
 #ifdef UPSCALE
-  // Without a past, the frame read through the GPU's filter where its rays
-  // fell, as one frame's worth: a sharper ray soon takes over.
+  // Start with a filtered value even in the open sky. On High
+  // an off-centre ray gives way quickly to a better placed sample.
   if (count < 0.0) {
     col = filtered;
-    count = 0.5;
+    count = frameWeight < 1.0 ? frameWeight : weight;
   }
 #endif
   // Round up or down at random, as the other shader does, so that the mean
@@ -307,7 +337,9 @@ void main() {
 #ifdef UPSCALE
   // (The count grows by weights: rounded up or down at random to the 8
   // bits' steps, so that small weights still count.)
-  outAux = vec4(high / 255.0, (c - 256.0 * high) / 255.0, floor(count / 64.0 * 255.0 + hash(gl_FragCoord.yx + 17.3 * uPass + 2.9)) / 255.0, 1.0);
+  float share = count / 64.0;
+  if (smaller) share = floor(share * 255.0 + hash(gl_FragCoord.yx + 17.3 * uPass + 2.9)) / 255.0;
+  outAux = vec4(high / 255.0, (c - 256.0 * high) / 255.0, share, 1.0);
 #else
   outAux = vec4(high / 255.0, (c - 256.0 * high) / 255.0, (n + 1.0) / 64.0, 1.0);
 #endif

@@ -58,6 +58,9 @@ import { playing, pace } from './controls.js';
     if (memory) countMemory(gl, memory);
     if (parts) countDraws(gl, parts);
     const levelName = level(gl), Q = QUALITY[levelName];
+    // Low and Mid always reconstruct a larger picture. High does so
+    // when the frame shrinks in motion. Max has no automatic scaling.
+    const upscale = Q.frame < 1 || Q.minScale !== 1;
     // A context lost while the page loads (the GPU process restarted, or a
     // driver gave up on a program) ends the loading with an error: a fence
     // or a program would otherwise be waited for for ever.
@@ -493,7 +496,7 @@ import { playing, pace } from './controls.js';
     const rollLink = () => ({ progs: canRoll() ? Object.fromEntries(ROLL_DRAWS.map(k => [k, link('rolls', '#define ROLL_' + k)])) : null, more: null });
     const iceProgram = state.cirrus > 0 ? link('ice') : null;
     const noiseProgram = link('noise'), wavesProgram = link('waves'), farProgram = link('far');
-    const mean = link('mean', [Q.frame < 1 ? '#define UPSCALE' : '', Q.keys ? '#define KEYS' : ''].filter(Boolean).join('\n')), show = link('show'), meter = link('meter', GREYS_ON ? `#define WEAK_LOOK ${weakLook}` : '');
+    const mean = link('mean', [upscale ? '#define UPSCALE' : '', Q.keys ? '#define KEYS' : ''].filter(Boolean).join('\n')), show = link('show'), meter = link('meter', GREYS_ON ? `#define WEAK_LOOK ${weakLook}` : '');
     // fs again, as the map of the clouds' shadow (see cloudShadow).
     const shadowProg = link('fs', '#define SHADOW_MAP');
     // And as the map of the tops (see uTops), and as the sky's light on the
@@ -1307,6 +1310,7 @@ import { playing, pace } from './controls.js';
         ['uniform1f', 'uNightDark', nightDarkFor(logE ?? firstE)],
         ['uniform1f', 'uStarMoon', starMoonFor()],
         ['uniform2fv', 'uStarGap', starGapFor(logE ?? firstE)],
+        ['uniform1f', 'uStarRows', upscale && Q.frame === 1 ? drawSize[1] : h],
         ['uniform1f', 'uMoonLux', state.moonI > 0 ? moonLux() : 0],
         ['uniform1f', 'uMoonTop', state.moonI],
         ['uniform1f', 'uAurora', aurora ? AURORA_PASS : 0],
@@ -1441,7 +1445,7 @@ import { playing, pace } from './controls.js';
     const uSteps = U('uSteps');
     const M = {};
     gl.useProgram(mean);
-    for (const n of ['uRes', 'uCam', 'uTan', 'uAlt', 'uCamPast', 'uResPast', 'uWay', 'uTrust', 'uSteps', 'uPass', 'uMoving', ...(Q.frame < 1 ? ['uJitter', 'uFrameRes'] : [])]) {
+    for (const n of ['uRes', 'uCam', 'uTan', 'uAlt', 'uCamPast', 'uResPast', 'uWay', 'uTrust', 'uSteps', 'uPass', 'uMoving', ...(upscale ? ['uJitter', 'uFrameRes'] : [])]) {
       M[n] = gl.getUniformLocation(mean, n);
     }
     // Texture units 6 to 9: the new frame and the picture so far.
@@ -2186,9 +2190,8 @@ import { playing, pace } from './controls.js';
     // time (then, ms), and the white balance (tinting); restart: the next
     // frame begins the picture again.
     let adapting = false, tinting = false, then = null, restart = false, meteredAt = -1e9;
-    // While the view moves or changes, the picture is drawn smaller than
-    // the canvas if frames take long (scale, down to the level's minScale:
-    // at max never, the picture comes first); at rest it is drawn in full.
+    // Slow frames make the next ones smaller in motion (down to the
+    // level's minScale). At rest they return to full scale.
     // The wall clock tells how long frames take, while one follows another.
     // (At max it shrank, as at the other levels: a few slow frames, while a
     // slider moved, took it down, and in flight at 30 frames a second, too
@@ -2364,26 +2367,21 @@ import { playing, pace } from './controls.js';
       }
       if (moved || lit) lastStir = now;
       const small = pinnedScale || (now - lastStir < 150 ? scale : 1);
-      // The picture (pw by ph), and the frame (w by h): smaller by the
-      // level's `frame` (see UPSCALE in the shader "mean").
-      // (A frame smaller than the picture: the picture stays at the
-      // drawn size, and only the frame shrinks with the scale; drawn
-      // smaller, the picture was stretched to the screen, and blurred.)
+      // Keep the picture on one grid as the frame shrinks or grows
+      // (UPSCALE in "mean"). On Max only a test can set a smaller scale.
       const [dw, dh] = drawSize;
-      const pw = Q.frame < 1 ? dw : Math.max(1, Math.round(dw * small)), ph = Q.frame < 1 ? dh : Math.max(1, Math.round(dh * small));
-      const [w, h] = Q.frame < 1 ? frameSize(drawSize, small * Q.frame) : [pw, ph];
-      // (A frame smaller than the picture is drawn into the lower left of
-      // targets as large as at full scale, `full`: a change of the scale
-      // then makes no new targets. Made anew at each step, as before, their
-      // checks of the framebuffers waited for the GPU, some 100 ms on a
-      // phone.)
-      full = Q.frame < 1 ? frameSize(drawSize, Q.frame) : [w, h];
+      const pw = upscale ? dw : Math.max(1, Math.round(dw * small)), ph = upscale ? dh : Math.max(1, Math.round(dh * small));
+      const [w, h] = upscale ? frameSize(drawSize, small * Q.frame) : [pw, ph];
+      // Draw into the lower left of targets large enough for full scale.
+      // Reallocating them at each step cost up to 100 ms on a phone.
+      full = upscale ? frameSize(drawSize, Q.frame) : [w, h];
       shot = picture(shot, full[0], full[1], true);
       drew = true;
       const cur = pictures[turn] = picture(pictures[turn], pw, ph);
       const past = pictures[1 - turn] || (pictures[1 - turn] = picture(null, pw, ph));
-      // A sharper picture than the past one, at rest: the past counts as one frame.
-      const grown = !reset && !moved && cur.w > past.w;
+      // At rest, count a smaller past frame only once when full detail
+      // returns. The picture itself stays the same size on High.
+      const grown = !reset && !moved && Q.frame === 1 && sizes && h > sizes.frame[1];
       still = reset || moved ? 0 : still + 1;
       // (The first stage's soft read in motion: see uMapSoft in fs.)
       mapSoft = reset ? 0 : moved ? Math.min(1, mapSoft + 0.5) : Math.max(0, mapSoft - 0.125);
@@ -2658,7 +2656,9 @@ import { playing, pace } from './controls.js';
       bind(9, past.aux);
       gl.uniform2f(M.uRes, pw, ph);
       if (M.uJitter) {
-        gl.uniform2f(M.uJitter, ...jitter);
+        // At full size each pixel has its own sample, of unit weight.
+        if (Q.frame === 1 && h === ph) gl.uniform2f(M.uJitter, 0, 0);
+        else gl.uniform2f(M.uJitter, ...jitter);
         gl.uniform2f(M.uFrameRes, w, h);
       }
       gl.uniformMatrix3fv(M.uCam, false, cam);

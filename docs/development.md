@@ -95,7 +95,7 @@ These are read directly.
 | `lang` | stored choice, else the browser's language | The page's language: `ja` or `en`. Not stored |
 | `sound` | stored choice, else `off` | Background sound: `off`, `airliner`, `airliner-whine` (the panel's "Near engines") or `wind`. Another value counts as none given. It starts at the first click or key press. Not stored |
 | `volume` | stored choice, else 0.5 | Volume of the sound, 0 to 1 (clamped). Not stored |
-| `res` | none: dynamic | 0 to 1: fixes the hero's drawing scale while it moves, relative to the canvas (0: dynamic). At rest it is drawn in full |
+| `res` | none: dynamic | A value above 0 and up to 1 fixes the width and height of the frame in motion as a fraction of its size at rest. Zero leaves the choice to the renderer |
 | `expo` | none: the meter | The exposure, log2, held fixed (for tests: the tools compare a flight with a still at the exposure the flight ended with). `window.__exposure` reads the exposure of the last frame, and `window.__balance` its white balance (the factors on linear red, green and blue; null until the first picture is metered), which `expo` does not hold |
 | `rate` | `960` | The speed of time while playing, a factor of real time: `1` (real time), `60`, `600`, `960` or `3600`. Other values are ignored |
 | `play` | none | `1` starts playing at load |
@@ -176,8 +176,8 @@ monospace text appears at the top left, over a dark backing, and the title is hi
 
 - the build: the commit, and on a pull request's preview its number (`9041c58 PR #12`; `dev` on a
   local copy). The Pages workflow replaces the `dev` of `<meta name="build">` when it publishes;
-- the GPU's name, the size the picture is drawn at (`picture`, as in `?stats`; smaller while the view
-  moves, where the drawing scale is down), the canvas's size in pixels and in CSS px, the device pixel
+- the GPU's name, the size of the frame (`frame`, shown when it differs from `picture`),
+  the size of the accumulated picture (`picture`), the canvas in pixels and CSS px, the device pixel
   ratio, the quality level drawn, the time between frames (smoothed; `at rest` when nothing is drawn) and the exposure (log2);
 - the query line: every parameter that shapes the picture, with the values now (date, time, clock,
   `lat`, `lon`, `alt`, the place `at`, `yaw`, `pitch`, `heading`, `bank`, `climb`, `speed`, `cloud`,
@@ -194,7 +194,7 @@ within a few levels: the clouds' lighting of a settled flight and of a fresh loa
 The exposure is metered afresh; the overlay shows the one in use, and `expo=` pins it. The size of the
 canvas comes from the window and the device pixel ratio, which an address cannot set. While time
 plays (`play=1`), the time shown is the one at that moment. `window.__debug()` returns `{ build, query,
-url, renderer, picture, canvas, css, dpr, quality, choice, frameMs, exposure }` for the tools. Off, the overlay
+url, renderer, picture, frame, canvas, css, dpr, quality, choice, frameMs, exposure }` for the tools. Off, the overlay
 holds no element and does no work: the picture is the same.
 
 ## Judging a change

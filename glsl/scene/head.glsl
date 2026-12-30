@@ -107,6 +107,7 @@ uniform vec3 uEcliptic; // the ecliptic's north pole, equatorial (J2000)
 // Star catalogue: a grid over the sphere (octahedral map), SLOTS stars per
 // cell. Texel: direction (J2000 equatorial), colour index + brightness.
 uniform sampler2D uStars;
+uniform float uStarRows;  // grid that sets the star's width (the picture on High, the frame elsewhere)
 uniform float uHaze;    // multiplier on the aerosol (Mie) density
 uniform float uExposure; // set by the meter (see "meter")
 uniform float uLook;    // power of the "look" curve

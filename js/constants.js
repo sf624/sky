@@ -33,7 +33,7 @@
   // the GPU time of a frame of as many pixels, relative to low's (measured,
   // see docs/development.md), for the automatic choice. minScale: the
   // smallest drawing scale while the view moves (MIN_SCALE if not given;
-  // 1: always the canvas's size). keys: the past is read through Keys'
+  // 1: always full scale). keys: the past is read through Keys'
   // six-point cubic, sharper in flight (see "mean"). airLut: the air read
   // from a table made ahead, of these directions round the eye (azimuth,
   // elevation) and distances along each (see Q_AIR_LUT in fs); none: the
@@ -161,7 +161,7 @@
   // 100 ms apart.)
   const SETTLE = 32, IN_MOTION = 10, RELIGHT = 6, WAY_HELD = 3000 / 3600 * 0.1, WAY_NEAR = 27;
   const wayHeld = alt => WAY_HELD * Math.max(1, (alt - 13) / WAY_NEAR) ** 2;
-  const MIN_SCALE = 0.35;  // the smallest picture a slow GPU may draw, relative to the canvas
+  const MIN_SCALE = 0.35;  // the smallest frame relative to its size at rest
   // Frames slower than this many ms shrink the picture by sqrt(SCALE_AIM / ms).
   const SCALE_AIM = 30;
   // Two measures in a row slower than SCALE_SLOW ms shrink it. A measure
