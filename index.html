@@ -116,177 +116,209 @@
     </button>
   </div>
   <form class="panel" onsubmit="return false">
-    <div class="time">
-      <button id="play" type="button" aria-label="時間を進める" data-t-label="play">▶</button>
-      <button id="now" type="button" aria-label="いまの日時" title="いまの日時" data-t-label="now" data-t-title="now">
-        <svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="9" cy="9" r="7"/><path d="M9 4.8V9l2.8 1.8"/></svg>
-      </button>
-      <button id="here" type="button" aria-label="現在地のいまの空" title="現在地のいまの空" data-t-label="here" data-t-title="here">
-        <svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true"><path d="M9 16.5s-5.2-5.3-5.2-9a5.2 5.2 0 0 1 10.4 0c0 3.7-5.2 9-5.2 9z"/><circle cx="9" cy="7.4" r="1.9"/></svg>
-      </button>
-      <select id="rate" aria-label="時間の進む速さ" title="時間の進む速さ" data-t-label="rate" data-t-title="rate">
-        <option value="1" data-t="rate1">実時間</option>
-        <option value="60" data-t="rate60">1分/秒</option>
-        <option value="600" data-t="rate600">10分/秒</option>
-        <option value="960" data-t="rate960" selected>16分/秒</option>
-        <option value="3600" data-t="rate3600">1時間/秒</option>
-      </select>
-      <label>
-        <span class="row"><span data-t="time">時刻</span><output id="timeOut"></output></span>
-        <input id="time" type="range" min="0" max="24" step="0.05" value="15">
-      </label>
+    <div class="essentials">
+      <div class="time">
+        <button id="play" type="button" aria-label="時間を進める" data-t-label="play">▶</button>
+        <select id="rate" aria-label="時間の進む速さ" title="時間の進む速さ" data-t-label="rate" data-t-title="rate">
+          <option value="1" data-t="rate1">実時間</option>
+          <option value="60" data-t="rate60">1分/秒</option>
+          <option value="600" data-t="rate600">10分/秒</option>
+          <option value="960" data-t="rate960" selected>16分/秒</option>
+          <option value="3600" data-t="rate3600">1時間/秒</option>
+        </select>
+        <label>
+          <span class="row"><span data-t="time">時刻</span><output id="timeOut"></output></span>
+          <input id="time" type="range" min="0" max="24" step="0.05" value="15">
+        </label>
+      </div>
+      <div class="alt">
+        <div class="row">
+          <label for="alt" data-t="alt">高度</label>
+          <input id="altOut" type="text" inputmode="decimal" enterkeyhint="done"
+          autocomplete="off" spellcheck="false" aria-label="高度（m または km）" title="高度（m または km）" data-t-label="altField" data-t-title="altField">
+        </div>
+        <input id="alt" type="range" min="0" max="1035" step="1" aria-label="高度" data-t-label="alt">
+        <span class="ticks" aria-hidden="true"></span>
+      </div>
     </div>
-    <div class="alt">
-      <div class="row">
-        <label for="alt" data-t="alt">高度</label>
+    <div class="options">
+      <button type="button" class="reveal" id="groupPlace" aria-expanded="false" aria-controls="placeOptions">
+        <svg viewBox="0 0 21 21" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 20s6-6.2 6-11a6 6 0 1 0-12 0c0 4.8 6 11 6 11ZM12 9a2 2 0 1 1-4 0 2 2 0 0 1 4 0Z"/></svg>
+        <span data-t="groupPlace">日時と場所</span>
+      </button>
+      <div role="group" aria-labelledby="groupPlace" id="placeOptions" hidden>
+        <div class="local">
+          <button id="now" type="button" aria-label="いまの日時" title="いまの日時" data-t-label="now" data-t-title="now">
+            <svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="9" cy="9" r="7"/><path d="M9 4.8V9l2.8 1.8"/></svg>
+            <span data-t="now">いまの日時</span>
+          </button>
+          <button id="here" type="button" aria-label="現在地のいまの空" title="現在地のいまの空" data-t-label="here" data-t-title="here">
+            <svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true"><path d="M9 16.5s-5.2-5.3-5.2-9a5.2 5.2 0 0 1 10.4 0c0 3.7-5.2 9-5.2 9z"/><circle cx="9" cy="7.4" r="1.9"/></svg>
+            <span data-t="here">現在地のいまの空</span>
+          </button>
+        </div>
+        <label>
+          <span class="row"><span data-t="clock">時計</span></span>
+          <select id="clock">
+            <option value="solar" data-t="clockSolar">太陽時</option>
+            <option value="utc" data-t="clockUTC">協定世界時 (UTC)</option>
+          </select>
+        </label>
+        <label>
+          <span class="row"><span data-t="date">日付</span><output id="dateOut"></output></span>
+          <input id="date" type="range" min="1" max="365" step="1">
+        </label>
+        <label>
+          <span class="row"><span data-t="moon">月</span><output id="moonOut"></output></span>
+          <input id="moon" type="range" min="0" max="29.5" step="0.5">
+        </label>
+        <label>
+          <span class="row"><span data-t="lat">緯度</span><output id="latOut"></output></span>
+          <input id="lat" type="range" min="-90" max="90" step="0.1" value="35">
+        </label>
+        <label>
+          <span class="row"><span data-t="lon">経度</span><output id="lonOut"></output></span>
+          <input id="lon" type="range" min="-180" max="180" step="0.1" value="135">
+        </label>
+      </div>
+      <button type="button" class="reveal" id="groupSky" aria-expanded="false" aria-controls="skyOptions">
+        <svg viewBox="0 0 21 21" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9V8a4 4 0 1 1 8 0v.5M5 17a3.5 3.5 0 1 1 1.2-6.8A5 5 0 0 1 16 11a3 3 0 0 1 0 6Z"/></svg>
+        <span data-t="groupSky">天気</span>
+      </button>
+      <div role="group" aria-labelledby="groupSky" id="skyOptions" hidden>
+        <div>
+          <span class="row"><span id="weatherName" data-t="weather">天気</span><output id="weatherOut"></output></span>
+          <span class="pick">
+            <select id="weather" aria-labelledby="weatherName"></select>
+            <button id="roll" type="button" aria-label="天気をランダムに選ぶ" title="天気をランダムに選ぶ" data-t-label="roll" data-t-title="roll">
+              <svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="2.5" y="2.5" width="13" height="13" rx="3"/><g fill="currentColor" stroke="none"><circle cx="6.2" cy="6.2" r="1.3"/><circle cx="9" cy="9" r="1.3"/><circle cx="11.8" cy="11.8" r="1.3"/></g></svg>
+            </button>
+          </span>
+        </div>
+        <label>
+          <span class="row"><span data-t="cloud">雲</span><output id="cloudOut"></output></span>
+          <input id="cloud" type="range" min="0" max="1" step="0.01" value="0.5">
+        </label>
+        <label>
+          <span class="row"><span data-t="mid">中層の雲</span><output id="midOut"></output></span>
+          <input id="mid" type="range" min="0" max="1" step="0.01" value="0">
+        </label>
+        <label>
+          <span class="row"><span data-t="cirrus">薄雲</span><output id="cirrusOut"></output></span>
+          <input id="cirrus" type="range" min="0" max="1" step="0.01" value="0.4">
+        </label>
+        <label>
+          <span class="row"><span data-t="haze">大気の霞</span><output id="hazeOut"></output></span>
+          <input id="haze" type="range" min="0" max="6" step="0.05" value="1">
+        </label>
+        <label>
+          <span class="row"><span data-t="wind">海上の風</span><output id="windOut"></output></span>
+          <input id="wind" type="range" min="1" max="15" step="0.5" value="6">
+        </label>
+      </div>
+      <button type="button" class="reveal" id="groupFlight" aria-expanded="false" aria-controls="flightOptions">
+        <svg viewBox="0 0 21 21" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.5 2c-1 0-1.6 1.2-1.6 3.1v2.6l-7 4.7v2.1l7-2.5.2 4.4-2.4 1.8v1.1l3.8-1 3.8 1v-1.1l-2.4-1.8.2-4.4 7 2.5v-2.1l-7-4.7V5.1C12.1 3.2 11.5 2 10.5 2Z"/></svg>
+        <span data-t="groupFlight">飛行と視点</span>
+      </button>
+      <div role="group" aria-labelledby="groupFlight" id="flightOptions" hidden>
+        <label>
+          <span class="row"><span data-t="speed">速度</span><output id="speedOut"></output></span>
+          <input id="speed" type="range" min="0" max="60" step="1" value="18">
+        </label>
+        <div class="flight">
+          <div>
+            <span class="row"><span data-t="level">水平飛行</span></span>
+            <button id="level" type="button" aria-label="水平飛行に戻す" title="水平飛行に戻す (L)" data-t-label="levelDo" data-t-title="levelKey">
+              <svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M1.5 9h5M11.5 9h5"/><circle cx="9" cy="9" r="2.5"/></svg>
+            </button>
+          </div>
+          <label title="計器表示 (HUD) の切り替え (H)" data-t-title="hudKey">
+            <span class="row"><span data-t="hud">計器 (HUD)</span></span>
+            <input id="hud" type="checkbox">
+          </label>
+        </div>
+        <div class="flight cabin">
+          <label>
+            <span class="row"><span data-t="seat">主翼</span></span>
+            <select id="seat">
+              <option value="off" data-t="seatOff">なし</option>
+              <option value="left" data-t="seatLeft">左の窓</option>
+              <option value="right" data-t="seatRight">右の窓</option>
+            </select>
+          </label>
+          <label title="窓の反射と散乱を表示" data-t-title="paneTitle">
+            <span class="row"><span data-t="pane">窓の光</span></span>
+            <input id="pane" type="checkbox" checked disabled>
+          </label>
+        </div>
+        <label hidden>
+          <span class="row"><span data-t="row">座席の位置</span></span>
+          <select id="row">
+            <option value="aft" data-t="aftRow">主翼の後ろ</option>
+            <option value="wing" data-t="wingRow">主翼の上</option>
+          </select>
+        </label>
+        <label hidden>
+          <span class="row"><span data-t="flaps">主翼の状態</span></span>
+          <select id="flaps">
+            <option value="auto" data-t="flapsAuto">自動</option>
+            <option value="up" data-t="flapsUp">格納</option>
+            <option value="takeoff" data-t="flapsTakeoff">離陸</option>
+            <option value="landing" data-t="flapsLanding">着陸進入</option>
+            <option value="ground" data-t="flapsGround">接地後</option>
+          </select>
+        </label>
         <div class="orbit">
           <button type="button" id="cupola" aria-pressed="false" data-t="cupola" data-t-title="cupolaTitle" title="高度400 kmのISSから地球を見る">ISS キューポラ</button>
           <button type="button" id="nadir" data-t="nadir" hidden>真下</button>
           <button type="button" id="limb" data-t="limb" hidden>地平線</button>
         </div>
-        <input id="altOut" type="text" inputmode="decimal" enterkeyhint="done"
-        autocomplete="off" spellcheck="false" aria-label="高度（m または km）" title="高度（m または km）" data-t-label="altField" data-t-title="altField">
       </div>
-      <input id="alt" type="range" min="0" max="1035" step="1" aria-label="高度" data-t-label="alt">
-      <span class="ticks" aria-hidden="true"></span>
-    </div>
-    <label>
-      <span class="row"><span data-t="date">日付</span><output id="dateOut"></output></span>
-      <input id="date" type="range" min="1" max="365" step="1">
-    </label>
-    <label>
-      <span class="row"><span data-t="moon">月</span><output id="moonOut"></output></span>
-      <input id="moon" type="range" min="0" max="29.5" step="0.5">
-    </label>
-    <label>
-      <span class="row"><span data-t="lat">緯度</span><output id="latOut"></output></span>
-      <input id="lat" type="range" min="-90" max="90" step="0.1" value="35">
-    </label>
-    <label>
-      <span class="row"><span data-t="lon">経度</span><output id="lonOut"></output></span>
-      <input id="lon" type="range" min="-180" max="180" step="0.1" value="135">
-    </label>
-    <label>
-      <span class="row"><span data-t="clock">時計</span></span>
-      <select id="clock">
-        <option value="solar" data-t="clockSolar">太陽時</option>
-        <option value="utc" data-t="clockUTC">協定世界時 (UTC)</option>
-      </select>
-    </label>
-    <div>
-      <span class="row"><span id="weatherName" data-t="weather">天気</span><output id="weatherOut"></output></span>
-      <span class="pick">
-        <select id="weather" aria-labelledby="weatherName"></select>
-        <button id="roll" type="button" aria-label="天気をランダムに選ぶ" title="天気をランダムに選ぶ" data-t-label="roll" data-t-title="roll">
-          <svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="2.5" y="2.5" width="13" height="13" rx="3"/><g fill="currentColor" stroke="none"><circle cx="6.2" cy="6.2" r="1.3"/><circle cx="9" cy="9" r="1.3"/><circle cx="11.8" cy="11.8" r="1.3"/></g></svg>
-        </button>
-      </span>
-    </div>
-    <label>
-      <span class="row"><span data-t="haze">大気の霞</span><output id="hazeOut"></output></span>
-      <input id="haze" type="range" min="0" max="6" step="0.05" value="1">
-    </label>
-    <label>
-      <span class="row"><span data-t="wind">海上の風</span><output id="windOut"></output></span>
-      <input id="wind" type="range" min="1" max="15" step="0.5" value="6">
-    </label>
-    <label>
-      <span class="row"><span data-t="speed">速度</span><output id="speedOut"></output></span>
-      <input id="speed" type="range" min="0" max="60" step="1" value="18">
-    </label>
-    <label>
-      <span class="row"><span data-t="cloud">雲</span><output id="cloudOut"></output></span>
-      <input id="cloud" type="range" min="0" max="1" step="0.01" value="0.5">
-    </label>
-    <label>
-      <span class="row"><span data-t="mid">中層の雲</span><output id="midOut"></output></span>
-      <input id="mid" type="range" min="0" max="1" step="0.01" value="0">
-    </label>
-    <label>
-      <span class="row"><span data-t="cirrus">薄雲</span><output id="cirrusOut"></output></span>
-      <input id="cirrus" type="range" min="0" max="1" step="0.01" value="0.4">
-    </label>
-    <div class="flight cabin">
-      <label>
-        <span class="row"><span data-t="seat">主翼</span></span>
-        <select id="seat">
-          <option value="off" data-t="seatOff">なし</option>
-          <option value="left" data-t="seatLeft">左の窓</option>
-          <option value="right" data-t="seatRight">右の窓</option>
-        </select>
-      </label>
-      <label title="窓の反射と散乱を表示" data-t-title="paneTitle">
-        <span class="row"><span data-t="pane">窓の光</span></span>
-        <input id="pane" type="checkbox" checked disabled>
-      </label>
-    </div>
-    <label hidden>
-      <span class="row"><span data-t="row">座席の位置</span></span>
-      <select id="row">
-        <option value="aft" data-t="aftRow">主翼の後ろ</option>
-        <option value="wing" data-t="wingRow">主翼の上</option>
-      </select>
-    </label>
-    <label hidden>
-      <span class="row"><span data-t="flaps">主翼の状態</span></span>
-      <select id="flaps">
-        <option value="auto" data-t="flapsAuto">自動</option>
-        <option value="up" data-t="flapsUp">格納</option>
-        <option value="takeoff" data-t="flapsTakeoff">離陸</option>
-        <option value="landing" data-t="flapsLanding">着陸進入</option>
-        <option value="ground" data-t="flapsGround">接地後</option>
-      </select>
-    </label>
-    <div class="flight">
-      <div>
-        <span class="row"><span data-t="level">水平飛行</span></span>
-        <button id="level" type="button" aria-label="水平飛行に戻す" title="水平飛行に戻す (L)" data-t-label="levelDo" data-t-title="levelKey">
-          <svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M1.5 9h5M11.5 9h5"/><circle cx="9" cy="9" r="2.5"/></svg>
-        </button>
+      <button type="button" class="reveal" id="groupSettings" aria-expanded="false" aria-controls="settingsOptions">
+        <svg viewBox="0 0 21 21" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 6h10m4 0h3M2 15h4m4 0h9m-3-9a2 2 0 1 1-4 0 2 2 0 1 1 4 0Zm-6 9a2 2 0 1 1-4 0 2 2 0 1 1 4 0Z"/></svg>
+        <span data-t="groupSettings">設定</span>
+      </button>
+      <div role="group" aria-labelledby="groupSettings" id="settingsOptions" hidden>
+        <label>
+          <span class="row"><span data-t="pixels">描画解像度</span></span>
+          <select id="pixels">
+            <option value="fhd" data-t="fhd">フルHD</option>
+            <option value="wqhd" selected>WQHD</option>
+            <option value="4k">4K</option>
+          </select>
+        </label>
+        <label>
+          <span class="row"><span data-t="quality">画質</span></span>
+          <select id="quality">
+            <option value="auto" data-t="qualityAuto">自動</option>
+            <option value="low" data-t="qualityLow">低</option>
+            <option value="mid" data-t="qualityMid">中</option>
+            <option value="high" data-t="qualityHigh">高</option>
+            <option value="max" data-t="qualityMax">最高</option>
+          </select>
+        </label>
+        <label>
+          <span class="row"><span data-t="lang">言語 / Language</span></span>
+          <select id="lang">
+            <option value="ja" lang="ja">日本語</option>
+            <option value="en" lang="en">English</option>
+          </select>
+        </label>
+        <label>
+          <span class="row"><span data-t="sound">音</span><output id="soundOut"></output></span>
+          <select id="sound">
+            <option value="off" data-t="soundOff">なし</option>
+            <option value="airliner" data-t="soundAirliner">旅客機</option>
+            <option value="airliner-whine" data-t="soundWhine">エンジン近く</option>
+            <option value="wind" data-t="soundWind">風</option>
+          </select>
+        </label>
+        <label>
+          <span class="row"><span data-t="volume">音量</span><output id="volumeOut"></output></span>
+          <input id="volume" type="range" min="0" max="1" step="0.01" value="0.5">
+        </label>
       </div>
-      <label title="計器表示 (HUD) の切り替え (H)" data-t-title="hudKey">
-        <span class="row"><span data-t="hud">計器 (HUD)</span></span>
-        <input id="hud" type="checkbox">
-      </label>
     </div>
-    <label>
-      <span class="row"><span data-t="sound">音</span><output id="soundOut"></output></span>
-      <select id="sound">
-        <option value="off" data-t="soundOff">なし</option>
-        <option value="airliner" data-t="soundAirliner">旅客機</option>
-        <option value="airliner-whine" data-t="soundWhine">エンジン近く</option>
-        <option value="wind" data-t="soundWind">風</option>
-      </select>
-    </label>
-    <label>
-      <span class="row"><span data-t="volume">音量</span><output id="volumeOut"></output></span>
-      <input id="volume" type="range" min="0" max="1" step="0.01" value="0.5">
-    </label>
-    <label>
-      <span class="row"><span data-t="pixels">描画解像度</span></span>
-      <select id="pixels">
-        <option value="fhd" data-t="fhd">フルHD</option>
-        <option value="wqhd" selected>WQHD</option>
-        <option value="4k">4K</option>
-      </select>
-    </label>
-    <label>
-      <span class="row"><span data-t="quality">画質</span></span>
-      <select id="quality">
-        <option value="auto" data-t="qualityAuto">自動</option>
-        <option value="low" data-t="qualityLow">低</option>
-        <option value="mid" data-t="qualityMid">中</option>
-        <option value="high" data-t="qualityHigh">高</option>
-        <option value="max" data-t="qualityMax">最高</option>
-      </select>
-    </label>
-    <label>
-      <span class="row"><span data-t="lang">言語 / Language</span></span>
-      <select id="lang">
-        <option value="ja" lang="ja">日本語</option>
-        <option value="en" lang="en">English</option>
-      </select>
-    </label>
   </form>
 <script>
 // The text of the hero, in Japanese and English. The HTML holds the Japanese;
@@ -295,6 +327,7 @@
 // text with data-t (contents), data-t-label (aria-label) and data-t-title.
 const TEXT = {
   ja: {
+    groupPlace: '日時と場所', groupSky: '天気', groupFlight: '飛行と視点', groupSettings: '設定',
     title: 'Sky — レイリー散乱の空',
     canvas: '巡航中の航空機から見た、空と雲と海',
     subtitle: 'レイリー散乱で描く、雲の上の空',
@@ -340,6 +373,7 @@ const TEXT = {
     weather: '天気', weatherCustom: 'カスタム', weatherRandom: 'ランダム', roll: '天気をランダムに選ぶ',
   },
   en: {
+    groupPlace: 'Date & place', groupSky: 'Weather', groupFlight: 'Flight', groupSettings: 'Settings',
     title: 'Sky — a Rayleigh-scattered sky',
     canvas: 'The sky, clouds and sea, seen from a cruising aircraft',
     subtitle: 'The sky above the clouds, drawn with Rayleigh scattering',

@@ -4,6 +4,7 @@ import { params, auroraKp } from './flags.js';
 import { yearGiven, YEAR } from './celestial.js';
 import { heroCanvas, render, debug } from './loop.js';
 import { LOW_FIRST, MID_FIRST, pixels } from './controls.js';
+import { hero } from './labels.js';
 import { hudOn } from './hud.js';
 import { named, choice, level } from './quality.js';
   // ---------- Debug ----------
@@ -82,7 +83,7 @@ import { named, choice, level } from './quality.js';
       const t = document.createElement('textarea');
       t.value = text;
       t.style.cssText = 'position:fixed;opacity:0';
-      document.body.append(t);
+      hero.append(t);
       t.select();
       try { if (document.execCommand('copy')) done(); } catch (err) {}
       t.remove();
@@ -102,7 +103,8 @@ import { named, choice, level } from './quality.js';
       button.textContent = 'Copy URL';
       button.addEventListener('click', copyDebugUrl);
       el.append(head, line, button);
-      document.body.append(el);
+      // The hero goes full screen. Its siblings stay behind it.
+      hero.append(el);
       debugBox = { el, head, line, button, url: '' };
     }
     if (debugBox) debugBox.el.hidden = !on;

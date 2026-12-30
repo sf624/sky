@@ -56,7 +56,7 @@ and the rudder turns it on the spot.
 
 ## The window seat
 
-Choose **Left** or **Right** under **Wing** to look out from
+Choose **Left** or **Right** under **Flight** → **Wing** to look out from
 a seat behind the wing. Choosing a side turns your view, keeping the
 aircraft on course. Drag as usual to look along the wing or away from it.
 Choose **Off** to hide the wing and glass without moving the camera.
@@ -142,7 +142,8 @@ there. Drag to the right to look ahead.
 ## The debug box
 
 **I** shows or hides a debug box with the build and the address that draws
-this view again. `?debug=1` in the address shows it too. It also gives the
+this view again, even in full screen. `?debug=1` opens it on arrival.
+The box also gives the
 size the picture is drawn at (`picture`), which follows your choice of
 [drawing resolution](#drawing-resolution-and-quality). Use it to report a
 flaw with a screenshot.
@@ -151,7 +152,7 @@ flaw with a screenshot.
 
 The page is in English or Japanese, following the browser's language:
 Japanese if the browser prefers Japanese to English, English otherwise.
-**Language / 言語** in the panel switches it, and the browser remembers the
+**Language / 言語** in **Settings** switches it, and the browser remembers the
 choice.
 
 ## What fades
@@ -168,8 +169,18 @@ The mouse cursor hides with them over the view, and comes back with them.
 
 ## The panel
 
-The panel at the bottom changes the time, the place, the weather and the
-flight.
+Use the sliders at the bottom to change the time and the altitude. The four
+buttons below them open one group of controls at a time.
+
+- **Date & place** sets the date, clock, moon and location.
+- **Weather** changes the clouds, haze and wind.
+- **Flight** sets the speed, levels the aircraft, switches the HUD on or off and
+  lets you choose a window seat or the Cupola.
+- **Settings** covers sound, drawing resolution, quality and language.
+
+Press a button again to close its group. From the keyboard, press Tab to
+move from the button into its controls and Esc to return to the button.
+On a small screen, scroll inside the open group to reach the last controls.
 
 ### Time and play
 
@@ -281,7 +292,7 @@ A number below 300 is km, from 300 on metres. So type 300 to 400 km with
 
 ### ISS Cupola
 
-Press **ISS Cupola** beside **Altitude** to look through the round window
+In **Flight**, press **ISS Cupola** to look through the round window
 at the ground 400 km below. Drag towards the edge of the window to look
 through one of the six side panes. The stick and the steering keys turn
 your view while the station keeps its heading. **Down** and **Horizon**

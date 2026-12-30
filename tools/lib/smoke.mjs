@@ -57,6 +57,38 @@ export async function smoke(session, root, { size, frames = SMOKE.frames, ms = S
     const img = readPng(await p.shot());
     const b = blankness(img.rgb);
     if (b.blank) problems.push(`the picture is blank (one colour) after ${frames} frames at ${img.w}x${img.h}`);
+    // There is only room for one open group on a phone. Opening a new
+    // one should fold the old one. Escape takes the keyboard back to it.
+    const panel = await p.eval(`(() => {
+      const opened = () => document.querySelectorAll('.options [role=group]:not([hidden])');
+      const byId = id => document.getElementById(id);
+      if (opened().length) return false;
+      for (const [id, control] of [['groupPlace', 'date'], ['groupSky', 'weather'],
+        ['groupFlight', 'seat'], ['groupSettings', 'lang']]) {
+        const b = byId(id);
+        b.click();
+        if (opened().length !== 1 || !opened()[0].contains(byId(control))
+          || b.getAttribute('aria-expanded') !== 'true' || b.getAttribute('aria-controls') !== opened()[0].id) return false;
+      }
+      byId('lang').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      return !opened().length && document.activeElement === byId('groupSettings')
+        && !document.querySelector('.reveal[aria-expanded=true]');
+    })()`);
+    if (!panel) problems.push('the panel must open one group at a time and return focus on Escape');
+    // The full-screen button requests the hero. Only its descendants can
+    // appear above it. Check the actual shortcut without needing a user gesture.
+    const readout = await p.eval(`(() => {
+      const toggle = () => window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyI' }));
+      const visible = () => document.querySelector('.debug:not([hidden])');
+      const on = !!visible();
+      toggle();
+      const changed = on !== !!visible();
+      const box = visible();
+      toggle();
+      const shown = box || visible();
+      return changed && on === !!visible() && !!shown?.closest('.hero') && !!shown.querySelector('button');
+    })()`);
+    if (!readout) problems.push('I must toggle the debug box and copy button inside the full-screen view');
     problems.push(...problemsOf(p.errors));
     return { problems, readyMs: p.readyMs, differing: b.differing, range: b.range, warnings: p.warnings };
   } finally {
