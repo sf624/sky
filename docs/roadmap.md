@@ -34,7 +34,7 @@ into an issue of their own.
 
 - The picture comes before the processing load: how real the sky looks,
   judged against photographs (see "Changes of the picture" in
-  `CLAUDE.md`), goes before milliseconds.
+  [`AGENTS.md`](../AGENTS.md#changes-of-the-picture)), goes before milliseconds.
 - A flaw the maintainer points out in a screenshot goes to Now at once.
 - When rounds of fixes on one part keep exposing new flaws, stop tuning:
   write a design issue for a redesign, and put it on the board.
