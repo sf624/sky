@@ -452,12 +452,40 @@ import { horizonDip } from './astronomy.js';
     const held = overhead > 0 ? -reader * closed * Math.log2(1 - (1 - LOW_BEAM) * overhead) : 0;
     return { cover, fog, held };
   }
-  // (picture: its place on the line, its share and its daylight cover, or null.)
-  function balanceFor(est, day, picture = null) {
+  // The balance and the light on the wing use the same cloud cover
+  // above the eye. Both layers fade out on the way through their tops.
+  function overheadCloud() {
     const [, , base, depth] = midUniform();
     const midOver = midSheet() * smooth01((base + depth - state.alt) / depth);
     const lowOn = lowCover() * lowOver(state.alt), deck = lowOn * lowDeck();
-    const sheet = 1 - (1 - midOver) * (1 - lowOn);
+    return { base, depth, midOver, deck, sheet: 1 - (1 - midOver) * (1 - lowOn) };
+  }
+  // Daylight on a level white panel under a sheet. Estimate the light
+  // over pi even when the whole sky is out of the picture. Use the
+  // mean column in place of local gaps and leave the direct beam to
+  // the wing shader. It has the sunlight from the current frame.
+  function wingSky(stops) {
+    const { base, depth, midOver, deck } = overheadCloud();
+    const upper = midOver * (1 - deck), cover = deck + upper;
+    if (!cover || state.sun[1] <= 0) return [0, 0];
+    const level = (alt, gains) => {
+      litSpec.fill(0);
+      addLevel(alt, state.sun[1], state.sunOn, litSpec, gains);
+      return 4 * ISUN * WY.reduce((sum, y, w) => sum + y * litSpec[w], 0);
+    };
+    // A column transmits 1 / (1 + COLUMN * optical depth).
+    // Take the extinction of the middle sheet at MID_SIGMA.x times
+    // MID_THICK_MEAN and of the low deck near its base (cloudExtinction).
+    const high = 1 / (1 + 0.11 * 8 * 2 * depth);
+    const low = 1 / (1 + 0.11 * 90 * 0.37 * LOW_LAYER[1] * state.low.depth);
+    const top = upper ? upper * high * level(base, SHEET_LIGHT) : 0;
+    const bottom = deck ? deck * low * level(LOW_LAYER[0] + state.low.base, DECK_LIGHT) : 0;
+    const light = top + bottom * (1 - midOver * (1 - high));
+    return [cover, light * 2 ** shownFor(stops) / cover];
+  }
+  // (picture: its place on the line, its share and its daylight cover, or null.)
+  function balanceFor(est, day, picture = null) {
+    const { deck, sheet } = overheadCloud();
     const y = lumOf(est);
     let now = est.map(v => Math.max(v, 1e-6 * y) / y);
     if (sheet > 0) {
@@ -1067,4 +1095,4 @@ import { horizonDip } from './astronomy.js';
     // the Sun in clear air caps the exposure even under a solid deck.
     return Math.min(E, dayEye(E - st.held, down) + st.held, moonEye(E));
   }
-export { NIGHT, smooth01, ciLightsFor, DAY_BALANCE, alongLine, PICTURE_WHITE, pictureShare, dayCloud, placeOn, BALANCE_TIME, BALANCE_STILL, lumOf, DECK_LIGHT, SKY_UNIT, meets, litHaze, litBy, dayLights, balanceFor, DAY_SATURATION, saturationFor, nightEyeFor, nightGreyFor, nightDarkFor, shownFor, ISUN, CD, ROD_HALF, MESOPIC, moonLux, starMoonFor, starGapFor, airLevel, moonAirFor, seenOf, DARK, darkestOf, exposureFor };
+export { NIGHT, smooth01, ciLightsFor, DAY_BALANCE, alongLine, PICTURE_WHITE, pictureShare, dayCloud, wingSky, placeOn, BALANCE_TIME, BALANCE_STILL, lumOf, DECK_LIGHT, SKY_UNIT, meets, litHaze, litBy, dayLights, balanceFor, DAY_SATURATION, saturationFor, nightEyeFor, nightGreyFor, nightDarkFor, shownFor, ISUN, CD, ROD_HALF, MESOPIC, moonLux, starMoonFor, starGapFor, airLevel, moonAirFor, seenOf, DARK, darkestOf, exposureFor };

@@ -1,4 +1,5 @@
 import { airframe } from './camera.js';
+import { wingSky } from './exposure.js';
 import { SPAN, HINGE, INNER, OUTER, SWEEP, SLAT_SWEEP, STRIDE, wingPaths, wingGeometry, wingPose } from './wing.js';
 
 // Positive z is forward. The lens, orientation and aspect are the very
@@ -79,7 +80,7 @@ function bodyCamera(v, cam, sun) {
 
 function makeSeat(gl, bind, wing, pane) {
   const locations = (prog, names) => Object.fromEntries(names.map(n => [n, gl.getUniformLocation(prog, 'u' + n)]));
-  const w = locations(wing, ['Body', 'Lens', 'Side', 'Flap', 'Bend', 'Light', 'Up', 'Sun', 'Time', 'Stops', 'Rain', 'Plan', 'Path[0]', 'Row', 'Picture', 'Ranges', 'Frame']);
+  const w = locations(wing, ['Body', 'Lens', 'Side', 'Flap', 'Bend', 'Light', 'Up', 'Sun', 'Time', 'Stops', 'Rain', 'Sheet', 'Plan', 'Path[0]', 'Row', 'Picture', 'Ranges', 'Frame']);
   const p = locations(pane, ['Size', 'Tan', 'Sun', 'Side', 'Pane', 'Body', 'Rain', 'Picture', 'Wing', 'Frame']);
   gl.useProgram(wing);
   gl.uniform4f(w.Plan, SPAN, HINGE, INNER, OUTER);
@@ -180,6 +181,7 @@ function makeSeat(gl, bind, wing, pane) {
     gl.uniform1f(w.Time, state.flown);
     gl.uniform1f(w.Stops, stops);
     gl.uniform1f(w.Rain, rain);
+    gl.uniform3f(w.Sheet, ...wingSky(stops), v.look);
     gl.bindVertexArray(vao);
     gl.drawElements(gl.TRIANGLES, indices.length, gl.UNSIGNED_SHORT, 0);
     gl.bindVertexArray(null);

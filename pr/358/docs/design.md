@@ -625,6 +625,13 @@ a transparent target with its own depth test. At up to 1080p it draws
 twice the width and height where the texture limit permits. The sky's
 picture, current frame and packed distances are on units 6, 7 and 8.
 The centre panels take less light than the pale trailing panels.
+Under a low deck or a middle sheet, `wingSky` uses the light from
+the white balance calculation and the mean optical depth of each
+layer to estimate the daylight on a level white surface. The upper
+skin still receives that light when a look down fills the view with
+sea. The shader reduces the contribution on tilted surfaces and
+where the direct beam gets through. It shades the linkages in the
+opening after adding the light from above.
 Small changes in surface slope at ribs and hinges move the highlights
 as the wing bends. The clear coat reflects a blurred sample of the
 visible sky in the mirror direction, falling back to the upper sky

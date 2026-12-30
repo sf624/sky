@@ -16,6 +16,7 @@ uniform vec4 uPlan; // exposed span, chord fraction at the hinge, flap limits
 uniform vec4 uPath[9];
 uniform vec2 uLens;
 uniform vec3 uLight, uUp, uSun;
+uniform vec3 uSheet; // cover, exposed diffuse light, contrast power
 uniform float uFlap, uTime, uSide, uStops, uRain;
 out vec4 outColor;
 
@@ -253,6 +254,14 @@ void main() {
     diffuse = mix(diffuse, vec3(paint) * vec3(0.92, 0.97, 1.07), 0.44);
   }
   vec3 material = enamel(s, u, kind, n);
+  // A grey sky lights the upper skin even when we look down at the
+  // sea. Use this light where the sheet cuts off the direct beam.
+  // A lowered flap presents less area to the bright zenith.
+  float shade = uSheet.x * smoothstep(0.02, 0.24, uSun.y) * (1.0 - smoothstep(0.02, 0.60, dot(beam, LUMA)));
+  if (shade > 0.0 && mu > 0.0) {
+    vec3 lamp = toned(vec3(pow(mu * uSheet.y, uSheet.z)));
+    diffuse = mix(diffuse, max(diffuse, lamp), shade * smoothstep(0.0, 0.7, mu));
+  }
   // The spar shelters the linkages. The cylinder sees the sky above
   // the opening, but the bearings deep inside mostly see one another.
   if (kind == 3 || kind == 4 || kind == 7 || kind == 9 || kind == 15 || kind == 18) {
