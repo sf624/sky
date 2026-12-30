@@ -567,8 +567,20 @@ single outer flap runs normal to its leading edge,
 about 25° inboard of straight aft. On approach it turns down to 43°.
 The inner flap runs straight aft and reaches 36°. Its smaller second
 element turns another 24.5° relative to the first. The aileron between
-the flaps droops on its own hinge. The front of each fairing stays
-on the wing. The rest follows the flap.
+the flaps droops on its own hinge.
+
+Each main flap has one driving arm. Its lower pin carries the flap
+while a rod rocks a beam on the rear spar. A short link from the beam
+sets the angle of the flap. In a section across the hinge we find
+each joint by intersecting two circles, keeping the length of each
+link fixed. The short aft flap turns about a low hinge on the inner
+panel. The joint positions approximate [figure 2.12 of the same
+report](https://ntrs.nasa.gov/api/citations/19960052267/downloads/19960052267.pdf#page=68).
+
+The fairings have flat sides and a broad underside joined by rounded
+corners. Each cover narrows behind the trailing edge. A curved cut
+leaves a lip under the links when the rear cover moves with the flap.
+The inner cover is deeper and splits again at the low hinge.
 
 One inner and five outer slats keep their lips against the fixed
 leading edge at takeoff. As the slot opens on approach, each lip
@@ -589,10 +601,11 @@ stroke eases out by level flight, 425 km/h or 1.12 km.
 
 A new selection in flight starts from the current extension, even
 when a previous command is still in progress. The three strokes use
-the flight clock. For the demonstration allow six seconds to reach
-takeoff, six more for approach and 1.1 to raise the spoilers. These
-are playback timings. Retraction runs in reverse order. A link or
-a selection at zero speed sets the position immediately.
+the flight clock. Allow 19 seconds to reach takeoff, ten more for
+approach and 1.1 to raise the spoilers. The first two timings
+approximate the motion in [this view from below the wing](https://www.youtube.com/shorts/ikJBw7GeR3c).
+They describe the animation. Retraction runs in reverse order.
+A link or a selection at zero speed sets the position immediately.
 
 After moving the parts, the vertex shader adds one quadratic bend to the
 reference shape. In straight flight it lifts the tip by about 1.2 m. This is

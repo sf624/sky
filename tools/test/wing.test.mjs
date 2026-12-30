@@ -158,13 +158,13 @@ test('the leading half of the outer flap stays under the spoiler until approach'
     assert.ok(overlap > 0.41 && overlap < 0.70);
     starts.push(s);
     for (let f = 0; f <= 20; f++) {
-      const travel = flapPath(f / 20, 0)[2] * overlap / Math.cos(SWEEP);
+      const travel = flapPath(f / 20, 0).panel[2] * overlap / Math.cos(SWEEP);
       assert.ok(overlap - travel > 0.06, 'the nose is still ahead of the rear lip');
     }
   }
   assert.ok(starts.length > 25);
-  close(flapPath(1, 0)[2] / Math.cos(SWEEP), 0.85);
-  assert.ok(flapPath(1, 1)[2] / Math.cos(SWEEP) > 1);
+  close(flapPath(1, 0).panel[2] / Math.cos(SWEEP), 0.85);
+  assert.ok(flapPath(1, 1).panel[2] / Math.cos(SWEEP) > 1);
 });
 
 test('the slat lips stay sealed through takeoff and clear the thinner nose on approach', () => {
@@ -238,16 +238,17 @@ test('the spoilers lift last on touchdown and fold away first on retraction', ()
   }
   selectFlaps(v, 'ground');
   check(0, 0, 0, 0);
-  check(3, 0.5, 0, 0);
-  check(9, 1, 0.5, 0);
-  check(12, 1, 1, 0);
-  check(12.55, 1, 1, 0.5);
-  check(14, 1, 1, 1);
+  check(9.5, 0.5, 0, 0);
+  check(19, 1, 0, 0);
+  check(24, 1, 0.5, 0);
+  check(29, 1, 1, 0);
+  check(29.55, 1, 1, 0.5);
+  check(31, 1, 1, 1);
   selectFlaps(v, 'up');
-  check(14.55, 1, 1, 0.5);
-  check(18.1, 1, 0.5, 0);
-  check(24.1, 0.5, 0, 0);
-  check(28, 0, 0, 0);
+  check(31.55, 1, 1, 0.5);
+  check(37.1, 1, 0.5, 0);
+  check(51.6, 0.5, 0, 0);
+  check(62, 0, 0, 0);
 });
 
 test('a new command starts at the current position, even after a pause', () => {
@@ -317,7 +318,7 @@ test('the jacks and hinges stay below the stowed spoiler skins', () => {
 
 test('the forward links raise the flap noses towards the lip before opening the slot', () => {
   for (const inner of [true, false]) {
-    const drop = (flap, landing) => flapPath(flap, landing, inner)[3];
+    const drop = (flap, landing) => flapPath(flap, landing, inner).panel[3];
     close(drop(0, 0), 0);
     // More than 7% of the hidden chord exposes a line of sky
     // from the over-wing seat while the plan still shows overlap.
@@ -367,5 +368,79 @@ test('each track fairing touches the lower skin without breaking through the upp
   for (const [i, s] of TRACKS.entries()) {
     assert.ok(s > INNER && s < OUTER);
     close(ends[i + 1], s, 0.01);
+  }
+});
+
+test('each track tapers to a rounded box section behind the trailing edge', () => {
+  const { vertices: v } = geometry;
+  for (const station of [3.8, ...TRACKS]) {
+    const rim = [];
+    let nearest = Infinity;
+    for (let i = 0; i < v.length; i += STRIDE) {
+      if (v[i + 7] !== 6 || Math.abs(v[i] + station) > 0.23) continue;
+      const distance = Math.abs(v[i + 6] - 0.87);
+      if (distance > nearest) continue;
+      if (distance < nearest) rim.length = 0;
+      nearest = distance;
+      rim.push([v[i] + station, v[i + 1] - section(-v[i], 1, 0)[1]]);
+    }
+    const width = Math.max(...rim.map(([x]) => x));
+    assert.ok(nearest < 0.03 && width > 0.03 && width < 0.14);
+    const ys = rim.map(([, y]) => y);
+    const centre = (Math.min(...ys) + Math.max(...ys)) / 2;
+    const height = (Math.max(...ys) - Math.min(...ys)) / 2;
+    // An ellipse stays inside the unit circle after rescaling.
+    // Look for a fillet between a flat side and the top or bottom
+    // in all four quadrants, short of a sharp rectangular corner.
+    for (const a of [-1, 1]) for (const b of [-1, 1]) {
+      const radius = Math.max(...rim.map(([x, y]) =>
+        Math.hypot(Math.max(0, a * x / width), Math.max(0, b * (y - centre) / height))));
+      assert.ok(radius > 1.1 && radius < 1.38, 'corner at ' + station + ' m, radius ' + radius);
+    }
+  }
+});
+
+test('the flap moves mostly aft at first and the track links keep their lengths', () => {
+  const { vertices: v, indices } = geometry;
+  // Find the links whose ends ride on different joints. Opposite
+  // points on each ten-sided rim give the centre of its bearing.
+  const links = [];
+  const centre = i => [0, 1, 2].map(j => (v[i + j] + v[i + 5 * STRIDE + j]) / 2);
+  const end = i => ({ at: centre(i), axis: v.slice(i + 8, i + 12) });
+  let last = -1;
+  for (let i = 0; i < indices.length; i += 3) {
+    const a = indices[i] * STRIDE, b = indices[i + 2] * STRIDE;
+    const first = indices[i] > last;
+    last = Math.max(last, indices[i], indices[i + 1], indices[i + 2]);
+    if (!first || v[a + 7] !== 7) continue;
+    const j = b - STRIDE;
+    if (['0-1', '0-2', '0-9', '0-10', '11-9', '12-10', '9-1', '10-2', '2-3'].includes(v[a + 11] + '-' + v[j + 11])) {
+      links.push([end(a), end(j)]);
+    }
+  }
+  assert.equal(links.length, 26);
+  const length = (p, q) => Math.hypot(...p.map((x, i) => x - q[i]));
+  for (let n = 0; n <= 290; n++) {
+    const paths = wingPaths({ flap: Math.min(1, n / 190), landing: Math.max(0, (n - 190) / 100), brake: 0 });
+    if (n === 120) {
+      assert.ok(paths[6] > 0.43 && paths[6] < 0.53);
+      assert.ok(Math.abs(paths[4]) < Math.sin(4 * Math.PI / 180));
+    }
+    function position({ at: [x, y, z], axis: [h, w, scale, part] }) {
+      const sweep = [1, 9, 11].includes(part) ? SWEEP : 0;
+      const c = Math.cos(sweep);
+      const move = (index, height, forward) => {
+        const [sin, turn, aft, drop] = paths.slice(index * 4, index * 4 + 4);
+        const d = c * (z - forward), up = y - height;
+        const pull = -turn * d - sin * up - aft * scale;
+        x -= Math.sin(sweep) * pull;
+        y += sin * d - turn * up - drop * scale;
+        z += c * pull;
+      };
+      if (part === 3) move(3, h - 0.87 * scale, w - 1.232 * scale);
+      move(part === 3 ? 2 : part, h, w);
+      return [x, y, z];
+    }
+    for (const [a, b] of links) close(length(position(a), position(b)), length(a.at, b.at), 0.00001);
   }
 });
