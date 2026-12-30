@@ -37,6 +37,11 @@ import { BANK_MAX, CLIMB_MAX, clampTo } from './steering.js';
   flapControl.value = [...flapControl.options].some(o => o.value === params.get('flaps')) ? params.get('flaps') : 'auto';
   state.flaps = flapControl.value;
   sit(!params.has('yaw'));
+  // For checking the underside of the wing, invisible from either seat.
+  if (state.seat && params.has('wingEye')) {
+    const eye = params.get('wingEye').split(',');
+    if (eye.length === 3 && eye.every(s => s.trim() && Math.abs(+s) <= 30)) state.wingEye = eye.map(Number);
+  }
   if (params.has('pitch')) state.pitch = params.get('pitch') * RAD;
   seatRow.addEventListener('change', () => { sit(true); update(); });
   flapControl.addEventListener('change', () => { selectFlaps(state, flapControl.value); update(); });

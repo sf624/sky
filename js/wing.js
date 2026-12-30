@@ -47,7 +47,8 @@ const SWEEP = 25 * Math.PI / 180;
 const FIXED = 0, EXTERNAL = 1, INTERNAL = 2, SECOND = 3, DROOP = 4;
 const BRAKE = 5, ROOT_BRAKE = 6, SLAT = 7, ROOT_SLAT = 8;
 const BEAM = 9, ROOT_BEAM = 10;
-const ARM = 11, ROOT_ARM = 12;
+const ARM = 11, ROOT_ARM = 12, CENTRE = 13;
+const TIE = 14, ROOT_TIE = 15, SHORT = 16, ROOT_SHORT = 17, COVER_ROD = 18;
 const SLAT_SWEEP = 34.15 * Math.PI / 180;
 
 function station(s, u) {
@@ -104,19 +105,25 @@ function path(degrees, aft = 0, drop = 0) {
 }
 
 // View along a hinge. Points are [aft, down] from the stowed nose in
-// units of the chord hidden under the spoiler. Approximate the linkage
-// in Rudolph, fig. 2.12. The extra digits keep the 15 degree setting,
-// 85% overlap travel and landing angles when closing the two loops.
+// units of the chord hidden under the spoiler. Approximate the side
+// profiles in Rudolph, figs. 1.29 and 2.12. The extra digits retain
+// the 15 degree setting, 85% overlap travel and landing angles while
+// both loops close. The bearing widths are estimated separately.
 const outerGear = {
   pivot: [-0.038377004, 0.024], pin: [-0.332, 0.479], drive: [-0.151, 0.223],
   spar: [-0.289, 0.35], elbow: [0.551922279, 0.224], rod: [0.094, 0.334],
   lug: [0.122, 0.08], stroke: [75.0822611, 13.5200789, 12.213, 10.182],
 };
+
 const innerGear = {
   pivot: [-0.171648236, -0.132906575], pin: [-0.472, 0.438], drive: [-0.2, 0.173],
   spar: [-0.275, 0.35], elbow: [0.463, 0.22], rod: [0.045, 0.152],
   lug: [0.015, 0.079], stroke: [72.2756598, 7.3292434, 5.067, 6.004],
 };
+
+// An estimate from the outline in Rudolph, fig. 1.29. The middle
+// fairing rocks on a fixed pin. Its tie reaches the main flap.
+const centreGear = { pivot: [-0.55, 0.747], foot: [0.94, 0.861], head: [0.67, 0.10] };
 
 const offset = ([x, y], [u, v]) => [x - u, y - v];
 function rotate(point, centre, [sin, turn]) {
@@ -135,8 +142,23 @@ function follow([a, b], [x, y], [u, v], side) {
   return [(a * dy - b * dx) / r2, 1 - (a * dx + b * dy) / r2, 0, 0];
 }
 
+// The entire connecting rod follows one rigid path. The two driven
+// bearings set its angle and translation in the plane of the links.
+function linkPath(a, b, first, last) {
+  const [x, y] = offset(b, a), [u, v] = offset(last, first);
+  const r2 = x * x + y * y;
+  const turn = [(x * v - y * u) / r2, 1 - (x * u + y * v) / r2];
+  return [...turn, ...offset(first, rotate(a, [0, 0], turn))];
+}
+
+function carried(point, panel) {
+  const [x, y] = rotate(point, [0, 0], panel);
+  return [x + panel[2], y + panel[3]];
+}
+
+
 function flapPath(flap, landing, inner = false) {
-  if (!flap && !landing) return { panel: path(0), beam: path(0), arm: path(0) };
+  if (!flap && !landing) return { panel: path(0), beam: path(0), arm: path(0), tie: path(0), short: path(0) };
   const { pivot, pin, drive, spar, elbow, rod, lug, stroke } = inner ? innerGear : outerGear;
   // One input turns the front arm. Its tie rod rocks the beam on
   // the spar. A second, short link sets the angle of the flap.
@@ -148,7 +170,12 @@ function flapPath(flap, landing, inner = false) {
   const aft = rotate(elbow, spar, beam);
   const panel = follow(offset(lug, pin), offset(aft, front), offset(lug, elbow), -1);
   const [travel, drop] = offset(front, rotate(pin, [0, 0], panel));
-  return { panel: [panel[0], panel[1], travel, drop], beam, arm };
+  const deployed = [panel[0], panel[1], travel, drop];
+  return {
+    panel: deployed, beam, arm,
+    tie: linkPath(drive, rod, tie, rotate(rod, spar, beam)),
+    short: linkPath(elbow, lug, aft, carried(lug, deployed)),
+  };
 }
 
 function wingPaths({ flap, landing, brake }) {
@@ -158,10 +185,19 @@ function wingPaths({ flap, landing, brake }) {
     -0.28 * flap - 0.31 * landing, landing * (1 + 0.8 * landing));
   const spoiler = path(-60 * brake);
   const outer = flapPath(flap, landing), inner = flapPath(flap, landing, true);
+  const { pivot, foot, head } = centreGear;
+  const top = carried(head, inner.panel);
+  const rock = flap === 0 && landing === 0 ? path(0) :
+    follow(offset(foot, pivot), offset(top, pivot), offset(foot, head), 1);
+  // The cam holds the aft flap against the main flap until the last
+  // part of the landing stroke (lever 25 to 30 on a 767).
+  const slot = ease((landing - 0.70) / 0.30);
   return [
-    path(0), outer.panel, inner.panel, path(24.5 * ease(landing)),
+    path(0), outer.panel, inner.panel, path(24.5 * slot),
     path(6 * flap + 4 * landing), spoiler, spoiler, slat(38), slat(30),
-    outer.beam, inner.beam, outer.arm, inner.arm,
+    outer.beam, inner.beam, outer.arm, inner.arm, rock,
+    outer.tie, inner.tie, outer.short, inner.short,
+    flap || landing ? linkPath(foot, head, rotate(foot, pivot, rock), top) : path(0),
   ].flat();
 }
 
@@ -240,14 +276,14 @@ function wingGeometry() {
     return len ? n.map(v => v / len) : [1, 0, 0];
   };
   // Split normals at the rim of a panel, smooth within each face.
-  const patch = (stations, samples, kind, point, reverse = false) => {
+  const patch = (stations, samples, kind, point, reverse = false, face) => {
     const first = vertices.length / STRIDE, width = samples.length;
     const grid = stations.map(s => samples.map(u => point(s, u)));
     for (const [i, row] of grid.entries()) {
       for (const [j, p] of row.entries()) {
         const du = delta(row[j + 1] || p, row[j - 1] || p);
         const ds = delta((grid[i + 1] || row)[j], (grid[i - 1] || row)[j]);
-        const n = unit(reverse ? cross(ds, du) : cross(du, ds));
+        const n = face || unit(reverse ? cross(ds, du) : cross(du, ds));
         const [x, y, z, u, a, b, c, mode] = p;
         vertices.push(x, y, z, ...n, u, kind, a, b, c, mode);
         if (i && j) {
@@ -363,6 +399,53 @@ function wingGeometry() {
   for (const f of [1, -1]) patch(stations, box, f > 0 ? 0 : 2, (s, t) => middle(s, t, f), f < 0);
   for (const s of [0, SPAN]) cap(s, box, 3, middle, s === SPAN);
 
+  // Lower trailing-edge panels overlap the rolled flap noses when
+  // stowed. Leave a narrow seam along the seal. As the flap moves
+  // aft, the recess opens between the two, below the spoiler.
+  const seam = s => s < INNER ? 0.790 : 0.779;
+  const rise = (s, u) => {
+    const start = front(s), end = seam(s), at = Math.max(end, u);
+    const space = flapSkin(s, at, -1)[1] - rear(s, at, -1)[1];
+    return Math.min(0.028, Math.max(0, space - 0.019)) * ramp((u - start) / (end - start)) ** 2;
+  };
+  const lowerPanel = (s, t, face) => {
+    const start = front(s), u = start + t * (seam(s) - start);
+    const p = rear(s, u, -1);
+    p[1] += rise(s, u) + (face > 0 ? 0.007 - 0.005 * t : 0);
+    return vertex(p, u);
+  };
+  const seal = 0.94, chordRows = rows(5, 0, seal);
+  // Cut the three narrow slots for the linkages in aircraft
+  // coordinates. The ribs of the wing run obliquely past them.
+  for (const [a, b, slots] of [[0, AILERON, [[3.8, 0.145]]],
+    [INNER, OUTER, [[TRACKS[0], 0.108], [TRACKS[1], 0.086]]]]) {
+    const lines = range(a, b).map(s => (t, f) => lowerPanel(s, t, f));
+    const slot = at => (t, f) => {
+      const i = lines.findIndex(line => -line(t, f)[0] >= at);
+      const p = lines[i - 1](t, f), q = lines[i](t, f);
+      const r = (-at - p[0]) / (q[0] - p[0]);
+      return p.map((x, j) => x + r * (q[j] - x));
+    };
+    const ends = slots.flatMap(([at, width]) => [at - width, at + width]);
+    for (let i = 0; i <= ends.length; i += 2) {
+      const lo = ends[i - 1] ?? -1, hi = ends[i] ?? SPAN;
+      const span = lines.filter(line => [0, 1].every(t => {
+        const x = -line(t, -1)[0];
+        return lo < x && x < hi;
+      }));
+      if (i) span.unshift(slot(lo));
+      if (i < ends.length) span.push(slot(hi));
+      for (const f of [-1, 1]) {
+        patch(span, chordRows, 2, (line, t) => line(t, f), f < 0);
+        patch(span, [seal, 1], 3, (line, t) => line(t, f), f < 0);
+      }
+      for (const end of [span[0], span.at(-1)]) {
+        cap(end, [...chordRows, 1], 3, (line, t, f) => line(t, f), end === span.at(-1));
+      }
+      patch(span, [-1, 1], 3, (line, f) => line(1, f), true);
+    }
+  }
+
   // Each spoiler is the roof of a real recess. When it comes up,
   // the viewer can see the back of the spar, the jacks and the gap
   // ahead of the flap. The ends beyond the last hinge stay down.
@@ -385,10 +468,26 @@ function wingGeometry() {
         return panel(s + inset, t, f, lift);
       };
       patch(part, along, lift ? 16 : 0, (s, t) => board(s, t, 1));
-      patch(part, along, lift ? 17 : 2, (s, t) => board(s, t, -1), true);
+      patch(part, along, lift ? 17 : 3, (s, t) => board(s, t, -1), true);
       for (const end of [a, b]) cap(end, along, 3, board, end === b);
       for (const t of [0, 1]) patch(part, [-1, 1], 3, (s, f) => board(s, t, f), !t);
       patch(part, [0, 1], 3, (s, f) => skinAt(s, front(s), 2 * f - 1), true);
+      if (b === OUTER) {
+        // Three ribs become visible under the outer end panel.
+        // Taper them to clear the curved nose as it slides back.
+        const run = rows(4, 0.25, 0.75);
+        for (const s of [13.6, 14.3, 15.0]) {
+          const rib = (side, t, f) => {
+            const at = s + side * 0.014;
+            const p = board(at, t, -1);
+            if (f < 0) p[1] -= 0.003 + 0.20 * (0.75 - t) ** 2;
+            return p;
+          };
+          for (const d of [-1, 1]) cap(d, run, 2, rib, d > 0);
+          patch([-1, 1], run, 2, (d, t) => rib(d, t, -1), true);
+          for (const t of [0.25, 0.75]) patch([-1, 1], [-1, 1], 2, (d, f) => rib(d, t, f), t === 0.75);
+        }
+      }
       if (lift) {
         // Brace the back of the spar. The cross tube stays on the
         // wing as the jack extends and the panel swings up.
@@ -507,7 +606,7 @@ function wingGeometry() {
   // A rounded box section leaves a broad belly and flatter sides.
   // The rear shell narrows behind the flap to a small, blunt end.
   // Each station gives distance along the cover, half width, depth
-  // of the roof and depth of the keel relative to the trailing edge.
+  // of the upper edge and depth of the keel relative to the trailing edge.
   const mould = [
     [0, 0.012, 0.003, 0.038], [0.024, 0.058, 0.002, 0.096],
     [0.069, 0.113, 0.001, 0.177], [0.12, 0.158, 0.001, 0.239],
@@ -524,103 +623,242 @@ function wingGeometry() {
     const side = k === 0 ? 1 : k === 2 ? -1 : 0;
     if (side) {
       for (const f of rows(6, -1, 1).slice(1, -1)) corners.push([side, side * f, side, 0]);
-    } else corners.push([0, face, 0, face]);
+    } else if (face < 0) corners.push([0, face, 0, face]);
     for (const a of rows(5, k * Math.PI / 2, (k + 1) * Math.PI / 2)) {
       corners.push([k === 0 || k === 3 ? 1 : -1, k < 2 ? 1 : -1, Math.cos(a), Math.sin(a)]);
     }
   }
-  corners.push(corners[0]);
+  // Leave the straight run across the top open.
   const ring = rows(22, 0, 2 * Math.PI);
-  for (const [s, scale, tail, cut] of [[3.8, 1.12, 0.86, 0.293], [TRACKS[0], 1, 0.72, 0.341], [TRACKS[1], 0.86, 0.61, 0.375]]) {
+  for (const [s, scale, tail, cut] of [[3.8, 1.12, 0.48, 0.218], [TRACKS[0], 1, 0.72, 0.341], [TRACKS[1], 0.86, 0.61, 0.375]]) {
     const inner = s < INNER;
     const edge = section(s, 1, 0);
     const [y, z, reach] = noseAt(s);
     const sin = inner ? 0 : Math.sin(SWEEP), cos = inner ? 1 : Math.cos(SWEEP);
-    const length = inner ? 2.85 : 2.18 * scale;
+    const length = inner ? 3.18 : 2.18 * scale;
     const beam = inner ? ROOT_BEAM : BEAM;
     const arm = inner ? ROOT_ARM : ARM;
     const moving = flap(s);
     const { pivot, pin, spar, drive, rod, elbow, lug } = inner ? innerGear : outerGear;
     const axis = (x, mode) => {
-      const [a, b] = mode === beam ? spar : mode === arm ? pivot : [0, 0];
+      const [a, b] = mode === beam ? spar : mode === arm ? pivot : mode === CENTRE ? centreGear.pivot : [0, 0];
       return [y - b * reach, z + (x * sin - a * reach) / cos, reach];
     };
 
     // Extend the fixed lower lip under the links. The sides turn
     // inwards where the moving shell leaves the pocket.
-    const shell = (q, corner, mode, size = 1) => {
+    const shell = (q, corner, mode, size = 1, inset = 0) => {
       const [side, face, ca, sa] = corner;
       const low = 0.5 - size * (0.34 * face + 0.16 * sa);
-      const lip = 0.028 * ease(1 - low / 0.52) + 0.145 * ease((low - 0.55) / 0.58);
+      const lip = inner ? 0 : 0.028 * ease(1 - low / 0.52) + 0.145 * ease((low - 0.55) / 0.58);
       const t = q + lip * ease(1 - Math.abs(q - cut) / 0.24);
       const i = Math.max(1, mould.findIndex(row => row[0] >= t));
       const a = mould[i - 1], b = mould[i];
       const at = j => a[j] + (b[j] - a[j]) * (t - a[0]) / (b[0] - a[0]);
       const width = at(1), top = at(2), height = (at(3) - top) / 2;
-      const r = (0.36 + 0.28 * ease((t - 0.89) / 0.11)) * Math.min(width, height);
-      const x = size * scale * (side * (width - r) + ca * r);
-      const depth = top + height - size * (face * (height - r) + sa * r);
-      // The inboard boot has to clear the low hinge of the aft flap.
-      const h = edge[1] - x * DIHEDRAL - scale * depth * (inner ? 1.41 : 1);
-      const p = [-s + x, h, edge[2] + length * (1 - t) - tail * t];
+      const round = (0.36 + 0.28 * ease((t - 0.89) / 0.11)) * Math.min(width, height);
+      const r = face > 0 && t < 0.73 ? Math.min(0.014, round) : round;
+      const inside = r - inset * Math.min(0.005, 0.65 * r);
+      const x = size * scale * (side * (width - r) + ca * inside);
+      const depth = top + height - size * (face * (height - r) + sa * inside);
+      const z = edge[2] + length * (1 - t) - tail * t;
+      // Follow the lower skin on each side. Using the dihedral
+      // alone misses both the incidence and the sweep of the flap.
+      const leading = section(s - x, 0)[2];
+      const chord = leading - section(s - x, 1)[2];
+      const floor = section(s - x, Math.min(1, (leading - z) / chord), -1)[1];
+      const line = edge[1] - x * DIHEDRAL;
+      // The centre section tilts independently. Bevel its aft
+      // edge under the main flap through the turn past takeoff.
+      const bevel = mode === CENTRE ? 1.21 * Math.max(0, t - 0.556) : 0;
+      const allowance = mode === SECOND || mode === EXTERNAL ? 0.012 : 0.001;
+      const shoulder = Math.max(0, line - floor + allowance + bevel);
+      // From the main box to the hinge, skin() varies linearly
+      // in chord. Use the same curve as the lower panel above.
+      const hinge = skin(s - x, HINGE)[2], start = leading - 0.55 * chord;
+      const u = 0.55 + (HINGE - 0.55) * (start - z) / (start - hinge);
+      const seat = z > hinge && low < 1 / 3 ? rise(s - x, u) * (1 - ease(low * 3)) : 0;
+      const h = line + seat - scale * depth * (inner ? 1.55 : 1)
+        - shoulder * (1 - ease(low * 2) * ease(t / 0.14));
+      const p = [-s + x, h, z];
       return vertex(p, t, mode, axis(x, mode));
     };
     const pieces = inner
-      ? [[0, cut, FIXED], [cut + 0.005, 0.51, INTERNAL], [0.517, 1, SECOND]]
-      : [[0, cut, FIXED], [cut + 0.005, 1, EXTERNAL]];
+      ? [[0, cut, FIXED], [cut + 0.009, 0.652, CENTRE], [0.658, 1, SECOND]]
+      : [[0, cut, FIXED], [cut + 0.012, 1, EXTERNAL]];
     for (const [a, b, mode] of pieces) {
       const arc = [...new Set([a + 0.008, b - 0.008, ...rows(Math.ceil(33 * (b - a)), a, b),
         ...mould.map(row => row[0]).filter(q => a < q && q < b)])].sort((x, y) => x - y);
       const rim = q => {
         const d = Math.min(a === 0 ? 1 : q - a, b === 1 ? 1 : b - q);
-        return 1 - 0.12 * (1 - ease(d / 0.02));
+        return 1 - (inner ? 0.025 : 0.12) * (1 - ease(d / 0.02));
       };
-      patch(arc, corners, 6, (q, t) => shell(q, t, mode, rim(q)), true);
+      // The links pass through the open top and through the ends
+      // facing one another. Join the two skins only along these edges.
+      const face = (q, c, inset) => shell(q, c, mode, rim(q), inset);
+      patch(arc, corners, 6, (q, c) => face(q, c, 0), true);
+      patch(arc, corners, 3, (q, c) => face(q, c, 1));
+      for (const c of [corners[0], corners.at(-1)]) {
+        patch(arc, [0, 1], 2, (q, inset) => face(q, c, inset), c === corners.at(-1));
+      }
       for (const q of [a, b]) {
-        const end = q === 0 || q === 1;
-        patch([0, 0.85, 1], corners, end ? 2 : 3, (r, t) => shell(q, t, mode, r * rim(q)), q === a);
+        if (q === 0 || q === 1) {
+          patch([0, 0.85, 1], [...corners, corners[0]], 2, (r, c) => shell(q, c, mode, r * rim(q)), q === a);
+        } else {
+          patch([0, 1], corners, 2, (inset, c) => face(q, c, inset), q === b);
+        }
+      }
+      // A short return backs each seam in cruise. The outer flap
+      // carries the return clear of the forward shell as it opens.
+      if (inner ? b < 1 : a > 0) {
+        const join = inner ? b : a;
+        const depth = inner ? 0.89 : 0.76;
+        patch([0, 0.16, 1], corners, 3, (t, c) => {
+          const p = face(join, c, 1);
+          if (!t) return p;
+          const inset = shell(join, c, mode, depth, 1);
+          const overlap = inner ? 0.016 : -0.017 + 0.006 * c[0];
+          inset[2] = p[2] - (length + tail) * overlap * t;
+          return inset;
+        }, inner);
+      }
+      // Close only the nose and the narrow part behind the trailing edge.
+      const tip = arc.filter(q => q < 0.10 || q >= length / (length + tail) - 0.035);
+      if (tip.length > 1) {
+        patch(tip, [corners[0], corners.at(-1)], 2, (q, c) => face(q, c, 0));
+      }
+      // Circular inspection seams on the flat sides of the inner
+      // fairing, kept clear of the rounded shoulders and the joints.
+      if (inner && mode !== CENTRE) {
+        const fixed = mode === FIXED;
+        const at = fixed ? 0.15 : 0.705;
+        const ring = rows(32, 0, 2 * Math.PI);
+        for (const side of [-1, 1]) {
+          const flat = [side, 0, side, 0];
+          const y = shell(at, flat, mode)[1];
+          patch(ring, [-1, 1], 3, (angle, edge) => {
+            const r = (fixed ? 0.061 : 0.084) + edge * 0.002;
+            const p = shell(at + r * Math.cos(angle) / (length + tail), flat, mode);
+            p[0] += side * 0.001;
+            p[1] = y + r * Math.sin(angle);
+            return p;
+          }, side < 0);
+        }
       }
     }
 
-    // Centre each bearing under the cover at rest. The swept tracks
-    // then carry the outer shells inboard as well as down and aft.
+    // A link stays in its own plane normal to the hinge. The swept
+    // tracks need both terms of the rotation into wing coordinates.
     const bearing = ([aft, down], d, mode) => {
-      const x = d * cos;
-      return vertex([-s + x, y - down * reach, z + d * sin - aft * reach / cos], 0, mode, axis(x, mode));
+      const x = d * cos + aft * reach * sin;
+      return vertex([-s + x, y - down * reach, z + d * sin - aft * reach * cos], 0, mode, axis(x, mode));
     };
-    const axle = (at, mode) => {
+    // The centre of a cap has no tangent. Use the hinge for its normal.
+    const faceNormal = side => [side * cos, 0, side * sin];
+    // Keep a pin as long as the stack at that joint. A full-width
+    // axle would cut across a link passing on the other side.
+    const hubs = new Map();
+    const eye = (at, d, mode, width) => {
+      const pin = hubs.get(at) || { a: d, b: d, mode };
+      pin.a = Math.min(pin.a, d - width);
+      pin.b = Math.max(pin.b, d + width);
+      hubs.set(at, pin);
+    };
+    const radius = scale * (inner ? 0.020 : 0.014);
+    const axle = (at, { a, b, mode }) => {
       const rim = rows(12, 0, 2 * Math.PI);
-      const end = (d, a, radius = 1) => {
-        const h = scale * 0.037 * radius / reach;
-        return bearing([at[0] + h * Math.cos(a) * cos, at[1] + h * Math.sin(a)], d * scale, mode);
+      const end = (d, theta, r = 1) => {
+        const h = radius * r / reach;
+        return bearing([at[0] + h * Math.cos(theta), at[1] + h * Math.sin(theta)], d, mode);
       };
-      patch([-0.127, 0.127], rim, 7, (d, a) => end(d, a), true);
-      for (const d of [-0.127, 0.127]) patch([0, 1], rim, 7, (r, a) => end(d, a, r), d < 0);
+      const ends = [a - 0.002 * scale, b + 0.002 * scale];
+      patch(ends, rim, 7, (d, a) => end(d, a), true);
+      for (const d of ends) patch([0, 1], rim, 7, (r, a) => end(d, a, r), false, faceNormal(d === ends[0] ? -1 : 1));
     };
+    const plate = (a, b, d, mode, r = 1.55) => {
+      const width = scale * (inner ? 0.008 : 0.007);
+      const angle = Math.atan2(b[1] - a[1], b[0] - a[0]);
+      const rim = [a, b].flatMap((p, i) => {
+        const start = angle + (0.5 - i) * Math.PI;
+        return rows(8, start, start + Math.PI).map(theta => [p, Math.cos(theta), Math.sin(theta)]);
+      });
+      rim.push(rim[0]);
+      const point = ([p, x, y], j, t = 1) => {
+        const h = radius * r * t / reach;
+        return bearing([p[0] + h * x, p[1] + h * y], d + width * j, mode);
+      };
+      patch([-1, 1], rim, 7, (j, c) => point(c, j), true);
+      for (const j of [-1, 1]) patch([0, 1], rim, 7, (t, c) => point(c, j, t), false, faceNormal(j));
+      eye(a, d, mode, width);
+      eye(b, d, mode, width);
+    };
+
     const hinge = [1.232, 0.87];
-    for (const side of [-1, 1]) {
-      const bar = (a, first, b, last, d, r) =>
-        tube(bearing(a, d * scale * side, first), bearing(b, d * scale * side, last), r * scale);
-      bar(pivot, FIXED, pin, moving, 0.088, 0.029);
-      bar(drive, arm, rod, beam, 0.046, 0.019);
-      bar(spar, FIXED, elbow, beam, 0.065, 0.034);
-      bar(elbow, beam, lug, moving, 0.095, 0.025);
-      bar(pin, moving, lug, moving, 0.072, 0.028);
-      bar(pivot, FIXED, spar, FIXED, 0.10, 0.034);
+    // The low hinge hangs on a pair of webs under the main flap.
+    // A round lightening hole leaves a continuous rim about each pin.
+    const cheek = side => {
+      const points = [[0.58, 0.17], [1.04, 0.17], [1.275, 0.853],
+        [1.267, 0.905], [1.201, 0.912]];
+      const centre = [0.963, 0.425];
+      const contour = points.flatMap(([a, b], i) => {
+        const [c, d] = points[(i + 1) % points.length];
+        return rows(8, 0, 1).slice(0, -1).map(t => [a + (c - a) * t, b + (d - b) * t]);
+      });
+      contour.push(points[0]);
+      const point = (p, hole, face) => {
+        const [x, y] = offset(p, centre), r = 0.087 / Math.hypot(x, y);
+        const at = hole ? [centre[0] + x * r, centre[1] + y * r] : p;
+        return bearing(at, (0.091 * side + 0.014 * face) * scale, INTERNAL);
+      };
+      for (const f of [-1, 1]) patch(contour, [0, 1], 7, (p, h) => point(p, h, f), f < 0);
+      for (const h of [0, 1]) patch(contour, [-1, 1], 7, (p, f) => point(p, h, f), h === 1);
+    };
+    // Place the six members in bearing order. The pin at the front
+    // of the flap passes behind the short link, for example. Mirror
+    // the wider inboard fork about the middle of the track.
+    for (const side of inner ? [-1, 1] : [1]) {
+      const stack = inner ? [0.127, 0.105, 0.083, 0.061, 0.039, 0.017] :
+        [0.025, 0.005, -0.015, -0.035, -0.055, -0.075];
+      const [mount, rocker, tie, front, short, base] = stack.map(d => d * side * scale);
+      plate(pivot, spar, mount, FIXED);
+      plate(spar, rod, rocker, beam);
+      plate(rod, elbow, rocker, beam);
+      plate(drive, rod, tie, inner ? ROOT_TIE : TIE);
+      plate(pivot, drive, front, arm);
+      plate(drive, pin, front, arm);
+      plate(elbow, lug, short, inner ? ROOT_SHORT : SHORT);
+      plate(pin, lug, base, moving);
       if (inner) {
-        // The rod attaches off the centre line of the inner arm
-        // and beam. Brace both bearings back to their pivots.
-        bar(pivot, arm, drive, arm, 0.088, 0.026);
-        bar(drive, arm, pin, arm, 0.088, 0.026);
-        bar(spar, beam, rod, beam, 0.065, 0.028);
-        bar(rod, beam, elbow, beam, 0.065, 0.028);
-        bar([0.77, 0.25], INTERNAL, hinge, INTERNAL, 0.087, 0.042);
-        bar(hinge, INTERNAL, [1.6, 0.25], SECOND, 0.056, 0.036);
+        // The middle cover has its own rocker and a tie to the flap.
+        const { pivot: centre, foot, head } = centreGear;
+        plate(spar, centre, mount, FIXED);
+        plate(centre, foot, side * 0.065 * scale, CENTRE);
+        cheek(side);
+        eye(head, side * 0.091 * scale, INTERNAL, 0.014 * scale);
+        plate(foot, head, side * 0.042 * scale, COVER_ROD);
+        eye(hinge, side * 0.091 * scale, INTERNAL, 0.014 * scale);
+        plate(hinge, [1.76, 0.192], side * 0.05 * scale, SECOND, 1.65);
+      }
+      for (const [at, pin] of hubs) axle(at, pin);
+      hubs.clear();
+    }
+    if (inner) {
+      // Two pairs of feet seat the longitudinal rails on the liner.
+      // Use the actual inner surface at both ends of each foot. Each
+      // footprint lies on one flat run of the mould.
+      const [x0, h0] = centreGear.pivot, [x1, h1] = centreGear.foot;
+      for (const side of [-1, 1]) for (const q of [0.303, 0.542]) {
+        const rim = [[-1, -1], [1, -1], [1, 1], [-1, 1], [-1, -1]];
+        patch([0, 1], rim, 7, (base, [i, j]) => {
+          const x = 0.065 * scale * side + 0.016 * i;
+          const p = shell(q + j * 0.009, [0, -1, 0, -1], CENTRE, 1, 1);
+          p[0] += x;
+          const along = ((z - p[2]) / reach - x0) / (x1 - x0);
+          p[1] = base ? p[1] - x * DIHEDRAL : y - reach * (h0 + (h1 - h0) * along);
+          return p;
+        }, true);
       }
     }
-    for (const [at, mode] of [[pivot, FIXED], [drive, arm], [pin, moving], [spar, FIXED],
-      [rod, beam], [elbow, beam], [lug, moving]]) axle(at, mode);
-    if (inner) axle(hinge, INTERNAL);
   }
 
   // A short fuel dump tube beside the outer edge of the flap.

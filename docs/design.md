@@ -573,14 +573,40 @@ Each main flap has one driving arm. Its lower pin carries the flap
 while a rod rocks a beam on the rear spar. A short link from the beam
 sets the angle of the flap. In a section across the hinge we find
 each joint by intersecting two circles, keeping the length of each
-link fixed. The short aft flap turns about a low hinge on the inner
-panel. The joint positions approximate [figure 2.12 of the same
-report](https://ntrs.nasa.gov/api/citations/19960052267/downloads/19960052267.pdf#page=68).
+link fixed. See Rudolph's
+[inboard sketch, figure 1.29](https://ntrs.nasa.gov/api/citations/19960052267/downloads/19960052267.pdf#page=43)
+and [outboard sketch, figure 2.12](https://ntrs.nasa.gov/api/citations/19960052267/downloads/19960052267.pdf#page=68).
 
-The fairings have flat sides and a broad underside joined by rounded
-corners. Each cover narrows behind the trailing edge. A curved cut
-leaves a lip under the links when the rear cover moves with the flap.
-The inner cover is deeper and splits again at the low hinge.
+The fairings have rounded corners, flat sides and a broad underside.
+The channels are open above the links and at the facing ends of
+adjacent sections. The outer flap runs inboard as it travels back.
+Its front pin starts towards the outboard wall of the pocket. Each
+link swings in its own plane perpendicular to the pin. The stack of
+links at each joint sets the length of the pin.
+
+With the flaps up, a lower panel extends from the spar under the
+rounded leading edge of each flap. A narrow seal follows the edge.
+Only the drive stations need openings inside the fairings. The
+[767 inspection video](https://www.youtube.com/shorts/ikJBw7GeR3c)
+shows more of the recess as the flap travels aft. Three ribs appear
+near the outer end. The [fixed trailing-edge service bulletin entry,
+SB 767-57-0086](https://www.mlit.go.jp/notice/noticedata/pdf/20250929/20250929_koukuu_1.pdf#page=12)
+identifies a lower panel support and seal. The overlap and the shape
+of the lip are estimates.
+
+The shoulders of each fairing follow the local underside on either
+side of the track. Short returns back the joins when stowed. The
+middle cover has a bevel at the rear so that the main flap can
+pass above it on the way through takeoff.
+
+The outer drive on the inboard flap has three fairing sections.
+The nose stays on the wing. A separate arm and rod tip the long
+middle cover down. The tail follows the short aft flap around a
+low hinge on the main flap. The second slot opens late. The
+[767-3S2F training manual, ATA 27-50, p. 97](https://studylib.net/doc/25825954/286742389-b767-ata-27-student-book--1-)
+describes a cam separating the aft flap between lever positions 25
+and 30. We approximate its effect over the last 30% of travel from
+takeoff to landing. Those lever positions are settings, not angles.
 
 One inner and five outer slats keep their lips against the fixed
 leading edge at takeoff. As the slot opens on approach, each lip
