@@ -59,6 +59,10 @@
 //]
 #else
 #include "scene/land.glsl"
+#ifdef LAND_PASS
+#include "scene/pass/relief.glsl"
+#else
 #include "scene/main.glsl"
+#endif
 #endif
 #endif

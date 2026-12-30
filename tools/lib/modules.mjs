@@ -81,6 +81,10 @@ const match = (T, k) => {
   return -1;
 };
 
+// A method or a property accessor can start here. Both bind their own
+// parameters. Neither spelling is a free reference to the method's name.
+const methodPrefix = t => t && ['{', ',', '}', 'get', 'set'].includes(t.v);
+
 // What a module's text binds and uses. `declared`: every name bound anywhere in it (declarations, parameters,
 // destructuring; a default value's names too, which can only hide a use, never invent one); `top`: the names its
 // top-level statements declare; `imported`; `used`: identifiers read as variables (not after "." or "?.", not an
@@ -128,14 +132,14 @@ export function namesOf(src) {
       else if (prev.v === ')') ids(match(T, k - 1) + 1, k - 2);
     } else if (t.t === 'id' && t.v === 'catch' && next && next.v === '(') ids(k + 2, match(T, k + 1) - 1);
     else if (t.t === 'p' && t.v === '(' && prev && prev.t === 'id' && !KEYWORDS.has(prev.v) && T[match(T, k) + 1] && T[match(T, k) + 1].v === '{'
-      && T[k - 2] && (T[k - 2].v === '{' || T[k - 2].v === ',' || T[k - 2].v === '}')) ids(k + 1, match(T, k) - 1); // a method's parameters
+      && methodPrefix(T[k - 2])) ids(k + 1, match(T, k) - 1); // a method's parameters
   }
   for (let k = 0; k < T.length; k++) {
     const t = T[k], prev = T[k - 1], next = T[k + 1];
     if (t.t !== 'id' || KEYWORDS.has(t.v)) continue;
     if (prev && (prev.v === '.' || prev.v === '?.')) continue;
     if (prev && (prev.v === '{' || prev.v === ',') && next && next.v === ':') continue; // an object's key
-    if (prev && (prev.v === '{' || prev.v === ',' || prev.v === '}') && next && next.v === '(' && !CONTROL.has(t.v)) {
+    if (methodPrefix(prev) && next && next.v === '(' && !CONTROL.has(t.v)) {
       const e = match(T, k + 1);
       if (T[e + 1] && T[e + 1].v === '{') continue; // a method's name
     }

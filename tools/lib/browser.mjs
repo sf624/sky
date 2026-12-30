@@ -61,22 +61,29 @@ export const TYPES = {
   '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.svg': 'image/svg+xml', '.wasm': 'application/wasm',
   '.webmanifest': 'application/manifest+json', '.ico': 'image/x-icon',
 };
-// The land's tiles of a level fetched from elsewhere (a `base` in land/tiles.json: level 2's, on the data site) are
+// The land's tiles of a level fetched from elsewhere (a `base` in land/tiles.json: colour 2 and height 4) are
 // served from the folder LAND_TILES (K/IX_IY.webp), so that no run needs the network: the index served with a page
 // (landIndex) names /land-tiles/ as that level's base, and lists in `only` the tiles of land the folder holds (the
 // page leaves the others to the coarser level). The folder is SKY_LAND_TILES (a whole level, for example the data
 // site's), else tools/land (the few tiles the look entries name, see landMissing). SKY_LAND_TILES=net serves the
 // index as it is: the tiles come from the data site.
-export const LAND_TILES = process.env.SKY_LAND_TILES || path.join(import.meta.dirname, '..', 'land');
+const fixtures = path.join(import.meta.dirname, '..', 'land');
+export const LAND_TILES = process.env.SKY_LAND_TILES || fixtures;
 const LAND_NET = LAND_TILES === 'net';
 export function landIndex(m, has) {
-  return { ...m, levels: m.levels.map((L, k) => {
+  const local = offset => (L, i) => {
     if (!L.base) return L;
+    const k = offset + i;
     const there = L.land.filter((t) => has(`${k}/${t}`));
     return { ...L, base: '/land-tiles/', ...(there.length < L.land.length ? { only: there } : {}) };
-  }) };
+  };
+  return { ...m, levels: m.levels.map(local(0)), ...(m.relief && { relief: m.relief.map(local(m.levels.length)) }) };
 }
-const landHas = (t) => fs.existsSync(path.join(LAND_TILES, `${t}.webp`));
+// An existing copy of v1 contains only 2/. Use the checked-in height
+// fixtures in that case. Never fill gaps in a supplied level.
+const heightTiles = !LAND_NET && fs.existsSync(path.join(LAND_TILES, '4')) ? LAND_TILES : fixtures;
+const landFile = t => path.join(t.startsWith('4/') ? heightTiles : LAND_TILES, `${t}.webp`);
+const landHas = t => fs.existsSync(landFile(t));
 // The tiles (K/IX_IY) of the list that the folder lacks (none with SKY_LAND_TILES=net).
 export const landMissing = (tiles = []) => (LAND_NET ? [] : tiles.filter((t) => !landHas(t)));
 // Answers a request for a page's land/tiles.json (file: the index on disk) with landIndex's; true when it did.
@@ -101,7 +108,7 @@ export async function startServer({ handle } = {}) {
     const tile = !LAND_NET && /^\/land-tiles\/(\d\/\d+_\d+)\.webp$/.exec(pathname);
     const m = tile ? null : /^\/(\d+)(\/.*)$/.exec(pathname);
     const root = m && roots[+m[1]];
-    let file = tile ? path.join(LAND_TILES, `${tile[1]}.webp`) : root && path.join(root, m[2]);
+    let file = tile ? landFile(tile[1]) : root && path.join(root, m[2]);
     if (root && m[2] === '/land/tiles.json' && serveLandIndex(file, res)) return;
     if (root && file && !(file + path.sep).startsWith(root + path.sep) && file !== root) file = null;
     if (file && fs.existsSync(file) && fs.statSync(file).isDirectory()) file = path.join(file, 'index.html');

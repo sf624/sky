@@ -94,7 +94,7 @@ See [how to check performance](docs/manual.md#what-it-needs) or
 
 - From orbit, how the Earth itself looks, its clouds and its night side, is
   still to come.
-- Land is only a probe, shown with `?land=1`.
+- Try the experimental map with `?land=1`. [See Mount Fuji above a sea of clouds](https://sf624.github.io/sky/?land=1&date=210&time=11.5&lat=35.1&lon=138.7&alt=3.4&yaw=180&pitch=-3&weather=overcast&cloud=1&mid=0&cirrus=0&speed=0&lang=en).
 - Known flaws and plans are in the
   [issues](https://github.com/sf624/sky/issues).
 
@@ -102,7 +102,7 @@ See [how to check performance](docs/manual.md#what-it-needs) or
 
 MIT licence ([LICENSE](LICENSE)).
 A few small pieces of code and data by others are under their own terms (MIT, BSD and others); [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) lists them, with the star data from Wikidata (CC0).
-The land of the probe (`?land=1`) is made from Blue Marble: Next Generation, credit "NASA Earth Observatory"; from the Copernicus Global Land Service's Land Cover 100 m (CC BY 4.0), modified; and from Natural Earth (public domain).
+The map uses Blue Marble: Next Generation (credit "NASA Earth Observatory"), modified Land Cover 100 m from the Copernicus Global Land Service (CC BY 4.0), elevation from NOAA's ETOPO 2022 (CC0) and Natural Earth (public domain).
 
 ## For developers
 

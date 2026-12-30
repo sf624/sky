@@ -63,7 +63,7 @@ test('coverage: a shader never linked, a level without programs, a name always o
   assert.deepEqual(coverage([p('fs', 'fs', 'low', '// #define B\n#define BB\n'), all[1], all[2]], { SHADERS: S, LEVELS: ['low', 'max'], asks: { fs: ['B'] } }), []);
 });
 
-test('the land switch reuses the same programs, including the scene', () => {
+test('the land switch reuses the same startup programs, including the scene', () => {
   const cruise = { id: 'fs', name: 'fs', text: 'void main() {}', level: 'high', state: 'cruise' };
   const all = { ...cruise, name: 'fs with middle clouds', state: 'all' };
   const programs = [cruise, all, ...[cruise, all].map(p => ({ ...p, state: 'land-' + p.state }))];
@@ -73,6 +73,20 @@ test('the land switch reuses the same programs, including the scene', () => {
   assert.deepEqual(check(), ['high cruise: land=1 changes fs']);
   programs.pop();
   assert.deepEqual(check(), ['high cruise: land=1 changes fs', 'high all: land=1 changes fs with middle clouds']);
+});
+
+test('only the land view adds the surface program, and it must set LAND_PASS', () => {
+  const states = GLSL_STATES.filter(s => s.name.startsWith('land-'));
+  const shade = { id: 'fs', level: 'high', name: 'fs (LAND_PASS)', text: '#define LAND_PASS\n' };
+  const common = { ...shade, name: 'fs with middle clouds', text: '' };
+  const programs = [...GLSL_STATES.map(s => ({ ...common, state: s.name })), ...states.map(s => ({ ...shade, state: s.name }))];
+  const check = () => coverage(programs, { SHADERS: { fs: 'scene.glsl' }, LEVELS: ['high'], asks: { fs: ['LAND_PASS'] } });
+  assert.deepEqual(check(), []);
+  programs.at(-1).text = '#define LAND_PASS_OTHER';
+  assert.deepEqual(check(), ['high all: expected the surface pass on land alone']);
+  programs.at(-1).text = shade.text;
+  programs.push({ ...shade, state: 'all' });
+  assert.ok(check().includes('high all: expected the surface pass on land alone'));
 });
 
 test('the states: each a query of the page, none names a level (every level of QUALITY is crossed with each)', () => {

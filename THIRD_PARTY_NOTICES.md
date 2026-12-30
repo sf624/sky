@@ -20,6 +20,7 @@ The page includes the following code and data by others (BSD-3-Clause, CC0-1.0, 
 | [CIE 1931 colour-matching functions, 2 degree observer](https://doi.org/10.25039/CIE.DS.xvudnb9b) | CIE 2019 data set | citation asked | the table `CMF` in `js/atmosphere.js`, 12 wavelengths |
 | The moon's periodic terms of the ELP-2000/82 lunar theory (Chapront-Touzé and Chapront, Astronomy and Astrophysics 124, 1983), as abridged in Jean Meeus, *Astronomical Algorithms* (2nd ed., Willmann-Bell, 1998), chapter 47, tables 47.A and 47.B and the additive terms | 2nd edition, 1998 | numerical constants of a published theory; citation given | the tables `MOON_LR` (the first 32 of the 60 rows of 47.A) and `MOON_B` (the first 29 of the 60 rows of 47.B), with the mean arguments and the additive terms, in `moonPlace` in `js/astronomy.js`; typed in from the book, and checked against JPL Horizons (`tools/test/moon.test.mjs`) |
 | [Wikidata](https://www.wikidata.org/) | retrieved 2026-11-15 | CC0-1.0 | the star catalogue `data/stars.bin` (its layout in `data/stars.md`), built by `tools/make-stars.py` |
+| [ETOPO 2022 Global Relief Model](https://doi.org/10.25921/fd45-gt74), NOAA National Centers for Environmental Information | v1, 30 arc-second Ice Surface grid | CC0-1.0 | heights for the map in `land/3` and `land/4`, built with `tools/make-relief.py` |
 | [Blue Marble: Next Generation](https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/base-map/), by Reto Stöckli, NASA Earth Observatory: the base map of August 2004 at full resolution, eight tiles of 21600 x 21600 (`world.200408.3x21600x21600.A1.jpg` to `D2`) | 2004, retrieved 2026-12-02 | NASA media, not subject to copyright in the United States; credit asked | the land's tiles (read only with `?land=1`; levels 0 and 1 in `land/` beside `index.html`, level 2 on the data site https://sf624.github.io/sky-land/v1/): tiles of three levels (0.46, 1.9 and 9.3 km a texel), the colour re-encoded as WebP at quality 90 (42.2, 38.8 and 39.9 dB against the source over the land 2 pixels or more from the water), and the ice in the image taken as land, built by `tools/make-land-tiles.py` |
 | [Copernicus Global Land Service: Land Cover 100m: collection 3: epoch 2017: Globe](https://zenodo.org/records/3518036) (doi:10.5281/zenodo.3518036), by Buchhorn, Smets, Bertels, De Roo, Lesiv, Tsendbazar, Herold and Fritz: the discrete classification (`PROBAV_LC100_global_v3.0.1_2017-conso_Discrete-Classification-map_EPSG-4326.tif`) | V3.0.1, retrieved 2026-12-03 | CC BY 4.0 | the land mask (the tiles' alpha) that `tools/make-land-tiles.py` builds: its water (permanent inland water and open sea) and land |
 | [Natural Earth](https://www.naturalearthdata.com/downloads/10m-physical-vectors/), 1:10m physical vectors: Land (`ne_10m_land.zip`) and Lakes (`ne_10m_lakes.zip`) | land 5.1.1, lakes 5.0.0, retrieved 2026-12-02 | public domain | the land mask where the Land Cover map has no land: the remote islands it leaves out, north of 78.25 N and south of 60 S |
@@ -204,6 +205,23 @@ License; additional terms may apply.
 https://www.wikidata.org/wiki/Wikidata:Copyright
 https://creativecommons.org/publicdomain/zero/1.0/
 ```
+
+### ETOPO 2022
+
+NOAA National Centers for Environmental Information. 2022. ETOPO 2022 15
+Arc-Second Global Relief Model. NOAA National Centers for Environmental
+Information. <https://doi.org/10.25921/fd45-gt74>. Accessed 2026-12-31.
+
+MacFerrin, M., Amante, C., Carignan, K., Love, M., and Lim, E. (2025).
+The Earth Topography 2022 (ETOPO 2022) global DEM dataset. Earth System
+Science Data, 17, 1835–1849. <https://doi.org/10.5194/essd-17-1835-2025>.
+
+Sky uses the [30 arc-second Ice Surface GeoTIFF](https://www.ngdc.noaa.gov/mgg/global/relief/ETOPO2022/data/30s/30s_surface_elev_gtif/ETOPO_2022_v1_30s_N90W180_surface.tif)
+that NOAA derived from the 15 arc-second grid. Sky clips negative heights
+to zero, averages cells for the coarse grid and quantizes both grids to
+eight bits. The [NOAA metadata](https://www.ncei.noaa.gov/access/metadata/landing-page/bin/iso?id=gov.noaa.ngdc.mgg.dem%3Aetopo_2022)
+dedicates NOAA's rights worldwide under [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/).
+For visualization only. Do not use for navigation.
 
 ### Blue Marble: Next Generation
 

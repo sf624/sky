@@ -5,9 +5,9 @@
 // 12 texels a degree (9.3 km), tiles of 90 degrees; level 1 at 60 a degree
 // (1.9 km), tiles of 18; level 2 at 240 a degree (0.46 km), tiles of 4.5.
 // Each tile is LAND_C texels of its own and a border of LAND_B of its
-// neighbours'. They share one array on unit 31. With uLand, the final
-// pass uses all 16 samplers on Direct3D 11 at High and Max, even when
-// the map is off. Layers 0 to 7 hold level 0, 8 to 23 a window of 4 x 4
+// neighbours'. LAND_PASS reads the array on unit 31. The scene reads
+// its result on the same unit, leaving the sampler count unchanged.
+// Layers 0 to 7 hold level 0, 8 to 23 a window of 4 x 4
 // tiles of level 1 round the eye, 24 to 39 one
 // of level 2; a tile (ix, iy) of a window is in its slot (ix mod 4, iy mod
 // 4). RGB: the colour, as sRGB (decoded by the texture's format): the mean
@@ -17,14 +17,13 @@ uniform highp sampler2DArray uLand;
 // The page's axes at the eye (x west, y up, z south) on the Earth's (x to
 // 0 N 0 E, z to the north pole): where a point of the sphere lies.
 uniform mat3 uLandFrame;
-uniform float uLandOn;               // 1 once the array is made
 // The three reflectance spectra whose sum, weighed by a linear sRGB colour,
 // has that colour in the sun (from the JS: landBasis).
 uniform vec4 uLandRGB[9];
 // What each layer holds: the tile's ix and iy, how far it has faded in (0
 // to 1), and its kind (1: an image; 0: a tile with neither land nor water
 // of its own colour, not loaded: the open sea; -1: nothing yet).
-uniform vec4 uLandSlot[40];
+uniform vec4 uLandSlot[52];
 // The eye in level 1's and level 2's tiles (x east from 180 W, y south from
 // the north pole): each level fades out from 1 to 1.5 tiles away from it,
 // inside the window it has round the eye.
@@ -253,9 +252,10 @@ vec4 landLevel(int k, vec2 p, vec2 ga, vec2 gc, out float a, out float tx, out f
 // The share of land at pg on the sphere, seen along d from t away, its
 // reflectance (A), and the water's body there (W: SEA, or the map's colour
 // of the water, see LAND_SEA).
-float landAt(vec3 pg, vec3 d, float t, out vec4 A[3], out vec4 W[3]) {
-  A[0] = vec4(0.0); A[1] = vec4(0.0); A[2] = vec4(0.0);
-  W = SEA;
+#ifdef LAND_PASS
+float materialAt(vec3 pg, vec3 d, float t, out vec3 albedo, out vec4 water) {
+  albedo = vec3(0.0);
+  water = vec4(0.0);
   vec3 n = normalize(pg);
   vec3 g = uLandFrame * n;
   // (The latitude from the distance to the axis: asin(g.z) near a pole
@@ -308,11 +308,7 @@ float landAt(vec3 pg, vec3 d, float t, out vec4 A[3], out vec4 W[3]) {
   vec3 sl = mix(12.92 * wat, 1.055 * pow(wat, vec3(1.0 / 2.4)) - 0.055, step(0.0031308, wat)) * 255.0;
   vec3 ds = abs(sl - vec3(2.0, 5.0, 20.0));
   float own = smoothstep(LAND_OWN.x, LAND_OWN.y, max(max(ds.r, ds.g), ds.b)) * smoothstep(LAND_PURE.x, LAND_PURE.y, pure);
-  if (own > UNSEEN(0.0)) {
-    vec4 B[3];
-    landSpectrum(waterRefl(wat), B);
-    for (int k = 0; k < 3; k++) W[k] = mix(SEA[k], B[k], own);
-  }
+  if (own > UNSEEN(0.0)) water = vec4(waterRefl(wat), own);
   if (alpha <= 0.0 || cw <= 0.0) return 0.0;
   // A coast as sharp as the footprint where the texels are larger than it,
   // the mask's own mean where it is as large as they are.
@@ -320,19 +316,39 @@ float landAt(vec3 pg, vec3 d, float t, out vec4 A[3], out vec4 W[3]) {
   float share = smoothstep(0.5 - w, 0.5 + w, alpha / (1.0 - rest));
   share *= 1.0 - rest;
   if (share <= 0.0) return 0.0;
-  landRefl(col / cw, A);
+  albedo = col / cw;
   return share;
 }
+#else
+float materialRead(out vec4 A[3], out vec4 W[3], out float light) {
+  uvec4 p = texelFetch(uSurface, ivec2(gl_FragCoord.xy), 0);
+  vec2 s = unpackHalf2x16(p.w);
+  light = s.y;
+  W = SEA;
+  if (p.z != 0u) {
+    vec4 water = vec4(uvec4(p.z,p.z>>8u,p.z>>16u,p.z>>24u)&uvec4(255u))/255.0;
+    vec4 B[3];
+    landSpectrum(water.rgb*water.rgb, B);
+    for (int k = 0; k < 3; k++) W[k] = mix(SEA[k], B[k], water.a);
+  }
+  if (s.x > 0.0) {
+    vec3 c = vec3(uvec3(p.y, p.y >> 10u, p.y >> 20u) & uvec3(1023u)) / 1023.0;
+    landRefl(c*c, A);
+  }
+  return s.x;
+}
+#endif
 
 // The ground's light at pg: a matt surface lit by the light through the air
 // and the clouds (down.x, as the sea's body) and by the sky (down.y, as the
 // sea's body), by its share; no waves, glitter, foam or mirror.
-void addLand(vec3 pg, vec3 d, vec3 od, float extM, float vis, vec2 down, float share, vec4 A[3], inout vec4 L[3]) {
+void addLand(vec3 pg, vec3 d, vec3 od, float extM, float vis, vec2 down, float share, vec4 A[3], float direct, inout vec4 L[3]) {
   vec3 n = normalize(pg), ps = pg + n * 0.001;
-  float c = dot(n, uLight);
+  float c = uLandOn > 1.0 ? direct : dot(n, uLight);
+  float height = max(length(pg)-RG, 0.0);
   vec4 msS[3], msM[3];
-  multiScatter(0.0, dot(n, uSun), msS);
-  multiScatter(0.0, dot(n, uMoon), msM);
+  multiScatter(height, dot(n, uSun), msS);
+  multiScatter(height, dot(n, uMoon), msM);
   vec3 ol = uLightI > 0.0 && c > 0.0 ? depthToTop(ps, uLight) : vec3(0.0);
   for (int k = 0; k < 3; k++) {
     vec4 T = share * vis * exp(-(uBR[k] * od.x + extM * uMA[k] * od.y + uBO[k] * od.z));

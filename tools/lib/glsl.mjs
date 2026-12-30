@@ -68,6 +68,10 @@ export async function collect(session, root, { size, levels, states = GLSL_STATE
     const t0 = Date.now();
     const p = await session.open(root, `${st.q}&quality=${level}&speed=0`, { w: size.w, h: size.h, script: RECORD });
     try {
+      // The driver stops just before frame one, which sets the exposure.
+      // Frame two shows the picture and queues the map program. We only
+      // need the sources, so there is no need to wait for any tiles.
+      await p.step(2);
       const got = await p.eval('({ programs: window.__programs ? window.__programs() : null, vertex: window.__vertexTexts() })');
       if (!got.programs) throw new Error('the page has no window.__programs');
       // (A level that does not start falls back to the one below, and says so: its programs would not be its own.)
@@ -123,11 +127,19 @@ export function coverage(programs, { SHADERS, LEVELS, asks }) {
       for (const stage of ['0.0', '1.0']) if (!stages.includes(stage)) missing.push(`${level}: cloud stage ${stage} never linked`);
     }
   }
-  // Switching the map on should let the browser reuse every program.
-  // Even an unused define changes the source the compiler sees.
+  // The new surface pass starts after the first frame, on land only.
+  // Compare all the shared programs byte for byte as before, including
+  // the scene and both cloud stages.
   for (const level of LEVELS) for (const control of mapControls) {
     const byState = state => new Map(programs.filter(p => p.level === level && p.state === state).map(p => [p.name, p.text]));
     const sea = byState(control.name), land = byState('land-' + control.name);
+    if (asks.fs?.includes('LAND_PASS')) {
+      const name = 'fs (LAND_PASS)';
+      if (sea.has(name) || !/^#define LAND_PASS$/m.test(land.get(name) || '')) {
+        missing.push(`${level} ${control.name}: expected the surface pass on land alone`);
+      }
+      land.delete(name);
+    }
     for (const name of new Set([...sea.keys(), ...land.keys()])) {
       if (sea.get(name) !== land.get(name)) missing.push(`${level} ${control.name}: land=1 changes ${name}`);
     }

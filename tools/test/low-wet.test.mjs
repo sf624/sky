@@ -39,7 +39,7 @@ test('Copy URL keeps a wet layer, including the limits imposed by the height of 
   const env = {
     state, LOW_FIRST: first, MID_RANGE, MID_FIRST: state.midLayer, RAD: Math.PI / 180,
     rounded: (x, n) => +x.toFixed(n), level: 'high', pixels: { value: 'auto' }, hudOn: false,
-    LANG: 'en', params: new URLSearchParams(), yearGiven: false, auroraKp: null,
+    LANG: 'en', params: new URLSearchParams(), yearGiven: false, auroraKp: null, LAND_ON: false, RELIEF_ON: false,
   };
   const query = new Function(...Object.keys(env), text.slice(start, end) + 'return debugQuery();');
   const copied = () => new URLSearchParams(query(...Object.values(env)).join('&'));
@@ -53,6 +53,23 @@ test('Copy URL keeps a wet layer, including the limits imposed by the height of 
   for (const [k, v] of q) if (k.startsWith('low.')) low[k.slice(4)] = Number(v);
   setLow(low);
   assert.equal(lowKey(), expected);
+  assert.equal(q.has('land'), false);
+  assert.equal(q.has('relief'), false);
+  env.LAND_ON = true;
+  assert.equal(copied().get('land'), '1');
+  assert.equal(copied().get('relief'), '0');
+  env.RELIEF_ON = true;
+  assert.equal(copied().has('relief'), false);
+  const selected = state.alt;
+  try {
+    state.alt = 0.3;
+    state.terrain = 5;
+    assert.equal(state.alt, 5.3);
+    assert.equal(copied().get('alt'), '0.3');
+  } finally {
+    state.terrain = 0;
+    state.alt = selected;
+  }
   assert.equal(q.has('aurora'), false);
   for (const kp of [0, 5.5]) {
     env.auroraKp = kp;

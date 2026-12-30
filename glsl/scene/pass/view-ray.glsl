@@ -1,3 +1,14 @@
+uniform float uLandOn;
+#ifndef LAND_PASS
+uniform highp usampler2D uSurface;
+// Zero means sky. The cloud passes still use the intersection with the
+// sea sphere to find the near side of their layer: even an upward ray
+// can meet a mountain beyond the clouds.
+float surfaceEnd(float scale) {
+  ivec2 ij = ivec2(min(gl_FragCoord.xy * scale, uRes - 1.0));
+  return uintBitsToFloat(texelFetch(uSurface, ij, 0).x);
+}
+#endif
 // The ray of this pixel, of the picture's uRes (scale 2: every second
 // pixel's, for the first stage of the clouds' light): from the eye o along
 // d to tmax, where it leaves the air or meets the sea (ground).

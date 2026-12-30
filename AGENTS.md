@@ -57,7 +57,10 @@ shown to the owner. Before and after pictures alone are not enough.
   before" as "real".
 - For startup or shader changes measure the start on Direct3D 11
   (`node tools/sky.mjs d3d`, see `tools/README.md`) where available.
-  Say when it could not be tested.
+  Say when it could not be tested. For a change to the map, time the
+  first picture and the wait for the visible tiles separately. Check
+  the same view without the map, with `?land=1&relief=0` and with
+  `?land=1` so startup and the height data can be judged independently.
 - Photographs are for comparison only (for example from Wikimedia Commons,
   with their source noted). They never go into the repository.
 - Show the photo comparisons to the owner privately. In the pull request
@@ -75,7 +78,7 @@ shown to the owner. Before and after pictures alone are not enough.
 ## Rules
 
 - Read large files in parts, with offset and limit: the shaders are in
-  `glsl/`, the scene's a root, `glsl/scene.glsl`, and 28 parts in
+  `glsl/`, the scene's a root, `glsl/scene.glsl`, and parts in
   `glsl/scene/` of up to some 1,000 lines each. The star catalogue,
   `data/stars.bin`, is bytes: never print it (`wc -c`, `sha256sum`,
   `xxd | head`); `data/stars.md` gives its layout.

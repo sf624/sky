@@ -20,6 +20,9 @@ of 60 S. See THIRD_PARTY_NOTICES.md for the terms.
     python3 tools/make-land-tiles.py SRC_DIR WORK_DIR OUT_DIR --mask LC100.tif --land ne_10m_land.zip
         --lakes ne_10m_lakes.zip [--prepare] [--q 90] [--part K/N] [--finish] [--base LEVEL=URL ...]
 
+To include elevation, run tools/make-relief.py on the finished index.
+Rebuilding this colour map replaces tiles.json, including any height index.
+
 Three levels, each cut into square tiles of C texels plus a border of G
 texels on each side (the neighbours' texels, so that filtering, mipmaps and
 anisotropy read across a tile's edge as across no edge):
