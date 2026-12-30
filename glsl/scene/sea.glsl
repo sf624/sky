@@ -762,7 +762,7 @@ void addSea(vec3 pg, vec3 d, float t, vec3 od, float betaM, float extM, float vi
   // As whitecaps spread they carry the relief themselves. Brightening the
   // surrounding faces too joined separate breakers into white patches.
   float clear = 1.0 - smoothstep(0.002, 0.02, white);
-  float relief = 1.0 + clear * smoothstep(0.22, 0.65, cv) * clamp(-4.0 * face, -0.55, 0.55);
+  float relief = 1.0 + clear * smoothstep(0.12, 0.62, cv) * clamp(-6.0 * face, -0.66, 0.66);
   // Under a cloud less light comes down to the water, of any kind.
   for (int k = 0; k < 3; k++) {
     vec4 sky = uSunI * msS[k] + uMoonI * msM[k];
