@@ -1,6 +1,7 @@
 // Surface hit and reflected colours at a pixel of the scene.
 // Slots 40..47 cover the globe at 5 arc minutes, 48..51 follow the
-// eye at 30 arc seconds. Only these twelve layers are in uHeight.
+// eye at 30 arc seconds. Slots 52..55 hold reconstructed patches
+// with one fifth the grid spacing. All 16 layers use uHeight.
 uniform highp sampler2DArray uHeight;
 vec2 mapDegrees(vec3 pg) {
   vec3 g = uLandFrame * pg;
@@ -10,23 +11,35 @@ vec2 mapDegrees(vec3 pg) {
 
 // The last 32 samples ease to the smaller of the two tiles' fades.
 // Include the fourth tile near a corner. Keep in step with heightFade.
-float adjoiningHeight(ivec2 tile, bool fine) {
-  int cols = fine ? 40 : 4;
+float adjoiningHeight(ivec2 tile, int first) {
+  int cols = first == 40 ? 4 : first == 48 ? 40 : 200;
   if (tile.y < 0 || tile.y >= cols / 2) return 1.0;
   tile.x = (tile.x + cols) % cols;
-  int id = fine ? 48 + (tile.x % 2) + 2 * (tile.y % 2) : 40 + tile.x + 4 * tile.y;
+  int id = first == 40 ? 40 + tile.x + 4 * tile.y : first + tile.x % 2 + 2 * (tile.y % 2);
   vec4 e = uLandSlot[id];
   return e.w >= 0.0 && all(equal(vec2(tile), e.xy)) ? e.z : 0.0;
 }
 
-float joinHeight(vec2 t, bool fine, float w) {
+float joinHeight(vec2 t, int first, float w) {
   vec2 f = fract(t);
   vec2 a = smoothstep(0.0, 32.0, min(f, 1.0 - f) * LAND_C);
   ivec2 tile = ivec2(t), n = ivec2(sign(f - 0.5));
-  if (a.x < 1.0) w = min(w, mix(adjoiningHeight(tile + ivec2(n.x,0), fine), 1.0, a.x));
-  if (a.y < 1.0) w = min(w, mix(adjoiningHeight(tile + ivec2(0,n.y), fine), 1.0, a.y));
-  if (max(a.x, a.y) < 1.0) w = min(w, mix(adjoiningHeight(tile + n, fine), 1.0, max(a.x,a.y)));
+  if (a.x < 1.0) w = min(w, mix(adjoiningHeight(tile + ivec2(n.x,0), first), 1.0, a.x));
+  if (a.y < 1.0) w = min(w, mix(adjoiningHeight(tile + ivec2(0,n.y), first), 1.0, a.y));
+  if (max(a.x, a.y) < 1.0) w = min(w, mix(adjoiningHeight(tile + n, first), 1.0, max(a.x,a.y)));
   return w;
+}
+
+float patchHeight(vec2 t, float r, float h) {
+  if (r >= 0.40 || h <= 0.06 || uAlt >= 200.0) return h;
+  ivec2 tile = ivec2(t);
+  int id = 52 + tile.x % 2 + 2*(tile.y % 2);
+  vec4 e = uLandSlot[id];
+  if (e.w <= 0.0 || !all(equal(vec2(tile),e.xy))) return h;
+  float w = joinHeight(t, 52, e.z) * (1.0 - smoothstep(0.26, 0.40, r));
+  w *= (1.0 - smoothstep(120.0, 200.0, uAlt)) * min(1.0, (h-0.06)/0.18);
+  vec2 uv = (fract(t)*LAND_C + LAND_B) / 1112.0;
+  return mix(h, textureLod(uHeight, vec3(uv, float(id-40)), 0.0).r, w);
 }
 
 float reliefAt(vec3 pg) {
@@ -44,9 +57,12 @@ float reliefAt(vec3 pg) {
     int id = 48 + (tile.x % 2) + 2 * (tile.y % 2);
     vec4 e = uLandSlot[id];
     if (e.w >= 0.0 && all(equal(vec2(tile), e.xy))) {
-      float w = (1.0 - smoothstep(0.23, 0.40, r)) * joinHeight(t, true, e.z);
+      float w = (1.0 - smoothstep(0.23, 0.40, r)) * joinHeight(t, 48, e.z);
       left -= w;
-      if (e.w > 0.0) z += w * textureLod(uHeight, vec3((fract(t) * LAND_C + LAND_B) / 1112.0, float(id - 40)), 0.0).r;
+      if (e.w > 0.0) {
+        float h = textureLod(uHeight, vec3((fract(t)*LAND_C + LAND_B) / 1112.0, float(id-40)), 0.0).r;
+        z += w * patchHeight(5.0*t, 5.0*r, h);
+      }
     }
   }
   if (left > 0.0) {
@@ -55,7 +71,7 @@ float reliefAt(vec3 pg) {
     int id = 40 + tile.x + 4*tile.y;
     vec4 e = uLandSlot[id];
     if (e.w > 0.0 && e.z > 0.0)
-      z += left * joinHeight(t, false, e.z) * textureLod(uHeight, vec3((fract(t) * LAND_C + LAND_B) / 1112.0, float(id - 40)), 0.0).r;
+      z += left * joinHeight(t, 40, e.z) * textureLod(uHeight, vec3((fract(t) * LAND_C + LAND_B) / 1112.0, float(id - 40)), 0.0).r;
   }
   return z;
 }
@@ -65,12 +81,13 @@ void firstLand(vec3 o, vec3 d, inout float tmax, inout bool ground) {
   float t = max(shell.x, 0.0), end = min(shell.y, tmax);
   if (t >= end) return;
   // A grazing ray can travel 677 km inside the 9 km shell before
-  // reaching the far side. The 351 advances cover more than 740 km.
+  // reaching the far side. The 479 advances cover more than 800 km.
   // Count from entry so orbital views keep detail. Use the same sample
   // distances on neighbouring rays. Letting clearance set the next step
   // can miss a crest on a lower ray that the one above it sees.
   float start = t, prev = t;
-  for (int i = 0; i < 352; i++) {
+  float orbit = smoothstep(120.0, 200.0, uAlt);
+  for (int i = 0; i < 480; i++) {
     vec3 p = o + d*t;
     float alt = length(p)-RG;
     float gap = alt - reliefAt(p);
@@ -86,7 +103,9 @@ void firstLand(vec3 o, vec3 d, inout float tmax, inout bool ground) {
       return;
     }
     prev = t;
-    t += 0.12 + 0.0125 * (t - start);
+    float walk = t - start;
+    float stepKm = 0.080 + 0.0065*walk + 0.009*max(0.0,walk-55.0);
+    t += mix(stepKm, 0.12 + 0.0125*walk, orbit);
     if (t >= end) {
       if (!ground || prev >= end || reliefAt(o + d*end) < 0.0002) break;
       t = end;
@@ -163,7 +182,7 @@ float slopeLight(vec3 p, float t, inout vec3 m) {
   vec3 n = normalize(p);
   float mu = dot(n, uLight);
   vec3 x = normalize(cross(n, vec3(0.0,0.0,1.0))), z = cross(x, n);
-  float r = max(0.28, min(t * 0.004, 4.0));
+  float r = max(0.10, min(t * 0.0025, 4.0));
   float dx = reliefAt(p + r*x) - reliefAt(p - r*x);
   float dz = reliefAt(p + r*z) - reliefAt(p - r*z);
   vec3 grade = roughSlope(p,n,t,(dx*x+dz*z)/(2.0*r),m);
@@ -176,17 +195,20 @@ float slopeLight(vec3 p, float t, inout vec3 m) {
   // Near a ridge follow the shadow closely. Away from it advance with
   // the clearance. The penumbra grows with the Sun's apparent radius
   // and the distance to the blocking ridge.
-  float reach = 0.26, best = 1e6;
+  float reach = 0.13, best = 1e6;
   float footprint = min(0.60, t * uTan / uRes.y);
   float ridge = 0.0, halfStep = 0.0;
-  for (int i = 0; i < 36; i++) {
+  for (int i = 0; i < 42; i++) {
     vec3 q = p + reach * uLight;
     float h = length(q) - RG;
     if (h > 9.0) break;
     float gap = h + 0.020 - reliefAt(q);
     float penumbra = 0.015 + SUN_R * reach + min(footprint, 0.12 * reach);
     if (gap < -penumbra) return 0.0;
-    float stride = 0.28 + min(0.068 * reach, 1.80) + 0.49 * max(0.0, gap);
+    // Take short steps near the hit, then recover the longer reach
+    // needed for a shadow stretching across a valley at sunrise.
+    float stride = mix(0.15, 0.28, smoothstep(0.4, 3.0, reach))
+                 + min(0.068 * reach, 1.80) + 0.49 * max(0.0, gap);
     if (gap / penumbra < best) {
       ridge = reach;
       best = gap / penumbra;
@@ -201,7 +223,7 @@ float slopeLight(vec3 p, float t, inout vec3 m) {
     halfStep *= 0.5;
     float centre = ridge;
     for (int side = -1; side <= 1; side += 2) {
-      float r = max(0.26, centre + float(side) * halfStep);
+      float r = max(0.13, centre + float(side) * halfStep);
       vec3 q = p + r * uLight;
       float gap = (length(q) - RG + 0.020 - reliefAt(q)) /
                   (0.015 + SUN_R * r + min(footprint, 0.12 * r));
