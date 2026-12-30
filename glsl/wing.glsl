@@ -13,7 +13,7 @@ in float vStation;
 uniform sampler2D uPicture, uFrame, uRanges;
 uniform mat3 uBody;
 uniform vec4 uPlan; // exposed span, chord fraction at the hinge, flap limits
-uniform vec4 uPath[13];
+uniform vec4 uPath[19];
 uniform vec2 uLens;
 uniform vec3 uLight, uUp, uSun;
 uniform vec3 uSheet; // cover, exposed diffuse light, contrast power
@@ -126,8 +126,7 @@ vec3 enamel(float s, float u, int kind, vec3 n) {
   float tip = uPlan.x - s;
   grey += (1.0 - smoothstep(0.30, 0.34, tip)) * 0.29 * (1.0 - root);
   grey *= 1.0 - 0.31 * gap(tip - 0.35, 0.009);
-  // The aft portion of each fairing turns with the flap. Its service
-  // joint crosses the crown and continues under the belly.
+  // Service seams on the sides and belly of each track fairing.
   float collar = gap(u - 0.72, 0.0045) + gap(u - 0.19, 0.004);
   float rim = gap(u - 0.737, 0.004);
   if (kind == 17) {

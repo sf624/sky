@@ -573,22 +573,25 @@ Each main flap has one driving arm. Its lower pin carries the flap
 while a rod rocks a beam on the rear spar. A short link from the beam
 sets the angle of the flap. In a section across the hinge we find
 each joint by intersecting two circles, keeping the length of each
-link fixed. The short aft flap turns about a low hinge on the inner
-panel. The joint positions approximate [figure 2.12 of the same
-report](https://ntrs.nasa.gov/api/citations/19960052267/downloads/19960052267.pdf#page=68).
+link fixed. See Rudolph's
+[inboard sketch, figure 1.29](https://ntrs.nasa.gov/api/citations/19960052267/downloads/19960052267.pdf#page=43)
+and [outboard sketch, figure 2.12](https://ntrs.nasa.gov/api/citations/19960052267/downloads/19960052267.pdf#page=68).
 
-The fairings have flat sides and a broad underside joined by rounded
-corners. Each cover narrows behind the trailing edge. A curved cut
-leaves a lip under the links when the rear cover moves with the flap.
-The inner cover is deeper and splits again at the low hinge.
+The fairings have rounded corners, flat sides and a broad underside.
+The channels are open above the links and at the facing ends of
+adjacent sections. The outer flap runs inboard as it travels back.
+Its front pin starts towards the outboard wall of the pocket. Each
+link swings in its own plane perpendicular to the pin. The stack of
+links at each joint sets the length of the pin.
 
-The outer flap moves inboard as it travels back. A fork centred in
-the pocket at rest would push its front pin through the inboard wall.
-The bearing centres can therefore sit at different positions along
-their swept hinge axes. The front pin starts farther outboard and the
-beam's elbow sits farther inboard. The links keep their lengths and
-the planar mechanism still sets the same flap angles. The inner
-fairing has room under the low hinge for the end of the pin.
+The outer drive on the inboard flap has three fairing sections.
+The nose stays on the wing. A separate arm and rod tip the long
+middle cover down. The tail follows the short aft flap around a
+low hinge on the main flap. The second slot opens late. The
+[767-3S2F training manual, ATA 27-50, p. 97](https://studylib.net/doc/25825954/286742389-b767-ata-27-student-book--1-)
+describes a cam separating the aft flap between lever positions 25
+and 30. We approximate its effect over the last 30% of travel from
+takeoff to landing. Those lever positions are settings, not angles.
 
 One inner and five outer slats keep their lips against the fixed
 leading edge at takeoff. As the slot opens on approach, each lip

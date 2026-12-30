@@ -7960,6 +7960,65 @@
    "note": "The inspection eye faces the side of the larger outer track. With the same eye on the earlier geometry the dark end of the axle reads 21. The grey side reads 84. The open pocket behind it still shows the moving linkage."
   },
   {
+   "name": "window-track-trough-650m",
+   "q": "date=200&time=15.1&alt=0.65&speed=0&pane=0&cloud=0&mid=0&cirrus=0&haze=0.96&heading=0&wing=right&row=wing&yaw=-25&pitch=-27&flaps=landing&wingEye=9.4238,-0.8216,6.7555",
+   "reported": "2026-12-30",
+   "wrong": "a painted lid across the track pocket cuts the two rods where they enter the fixed cover",
+   "measures": [
+    {
+     "measure": "lumaPct",
+     "label": "rods in the open channel",
+     "region": [
+      0.49,
+      0.253,
+      0.158,
+      0.067
+     ],
+     "p": 50,
+     "min": 20,
+     "max": 75
+    }
+   ],
+   "bad": "first version of #385",
+   "note": "Look down into the first outer fairing. The white bridge over the rods read 112. The two side walls and the floor remain."
+  },
+  {
+   "name": "window-inboard-boot-650m",
+   "q": "date=200&time=15.1&alt=0.65&speed=0&pane=0&cloud=0&mid=0&cirrus=0&haze=0.96&heading=0&wing=right&row=wing&yaw=-78&pitch=19&flaps=landing&wingEye=9.1827,-4.7198,7.9759",
+   "reported": "2026-12-30",
+   "wrong": "at full flap the short middle cover rotated down with the main panel, exposing the front linkage and hiding the aft hinge",
+   "measures": [
+    {
+     "measure": "lumaPct",
+     "label": "long middle cover",
+     "region": [
+      0.505,
+      0.367,
+      0.079,
+      0.076
+     ],
+     "p": 10,
+     "min": 76,
+     "max": 125
+    },
+    {
+     "measure": "lumaPct",
+     "label": "exposed aft hinge",
+     "region": [
+      0.373,
+      0.431,
+      0.035,
+      0.071
+     ],
+     "p": 50,
+     "min": 18,
+     "max": 67
+    }
+   ],
+   "bad": "first version of #385",
+   "note": "At the outboard end of the inboard flap the forward joint should stay close. Look for the bracket in the opening farther aft. The earlier wing read 57 at the forward linkage and 93 at the aft joint."
+  },
+  {
    "name": "window-approach-650m",
    "q": "date=200&lat=35&time=15.1&alt=0.65&speed=300&pane=0&cloud=0&mid=0&cirrus=0&haze=0.96&heading=125&wing=right&row=wing&flaps=landing",
    "reported": "2026-12-30",
