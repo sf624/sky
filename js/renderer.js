@@ -8,6 +8,7 @@ import { NIGHT, smooth01, ciLightsFor, DAY_BALANCE, alongLine, PICTURE_WHITE, pi
 import { fixedScale, NO_ENLARGE, LAND_ON, GREYS_ON } from './flags.js';
 import { orbitShare, placed, landPlace, landBearing, landWindow, landFrame, bigOn } from './world.js';
 import { cameraOf } from './camera.js';
+import { eye, station, admitted, cupolaPass } from './cupola.js';
 import { nextFrame, soon, slices, shadowLayers } from './slices.js';
 import { countMemory, countDraws, midLines } from './gl.js';
 import { shaderText, shaderFiles, starBytes } from './shaders.js';
@@ -547,6 +548,8 @@ import { playing, pace } from './controls.js';
     // shader "enlarge" and shownSize).
     const cabinPrograms = () => [link('wing', '', false, wingVertex), link('pane')];
     const firstSeat = state.seat ? cabinPrograms() : null;
+    // Compile the window only when the viewer enters the Cupola.
+    let dome = state.cupola ? link('cupola') : null, drawDome = null;
     const dazzle = link('dazzle');   // the sun's, over the canvas (see the shader)
     const enlarge = Q.enlarge && !NO_ENLARGE ? [link('enlarge'), link('enlarge', '#define SHARPEN')] : null;
     gl.flush();
@@ -1445,7 +1448,7 @@ import { playing, pace } from './controls.js';
     const uSteps = U('uSteps');
     const M = {};
     gl.useProgram(mean);
-    for (const n of ['uRes', 'uCam', 'uTan', 'uAlt', 'uCamPast', 'uResPast', 'uWay', 'uTrust', 'uSteps', 'uPass', 'uMoving', ...(upscale ? ['uJitter', 'uFrameRes'] : [])]) {
+    for (const n of ['uRes', 'uCam', 'uTan', 'uAlt', 'uCamPast', 'uTanPast', 'uResPast', 'uWay', 'uTrust', 'uSteps', 'uPass', 'uMoving', ...(upscale ? ['uJitter', 'uFrameRes'] : [])]) {
       M[n] = gl.getUniformLocation(mean, n);
     }
     // Texture units 6 to 9: the new frame and the picture so far.
@@ -1454,7 +1457,7 @@ import { playing, pace } from './controls.js';
     gl.uniform1i(gl.getUniformLocation(show, 'uPicture'), 6);
     const uSize = gl.getUniformLocation(show, 'uSize'), uDither = gl.getUniformLocation(show, 'uDither');
     // The sun's dazzle (the shader "dazzle"): the picture and the last frame.
-    const D = Object.fromEntries(['uSize', 'uSun', 'uTan', 'uLook', 'uCabin', 'uWindow'].map(n => [n, gl.getUniformLocation(dazzle, n)]));
+    const D = Object.fromEntries(['uSize', 'uSun', 'uTan', 'uLook', 'uCabin', 'uWindow', 'uCovered'].map(n => [n, gl.getUniformLocation(dazzle, n)]));
     gl.useProgram(dazzle);
     ['uPicture', 'uFrame', 'uWing'].forEach((n, i) => gl.uniform1i(gl.getUniformLocation(dazzle, n), 6 + i));
     // The enlargement's: its programs' uniforms, and the texture of the
@@ -2282,6 +2285,7 @@ import { playing, pace } from './controls.js';
       }
       // Over it the sun's dazzle, while the sun may be within 26 degrees of
       // the view (0.9 in the shader).
+      const lightInStation = state.cupola ? station(state.sun, v.heading) : null;
       const sunSeen = [0, 1, 2].map(i => cam[3 * i] * state.sun[0] + cam[3 * i + 1] * state.sun[1] + cam[3 * i + 2] * state.sun[2]);
       const normal = outside && seat.draw(v, cam, state, sunSeen, logE ?? firstE, cur, shot, dayCloud().cover);
       const corner = Math.atan(Math.tan(v.fov / 2) * Math.hypot(1, gl.drawingBufferWidth / gl.drawingBufferHeight));
@@ -2294,6 +2298,7 @@ import { playing, pace } from './controls.js';
         gl.activeTexture(gl.TEXTURE0);
         gl.uniform2f(D.uSize, W, H);
         gl.uniform3fv(D.uSun, sunSeen);
+        gl.uniform1f(D.uCovered, lightInStation ? 1 - admitted(lightInStation, eye(v.pitch)) : 0);
         gl.uniform1f(D.uTan, Math.tan(v.fov / 2));
         gl.uniform1f(D.uLook, shownWith.look);
         gl.uniform1i(D.uCabin, outside ? (state.pane ? 2 : 1) : 0);
@@ -2302,6 +2307,14 @@ import { playing, pace } from './controls.js';
         gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_COLOR);
         gl.drawArrays(gl.TRIANGLES, 0, 3);
         gl.disable(gl.BLEND);
+      }
+      if (lightInStation) {
+        if (!dome) {
+          dome = link('cupola');
+          check(programs[programs.length - 1]);
+        }
+        if (!drawDome) drawDome = cupolaPass(gl, dome);
+        drawDome(v, cam, lightInStation);
       }
       gl.useProgram(prog);
     }
@@ -2341,7 +2354,7 @@ import { playing, pace } from './controls.js';
       // and when the place jumps (a weather chosen in the panel moves it;
       // a frame of flight goes at most 0.83 km: 30 000 km/h for 0.1 s).
       // Changing rows also changes the lens, even with the view fixed.
-      const reset = restart || !camPast || fitted === 2 || v.fov !== fovPast || Math.hypot(way[0], way[2]) > 1;
+      const reset = restart || !camPast || fitted === 2 || (!state.cupola && v.fov !== fovPast) || Math.hypot(way[0], way[2]) > 1;
       restart = false;
       const flying = state.speed > 0;
       if (reset || !flying || Math.abs(way[1] - (state.climbed - climbedPast)) > CLIMB_STEP) altSeen = v.alt;
@@ -2369,7 +2382,9 @@ import { playing, pace } from './controls.js';
       // under a wet deck. Changing the glass alone only needs a new display.
       const wetSeat = state.low.wet > 0 && state.seat !== 0;
       const look = [!!aurora, wetSeat, state.time, state.day, state.moonAge, state.lat, state.lon, state.clock, state.haze, builtHaze, state.wind, state.cirrus, altSeen, v.cloud, lowKey(), midOn ? midKey() : '', turned].join();
-      const moved = flying || (!reset && cam.some((c, i) => c !== camPast[i]));
+      // At rest the viewer can still enter or leave the Cupola without
+      // changing the direction of the camera.
+      const moved = flying || (!reset && (v.fov !== fovPast || cam.some((c, i) => c !== camPast[i])));
       const lit = !reset && look !== lookPast;
       // A benchmark needs new pictures even after the camera has come to rest.
       // The flaps, the glass and the choice of seat can change after
@@ -2682,6 +2697,8 @@ import { playing, pace } from './controls.js';
       gl.uniform1f(M.uTan, Math.tan(v.fov / 2));
       gl.uniform1f(M.uAlt, v.alt);
       gl.uniformMatrix3fv(M.uCamPast, false, camPast || cam);
+      // Turning from the round window to the limb changes the lens.
+      gl.uniform1f(M.uTanPast, Math.tan((reset ? v.fov : fovPast) / 2));
       gl.uniform2f(M.uResPast, past.w, past.h);
       gl.uniform3fv(M.uWay, reset ? [0, 0, 0] : way);
       gl.uniform1f(M.uTrust, trust);

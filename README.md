@@ -23,6 +23,9 @@ Click a picture to open the page with that view. On a dark night near
 either magnetic pole you can also [watch the aurora from 11 km](https://sf624.github.io/sky/?date=351&time=22&lat=69.6&lon=24&moon=0&alt=11&yaw=180&pitch=14&cloud=0.4&cirrus=0&speed=900).
 The activity varies with the date and time in the simulation.
 
+[Look down through the ISS Cupola](https://sf624.github.io/sky/?cupola=1&date=80&lat=0&time=12&heading=0&pitch=-90) at 400 km.
+Choose **Horizon** to see the curve of Earth through a side window.
+
 ## How to use it
 
 Drag the view with the mouse or a finger to look around. The view starts

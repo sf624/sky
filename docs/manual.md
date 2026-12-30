@@ -14,7 +14,7 @@ in full: its range, its limits and what it does exactly. To start, the
 - [Language](#language)
 - [What fades](#what-fades)
 - [The panel](#the-panel): [time](#time-and-play), [place and clock](#place-clock-and-moon),
-  [aurora](#aurora), [weather](#weather), [altitude](#altitude), [speed](#speed),
+  [aurora](#aurora), [weather](#weather), [altitude](#altitude), [ISS Cupola](#iss-cupola), [speed](#speed),
   [clouds](#clouds), [sound](#sound-and-volume), [drawing resolution and quality](#drawing-resolution-and-quality)
 - [The address](#the-address)
 - [What it needs](#what-it-needs)
@@ -275,6 +275,24 @@ faster: about 360 m a pixel at 40 km and 3.6 km at 400 km on a desktop.
 For an exact height, type it into the value beside the slider, in m or km.
 A number below 300 is km, from 300 on metres. So type 300 to 400 km with
 "km", as "400 km".
+
+### ISS Cupola
+
+Press **ISS Cupola** beside **Altitude** to look through the round window
+at the ground 400 km below. Drag towards the edge of the window to look
+through one of the six side panes. The stick and the steering keys turn
+your view while the station keeps its heading. **Down** and **Horizon**
+return to [the round window](https://sf624.github.io/sky/?cupola=1&date=80&lat=0&time=12&heading=0&pitch=-90) and a side window.
+Try [a sunset with the Sun just above the limb](https://sf624.github.io/sky/?cupola=1&date=80&lat=0&time=18.7&heading=90&yaw=90&pitch=-17&speed=0).
+
+If you were moving, the ground now passes at 27,600 km/h. If you were
+stopped, the view stays still. Use **Speed** as usual. The page follows
+a straight course over its weather map. It does not track the location
+of the ISS.
+
+Press **ISS Cupola** again for an open view at the same height, or lower
+the altitude to leave. To get back to a particular scene, copy its URL
+before you enter. The Cupola takes the aircraft out of a bank or climb.
 
 ### Speed
 
