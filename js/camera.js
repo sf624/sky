@@ -1,4 +1,4 @@
-import { FOV, AIR_LOOK } from './constants.js';
+import { FOV, RAD, AIR_LOOK } from './constants.js';
 import { state } from './state.js';
 
   // ---------- Drawing ----------
@@ -32,6 +32,9 @@ import { state } from './state.js';
     }
     return m;
   };
+  // The closer row frames the control surfaces with a narrower
+  // lens. Dragging, the HUD, the wing and the sky must all agree.
+  const fieldOfView = () => state.seat && state.overWing ? 34 * RAD : FOV;
   const view = () => ({ yaw: state.yaw, pitch: state.pitch, heading: state.heading, climb: state.climb, bank: state.bank,
-    fov: FOV, alt: state.alt, cloud: state.cloud, look: AIR_LOOK });
-export { airframe, cameraOf, view };
+    fov: fieldOfView(), alt: state.alt, cloud: state.cloud, look: AIR_LOOK });
+export { airframe, cameraOf, view, fieldOfView };

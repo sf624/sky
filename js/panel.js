@@ -1,4 +1,5 @@
-import { RAD, FOV } from './constants.js';
+import { RAD } from './constants.js';
+import { fieldOfView } from './camera.js';
 import { state } from './state.js';
 import { showLabels, hero, panel, fsButton, langSelect } from './labels.js';
 import { heroCanvas, update } from './loop.js';
@@ -17,7 +18,7 @@ import { steers } from './steering.js';
   });
   heroCanvas.addEventListener('pointermove', e => {
     if (!drag) return;
-    const k = FOV / heroCanvas.clientHeight;
+    const k = fieldOfView() / heroCanvas.clientHeight;
     state.yaw = drag.yaw - (e.clientX - drag.x) * k;
     state.pitch = Math.min(90 * RAD, Math.max(-90 * RAD, drag.pitch + (e.clientY - drag.y) * k));
     update();

@@ -32,8 +32,8 @@ each name (`SHADERS`) and the files each root includes (`SHADER_PARTS`),
 and fetches them all at once, with the star catalogue (`DATA_FILES`). A
 `preload` link in the head for each of these files (`as="fetch"
 crossorigin`, the address and mode of the script's fetch) starts every
-fetch while the page is parsed. The vertex shader of every program is a string in
-`js/renderer.js` (`VS`).
+fetch while the page is parsed. The full-screen vertex shader is a string in
+`js/renderer.js` (`VS`). The wing has its own in `js/seat.js` (`wingVertex`).
 
 | File | Name | What it is |
 |---|---|---|
@@ -48,11 +48,14 @@ fetch while the page is parsed. The vertex shader of every program is a string i
 | `show.glsl` | `show` | Copies that picture to the canvas, with dither. |
 | `enlarge.glsl` | `enlarge` | Shows that picture on a canvas with more pixels, enlarged and sharpened, with dither (at `high` and `max`; see [The drawing size](#the-drawing-size)). |
 | `dazzle.glsl` | `dazzle` | Adds light round a bright sun to the finished picture on the canvas. |
+| `wing.glsl` | `wing` | Shades the wing, including its moving flaps and track fairings, into a separate colour and depth buffer. |
+| `pane.glsl` | `pane` | Combines the exterior with the wing and adds the optional light on the pane. |
 | `meter.glsl` | `meter` | Meters the picture for the exposure, block by block. |
 
-Three shaders include `glsl/tone.glsl`. The scene applies the tone curve
+Five shaders include `glsl/tone.glsl`. The scene applies the tone curve
 and display power (`toned`), the meter undoes them (`untoned`), and the
-sun's dazzle does both. Each root includes it once. The page fetches
+sun's dazzle does both. The wing and the pane use its sunlight scale.
+Each root includes it once. The page fetches
 the file only once.
 
 The scene also has 28 parts in `glsl/scene/` (step 5 of
@@ -169,6 +172,8 @@ select).
 | `glsl.js` | The shaders' joiner: `assemble` puts a root file and the files it includes together into one text, with `#line` directives; `withDefines` puts the defines after the `#version` line; `nameLog` names the file and line of each place in a compiler's log. |
 | `shaders.js` | The shaders' files and the data files: the file of each shader (`SHADERS`), the files each root includes (`SHADER_PARTS`), every shader file to fetch (`SHADER_FILES`), the data files fetched with them (`DATA_FILES`: the star catalogue, `STARS`), the fetch of all of them in one round (`loadShaders`; the data files as bytes), the files' texts made the shaders' texts once, right after it, each root joined with its parts (`joinShaders`), the page's one loading of them that every loading of the renderer waits for (`shadersLoaded`), each shader's text and files once it is in (`shaderText`, `shaderFiles`), and the star catalogue's bytes (`starBytes`). |
 | `labels.js` | The panel's elements and the hero's (`hero`, `panel`, `fsButton`, `langSelect`), their labels (`showLabels`, `altText`, `speedText`), the land's line of place names (`landSayPlace`). |
+| `wing.js` | A tapered wing in metres, its controls and elastic bend. |
+| `seat.js` | The wing's projection, indexed mesh, buffers and two draws for the window view. |
 | `renderer.js` | `makeSky`, whole: the renderer (see the next sections), and the land's colours before it (`landBasis`). Its parts share some 45 `let`s across their closures; it cannot be cut without rewriting. |
 | `loop.js` | The frame loop: a frame asked for (`kick`, `update`), the frame itself, the haze rebuilt in slices; the renderer in use (`render`), `loaded`, and the `debug` record of the last frame. |
 | `controls.js` | The panel's sliders and selects: the date and the moon, the weather (`?weather=`), the drawing limit, the altitude, the speed, the time-lapse (`playing`, `pace`, `schedule`), the clock, "here". |
@@ -259,8 +264,8 @@ defaults of any fields it leaves out.
   `camera(yaw, pitch)` gives the column-major `uCam`: right, up, forward.
   With the aircraft banked or climbing, `cameraOf(view)` turns it by the
   aircraft's attitude (see [Steering](#steering)).
-  `uTan` is the tangent of half the vertical field of view (`FOV` = 62
-  degrees for the hero).
+  `uTan` is the tangent of half the vertical field of view (62 degrees
+  by default and 34 over the wing).
 - **Spectra** are twelve wavelengths, 405 to 680 nm in steps of 25 (`WL`),
   stored as `vec4 X[3]`: four wavelengths per `vec4`. Loops run
   `for (int k = 0; k < 3; k++)`. `uWL` holds each wavelength divided by
@@ -528,6 +533,142 @@ holds four digits), is in km/h up to 9999 and in km/s from 10 000 km/h
 on (`speedText`: 7.78 km/s at 28 000). Before, the slider ran from
 0 to 3000 km/h in steps of 50, and `?speed=` above 3000 flew at 3000.
 
+## The window seat
+
+The rear seat looks 85° from the heading. The seat over the wing
+moves the eye 5.35 m forward, 0.36 m lower and 0.12 m inboard.
+It looks 77.5° to the side, 7° down, with a 34° vertical field.
+The sky, wing, HUD and drag sensitivity use the same choice of lens.
+Changing seats keeps the heading and flight controls in place. In metres relative to the eye, the wing runs along
+the aircraft's right axis or its negative. Its vertices follow a
+cambered section along a swept span. The planform follows the
+[767-300 without winglets](https://www.boeing.com/commercial/airports/3-view).
+From the window to the tip is about 21.35 m. The quarter chord sweeps
+back about 31° on the outer panel. The reference plane rises at 6°
+([B767 basic data, appendix B](https://ansv.it/wp-content/uploads/2020/07/EI-CXO-ansv.pdf#page=72)).
+The chord, thickness and incidence decrease towards the rounded cap.
+The trailing edge changes sweep on both sides of the inner aileron.
+The exposed outboard flap tapers from about 0.87 m to 0.39 m along
+the direction of flight.
+Two tracks sit below the outboard flap and one below the inner panel.
+A short tube projects beside the flap and six static wicks extend
+from the outer trailing edge.
+
+The moving surfaces follow the description and drawings in
+[Rudolph, *High-Lift Systems on Commercial Subsonic Airliners*, §2.1.6](https://ntrs.nasa.gov/api/citations/19960052267/downloads/19960052267.pdf#page=66).
+The mesh includes the leading part of the flap under the spoiler.
+At takeoff it slides aft through about 85% of this overlap and turns
+down 15°. The links lift the nose of the flap back towards the
+spoiler as it turns. A narrow slot remains, hidden from the seat
+by the lip. Its shadow travels across the curved surface. The
+single outer flap runs normal to its leading edge,
+about 25° inboard of straight aft. On approach it turns down to 43°.
+The inner flap runs straight aft and reaches 36°. Its smaller second
+element turns another 24.5° relative to the first. The aileron between
+the flaps droops on its own hinge. The front of each fairing stays
+on the wing. The rest follows the flap.
+
+One inner and five outer slats keep their lips against the fixed
+leading edge at takeoff. As the slot opens on approach, each lip
+descends in proportion to the depth of its recess. A uniform drop
+would cut through the thinner nose near the tip.
+Two inner and four outer spoilers cover recesses above the flaps.
+Only the touchdown setting lifts all six to 60° and unloads
+the wing. See the [Boeing figures in NTSB report NYC96IA116, p. 8](https://data.ntsb.gov/carol-repgen/api/Aviation/ReportMain/GenerateNewestReport/39102/pdf#page=8).
+The scene models neither a runway nor wheel contact. Pivots, clearances,
+fairings and link shapes are visual approximations. Each vertex
+names a track and pivot. Each end of a strut can follow its own track.
+
+In automatic mode, two smooth ramps reduce flap extension, one from
+1.42 to 1.93 km and one from 570 to 740 km/h. The remaining fractions
+multiply. A nose-down attitude of about 2.3°, a speed below 320 km/h
+and a height below 530 m give the full landing setting. The extra
+stroke eases out by level flight, 425 km/h or 1.12 km.
+
+A new selection in flight starts from the current extension, even
+when a previous command is still in progress. The three strokes use
+the flight clock. For the demonstration allow six seconds to reach
+takeoff, six more for approach and 1.1 to raise the spoilers. These
+are playback timings. Retraction runs in reverse order. A link or
+a selection at zero speed sets the position immediately.
+
+After moving the parts, the vertex shader adds one quadratic bend to the
+reference shape. In straight flight it lifts the tip by about 1.2 m. This is
+a visual estimate from a [767-300 in cruise](https://mattari55.com/jal-b767flight-23years/)
+and a [closer view of a 767 wing](https://commons.wikimedia.org/wiki/File:767_Wing_%283837849595%29.jpg).
+The model has no fuel distribution or structural analysis. Banking
+adds load and the flight clock drives a small vibration. Setting speed
+to zero stops this clock and holds the speed used for bend and flap
+extension. A still view starts with the wing as at 500 km/h. The
+position and normal use the same bend. The projection uses the
+aircraft's basis in the camera's axes and the sky's field of view.
+
+The wing and the window never enter the running mean or the light
+meter. On a settled view a change of side or glass can reuse the last
+sky picture. The renderer only has to present the view again. Entering
+or leaving a window seat under a wet deck also changes the meter, so
+the renderer includes that choice in the key for a change of light.
+
+In daylight `dayCloud` weighs the wet cover above the seat. It eases
+to zero as the aircraft climbs out through the top, including the
+middle layer when it covers the low deck. Under a closed ceiling the
+camera can adapt to the dimmer light and lift a flat grey view. In the
+cloud it limits how much a bright gap near the sun affects exposure.
+The balance removes part of a warm cast only where the measured
+picture is warmer than the light. Switching off the glass leaves this
+exposure in place. Choosing **Off** under **Wing** restores the usual
+reading even in wet cloud.
+
+The optional passes run after the mean and meter. The exterior goes to
+a texture at canvas size. With a seat selected, `wing` draws a mesh to
+a transparent target with its own depth test. At up to 1080p it draws
+twice the width and height where the texture limit permits. The sky's
+picture, current frame and packed distances are on units 6, 7 and 8.
+The centre panels take less light than the pale trailing panels.
+Under a low deck or a middle sheet, `wingSky` uses the light from
+the white balance calculation and the mean optical depth of each
+layer to estimate the daylight on a level white surface. The upper
+skin still receives that light when a look down fills the view with
+sea. The shader reduces the contribution on tilted surfaces and
+where the direct beam gets through. It shades the linkages in the
+opening after adding the light from above.
+Small changes in surface slope at ribs and hinges move the highlights
+as the wing bends. The clear coat reflects a blurred sample of the
+visible sky in the mirror direction, falling back to the upper sky
+when the ray leaves the view. The shader undoes the tone curve to
+add this light, the direct glint and the diffuse light on the paint.
+The fuselage can shade the root and the flap shades the track fairing.
+The [767 equipment list, pp. 33-11 and 33-13](https://wwwapps2.tc.gc.ca/saf-sec-sur/2/MEL-LEM/tcbbs/mmels/B_767.pdf#page=223)
+distinguishes forward and aft position lights from the white strobes.
+The shader draws each pair of steady lamps as one small patch of
+light. The leading edge hides most of the red or green lens from
+this seat. Only a little colour reaches the top of the cap at night.
+The white aft light has a small bright core. The strobe uses the
+flight clock and starts between flashes. Lens sizes, brightness
+and the amount of spill are visual estimates.
+
+The fog between the window and the wing is an estimate. The stored
+distances describe scattering along much longer rays. A single short
+path along the edge of a cloud can hide the wingtip for one frame.
+The shader averages the local extinction over 16 rays. Above a light
+haze it also samples 12 rays over a wider angle, including a row at
+the height of the point on the wing. Their harmonic mean limits the
+local estimate. Adding 0.8 per kilometre to each of these 12 values
+keeps a clear ray at finite weight. A thin streak across clear air has
+little effect. In uniform fog the local estimate passes unchanged.
+
+The canvas draw `pane` reads the exterior, the frame and the wing on
+those units. Linear sampling resolves the premultiplied wing over the
+exterior. Dust and reflections follow the intersection of the view ray
+with a plane 18 cm from the eye. Under a wet deck, light catches the
+drops at different angles as the camera moves. The same cover gives
+the paint a wetter sheen. Both `pane` and `dazzle` include
+`glsl/window.glsl` to estimate the fraction of the solar disc that the
+wing covers. They apply this to the light on the window and to the
+glare around the sun. The default view allocates no cabin
+targets and links neither program. Switching off releases the extra
+textures and framebuffers. No previous sky picture contains the wing.
+
 ## Steering
 
 The aircraft is steered (`fly`, in the wiring of the script, once a frame
@@ -612,7 +753,7 @@ the overlays; it takes no pointer, so a drag on it turns the eye.
 - **A glass fixed to the airframe.** A plane square to the nose at a
   distance of 1, with the aircraft's right and up as its axes
   (`airframe`, which `cameraOf` uses too); every point of it is projected
-  with the picture's own camera (`cameraOf`, the vertical field `FOV`, the
+  with the picture's own camera (`cameraOf`, the vertical field of view, the
   canvas's CSS size). So it sits round the nose wherever the eye looks:
   ahead it fills the middle of the view, with the eye 20 degrees aside it
   is seen 20 degrees aside (a little askew, as a glass seen at a slant),

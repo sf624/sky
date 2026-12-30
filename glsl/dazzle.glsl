@@ -3,6 +3,7 @@ precision highp float;
 precision highp int;
 precision highp sampler2D;
 #include "tone.glsl"
+#include "window.glsl"
 
 // The sun's dazzle: its light strayed in a lens or an eye, over the picture
 // on the canvas. A burnt-out core with a steep shoulder, a faint veil, and
@@ -31,6 +32,9 @@ uniform sampler2D uFrame;     // the last frame: its first three pixels hold the
 uniform vec2 uSize;           // of the canvas
 uniform vec3 uSun;            // the sun's direction in the camera's axes: right, up, forward
 uniform float uTan;           // tan(vertical fov / 2)
+uniform int uCabin;           // 0 exterior, 1 wing, 2 wing and glazing
+uniform sampler2D uWing;      // the wing's coverage in alpha
+uniform vec3 uWindow;         // the outward normal of the pane in camera axes
 uniform float uLook;          // the power of the picture's look
 out vec4 outColor;
 
@@ -71,6 +75,10 @@ float rays(float a, float t, float n, float on, vec2 wide, vec2 len, float pix, 
 void main() {
   vec3 light = SUN_CODE * vec3(texelFetch(uFrame, ivec2(0), 0).a, texelFetch(uFrame, ivec2(1, 0), 0).a, texelFetch(uFrame, ivec2(2, 0), 0).a);
   float reach = dot(light, LUMA);
+  if (uCabin != 0) {
+    light *= 1.0 - screened(uWing, uSun, uSize, uTan);
+    reach = dot(light, LUMA);
+  }
   vec3 d = normalize(vec3((gl_FragCoord.xy * 2.0 - uSize) * uTan / uSize.y, 1.0)), off = d - uSun;
   float mu = dot(d, uSun);
   if (reach < REACH_MIN || mu < 0.9) discard;
@@ -89,6 +97,12 @@ void main() {
   float ray = 2.2 * rays(a, t, 29.0, 0.15, vec2(0.4, 1.0), vec2(0.4, 1.85), pix, 5500.0)
             + 1.9 * rays(a, t, 61.0, 0.1, vec2(0.4, 0.9), vec2(0.3, 1.35), pix, 5700.0)
             + 1.3 * rays(a, t, 97.0, 0.0, vec2(0.4, 0.9), vec2(0.2, 1.0), pix, 5900.0);
+  // Scatter in the two panes softens the starburst of a bare lens.
+  float glass = uCabin == 2 ? glazing(dot(d, uWindow)) : 0.0;
+  if (glass > 0.0) {
+    ray *= 1.0 - 0.72 * glass;
+    fringe = mix(fringe, 0.45, 0.48 * glass);
+  }
   float strayed = BURNT.x * pow(t, -BURNT.y) * max(1.0 + 1.6 * reach * (fringe - 0.45), 0.0)
                 + VEIL.x / (t * t) / (1.0 + pow(t * CORE / VEIL.y, 2.0)) * lifts
                 + ray * reach * mix(0.1, 1.0, lifts) * pow(t, -1.1);
@@ -98,6 +112,11 @@ void main() {
   // blue.
   vec3 col = behind + strayed * mix(light / reach, behind / level, 0.7 * lifts / (1.0 + strayed));
   // (Light far too strong for the screen turns white, as in fs.)
+  if (glass > 0.0) {
+    float halo = mix(0.48, 0.18, smoothstep(0.42, 0.9, reach));
+    float aureole = halo * glass * reach * smoothstep(0.9, 0.975, mu) / (1.0 + deg * deg / 172.0);
+    col += aureole * light * vec3(1.11, 1.21, 0.73);
+  }
   float lum = dot(col, LUMA);
   // Leave the colour of a bright cloud alone where the dazzle fades to nothing.
   float white = 0.85 * smoothstep(1.0, 6.0, lum) * smoothstep(0.0, 1.0, strayed);
