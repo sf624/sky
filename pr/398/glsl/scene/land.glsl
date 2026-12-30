@@ -23,7 +23,7 @@ uniform vec4 uLandRGB[9];
 // What each layer holds: the tile's ix and iy, how far it has faded in (0
 // to 1), and its kind (1: an image; 0: a tile with neither land nor water
 // of its own colour, not loaded: the open sea; -1: nothing yet).
-uniform vec4 uLandSlot[52];
+uniform vec4 uLandSlot[56];
 // The eye in level 1's and level 2's tiles (x east from 180 W, y south from
 // the north pole): each level fades out from 1 to 1.5 tiles away from it,
 // inside the window it has round the eye.
