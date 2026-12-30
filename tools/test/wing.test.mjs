@@ -212,6 +212,8 @@ test('a second slot opens only on the inner flap and only for landing', () => {
   close(lift[1], 15);
   close(lift[2], 15);
   close(lift[3], 0);
+  for (const landing of [0.25, 0.5, 0.7]) close(angles({ ...approach, landing })[3], 0);
+  close(angles({ ...approach, landing: 0.85 })[3], 12.25);
   const down = angles(approach);
   close(down[1], 43);
   close(down[2], 36);
@@ -292,14 +294,16 @@ test('four outer and two inner spoilers pivot separately above the flap tracks',
   };
   assert.deepEqual(patches(16), [6, 6, 5, 5, 5, 5]);
   assert.deepEqual(patches(14), [8, 8, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7]);
-  assert.deepEqual(patches(6), [0, 2, 3, 0, 1, 0, 1]);
+  assert.deepEqual(patches(6), [0, 13, 3, 0, 1, 0, 1]);
   const links = new Set();
   for (let i = 0; i < indices.length; i += 3) {
     const a = STRIDE * indices[i], b = STRIDE * indices[i + 2];
     if (![7, 18].includes(vertices[a + 7])) continue;
     links.add([vertices[a + 11], vertices[b + 11]].sort().join('-'));
   }
-  for (const pair of ['0-1', '0-2', '2-3', '0-5', '0-6', '0-7', '0-8']) assert.ok(links.has(pair), pair);
+  // Slat and spoiler struts have a moving end. Flap links have
+  // their own rigid paths. Check their common pins below.
+  for (const pair of ['0-5', '0-6', '0-7', '0-8']) assert.ok(links.has(pair), pair);
 });
 
 test('the jacks and hinges stay below the stowed spoiler skins', () => {
@@ -401,7 +405,7 @@ test('each track tapers to a rounded box section behind the trailing edge', () =
 });
 
 function trackPoint(paths, { at: [x, y, z], axis: [h, w, scale, part] }) {
-  const sweep = [1, 9, 11].includes(part) ? SWEEP : 0;
+  const sweep = [1, 9, 11, 14, 16].includes(part) ? SWEEP : 0;
   const c = Math.cos(sweep);
   const move = (index, height, forward) => {
     const [sin, turn, aft, drop] = paths.slice(index * 4, index * 4 + 4);
@@ -416,56 +420,146 @@ function trackPoint(paths, { at: [x, y, z], axis: [h, w, scale, part] }) {
   return [x, y, z];
 }
 
-test('the moving front pin and fork fit between the sides of both fixed outer fairings', () => {
-  const { vertices: v } = geometry;
-  for (const s of TRACKS) {
-    let width = 0;
-    const front = [];
-    for (let i = 0; i < v.length; i += STRIDE) {
-      const x = Math.abs(v[i] + s), kind = v[i + 7], part = v[i + 11];
-      if (x > 0.35) continue;
-      if (kind === 6 && part === 0) width = Math.max(width, x);
-      // The front bearing is forward of the flap's local origin.
-      // The rear lug is free to leave the pocket through the opening.
-      if (kind === 7 && part === 1 && v[i + 2] > v[i + 9]) {
-        front.push({ at: v.slice(i, i + 3), axis: v.slice(i + 8, i + 12) });
-      }
+test('no lid crosses a linkage pocket or closes the facing ends of two fairings', () => {
+  const { vertices: v, indices } = geometry;
+  // The only surface reaching the centre plane of a pocket is its
+  // floor. Check faces spanning that plane as well as vertices on it.
+  let track = -1;
+  const spans = [3.8, ...TRACKS], checked = [0, 0, 0];
+  for (let j = 0; j < indices.length; j += 3) {
+    const i = indices[j] * STRIDE;
+    if (v[i + 7] === 6 && v[i + 6] === 0) track = spans.findIndex(x => Math.abs(x + v[i]) < 0.04);
+    if (track < 0) continue;
+    if (![2, 3, 6].includes(v[i + 7])) {
+      track = -1;
+      continue;
     }
-    assert.ok(front.length && width > 0);
-    for (let i = 0; i <= 40; i++) {
-      const paths = wingPaths({ flap: Math.min(i / 20, 1), landing: Math.max(i / 20 - 1, 0), brake: 0 });
-      const reach = Math.max(...front.map(p => Math.abs(trackPoint(paths, p)[0] + s)));
-      assert.ok(reach < width, 'pin at ' + s + ' m reaches ' + reach + ' m, half width ' + width);
+    if (v[i + 6] < 0.12 || v[i + 6] > 0.70) continue;
+    const s = spans[track];
+    const face = [i, STRIDE * indices[j + 1], STRIDE * indices[j + 2]];
+    const offsets = face.map(k => v[k] + s);
+    if (Math.max(...offsets) < -0.001 || Math.min(...offsets) > 0.001) continue;
+    const high = Math.max(...face.map(k => v[k + 1]));
+    assert.ok(section(s, 1, 0)[1] - high > 0.13, 'closed pocket at ' + s + ' m, station ' + v[i + 6]);
+    checked[track]++;
+  }
+  for (const n of checked) assert.ok(n > 40);
+});
+
+test('at full extension the middle cover stays with the nose and exposes the aft hinge', () => {
+  const { vertices: v } = geometry;
+  const pairs = [0, 13, 3].map(part => {
+    const edge = [];
+    for (let i = 0; i < v.length; i += STRIDE) {
+      if (v[i + 7] !== 6 || v[i + 11] !== part || Math.abs(v[i] + 3.8) > 1e-4) continue;
+      edge.push({ at: v.slice(i, i + 3), axis: v.slice(i + 8, i + 12) });
+    }
+    return [edge[0], edge.at(-1)];
+  });
+  const distance = (a, b) => Math.hypot(a[1] - b[1], a[2] - b[2]);
+  const slope = (a, b) => Math.atan2(a[1] - b[1], a[2] - b[2]) * 180 / Math.PI;
+  for (const step of [0, 1, 2]) {
+    const paths = wingPaths({ flap: Math.min(step, 1), landing: Math.max(0, step - 1), brake: 0 });
+    const [[, nose], [a, b], [c, d]] = pairs.map(row => row.map(p => trackPoint(paths, p)));
+    assert.ok(distance(nose, a) < 0.04);
+    if (!step) assert.ok(distance(b, c) < 0.03);
+    if (step === 2) {
+      assert.ok(distance(b, c) > 0.24);
+      assert.ok(distance(a, b) > distance(c, d));
+      assert.ok(slope(a, b) > 10 && slope(a, b) < 22);
+      assert.ok(slope(c, d) > 37 && slope(c, d) < 49);
     }
   }
 });
 
-test('the flap moves mostly aft at first and the track links keep their lengths', () => {
+test('the moving front pin and fork fit between the sides of both fixed outer fairings', () => {
   const { vertices: v, indices } = geometry;
-  // Find the links whose ends ride on different joints. Opposite
-  // points on each ten-sided rim give the centre of its bearing.
-  const links = [];
-  const centre = i => [0, 1, 2].map(j => (v[i + j] + v[i + 5 * STRIDE + j]) / 2);
-  const end = i => ({ at: centre(i), axis: v.slice(i + 8, i + 12) });
-  let last = -1;
-  for (let i = 0; i < indices.length; i += 3) {
-    const a = indices[i] * STRIDE, b = indices[i + 2] * STRIDE;
-    const first = indices[i] > last;
-    last = Math.max(last, indices[i], indices[i + 1], indices[i + 2]);
-    if (!first || v[a + 7] !== 7) continue;
-    const j = b - STRIDE;
-    if (['0-1', '0-2', '0-9', '0-10', '11-9', '12-10', '9-1', '10-2', '2-3'].includes(v[a + 11] + '-' + v[j + 11])) {
-      links.push([end(a), end(j)]);
+  for (const s of TRACKS) {
+    // The wall curves around the lower lip and narrows towards the
+    // nose. Interpolate the actual inner face at the depth of the pin.
+    const wall = [];
+    for (let i = 0; i < indices.length; i += 3) {
+      const a = indices[i] * STRIDE;
+      if (v[a + 7] !== 3 || v[a + 11] !== 0 || !v[a + 10] || Math.abs(v[a] + s) > 0.35) continue;
+      const b = indices[i + 1] * STRIDE, c = indices[i + 2] * STRIDE;
+      const dy = v[b + 1] - v[a + 1], dz = v[b + 2] - v[a + 2];
+      const ey = v[c + 1] - v[a + 1], ez = v[c + 2] - v[a + 2];
+      const area = dy * ez - dz * ey;
+      if (Math.abs(area) > 1e-8) wall.push({ a, b, c, dy, dz, ey, ez, area });
+    }
+    let hits = 0;
+    const front = [];
+    for (let i = 0; i < v.length; i += STRIDE) {
+      const x = Math.abs(v[i] + s), kind = v[i + 7], part = v[i + 11];
+      if (x > 0.35) continue;
+      // The front bearing is forward of the flap's local origin.
+      // The rear lug is free to leave the pocket through the opening.
+      if (kind === 7 && (part === 1 || part === 11) && v[i + 2] > v[i + 9]) {
+        front.push({ at: v.slice(i, i + 3), axis: v.slice(i + 8, i + 12) });
+      }
+    }
+    assert.ok(front.length && wall.length);
+    for (let i = 0; i <= 40; i++) {
+      const paths = wingPaths({ flap: Math.min(i / 20, 1), landing: Math.max(i / 20 - 1, 0), brake: 0 });
+      for (const p of front) {
+        const [x, y, z] = trackPoint(paths, p);
+        for (const { a, b, c, dy, dz, ey, ez, area } of wall) {
+          const h = y - v[a + 1], t = z - v[a + 2];
+          const u = (h * ez - t * ey) / area, w = (t * dy - h * dz) / area;
+          if (u < 0 || w < 0 || u + w > 1) continue;
+          const face = s + v[a] + u * (v[b] - v[a]) + w * (v[c] - v[a]);
+          assert.ok((x + s) * Math.sign(face) < Math.abs(face), 'side wall at ' + s + ' m, step ' + i);
+          hits++;
+        }
+      }
+    }
+    assert.ok(hits > 100);
+  }
+});
+
+test('the flap moves mostly aft at first and links pivot on common bearings throughout the stroke', () => {
+  // Each cap has a fan of triangles with a repeated centre. Look along
+  // the axis of each pin to find the members it joins in the mesh.
+  const { vertices: v } = geometry;
+  const pins = [];
+  for (let i = 0; i < v.length; i += STRIDE) {
+    if (v[i + 7] !== 7) continue;
+    const at = v.slice(i, i + 3), axis = v.slice(i + 8, i + 12);
+    const same = j => at.every((x, k) => x === v[j + k]);
+    if (same(i - STRIDE) || !same(i + STRIDE) || !same(i + 2 * STRIDE)) continue;
+    const sweep = -at[0] < INNER ? 0 : SWEEP;
+    const point = ([x, y, z]) => [z * Math.cos(sweep) - x * Math.sin(sweep), y];
+    const [z, y] = point(at);
+    let pin = pins.find(p => Math.hypot(z - p.z, y - p.y) < 0.00001);
+    if (!pin) {
+      pin = { z, y, point, paths: new Map(), shaft: [], eyes: [] };
+      pins.push(pin);
+    }
+    pin.paths.set(axis[3], { at, axis });
+    // Twelve sectors on a pin cap and eight on a link's round end.
+    const d = at[0] * Math.cos(sweep) + at[2] * Math.sin(sweep);
+    (same(i + 12 * STRIDE) ? pin.shaft : pin.eyes).push(d);
+  }
+  const joints = pins.filter(p => p.paths.size > 1);
+  // Seven bearings per drive and four more on the middle and rear covers.
+  assert.equal(joints.length, 25);
+  for (const { shaft, eyes } of joints) {
+    // End faces of both inboard forks must fit on their own pins.
+    for (const d of eyes) assert.ok(shaft.some((a, i) => i % 2 === 0 && a < d && d < shaft[i + 1]));
+    if (shaft.length === 2) {
+      close(Math.min(...eyes) - shaft[0], 0.002, 0.0004);
+      close(shaft[1] - Math.max(...eyes), 0.002, 0.0004);
     }
   }
-  assert.equal(links.length, 26);
-  const length = (p, q) => Math.hypot(...p.map((x, i) => x - q[i]));
   for (let n = 0; n <= 290; n++) {
     const paths = wingPaths({ flap: Math.min(1, n / 190), landing: Math.max(0, (n - 190) / 100), brake: 0 });
     if (n === 120) {
       assert.ok(paths[6] > 0.43 && paths[6] < 0.53);
       assert.ok(Math.abs(paths[4]) < Math.sin(4 * Math.PI / 180));
     }
-    for (const [a, b] of links) close(length(trackPoint(paths, a), trackPoint(paths, b)), length(a.at, b.at), 0.00001);
+    for (const pin of joints) {
+      const [[x, y], ...others] = [...pin.paths.values()].map(p => pin.point(trackPoint(paths, p)));
+      for (const [u, v] of others) close(Math.hypot(u - x, v - y), 0, 0.00001);
+    }
   }
 });
