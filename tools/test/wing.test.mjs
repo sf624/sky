@@ -348,7 +348,7 @@ test('changing rows changes the lens only while there is a seat', () => {
   }
 });
 
-test('each track fairing touches the lower skin without breaking through the upper skin', () => {
+test('each track fairing follows the lower skin without breaking through the upper skin', () => {
   const { vertices } = geometry;
   let attached = false;
   const ends = [];
@@ -358,7 +358,7 @@ test('each track fairing touches the lower skin without breaking through the upp
     const front = section(s, 0)[2], u = (front - z) / (front - section(s, 1)[2]);
     if (u <= 1) {
       assert.ok(y < section(s, u)[1]);
-      if (y >= section(s, u, -1)[1]) attached = true;
+      if (Math.abs(y - section(s, u, -1)[1]) < 0.008) attached = true;
     }
     if (t === 1 && vertices[i - STRIDE + 6] < 1) {
       assert.ok(attached && u > 1);
@@ -419,6 +419,83 @@ function trackPoint(paths, { at: [x, y, z], axis: [h, w, scale, part] }) {
   move(part === 3 ? 2 : part, h, w);
   return [x, y, z];
 }
+
+// Cast up through the actual triangulated mesh after the same hinge
+// transforms as in the shader. Only visit triangles in this span bin.
+function underside(paths) {
+  const { vertices: v, indices } = geometry;
+  const bins = new Map(), points = new Map();
+  const point = i => {
+    if (!points.has(i)) points.set(i, trackPoint(paths, {
+      at: v.subarray(i, i + 3), axis: v.subarray(i + 8, i + 12),
+    }));
+    return points.get(i);
+  };
+  for (let j = 0; j < indices.length; j += 3) {
+    const i = indices[j] * STRIDE, kind = v[i + 7];
+    // The fixed lower skin has no hinge. The small faces around
+    // the edge of the shell use the same paint but have a pivot.
+    if (!(kind === 2 && v[i + 10] === 0) && ![5, 8, 13].includes(kind)) continue;
+    const a = point(i), b = point(indices[j + 1] * STRIDE), c = point(indices[j + 2] * STRIDE);
+    const dx = b[0] - a[0], dz = b[2] - a[2], ex = c[0] - a[0], ez = c[2] - a[2];
+    const area = dx * ez - dz * ex;
+    if (Math.abs(area) < 1e-10) continue;
+    const face = { a, dx, dz, ex, ez, area, dy: b[1] - a[1], ey: c[1] - a[1] };
+    const lo = Math.floor(4 * Math.min(a[0], b[0], c[0]));
+    const hi = Math.floor(4 * Math.max(a[0], b[0], c[0]));
+    for (let k = lo; k <= hi; k++) {
+      if (!bins.has(k)) bins.set(k, []);
+      bins.get(k).push(face);
+    }
+  }
+  return (x, z) => {
+    let height = Infinity;
+    for (const { a, dx, dz, ex, ez, area, dy, ey } of bins.get(Math.floor(4 * x)) || []) {
+      const u = ((x - a[0]) * ez - (z - a[2]) * ex) / area;
+      const w = ((z - a[2]) * dx - (x - a[0]) * dz) / area;
+      if (u >= 0 && w >= 0 && u + w <= 1) height = Math.min(height, a[1] + u * dy + w * ey);
+    }
+    return height;
+  };
+}
+
+test('the lower panels hide the transverse pipes with flaps stowed', () => {
+  const floor = underside(wingPaths({ flap: 0, landing: 0, brake: 0 }));
+  const { vertices: v, indices } = geometry;
+  let inner = 0, outer = 0;
+  // The tubes have rings at their ends only. Check the intervening
+  // span as well, leaving room for the slots inside each fairing.
+  for (let j = 0; j < indices.length; j += 3) {
+    const a = indices[j] * STRIDE, b = indices[j + 2] * STRIDE;
+    if (v[a + 7] !== 15) continue;
+    for (const t of [0, 0.25, 0.5, 0.75, 1]) {
+      const at = i => v[a + i] + t * (v[b + i] - v[a + i]);
+      const s = -at(0);
+      if ([3.8, ...TRACKS].some(x => Math.abs(x - s) < 0.25)) continue;
+      assert.ok(floor(-s, at(2)) < at(1), 'exposed pipe at ' + s);
+      if (s < INNER) inner++;
+      else outer++;
+    }
+  }
+  assert.ok(inner && outer);
+});
+
+test('the fairing shoulders stay below both flap elements throughout extension', () => {
+  const { vertices: v } = geometry;
+  for (const step of [0, 0.2, 0.4, 0.9, 1, 1.2, 1.8, 2]) {
+    const paths = wingPaths({ flap: Math.min(step, 1), landing: Math.max(step - 1, 0), brake: 0 });
+    const floor = underside(paths);
+    const seen = new Set();
+    for (let i = 0; i < v.length; i += STRIDE) {
+      if (v[i + 7] !== 6) continue;
+      const [x, y, z] = trackPoint(paths, { at: v.subarray(i, i + 3), axis: v.subarray(i + 8, i + 12) });
+      const gap = floor(x, z) - y;
+      assert.ok(gap > 0, 'skin penetration of ' + -gap + ' m at ' + -x + ', step ' + step);
+      if (Number.isFinite(gap)) seen.add(v[i + 11]);
+    }
+    assert.deepEqual(seen, new Set([0, 1, 3, 13]));
+  }
+});
 
 test('no lid crosses a linkage pocket or closes the facing ends of two fairings', () => {
   const { vertices: v, indices } = geometry;
