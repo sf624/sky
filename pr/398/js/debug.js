@@ -70,6 +70,7 @@ import { named, choice, level } from './quality.js';
       dpr: window.devicePixelRatio || 1, quality: level, choice,
       frameMs: debug.at && performance.now() - debug.at < 1000 ? rounded(debug.ms, 1) : null,
       exposure: typeof E === 'number' ? rounded(E, 3) : null,
+      map: LAND_ON ? hero.dataset.land || 'waiting' : null,
     };
   }
   window.__debug = debugData;
@@ -80,7 +81,8 @@ import { named, choice, level } from './quality.js';
     box.head.textContent = `build ${d.build}\n${d.renderer || 'no renderer yet'}\n` +
       `${frame}picture ${d.picture ? d.picture.join('x') : '-'}, canvas ${d.canvas.join('x')}, CSS ${d.css.join('x')}, DPR ${rounded(d.dpr, 2)}\n` +
       `quality ${d.quality || '-'}${d.choice === 'auto' ? ' (auto)' : ''}, ${d.frameMs === null ? 'at rest' : d.frameMs + ' ms a frame'}, ` +
-      `exposure ${d.exposure === null ? '-' : d.exposure + ' (log2)'}`;
+      `exposure ${d.exposure === null ? '-' : d.exposure + ' (log2)'}` +
+      (d.map ? `\nmap ${d.map}` : '');
     // The line breaks after each &, not inside a number.
     box.line.replaceChildren(...d.query.split('&').flatMap((p, i) => [document.createTextNode((i ? '&' : '?') + p), document.createElement('wbr')]));
     box.url = d.url;

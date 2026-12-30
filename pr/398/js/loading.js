@@ -60,4 +60,26 @@ function loadingPanel(hero) {
   return { start, update, stop, files: (n, total) => update('loadFiles', n / total, n + ' / ' + total) };
 }
 
-export { loadingPanel };
+// Tell the user why the first picture shows sea even over land. Once
+// the initial map has settled, routine tile changes in flight stay quiet.
+function mapNotice(el) {
+  let initial = true, last;
+  return (status, failed) => {
+    const key = failed ? 'landUnavailable' : status === 'failed' ? 'landPartial'
+      : initial && status === 'loading' ? 'landLoading' : '';
+    if (status !== 'loading') initial = false;
+    if (key === last) return;
+    last = key;
+    if (!key) {
+      el.hidden = true;
+      return;
+    }
+    if (el.dataset.t !== key) {
+      el.dataset.t = key;
+      el.textContent = TEXT[LANG][key];
+    }
+    el.hidden = false;
+  };
+}
+
+export { loadingPanel, mapNotice };

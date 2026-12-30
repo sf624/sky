@@ -17,6 +17,7 @@ import { withDefines, nameLog } from './glsl.js';
 import { COLOUR_LAYERS, GLOBAL, RELIEF_LAYERS, PATCH, nextPatch, refineRelief, reliefDecoder, groundHeight, groundOrigin } from './relief.js';
 import { celestial } from './celestial.js';
 import { landSayPlace } from './labels.js';
+import { mapNotice } from './loading.js';
 import { auroraFor, auroraClock, LINES } from './aurora.js';
 import { playing, pace } from './controls.js';
   const WEAK_CHROMA = [0.3, 0.8];
@@ -490,11 +491,16 @@ import { playing, pace } from './controls.js';
     // others, or while a tile waits to be tried again. (Not there without ?land=1.) eased: whether this frame is
     // still easing to the tiles (landEasing).
     const landHero = document.querySelector('.hero');
-    if (LAND_ON && landHero) landHero.dataset.land = 'loading';
+    const notice = LAND_ON && mapNotice(landHero.querySelector('.map-status'));
+    if (LAND_ON) {
+      landHero.dataset.land = 'loading';
+      notice('loading', false);
+    }
     const landSay = eased => {
       const busy = land.state !== 'ready' || land.queue.length || land.fetching || land.putting || land.tries.size || land.fading > 0 || eased;
       const v = land.state === 'failed' || land.failed.size ? 'failed' : busy ? 'loading' : 'ready';
-      if (landHero && landHero.dataset.land !== v) landHero.dataset.land = v;
+      if (landHero.dataset.land !== v) landHero.dataset.land = v;
+      notice(v, land.state === 'failed');
     };
     const landStop = err => {
       if (lost) return;
@@ -556,7 +562,14 @@ import { playing, pace } from './controls.js';
           gl.deleteFramebuffer(land.frame);
           throw new Error('out of memory for the tiles');
         }
-        for (let iy = 0; iy < 2; iy++) for (let ix = 0; ix < 4; ix++) landWant(0, ix, iy, ix + 4 * iy);
+        // Request the coarse tile under the aircraft before distant
+        // continents. The texture layer still belongs to the same tile.
+        const [lat, lon] = landPlace();
+        const first = Math.floor((lon / RAD + 180) / 90) % 4 + (lat > 0 ? 0 : 4);
+        for (let i = 0; i < 8; i++) {
+          const slot = (first + i) % 8;
+          landWant(0, slot % 4, Math.floor(slot / 4), slot);
+        }
         if (land.relief) reliefStart();
         if (land.relief && land.levels[5]) coverStart();
         if (land.relief) for (let iy = 0; iy < 2; iy++) for (let ix = 0; ix < 4; ix++) landWant(3, ix, iy, COLOUR_LAYERS + ix + 4 * iy);
