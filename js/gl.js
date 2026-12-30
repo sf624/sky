@@ -92,4 +92,13 @@ import { LINE_DIRECTIVE } from './glsl.js';
   const empty = text => text.replace(/^.*$/gm, line => (LINE_DIRECTIVE.test(line) ? line : ''));
   const midLines = (src, on) => src.replace(/^\/\/\[ middle clouds\n([^]*?)(?:^\/\/\| without\n([^]*?))?^\/\/\]\n/gm,
     (all, mid, plain) => '\n' + (on ? mid : empty(mid)) + (plain === undefined ? '' : '\n' + (on ? empty(plain) : plain)) + '\n');
-export { countMemory, countDraws, midLines };
+
+  // The scene is sent to the compiler for every pass. Drop line comments
+  // and indentation after selecting the middle clouds, keeping every
+  // newline and #line for errors. Leave more complex sources untouched.
+  const sceneSource = (src, mid) => {
+    const text = midLines(src, mid);
+    if (text.includes('/*') || text.includes('\\')) return text;
+    return text.replace(/\/\/[^\n]*|^[\t ]+|[\t ]+$/gm, '');
+  };
+export { countMemory, countDraws, midLines, sceneSource };

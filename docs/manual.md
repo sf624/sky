@@ -390,10 +390,16 @@ A view can also be given in the address, for example
 
 ## What it needs
 
-- A browser with WebGL2. Without it, or when the GPU cannot draw the sky
-  even at Low, the page says so, with the reason in small type.
-- The first view can take several seconds to appear while the GPU prepares
-  the shaders. The page shows progress during startup.
+Sky needs a browser and GPU with WebGL2. The first picture can take a
+few seconds to appear. The four segments show which stage Sky has reached.
+**Data** counts files as they arrive. **Graphics** includes a count of
+the programs being prepared for the GPU. **Sky** builds the sky and clouds.
+**First frame** sets the exposure and draws the first view.
+
+Each stage takes a different amount of time. After six seconds the screen
+also shows elapsed time. If Sky cannot start, it explains what went wrong.
+Choose **Try again** to reload the page. If WebGL2 is unavailable, check
+that your browser can use the GPU.
 
 While you fly, Sky draws a new picture every frame. If the GPU falls behind,
 Sky draws fewer pixels while the view moves. Try lowering **Quality** or

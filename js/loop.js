@@ -53,7 +53,7 @@ import { showLabels } from './labels.js';
   };
   function frame(now) {
     queued = false;
-    if (document.hidden) {
+    if (document.hidden || !loaded) {
       running = false;
       return;
     }

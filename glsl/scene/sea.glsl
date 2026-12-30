@@ -305,12 +305,7 @@ vec3 footprintTilt(vec2 x, float width) {
 
 // The water's body: the sea's (SEA), or with ?land=1 the map's colour of the
 // water where it has one (landAt), set before addSea.
-#ifdef LAND
 vec4 seaBody[3];
-#define SEA_BODY(k) seaBody[k]
-#else
-#define SEA_BODY(k) SEA[k]
-#endif
 
 // The sea at pg, at distance t along d, behind air of depth od and under
 // clouds of depth tau towards the light: the glitter of the sun on the
@@ -580,7 +575,7 @@ void addSea(vec3 pg, vec3 d, float t, vec3 od, float betaM, float extM, float vi
       lit[k] = uLightI * exp(-(uBR[k] * ol.x + extM * uMA[k] * ol.y + uBO[k] * ol.z));
       vec4 g = T[k] * lit[k] * direct * glint;
       G[k] += g;
-      L[k] += g + T[k] * lit[k] * soft * c / PI * (SEA_BODY(k) + foam.x + foam.y * PLUME[k]);
+      L[k] += g + T[k] * lit[k] * soft * c / PI * (seaBody[k] + foam.x + foam.y * PLUME[k]);
     }
   }
   // The sky, mirrored by the tilted footprint. Rough water mirrors less at
@@ -772,6 +767,6 @@ void addSea(vec3 pg, vec3 d, float t, vec3 od, float betaM, float extM, float vi
       // more over the horizon, as the waves are turned, dim there through the air.)
       L[k] += T[k] * relief * Fm * down.y * (0.07 + 0.35 * max(-d.y, 0.0)) * aurFrom(k, normalize(vec3(d.x, max(-d.y, 0.0) + 0.25, d.z)));
     }
-    L[k] += T[k] * (relief * Fm * mix(mir[k], S[k], seen) + down.y * 1.6 * (SEA_BODY(k) + foam.x + foam.y * PLUME[k]) * sky);
+    L[k] += T[k] * (relief * Fm * mix(mir[k], S[k], seen) + down.y * 1.6 * (seaBody[k] + foam.x + foam.y * PLUME[k]) * sky);
   }
 }

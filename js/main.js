@@ -10,24 +10,25 @@ import './world.js';
 import './celestial.js';
 import './camera.js';
 import { nextFrame } from './slices.js';
-import './gl.js';
+import { prepareDevice } from './compiler.js';
 import { shadersLoaded } from './shaders.js';
 import { hero } from './labels.js';
 import './renderer.js';
 import { setRender, setLoaded, kick, connectLoop } from './loop.js';
-import { playing, pace, setLast, schedule } from './controls.js';
+import { resumeClock } from './controls.js';
 import { drawHud } from './hud.js';
 import './sound.js';
 import { fly, connectSteering } from './steering.js';
 import { showIntro, wake, connectPanel } from './panel.js';
 import './startview.js';
-import { choice, remember, load, fail, fall, showQuality } from './quality.js';
+import { choice, remember, load, fail, fall, showQuality, progress } from './quality.js';
 import { setDebug } from './debug.js';
 connectLoop({ fly, fall, drawHud });
 connectSteering({ setDebug });
 connectPanel({ showQuality });
 // The shaders' files, fetched now, while the page paints; load() waits for them.
-shadersLoaded();
+shadersLoaded(progress.files);
+const device = prepareDevice();
 
   // After the first paint: an animation frame runs before it, a message after.
   nextFrame()
@@ -37,7 +38,8 @@ shadersLoaded();
       channel.port1.onmessage = resolve;
       channel.port2.postMessage(0);
     }))
-    .then(load)
+    .then(() => load(device))
+    .finally(() => device?.worker?.terminate())
     .catch(err => {
       fail(err);
       return null;
@@ -48,11 +50,7 @@ shadersLoaded();
       hero.dataset.sky = made ? 'ready' : 'failed';
       if (choice === 'auto' && made) remember();
       kick();
-      // A time-lapse asked for in the address starts now, not during the loading.
-      if (playing) {
-        if (pace !== 1) setLast(performance.now());
-        schedule();
-      }
+      if (made) resumeClock();
       showIntro();
       wake();
     });

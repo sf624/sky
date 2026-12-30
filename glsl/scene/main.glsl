@@ -678,7 +678,6 @@ void main() {
     // air below them (under); both through the sheets above, the middle
     // clouds and the thin cloud, as slabs where the ray meets the sea.
     vec2 down = vec2(uLightI > 0.0 ? exp(-low) + seaThrough(pg, seaJit) : 1.0, underAt(pg.xz)) / (1.0 + 0.1 * over);
-#ifdef LAND
     // Land where the map has it: the sea's light by what is not land.
     // (Water of the map's own colour: its body, seaBody, for addSea.)
     vec4 A[3];
@@ -698,9 +697,6 @@ void main() {
       }
     }
     if (land > 0.0) addLand(pg, d, od, extM, visX, down, land, A, L);
-#else
-    addSea(pg, d, tmax, od, betaM, extM, visX, low + over, down, L, G);
-#endif
   } else {
     // Beyond the atmosphere: the sun, the moon, airglow, the Milky Way,
     // the zodiacal light and stars, all dimmed and reddened by the air.
