@@ -1,6 +1,6 @@
 
-  // ?res=0.5 in the address fixes the size of the aircraft's picture while it
-  // moves, relative to the canvas (for tests). Without it, the frame time sets it.
+  // ?res=0.5 fixes the frame at half its usual width and height in motion
+  // (for tests). Without it, the frame time sets the scale.
   const fixedScale = Math.min(1, Math.max(0, +new URLSearchParams(location.search).get('res') || 0));
   // ?enlarge=0: the canvas stays as large as the picture at every level, and
   // the browser stretches it to the screen, as before the shader "enlarge"

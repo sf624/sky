@@ -1,9 +1,10 @@
 import { RAD, OBLIQUITY, ORBIT_KM, CELLS_KM, CELLS_EASE, AIR_LOOK, QUALITY, NOISE, WEATHER, FAR_MAP, TOWER, TOWERS, towerLobes, ICE, ICE_SOFT, ICE_PIECE, ROLLS, ROLLS_SOFT, ROLL_TEXEL, ROLL, ROLL_STAGES, ROLL_STEPS, ROLL_DRAWS, CI_MAP, WEATHER_KM, SETTLE, IN_MOTION, RELIGHT, wayHeld, MIN_SCALE, SCALE_AIM, SCALE_SLOW, SCALE_ROOM, SCALE_FULL, SCALE_GROW, SCALE_SOON, SCALE_BELOW, SCALE_HOLD, SCALE_HOLD_MAX, METER, LOG_RANGE, METER_MS, METER_LAG, TOPS_SPAN, SUN_NEAR, SUN_SHARE, ADAPT_FAST, ADAPT_SLOW, ADAPT_STOP, ADAPT_START, ADAPT_TRACK } from './constants.js';
+import { makeSeat, wingVertex } from './seat.js';
 import { drawnSize, frameSize, devicePixels, shownSize } from './sizes.js';
 import { RG, WL, BR, MA, BO, W, WS, DEPTH_MU, DEPTH_R, depths, buildDepths, NMU, NH, MS_GROUPS, msData, HZ_NA, HZ_NE, hazeData, buildMultiScatter } from './atmosphere.js';
 import { lowUniform, lowKey, lowLimit, lowLightKey, midUniform, midKey, state, setBuiltHaze, builtHaze } from './state.js';
 import { GRID, SLOTS, starData, buildStars } from './stars.js';
-import { NIGHT, smooth01, ciLightsFor, DAY_BALANCE, alongLine, PICTURE_WHITE, pictureShare, warmGround, landLimit, placeOn, BALANCE_TIME, BALANCE_STILL, lumOf, DECK_LIGHT, SKY_UNIT, meets, litHaze, litBy, dayLights, balanceFor, DAY_SATURATION, saturationFor, nightEyeFor, nightGreyFor, nightDarkFor, shownFor, ISUN, CD, ROD_HALF, MESOPIC, moonLux, starMoonFor, starGapFor, airLevel, moonAirFor, exposureFor } from './exposure.js';
+import { NIGHT, smooth01, ciLightsFor, DAY_BALANCE, alongLine, PICTURE_WHITE, pictureShare, dayCloud, warmGround, landLimit, placeOn, BALANCE_TIME, BALANCE_STILL, lumOf, DECK_LIGHT, SKY_UNIT, meets, litHaze, litBy, dayLights, balanceFor, DAY_SATURATION, saturationFor, nightEyeFor, nightGreyFor, nightDarkFor, shownFor, ISUN, CD, ROD_HALF, MESOPIC, moonLux, starMoonFor, starGapFor, airLevel, moonAirFor, exposureFor } from './exposure.js';
 import { fixedScale, NO_ENLARGE, LAND_ON, GREYS_ON } from './flags.js';
 import { orbitShare, placed, landPlace, landBearing, landWindow, landFrame, bigOn } from './world.js';
 import { cameraOf } from './camera.js';
@@ -57,6 +58,9 @@ import { playing, pace } from './controls.js';
     if (memory) countMemory(gl, memory);
     if (parts) countDraws(gl, parts);
     const levelName = level(gl), Q = QUALITY[levelName];
+    // Low and Mid always reconstruct a larger picture. High does so
+    // when the frame shrinks in motion. Max has no automatic scaling.
+    const upscale = Q.frame < 1 || Q.minScale !== 1;
     // A context lost while the page loads (the GPU process restarted, or a
     // driver gave up on a program) ends the loading with an error: a fence
     // or a program would otherwise be waited for for ever.
@@ -423,11 +427,11 @@ import { playing, pace } from './controls.js';
     };
     // (sourceFiles: the files of each program's fragment shader, by source number, for its messages; see nameLog.)
     const sourceFiles = new Map();
-    const link = (id, defs, mid = false) => {
+    const link = (id, defs, mid = false, vertex = VS) => {
       const prog = gl.createProgram(), shaders = [];
       names.set(prog, id + (defs ? ' (' + defs.replace(/#define /g, '').replace(/\n/g, ', ') + ')' : '') + (mid ? ' with middle clouds' : ''));
       sourceFiles.set(prog, shaderFiles(id));
-      for (const [type, src] of [[gl.VERTEX_SHADER, VS], [gl.FRAGMENT_SHADER, fragment(id, defs, mid)]]) {
+      for (const [type, src] of [[gl.VERTEX_SHADER, vertex], [gl.FRAGMENT_SHADER, fragment(id, defs, mid)]]) {
         shaders.push(compile(type, src));
         gl.attachShader(prog, shaders[shaders.length - 1]);
       }
@@ -492,7 +496,7 @@ import { playing, pace } from './controls.js';
     const rollLink = () => ({ progs: canRoll() ? Object.fromEntries(ROLL_DRAWS.map(k => [k, link('rolls', '#define ROLL_' + k)])) : null, more: null });
     const iceProgram = state.cirrus > 0 ? link('ice') : null;
     const noiseProgram = link('noise'), wavesProgram = link('waves'), farProgram = link('far');
-    const mean = link('mean', [Q.frame < 1 ? '#define UPSCALE' : '', Q.keys ? '#define KEYS' : ''].filter(Boolean).join('\n')), show = link('show'), meter = link('meter', GREYS_ON ? `#define WEAK_LOOK ${weakLook}` : '');
+    const mean = link('mean', [upscale ? '#define UPSCALE' : '', Q.keys ? '#define KEYS' : ''].filter(Boolean).join('\n')), show = link('show'), meter = link('meter', GREYS_ON ? `#define WEAK_LOOK ${weakLook}` : '');
     // fs again, as the map of the clouds' shadow (see cloudShadow).
     const shadowProg = link('fs', '#define SHADOW_MAP');
     // And as the map of the tops (see uTops), and as the sky's light on the
@@ -541,6 +545,8 @@ import { playing, pace } from './controls.js';
     if (state.alt > CELLS_KM) cellsLink();
     // The two passes of the enlargement, where the level has it (see the
     // shader "enlarge" and shownSize).
+    const cabinPrograms = () => [link('wing', '', false, wingVertex), link('pane')];
+    const firstSeat = state.seat ? cabinPrograms() : null;
     const dazzle = link('dazzle');   // the sun's, over the canvas (see the shader)
     const enlarge = Q.enlarge && !NO_ENLARGE ? [link('enlarge'), link('enlarge', '#define SHARPEN')] : null;
     gl.flush();
@@ -1304,6 +1310,7 @@ import { playing, pace } from './controls.js';
         ['uniform1f', 'uNightDark', nightDarkFor(logE ?? firstE)],
         ['uniform1f', 'uStarMoon', starMoonFor()],
         ['uniform2fv', 'uStarGap', starGapFor(logE ?? firstE)],
+        ['uniform1f', 'uStarRows', upscale && Q.frame === 1 ? drawSize[1] : h],
         ['uniform1f', 'uMoonLux', state.moonI > 0 ? moonLux() : 0],
         ['uniform1f', 'uMoonTop', state.moonI],
         ['uniform1f', 'uAurora', aurora ? AURORA_PASS : 0],
@@ -1438,7 +1445,7 @@ import { playing, pace } from './controls.js';
     const uSteps = U('uSteps');
     const M = {};
     gl.useProgram(mean);
-    for (const n of ['uRes', 'uCam', 'uTan', 'uAlt', 'uCamPast', 'uResPast', 'uWay', 'uTrust', 'uSteps', 'uPass', 'uMoving', ...(Q.frame < 1 ? ['uJitter', 'uFrameRes'] : [])]) {
+    for (const n of ['uRes', 'uCam', 'uTan', 'uAlt', 'uCamPast', 'uResPast', 'uWay', 'uTrust', 'uSteps', 'uPass', 'uMoving', ...(upscale ? ['uJitter', 'uFrameRes'] : [])]) {
       M[n] = gl.getUniformLocation(mean, n);
     }
     // Texture units 6 to 9: the new frame and the picture so far.
@@ -1447,9 +1454,9 @@ import { playing, pace } from './controls.js';
     gl.uniform1i(gl.getUniformLocation(show, 'uPicture'), 6);
     const uSize = gl.getUniformLocation(show, 'uSize'), uDither = gl.getUniformLocation(show, 'uDither');
     // The sun's dazzle (the shader "dazzle"): the picture and the last frame.
-    const D = Object.fromEntries(['uSize', 'uSun', 'uTan', 'uLook'].map(n => [n, gl.getUniformLocation(dazzle, n)]));
+    const D = Object.fromEntries(['uSize', 'uSun', 'uTan', 'uLook', 'uCabin', 'uWindow'].map(n => [n, gl.getUniformLocation(dazzle, n)]));
     gl.useProgram(dazzle);
-    ['uPicture', 'uFrame'].forEach((n, i) => gl.uniform1i(gl.getUniformLocation(dazzle, n), 6 + i));
+    ['uPicture', 'uFrame', 'uWing'].forEach((n, i) => gl.uniform1i(gl.getUniformLocation(dazzle, n), 6 + i));
     // The enlargement's: its programs' uniforms, and the texture of the
     // canvas's size its first pass draws into (made when first needed).
     const E = enlarge && { size: enlarge.map(p => gl.getUniformLocation(p, 'uSize')), sharp: gl.getUniformLocation(enlarge[1], 'uSharp'),
@@ -1572,7 +1579,8 @@ import { playing, pace } from './controls.js';
       }
       if (daylight > 0) target -= limit * warm / daylight;
       const share = light > 0 ? pictureShare(logE ?? target) * (1 - dim / light) : 0;
-      const picture = share > 0 && Math.min(...seen) > 0 ? { along: placeOn(seen.map((v, c) => v * DAY_BALANCE[c])), share } : null;
+      const { cover } = dayCloud();
+      const picture = (share > 0 || cover > 0) && Math.min(...seen) > 0 ? { along: placeOn(seen.map((v, c) => v * DAY_BALANCE[c])), share, cover } : null;
       balTarget = lumOf(est) > 0 ? balanceFor(est, litDay, picture) : DAY_BALANCE;
       window.__picture = picture;
     };
@@ -2162,8 +2170,23 @@ import { playing, pace } from './controls.js';
       gl.activeTexture(gl.TEXTURE0 + unit);
       gl.bindTexture(gl.TEXTURE_2D, texture);
     };
+    // No cabin programs or extra framebuffers for the ordinary view.
+    let seat = null, seatPast = 0, flapsPast;
+    function cabinTarget(width, height) {
+      if (!state.seat) {
+        if (seat) seat.clear();
+        return null;
+      }
+      if (!seat) {
+        const first = programs.length;
+        const [wing, pane] = firstSeat || cabinPrograms();
+        for (const entry of programs.slice(first)) check(entry);
+        seat = makeSeat(gl, bind, wing, pane);
+      }
+      return seat.target(width, height);
+    }
     // What the last frame showed, to tell what has changed since.
-    let camPast = null, driftPast = [0, 0], altPast = 0, lookPast = '';
+    let camPast = null, fovPast = 0, driftPast = [0, 0], altPast = 0, lookPast = '';
     // The altitude the picture is of: in flight a climb moves the eye
     // (way[1]), and the past is moved along with it as over the sea; a jump
     // of the altitude in flight of more than CLIMB_STEP besides the flight's
@@ -2184,9 +2207,8 @@ import { playing, pace } from './controls.js';
     // time (then, ms), and the white balance (tinting); restart: the next
     // frame begins the picture again.
     let adapting = false, tinting = false, then = null, restart = false, meteredAt = -1e9;
-    // While the view moves or changes, the picture is drawn smaller than
-    // the canvas if frames take long (scale, down to the level's minScale:
-    // at max never, the picture comes first); at rest it is drawn in full.
+    // Slow frames make the next ones smaller in motion (down to the
+    // level's minScale). At rest they return to full scale.
     // The wall clock tells how long frames take, while one follows another.
     // (At max it shrank, as at the other levels: a few slow frames, while a
     // slider moved, took it down, and in flight at 30 frames a second, too
@@ -2217,6 +2239,72 @@ import { playing, pace } from './controls.js';
       if (name) parts.lap(name, t - lapAt);
       lapAt = t;
     };
+    // Presenting a settled sky again must not advance its mean.
+    function present(cur, v, cam) {
+      const [dw, dh] = drawSize;
+      // To the canvas: enlarged where it has more pixels than the drawn
+      // size (see the shader "enlarge"), else copied (and a picture drawn
+      // smaller while the view moves stretched).
+      const W = gl.drawingBufferWidth, H = gl.drawingBufferHeight;
+      seatPast = state.seat * (state.pane ? 2 : 1);
+      flapsPast = state.flaps;
+      const outside = cabinTarget(W, H);
+      if (E && (W > dw || H > dh)) {
+        const b = enlarged(W, H);
+        gl.bindFramebuffer(gl.FRAMEBUFFER, b.target);
+        gl.viewport(0, 0, W, H);
+        gl.useProgram(enlarge[0]);
+        bind(6, cur.colour);
+        gl.uniform2f(E.size[0], W, H);
+        gl.drawArrays(gl.TRIANGLES, 0, 3);
+        gl.bindFramebuffer(gl.FRAMEBUFFER, outside);
+        gl.useProgram(enlarge[1]);
+        bind(6, b.texture);
+        gl.activeTexture(gl.TEXTURE0);
+        gl.uniform2f(E.size[1], W, H);
+        gl.uniform1f(E.sharp, SHARP * Math.min(1, still / settleFrames));
+        gl.uniform1f(E.dither, fine ? 1 : 0);
+        gl.drawArrays(gl.TRIANGLES, 0, 3);
+      } else {
+        if (E && E.big) {     // (a canvas no larger than the picture any more)
+          gl.deleteFramebuffer(E.big.target);
+          gl.deleteTexture(E.big.texture);
+          E.big = null;
+        }
+        gl.bindFramebuffer(gl.FRAMEBUFFER, outside);
+        gl.viewport(0, 0, canvas.width, canvas.height);
+        gl.useProgram(show);
+        bind(6, cur.colour);
+        gl.activeTexture(gl.TEXTURE0);
+        gl.uniform2f(uSize, canvas.width, canvas.height);
+        gl.uniform1f(uDither, fine ? 1 : 0);
+        gl.drawArrays(gl.TRIANGLES, 0, 3);
+      }
+      // Over it the sun's dazzle, while the sun may be within 26 degrees of
+      // the view (0.9 in the shader).
+      const sunSeen = [0, 1, 2].map(i => cam[3 * i] * state.sun[0] + cam[3 * i + 1] * state.sun[1] + cam[3 * i + 2] * state.sun[2]);
+      const normal = outside && seat.draw(v, cam, state, sunSeen, logE ?? firstE, cur, shot, dayCloud().cover);
+      const corner = Math.atan(Math.tan(v.fov / 2) * Math.hypot(1, gl.drawingBufferWidth / gl.drawingBufferHeight));
+      if (state.sunOn > 0 && Math.acos(Math.min(sunSeen[2], 1)) < corner + Math.acos(0.9)) {
+        gl.useProgram(dazzle);
+        bind(6, cur.colour);
+        bind(7, shot.colour);
+        // A disabled seat may just have released the texture on unit 8.
+        if (!outside) bind(8, cur.colour);
+        gl.activeTexture(gl.TEXTURE0);
+        gl.uniform2f(D.uSize, W, H);
+        gl.uniform3fv(D.uSun, sunSeen);
+        gl.uniform1f(D.uTan, Math.tan(v.fov / 2));
+        gl.uniform1f(D.uLook, shownWith.look);
+        gl.uniform1i(D.uCabin, outside ? (state.pane ? 2 : 1) : 0);
+        if (normal) gl.uniform3fv(D.uWindow, normal);
+        gl.enable(gl.BLEND);
+        gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_COLOR);
+        gl.drawArrays(gl.TRIANGLES, 0, 3);
+        gl.disable(gl.BLEND);
+      }
+      gl.useProgram(prog);
+    }
     const drawFrame = (fresh, now, probe) => {
       lap('');
       const fitted = fit();
@@ -2252,7 +2340,8 @@ import { playing, pace } from './controls.js';
       // Start again without a past: at first, when the canvas has changed,
       // and when the place jumps (a weather chosen in the panel moves it;
       // a frame of flight goes at most 0.83 km: 30 000 km/h for 0.1 s).
-      const reset = restart || !camPast || fitted === 2 || Math.hypot(way[0], way[2]) > 1;
+      // Changing rows also changes the lens, even with the view fixed.
+      const reset = restart || !camPast || fitted === 2 || v.fov !== fovPast || Math.hypot(way[0], way[2]) > 1;
       restart = false;
       const flying = state.speed > 0;
       if (reset || !flying || Math.abs(way[1] - (state.climbed - climbedPast)) > CLIMB_STEP) altSeen = v.alt;
@@ -2276,33 +2365,40 @@ import { playing, pace } from './controls.js';
       if (LAND_ON) land.seen = land.version;
       if (LAND_ON) landSay(landEasing);
       if (LAND_ON) landSayPlace(now);
-      const look = [!!aurora, state.time, state.day, state.moonAge, state.lat, state.lon, state.clock, state.haze, builtHaze, state.wind, state.cirrus, altSeen, v.cloud, lowKey(), midOn ? midKey() : '', turned].join();
+      // On a still sky, entering or leaving a seat can change the meter
+      // under a wet deck. Changing the glass alone only needs a new display.
+      const wetSeat = state.low.wet > 0 && state.seat !== 0;
+      const look = [!!aurora, wetSeat, state.time, state.day, state.moonAge, state.lat, state.lon, state.clock, state.haze, builtHaze, state.wind, state.cirrus, altSeen, v.cloud, lowKey(), midOn ? midKey() : '', turned].join();
       const moved = flying || (!reset && cam.some((c, i) => c !== camPast[i]));
       const lit = !reset && look !== lookPast;
       // A benchmark needs new pictures even after the camera has come to rest.
-      if (!pinnedScale && !reset && !moved && !lit && !adapting && !tinting && !landEasing && calm >= settleFrames + RELIGHT) return midWait || cellsWait || auroraWait || easing;   // settled (the frames go on, undrawn, while the middle clouds' programs compile)
+      // The flaps, the glass and the choice of seat can change after
+      // the sky has settled. Redraw the cabin over the same sky.
+      const seatNow = state.seat * (state.pane ? 2 : 1);
+      if (!pinnedScale && !reset && !moved && !lit && !adapting && !tinting && !landEasing && calm >= settleFrames + RELIGHT) {
+        if (seatNow !== seatPast || (state.seat && state.flaps !== flapsPast)) {
+          present(pictures[1 - turn], v, cam);
+          if (pictured) pictured(now);
+        }
+        return midWait || cellsWait || auroraWait || easing;
+      }
       if (moved || lit) lastStir = now;
       const small = pinnedScale || (now - lastStir < 150 ? scale : 1);
-      // The picture (pw by ph), and the frame (w by h): smaller by the
-      // level's `frame` (see UPSCALE in the shader "mean").
-      // (A frame smaller than the picture: the picture stays at the
-      // drawn size, and only the frame shrinks with the scale; drawn
-      // smaller, the picture was stretched to the screen, and blurred.)
+      // Keep the picture on one grid as the frame shrinks or grows
+      // (UPSCALE in "mean"). On Max only a test can set a smaller scale.
       const [dw, dh] = drawSize;
-      const pw = Q.frame < 1 ? dw : Math.max(1, Math.round(dw * small)), ph = Q.frame < 1 ? dh : Math.max(1, Math.round(dh * small));
-      const [w, h] = Q.frame < 1 ? frameSize(drawSize, small * Q.frame) : [pw, ph];
-      // (A frame smaller than the picture is drawn into the lower left of
-      // targets as large as at full scale, `full`: a change of the scale
-      // then makes no new targets. Made anew at each step, as before, their
-      // checks of the framebuffers waited for the GPU, some 100 ms on a
-      // phone.)
-      full = Q.frame < 1 ? frameSize(drawSize, Q.frame) : [w, h];
+      const pw = upscale ? dw : Math.max(1, Math.round(dw * small)), ph = upscale ? dh : Math.max(1, Math.round(dh * small));
+      const [w, h] = upscale ? frameSize(drawSize, small * Q.frame) : [pw, ph];
+      // Draw into the lower left of targets large enough for full scale.
+      // Reallocating them at each step cost up to 100 ms on a phone.
+      full = upscale ? frameSize(drawSize, Q.frame) : [w, h];
       shot = picture(shot, full[0], full[1], true);
       drew = true;
       const cur = pictures[turn] = picture(pictures[turn], pw, ph);
       const past = pictures[1 - turn] || (pictures[1 - turn] = picture(null, pw, ph));
-      // A sharper picture than the past one, at rest: the past counts as one frame.
-      const grown = !reset && !moved && cur.w > past.w;
+      // At rest, count a smaller past frame only once when full detail
+      // returns. The picture itself stays the same size on High.
+      const grown = !reset && !moved && Q.frame === 1 && sizes && h > sizes.frame[1];
       still = reset || moved ? 0 : still + 1;
       // (The first stage's soft read in motion: see uMapSoft in fs.)
       mapSoft = reset ? 0 : moved ? Math.min(1, mapSoft + 0.5) : Math.max(0, mapSoft - 0.125);
@@ -2577,7 +2673,9 @@ import { playing, pace } from './controls.js';
       bind(9, past.aux);
       gl.uniform2f(M.uRes, pw, ph);
       if (M.uJitter) {
-        gl.uniform2f(M.uJitter, ...jitter);
+        // At full size each pixel has its own sample, of unit weight.
+        if (Q.frame === 1 && h === ph) gl.uniform2f(M.uJitter, 0, 0);
+        else gl.uniform2f(M.uJitter, ...jitter);
         gl.uniform2f(M.uFrameRes, w, h);
       }
       gl.uniformMatrix3fv(M.uCam, false, cam);
@@ -2592,6 +2690,7 @@ import { playing, pace } from './controls.js';
       gl.uniform1f(M.uMoving, auroraMoves ? 1 : 0);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
       camPast = cam;
+      fovPast = v.fov;
       driftPast = [state.drift[0], state.drift[1]];
       altPast = v.alt;
       climbedPast = state.climbed;
@@ -2623,60 +2722,7 @@ import { playing, pace } from './controls.js';
       }
 
       lap('meter');
-      // To the canvas: enlarged where it has more pixels than the drawn
-      // size (see the shader "enlarge"), else copied (and a picture drawn
-      // smaller while the view moves stretched).
-      const W = gl.drawingBufferWidth, H = gl.drawingBufferHeight;
-      if (E && (W > dw || H > dh)) {
-        const b = enlarged(W, H);
-        gl.bindFramebuffer(gl.FRAMEBUFFER, b.target);
-        gl.viewport(0, 0, W, H);
-        gl.useProgram(enlarge[0]);
-        bind(6, cur.colour);
-        gl.uniform2f(E.size[0], W, H);
-        gl.drawArrays(gl.TRIANGLES, 0, 3);
-        gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-        gl.useProgram(enlarge[1]);
-        bind(6, b.texture);
-        gl.activeTexture(gl.TEXTURE0);
-        gl.uniform2f(E.size[1], W, H);
-        gl.uniform1f(E.sharp, SHARP * Math.min(1, still / settleFrames));
-        gl.uniform1f(E.dither, fine ? 1 : 0);
-        gl.drawArrays(gl.TRIANGLES, 0, 3);
-      } else {
-        if (E && E.big) {     // (a canvas no larger than the picture any more)
-          gl.deleteFramebuffer(E.big.target);
-          gl.deleteTexture(E.big.texture);
-          E.big = null;
-        }
-        gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-        gl.viewport(0, 0, canvas.width, canvas.height);
-        gl.useProgram(show);
-        bind(6, cur.colour);
-        gl.activeTexture(gl.TEXTURE0);
-        gl.uniform2f(uSize, canvas.width, canvas.height);
-        gl.uniform1f(uDither, fine ? 1 : 0);
-        gl.drawArrays(gl.TRIANGLES, 0, 3);
-      }
-      // Over it the sun's dazzle, while the sun may be within 26 degrees of
-      // the view (0.9 in the shader).
-      const sunSeen = [0, 1, 2].map(i => cam[3 * i] * state.sun[0] + cam[3 * i + 1] * state.sun[1] + cam[3 * i + 2] * state.sun[2]);
-      const corner = Math.atan(Math.tan(v.fov / 2) * Math.hypot(1, gl.drawingBufferWidth / gl.drawingBufferHeight));
-      if (state.sunOn > 0 && Math.acos(Math.min(sunSeen[2], 1)) < corner + Math.acos(0.9)) {
-        gl.useProgram(dazzle);
-        bind(6, cur.colour);
-        bind(7, shot.colour);
-        gl.activeTexture(gl.TEXTURE0);
-        gl.uniform2f(D.uSize, gl.drawingBufferWidth, gl.drawingBufferHeight);
-        gl.uniform3fv(D.uSun, sunSeen);
-        gl.uniform1f(D.uTan, Math.tan(v.fov / 2));
-        gl.uniform1f(D.uLook, shownWith.look);
-        gl.enable(gl.BLEND);
-        gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_COLOR);
-        gl.drawArrays(gl.TRIANGLES, 0, 3);
-        gl.disable(gl.BLEND);
-      }
-      gl.useProgram(prog);
+      present(cur, v, cam);
       turn = 1 - turn;
       if (pictured) pictured(now);
       if (shown) {
@@ -2739,7 +2785,7 @@ import { playing, pace } from './controls.js';
         span = count = 0;
       }
       chained = !!pinnedScale || flying || adapting || tinting || calm < settleFrames + RELIGHT || midWait || auroraWait;
-      sizes = { shown: [W, H], picture: [pw, ph], frame: [w, h], passes: [Math.ceil(w / Q.pass), Math.ceil(h / Q.pass)], light: [Math.ceil(w / (2 * Q.pass)), Math.ceil(h / (2 * Q.pass))],
+      sizes = { shown: [gl.drawingBufferWidth, gl.drawingBufferHeight], picture: [pw, ph], frame: [w, h], passes: [Math.ceil(w / Q.pass), Math.ceil(h / Q.pass)], light: [Math.ceil(w / (2 * Q.pass)), Math.ceil(h / (2 * Q.pass))],
         scale: small, level: levelName };
       return chained;
     };
@@ -2827,9 +2873,9 @@ import { playing, pace } from './controls.js';
     // after the exposure, and with cirrus every first picture was drawn up
     // to six times: four in the default view.)
     const probe = () => {
-      const kept = [then, restart, lastStir, calm, relit, drawn, camPast, driftPast, altPast, climbedPast, altSeen, lookPast, turn];
+      const kept = [then, restart, lastStir, calm, relit, drawn, camPast, fovPast, driftPast, altPast, climbedPast, altSeen, lookPast, turn];
       const more = render(true, performance.now(), true);
-      [then, restart, lastStir, calm, relit, drawn, camPast, driftPast, altPast, climbedPast, altSeen, lookPast, turn] = kept;
+      [then, restart, lastStir, calm, relit, drawn, camPast, fovPast, driftPast, altPast, climbedPast, altSeen, lookPast, turn] = kept;
       return more;
     };
     const PRIME_DRAWS = 6;                   // at most

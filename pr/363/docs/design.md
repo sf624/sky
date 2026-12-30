@@ -32,8 +32,8 @@ each name (`SHADERS`) and the files each root includes (`SHADER_PARTS`),
 and fetches them all at once, with the star catalogue (`DATA_FILES`). A
 `preload` link in the head for each of these files (`as="fetch"
 crossorigin`, the address and mode of the script's fetch) starts every
-fetch while the page is parsed. The vertex shader of every program is a string in
-`js/renderer.js` (`VS`).
+fetch while the page is parsed. The full-screen vertex shader is a string in
+`js/renderer.js` (`VS`). The wing has its own in `js/seat.js` (`wingVertex`).
 
 | File | Name | What it is |
 |---|---|---|
@@ -48,11 +48,14 @@ fetch while the page is parsed. The vertex shader of every program is a string i
 | `show.glsl` | `show` | Copies that picture to the canvas, with dither. |
 | `enlarge.glsl` | `enlarge` | Shows that picture on a canvas with more pixels, enlarged and sharpened, with dither (at `high` and `max`; see [The drawing size](#the-drawing-size)). |
 | `dazzle.glsl` | `dazzle` | Adds light round a bright sun to the finished picture on the canvas. |
+| `wing.glsl` | `wing` | Shades the wing, including its moving flaps and track fairings, into a separate colour and depth buffer. |
+| `pane.glsl` | `pane` | Combines the exterior with the wing and adds the optional light on the pane. |
 | `meter.glsl` | `meter` | Meters the picture for the exposure, block by block. |
 
-Three shaders include `glsl/tone.glsl`. The scene applies the tone curve
+Five shaders include `glsl/tone.glsl`. The scene applies the tone curve
 and display power (`toned`), the meter undoes them (`untoned`), and the
-sun's dazzle does both. Each root includes it once. The page fetches
+sun's dazzle does both. The wing and the pane use its sunlight scale.
+Each root includes it once. The page fetches
 the file only once.
 
 The scene also has 28 parts in `glsl/scene/` (step 5 of
@@ -169,6 +172,8 @@ select).
 | `glsl.js` | The shaders' joiner: `assemble` puts a root file and the files it includes together into one text, with `#line` directives; `withDefines` puts the defines after the `#version` line; `nameLog` names the file and line of each place in a compiler's log. |
 | `shaders.js` | The shaders' files and the data files: the file of each shader (`SHADERS`), the files each root includes (`SHADER_PARTS`), every shader file to fetch (`SHADER_FILES`), the data files fetched with them (`DATA_FILES`: the star catalogue, `STARS`), the fetch of all of them in one round (`loadShaders`; the data files as bytes), the files' texts made the shaders' texts once, right after it, each root joined with its parts (`joinShaders`), the page's one loading of them that every loading of the renderer waits for (`shadersLoaded`), each shader's text and files once it is in (`shaderText`, `shaderFiles`), and the star catalogue's bytes (`starBytes`). |
 | `labels.js` | The panel's elements and the hero's (`hero`, `panel`, `fsButton`, `langSelect`), their labels (`showLabels`, `altText`, `speedText`), the land's line of place names (`landSayPlace`). |
+| `wing.js` | A tapered wing in metres, its controls and elastic bend. |
+| `seat.js` | The wing's projection, indexed mesh, buffers and two draws for the window view. |
 | `renderer.js` | `makeSky`, whole: the renderer (see the next sections), and the land's colours before it (`landBasis`). Its parts share some 45 `let`s across their closures; it cannot be cut without rewriting. |
 | `loop.js` | The frame loop: a frame asked for (`kick`, `update`), the frame itself, the haze rebuilt in slices; the renderer in use (`render`), `loaded`, and the `debug` record of the last frame. |
 | `controls.js` | The panel's sliders and selects: the date and the moon, the weather (`?weather=`), the drawing limit, the altitude, the speed, the time-lapse (`playing`, `pace`, `schedule`), the clock, "here". |
@@ -259,8 +264,8 @@ defaults of any fields it leaves out.
   `camera(yaw, pitch)` gives the column-major `uCam`: right, up, forward.
   With the aircraft banked or climbing, `cameraOf(view)` turns it by the
   aircraft's attitude (see [Steering](#steering)).
-  `uTan` is the tangent of half the vertical field of view (`FOV` = 62
-  degrees for the hero).
+  `uTan` is the tangent of half the vertical field of view (62 degrees
+  by default and 34 over the wing).
 - **Spectra** are twelve wavelengths, 405 to 680 nm in steps of 25 (`WL`),
   stored as `vec4 X[3]`: four wavelengths per `vec4`. Loops run
   `for (int k = 0; k < 3; k++)`. `uWL` holds each wavelength divided by
@@ -528,6 +533,142 @@ holds four digits), is in km/h up to 9999 and in km/s from 10 000 km/h
 on (`speedText`: 7.78 km/s at 28 000). Before, the slider ran from
 0 to 3000 km/h in steps of 50, and `?speed=` above 3000 flew at 3000.
 
+## The window seat
+
+The rear seat looks 85° from the heading. The seat over the wing
+moves the eye 5.35 m forward, 0.36 m lower and 0.12 m inboard.
+It looks 77.5° to the side, 7° down, with a 34° vertical field.
+The sky, wing, HUD and drag sensitivity use the same choice of lens.
+Changing seats keeps the heading and flight controls in place. In metres relative to the eye, the wing runs along
+the aircraft's right axis or its negative. Its vertices follow a
+cambered section along a swept span. The planform follows the
+[767-300 without winglets](https://www.boeing.com/commercial/airports/3-view).
+From the window to the tip is about 21.35 m. The quarter chord sweeps
+back about 31° on the outer panel. The reference plane rises at 6°
+([B767 basic data, appendix B](https://ansv.it/wp-content/uploads/2020/07/EI-CXO-ansv.pdf#page=72)).
+The chord, thickness and incidence decrease towards the rounded cap.
+The trailing edge changes sweep on both sides of the inner aileron.
+The exposed outboard flap tapers from about 0.87 m to 0.39 m along
+the direction of flight.
+Two tracks sit below the outboard flap and one below the inner panel.
+A short tube projects beside the flap and six static wicks extend
+from the outer trailing edge.
+
+The moving surfaces follow the description and drawings in
+[Rudolph, *High-Lift Systems on Commercial Subsonic Airliners*, §2.1.6](https://ntrs.nasa.gov/api/citations/19960052267/downloads/19960052267.pdf#page=66).
+The mesh includes the leading part of the flap under the spoiler.
+At takeoff it slides aft through about 85% of this overlap and turns
+down 15°. The links lift the nose of the flap back towards the
+spoiler as it turns. A narrow slot remains, hidden from the seat
+by the lip. Its shadow travels across the curved surface. The
+single outer flap runs normal to its leading edge,
+about 25° inboard of straight aft. On approach it turns down to 43°.
+The inner flap runs straight aft and reaches 36°. Its smaller second
+element turns another 24.5° relative to the first. The aileron between
+the flaps droops on its own hinge. The front of each fairing stays
+on the wing. The rest follows the flap.
+
+One inner and five outer slats keep their lips against the fixed
+leading edge at takeoff. As the slot opens on approach, each lip
+descends in proportion to the depth of its recess. A uniform drop
+would cut through the thinner nose near the tip.
+Two inner and four outer spoilers cover recesses above the flaps.
+Only the touchdown setting lifts all six to 60° and unloads
+the wing. See the [Boeing figures in NTSB report NYC96IA116, p. 8](https://data.ntsb.gov/carol-repgen/api/Aviation/ReportMain/GenerateNewestReport/39102/pdf#page=8).
+The scene models neither a runway nor wheel contact. Pivots, clearances,
+fairings and link shapes are visual approximations. Each vertex
+names a track and pivot. Each end of a strut can follow its own track.
+
+In automatic mode, two smooth ramps reduce flap extension, one from
+1.42 to 1.93 km and one from 570 to 740 km/h. The remaining fractions
+multiply. A nose-down attitude of about 2.3°, a speed below 320 km/h
+and a height below 530 m give the full landing setting. The extra
+stroke eases out by level flight, 425 km/h or 1.12 km.
+
+A new selection in flight starts from the current extension, even
+when a previous command is still in progress. The three strokes use
+the flight clock. For the demonstration allow six seconds to reach
+takeoff, six more for approach and 1.1 to raise the spoilers. These
+are playback timings. Retraction runs in reverse order. A link or
+a selection at zero speed sets the position immediately.
+
+After moving the parts, the vertex shader adds one quadratic bend to the
+reference shape. In straight flight it lifts the tip by about 1.2 m. This is
+a visual estimate from a [767-300 in cruise](https://mattari55.com/jal-b767flight-23years/)
+and a [closer view of a 767 wing](https://commons.wikimedia.org/wiki/File:767_Wing_%283837849595%29.jpg).
+The model has no fuel distribution or structural analysis. Banking
+adds load and the flight clock drives a small vibration. Setting speed
+to zero stops this clock and holds the speed used for bend and flap
+extension. A still view starts with the wing as at 500 km/h. The
+position and normal use the same bend. The projection uses the
+aircraft's basis in the camera's axes and the sky's field of view.
+
+The wing and the window never enter the running mean or the light
+meter. On a settled view a change of side or glass can reuse the last
+sky picture. The renderer only has to present the view again. Entering
+or leaving a window seat under a wet deck also changes the meter, so
+the renderer includes that choice in the key for a change of light.
+
+In daylight `dayCloud` weighs the wet cover above the seat. It eases
+to zero as the aircraft climbs out through the top, including the
+middle layer when it covers the low deck. Under a closed ceiling the
+camera can adapt to the dimmer light and lift a flat grey view. In the
+cloud it limits how much a bright gap near the sun affects exposure.
+The balance removes part of a warm cast only where the measured
+picture is warmer than the light. Switching off the glass leaves this
+exposure in place. Choosing **Off** under **Wing** restores the usual
+reading even in wet cloud.
+
+The optional passes run after the mean and meter. The exterior goes to
+a texture at canvas size. With a seat selected, `wing` draws a mesh to
+a transparent target with its own depth test. At up to 1080p it draws
+twice the width and height where the texture limit permits. The sky's
+picture, current frame and packed distances are on units 6, 7 and 8.
+The centre panels take less light than the pale trailing panels.
+Under a low deck or a middle sheet, `wingSky` uses the light from
+the white balance calculation and the mean optical depth of each
+layer to estimate the daylight on a level white surface. The upper
+skin still receives that light when a look down fills the view with
+sea. The shader reduces the contribution on tilted surfaces and
+where the direct beam gets through. It shades the linkages in the
+opening after adding the light from above.
+Small changes in surface slope at ribs and hinges move the highlights
+as the wing bends. The clear coat reflects a blurred sample of the
+visible sky in the mirror direction, falling back to the upper sky
+when the ray leaves the view. The shader undoes the tone curve to
+add this light, the direct glint and the diffuse light on the paint.
+The fuselage can shade the root and the flap shades the track fairing.
+The [767 equipment list, pp. 33-11 and 33-13](https://wwwapps2.tc.gc.ca/saf-sec-sur/2/MEL-LEM/tcbbs/mmels/B_767.pdf#page=223)
+distinguishes forward and aft position lights from the white strobes.
+The shader draws each pair of steady lamps as one small patch of
+light. The leading edge hides most of the red or green lens from
+this seat. Only a little colour reaches the top of the cap at night.
+The white aft light has a small bright core. The strobe uses the
+flight clock and starts between flashes. Lens sizes, brightness
+and the amount of spill are visual estimates.
+
+The fog between the window and the wing is an estimate. The stored
+distances describe scattering along much longer rays. A single short
+path along the edge of a cloud can hide the wingtip for one frame.
+The shader averages the local extinction over 16 rays. Above a light
+haze it also samples 12 rays over a wider angle, including a row at
+the height of the point on the wing. Their harmonic mean limits the
+local estimate. Adding 0.8 per kilometre to each of these 12 values
+keeps a clear ray at finite weight. A thin streak across clear air has
+little effect. In uniform fog the local estimate passes unchanged.
+
+The canvas draw `pane` reads the exterior, the frame and the wing on
+those units. Linear sampling resolves the premultiplied wing over the
+exterior. Dust and reflections follow the intersection of the view ray
+with a plane 18 cm from the eye. Under a wet deck, light catches the
+drops at different angles as the camera moves. The same cover gives
+the paint a wetter sheen. Both `pane` and `dazzle` include
+`glsl/window.glsl` to estimate the fraction of the solar disc that the
+wing covers. They apply this to the light on the window and to the
+glare around the sun. The default view allocates no cabin
+targets and links neither program. Switching off releases the extra
+textures and framebuffers. No previous sky picture contains the wing.
+
 ## Steering
 
 The aircraft is steered (`fly`, in the wiring of the script, once a frame
@@ -612,7 +753,7 @@ the overlays; it takes no pointer, so a drag on it turns the eye.
 - **A glass fixed to the airframe.** A plane square to the nose at a
   distance of 1, with the aircraft's right and up as its axes
   (`airframe`, which `cameraOf` uses too); every point of it is projected
-  with the picture's own camera (`cameraOf`, the vertical field `FOV`, the
+  with the picture's own camera (`cameraOf`, the vertical field of view, the
   canvas's CSS size). So it sits round the nose wherever the eye looks:
   ahead it fills the middle of the view, with the eye 20 degrees aside it
   is seen 20 degrees aside (a little askew, as a glass seen at a slant),
@@ -2892,16 +3033,18 @@ takes in the slope of its heads.
 - *Scattered once*: `p0 e^-(tauF + tauCM)`, with `p0` two Henyey-Greenstein
   lobes (the forward one halved with the sun on the horizon: thin fringes
   towards it glowed like red-hot wire).
-- *Scattered many times*: a lobe of the first orders, `MS1.x HG(mu, MS1.y)
-  e^(-MS1.z tauS)`, which builds up with the cloud behind the place
-  (`(MS_UP + K tauB) / (1 + K tauB)`), and the light that went into the
-  whole mass and comes back out, `MSD.x / 4 pi * (MSD.z + K tauB) / (1 + K
-  (tauCM + tauB))` with `K` = `MSD.y`: the larger the mass behind the place,
-  the brighter its lit face; the deeper the place lies from the light, the
-  less. Both are less near the surface (`mix(DARK, 1, P)`): the light
-  scattered many times builds up over the first tens of metres, so a thin
-  billow, a shred or a rim, which the eye sees through before it gets deep,
-  is darker than a deep one.
+- *Scattered many times*. With `K` = `MSD.y`, the first few orders give
+  a forward lobe (`ms`) of `MS1.x HG(mu, MS1.y) e^(-MS1.z tauS) *
+  (MS_UP + K tauB) / (1 + K tauB)`. It grows with the depth of cloud
+  behind the point.
+  The light that spreads through the whole mass and comes back out
+  (`diffuse`) is `MSD.x / (4 pi) * (MSD.z + K tauB) /
+  (1 + K (tauCM + tauB))` times `mix(DARK, 1, P)`. A larger mass behind
+  the point makes the lit face brighter. More cloud between the point
+  and the sun makes it darker. The last factor applies only to `diffuse`.
+  It goes from `DARK` at the surface to 1 at the optical depth of 70 m
+  of dense cloud along the line of sight. The eye sees through a thin
+  rim before this light builds up.
 - *In a crease on the lit side* both are less (`crease`; not from the
   Monte Carlo, whose spheres have no creases): by up to `CREASE.x` = 0.8
   as `1 - e^(-tauLoc / CREASE.y)`, `CREASE.y` = 4, where `tauLoc` is the
@@ -3660,11 +3803,15 @@ their shade from it (see [Middle clouds](#middle-clouds)).
   face turned away from the eye mirrors more (Fresnel) and a lower,
   brighter part of the sky. The water's own light does not change with
   the slope. To bring out the relief at steep angles, the mirrored sky
-  and clouds take a gain of 1 minus four times the resolved slope along
-  the horizontal component of the view ray, limited to 0.45 to 1.55.
+  and clouds take a gain of 1 minus six times the resolved slope along
+  the horizontal component of the view ray, limited to 0.34 to 1.66.
+  Let it in from a little above the horizon so that low waves seen
+  obliquely still show their faces in the light between whitecaps.
   This adjustment fades in as the cosine of the viewing angle to the
-  vertical goes from 0.22 to 0.65 and fades out as the local fraction
+  vertical goes from 0.12 to 0.62 and fades out as the local fraction
   of whitecaps rises from 0.002 to 0.02. It leaves direct glitter alone.
+  The gain is a visual estimate. It tends to one again looking straight
+  down, where the horizontal component of the ray goes to zero.
   The unadjusted reflection was checked on a model of a real sea (Gaussian waves of
   Phillips' spectrum with Cox and Munk's slopes, the CIE's clear sky,
   Fresnel's formulas, every face of a footprint weighed as the eye sees
@@ -5948,9 +6095,15 @@ all dimmed and reddened by the air:
   curve determine whether the star shows. On a moonless night from
   cruise the faintest stars of the catalogue just show. The brightest
   ones come out first at dusk.
-- **A star's spot.** The reference angle is the central pixel of a
-  `STAR_ROWS` = 900 row frame (4.6 arcminutes). The reference Gaussian
-  radius is 0.7 of this angle for a faint star, rising to about 0.9
+- **A star's spot.** On High the picture sets the width and gain of the
+  spot. The frame can change size during a turn. On the other levels
+  the frame sets both. `uStarRows` gives the height of this grid. In
+  either case the camera projects the star onto the actual frame, so
+  the distance from the star to a sample includes the frame's jitter.
+
+  A pixel in the centre of a frame with `STAR_ROWS` = 900 rows spans
+  4.6 arcminutes. The Gaussian radius is 0.7 of this angle for a
+  faint star, rising to about 0.9
   for the brightest. At 720 rows the core has 0.8 of its strength.
   The night's tone curve nearly squares a faint core, so reducing it by
   the ratio of pixel areas would lose too much light.
@@ -5975,8 +6128,8 @@ all dimmed and reddened by the air:
   two. These are approximations for the picture as shown. Clipping
   still costs the brightest stars some light.
 - **On a coarse grid.** Let `spot` be the reference angle divided by the
-  angle of a frame pixel, at most 1. From 720 down to 450 rows we blend
-  into a spot whose radius scales as `spot^0.4` in frame pixels. Below
+  angle of a pixel on this grid, at most 1. From 720 down to 450 rows we
+  blend into a spot whose radius scales as `spot^0.4` in those pixels. Below
   450 rows the core of a star of apparent magnitude 3 or brighter has
   strength `0.6 + 0.4 × spot`. At magnitude 5 or fainter it has full
   strength, with a boost of up to 10% between 360 and 180 rows. The
@@ -7553,11 +7706,12 @@ textures for it, each with a second texture beside it (`aux`):
   `enlarge` enlarges it there where the canvas has more pixels (see
   [The drawing size](#the-drawing-size)).
 
-The frame is as large as the picture, except at the quality levels whose
-`frame` is under 1 (`low` and `mid`: half the picture's width and height,
-see [Quality levels](#quality-levels)): then the frame, and with it the
-passes and the light, are drawn smaller, and `mean`, compiled with
-`UPSCALE`, joins them into the picture where their rays fell (below).
+At full scale each frame covers the picture pixel for pixel on High and
+Max. Low and Mid draw half the rows and columns. In motion Low, Mid
+and High can reduce the frame further (see [The drawing size](#the-drawing-size)).
+Their passes and lighting shrink with the frame. The picture keeps its
+grid. `mean`, compiled with `UPSCALE` on these three levels, combines
+the rays where they fell.
 
 **Storage.** Half floats (RGBA16F) where the GPU can draw to them
 (`EXT_color_buffer_half_float` or `EXT_color_buffer_float`, and the
@@ -7722,43 +7876,69 @@ cloud has gone, the neighbourhood check lets its light go. If the
 distance went back to the sea sooner, the light would stay on the sea
 and trail behind a near cloud in flight, in streaks.
 
-**A frame smaller than the picture** (`UPSCALE`, the levels with `frame`
-under 1). The camera measures both axes in units of the height.
-`frameSize` rounds the number of rows and takes just enough columns
-to cover the picture at that scale. `mean` lines up the centres of
-the frame and the picture. It maps the distance from the centre
-along either axis by the ratio of their heights. Stretching the frame
-to fit the width would move stars near the sides whenever rounding
-changed the aspect ratio, for instance as a turn came to a stop.
+**A frame smaller than the picture.** The camera measures both axes
+in units of the height. `frameSize` rounds the number of rows and
+takes just enough columns to cover the picture at that scale.
+`mean` lines up the centres of the frame and the picture. It maps
+the distance from the centre along either axis by the ratio of their
+heights. Stretching the frame to fit the width would move stars near
+the sides whenever rounding changed the aspect ratio, for instance
+as a turn came to a stop.
 
-All the rays of a frame cross their pixels at the same place,
-`uJitter`, which `mean` is given too. At rest (`uTrust` 63), each pixel of
-the picture takes the ray that fell nearest its middle, weighed by how near
-(`exp(-2 d^2)`, `d` in the picture's pixels: 1 on the middle, 0.13 a
-pixel off), and the mean counts these weights instead of frames (B of
-`aux` holds their sum, rounded up or down at random to its 8 bits' steps,
-so that small weights still count). Over the frames the rays fall all
-over each pixel, and a still comes out as sharp as the picture's own
-size: what the frame draws in a quarter of the pixels, the picture holds
-in all of them, after some four times as many frames.
+At full size on High each pixel gets one ray with weight 1. `mean`
+gets a zero offset. For a smaller frame the renderer passes the shift
+of the rays within their pixels as `uJitter`, in frame pixels.
 
-In flight (`uTrust` below 63), a ray that meets the ground or a cloud
-takes the frame through the GPU's filter where its rays fell, with
-weight 0.5. With the weights above, all pixels at the same place in a
-frame's pixels followed that frame's noise together. A fine grid showed
-on moving clouds. The trust in motion is `(IN_MOTION - 1) * frame`
-(4.5 at half size) in these weights, about the same time as at full size.
+At rest (`uTrust` 63) each picture pixel takes the nearest ray with
+weight `exp(-2 d²)`, where `d` is the distance to the centre in picture
+pixels. This gives weight 1 at the centre and 0.13 one pixel away.
+The blue channel of `aux` stores the sum of the weights. Random
+rounding to 8 bits lets even small weights count. With half the
+rows and columns, about four times as many frames give the same
+coverage as at full size.
+
+In flight (`uTrust` below 63) moving clouds showed a fine grid. Pixels
+at the same offset from a ray picked up the same noise together.
+For rays that meet ground or cloud, sample the new frame with the
+GPU's bilinear filter, accounting for `uJitter`. Give the result
+weight 0.5 on Low and Mid, 1 on High. The past can count for
+`(IN_MOTION - 1) * frame`, or 4.5 on Low and Mid and 9 on High.
 
 In open sky (distance code 65535) the view turns without parallax.
-Filtering the frame spread a star over more pixels and lost faint
-ones at Low and Mid. With `uTrust` above 1, keep the nearest ray and
-its weight in flight too. The level in A still takes the GPU's filter.
-A pixel with no past still takes the filtered frame.
+Filtering the frame spread each star over more pixels and lost
+faint ones. Once `uTrust` exceeds 1, keep the nearest ray with its
+own weight. The level in the alpha channel still uses the bilinear
+filter. A pixel with no past also starts with a filtered colour.
 
-In motion the past of that sky gets a sharper read too. The four
-texels for the clamp give the bilinear value `B`. To the Catmull-Rom
-value `C` add `a (C - B)`, then clamp as before. With `a` fixed at
-1/3 some waves could grow when the new ray had little weight. Use
+On **High** the past already gets the sharper Keys filter. A ray
+can land on the shoulder of a star even when the picture pixel spans
+its centre. To estimate the difference, project both places into the
+previous picture. Read its light with the same bilinear filter at the
+pixel centre (`B`, from the four neighbours already in hand) and at
+the ray (`S`). Before taking the mean, adjust the new sample by
+
+    4 max(f.x (1 − f.x), f.y (1 − f.y)) (B − S)
+
+Here `f` is the fractional pixel offset of the projected centre. A
+bilinear read mixes two neighbours with variance `f (1 − f)` per axis.
+This gives a weight from zero when the grids line up to one when
+either axis is half a pixel out. This estimate uses the old gradient
+once, without feeding the Keys filter's extra contrast back into it.
+Clamp the result to the range of the four neighbours and the sample
+itself. Skip the adjustment on a doubtful match, a ray led by a
+nearer object or a sample outside the past view. It takes more than
+one frame of history to apply it.
+
+A smaller frame also brings fewer rays close to each picture pixel.
+In the moving open sky cap the weight of the past at `uTrust` times
+the ratio of frame to picture heights. This lets the peaks follow a
+turn. At the lowest scales the small number of samples still makes
+the peaks fluctuate.
+
+On **Low and Mid**, the four texels for the clamp give the bilinear
+value `B`. Add `a (C - B)` to the Catmull-Rom value `C`, then clamp
+as before. With `a` fixed at 1/3 some waves could grow when the new
+ray had little weight. Use
 `a = min(1/3, 2 w)`, where `w` is that ray's weight.
 
 For a uniform shift and weight, before the clamp, a wave of angular
@@ -7779,8 +7959,9 @@ clouds at rest as well (its pixels fall on the picture's in a pattern that
 repeats every few pixels); half, a whole number of the picture's pixels to
 each of the frame's, does not.
 
-**The weights.** The new frame weighs `1 / (n + 1)`, with `n` the past's
-count, capped by `uTrust`, which the JS sets per frame:
+**The weights.** A ray of weight `w` takes `w / (n + w)` of the mean.
+The past counts for `n`, at most `uTrust`. The table gives the weights
+for a full-size frame (`w = 1`).
 
 | Situation | `uTrust` | New frame weighs |
 |---|---|---|
@@ -7799,8 +7980,8 @@ takes over.
 **When drawing stops.** At rest (speed 0, no drag), the renderer counts
 the frames since the last change or the last move of the exposure
 (`calm`) and stops once it reaches `SETTLE + RELIGHT` = 38: 39 frames in
-all after the last change, if the exposure does not move. With a frame
-smaller than the picture, `SETTLE` is divided by the ratio of their pixels
+all after the last change, if the exposure does not move. On Low and
+Mid, `SETTLE` is divided by the ratio of frame to picture pixels at rest
 (`settleFrames`: 128 at half size, 135 frames in all). While the
 aircraft flies, it never stops. Playing at real time, each step of 10 s
 starts the count again (see [Playing](#from-the-address-bar-to-the-first-frame)).
@@ -7841,13 +8022,11 @@ enlarges the picture to them itself, in two passes of the shader
   stands alone against its four neighbours (noise, a star), then the
   dither, at the canvas's pixels.
 
-The picture is as shown (after the exposure and the tone curve), which is
-what both expect. On such a canvas the same passes also show the picture
-drawn smaller while the view moves (below). Where the canvas is no larger
-than the drawn size (one device pixel per CSS pixel within the limit),
-`show` copies the picture, or stretches one drawn smaller, as before, and
-the tools' captures at a device pixel ratio of 1 are the same as without
-`enlarge`.
+The picture already has its exposure and tone curve. The same passes
+enlarge it to the canvas when the frame shrinks in motion. Where the
+canvas and the picture have the same size, `show` simply copies it.
+At a device pixel ratio of 1, within the drawing limit, the captures
+match those with `enlarge` turned off.
 
 The sharpening is for a still picture: while the view moves it is off,
 and once it stops it comes in as the picture settles (`still`, over
@@ -7878,17 +8057,20 @@ glare get no halo. At `low` on a phone's screen the same passes made the
 grid of the half-size frames plainer, so `low` and `mid` keep the
 browser's stretch.
 
-**Dynamic resolution.** While the view moves or the light
-changes (within 150 ms of the last such frame), the frame and the picture
-are drawn at `scale` times the drawn size, and `show` stretches them to
-the canvas (`enlarge`, where it has more pixels than the drawn size).
-(At the levels whose `frame` is under 1 the picture stays at the canvas's
-size and only the frame shrinks: `frame` times `scale` times the canvas.
-Its targets, and those of the passes and the light, are made at full
-scale and drawn in their lower left, so that a change of the scale makes
-no new ones: made anew at each step, their framebuffer checks waited for
-the GPU, up to some 100 ms on a phone. The mean reads the part drawn,
-`uFrameRes`.)
+**Dynamic resolution.** The renderer adjusts the number of samples
+while the view moves or the light changes, and for 150 ms afterwards.
+It draws a frame at `scale` times the level's usual size (`frame`
+times the drawn size). Low, Mid and High keep the accumulated picture
+at the drawn size throughout. A turn keeps the same grid for the past
+even when successive frames sample at different scales.
+
+Allocate the frame, passes and lighting at full scale, draw into the
+lower left and give `mean` the active area (`uFrameRes`). Reallocating
+on each change of scale cost up to 100 ms in framebuffer checks on a
+phone. A fixed grid also avoids stretching a changing picture to the
+canvas. On High that stretch softened points such as stars a second
+time after filtering in flight.
+
 The wall clock measures frames that follow one another: two measures in a
 row slower than `SCALE_SLOW` (40 ms) shrink `scale` (by
 `sqrt(SCALE_AIM / ms)`, with `SCALE_AIM` = 30, down to the level's
@@ -7898,18 +8080,17 @@ growth's square (the pixels' share of a frame's time is at most all of
 it), so by `sqrt(SCALE_ROOM / ms)`, at most `SCALE_GROW` (1.12) and up to
 1, and only by 1 % or more. Within `SCALE_GROW` of full size it grows to
 full size if frames there would take under `SCALE_FULL` (37 ms). Frames
-of 37 to 40 ms at full size may therefore keep the picture at 0.95 to 0.99
-of the canvas's width, and the whole picture is resampled to the canvas
-to save a few percent of its pixels (simulated with 2 ms of noise in each
+of 37 to 40 ms at full size may therefore keep the frame at 0.95 to 0.99
+of its usual width (simulated with 2 ms of noise in each
 frame: up to 38.5 ms the noise lets it reach full size, at 39 ms it stays
 at 0.98).
-A larger `SCALE_FULL` took the picture to full size there too, but frames
+A larger `SCALE_FULL` took the frame to full size there too, but frames
 then near 40 ms crossed it now and then by their noise, and it shrank to
 0.86 (5 times in 10 minutes at 39 ms, simulated).
 
 If the second of two slow measures comes within `SCALE_SOON` (3)
 measures of a growth (the growth's own measure not counted), that size
-was too large (`tooLarge`): the picture goes straight back to
+was too large (`tooLarge`). The frame goes straight back to
 `SCALE_BELOW` (0.92) of it, or to its size before the growth if that was
 smaller, and grows no further than that (`ceiling`) for `hold` ms. The
 hold starts at `SCALE_HOLD` (30 s) and doubles at each such failure, up
@@ -7918,13 +8099,7 @@ to the size that was too large holds for `SCALE_SOON` measures, or once
 a measure under the ceiling says frames at the ceiling would take at most
 `SCALE_ROOM` (the load has fallen: the ceiling is lifted then). Slow
 frames at a size held for longer (a slider moved, the depth maps drawn
-again) set no ceiling, and shrink the picture as above.
-
-Each change of the size at `high` makes new textures and targets for the
-picture, the frame, the passes and the light (about 12 changes while the
-picture grows back from 0.6 of the canvas's width in steps of 4 %). The
-mean goes on: in flight the past is reprojected from its own size
-(`uResPast`), as from any frame, not begun again.
+again) set no ceiling, and shrink the frame as above.
 
 Until issue #80 it grew only under 24 ms a frame, and frames of 24 to 40
 ms (30 frames a second) kept a picture that a few slow frames had shrunk
@@ -7938,7 +8113,7 @@ below the ceiling, and grew back over some 2 s at each try; and a failure at ful
 ceiling of 1 read as none). The
 `res` check drives frame times that follow the pixels drawn (`a`, their
 share of the canvas's) at `high`, 1280 x 720, after 16 frames of 60 ms.
-At `41 a` ms (with 2 ms of noise, 900 frames) the picture grows three
+At `41 a` ms (with 2 ms of noise, 900 frames) the frame grows three
 times to 0.95 of the width and stays (the first rule: back to full size,
 then 11 changes of size after frame 300, four shrinks to as little as
 0.85). On a screen of 60 Hz with a GPU time of `35 a` ms (110 s), it
@@ -7948,12 +8123,14 @@ under 0.92 of the width. Over 10 minutes (simulated, the same rule): with
 a GPU time of 35 ms at full size, 13 changes of size after the first
 10 s, four of them tries at full size that fail (at about 40, 105, 227
 and 468 s), never under 0.90; at 25 ms, full size from 3.4 s on and no
-change after. At rest
-the picture is drawn at full size; the smaller past then counts as one
-frame. `?res=` fixes `scale` for tests.
+change after. When High returns to full rows at rest, cloud detail
+and sea reflections sharpen quickly if the smaller past counts as one
+frame. The renderer detects this from successive frame heights.
+`?res=` fixes `scale` in motion for tests.
 
-At `max` (`minScale` 1) the picture is never drawn smaller: the picture
-comes first there. Until issue #80 it shrank there too, and in flight it
+On Max (`minScale` 1), automatic scaling leaves the frame and picture
+at full size. A test that sets a smaller scale reduces both. Until
+issue #80 the picture could shrink on Max too. In flight it
 could stay small: frames between 24 and 40 ms neither shrink nor grow
 it, so a second of slow frames (a slider moved, the depth maps drawn
 again) took it down, and at 30 frames a second it never grew back. On
@@ -8007,10 +8184,10 @@ asks which level it is.
   at most that many pixels at the panel's resolution WQHD (`#pixels`, which
   scales them, and caps `max`), and at most that many per CSS pixel. The
   browser stretches a smaller canvas to the screen.
-- `frame`: the frame is drawn at this share of the picture's width and
-  height, and `mean` joins it into the picture where its rays fell (see
-  [the mean over frames](#the-heros-mean-over-frames)): a quarter of the
-  pixels a frame, and still as sharp at rest. In flight the picture is
+- `frame` gives the fraction of the picture's width and height to draw
+  at full scale. `mean` joins each ray where it fell (see
+  [the mean over frames](#the-heros-mean-over-frames)). On Low and Mid
+  a quarter of the pixels per frame gives a sharp picture at rest. In flight the picture is
   softer, about as sharp as the frame. The shaders read the detail of the
   clouds, the sea and the cirrus for the picture's pixels, not the
   frame's (`Q_FRAME` in `fs`, the size of a pixel times it): read for the
@@ -8018,7 +8195,7 @@ asks which level it is.
   clouds stayed as soft at rest as a picture of the frame's size.
 - `minScale`: the smallest drawing scale while the view moves (see
   [The drawing size](#the-drawing-size)); `MIN_SCALE` where not given. At
-  `max`, 1: the picture keeps the canvas's size in flight.
+  `max` the value is 1, so the frame stays at full size in flight.
 - `keys`: `mean` reads the past through Keys' six-point cubic (`KEYS`)
   instead of Catmull-Rom: sharper in flight, for 25 bilinear reads a pixel
   instead of nine (see [the mean over frames](#the-heros-mean-over-frames)).

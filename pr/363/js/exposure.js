@@ -448,12 +448,61 @@ import { horizonDip } from './astronomy.js';
     const c = toRgb(litSpec, [0, 0, 0]).map((v, i) => (v + NIGHT * day.level[i] / 4) / day.level[i]), y = lumOf(c);
     return c.map(v => Math.max(v, 1e-6 * y) / y);
   };
-  // (picture: the picture's place on the line and its share, or null.)
-  function balanceFor(est, day, picture = null) {
+  // Only the passenger camera in a wet, overcast sky. The usual daylight
+  // reading covers the rest, including all seats at twilight and at night.
+  const DECK_WARM = 0.15;
+  function dayCloud() {
+    const wet = state.seat ? state.low.wet * lowCover() * lowDeck() : 0;
+    const sun = smooth01((state.elev - DUSK[1]) / (DUSK[0] - DUSK[1]));
+    const reader = wet * sun;
+    if (reader === 0) return { cover: 0, fog: 0, held: 0 };
+    const overhead = lowOver(state.alt);
+    const [amount, , base, depth] = midUniform();
+    // Clear gaps admit direct light even below the upper deck. Give
+    // the ordinary highlight meter more weight as that deck breaks up
+    // and as we climb through it, reaching full weight at cloud top.
+    const upper = smooth01((amount - 0.3) / 0.7)
+                * smooth01((base + depth - state.alt) / Math.max(0.1, depth));
+    const closed = smooth01((state.cloud - 0.8) / 0.2);
+    const cover = reader * (overhead + (1 - overhead) * upper);
+    const fog = wet * overhead * closed * smooth01((state.elev - DUSK[0]) / DUSK[0]);
+    const held = overhead > 0 ? -reader * closed * Math.log2(1 - (1 - LOW_BEAM) * overhead) : 0;
+    return { cover, fog, held };
+  }
+  // The balance and the light on the wing use the same cloud cover
+  // above the eye. Both layers fade out on the way through their tops.
+  function overheadCloud() {
     const [, , base, depth] = midUniform();
     const midOver = midSheet() * smooth01((base + depth - state.alt) / depth);
     const lowOn = lowCover() * lowOver(state.alt), deck = lowOn * lowDeck();
-    const sheet = 1 - (1 - midOver) * (1 - lowOn);
+    return { base, depth, midOver, deck, sheet: 1 - (1 - midOver) * (1 - lowOn) };
+  }
+  // Daylight on a level white panel under a sheet. Estimate the light
+  // over pi even when the whole sky is out of the picture. Use the
+  // mean column in place of local gaps and leave the direct beam to
+  // the wing shader. It has the sunlight from the current frame.
+  function wingSky(stops) {
+    const { base, depth, midOver, deck } = overheadCloud();
+    const upper = midOver * (1 - deck), cover = deck + upper;
+    if (!cover || state.sun[1] <= 0) return [0, 0];
+    const level = (alt, gains) => {
+      litSpec.fill(0);
+      addLevel(alt, state.sun[1], state.sunOn, litSpec, gains);
+      return 4 * ISUN * WY.reduce((sum, y, w) => sum + y * litSpec[w], 0);
+    };
+    // A column transmits 1 / (1 + COLUMN * optical depth).
+    // Take the extinction of the middle sheet at MID_SIGMA.x times
+    // MID_THICK_MEAN and of the low deck near its base (cloudExtinction).
+    const high = 1 / (1 + 0.11 * 8 * 2 * depth);
+    const low = 1 / (1 + 0.11 * 90 * 0.37 * LOW_LAYER[1] * state.low.depth);
+    const top = upper ? upper * high * level(base, SHEET_LIGHT) : 0;
+    const bottom = deck ? deck * low * level(LOW_LAYER[0] + state.low.base, DECK_LIGHT) : 0;
+    const light = top + bottom * (1 - midOver * (1 - high));
+    return [cover, light * 2 ** shownFor(stops) / cover];
+  }
+  // (picture: its place on the line, its share and its daylight cover, or null.)
+  function balanceFor(est, day, picture = null) {
+    const { deck, sheet } = overheadCloud();
     const y = lumOf(est);
     let now = est.map(v => Math.max(v, 1e-6 * y) / y);
     if (sheet > 0) {
@@ -471,7 +520,12 @@ import { horizonDip } from './astronomy.js';
     const lg = now.map(Math.log), m = (lg[0] + lg[1] + lg[2]) / 3, v = lg.map(x => x - m);
     const on = v.reduce((sum, x, c) => sum + x * BALANCE_LINE[c], 0), mixed = picture ? on + picture.share * (picture.along - on) : on;
     const off = mixed - BALANCE_DAY * Math.tanh(mixed / BALANCE_DAY);
-    const along = off < 0 ? BALANCE_ADAPT[0] * off : BALANCE_BLUE * Math.tanh(BALANCE_ADAPT[1] * off / BALANCE_BLUE);
+    // Among clouds a warm veil can colour the whole picture more than
+    // the lights alone say. Take out only that excess warmth in daylight,
+    // bounded by DECK_WARM. Leave the light's own warmth and a blue sky.
+    const excess = picture?.cover ? Math.min(0, picture.along - Math.min(0, mixed)) : 0;
+    const warm = excess < 0 ? picture.cover * DECK_WARM * Math.tanh(excess / DECK_WARM) : 0;
+    const along = warm + (off < 0 ? BALANCE_ADAPT[0] * off : BALANCE_BLUE * Math.tanh(BALANCE_ADAPT[1] * off / BALANCE_BLUE));
     const bal = DAY_BALANCE.map((d, c) => d * Math.exp(-(BALANCE_TINT * (v[c] - on * BALANCE_LINE[c]) + along * BALANCE_LINE[c]))), yb = lumOf(bal);
     return bal.map(v => v / yb);
   }
@@ -821,9 +875,10 @@ import { horizonDip } from './astronomy.js';
     // at the key's grey (none where the sun is hidden: sunlitLevel is
     // -Infinity there). It lifts the key by the share of the light seen
     // from above (st.below): a sheet seen from below keeps the key's grey.
-    const tops = WHITE + SUNLIT_TOPS - sunlitLevel(state.alt, elev), grey = KEY - EYE * low;
+    // Through the cloud itself the bright billows are not sunlit tops.
+    const sunlit = sunlitLevel(state.alt, elev), tops = WHITE + SUNLIT_TOPS - sunlit, grey = KEY - EYE * low;
     const from = st.below + (1 - st.below) * TOPS_BELOW;
-    const key = grey + from * (Number.isFinite(tops) ? Math.max(0, tops - grey) : 0);
+    const key = grey + from * (1 - st.cover) * (Number.isFinite(tops) ? Math.max(0, tops - grey) : 0);
     // By day, the highlights near the sun count for less (st.lit), and
     // as twilight's exposure takes over, in full again.
     const day = 1 - smooth01((DUSK[0] - elev) / (DUSK[0] - DUSK[1]));
@@ -844,17 +899,17 @@ import { horizonDip } from './astronomy.js';
     // highlights some three stops under the cloud's) keeps the dim view's
     // level; and as the sun's light on the clouds fades, the dim view's rule
     // is the stronger again, long before twilight.
-    // Under a wet deck the eye adapts to the daylight that gets through.
-    const white = WHITE - lit - Math.max(DIM * Math.max(0, DAY_HIGH - lit - st.loss), from * st.beam * TOPS_DIM * Math.max(0, st.cloud - lit));
+    // Judge how dim the view is under a deck against the light there:
+    // st.held stops less than in the open (dayCloud).
+    const white = WHITE - lit - Math.max(DIM * Math.max(0, DAY_HIGH - lit - st.held), from * st.beam * TOPS_DIM * Math.max(0, st.cloud - lit));
     const floor = Math.min(key, KEY + MID_GAP - EYE * mid - DEEP * (1 - EYE) * (mid - NIGHT_LEVEL));
-    let byDay = Math.max(Math.min(key, white), Math.min(floor, white + FLOOR_OVER * Math.max(0, DAY_HIGH - lit)));
-    // With little contrast, showing the mist at mid-grey makes a low
-    // ceiling look like dusk. Lift the median towards a pale grey. Ease
-    // back to the usual highlight limit as a gap lets in light.
-    if (st.mist > 0) {
-      const flat = smooth01((2.2 - (high - low)) / 1.2) * smooth01((DAY_HIGH - mid) / 1.5);
-      byDay += st.mist * flat * Math.max(0, (KEY + WHITE) / 2 - mid - byDay);
-    }
+    const clear = Math.max(Math.min(key, white), Math.min(floor, white + FLOOR_OVER * Math.max(0, DAY_HIGH - lit)));
+    // When a pale ceiling fills the view it has no white highlights.
+    // Put its middle tone partway between middle grey and white.
+    // The base can look almost uniform at noon too. Leave the
+    // brightest views alone and lift the middle of a dim view.
+    const fog = st.fog * smooth01((2.2 - (high - low)) / 1.2) * smooth01((DAY_HIGH - mid) / 1.5);
+    const byDay = clear + fog * Math.max(0, (state.seat ? -0.48 : (KEY + WHITE) / 2) - mid - clear);
     // The eye's limit (see NIGHT_OPEN), on the sky's level as the eye sees
     // it (st.seen: what is black to the eye left out, see seenOf), but
     // never darker than the darkest night sky (darkestOf).
@@ -1008,6 +1063,18 @@ import { horizonDip } from './astronomy.js';
   // below: for each block, how far it looks down (0 to 1, see TOPS_SPAN).
   function exposureFor(v, near, below) {
     const q = Float64Array.from(v).sort(), share = k => bandOf(q, k, BAND);
+    const sky = dayCloud();
+    if (!state.seat) {
+      // Like mistFor, weight a wet sheet by the square of its cover. The
+      // mean layer above the eye (lowOver) vanishes as we climb through it.
+      const wet = state.low.wet * lowCover() ** 2 * lowDeck() * lowOver(state.alt);
+      const day = smooth01((state.elev - DUSK[1]) / (DUSK[0] - DUSK[1]));
+      const loss = -day * Math.log2(1 - (1 - LOW_BEAM) * wet);
+      const mist = wet * smooth01((state.elev - DUSK[0]) / DUSK[0]);
+      sky.fog = mist;
+      sky.held = loss;
+    }
+    const sunlit = sky.cover > 0 ? sunlitLevel(state.alt, state.elev) : Infinity;
     const cloud = sunlitLevel(TOPS_KM, state.elev) - TOPS_LIT;
     // A gap near the sun can light up just enough blocks to set the
     // highlights and darken the whole view. Keep the usual weight up to
@@ -1018,7 +1085,14 @@ import { horizonDip } from './astronomy.js';
     const lit = Float64Array.from(v, (x, i) => {
       const y = x + near[i];
       const extra = Math.max(0, y - knee);
-      return y + Math.max(-1, near[i]) * extra * extra / (1 + extra);
+      const ordinary = y + Math.max(-1, near[i]) * extra * extra / (1 + extra);
+      if (sky.cover === 0) return ordinary;
+      // The wet passenger view has its own cap on bright breaks.
+      // Blend the two readings, applying only one cap at full cover.
+      const excess = Number.isFinite(sunlit) ? Math.max(0, x - sunlit) : 0;
+      const rise = Math.min(excess, 0.4);
+      const covered = x - (excess - rise * (1 - 1.25 * rise)) + near[i];
+      return ordinary + sky.cover * (covered - ordinary);
     }).sort();
     // The share of the light seen from above keeps the angular weight
     // alone. The bright parts still decide where the light comes from.
@@ -1028,19 +1102,14 @@ import { horizonDip } from './astronomy.js';
       sum += w;
       from += w * below[i];
     }
-    // Like mistFor, weight a wet sheet by the square of its cover. The
-    // mean layer above the eye (lowOver) vanishes as we climb through it.
-    const wet = state.low.wet * lowCover() ** 2 * lowDeck() * lowOver(state.alt);
-    const day = smooth01((state.elev - DUSK[1]) / (DUSK[0] - DUSK[1]));
-    const loss = -day * Math.log2(1 - (1 - LOW_BEAM) * wet);
-    const mist = wet * smooth01((state.elev - DUSK[0]) / DUSK[0]);
-    const st = { loss, mist, low: share(LOW_SHARE), high: bandOf(q, 1 - HIGH_SHARE, HIGH_BAND), mid: share(0.5), sky: share(DUSK_SHARE), seen: seenOf(q, DUSK_SHARE, BAND),
+    const st = { ...sky, low: share(LOW_SHARE), high: bandOf(q, 1 - HIGH_SHARE, HIGH_BAND), mid: share(0.5), sky: share(DUSK_SHARE), seen: seenOf(q, DUSK_SHARE, BAND),
                  peak: bandOf(q, 1 - PEAK_SHARE, 0), lit: bandOf(lit, 1 - HIGH_SHARE, HIGH_BAND), below: sum > 0 ? from / sum : 1,
                  cloud, beam: beamOnSea() };
     const E = exposureOf(st);
     // How far the view looks down, block by block alike (for dayEye).
     const down = below.reduce((a, b) => a + b, 0) / below.length;
-    // Compare with the sun above the sheet, then return to the light below.
-    return Math.min(E, dayEye(E - loss, down) + loss, moonEye(E));
+    // Apply the same loss to the sun the eye adapts to. Otherwise
+    // the Sun in clear air caps the exposure even under a solid deck.
+    return Math.min(E, dayEye(E - st.held, down) + st.held, moonEye(E));
   }
-export { NIGHT, smooth01, ciLightsFor, DAY_BALANCE, alongLine, PICTURE_WHITE, pictureShare, warmGround, landLimit, placeOn, BALANCE_TIME, BALANCE_STILL, lumOf, DECK_LIGHT, SKY_UNIT, meets, litHaze, litBy, dayLights, balanceFor, DAY_SATURATION, saturationFor, nightEyeFor, nightGreyFor, nightDarkFor, shownFor, ISUN, CD, ROD_HALF, MESOPIC, moonLux, starMoonFor, starGapFor, airLevel, moonAirFor, seenOf, DARK, darkestOf, exposureFor };
+export { NIGHT, smooth01, ciLightsFor, DAY_BALANCE, alongLine, PICTURE_WHITE, pictureShare, dayCloud, wingSky, warmGround, landLimit, placeOn, BALANCE_TIME, BALANCE_STILL, lumOf, DECK_LIGHT, SKY_UNIT, meets, litHaze, litBy, dayLights, balanceFor, DAY_SATURATION, saturationFor, nightEyeFor, nightGreyFor, nightDarkFor, shownFor, ISUN, CD, ROD_HALF, MESOPIC, moonLux, starMoonFor, starGapFor, airLevel, moonAirFor, seenOf, DARK, darkestOf, exposureFor };
