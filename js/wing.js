@@ -129,7 +129,7 @@ const innerGear = {
 // ones follow the drive arm. They tip down early and return towards
 // the fixed nose as the arm comes back up. The pivots are estimates.
 const centreGear = { pivot: [-0.55, 0.756], foot: [1.001, 0.855], head: [0.636, 0.134] };
-const trackGear = { pivot: [-0.594, 0.478], foot: [0.136, 0.63], head: outerGear.drive };
+const trackGear = { pivot: [-0.795, 0.523], foot: [0.136, 0.63], head: outerGear.drive };
 
 const offset = ([x, y], [u, v]) => [x - u, y - v];
 function rotate(point, centre, [sin, turn]) {
@@ -666,8 +666,8 @@ function wingGeometry() {
   // edge move closer together faster than the fairing tapers.
   for (const [s, scale, length, tail, joint, cut] of [
     [ROOT_TRACK, 1.12, 3.18, 0.48, 0.218, 0.652],
-    [TRACKS[0], 1, 2.18, 0.72, 0.19, 0.341],
-    [TRACKS[1], 0.86, 1.80, 0.61, 0.205, 0.375],
+    [TRACKS[0], 1, 2.47, 0.4, 0.245, 0.515],
+    [TRACKS[1], 0.86, 2.01, 0.34, 0.25, 0.505],
   ]) {
     const inner = s < INNER;
     const edge = section(s, 1, 0);
@@ -685,14 +685,7 @@ function wingGeometry() {
       return [y - b * reach, z + (x * sin - a * reach) / cos, reach];
     };
 
-    // The forward joint is straight. The aft joint of each outer
-    // fairing wraps around the exposed pins and the return lip.
-    let keel;
-    const shell = (q, corner, mode, size = 1, inset = 0) => {
-      const [side, face, ca, sa] = corner;
-      const low = 0.5 - size * (0.34 * face + 0.16 * sa);
-      const lip = inner ? 0 : 0.028 * ease(1 - low / 0.52) + 0.145 * ease((low - 0.55) / 0.58);
-      const t = q + lip * ease(1 - Math.abs(q - cut) / (q < cut ? cut - joint : 0.24));
+    const profile = (t, [side, face, ca, sa], size, inset) => {
       const i = Math.max(1, mould.findIndex(row => row[0] >= t));
       const a = mould[i - 1], b = mould[i];
       const at = j => a[j] + (b[j] - a[j]) * (t - a[0]) / (b[0] - a[0]);
@@ -701,7 +694,25 @@ function wingGeometry() {
       const r = face > 0 && t < 0.73 ? Math.min(0.014, round) : round;
       const inside = r - inset * Math.min(0.005, 0.65 * r);
       const x = size * scale * (side * (width - r) + ca * inside);
-      const depth = top + height - size * (face * (height - r) + sa * inside);
+      const down = -size * (face * (height - r) + sa * inside);
+      return [x, top + height + down, scale * down];
+    };
+
+    // Seen from below, the aft joint turns at the inboard lower
+    // corner of each outboard cover. Cut both rims on the same
+    // slant. The line runs aft down the wall, then forward across
+    // the belly towards the wingtip. Keep the front joint square.
+    let keel;
+    const shell = (q, corner, mode, size = 1, inset = 0) => {
+      let t = q;
+      if (!inner && q > joint && q < 0.7) {
+        const [across, , down] = profile(cut, corner, size, inset);
+        const skew = (0.62 * across + 0.31 * down) / (length + tail);
+        t += skew * ease(1 - Math.abs(q - cut) / (q < cut ? cut - joint : 0.7 - cut));
+      }
+      const [x, depth] = profile(t, corner, size, inset);
+      const [, face, , sa] = corner;
+      const low = 0.5 - size * (0.34 * face + 0.16 * sa);
       const z = edge[2] + length * (1 - t) - tail * t;
       // Follow the lower skin on each side. Using the dihedral
       // alone misses both the incidence and the sweep of the flap.
@@ -723,13 +734,13 @@ function wingGeometry() {
     };
     const pieces = inner
       ? [[0, joint, FIXED], [joint + 0.009, cut, CENTRE], [cut + 0.006, 1, SECOND]]
-      : [[0, joint, FIXED], [joint + 0.006, cut, TRACK_COVER], [cut + 0.012, 1, EXTERNAL]];
+      : [[0, joint, FIXED], [joint + 0.006, cut, TRACK_COVER], [cut + 0.006, 1, EXTERNAL]];
     for (const [a, b, mode] of pieces) {
       const arc = [...new Set([a + 0.008, b - 0.008, ...rows(Math.ceil(33 * (b - a)), a, b),
         ...mould.map(row => row[0]).filter(q => a < q && q < b)])].sort((x, y) => x - y);
       const rim = q => {
         const d = Math.min(a === 0 ? 1 : q - a, b === 1 ? 1 : b - q);
-        return 1 - (inner || q < joint + 0.05 ? 0.025 : 0.12) * (1 - ease(d / 0.02));
+        return 1 - 0.025 * (1 - ease(d / 0.02));
       };
       // The links pass through the open top and through the ends
       // facing one another. Join the two skins only along these edges.
@@ -752,13 +763,13 @@ function wingGeometry() {
       if (mode === FIXED || mode === CENTRE || mode === EXTERNAL) {
         const forward = mode !== EXTERNAL;
         const join = forward ? b : a;
-        const depth = forward ? 0.89 : 0.76;
+        const depth = forward ? 0.89 : 0.86;
         patch([0, 0.16, 1], corners, 3, (t, c) => {
           const p = face(join, c, 1);
           if (!t) return p;
           const inset = shell(join, c, mode, depth, 1);
-          const overlap = forward ? 0.011 : -0.017 + 0.006 * c[0];
-          inset[2] = p[2] - (length + tail) * overlap * t;
+          const overlap = forward ? 0.011 : -0.013;
+          inset[2] -= (length + tail) * overlap * t;
           return inset;
         }, forward);
       }

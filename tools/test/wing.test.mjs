@@ -574,6 +574,47 @@ test('each outboard front seam has a backing and opens at the top during travel'
   }
 });
 
+test('the aft seams turn at the inboard lower corners of both outboard fairings', () => {
+  const { vertices: v } = geometry;
+  const clean = wingPaths({ flap: 0, landing: 0, brake: 0 });
+  const backing = surface(clean, (kind, scale, i) => kind === 3 && scale > 0 && v[i + 11] === 1);
+  for (const s of TRACKS) {
+    const height = section(s, 1, 0)[1];
+    // Positive x faces the fuselage. Measure both lips of the joint
+    // on the wall and across the bottom of the stowed mesh.
+    const edge = (part, end) => {
+      const skin = [];
+      for (let i = 0; i < v.length; i += STRIDE) {
+        const x = v[i] + s;
+        if (v[i + 7] === 6 && v[i + 11] === part && Math.abs(x) < 0.25)
+          skin.push([x, height - v[i + 1], v[i + 2]]);
+      }
+      const z = where => end(...skin.filter(where).map(p => p[2]));
+      return {
+        top: z(([x, d]) => x > 0.12 && d < 0.08),
+        corner: z(([x, d]) => x > 0.12 && d > 0.25),
+        centre: z(([x]) => Math.abs(x) < 0.001),
+        far: z(([x, d]) => x < -0.12 && d > 0.25),
+      };
+    };
+    const mid = edge(19, Math.min), tail = edge(1, Math.max);
+    for (const lip of [mid, tail]) {
+      assert.ok(lip.top - lip.corner > 0.03 && lip.top - lip.corner < 0.14);
+      assert.ok(lip.centre - lip.corner > 0.06 && lip.far - lip.centre > 0.05);
+    }
+    // Compare stations on the centreline of the belly. A change in
+    // the overall length must leave a long middle shell on both tracks.
+    const nose = rim(s, 0, Math.max).bottom.at[2], tip = rim(s, 1, Math.min).bottom.at[2];
+    const fraction = z => (nose - z) / (nose - tip);
+    const front = fraction(edge(19, Math.max).centre);
+    assert.ok(front > 0.22 && front < 0.29);
+    assert.ok(fraction(mid.centre) > 0.50 && fraction(mid.centre) < 0.57);
+    const gap = mid.centre - tail.centre;
+    assert.ok(gap > 0 && gap < 0.025);
+    assert.ok(backing(-s, (mid.centre + tail.centre) / 2) < height - 0.2);
+  }
+});
+
 test('the fairing shoulders stay below both flap elements throughout extension', () => {
   const { vertices: v } = geometry;
   for (const step of [0, 0.2, 0.4, 0.6, 0.85, 0.9, 1, 1.2, 1.34, 1.8, 2]) {
