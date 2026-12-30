@@ -28,6 +28,8 @@
 <link rel="modulepreload" href="js/shaders.js">
 <link rel="modulepreload" href="js/labels.js">
 <link rel="modulepreload" href="js/renderer.js">
+<link rel="modulepreload" href="js/wing.js">
+<link rel="modulepreload" href="js/seat.js">
 <link rel="modulepreload" href="js/loop.js">
 <link rel="modulepreload" href="js/controls.js">
 <link rel="modulepreload" href="js/hud.js">
@@ -81,7 +83,10 @@
 <link rel="preload" as="fetch" href="glsl/show.glsl" crossorigin>
 <link rel="preload" as="fetch" href="glsl/enlarge.glsl" crossorigin>
 <link rel="preload" as="fetch" href="glsl/dazzle.glsl" crossorigin>
+<link rel="preload" as="fetch" href="glsl/window.glsl" crossorigin>
 <link rel="preload" as="fetch" href="glsl/meter.glsl" crossorigin>
+<link rel="preload" as="fetch" href="glsl/wing.glsl" crossorigin>
+<link rel="preload" as="fetch" href="glsl/pane.glsl" crossorigin>
 <link rel="preload" as="fetch" href="data/stars.bin" crossorigin>
 </head>
 <body>
@@ -191,6 +196,37 @@
       <span class="row"><span data-t="cirrus">薄雲</span><output id="cirrusOut"></output></span>
       <input id="cirrus" type="range" min="0" max="1" step="0.01" value="0.4">
     </label>
+    <div class="flight cabin">
+      <label>
+        <span class="row"><span data-t="seat">主翼</span></span>
+        <select id="seat">
+          <option value="off" data-t="seatOff">なし</option>
+          <option value="left" data-t="seatLeft">左の窓</option>
+          <option value="right" data-t="seatRight">右の窓</option>
+        </select>
+      </label>
+      <label title="窓の反射と散乱を表示" data-t-title="paneTitle">
+        <span class="row"><span data-t="pane">窓の光</span></span>
+        <input id="pane" type="checkbox" checked disabled>
+      </label>
+    </div>
+    <label hidden>
+      <span class="row"><span data-t="row">座席の位置</span></span>
+      <select id="row">
+        <option value="aft" data-t="aftRow">主翼の後ろ</option>
+        <option value="wing" data-t="wingRow">主翼の上</option>
+      </select>
+    </label>
+    <label hidden>
+      <span class="row"><span data-t="flaps">主翼の状態</span></span>
+      <select id="flaps">
+        <option value="auto" data-t="flapsAuto">自動</option>
+        <option value="up" data-t="flapsUp">格納</option>
+        <option value="takeoff" data-t="flapsTakeoff">離陸</option>
+        <option value="landing" data-t="flapsLanding">着陸進入</option>
+        <option value="ground" data-t="flapsGround">接地後</option>
+      </select>
+    </label>
     <div class="flight">
       <div>
         <span class="row"><span data-t="level">水平飛行</span></span>
@@ -277,6 +313,9 @@ const TEXT = {
     sound: '音', soundOff: 'なし', soundAirliner: '旅客機', soundWhine: 'エンジン近く', soundWind: '風',
     volume: '音量', soundWait: 'クリックで再生',
     level: '水平飛行', levelDo: '水平飛行に戻す', levelKey: '水平飛行に戻す (L)',
+    row: '座席の位置', aftRow: '主翼の後ろ', wingRow: '主翼の上',
+    flaps: '主翼の状態', flapsAuto: '自動', flapsUp: '格納', flapsTakeoff: '離陸', flapsLanding: '着陸進入', flapsGround: '接地後',
+    seat: '主翼', seatOff: 'なし', seatLeft: '左の窓', seatRight: '右の窓', pane: '窓の光', paneTitle: '窓の反射と散乱を表示',
     hud: '計器 (HUD)', hudKey: '計器表示 (HUD) の切り替え (H)',
     // The light of the hour, by the sun's elevation (see showLabels).
     night: '夜', astronomical: '天文薄明', nautical: '航海薄明', civil: '市民薄明',
@@ -318,6 +357,9 @@ const TEXT = {
     sound: 'Sound', soundOff: 'Off', soundAirliner: 'Airliner', soundWhine: 'Near engines', soundWind: 'Wind',
     volume: 'Volume', soundWait: 'click to play',
     level: 'Level', levelDo: 'Straight and level', levelKey: 'Straight and level (L)',
+    row: 'Seat', aftRow: 'Behind the wing', wingRow: 'Over the wing',
+    flaps: 'Wing position', flapsAuto: 'Auto', flapsUp: 'Retracted', flapsTakeoff: 'Takeoff', flapsLanding: 'Approach', flapsGround: 'Touchdown',
+    seat: 'Wing', seatOff: 'Off', seatLeft: 'Left', seatRight: 'Right', pane: 'Glass', paneTitle: 'Show window glare and reflections',
     hud: 'HUD', hudKey: 'Head-up display (H)',
     night: 'night', astronomical: 'astronomical twilight', nautical: 'nautical twilight', civil: 'civil twilight',
     morning: 'morning', evening: 'evening', day: 'day',

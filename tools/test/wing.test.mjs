@@ -1,0 +1,371 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { SPAN, INNER, OUTER, HINGE, TRACKS, STRIDE, NOSE, SWEEP, SLAT_SWEEP, flapPath, wingPaths, section, skin, wingGeometry, wingPose, selectFlaps } from '../../js/wing.js';
+import { bodyCamera } from '../../js/seat.js';
+import { cameraOf, fieldOfView } from '../../js/camera.js';
+import { state } from '../../js/state.js';
+
+const geometry = wingGeometry();
+const close = (a, b, epsilon = 1e-6) => assert.ok(Math.abs(a - b) < epsilon, a + ' against ' + b);
+
+test('the tapered wing has thickness, sweep and a continuous flap in the clean configuration', () => {
+  let aft = Infinity, chord = Infinity;
+  for (let i = 0; i <= 100; i++) {
+    const s = SPAN * i / 100, front = section(s, 0), rear = section(s, 1);
+    assert.ok(rear[2] < aft);
+    aft = rear[2];
+    assert.ok(front[2] > rear[2] && front[2] - rear[2] < chord);
+    chord = front[2] - rear[2];
+    assert.ok(section(s, HINGE)[1] > section(s, HINGE, -1)[1]);
+  }
+  assert.ok(section(0, 0)[1] < 0 && section(SPAN, 0)[1] > 0);
+  const { vertices, indices } = geometry;
+  const count = vertices.length / STRIDE;
+  assert.ok(Number.isInteger(count) && count < 65536);
+  assert.equal(indices.length % 3, 0);
+  assert.ok(indices.every(i => i < count));
+  assert.ok(vertices.every(Number.isFinite));
+  const joint = [], edge = [];
+  for (let i = 0; i < vertices.length; i += STRIDE) {
+    close(Math.hypot(...vertices.subarray(i + 3, i + 6)), 1);
+    if (vertices[i + 7] !== 1) continue;
+    assert.equal(vertices[i + 11], 1);
+    if (Math.abs(vertices[i + 6] - HINGE) < 1e-6) joint.push(-vertices[i]);
+    if (vertices[i + 6] === 1) edge.push(-vertices[i]);
+  }
+  close(Math.min(...joint), INNER, 0.003);
+  close(Math.max(...joint), OUTER, 0.003);
+  close(Math.min(...edge), 6.54, 0.003);
+  close(Math.max(...edge), 15.51, 0.003);
+});
+
+test('the rear seat sees the tip at the same angle on both sides even in a climbing turn', () => {
+  assert.equal(state.seat, 0);
+  const target = 85 * Math.PI / 180;
+  for (const heading of [-2.88, -1, 0, 3.0]) {
+    for (const side of [-1, 1]) {
+      const v = { climb: 0.11, bank: -0.42, heading, yaw: heading + side * target, pitch: 0 };
+      const { body, light, up } = bodyCamera(v, cameraOf(v), [0, 1, 0]);
+      assert.deepEqual(light, up);
+      close(body[0], Math.cos(target));
+      close(body[1], 0);
+      close(body[2], Math.sin(target) * side);
+      close(body[4], 1);
+      assert.ok(body[2] * side > 0.98);
+    }
+  }
+});
+
+test('retraction is smooth in either direction and the shape does not depend on past draws', () => {
+  const v = { bank: 0, speed: 490, flown: 32 };
+  let last = 1;
+  for (let alt = 0.3; alt < 2.5; alt += 0.01) {
+    const { flap } = wingPose({ ...v, alt });
+    assert.ok(flap >= 0 && flap <= 1 && flap <= last && last - flap < 0.035);
+    last = flap;
+  }
+  assert.equal(last, 0);
+  assert.equal(wingPose({ ...v, alt: 0.7 }).flap, 1);
+  assert.equal(wingPose({ ...v, alt: 0.7, speed: 900 }).flap, 0);
+  const at = wingPose({ ...v, alt: 1.6 });
+  assert.ok(wingPose({ ...v, alt: 1.6, bank: 0.9 }).bend > at.bend);
+  assert.deepEqual(wingPose({ ...v, alt: 1.6 }), at);
+});
+
+test('both skins meet at the edges and every triangle belongs to a single material', () => {
+  for (const station of [0, INNER, OUTER, SPAN]) {
+    for (const chord of [0, 1]) close(section(station, chord)[1], section(station, chord, -1)[1]);
+  }
+  const { vertices, indices } = geometry;
+  const id = i => vertices[STRIDE * indices[i] + 7];
+  const parts = new Set();
+  for (let i = 0; i < indices.length; i += 3) {
+    assert.equal(id(i), id(i + 1));
+    assert.equal(id(i), id(i + 2));
+    parts.add(id(i));
+  }
+  assert.deepEqual([...parts].sort((a, b) => a - b), Array.from({ length: 20 }, (_, i) => i));
+});
+
+test('pausing at any stage of retraction keeps the deflection and the tip load', () => {
+  for (const speed of [50, 250, 500, 620, 690, 900]) {
+    for (const alt of [0.3, 1.7, 3, 11]) {
+      const moving = { speed, alt, bank: -0.76, flown: 31.05 };
+      const stopped = { ...moving, speed: 0, lastSpeed: speed };
+      assert.deepEqual(wingPose(moving), wingPose(stopped));
+    }
+  }
+});
+
+test('the sun moves in camera axes with the same rotation as the wing', () => {
+  const sun = [-0.36, 0.8, 0.48];
+  for (const bank of [-Math.PI / 3, 0, 0.025, Math.PI / 3]) {
+    for (const pitch of [-Math.PI / 2, -0.24, 0, Math.PI / 2]) {
+      const v = { bank, pitch, heading: -1.92, yaw: 1.34, climb: -0.31 };
+      const cam = cameraOf(v), { body, light } = bodyCamera(v, cam, sun);
+      for (let i = 0; i < 3; i++) {
+        close(light.reduce((s, c, j) => s + c * body[3 * j + i], 0),
+          sun.reduce((s, c, j) => s + c * cam[3 * i + j], 0));
+      }
+    }
+  }
+});
+
+test('the reference plane has a six degree dihedral before the wing takes the load', () => {
+  const chord = s => section(s, 0)[2] - section(s, 1)[2];
+  const quarter = s => section(s, 0.25, 0);
+  const datum = s => quarter(s)[1] - 0.01125 * chord(s); // remove the camber
+  close(SPAN, 21.35);
+  // Chords in the plan view, including the changes of sweep at
+  // each side of the inboard aileron.
+  for (const [s, metres] of [[0, 10.18], [5, 7.36], [9, 5.89], [15, 3.96], [20, 2.6], [SPAN, 1.80]]) {
+    close(chord(s), metres, 0.05);
+  }
+  for (const [s, metres] of [[INNER, 0.87], [OUTER, 0.39]]) {
+    close(skin(s, HINGE)[2] - section(s, 1)[2], metres, 0.02);
+  }
+  for (const s of [INNER, ...TRACKS, OUTER, SPAN - 0.38, SPAN]) {
+    close(datum(s) - datum(0), s * Math.tan(6 * Math.PI / 180));
+  }
+  const sweep = Math.atan((quarter(INNER)[2] - quarter(OUTER)[2]) / (OUTER - INNER));
+  close(sweep * 180 / Math.PI, 31.3, 0.6);
+});
+
+test('cruise flex is modest and added only once across the span', () => {
+  const v = { alt: 11, speed: 850, bank: 0, flown: 0 };
+  const { bend } = wingPose(v);
+  close(bend, 1.20);
+  close(wingPose({ ...v, alt: 3 }).bend, bend);
+  close(wingPose({ ...v, speed: 0, lastSpeed: 0 }).bend, 0);
+  for (let i = 0; i < 600; i++) {
+    assert.ok(Math.abs(wingPose({ ...v, flown: i / 30 }).bend - bend) < 0.038);
+  }
+  for (const [u, min, max] of [[0, 0.29, 0.38], [0.25, 0.33, 0.42], [1, 0.14, 0.23]]) {
+    const y = r => section(SPAN * r, u)[1] + bend * r * r;
+    const rise = 0.5 * (y(0) + y(1)) - y(0.5);
+    assert.ok(rise > min && rise < max, 'departure from a straight line in metres: ' + rise);
+  }
+});
+
+test('the leading half of the outer flap stays under the spoiler until approach', () => {
+  const { vertices } = geometry;
+  const starts = [];
+  for (let i = 0; i < vertices.length; i += STRIDE) {
+    if (vertices[i + 7] !== 1 || Math.abs(vertices[i + 6] - NOSE) > 1e-6) continue;
+    const s = -vertices[i], overlap = vertices[i + 10];
+    close(vertices[i + 2], vertices[i + 9]);
+    close(vertices[i + 1], vertices[i + 8]);
+    assert.ok(overlap > 0.41 && overlap < 0.70);
+    starts.push(s);
+    for (let f = 0; f <= 20; f++) {
+      const travel = flapPath(f / 20, 0)[2] * overlap / Math.cos(SWEEP);
+      assert.ok(overlap - travel > 0.06, 'the nose is still ahead of the rear lip');
+    }
+  }
+  assert.ok(starts.length > 25);
+  close(flapPath(1, 0)[2] / Math.cos(SWEEP), 0.85);
+  assert.ok(flapPath(1, 1)[2] / Math.cos(SWEEP) > 1);
+});
+
+test('the slat lips stay sealed through takeoff and clear the thinner nose on approach', () => {
+  const { vertices: v } = geometry;
+  const lip = [], fixed = [];
+  for (let i = 0; i < v.length; i += STRIDE) {
+    if (v[i + 7] === 14 && v[i + 1] === v[i + 8] && v[i + 2] === v[i + 9]) lip.push(i);
+    if (v[i + 7] === 2 && v[i + 4] > 0 && v[i + 6] < 0.5) fixed.push(i);
+  }
+  // Interpolate along the track on the fixed leading edge. At its
+  // pivot the lip translates without any rotation about itself.
+  const c = Math.cos(SLAT_SWEEP), s = Math.sin(SLAT_SWEEP);
+  for (const station of [2, 6.5, 9, 13, 16, 20.5]) {
+    const i = lip.find(j => Math.abs(v[j] + station) < 0.16);
+    assert.ok(i !== undefined);
+    const track = fixed.filter(j => Math.abs(c * (v[j] - v[i]) + s * (v[j + 2] - v[i + 2])) < 0.0003)
+      .map(j => [s * (v[i] - v[j]) + c * (v[j + 2] - v[i + 2]), v[j + 1]])
+      .sort(([a], [b]) => a - b);
+    const part = v[i + 11], width = part === 7 ? 0.735 : 0.613;
+    for (const landing of [0, 0.25, 0.5, 0.75]) {
+      const path = wingPaths({ flap: 1, landing, brake: 0 });
+      const d = -width * path[part * 4 + 2];
+      const k = track.findIndex(([z]) => z >= d);
+      assert.ok(k > 0);
+      const [x0, y0] = track[k - 1], [x1, y1] = track[k];
+      const roof = y0 + (y1 - y0) * (d - x0) / (x1 - x0);
+      const gap = v[i + 1] - v[i + 10] * (1 + path[part * 4 + 3]) - roof;
+      if (landing === 0) close(gap, 0, 0.001);
+      else assert.ok(gap > 0.004, 'slot at ' + station + ' m: ' + gap);
+    }
+  }
+});
+
+test('a second slot opens only on the inner flap and only for landing', () => {
+  const v = { alt: 0.3, bank: 0, speed: 300, flown: 12 };
+  const angles = pose => {
+    const paths = wingPaths(pose);
+    return Array.from({ length: paths.length / 4 }, (_, i) => Math.asin(paths[4 * i]) * 180 / Math.PI);
+  };
+  const takeoff = wingPose({ ...v, climb: 0.1 });
+  const approach = wingPose({ ...v, climb: -0.06 });
+  assert.deepEqual(takeoff, wingPose({ ...v, flaps: 'takeoff' }));
+  assert.deepEqual(approach, wingPose({ ...v, flaps: 'landing' }));
+  const lift = angles(takeoff);
+  close(lift[1], 15);
+  close(lift[2], 15);
+  close(lift[3], 0);
+  const down = angles(approach);
+  close(down[1], 43);
+  close(down[2], 36);
+  close(down[2] + down[3], 60.5);
+  close(down[7], -38);
+  close(down[8], -30);
+  assert.ok(down[4] > 0 && down[4] < down[2]);
+  close(down[5], 0);
+  close(down[6], 0);
+  assert.ok(angles(wingPose({ ...v, flaps: 'up' })).every(x => x === 0));
+  const ground = wingPose({ ...v, flaps: 'ground' });
+  close(ground.bend, 0);
+  for (const [part, a] of angles(ground).entries()) close(a, part === 5 || part === 6 ? -60 : down[part]);
+});
+
+test('the spoilers lift last on touchdown and fold away first on retraction', () => {
+  const v = { alt: 0.65, bank: 0, speed: 300, flown: 50, flaps: 'up' };
+  function check(t, extension, slot, lift) {
+    v.flown = 50 + t;
+    const { flap, landing, brake } = wingPose(v);
+    close(flap, extension);
+    close(landing, slot);
+    close(brake, lift);
+  }
+  selectFlaps(v, 'ground');
+  check(0, 0, 0, 0);
+  check(3, 0.5, 0, 0);
+  check(9, 1, 0.5, 0);
+  check(12, 1, 1, 0);
+  check(12.55, 1, 1, 0.5);
+  check(14, 1, 1, 1);
+  selectFlaps(v, 'up');
+  check(14.55, 1, 1, 0.5);
+  check(18.1, 1, 0.5, 0);
+  check(24.1, 0.5, 0, 0);
+  check(28, 0, 0, 0);
+});
+
+test('a new command starts at the current position, even after a pause', () => {
+  const v = { alt: 0.65, bank: 0, speed: 300, lastSpeed: 300, flown: 5, flaps: 'landing' };
+  selectFlaps(v, 'ground');
+  v.flown += 0.4;
+  const part = wingPose(v);
+  assert.ok(part.brake > 0 && part.brake < 1);
+  v.speed = 0;
+  assert.deepEqual(wingPose(v), part);
+  v.speed = 300;
+  selectFlaps(v, 'takeoff');
+  assert.deepEqual(wingPose(v), part);
+  v.flown += 1;
+  const next = wingPose(v);
+  assert.equal(next.brake, 0);
+  assert.ok(next.landing > 0 && next.landing < 1 && next.flap === 1);
+  v.speed = 0;
+  selectFlaps(v, 'up');
+  close(wingPose(v).flap, 0);
+  selectFlaps(v, 'ground');
+  close(wingPose(v).brake, 1);
+  selectFlaps(v, 'auto');
+  close(wingPose(v).brake, 0);
+  close(wingPose(v).landing, 0);
+});
+
+test('four outer and two inner spoilers pivot separately above the flap tracks', () => {
+  const { vertices, indices } = geometry;
+  // Connected patches, counting only the painted top faces. A
+  // painted line on a single unbroken sheet would count once.
+  const patches = kind => {
+    const start = new Set(), next = new Set();
+    for (let i = 0; i < indices.length; i += 3) {
+      const a = indices[i];
+      if (vertices[STRIDE * a + 7] !== kind) continue;
+      if (!next.has(a)) start.add(a);
+      for (let j = i; j < i + 3; j++) next.add(indices[j]);
+    }
+    return [...start].map(i => vertices[i * STRIDE + 11]);
+  };
+  assert.deepEqual(patches(16), [6, 6, 5, 5, 5, 5]);
+  assert.deepEqual(patches(14), [8, 8, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7]);
+  assert.deepEqual(patches(6), [0, 2, 3, 0, 1, 0, 1]);
+  const links = new Set();
+  for (let i = 0; i < indices.length; i += 3) {
+    const a = STRIDE * indices[i], b = STRIDE * indices[i + 2];
+    if (![7, 18].includes(vertices[a + 7])) continue;
+    links.add([vertices[a + 11], vertices[b + 11]].sort().join('-'));
+  }
+  for (const pair of ['0-1', '0-2', '2-3', '0-5', '0-6', '0-7', '0-8']) assert.ok(links.has(pair), pair);
+});
+
+test('the jacks and hinges stay below the stowed spoiler skins', () => {
+  const { vertices: v } = geometry;
+  const parts = new Set();
+  for (let i = 0; i < v.length; i += STRIDE) {
+    const kind = v[i + 7], part = v[i + 11];
+    if (![7, 18].includes(kind) || ![5, 6].includes(part)) continue;
+    const s = -v[i], front = section(s, 0)[2];
+    const u = (front - v[i + 2]) / (front - section(s, 1)[2]);
+    assert.ok(v[i + 1] < section(s, u)[1], 'fitting above the panel at ' + s);
+    parts.add(part);
+  }
+  assert.deepEqual([...parts].sort(), [5, 6]);
+});
+
+test('the forward links raise the flap noses towards the lip before opening the slot', () => {
+  for (const inner of [true, false]) {
+    const drop = (flap, landing) => flapPath(flap, landing, inner)[3];
+    close(drop(0, 0), 0);
+    // More than 7% of the hidden chord exposes a line of sky
+    // from the over-wing seat while the plan still shows overlap.
+    assert.ok(drop(1, 0) > 0 && drop(1, 0) < 0.07);
+    assert.ok(drop(0.75, 0) > drop(1, 0));
+    assert.ok(drop(1, 1) > drop(0.75, 0));
+  }
+});
+test('changing rows changes the lens only while there is a seat', () => {
+  const initial = { seat: state.seat, overWing: state.overWing };
+  try {
+    const wide = fieldOfView();
+    state.overWing = true;
+    close(fieldOfView(), wide);
+    for (const side of [-1, 1]) {
+      state.seat = side;
+      close(fieldOfView() * 180 / Math.PI, 34);
+    }
+    state.overWing = false;
+    close(fieldOfView(), wide);
+  } finally {
+    Object.assign(state, initial);
+  }
+});
+
+test('each track fairing touches the lower skin without breaking through the upper skin', () => {
+  const { vertices } = geometry;
+  let attached = false;
+  const ends = [];
+  for (let i = 0; i < vertices.length; i += STRIDE) {
+    if (vertices[i + 7] !== 6) continue;
+    const s = -vertices[i], y = vertices[i + 1], z = vertices[i + 2], t = vertices[i + 6];
+    const front = section(s, 0)[2], u = (front - z) / (front - section(s, 1)[2]);
+    if (u <= 1) {
+      assert.ok(y < section(s, u)[1]);
+      if (y >= section(s, u, -1)[1]) attached = true;
+    }
+    if (t === 1 && vertices[i - STRIDE + 6] < 1) {
+      assert.ok(attached && u > 1);
+      attached = false;
+      ends.push(s);
+    }
+  }
+  assert.equal(ends.length, 3);
+  assert.ok(ends[0] < INNER);
+  assert.equal(TRACKS.length, 2);
+  for (const [i, s] of TRACKS.entries()) {
+    assert.ok(s > INNER && s < OUTER);
+    close(ends[i + 1], s, 0.01);
+  }
+});

@@ -84,7 +84,7 @@
     font-size: 13px;
     letter-spacing: .06em;
   }
-  .panel label { display: block; }
+  .panel label:not([hidden]) { display: block; }
   /* The time row: play, now, the rate, then the time slider; the slider
      goes to a line of its own when the row is too narrow for its label. */
   .panel .time { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; }
@@ -130,8 +130,17 @@
   .panel .pick select { flex: 1; min-width: 0; margin: 0; padding: 4px 6px; letter-spacing: 0; }
   .panel .pick button { width: 28px; height: 28px; }
   .panel .pick button svg { width: 16px; height: 16px; }
-  /* Flight: the Level button and the HUD's switch, side by side in one cell. */
+  /* Flight: a pair of controls for the window and another for flying. */
   .panel .flight { display: grid; grid-template-columns: 1fr 1fr; gap: 0 12px; }
+  .panel .cabin { grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: 0 8px; }
+  .panel .cabin select { padding-inline: 3px; letter-spacing: 0; }
+  /* Let the seat names fit when the panel has narrow columns.
+     Give the window controls above them the same width. */
+  @media (max-width: 420px), (min-width: 701px) and (max-width: 980px) {
+    .panel .cabin, .panel label:has(#row) { grid-column: span 2; }
+    .panel .cabin { grid-template-columns: 1fr 1fr; }
+    .panel #flaps { padding-inline: 3px; letter-spacing: 0; }
+  }
   .panel .flight button { display: block; margin: 2px 0 0; width: 30px; height: 30px; }
   .panel .flight input[type=checkbox] { display: block; width: 20px; height: 20px; margin: 7px 0 0; accent-color: #fff; cursor: pointer; }
   /* The stick, for steering on a touch screen (see Steering in the script):

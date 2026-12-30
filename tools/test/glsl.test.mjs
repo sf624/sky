@@ -108,9 +108,10 @@ test("every shader joins from the files on disk: every include resolves, none tw
     assert.equal(new Set(r.files).size, r.files.length, file);
     assert.ok(!/^\s*#\s*include\b/m.test(r.text), `${file}: an include is left in the joined text`);
   }
-  // A part in a shader's folder belongs to that shader; a file that several join (tone.glsl) stands in glsl/ itself.
+  // A part in a shader's folder belongs to that shader; the shared parts stand directly in glsl/.
   const all = Object.values(joined).flatMap((r) => r.files);
-  assert.deepEqual([...new Set(all.filter((f, i) => all.indexOf(f) !== i))], ['tone.glsl']);
+  assert.deepEqual([...new Set(all.filter((f, i) => all.indexOf(f) !== i))], ['tone.glsl', 'window.glsl']);
+  assert.deepEqual(Object.keys(joined).filter(f => joined[f].files.includes('window.glsl')), ['dazzle.glsl', 'pane.glsl']);
 });
 
 test("the loader's list of parts is each root's includes, in order; every file of a root's folder is included", () => {

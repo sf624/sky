@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { buildDepths } from '../../js/atmosphere.js';
-import { exposureFor } from '../../js/exposure.js';
+import { dayCloud, exposureFor, wingSky } from '../../js/exposure.js';
 import { state, setLow, setMid } from '../../js/state.js';
 
 test('a bright edge by the sun has less say as it gets brighter', () => {
@@ -30,4 +30,70 @@ test('a bright edge by the sun has less say as it gets brighter', () => {
   assert.ok(Math.abs(fall(0) - 3) < 0.01); // far from the sun
   assert.ok(fall(-1) > 0.8 && fall(-1) < 1.3);
   assert.ok(fall(-1) < fall(-0.5) && fall(-0.5) < fall(0));
+});
+
+test('only the window seat uses the wet daylight reading, with or without the pane', () => {
+  Object.assign(state, { cloud: 1, mid: 0, alt: 0.3, elev: 30, seat: 0, pane: true });
+  setLow({ base: 0, form: 1, depth: 1, wet: 1 });
+  const open = dayCloud();
+  assert.deepEqual(open, { cover: 0, fog: 0, held: 0 });
+  state.seat = -1;
+  const wet = dayCloud();
+  assert.equal(wet.cover, 1);
+  assert.equal(wet.fog, 1);
+  assert.ok(wet.held > 0);
+  state.seat = 1;
+  state.pane = false;
+  assert.deepEqual(dayCloud(), wet);
+
+  state.alt = 1.35;
+  const inside = dayCloud();
+  assert.ok(Math.abs(inside.cover - 0.5) < 1e-6 && inside.held < wet.held);
+  state.alt = 2.5;
+  assert.equal(dayCloud().cover, 0);
+  state.mid = 1;
+  setMid({ base: 3.5, depth: 1 });
+  assert.equal(dayCloud().cover, 1);
+  state.alt = 4;
+  assert.ok(Math.abs(dayCloud().cover - 0.5) < 1e-6);
+  state.alt = 4.5;
+  assert.equal(dayCloud().cover, 0);
+
+  state.alt = 0.3;
+  state.elev = -8;
+  assert.deepEqual(dayCloud(), open);
+  state.elev = 30;
+  setLow({ wet: 0 });
+  assert.deepEqual(dayCloud(), open);
+});
+
+test('at fixed exposure the light from a sheet on the wing follows the cloud as the viewer looks around', () => {
+  for (const _ of buildDepths());
+  Object.assign(state, { cloud: 0, mid: 0, alt: 0.3, seat: 1, pitch: 0, haze: 1, sunOn: 1, sun: [0.8, 0.6, 0] });
+  assert.deepEqual(wingSky(0), [0, 0]);
+  state.mid = 1;
+  setMid({ form: 0, base: 3, depth: 1 });
+  const [cover, light] = wingSky(0);
+  assert.equal(cover, 1);
+  assert.ok(light > 0);
+  state.pitch = -0.6;
+  assert.deepEqual(wingSky(0), [cover, light]);
+  assert.ok(wingSky(1)[1] > light);
+  setMid({ depth: 2 });
+  assert.ok(wingSky(0)[1] < light);
+  state.alt = 4;
+  assert.equal(wingSky(0)[0], 0.5);
+  state.alt = 5;
+  assert.deepEqual(wingSky(0), [0, 0]);
+
+  state.alt = 0.3;
+  state.cloud = 1;
+  setLow({ base: 0, depth: 1, form: 1, wet: 0 });
+  const both = wingSky(0);
+  state.mid = 0;
+  const low = wingSky(0);
+  assert.equal(low[0], 1);
+  assert.ok(both[1] > 0 && both[1] < low[1]);
+  state.sun = [0.8, -0.6, 0];
+  assert.deepEqual(wingSky(0), [0, 0]);
 });

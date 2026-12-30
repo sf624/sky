@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import { PERF } from '../lib/run.mjs';
 
-test('perf counts the sky and its dazzle as one picture, even when the queries finish apart', () => {
+function probe() {
   let poll;
   const queries = [];
   class GL {
@@ -15,6 +15,7 @@ test('perf counts the sky and its dazzle as one picture, even when the queries f
     bindFramebuffer() {}
     useProgram() {}
     drawArrays() {}
+    drawElements(...args) { this.indices = args; }
     createQuery() {
       const query = { ready: false };
       queries.push(query);
@@ -31,7 +32,11 @@ test('perf counts the sky and its dazzle as one picture, even when the queries f
     window, performance, document: { timeline, querySelector: () => null },
     WebGL2RenderingContext: GL, setInterval: (fn) => { poll = fn; },
   });
-  const gl = new GL(), g = window.__perf;
+  return { gl: new GL(), g: window.__perf, timeline, queries, poll };
+}
+
+test('perf counts the sky and its dazzle as one picture, even when the queries finish apart', () => {
+  const { gl, g, timeline, queries, poll } = probe();
   g.on = true;
   gl.bindFramebuffer(1, {});
   gl.drawArrays();
@@ -52,4 +57,29 @@ test('perf counts the sky and its dazzle as one picture, even when the queries f
   poll();
   assert.equal(g.frames, 2);
   assert.equal(Object.values(g.kinds).flat().reduce((a, b) => a + b, 0), 4);
+});
+
+test('perf includes the indexed wing in GPU time without counting an extra picture', () => {
+  const { gl, g, queries, poll } = probe();
+  const args = [4, 306, 5123, 0];
+  gl.bindFramebuffer(1, {});
+  gl.useProgram({});
+  gl.drawElements(...args);
+  assert.deepEqual(gl.indices, args);
+  assert.equal(queries.length, 0);
+
+  g.on = true;
+  gl.drawElements(...args);
+  assert.equal(queries.length, 1);
+  gl.bindFramebuffer(1, null);
+  gl.useProgram({});
+  gl.drawArrays();
+  queries[1].ready = true;
+  poll();
+  assert.equal(g.frames, 1);
+  queries[0].ready = true;
+  poll();
+  assert.equal(g.frames, 1);
+  assert.equal(g.kinds['sky offscreen ? prog1'][0], 1);
+  assert.equal(Object.values(g.kinds).flat().reduce((a, b) => a + b, 0), 2);
 });
