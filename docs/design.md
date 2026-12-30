@@ -584,6 +584,21 @@ Its front pin starts towards the outboard wall of the pocket. Each
 link swings in its own plane perpendicular to the pin. The stack of
 links at each joint sets the length of the pin.
 
+With the flaps up, a lower panel extends from the spar under the
+rounded leading edge of each flap. A narrow seal follows the edge.
+Only the drive stations need openings inside the fairings. The
+[767 inspection video](https://www.youtube.com/shorts/ikJBw7GeR3c)
+shows more of the recess as the flap travels aft. Three ribs appear
+near the outer end. The [fixed trailing-edge service bulletin entry,
+SB 767-57-0086](https://www.mlit.go.jp/notice/noticedata/pdf/20250929/20250929_koukuu_1.pdf#page=12)
+identifies a lower panel support and seal. The overlap and the shape
+of the lip are estimates.
+
+The shoulders of each fairing follow the local underside on either
+side of the track. Short returns back the joins when stowed. The
+middle cover has a bevel at the rear so that the main flap can
+pass above it on the way through takeoff.
+
 The outer drive on the inboard flap has three fairing sections.
 The nose stays on the wing. A separate arm and rod tip the long
 middle cover down. The tail follows the short aft flap around a

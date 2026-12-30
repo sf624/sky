@@ -399,6 +399,53 @@ function wingGeometry() {
   for (const f of [1, -1]) patch(stations, box, f > 0 ? 0 : 2, (s, t) => middle(s, t, f), f < 0);
   for (const s of [0, SPAN]) cap(s, box, 3, middle, s === SPAN);
 
+  // Lower trailing-edge panels overlap the rolled flap noses when
+  // stowed. Leave a narrow seam along the seal. As the flap moves
+  // aft, the recess opens between the two, below the spoiler.
+  const seam = s => s < INNER ? 0.790 : 0.779;
+  const rise = (s, u) => {
+    const start = front(s), end = seam(s), at = Math.max(end, u);
+    const space = flapSkin(s, at, -1)[1] - rear(s, at, -1)[1];
+    return Math.min(0.028, Math.max(0, space - 0.019)) * ramp((u - start) / (end - start)) ** 2;
+  };
+  const lowerPanel = (s, t, face) => {
+    const start = front(s), u = start + t * (seam(s) - start);
+    const p = rear(s, u, -1);
+    p[1] += rise(s, u) + (face > 0 ? 0.007 - 0.005 * t : 0);
+    return vertex(p, u);
+  };
+  const seal = 0.94, chordRows = rows(5, 0, seal);
+  // Cut the three narrow slots for the linkages in aircraft
+  // coordinates. The ribs of the wing run obliquely past them.
+  for (const [a, b, slots] of [[0, AILERON, [[3.8, 0.145]]],
+    [INNER, OUTER, [[TRACKS[0], 0.108], [TRACKS[1], 0.086]]]]) {
+    const lines = range(a, b).map(s => (t, f) => lowerPanel(s, t, f));
+    const slot = at => (t, f) => {
+      const i = lines.findIndex(line => -line(t, f)[0] >= at);
+      const p = lines[i - 1](t, f), q = lines[i](t, f);
+      const r = (-at - p[0]) / (q[0] - p[0]);
+      return p.map((x, j) => x + r * (q[j] - x));
+    };
+    const ends = slots.flatMap(([at, width]) => [at - width, at + width]);
+    for (let i = 0; i <= ends.length; i += 2) {
+      const lo = ends[i - 1] ?? -1, hi = ends[i] ?? SPAN;
+      const span = lines.filter(line => [0, 1].every(t => {
+        const x = -line(t, -1)[0];
+        return lo < x && x < hi;
+      }));
+      if (i) span.unshift(slot(lo));
+      if (i < ends.length) span.push(slot(hi));
+      for (const f of [-1, 1]) {
+        patch(span, chordRows, 2, (line, t) => line(t, f), f < 0);
+        patch(span, [seal, 1], 3, (line, t) => line(t, f), f < 0);
+      }
+      for (const end of [span[0], span.at(-1)]) {
+        cap(end, [...chordRows, 1], 3, (line, t, f) => line(t, f), end === span.at(-1));
+      }
+      patch(span, [-1, 1], 3, (line, f) => line(1, f), true);
+    }
+  }
+
   // Each spoiler is the roof of a real recess. When it comes up,
   // the viewer can see the back of the spar, the jacks and the gap
   // ahead of the flap. The ends beyond the last hinge stay down.
@@ -421,10 +468,26 @@ function wingGeometry() {
         return panel(s + inset, t, f, lift);
       };
       patch(part, along, lift ? 16 : 0, (s, t) => board(s, t, 1));
-      patch(part, along, lift ? 17 : 2, (s, t) => board(s, t, -1), true);
+      patch(part, along, lift ? 17 : 3, (s, t) => board(s, t, -1), true);
       for (const end of [a, b]) cap(end, along, 3, board, end === b);
       for (const t of [0, 1]) patch(part, [-1, 1], 3, (s, f) => board(s, t, f), !t);
       patch(part, [0, 1], 3, (s, f) => skinAt(s, front(s), 2 * f - 1), true);
+      if (b === OUTER) {
+        // Three ribs become visible under the outer end panel.
+        // Taper them to clear the curved nose as it slides back.
+        const run = rows(4, 0.25, 0.75);
+        for (const s of [13.6, 14.3, 15.0]) {
+          const rib = (side, t, f) => {
+            const at = s + side * 0.014;
+            const p = board(at, t, -1);
+            if (f < 0) p[1] -= 0.003 + 0.20 * (0.75 - t) ** 2;
+            return p;
+          };
+          for (const d of [-1, 1]) cap(d, run, 2, rib, d > 0);
+          patch([-1, 1], run, 2, (d, t) => rib(d, t, -1), true);
+          for (const t of [0.25, 0.75]) patch([-1, 1], [-1, 1], 2, (d, f) => rib(d, t, f), t === 0.75);
+        }
+      }
       if (lift) {
         // Brace the back of the spar. The cross tube stays on the
         // wing as the jack extends and the panel swings up.
@@ -598,9 +661,26 @@ function wingGeometry() {
       const inside = r - inset * Math.min(0.005, 0.65 * r);
       const x = size * scale * (side * (width - r) + ca * inside);
       const depth = top + height - size * (face * (height - r) + sa * inside);
-      // The inboard boot has to clear the low hinge of the aft flap.
-      const h = edge[1] - x * DIHEDRAL - scale * depth * (inner ? 1.55 : 1);
-      const p = [-s + x, h, edge[2] + length * (1 - t) - tail * t];
+      const z = edge[2] + length * (1 - t) - tail * t;
+      // Follow the lower skin on each side. Using the dihedral
+      // alone misses both the incidence and the sweep of the flap.
+      const leading = section(s - x, 0)[2];
+      const chord = leading - section(s - x, 1)[2];
+      const floor = section(s - x, Math.min(1, (leading - z) / chord), -1)[1];
+      const line = edge[1] - x * DIHEDRAL;
+      // The centre section tilts independently. Bevel its aft
+      // edge under the main flap through the turn past takeoff.
+      const bevel = mode === CENTRE ? 1.21 * Math.max(0, t - 0.556) : 0;
+      const allowance = mode === SECOND || mode === EXTERNAL ? 0.012 : 0.001;
+      const shoulder = Math.max(0, line - floor + allowance + bevel);
+      // From the main box to the hinge, skin() varies linearly
+      // in chord. Use the same curve as the lower panel above.
+      const hinge = skin(s - x, HINGE)[2], start = leading - 0.55 * chord;
+      const u = 0.55 + (HINGE - 0.55) * (start - z) / (start - hinge);
+      const seat = z > hinge && low < 1 / 3 ? rise(s - x, u) * (1 - ease(low * 3)) : 0;
+      const h = line + seat - scale * depth * (inner ? 1.55 : 1)
+        - shoulder * (1 - ease(low * 2) * ease(t / 0.14));
+      const p = [-s + x, h, z];
       return vertex(p, t, mode, axis(x, mode));
     };
     const pieces = inner
@@ -627,6 +707,20 @@ function wingGeometry() {
         } else {
           patch([0, 1], corners, 2, (inset, c) => face(q, c, inset), q === b);
         }
+      }
+      // A short return backs each seam in cruise. The outer flap
+      // carries the return clear of the forward shell as it opens.
+      if (inner ? b < 1 : a > 0) {
+        const join = inner ? b : a;
+        const depth = inner ? 0.89 : 0.76;
+        patch([0, 0.16, 1], corners, 3, (t, c) => {
+          const p = face(join, c, 1);
+          if (!t) return p;
+          const inset = shell(join, c, mode, depth, 1);
+          const overlap = inner ? 0.016 : -0.017 + 0.006 * c[0];
+          inset[2] = p[2] - (length + tail) * overlap * t;
+          return inset;
+        }, inner);
       }
       // Close only the nose and the narrow part behind the trailing edge.
       const tip = arc.filter(q => q < 0.10 || q >= length / (length + tail) - 0.035);

@@ -8019,6 +8019,52 @@
    "note": "At the outboard end of the inboard flap the forward joint should stay close. Look for the bracket in the opening farther aft. The earlier wing read 57 at the forward linkage and 93 at the aft joint."
   },
   {
+   "name": "window-inboard-corner-650m",
+   "q": "date=200&time=15.1&alt=0.65&speed=0&pane=0&cloud=0&mid=0&cirrus=0&haze=0.96&heading=0&wing=right&row=wing&yaw=-78&pitch=12&flaps=takeoff&wingEye=8.5073,-3.4749,7.7994",
+   "reported": "2026-12-30",
+   "wrong": "the upper aft corner of the middle fairing cut into the inboard flap at takeoff",
+   "measures": [
+    {
+     "measure": "lumaPct",
+     "label": "shadow at the bevel",
+     "region": [
+      0.448,
+      0.375,
+      0.018,
+      0.027
+     ],
+     "p": 20,
+     "min": 24,
+     "max": 74
+    }
+   ],
+   "bad": "second version of #385",
+   "note": "Follow the upper edge at the joint next to the triangular bracket. The old corner read 92 here. The mesh test also checks both flap elements through the turn."
+  },
+  {
+   "name": "window-stowed-linkage-650m",
+   "q": "date=200&time=15.1&alt=0.65&speed=0&pane=0&cloud=0&mid=0&cirrus=0&haze=0.96&heading=0&wing=right&row=wing&yaw=-79&pitch=42&flaps=up&wingEye=15.1018,-2.1971,5.3698",
+   "reported": "2026-12-30",
+   "wrong": "a wide opening along the stowed wing exposed the pipe, jacks and braces from below",
+   "measures": [
+    {
+     "measure": "lumaPct",
+     "label": "lower trailing-edge panel",
+     "region": [
+      0.582,
+      0.616,
+      0.056,
+      0.116
+     ],
+     "p": 10,
+     "min": 64,
+     "max": 110
+    }
+   ],
+   "bad": "second version of #385",
+   "note": "Check both sides of the fairing. Only a fine seam should be visible where the fixed panel meets the flap. With the pipe in view the lower patch read 18."
+  },
+  {
    "name": "window-approach-650m",
    "q": "date=200&lat=35&time=15.1&alt=0.65&speed=300&pane=0&cloud=0&mid=0&cirrus=0&haze=0.96&heading=125&wing=right&row=wing&flaps=landing",
    "reported": "2026-12-30",
