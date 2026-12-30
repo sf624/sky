@@ -366,18 +366,19 @@ throws the compiler's log, and the page prints it.
 **Cost.** Measure the GPU time before and after (next section).
 
 **The start.** Opening the page must not hold the browser. `node
-tools/sky.mjs perf` prints the time to the first picture and the main
-thread's tasks over 50 ms until then; run it on a fresh Chrome (each run
-starts one) and more than once. On the test machine's GPU only
-`getContext` may take over 50 ms (up to about 0.4 s in a browser just
-started). The loading (see
-[design.md](design.md#from-the-address-bar-to-the-first-frame)) keeps to
-these rules, and new work at start should too:
-- Compile and link every program at once. Ask for `COMPILE_STATUS`,
-  `LINK_STATUS` and uniform locations only once `COMPLETION_STATUS_KHR`
-  says the program is done: asking earlier waits for the compiler, which
-  can take seconds for `fs` (ANGLE on Direct3D 11, the usual stack on
-  Windows).
+tools/sky.mjs perf` reports the time to the first picture and main-thread
+tasks over 50 ms. Run a fresh Chrome more than once. Check input latency
+and the longest gap between animation frames as well. A busy graphics
+process can stop the browser painting even while the page handles keys.
+Try both an empty and a warm cache. Record the browser, GPU and backend.
+See the [startup sequence](design.md#from-the-address-bar-to-the-first-frame).
+
+- Keep the long compiles in parallel on Direct3D 11 with
+  `KHR_parallel_shader_compile`. Elsewhere allow fences between groups
+  of heavy links so that the browser can paint. With the extension,
+  wait for `COMPLETION_STATUS_KHR` before asking for `COMPILE_STATUS`,
+  `LINK_STATUS` or uniform locations. Without it, check one program per
+  frame. A check can block until the compiler finishes.
 - A program compiled after the start (the middle clouds') waits while
   the user looks on: compile it ahead where it takes seconds, without
   adding to the start's own compiling (see `ahead` in
@@ -386,7 +387,9 @@ these rules, and new work at start should too:
 - CPU work over a few ms is a job (a generator that yields every little
   while), run by `slices`, at start and later (the table of multiple
   scattering, when the haze changes): nothing runs a job in one go.
-- GPU work at start goes in `batches`, with a fence after each.
+- Build startup textures in batches. Wait for a fence between batches
+  and between expensive passes of the exposure probe. Leave those waits
+  out of ordinary flight. Count finished work in the loading screen.
 - No `readPixels`, `getError` or `finish` that waits for the GPU while the
   page loads.
 - On Windows (ANGLE on Direct3D 11) a program is compiled at link for one

@@ -20,7 +20,7 @@ served over HTTP (see "Running the page" in
 | Block | Kind | What it is |
 |---|---|---|
 | (no id) | JS | `TEXT`, the strings in Japanese and English, `WEATHERS` (the weathers of the panel's list, see [Weathers](#weathers)) and `applyLanguage`. It runs right after the panel. |
-| (no id) | JS | Opened from a file, turns the loading's word into a notice (`TEXT.fromFile`, both languages: serve the folder over HTTP) and hides its line: the module below does not load there. |
+| (no id) | JS | Explains how to serve a local copy and links to Sky online when opened from a file. Over HTTP it wires up the retry button and reports a module that could not load. |
 | (no id) | JS | `SkySound`: the background sound (see [Sound](#sound)). |
 | `js/*.js` | JS modules | Everything else: `js/main.js` and the modules it imports (below). They run once the page is parsed, and `main.js` starts the loading. A `modulepreload` link in the head for each file starts every fetch at once. The classic scripts above define globals they read (`TEXT`, `WEATHERS`, `LANG`, `applyLanguage`, `SkySound`). |
 
@@ -147,7 +147,7 @@ The modules, in the order they run (each after the modules it imports;
 of the script as it was in one file, with their text and indentation; one
 `export { … };` list ends each. A `let` that another module assigns has a
 setter beside it (`setHeroPixels`, `setBuiltHaze`, `setYEAR`, `setRender`,
-`setLoaded`, `setLast`): an import cannot be assigned. The imports form no
+`setLoaded`). Imported bindings are read-only. The imports form no
 cycle: three modules call functions of modules that run after them, through
 a hook that `main.js` fills before anything can call it (`connectLoop` hands
 `fly`, `fall` and `drawHud` to the frame loop, `connectSteering` hands
@@ -184,7 +184,9 @@ select).
 | `steering.js` | Steering by keys and by the stick: turning, climbing, banking, levelling off (`fly`, `steers`). |
 | `panel.js` | Opening one group of controls at a time and closing it on Escape, dragging to look around, the overlays that get out of the sky's way (`showIntro`, `wake`), the language, full screen. |
 | `startview.js` | The first view from the address (`?time`, `?moon`, `?now`, `?rate`, `?play`, the place and the attitude), run once. |
-| `quality.js` | The loading bar, `?stats` (its overlay and the bench), the quality levels and their automatic choice, `load` (it waits for the shaders' and data files first), `fail`, `fall` and `restart`. |
+| `compiler.js` | Starts a WebGL2 context in a worker while the files arrive (`prepareDevice`). On Direct3D 11 it can also prepare the middle cloud programs (`prepareMiddle`). |
+| `loading.js` | Shows completed work in four stages, elapsed time on a slow start and the reason for a restart (`loadingPanel`). |
+| `quality.js` | `?stats` (its overlay and the bench), the quality levels and their automatic choice, `load` (it waits for the shaders' and data files first), `fail`, `fall` and `restart`. |
 | `debug.js` | `?debug=1` and the I key: the build, the address that draws this view again, the renderer, the size drawn, the canvas and the frame time, in a corner (`setDebug`). |
 | `main.js` | The entry: it imports every module in the order in which they run, fills the three hooks, asks for the shaders' and data files (`shadersLoaded`), and starts the loading after the first paint (`load`, which waits for the files, then the first frame). |
 
@@ -293,14 +295,13 @@ defaults of any fields it leaves out.
 
 ## From the address bar to the first frame
 
-The page shows at once in its loading state: the hero is dark (`.loading`,
-a gradient of a night sky), with the title over it. After 0.3 s a thin line
-of progress and a word (`TEXT.loading`) fade in, so a quick start shows only
-the dark. The panel and the full-screen button stay hidden (no clicks, no
-focus) until the first picture. All of this is HTML and CSS: it needs no
-script.
-
-The JS then runs once, at load, and does little:
+HTML and CSS show the horizon, the four stages and the first status
+message immediately. The title, controls and full-screen button stay
+hidden until there is a picture. Each segment tracks work in its own
+stage. Their widths say nothing about the time left. The current
+segment pulses unless the reader prefers reduced motion. The status
+names the stage for screen readers and the progress bar includes the
+counts. After six seconds the page shows elapsed time.
 
 1. **Inputs.** `weather` sets the sliders of a weather, both layers
    and the place (see [Weathers](#weathers)). Then URL
@@ -320,17 +321,22 @@ The JS then runs once, at load, and does little:
    files' texts become the shaders' texts (`joinShaders`; the scene's
    root joined with its 28 parts by `assemble`), and the catalogue's bytes
    are kept for `buildStars` (`starBytes`).
-   After the first paint (an animation frame, then a message), `load` waits
-   for that, and `makeSky` for `#sky` makes the renderer. It is an `async`
-   function: it waits a frame (`nextFrame`) wherever it would otherwise
-   hold the main thread or wait for the GPU. Its steps:
-   - `getContext`, and the extensions.
-   - Every program (`fs`, `noise`, `ice`, `waves`, `far`, `mean`, `show`, `enlarge`, `dazzle`, `meter`) is
-     compiled and linked at once, and nothing asks how it went yet. With
-     `KHR_parallel_shader_compile`, the GPU process compiles them on threads
-     of its own; the page asks `COMPLETION_STATUS_KHR` once a frame. Without
-     it, asking waits, so the page asks for one program a frame. A failed
-     program throws the compiler's or the linker's message.
+   **Data** counts completed files. While they arrive, desktop browsers
+   with `navigator.userAgentData` can start WebGL2 on an `OffscreenCanvas`
+   in a worker. That gives the browser a chance to start its graphics
+   process away from the page. The page gives the worker up to 1.25 s
+   from its launch. If it fails or takes longer, startup continues.
+   Two animation frames and a message give the browser a chance to paint
+   before `load` waits for the files and this preparation.
+   - **Graphics.** `makeSky` still needs its own WebGL2 context on
+     `#sky`. It asks for extensions and links the programs for this view.
+     On Direct3D 11 with `KHR_parallel_shader_compile` it submits the
+     long jobs together. Elsewhere it waits at fences between groups
+     of expensive links (`settle`). The extension lets the page poll
+     `COMPLETION_STATUS_KHR` once a frame. Without it, a check can block,
+     so the page checks one program per frame. The counter shows programs
+     checked or completed against the number requested. The bar also
+     counts the optical depth and star tables.
    - Meanwhile the tables of the CPU, in slices of about 8 ms, one a task
      (`slices`). Each is a generator (a job) that yields every little while.
      - `depths` (`buildDepths`): the optical depths from a point to the
@@ -352,23 +358,27 @@ The JS then runs once, at load, and does little:
      - With them goes a constant, `NIGHT`: the moonless night sky
        (airglow), 8.59e-10 of the sun's irradiance, about 4e-8 of the
        daytime sky.
-   - The textures (see [Textures made at start](#textures-made-at-start)).
+   - **Sky.** The textures (see [Textures made at start](#textures-made-at-start)).
      The noise and the weather map are drawn in batches (`batches`), the
      weather map in strips of 64 rows (the scissor; each pixel is the
      same as from one draw); then, on a page that starts with middle
      clouds, the map of their rolls (its 483 draws, see
      [Middle clouds](#middle-clouds)); and so is the cirrus's ice in
-     pieces of 512 x 512, after the noise, if the page starts with cirrus
+     pieces of 512 × 512 (128 × 128 on software renderers) after the noise
+     if the page starts with cirrus
      (else `render` draws them all at once when cirrus is first shown; see
      [Cirrus](#cirrus)). The cirrus's map is drawn before the noise, as soon
      as the programs are linked: some drivers finish a program only at its
      first draw (see `prime`), and the ice program is large; its driver
      works on it while the noise is built. After each batch the page waits for a fence
-     (`batcher`, which `batches` calls a frame at a time); a batch doubles while the GPU gets through it in under
-     100 ms (up to 64 pieces of the ice) and halves over 250 ms. The GPU process draws the whole
-     browser, and a slow GPU given seconds of work at once would freeze it.
-   - `prime`: the first frame is drawn as the first frame will draw it
-     (`render` as a probe, which then puts its state back), and the programs that show the picture
+     (`batcher`). Startup batches start at four pieces on hardware and
+     one on software. They double under 100 ms, up to 1,024, and halve
+     over 250 ms. This leaves room for the browser to draw its own UI.
+   - **First frame.** `prime` measures a trial picture. During that
+     probe, `frameSteps` and `drawSteps` can pause for a fence between
+     passes, including batches of the air tables. The probe restores
+     the renderer's state. Ordinary flight runs the same steps without
+     these waits. The programs that show the picture also run
      once without a pixel (the scissor). Some drivers finish a program only at
      its first draw, which can take a second: that happens now. ANGLE on
      Direct3D 11 (Chrome and Edge on Windows) compiles a program at link
@@ -396,36 +406,30 @@ The JS then runs once, at load, and does little:
      ends (seconds since the page was opened: the tables, each program
      compiled, the noise, the cirrus, the waves, the first frame, the first
      picture), and every 5 s the programs it still waits for.
-3. **The hand-over.** The hero's `data-sky` becomes `ready` (`failed`
-   without WebGL2 or if the loading failed). A shader's file or the star
-   catalogue that does not load (a status other than 2xx, or no network)
-   fails the start at once, the same way, with the file's name in the
-   message ("The data file data/stars.bin did not load: HTTP 404"): no
-   level is tried, the renderer is not made without it,
-   and nothing asks for the file again. A later loading (a level chosen in
-   the panel) waits for the same failed fetch and fails at once with the
-   same message. A loading that fails (a
-   program did not compile, or the context was lost) is tried again a
-   quality level lower (see [Quality levels](#quality-levels)). If it
-   fails at every level, or there is no WebGL2, the error goes to the
-   console and the loading state stays, its line hidden and its word
-   changed to `TEXT.failed` (`TEXT.noWebGL`), with what failed at each
-   level and the GPU's name under it (`.why`).
-   `kick()` asks for the first frame; a time-lapse asked for in the address
-   starts now; the title's and the panel's timers start (see `.told` and
-   `.still`). Before this, `kick()` and `schedule()` do nothing.
+3. **Hand-over and errors.** The hero's `data-sky` becomes `ready` once
+   the renderer is available. A page that cannot load the module or a
+   required file reports the error and offers **Try again**, which
+   reloads the page. A shader or data file that fails names the file.
+   Changing the quality cannot repair the download. A failure while
+   building the renderer can instead trigger a lower quality level
+   (see [Quality levels](#quality-levels)). The page keeps the downloaded
+   files and restarts at Graphics. If WebGL2 is unavailable or no level
+   works, `data-sky` becomes `failed`. The error stays on screen with
+   the available diagnostics and the retry button.
+   `kick()` queues a frame. `resumeClock()` starts the clock if requested.
+   It also resets the time base for accelerated playback when a quality
+   change or GPU reset interrupts a flight. Real time stays on the clock.
 4. **The first picture.** The first frame is only metered, as always (see
    [Exposure](#exposure-and-the-tone-curve)); if what it is drawn from is
    what `prime` drew, prime's reading stands, else it reads the meter at
    once. The second frame goes to the canvas, and `render` calls `shown()`:
-   the hero gets `.shown`, and the loading state fades out over the picture
-   in 0.8 s (it lets the pointer through at once), while the panel fades
-   in. The class and the picture reach the screen in the same frame, and
-   the fade starts from opaque: nothing empty or half drawn shows.
+   the last segment fills, the elapsed timer stops and the hero gets
+   `.shown`. The loading screen lets the pointer through immediately.
+   Its fade lasts 0.72 s, or ends immediately with reduced motion.
 
-So no step holds the main thread for long, except `getContext` itself.
-The pictures are the same as when everything ran at once: the jobs and
-batches only split the same work.
+These pauses let the browser process input between jobs. A single call
+such as `getContext`, a driver compilation or a draw can still delay
+input or the next paint.
 
 A hidden tab has no animation frames: there `nextFrame` waits 100 ms
 instead (the browser slows that down further), so the loading goes on
@@ -4557,10 +4561,10 @@ half; 0 none; 1 all.
     first picture is shown (with the others it held the first picture back
     by 3 s). Then the worker loses its context and ends. A slider raised
     before it is done waits for it (`midWanted`; at most a minute), then
-    links. The page's own context makes the same calls as without the
-    worker, call for call. Elsewhere (Linux, macOS, Firefox, software
-    renderers) nothing is done ahead: the programs compile in a second or
-    two, or into no store that the contexts share.
+    links. The worker can reuse the context from `prepareDevice`.
+    A worker failure, a timeout or context loss ends that attempt.
+    The page can still build the same programs on demand. The other
+    rendering paths skip this advance compilation.
     Then `midSetup` sets their uniforms, makes the light's map anew with a
     fifth layer, and the next frame draws the layer (a change of `look`).
     On Direct3D 11 the wait for a weather with middle clouds, chosen 5 s
@@ -8385,12 +8389,13 @@ A level is made by `makeSky` as a whole: its programs, its textures, its
 targets. Another level is made afresh: the page loses its WebGL context
 on purpose (`WEBGL_lose_context`), so that the old level's textures and
 programs are freed at once (a phone has little memory to hold two),
-waits until the browser gives the context back, empty, and runs
+waits up to 10 s for the browser to give the context back and runs
 `makeSky` again. Meanwhile the loading state shows, as at the start (the
 `.shown` class goes, `data-sky` is `loading`), and the sound is silent
 (see [Sound](#sound)). A context lost for real
-(`webglcontextlost`) is kept for the browser to give back
-(`preventDefault`).
+(`webglcontextlost`) can be restored because the event handler calls
+`preventDefault()`. If it is already lost, `freshContext` waits for that
+restoration directly. The timeout ends the attempt and offers a reload.
 
 **Which level.** The address (`?quality=`) wins, then the panel's last
 choice (`sky.quality` in `localStorage`), else the level is chosen for

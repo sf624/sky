@@ -54,6 +54,13 @@ export async function smoke(session, root, { size, frames = SMOKE.frames, ms = S
   try {
     if (p.readyMs > firstMs) problems.push(`the first picture came after ${p.readyMs} ms, bound ${firstMs} ms (SKY_SMOKE_FIRST_MS)`);
     await p.step(frames, ms);
+    const finished = await p.eval(`(() => {
+      const line = document.querySelector('.loading [role=progressbar]');
+      return document.querySelector('.hero').classList.contains('shown')
+        && line?.getAttribute('aria-valuemax') === '4'
+        && Number(line.getAttribute('aria-valuenow')) === 4;
+    })()`);
+    if (!finished) problems.push('the first picture must complete the last loading stage');
     const img = readPng(await p.shot());
     const b = blankness(img.rgb);
     if (b.blank) problems.push(`the picture is blank (one colour) after ${frames} frames at ${img.w}x${img.h}`);

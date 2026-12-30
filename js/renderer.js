@@ -11,6 +11,7 @@ import { cameraOf } from './camera.js';
 import { eye, station, admitted, cupolaPass } from './cupola.js';
 import { nextFrame, soon, slices, shadowLayers } from './slices.js';
 import { countMemory, countDraws, midLines } from './gl.js';
+import { prepareMiddle } from './compiler.js';
 import { shaderText, shaderFiles, starBytes } from './shaders.js';
 import { withDefines, nameLog } from './glsl.js';
 import { landSayPlace } from './labels.js';
@@ -40,7 +41,7 @@ import { playing, pace } from './controls.js';
   // Makes the renderer, a step at a time (see Loading below). Resolves to a
   // function that draws, render(fresh, now), or to null without WebGL2.
   // fresh: something has changed; now: the time of the frame, ms.
-  // done(share) tells the loading state how far it has come (0 to 1);
+  // done(group, fraction, count) reports completed work within each group.
   // shown() is called once, when the first picture has gone to the canvas.
   // level(gl): the quality level to draw at (a name of QUALITY), asked once
   // there is a context. timed(ms, scale): each frame that followed another,
@@ -53,7 +54,7 @@ import { playing, pace } from './controls.js';
   // tell it (EXT_disjoint_timer_query_webgl2); asked only if given.
   // memory: an object whose `bytes` this renderer keeps up to date (its
   // textures, and the canvas's own buffers as 12 bytes a pixel), for ?stats.
-  async function makeSky(canvas, view, { done, shown, level, timed, gpuTimed, memory, pictured, parts, marks, wake }) {
+  async function makeSky(canvas, view, { done, shown, level, timed, gpuTimed, memory, pictured, parts, marks, wake, signal, device: prepared }) {
     const gl = canvas.getContext('webgl2', { antialias: false, alpha: false, preserveDrawingBuffer: true });
     if (!gl) return null;
     if (memory) countMemory(gl, memory);
@@ -66,11 +67,11 @@ import { playing, pace } from './controls.js';
     // driver gave up on a program) ends the loading with an error: a fence
     // or a program would otherwise be waited for for ever.
     let lost = false;
-    canvas.addEventListener('webglcontextlost', () => { lost = true; });
+    canvas.addEventListener('webglcontextlost', () => { lost = true; }, { once: true });
     // (What the loading was doing, for the message.)
     let doing = 'starting';
     const alive = () => {
-      if (lost) throw new Error(`The WebGL context was lost (while ${doing}).`);
+      if (lost || gl.isContextLost()) throw new Error(`The WebGL context was lost (while ${doing}).`);
     };
     // ?timing in the address prints the parts of the loading to the
     // console as each ends (seconds since the page was opened), and every
@@ -393,10 +394,40 @@ import { playing, pace } from './controls.js';
     // (Asked before the programs are given to the compilers: later the GPU process is busy with them.)
     if (state.mid > 0) canRoll();
 
-    // Every program is compiled and linked at once, and nothing asks how
-    // one went until the GPU says it is done: with
-    // KHR_parallel_shader_compile, the GPU process compiles them on threads
-    // of its own while the page goes on (a large shader can take seconds).
+    // A fence can fail before the context-loss event is delivered.
+    // Return to the browser between polls so it can handle input.
+    const fence = () => {
+      const sync = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+      if (!sync) {
+        alive();
+        throw new Error('The GPU could not create a fence.');
+      }
+      gl.flush();
+      return sync;
+    };
+    const passed = sync => {
+      const status = gl.getSyncParameter(sync, gl.SYNC_STATUS);
+      if (status === null) {
+        alive();
+        throw new Error('The GPU could not read a fence.');
+      }
+      return status === gl.SIGNALED;
+    };
+    const settle = async () => {
+      alive();
+      const sync = fence();
+      while (!passed(sync)) {
+        await nextFrame();
+        alive();
+      }
+      gl.deleteSync(sync);
+    };
+
+    // Some drivers keep the browser from presenting a frame while they
+    // build a program, even with KHR_parallel_shader_compile. Let the GPU
+    // process drain between the large jobs. On Direct3D 11 the compiler
+    // works in parallel and these jobs can each take several seconds.
+    const parallelD3D = parallel && /Direct3D ?11|D3D11/i.test(renderer);
     const programs = [];
     const names = new Map();
     const compile = (type, src) => {
@@ -464,9 +495,11 @@ import { playing, pace } from './controls.js';
     // and the ice program only if the page starts with cirrus (see
     // buildIce): a sky without cirrus does not wait for their compiler.
     let ciProg = state.cirrus > 0 ? link('fs', '#define CIRRUS_PASS') : null;
+    if (!parallelD3D && ciProg) await settle();
     // (With the middle clouds' lines if the page starts with middle clouds: see `mid`.)
     const midFirst = state.mid > 0;
     const prog = link('fs', '', midFirst);
+    if (!parallelD3D) await settle();
     // Let the compiler discard the other stage of the cloud pass in each
     // draw. The frame program is the key to its light program.
     // From orbit the one program with CELLS still draws both stages.
@@ -477,6 +510,7 @@ import { playing, pace } from './controls.js';
       return frame;
     };
     const cloudProg = linkClouds('#define CLOUD_PASS');
+    if (!parallelD3D) await settle();
     // The middle clouds' programs, all of fs with their lines: the scene
     // that joins them in, their pass (see MID_PASS) and the map of their
     // depth straight up (see MID_MAP). On a page that starts with middle
@@ -498,6 +532,9 @@ import { playing, pace } from './controls.js';
     const iceProgram = state.cirrus > 0 ? link('ice') : null;
     const noiseProgram = link('noise'), wavesProgram = link('waves'), farProgram = link('far');
     const mean = link('mean', [upscale ? '#define UPSCALE' : '', Q.keys ? '#define KEYS' : ''].filter(Boolean).join('\n')), show = link('show'), meter = link('meter', GREYS_ON ? `#define WEAK_LOOK ${weakLook}` : '');
+    // Without parallel compilation, give the browser a paint between
+    // the texture builders, shared light maps and optional scene variants.
+    if (!parallel) await settle();
     // fs again, as the map of the clouds' shadow (see cloudShadow).
     const shadowProg = link('fs', '#define SHADOW_MAP');
     // And as the map of the tops (see uTops), and as the sky's light on the
@@ -507,6 +544,7 @@ import { playing, pace } from './controls.js';
     // reads it (`airLut`) and the GPU can draw half floats.
     const airProg = Q.airLut && fine ? link('fs', '#define AIR_LUT', midFirst) : null;
     if (midFirst) {
+      if (!parallel) await settle();
       mid = midLink();
       roll = rollLink();
     }
@@ -543,7 +581,10 @@ import { playing, pace } from './controls.js';
         mid: null, ready: false, since: 0, ease: 0, of: new Map(), S: {}, U: {}, failed: false };
       if (mid) cells.mid = cellsMidLink();
     };
-    if (state.alt > CELLS_KM) cellsLink();
+    if (state.alt > CELLS_KM) {
+      if (!parallel) await settle();
+      cellsLink();
+    }
     // The two passes of the enlargement, where the level has it (see the
     // shader "enlarge" and shownSize).
     const cabinPrograms = () => [link('wing', '', false, wingVertex), link('pane')];
@@ -571,102 +612,13 @@ import { playing, pace } from './controls.js';
     // program compiles in a second or two (or not into a store that the
     // contexts share), and nothing is done ahead.
     // (ahead: the worker, and whether it is done; see midWanted.)
-    let ahead = null;
-    if (!midFirst && !software && parallel && /Direct3D ?11|D3D11/i.test(renderer) && navigator.userAgentData && self.OffscreenCanvas && self.Worker) {
-      const code = `let gl = null, par = null, busy = false;
-        const queue = [];
-        // Draws a program into a pixel of n targets, on a unit that holds nothing (see warm in the page).
-        const draw = (p, n) => {
-          gl.bindFramebuffer(gl.FRAMEBUFFER, gl.createFramebuffer());
-          for (let i = 0; i < n; i++) {
-            gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
-            gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA8, 1, 1);
-            gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0 + i, gl.TEXTURE_2D, gl.getParameter(gl.TEXTURE_BINDING_2D), 0);
-          }
-          gl.bindTexture(gl.TEXTURE_2D, null);
-          gl.drawBuffers([...Array(n).keys()].map(i => gl.COLOR_ATTACHMENT0 + i));
-          gl.viewport(0, 0, 1, 1);
-          gl.useProgram(p);
-          gl.drawArrays(gl.TRIANGLES, 0, 3);
-        };
-        const next = () => {
-          const job = queue.shift();
-          if (!job) return void (busy = false);
-          busy = true;
-          if (!gl) {
-            gl = new OffscreenCanvas(1, 1).getContext('webgl2');
-            par = gl && gl.getExtension('KHR_parallel_shader_compile');
-            if (!gl || !par) return postMessage('done');
-            gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
-            gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
-            gl.enableVertexAttribArray(0);
-            gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
-          }
-          const made = job.list.map(([fs, n]) => {
-            const p = gl.createProgram();
-            for (const [type, src] of [[gl.VERTEX_SHADER, job.vs], [gl.FRAGMENT_SHADER, fs]]) {
-              const s = gl.createShader(type);
-              gl.shaderSource(s, src);
-              gl.compileShader(s);
-              gl.attachShader(p, s);
-            }
-            gl.linkProgram(p);
-            return [p, n];
-          });
-          gl.flush();
-          const poll = () => {
-            if (gl.isContextLost()) return postMessage('done');
-            if (made.some(([p]) => !gl.getProgramParameter(p, par.COMPLETION_STATUS_KHR))) return setTimeout(poll, 100);
-            for (const [p, n] of made) if (n > 1 && gl.getProgramParameter(p, gl.LINK_STATUS)) draw(p, n);
-            // (Asked, so that the draws are done before the page is told.)
-            gl.getError();
-            if (job.last) {
-              const lose = gl.getExtension('WEBGL_lose_context');
-              if (lose) lose.loseContext();
-              return postMessage('done');
-            }
-            postMessage(job.list.length);
-            next();
-          };
-          poll();
-        };
-        onmessage = e => {
-          queue.push(e.data);
-          if (!busy) next();
-        };`;
-      const worker = new Worker(URL.createObjectURL(new Blob([code], { type: 'text/javascript' })));
-      ahead = { worker, done: false, at: 0 };
-      const end = () => {
-        if (ahead.done) return;
-        ahead.done = true;
-        worker.terminate();
-        mark('middle clouds compiled ahead');
-      };
-      worker.onmessage = e => (e.data === 'done' ? end() : mark(`${e.data} programs of the middle clouds compiled ahead`));
-      worker.onerror = end;
-      worker.postMessage({ vs: VS, list: [[fragment('fs', '#define MID_PASS', true), 1], [fragment('fs', '#define MID_MAP', true), 1],
+    const precompile = !midFirst && !software && parallelD3D && navigator.userAgentData;
+    const ahead = precompile && prepareMiddle(prepared, canvas, signal, mark, VS,
+      () => [[fragment('fs', '#define MID_PASS', true), 1], [fragment('fs', '#define MID_MAP', true), 1],
         ...(fine ? ROLL_DRAWS.map(k => [fragment('rolls', '#define ROLL_' + k), 1]) : []),
-        ...(airProg ? [[fragment('fs', '#define AIR_LUT', true), LUT_MRT]] : [])] });
-      // The scene, once the first picture is shown (see drawFrame).
-      ahead.scene = () => {
-        ahead.at = performance.now();
-        worker.postMessage({ vs: VS, list: [[fragment('fs', '', true), 1]], last: true });
-        ahead.scene = null;
-      };
-    }
+        ...(airProg ? [[fragment('fs', '#define AIR_LUT', true), LUT_MRT]] : [])],
+      () => fragment('fs', '', true));
 
-    // Waits, a frame at a time, until the GPU has done all that it was
-    // given (at least a frame: a fence is seen to be passed only in a later task).
-    const settle = async () => {
-      alive();
-      const sync = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
-      gl.flush();
-      while (gl.getSyncParameter(sync, gl.SYNC_STATUS) !== gl.SIGNALED) {
-        await nextFrame();
-        alive();
-      }
-      gl.deleteSync(sync);
-    };
     // Runs parts of the GPU's work, [weight, fn], in batches, and waits for
     // the GPU after each: a batch doubles while the GPU gets through it in
     // under 100 ms, and halves when it takes over 250 ms. So a slow GPU is
@@ -678,12 +630,12 @@ import { playing, pace } from './controls.js';
     // the frames' own. There a batch is 8 to 64: it doubles while its fence has passed by the second frame after it
     // (it is seen a frame late), and halves when it takes more than six.)
     const batcher = (parts, report, drawing = false) => {
-      let i = 0, batch = drawing ? 8 : 4, sync = null, start = 0, calls = 0;
+      let i = 0, batch = drawing ? 8 : software ? 1 : 4, sync = null, start = 0, calls = 0;
       return () => {
         alive();
         if (sync) {
           calls++;
-          if (gl.getSyncParameter(sync, gl.SYNC_STATUS) !== gl.SIGNALED) return true;
+          if (!passed(sync)) return true;
           gl.deleteSync(sync);
           sync = null;
           const ms = performance.now() - start;
@@ -698,8 +650,7 @@ import { playing, pace } from './controls.js';
           w += parts[i][0];
           parts[i][1]();
         }
-        sync = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
-        gl.flush();
+        sync = fence();
         return true;
       };
     };
@@ -709,19 +660,22 @@ import { playing, pace } from './controls.js';
 
     // Meanwhile the tables of the CPU, in slices. The table of the depths
     // (`depths`) goes into the air's tables on unit 0 below too.
-    done(0.05);
+    // Two table builds, then one completion per program. Some of the
+    // programs will already be ready by the time we first poll them.
+    const work = programs.length + 2;
+    const compiled = n => done('loadGraphics', (2 + n) / work, n + ' / ' + programs.length);
     const forHaze = state.haze;
     // The slices are paced by timers (`soon`), not by frames: a frame comes
     // only every 50 ms or so while the page starts and the GPU is busy, and
     // a slice a frame made the tables take 1.8 s.
-    await slices([buildDepths()], share => done(0.05 + 0.08 * share), soon);
+    await slices([buildDepths()], share => done('loadGraphics', share / work), soon);
     // The table of multiple scattering, the longest (some 1.1 to 1.5 s in node),
     // reads the first table (`sunDepth`). It goes on beside the others, and
     // while the GPU compiles the programs and draws the textures below; the
     // first frame waits for it. Run after the others, in slices a frame, it
     // held the first picture back by 0.4 s.
     const scattered = slices([buildMultiScatter(forHaze)], () => {}, soon);
-    await slices([buildStars(starBytes())], share => done(0.13 + 0.17 * share), soon);
+    await slices([buildStars(starBytes())], share => done('loadGraphics', (1 + share) / work), soon);
     mark('tables built');
 
     // The triangle that covers the view, for every program.
@@ -758,19 +712,22 @@ import { playing, pace } from './controls.js';
       gl.flush();
     };
 
-    // The programs. Without the extension, asking waits until a program is
-    // done: one a frame.
+    // Without the extension, asking for link status can block the main
+    // thread behind the entire queue. Let the driver process the queued
+    // commands first. The fence cannot establish link success. Check one
+    // program per frame as some drivers may still wait here.
     doing = 'compiling the programs';
-    for (let left = programs, told = performance.now(); left.length;) {
+    compiled(0);
+    if (!parallel) await settle();
+    for (let left = programs, told = performance.now(); parallel && left.length;) {
       alive();
       left = left.filter(([p]) => {
-        if (!parallel) return false;
         if (!gl.getProgramParameter(p, parallel.COMPLETION_STATUS_KHR)) return true;
         mark(`program ${names.get(p)} compiled`);
         if (p === airProg && gl.getProgramParameter(p, gl.LINK_STATUS)) warm(p, LUT_MRT);
         return false;
       });
-      done(0.3 + 0.3 * (1 - left.length / programs.length));
+      compiled(programs.length - left.length);
       if (timing && left.length && performance.now() - told > 5000) {
         told = performance.now();
         mark(`still compiling ${left.map(([p]) => names.get(p)).join(', ')}`);
@@ -778,7 +735,7 @@ import { playing, pace } from './controls.js';
       if (left.length) await nextFrame();
     }
     const startCells = cells ? cellsList() : [];
-    for (const p of programs) {
+    for (const [i, p] of programs.entries()) {
       if (!startCells.includes(p[0])) check(p);
       else if (!cells.failed) {
         try {
@@ -789,10 +746,14 @@ import { playing, pace } from './controls.js';
       }
       if (!parallel) {
         mark(`program ${names.get(p[0])} compiled`);
+        compiled(i + 1);
         await nextFrame();
       }
     }
 
+    // The first uniform lookup can otherwise block on the draw in warm().
+    await settle();
+    done('loadWeather', 0);
     // Builds a texture's mipmaps, and reads it through them.
     const smooth = target => {
       gl.generateMipmap(target);
@@ -817,7 +778,7 @@ import { playing, pace } from './controls.js';
         uZ = gl.getUniformLocation(draw, 'uZ');
         uSize = gl.getUniformLocation(draw, 'uSize');
       };
-      const parts = () => {
+      const parts = (piece = ICE_PIECE) => {
         let frame, age;
         // A texture to draw into, bound to its unit.
         const target = (unit, format, size) => {
@@ -837,10 +798,10 @@ import { playing, pace } from './controls.js';
             gl.uniform1f(uZ, z);
             gl.enable(gl.SCISSOR_TEST);
           }]];
-          for (let y = 0; y < size; y += ICE_PIECE) {
-            for (let x = 0; x < size; x += ICE_PIECE) {
-              parts.push([ICE_PIECE * ICE_PIECE / (NOISE * NOISE), () => {      // weighed as slices of the noise of as many texels
-                gl.scissor(x, y, ICE_PIECE, ICE_PIECE);
+          for (let y = 0; y < size; y += piece) {
+            for (let x = 0; x < size; x += piece) {
+              parts.push([piece * piece / (NOISE * NOISE), () => {      // weighed as slices of the noise of as many texels
+                gl.scissor(x, y, piece, piece);
                 gl.drawArrays(gl.TRIANGLES, 0, 3);
               }]);
             }
@@ -896,7 +857,7 @@ import { playing, pace } from './controls.js';
         // draw (see prime), and the ice program is large. Its driver works
         // on it while the noise is built; the rest follows the noise.
         locate(iceProgram);
-        iceParts = parts();
+        iceParts = parts(software ? NOISE : ICE_PIECE);
         iceParts.shift()[1]();
         buildIce = () => {};
       } else {
@@ -995,7 +956,7 @@ import { playing, pace } from './controls.js';
           gl.disable(gl.SCISSOR_TEST);
         }]);
         doing = 'building the noise and the weather map';
-        await batches(parts, share => done(0.6 + 0.15 * share));
+        await batches(parts, share => done('loadWeather', share / 3));
         mark('noise and weather built');
         gl.bindFramebuffer(gl.FRAMEBUFFER, null);
         gl.deleteFramebuffer(target);
@@ -1138,10 +1099,11 @@ import { playing, pace } from './controls.js';
 
     if (iceParts) {
       doing = 'building the cirrus';
-      await batches(iceParts, share => done(0.75 + 0.1 * share));
+      await batches(iceParts, share => done('loadWeather', (1 + share) / 3));
       mark('cirrus built');
     }
 
+    done('loadWeather', 2 / 3);
     // The maps of the waves on the sea, on unit 4, drawn by their own
     // program: layer 0 the waves, layer 1 the fields of roughness and foam.
     {
@@ -1173,7 +1135,7 @@ import { playing, pace } from './controls.js';
     await scattered;
     setBuiltHaze(forHaze);
     mark('waves built');
-    done(0.88);
+    done('loadFrame', 0);
 
     gl.useProgram(prog);
     const U = n => gl.getUniformLocation(prog, n);
@@ -1286,7 +1248,9 @@ import { playing, pace } from './controls.js';
       auroraReady = true;
       return false;
     };
-    const draw = (v, cam, w, h, each, stage, vw = w, vh = h) => {
+    const hasPasses = (v, midOn) => (state.cirrus > 0 && ciProg) || v.cloud > 0 || midOn || aurora;
+    const draw = (...args) => drawSteps(...args).next();
+    function* drawSteps(v, cam, w, h, each, stage, vw = w, vh = h, probe = false) {
       const turned = cellsShare(v.alt);
       if (tableHaze !== builtHaze) {
         gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, NMU, MS_GROUPS * NH, gl.RGBA, gl.FLOAT, msData);
@@ -1347,21 +1311,23 @@ import { playing, pace } from './controls.js';
         gl.drawArrays(gl.TRIANGLES, 0, 3);
       };
       const midOn = !!mid && mid.ready && state.mid > 0;
-      if (stage === 1 && ((state.cirrus > 0 && ciProg) || v.cloud > 0 || midOn || aurora)) {
-        // (A pixel of the passes for Q.pass by Q.pass of the frame's: see Q_PASS in fs.)
-        // The middle cloud pass has one more row for rays to the sun.
-        // Allow for it once the layer is ready, even while it is off.
-        const layers = aurora ? 4 : mid && mid.ready ? 3 : 2, rows = Math.ceil(full[1] / Q.pass);
-        passes = passTarget(passes, Math.ceil(full[0] / Q.pass), rows + (layers >= 3 && rows < rowLimit ? 1 : 0), layers);
+      if (stage === 1 && hasPasses(v, midOn)) {
         // (The cirrus's may be coarser still: ciPass, Q_CI_PASS in fs.)
         const ciPass = Q.ciPass || Q.pass;
         if (ciPass > 1) gl.viewport(0, 0, Math.ceil(w / ciPass), Math.ceil(h / ciPass));
-        if (state.cirrus > 0 && ciProg) pass(ciUse || ciProg, 0);
+        if (state.cirrus > 0 && ciProg) {
+          pass(ciUse || ciProg, 0);
+          if (probe) yield;
+        }
         if (ciPass !== Q.pass) gl.viewport(0, 0, Math.ceil(w / Q.pass), Math.ceil(h / Q.pass));
-        if (v.cloud > 0) pass(variant(cloudUse, turned), 1);
+        if (v.cloud > 0) {
+          pass(variant(cloudUse, turned), 1);
+          if (probe) yield;
+        }
         if (midOn) {
           gl.viewport(0, 0, Math.ceil(w / Q.pass), Math.min(passes.h, Math.ceil(h / Q.pass) + 1));
           pass(variant(mid.pass, turned), 2);
+          if (probe) yield;
         }
         if (aurora) {
           gl.viewport(0, 0, Math.ceil(w / AURORA_PASS), Math.ceil(h / AURORA_PASS));
@@ -1396,7 +1362,9 @@ import { playing, pace } from './controls.js';
       const status = gl.checkFramebufferStatus(gl.FRAMEBUFFER);
       if (status !== gl.FRAMEBUFFER_COMPLETE && !gl.isContextLost()) throw new Error(`The GPU cannot draw into ${what}: framebuffer status 0x${status.toString(16)}.`);
     };
-    const rowLimit = Math.min(gl.getParameter(gl.MAX_TEXTURE_SIZE), gl.getParameter(gl.MAX_VIEWPORT_DIMS)[1]);
+    const viewport = gl.getParameter(gl.MAX_VIEWPORT_DIMS);
+    alive();
+    const rowLimit = Math.min(gl.getParameter(gl.MAX_TEXTURE_SIZE), viewport[1]);
     let passes = null;
     const passTarget = (old, w, h, layers) => {
       if (old && old.w === w && old.h === h && old.targets.length === layers) return old;
@@ -2045,7 +2013,7 @@ import { playing, pace } from './controls.js';
         if (!mid) {
           // (While the worker compiles them, this context waits for it; for a
           // minute at most.)
-          if (ahead && !ahead.done && (!ahead.at || performance.now() - ahead.at < 60000)) return true;
+          if (ahead && !ahead.done) return true;
           mid = midLink();
           // (With theirs with CELLS, where the page has those: see cells.)
           if (cells && !cells.failed) cells.mid = cellsMidLink();
@@ -2318,7 +2286,10 @@ import { playing, pace } from './controls.js';
       }
       gl.useProgram(prog);
     }
-    const drawFrame = (fresh, now, probe) => {
+    // The same passes run at startup and in flight. Only the initial
+    // probe pauses between groups of draws so the browser can present
+    // the loading screen while the driver finishes the work.
+    function* frameSteps(fresh, now, probe) {
       lap('');
       const fitted = fit();
       if (!fitted) return false;
@@ -2436,8 +2407,19 @@ import { playing, pace } from './controls.js';
       const steps = fine ? 2048 : 255;                 // every half float up to 1 is a multiple of 1/2048
       const pass = drawn % 64;
 
-      lap('targets');
       if (state.cirrus > 0) buildIce();
+      // Checking a framebuffer can wait for every earlier draw. Make
+      // and check these targets before submitting the air table and
+      // shadow maps, especially when drawing the very first frame.
+      if (v.cloud > 0 && !benchSkip.light) light = lightMap(light, full[0], full[1]);
+      if (hasPasses(v, midOn)) {
+        // (A pixel of the passes for Q.pass by Q.pass of the frame's: see Q_PASS in fs.)
+        // The middle cloud pass has one more row for rays to the sun.
+        // Allow for it once the layer is ready, even while it is off.
+        const layers = aurora ? 4 : mid && mid.ready ? 3 : 2, rows = Math.ceil(full[1] / Q.pass);
+        passes = passTarget(passes, Math.ceil(full[0] / Q.pass), rows + (layers >= 3 && rows < rowLimit ? 1 : 0), layers);
+      }
+      lap('targets');
       // The frame. New noise for each: where the ray crosses the pixel, and
       // where its samples lie.
       const k = drawn++ % 1024 + 1;
@@ -2466,7 +2448,10 @@ import { playing, pace } from './controls.js';
       gl.uniform1f(uSteps, steps);
       // The map of the tops, for this frame's clouds.
       const topsKey = [v.cloud, lowKey()].join();
-      if (v.cloud > 0 && topsKey !== topsFor) drawTops(v.cloud, topsKey);
+      if (v.cloud > 0 && topsKey !== topsFor) {
+        drawTops(v.cloud, topsKey);
+        if (probe) yield;
+      }
       // The table of the air's light, for this frame's light, air and height.
       // (And where the weather at large thins a place in view, the place to 20 km: the table's mean shade of the
       // clouds follows it, see shadeMean in fs.)
@@ -2507,7 +2492,12 @@ import { playing, pace } from './controls.js';
         if (LAND_ON && state.placed.flown && lut.for && lutRest === lut.rest) {
           if (!lut.job || lut.job.key !== lutKey) lut.job = { key: lutKey, left: lut.targets.length };
         } else {
-          drawLut(0, lut.targets.length);
+          const total = lut.targets.length, batch = probe ? (software ? 2 : Math.ceil(total / 4)) : total;
+          for (let i = 0; i < total; i += batch) {
+            const n = Math.min(batch, total - i);
+            drawLut(i, n);
+            if (probe) yield (i + n) / total / 5;
+          }
           lut.for = lutKey;
           lut.job = null;
         }
@@ -2625,7 +2615,10 @@ import { playing, pace } from './controls.js';
         if (!key) continue;
         if (key !== m.for || (m === shadowMap && layers.length)) {
           if (LAND_ON && state.placed.flown && m.for && rest === m.rest) m.old = [true, true, true, true];
-          else for (const layer of m.column ? [0, 1, 2, 3] : layers) drawLayer(m, dir, layer);
+          else for (const layer of m.column ? [0, 1, 2, 3] : layers) {
+            drawLayer(m, dir, layer);
+            if (probe && software) yield;
+          }
           m.for = key;
           m.rest = rest;
         }
@@ -2650,12 +2643,12 @@ import { playing, pace } from './controls.js';
       const frame = [...each, ...(lut ? [['uniform1f', 'uLutScale', lutScale(v.alt)], ['uniform3fv', 'uLutLight', lutLight(v.alt)]] : []), ...maps.map(([m]) => ['uniform2fv', m.column ? 'uColumnShift' : 'uShadowShift', m.at.flatMap(shiftOf)]),
         ...(mid && mid.ready ? [['uniform2fv', 'uMidShift', shiftOf(mid.at)]] : [])];
       lap('maps');
+      if (probe) yield 2 / 5;
       // The first stage of the clouds' light, then the frame, which reads it.
       // (benchRepeat, benchSkip: ?stats=bench3 only.)
       for (let r = 0; r < benchRepeat; r++) {
         const update = v.cloud > 0 && !benchSkip.light && !(benchSkip.lightOdd && drawn % 2);
         if (update) {
-          light = lightMap(light, full[0], full[1]);
           // (The maps drawn before the view jumped or the light changed are
           // not read.)
           if (reset || lit) light.drawn.fill(null);
@@ -2672,9 +2665,10 @@ import { playing, pace } from './controls.js';
           gl.activeTexture(gl.TEXTURE18);
           gl.bindTexture(gl.TEXTURE_2D_ARRAY, light.texture);
           gl.activeTexture(gl.TEXTURE0);
+          if (probe) yield;
         }
         gl.bindFramebuffer(gl.FRAMEBUFFER, shot.target);
-        draw(v, cam, w, h, uniforms, 1);
+        yield* drawSteps(v, cam, w, h, uniforms, 1, w, h, probe);
       }
 
       lap('frame');
@@ -2747,7 +2741,7 @@ import { playing, pace } from './controls.js';
         shown();
         shown = null;
         if (LAND_ON) landFetch();
-        if (ahead && ahead.scene) setTimeout(ahead.scene, 0);
+        if (ahead && !ahead.done) setTimeout(ahead.scene, 0);
       }
 
       lap('show');
@@ -2805,13 +2799,14 @@ import { playing, pace } from './controls.js';
       sizes = { shown: [gl.drawingBufferWidth, gl.drawingBufferHeight], picture: [pw, ph], frame: [w, h], passes: [Math.ceil(w / Q.pass), Math.ceil(h / Q.pass)], light: [Math.ceil(w / (2 * Q.pass)), Math.ceil(h / (2 * Q.pass))],
         scale: small, level: levelName };
       return chained;
-    };
+    }
     // The GPU's time for each frame (gpuTimed), read a few frames later,
     // when the GPU has it: the read does not wait.
     const timer = gpuTimed ? gl.getExtension('EXT_disjoint_timer_query_webgl2') : null;
     const queries = [];
-    const render = (fresh, now, probe = false) => {
-      if (!timer || probe) return drawFrame(fresh, now, probe);
+    const drawFrame = (fresh, now) => frameSteps(fresh, now, false).next().value;
+    const render = (fresh, now) => {
+      if (!timer) return drawFrame(fresh, now);
       while (queries.length && gl.getQueryParameter(queries[0], gl.QUERY_RESULT_AVAILABLE)) {
         const q = queries.shift(), ns = gl.getQueryParameter(q, gl.QUERY_RESULT);
         gl.deleteQuery(q);
@@ -2820,7 +2815,7 @@ import { playing, pace } from './controls.js';
       const q = queries.length < 4 ? gl.createQuery() : null;
       if (q) gl.beginQuery(timer.TIME_ELAPSED_EXT, q);
       drew = false;
-      const more = drawFrame(fresh, now, probe);
+      const more = drawFrame(fresh, now);
       if (q) {
         gl.endQuery(timer.TIME_ELAPSED_EXT);
         if (drew) queries.push(q);
@@ -2889,15 +2884,22 @@ import { playing, pace } from './controls.js';
     // cirrus scatters forward was metered as it rolls off on the screen,
     // after the exposure, and with cirrus every first picture was drawn up
     // to six times: four in the default view.)
-    const probe = () => {
+    const probe = async () => {
       const kept = [then, restart, lastStir, calm, relit, drawn, camPast, fovPast, driftPast, altPast, climbedPast, altSeen, lookPast, turn];
-      const more = render(true, performance.now(), true);
+      const steps = frameSteps(true, performance.now(), true);
+      let result = steps.next();
+      while (!result.done) {
+        await settle();
+        if (result.value !== undefined) done('loadFrame', result.value);
+        result = steps.next();
+      }
+      const more = result.value;
       [then, restart, lastStir, calm, relit, drawn, camPast, fovPast, driftPast, altPast, climbedPast, altSeen, lookPast, turn] = kept;
       return more;
     };
     const PRIME_DRAWS = 6;                   // at most
     const prime = async () => {
-      if (!probe()) return;                  // the canvas has no place on the page yet
+      if (!await probe()) return;                  // the canvas has no place on the page yet
       // Its meter, once the GPU has drawn it: metered at once after its
       // draws (the first of each program), the meter sometimes read the
       // picture before it was drawn (WSL's Direct3D 12 driver under ANGLE,
@@ -2905,6 +2907,7 @@ import { playing, pace } from './controls.js';
       // first frame began some 17 stops too bright, and the still after 46
       // frames was another picture.
       await settle();
+      done('loadFrame', 3 / 5);
       meterPicture(pictures[turn], null);
       // And show, which only the second frame draws: into the meter's
       // blocks (8 bits, as the canvas), without a pixel (the scissor).
@@ -2927,20 +2930,20 @@ import { playing, pace } from './controls.js';
       if (pin !== null) return;
       for (let n = 1; n < PRIME_DRAWS && target !== null && Math.abs(target - firstE) > ADAPT_START && eyed(target, firstE); n++) {
         firstE = target;
-        probe();
+        await probe();
         await settle();
         meterPicture(pictures[turn], null);
         await settle();
         readMeter();
       }
     };
-    // (On Direct3D 11 the first draw of a program into two or more targets
-    // compiles it again, while the GPU process waits: the scene's first
-    // frame here.)
+    // The last segment follows the air table, shadows, exposure sample,
+    // completed meter and the first picture actually presented.
+    // Some drivers finish compiling the scene on its first draw.
     doing = 'drawing the first frame';
     await prime();
     mark('first frame drawn');
-    done(1);
+    done('loadFrame', 4 / 5);
     return render;
   }
 export { makeSky };

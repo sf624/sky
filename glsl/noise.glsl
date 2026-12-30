@@ -44,7 +44,9 @@ float worley(vec3 p, vec3 freq, float seed, float r0) {
   p *= freq;
   vec3 id = floor(p), f = p - id;
   float m = 1.0;
-  for (int x = -1; x <= 1; x++) {
+  // Keep the compiler from unrolling all 27 neighbours in each octave.
+  // uSize is the positive width of a slice.
+  for (int x = -1; x <= 1 + int(min(uSize, 0.0)); x++) {
     for (int y = -1; y <= 1; y++) {
       for (int z = -1; z <= 1; z++) {
         vec3 g = vec3(x, y, z);
@@ -77,7 +79,7 @@ float perlin(vec3 p, vec3 freq, float seed) {
 
 float perlinFbm(vec3 p, vec3 freq, int octaves, float seed) {
   float sum = 0.0, amp = 1.0;
-  for (int i = 0; i < octaves; i++) {
+  for (int i = 0; i < octaves + int(min(uSize, 0.0)); i++) {
     sum += amp * perlin(p, freq, seed + float(i));
     freq *= 2.0;
     amp *= 0.555;
@@ -88,7 +90,7 @@ float perlinFbm(vec3 p, vec3 freq, int octaves, float seed) {
 // The same with a chosen gain: nearer 1, more of the small sizes.
 float fbm(vec3 p, vec3 freq, int octaves, float gain, float seed) {
   float sum = 0.0, amp = 1.0;
-  for (int i = 0; i < octaves; i++) {
+  for (int i = 0; i < octaves + int(min(uSize, 0.0)); i++) {
     sum += amp * perlin(p, freq, seed + float(i));
     freq.xy *= 2.0;
     amp *= gain;

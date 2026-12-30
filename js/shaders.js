@@ -101,14 +101,20 @@ import { assemble } from './glsl.js';
   // if one does not load (a status other than 200 to 299, or no network);
   // the start then fails as any failed start does. (A handler is put on it
   // at once: the start reads it only after the first paint.)
-  function loadShaders(get = fetch, version = pageVersion()) {
+  function loadShaders(get = fetch, version = pageVersion(), progress) {
     const files = new Map(), bytes = new Map();
+    const total = SHADER_FILES.length + DATA_FILES.length;
+    if (progress) progress(0, total);
     const one = (what, file, read, keep) => get(fileUrl(file, version))
       .then(res => {
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         return read(res);
       })
-      .then(keep, err => {
+      .then(value => {
+        keep(value);
+        if (progress) progress(files.size + bytes.size, total);
+      }, err => {
+        progress = null;
         const said = new Error(`The ${what} ${file} did not load: ${err && err.message || err}`);
         console.error(said);
         throw said;
@@ -134,7 +140,7 @@ import { assemble } from './glsl.js';
   // while the page paints) and waited for by every loading of the renderer
   // (load() in quality.js). One that failed stays failed for this visit:
   // nothing asks again.
-  const shadersLoaded = () => loading || loadShaders();
+  const shadersLoaded = progress => loading || loadShaders(fetch, pageVersion(), progress);
   // A shader, by its name: its text, and its files by their source numbers
   // (for nameLog in glsl.js).
   function shader(id) {
