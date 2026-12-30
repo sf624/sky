@@ -32,9 +32,13 @@ into an issue of their own.
 
 ## Standing priority rules
 
-- The picture comes before the processing load: how real the sky looks,
-  judged against photographs (see "Changes of the picture" in
-  [`AGENTS.md`](../AGENTS.md#changes-of-the-picture)), goes before milliseconds.
+- Use the [project vision](vision.md#where-the-effort-belongs) when
+  proposing priorities. Give the most weight to how clouds look, how
+  light passes through them and how they hold up in flight. Research
+  and independent comparisons that guide those choices matter as much
+  as changes to the renderer.
+- Judge realism against photographs and footage before optimising for
+  time. See [the visual checks](../AGENTS.md#changes-of-the-picture).
 - A flaw the maintainer points out in a screenshot goes to Now at once.
 - When rounds of fixes on one part keep exposing new flaws, stop tuning:
   write a design issue for a redesign, and put it on the board.
