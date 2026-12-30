@@ -1,6 +1,6 @@
 import { airframe } from './camera.js';
 import { wingSky } from './exposure.js';
-import { SPAN, HINGE, INNER, OUTER, SWEEP, SLAT_SWEEP, STRIDE, wingPaths, wingGeometry, wingPose } from './wing.js';
+import { SPAN, HINGE, INNER, OUTER, SWEEP, SLAT_SWEEP, SWEPT, PATH_COUNT, STRIDE, wingPaths, wingGeometry, wingPose } from './wing.js';
 
 // Positive z is forward. The lens, orientation and aspect are the very
 // ones that drew the sky. Project the aircraft independently of the
@@ -14,7 +14,7 @@ layout(location = 3) in vec4 joint;
 uniform mat3 uBody;
 uniform vec2 uLens;
 uniform float uSide, uBend;
-uniform vec4 uPath[19];
+uniform vec4 uPath[${PATH_COUNT}];
 uniform vec3 uEye;
 uniform float uFlap;
 out float vStation;
@@ -36,7 +36,7 @@ void main() {
   int part = int(joint.w);
   if (part > 0) {
     vec3 track = vec3(0.0, 0.0, 1.0);
-    if (part == 1 || part == 5 || part == 9 || part == 11 || part == 14 || part == 16) track = vec3(-${Math.sin(SWEEP)}, 0.0, ${Math.cos(SWEEP)});
+    if (${SWEPT.map(i => `part == ${i}`).join(' || ')}) track = vec3(-${Math.sin(SWEEP)}, 0.0, ${Math.cos(SWEEP)});
     if (part == 7 || part == 8) track = vec3(-${Math.sin(SLAT_SWEEP)}, 0.0, ${Math.cos(SLAT_SWEEP)});
     if (part == 3) {
       // A low hinge carries the short aft flap on the main panel.

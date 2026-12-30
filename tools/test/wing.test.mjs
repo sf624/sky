@@ -1,12 +1,22 @@
 import test from 'node:test';
+import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
-import { SPAN, INNER, OUTER, HINGE, TRACKS, STRIDE, NOSE, SWEEP, SLAT_SWEEP, flapPath, wingPaths, section, skin, wingGeometry, wingPose, selectFlaps } from '../../js/wing.js';
-import { bodyCamera } from '../../js/seat.js';
+import { SPAN, INNER, OUTER, HINGE, TRACKS, STRIDE, NOSE, SWEEP, SLAT_SWEEP, SWEPT, PATH_COUNT, flapPath, wingPaths, section, skin, wingGeometry, wingPose, selectFlaps } from '../../js/wing.js';
+import { bodyCamera, wingVertex } from '../../js/seat.js';
 import { cameraOf, fieldOfView } from '../../js/camera.js';
 import { state } from '../../js/state.js';
 
 const geometry = wingGeometry();
 const close = (a, b, epsilon = 1e-6) => assert.ok(Math.abs(a - b) < epsilon, a + ' against ' + b);
+
+test('both shader stages have one slot for every rigid path', () => {
+  const fragment = readFileSync(new URL('../../glsl/wing.glsl', import.meta.url), 'utf8');
+  const paths = wingPaths({ flap: 1, landing: 1, brake: 1 });
+  assert.equal(paths.length, 4 * PATH_COUNT);
+  for (const shader of [wingVertex, fragment]) assert.ok(shader.includes(`uniform vec4 uPath[${PATH_COUNT}];`));
+  const { vertices: v } = geometry;
+  for (let i = 11; i < v.length; i += STRIDE) assert.ok(v[i] >= 0 && v[i] < PATH_COUNT);
+});
 
 test('the tapered wing has thickness, sweep and a continuous flap in the clean configuration', () => {
   let aft = Infinity, chord = Infinity;
@@ -294,7 +304,7 @@ test('four outer and two inner spoilers pivot separately above the flap tracks',
   };
   assert.deepEqual(patches(16), [6, 6, 5, 5, 5, 5]);
   assert.deepEqual(patches(14), [8, 8, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7]);
-  assert.deepEqual(patches(6), [0, 13, 3, 0, 1, 0, 1]);
+  assert.deepEqual(patches(6), [0, 13, 3, 0, 19, 1, 0, 19, 1]);
   const links = new Set();
   for (let i = 0; i < indices.length; i += 3) {
     const a = STRIDE * indices[i], b = STRIDE * indices[i + 2];
@@ -405,7 +415,7 @@ test('each track tapers to a rounded box section behind the trailing edge', () =
 });
 
 function trackPoint(paths, { at: [x, y, z], axis: [h, w, scale, part] }) {
-  const sweep = [1, 9, 11, 14, 16].includes(part) ? SWEEP : 0;
+  const sweep = SWEPT.includes(part) ? SWEEP : 0;
   const c = Math.cos(sweep);
   const move = (index, height, forward) => {
     const [sin, turn, aft, drop] = paths.slice(index * 4, index * 4 + 4);
@@ -420,22 +430,21 @@ function trackPoint(paths, { at: [x, y, z], axis: [h, w, scale, part] }) {
   return [x, y, z];
 }
 
-// Cast up through the actual triangulated mesh after the same hinge
-// transforms as in the shader. Only visit triangles in this span bin.
-function underside(paths) {
+// Intersect a vertical ray with the triangulated mesh after the same
+// hinge transforms as in the shader. Only visit this quarter-metre bin.
+function surface(paths, include, top = false, fromSide = false) {
   const { vertices: v, indices } = geometry;
   const bins = new Map(), points = new Map();
   const point = i => {
-    if (!points.has(i)) points.set(i, trackPoint(paths, {
-      at: v.subarray(i, i + 3), axis: v.subarray(i + 8, i + 12),
-    }));
+    if (!points.has(i)) {
+      const p = trackPoint(paths, { at: v.subarray(i, i + 3), axis: v.subarray(i + 8, i + 12) });
+      points.set(i, fromSide ? [p[1], p[0], p[2]] : p);
+    }
     return points.get(i);
   };
   for (let j = 0; j < indices.length; j += 3) {
     const i = indices[j] * STRIDE, kind = v[i + 7];
-    // The fixed lower skin has no hinge. The small faces around
-    // the edge of the shell use the same paint but have a pivot.
-    if (!(kind === 2 && v[i + 10] === 0) && ![5, 8, 13].includes(kind)) continue;
+    if (!include(kind, v[i + 10], i)) continue;
     const a = point(i), b = point(indices[j + 1] * STRIDE), c = point(indices[j + 2] * STRIDE);
     const dx = b[0] - a[0], dz = b[2] - a[2], ex = c[0] - a[0], ez = c[2] - a[2];
     const area = dx * ez - dz * ex;
@@ -449,15 +458,52 @@ function underside(paths) {
     }
   }
   return (x, z) => {
-    let height = Infinity;
+    let height = top ? -Infinity : Infinity;
     for (const { a, dx, dz, ex, ez, area, dy, ey } of bins.get(Math.floor(4 * x)) || []) {
       const u = ((x - a[0]) * ez - (z - a[2]) * ex) / area;
       const w = ((z - a[2]) * dx - (x - a[0]) * dz) / area;
-      if (u >= 0 && w >= 0 && u + w <= 1) height = Math.min(height, a[1] + u * dy + w * ey);
+      if (u >= 0 && w >= 0 && u + w <= 1) {
+        const y = a[1] + u * dy + w * ey;
+        height = top ? Math.max(height, y) : Math.min(height, y);
+      }
     }
     return height;
   };
 }
+
+// Only the fixed lower skin uses paint 2 without a pivot.
+const underside = paths => surface(paths, (kind, scale) =>
+  (kind === 2 && !scale) || [5, 8, 13].includes(kind));
+
+test('the flap noses and fins stay under the spoiler lips through the takeoff stroke', () => {
+  const { vertices: v } = geometry;
+  const spoiler = kind => kind === 17;
+  const flap = kind => [1, 8, 19].includes(kind);
+  const samples = [];
+  for (let i = 0; i < v.length; i += STRIDE) {
+    const kind = v[i + 7];
+    if (spoiler(kind) || flap(kind)) samples.push({
+      at: v.subarray(i, i + 3), axis: v.subarray(i + 8, i + 12), kind,
+    });
+  }
+  // The closest pair changes as the flap rolls out. Check vertices
+  // against opposing faces in both directions, including the last
+  // part of the stroke where the nose used to come through the top.
+  const roof = surface(wingPaths({ flap: 0, landing: 0, brake: 0 }), spoiler);
+  const checked = new Set();
+  for (let i = 0; i <= 22; i++) {
+    const paths = wingPaths({ flap: Math.min(i / 20, 1), landing: Math.max(0, i / 20 - 1), brake: 0 });
+    const upper = surface(paths, flap, true);
+    for (const p of samples) {
+      const [x, y, z] = trackPoint(paths, p);
+      const gap = spoiler(p.kind) ? y - upper(x, z) : roof(x, z) - y;
+      if (!Number.isFinite(gap)) continue;
+      assert.ok(gap > 0.002, 'gap ' + gap + ' m at span ' + -x + ', step ' + i);
+      checked.add(p.kind);
+    }
+  }
+  assert.deepEqual(checked, new Set([1, 8, 17, 19]));
+});
 
 test('the lower panels hide the transverse pipes with flaps stowed', () => {
   const floor = underside(wingPaths({ flap: 0, landing: 0, brake: 0 }));
@@ -480,9 +526,57 @@ test('the lower panels hide the transverse pipes with flaps stowed', () => {
   assert.ok(inner && outer);
 });
 
+// Lateral inspection of the two facing ends at a joint, in metres.
+function rim(station, part, end) {
+  const { vertices: v } = geometry;
+  const skin = [];
+  for (let i = 0; i < v.length; i += STRIDE) {
+    if (v[i + 7] === 6 && v[i + 11] === part && Math.abs(-v[i] - station) < 0.25)
+      skin.push({ at: v.subarray(i, i + 3), axis: v.subarray(i + 8, i + 12) });
+  }
+  assert.ok(skin.length, 'missing cover at ' + station + ' m');
+  const z = end(...skin.map(p => p.at[2]));
+  const edge = skin.filter(p => Math.abs(p.at[2] - z) < 0.002);
+  return {
+    top: edge.reduce((a, b) => a.at[1] > b.at[1] ? a : b),
+    bottom: edge.reduce((a, b) => a.at[1] < b.at[1] ? a : b),
+  };
+}
+
+test('the inboard middle cover keeps a square shoulder up to the tail joint', () => {
+  const middle = rim(3.8, 13, Math.min), tail = rim(3.8, 3, Math.max);
+  close(middle.top.at[2], middle.bottom.at[2], 0.001);
+  close(middle.top.at[1], tail.top.at[1], 0.015);
+});
+
+test('each outboard front seam has a backing and opens at the top during travel', () => {
+  const clean = wingPaths({ flap: 0, landing: 0, brake: 0 });
+  for (const station of TRACKS) {
+    const nose = rim(station, 0, Math.min), cover = rim(station, 19, Math.max);
+    // Look through the stowed seam from both sides and from below.
+    const z = (nose.top.at[2] + cover.top.at[2]) / 2;
+    const lining = (kind, scale, i) => kind === 3 && scale > 0 &&
+      geometry.vertices[i + 11] === 0 && Math.abs(geometry.vertices[i] + station) < 0.25;
+    const y = section(station, 1, 0)[1] - 0.075;
+    const near = surface(clean, lining, false, true)(y, z);
+    const far = surface(clean, lining, true, true)(y, z);
+    assert.ok(near < -station - 0.06 && far > -station + 0.06);
+    assert.ok(surface(clean, lining)(-station, z) < y);
+
+    // In side projection, compare the opening at the wing and at the keel.
+    const opening = paths => {
+      const gap = side => nose[side].at[2] - trackPoint(paths, cover[side])[2];
+      return gap('top') - gap('bottom');
+    };
+    assert.ok(Math.abs(opening(clean)) < 0.01);
+    assert.ok(opening(wingPaths({ flap: 0.6, landing: 0, brake: 0 })) > 0.03);
+    assert.ok(Math.abs(opening(wingPaths({ flap: 1, landing: 1, brake: 0 }))) < 0.01);
+  }
+});
+
 test('the fairing shoulders stay below both flap elements throughout extension', () => {
   const { vertices: v } = geometry;
-  for (const step of [0, 0.2, 0.4, 0.9, 1, 1.2, 1.8, 2]) {
+  for (const step of [0, 0.2, 0.4, 0.6, 0.85, 0.9, 1, 1.2, 1.34, 1.8, 2]) {
     const paths = wingPaths({ flap: Math.min(step, 1), landing: Math.max(step - 1, 0), brake: 0 });
     const floor = underside(paths);
     const seen = new Set();
@@ -493,7 +587,7 @@ test('the fairing shoulders stay below both flap elements throughout extension',
       assert.ok(gap > 0, 'skin penetration of ' + -gap + ' m at ' + -x + ', step ' + step);
       if (Number.isFinite(gap)) seen.add(v[i + 11]);
     }
-    assert.deepEqual(seen, new Set([0, 1, 3, 13]));
+    assert.deepEqual(seen, new Set([0, 1, 3, 13, 19]));
   }
 });
 
@@ -549,20 +643,16 @@ test('at full extension the middle cover stays with the nose and exposes the aft
   }
 });
 
-test('the moving front pin and fork fit between the sides of both fixed outer fairings', () => {
+test('the front pin and fork clear the nose and moving walls of both outer fairings', () => {
   const { vertices: v, indices } = geometry;
   for (const s of TRACKS) {
     // The wall curves around the lower lip and narrows towards the
     // nose. Interpolate the actual inner face at the depth of the pin.
-    const wall = [];
+    const faces = [];
     for (let i = 0; i < indices.length; i += 3) {
       const a = indices[i] * STRIDE;
-      if (v[a + 7] !== 3 || v[a + 11] !== 0 || !v[a + 10] || Math.abs(v[a] + s) > 0.35) continue;
-      const b = indices[i + 1] * STRIDE, c = indices[i + 2] * STRIDE;
-      const dy = v[b + 1] - v[a + 1], dz = v[b + 2] - v[a + 2];
-      const ey = v[c + 1] - v[a + 1], ez = v[c + 2] - v[a + 2];
-      const area = dy * ez - dz * ey;
-      if (Math.abs(area) > 1e-8) wall.push({ a, b, c, dy, dz, ey, ez, area });
+      if (v[a + 7] !== 3 || ![0, 19].includes(v[a + 11]) || !v[a + 10] || Math.abs(v[a] + s) > 0.35) continue;
+      faces.push([a, indices[i + 1] * STRIDE, indices[i + 2] * STRIDE]);
     }
     let hits = 0;
     const front = [];
@@ -575,17 +665,23 @@ test('the moving front pin and fork fit between the sides of both fixed outer fa
         front.push({ at: v.slice(i, i + 3), axis: v.slice(i + 8, i + 12) });
       }
     }
-    assert.ok(front.length && wall.length);
+    assert.ok(front.length && faces.length);
     for (let i = 0; i <= 40; i++) {
       const paths = wingPaths({ flap: Math.min(i / 20, 1), landing: Math.max(i / 20 - 1, 0), brake: 0 });
-      for (const p of front) {
-        const [x, y, z] = trackPoint(paths, p);
-        for (const { a, b, c, dy, dz, ey, ez, area } of wall) {
-          const h = y - v[a + 1], t = z - v[a + 2];
+      const pins = front.map(p => trackPoint(paths, p));
+      for (const face of faces) {
+        const [a, b, c] = face.map(k => trackPoint(paths, {
+          at: v.subarray(k, k + 3), axis: v.subarray(k + 8, k + 12),
+        }));
+        const dy = b[1] - a[1], dz = b[2] - a[2], ey = c[1] - a[1], ez = c[2] - a[2];
+        const area = dy * ez - dz * ey;
+        if (Math.abs(area) < 1e-8) continue;
+        for (const [x, y, z] of pins) {
+          const h = y - a[1], t = z - a[2];
           const u = (h * ez - t * ey) / area, w = (t * dy - h * dz) / area;
           if (u < 0 || w < 0 || u + w > 1) continue;
-          const face = s + v[a] + u * (v[b] - v[a]) + w * (v[c] - v[a]);
-          assert.ok((x + s) * Math.sign(face) < Math.abs(face), 'side wall at ' + s + ' m, step ' + i);
+          const side = s + a[0] + u * (b[0] - a[0]) + w * (c[0] - a[0]);
+          assert.ok((x + s) * Math.sign(side) < Math.abs(side), 'side wall at ' + s + ' m, step ' + i);
           hits++;
         }
       }
@@ -618,8 +714,8 @@ test('the flap moves mostly aft at first and links pivot on common bearings thro
     (same(i + 12 * STRIDE) ? pin.shaft : pin.eyes).push(d);
   }
   const joints = pins.filter(p => p.paths.size > 1);
-  // Seven bearings per drive and four more on the middle and rear covers.
-  assert.equal(joints.length, 25);
+  // Seven bearings per drive, four on the inner covers and two per outer rocker.
+  assert.equal(joints.length, 29);
   for (const { shaft, eyes } of joints) {
     // End faces of both inboard forks must fit on their own pins.
     for (const d of eyes) assert.ok(shaft.some((a, i) => i % 2 === 0 && a < d && d < shaft[i + 1]));
