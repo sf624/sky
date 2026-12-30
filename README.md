@@ -8,15 +8,15 @@ and the stars, from the way light scatters.
 
 **The page: https://sf624.github.io/sky/**
 
-[![Clouds, sea and thin cloud, seen from 11 km](docs/images/cruise.jpg)](https://sf624.github.io/sky/?date=319&at=150,90)
+[![Sunlight on the sea beyond the right wing at 11 km](docs/images/cruise.jpg)](https://sf624.github.io/sky/?date=319&time=15.85&lat=35&heading=6&wing=right&yaw=81&pitch=-6&at=150,90&cloud=0.57&cirrus=0.25&lang=en)
 
 <p>
-<a href="https://sf624.github.io/sky/?date=319&time=16.5&yaw=60&pitch=-6&at=200,150&cirrus=0.1"><img src="docs/images/sunset.jpg" width="49%" alt="Rays of the low sun above a golden path of light on the sea"></a>
-<a href="https://sf624.github.io/sky/?date=319&time=10&alt=1.9&cloud=0.7&pitch=-3&at=150,90"><img src="docs/images/cloud-tops.jpg" width="49%" alt="At 1,900 m: the tops of the clouds just below"></a>
-<a href="https://sf624.github.io/sky/?date=319&time=13&yaw=17&pitch=-25&cloud=0.25"><img src="docs/images/sea.jpg" width="49%" alt="The sea towards the sun: glitter on the waves, and the shadows of clouds"></a>
-<a href="https://sf624.github.io/sky/?date=200&time=22&moon=10&yaw=34&pitch=10&cloud=0.3&cirrus=0"><img src="docs/images/night.jpg" width="49%" alt="Night: the moon, stars, and moonlight on the sea"></a>
-<a href="https://sf624.github.io/sky/?date=172&lat=35&time=19.5&yaw=121&pitch=-3"><img src="docs/images/twilight.jpg" width="49%" alt="Twilight: the glow after sunset, and thin clouds still in the sun's light"></a>
-<a href="https://sf624.github.io/sky/?date=172&lat=35&time=18.5&alt=400&yaw=111.7&pitch=-12&cloud=0.5"><img src="docs/images/orbit.jpg" width="49%" alt="Rays around the sun and a thin blue band along the curve of the Earth, seen from 400 km"></a>
+<a href="https://sf624.github.io/sky/?date=319&time=10&alt=1.9&cloud=0.7&pitch=-3&at=150,90&lang=en"><img src="docs/images/cloud-tops.jpg" width="49%" alt="Skimming the cloud tops at 1,900 m"></a>
+<a href="https://sf624.github.io/sky/?land=1&date=104&time=10.8&lat=30.3&lon=31.2&alt=250&pitch=-79&yaw=180&cloud=0.05&mid=0&cirrus=0&haze=0.7&lang=en"><img src="docs/images/sea.jpg" width="49%" alt="The Nile Delta between the desert and the Mediterranean from 250 km"></a>
+<a href="https://sf624.github.io/sky/?date=319&time=16.9&yaw=64&pitch=-7&at=200,150&cirrus=0.18&cloud=0.56&lang=en"><img src="docs/images/sunset.jpg" width="49%" alt="Shafts of sunlight between the clouds as the sun sets"></a>
+<a href="https://sf624.github.io/sky/?date=172&time=19.46&lat=35&yaw=121&pitch=-4&cloud=0.52&cirrus=0.47&lang=en"><img src="docs/images/twilight.jpg" width="49%" alt="A streak of pink high cloud at dusk"></a>
+<a href="https://sf624.github.io/sky/?cupola=1&date=80&lat=0&time=14&heading=0&pitch=-29&cloud=0.5&mid=0.2&cirrus=0.24&lang=en"><img src="docs/images/orbit.jpg" width="49%" alt="The curve of Earth through three side windows of the ISS Cupola"></a>
+<a href="https://sf624.github.io/sky/?date=355&time=23&lat=60&lon=0&moon=0&alt=400&cloud=0.5&cirrus=0&yaw=175&pitch=-18&aurora=5&lang=en"><img src="docs/images/night.jpg" width="49%" alt="The red and green arc of the aurora seen from 400 km"></a>
 </p>
 
 Click a picture to open the page with that view. On a dark night near

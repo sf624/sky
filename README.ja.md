@@ -6,15 +6,15 @@ Sky は、飛行機の窓から見える空をブラウザーで再現します�
 
 **[Sky を開く](https://sf624.github.io/sky/)**
 
-[![高度 11 km から見下ろす雲と海、その上に広がる薄雲](docs/images/cruise.jpg)](https://sf624.github.io/sky/?date=319&at=150,90)
+[![高度 11 km の右の窓から見た主翼と、雲の合間に光る海](docs/images/cruise.jpg)](https://sf624.github.io/sky/?date=319&time=15.85&lat=35&heading=6&wing=right&yaw=81&pitch=-6&at=150,90&cloud=0.57&cirrus=0.25&lang=ja)
 
 <p>
-<a href="https://sf624.github.io/sky/?date=319&time=16.5&yaw=60&pitch=-6&at=200,150&cirrus=0.1"><img src="docs/images/sunset.jpg" width="49%" alt="夕日から放射状に伸びる光と、海面を金色に照らす光の帯"></a>
-<a href="https://sf624.github.io/sky/?date=319&time=10&alt=1.9&cloud=0.7&pitch=-3&at=150,90"><img src="docs/images/cloud-tops.jpg" width="49%" alt="高度 1,900 m の眼下に広がる白い雲と切れ間から見える海"></a>
-<a href="https://sf624.github.io/sky/?date=319&time=13&yaw=17&pitch=-25&cloud=0.25"><img src="docs/images/sea.jpg" width="49%" alt="日の光にきらめく波と海に落ちる雲の影"></a>
-<a href="https://sf624.github.io/sky/?date=200&time=22&moon=10&yaw=34&pitch=10&cloud=0.3&cirrus=0"><img src="docs/images/night.jpg" width="49%" alt="月と星が浮かぶ夜空と、月明かりに照らされた海"></a>
-<a href="https://sf624.github.io/sky/?date=172&lat=35&time=19.5&yaw=121&pitch=-3"><img src="docs/images/twilight.jpg" width="49%" alt="日が沈んだあとも、上空の薄雲に残る夕日の色"></a>
-<a href="https://sf624.github.io/sky/?date=172&lat=35&time=18.5&alt=400&yaw=111.7&pitch=-12&cloud=0.5"><img src="docs/images/orbit.jpg" width="49%" alt="高度 400 km から見た太陽の光条と、丸い地球を縁取る青い大気の層"></a>
+<a href="https://sf624.github.io/sky/?date=319&time=10&alt=1.9&cloud=0.7&pitch=-3&at=150,90&lang=ja"><img src="docs/images/cloud-tops.jpg" width="49%" alt="高度 1,900 m で雲のすぐ上を飛ぶ"></a>
+<a href="https://sf624.github.io/sky/?land=1&date=104&time=10.8&lat=30.3&lon=31.2&alt=250&pitch=-79&yaw=180&cloud=0.05&mid=0&cirrus=0&haze=0.7&lang=ja"><img src="docs/images/sea.jpg" width="49%" alt="高度 250 km から見たナイル川のデルタ地帯と地中海"></a>
+<a href="https://sf624.github.io/sky/?date=319&time=16.9&yaw=64&pitch=-7&at=200,150&cirrus=0.18&cloud=0.56&lang=ja"><img src="docs/images/sunset.jpg" width="49%" alt="日が傾き、雲の合間から海へと伸びる光の筋"></a>
+<a href="https://sf624.github.io/sky/?date=172&time=19.46&lat=35&yaw=121&pitch=-4&cloud=0.52&cirrus=0.47&lang=ja"><img src="docs/images/twilight.jpg" width="49%" alt="夕暮れの空に浮かぶ薄紅色の雲"></a>
+<a href="https://sf624.github.io/sky/?cupola=1&date=80&lat=0&time=14&heading=0&pitch=-29&cloud=0.5&mid=0.2&cirrus=0.24&lang=ja"><img src="docs/images/orbit.jpg" width="49%" alt="ISS キューポラの三つの窓を通して見た地球の丸み"></a>
+<a href="https://sf624.github.io/sky/?date=355&time=23&lat=60&lon=0&moon=0&alt=400&cloud=0.5&cirrus=0&yaw=175&pitch=-18&aurora=5&lang=ja"><img src="docs/images/night.jpg" width="49%" alt="高度 400 km から見た、地球の縁に沿って弧を描く赤と緑のオーロラ"></a>
 </p>
 
 画像をクリックすると、その景色からフライトが始まります。
