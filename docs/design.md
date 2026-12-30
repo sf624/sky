@@ -3033,16 +3033,18 @@ takes in the slope of its heads.
 - *Scattered once*: `p0 e^-(tauF + tauCM)`, with `p0` two Henyey-Greenstein
   lobes (the forward one halved with the sun on the horizon: thin fringes
   towards it glowed like red-hot wire).
-- *Scattered many times*: a lobe of the first orders, `MS1.x HG(mu, MS1.y)
-  e^(-MS1.z tauS)`, which builds up with the cloud behind the place
-  (`(MS_UP + K tauB) / (1 + K tauB)`), and the light that went into the
-  whole mass and comes back out, `MSD.x / 4 pi * (MSD.z + K tauB) / (1 + K
-  (tauCM + tauB))` with `K` = `MSD.y`: the larger the mass behind the place,
-  the brighter its lit face; the deeper the place lies from the light, the
-  less. Both are less near the surface (`mix(DARK, 1, P)`): the light
-  scattered many times builds up over the first tens of metres, so a thin
-  billow, a shred or a rim, which the eye sees through before it gets deep,
-  is darker than a deep one.
+- *Scattered many times*. With `K` = `MSD.y`, the first few orders give
+  a forward lobe (`ms`) of `MS1.x HG(mu, MS1.y) e^(-MS1.z tauS) *
+  (MS_UP + K tauB) / (1 + K tauB)`. It grows with the depth of cloud
+  behind the point.
+  The light that spreads through the whole mass and comes back out
+  (`diffuse`) is `MSD.x / (4 pi) * (MSD.z + K tauB) /
+  (1 + K (tauCM + tauB))` times `mix(DARK, 1, P)`. A larger mass behind
+  the point makes the lit face brighter. More cloud between the point
+  and the sun makes it darker. The last factor applies only to `diffuse`.
+  It goes from `DARK` at the surface to 1 at the optical depth of 70 m
+  of dense cloud along the line of sight. The eye sees through a thin
+  rim before this light builds up.
 - *In a crease on the lit side* both are less (`crease`; not from the
   Monte Carlo, whose spheres have no creases): by up to `CREASE.x` = 0.8
   as `1 - e^(-tauLoc / CREASE.y)`, `CREASE.y` = 4, where `tauLoc` is the
