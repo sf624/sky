@@ -5,7 +5,8 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { findings, judge, asked, coverage, GLSL_STATES, GLSL_KNOWN } from '../lib/glsl.mjs';
+import { runInNewContext } from 'node:vm';
+import { findings, judge, asked, collect, coverage, GLSL_STATES, GLSL_KNOWN } from '../lib/glsl.mjs';
 import { classicScripts } from '../lib/modules.mjs';
 
 const ROOT = fileURLToPath(new URL('../../', import.meta.url));
@@ -73,6 +74,29 @@ test('the land switch reuses the same startup programs, including the scene', ()
   assert.deepEqual(check(), ['high cruise: land=1 changes fs']);
   programs.pop();
   assert.deepEqual(check(), ['high cruise: land=1 changes fs', 'high all: land=1 changes fs with middle clouds']);
+});
+
+test('collect waits for the deferred surface link on land, with a bound if it never starts', async () => {
+  let frame;
+  const run = async (onLand, linkAt) => {
+    frame = 0;
+    const page = {
+      errors: [],
+      step(n) { frame += n; },
+      eval(script) {
+        const programs = frame >= linkAt ? [{ name: 'fs (LAND_PASS)', source: '#define LAND_PASS' }] : [];
+        return runInNewContext(script, { window: { __programs: () => programs, __vertexTexts: () => [] } });
+      },
+      close() {},
+    };
+    const states = GLSL_STATES.filter(s => s.name === (onLand ? 'land-cruise' : 'cruise'));
+    return collect({ open: () => page }, '', { size: { w: 160, h: 90 }, levels: ['low'], states });
+  };
+  assert.equal((await run(true, 5)).programs[0]?.name, 'fs (LAND_PASS)');
+  assert.equal(frame, 5);
+  assert.equal((await run(false, Infinity)).programs.length, 0);
+  assert.equal(frame, 2);
+  await assert.rejects(run(true, Infinity), /low land-cruise.*LAND_PASS/);
 });
 
 test('only the land view adds the surface program, and it must set LAND_PASS', () => {
