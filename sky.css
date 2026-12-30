@@ -285,38 +285,134 @@
   /* The cursor goes with them, when their fade starts (a cursor cannot
      fade), and comes back with them; it wins over grab and grabbing. */
   .hero.still, .hero.still canvas, .hero.still canvas:active { cursor: none; }
-  /* Loading: until the first picture is on the canvas (.shown), a dark
-     sky with the title, a thin line of progress and a word stands over it.
-     The line and the word fade in only after 0.3 s, so that a quick start
-     shows nothing but the dark; the panel and the full-screen button wait
-     hidden (they take no clicks and no focus). Then the dark fades out over
-     the picture, and lets the pointer through to it at once. Without
-     WebGL2 it fades out over the canvas's gradient. */
+  /* The loading screen uses no images, fonts or GPU resources from the scene.
+     Keep its centre in view when the address bar expands on a phone. */
   .loading {
     position: absolute;
     inset: 0;
     display: grid;
-    place-content: center;
     justify-items: center;
-    background: radial-gradient(130% 90% at 50% 105%, #22385f 0%, #121f3b 45%, #080d1c 100%);
-    transition: opacity .8s, visibility .8s;
+    align-items: safe center;
+    overflow: auto;
+    padding: max(24px, env(safe-area-inset-top)) 20px max(24px, env(safe-area-inset-bottom));
+    color: #f3f8ff;
+    background:
+      radial-gradient(ellipse 32% 8% at 67% 84.1%, #fff3cfe6, #ffba854d 24%, transparent 80%),
+      radial-gradient(ellipse 120% 115% at 50% 198%, #0d1e38 83%, #365a82 98.9%, #f0cbae 99.2%,
+        #649bc7 102%, #284f80 110%, #102b52 128%, #050d20 173%);
+    transition: opacity .72s, visibility .72s;
   }
   .hero.shown .loading { opacity: 0; visibility: hidden; pointer-events: none; }
-  .hero:not(.shown) .panel, .hero:not(.shown) .fs { opacity: 0; visibility: hidden; }
-  .loading .line, .loading p { opacity: 0; animation: sky-appear .6s ease .3s forwards; }
-  /* With the picture, they go at once: the panel may come up where they are. */
-  .hero.shown .loading .line, .hero.shown .loading p { animation: none; }
-  /* The loading failed: its text says so, and the line goes. */
-  .hero.failed .loading .line { visibility: hidden; }
-  .loading .why {
-    max-width: min(90vw, 60em); max-height: 40vh; overflow: auto; margin: 1em auto 0;
-    font: 12px/1.4 ui-monospace, monospace; white-space: pre-wrap; overflow-wrap: anywhere;
-    text-align: left; opacity: .7; user-select: text; -webkit-user-select: text;
+  .hero:not(.shown) .panel, .hero:not(.shown) .fs, .hero:not(.shown) .title { opacity: 0; visibility: hidden; }
+  .departure {
+    width: min(100%, 26rem);
+    min-width: 0;
+    margin: 0 auto 5svh;
+    line-height: 1.5;
+    text-shadow: 0 1px 6px #03132955;
   }
-  /* Opened from a file: what to do instead (the script after the panel), in two languages, to read and to copy. */
-  .loading .from-file {
-    max-width: min(90vw, 34em); white-space: pre-line; text-align: center;
-    letter-spacing: normal; line-height: 1.6; user-select: text; -webkit-user-select: text;
+  .wordmark {
+    margin-bottom: clamp(30px, 7vh, 68px);
+    font-size: clamp(54px, 10vmin, 92px);
+    font-weight: 200;
+    line-height: 1;
+    letter-spacing: .04em;
+    text-align: center;
+  }
+  .load-status { display: flex; gap: 12px; align-items: baseline; justify-content: space-between; }
+  .loading p { margin: 0; font-size: clamp(15px, 2.6vw, 19px); font-weight: 500; text-wrap: balance; }
+  .count, .elapsed { flex: none; font-variant-numeric: tabular-nums; color: #dbeaff; }
+  .count { font-size: .92rem; }
+  .loading .line {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: clamp(4px, 1.15vw, 8px);
+    margin-top: 14px;
+    font-size: clamp(.75rem, 2.75vw, .875rem);
+    line-height: 1.4;
+    color: #c2d5ea;
+  }
+  .loading .line span {
+    position: relative;
+    padding-top: 15px;
+    min-width: 0;
+    text-align: center;
+    overflow-wrap: anywhere;
+  }
+  .loading .line span::before, .loading .line span::after {
+    content: "";
+    position: absolute;
+    inset: 0 0 auto;
+    height: 4px;
+    border-radius: 2px;
+    background: #d7efff3d;
+  }
+  .loading .line span::after {
+    transform: scaleX(var(--done, 0));
+    transform-origin: left;
+    background: #d2ecff;
+    transition: transform .18s;
+  }
+  .loading .line .current { color: #ffdfb0; font-weight: 600; }
+  .loading .line .current::before { animation: sky-pulse 1.5s infinite alternate ease-in-out; background: #ffdda078; }
+  .loading .line .current::after { background: #ffdfb0; }
+  .loading .line .complete { color: #f3f9ff; }
+  .loading .line .complete::after { transform: none; }
+  @keyframes sky-pulse { from { opacity: .5; } to { opacity: 1; } }
+  .wait, .start-note {
+    color: #e1efff;
+    font-size: .84rem;
+    text-wrap: pretty;
+  }
+  .wait, .wait[hidden] { display: flex; gap: 10px; justify-content: space-between; }
+  .wait[hidden] { visibility: hidden; }
+  .wait > :last-child { flex: none; }
+  .loading .from-file + a { display: inline-block; padding-top: 18px; color: #b6ebff; }
+  .start-note { margin-bottom: 12px; }
+  .wait { margin-top: 22px; }
+  .hero.shown .departure { visibility: hidden; }
+  .hero.shown .line .current::before, .hero.failed .line .current::before { animation: none; }
+  /* A failed load keeps the message and the copyable diagnostic on screen. */
+  .hero.failed .loading { background: linear-gradient(#07142a, #193c65); }
+  .hero.failed .departure { width: min(100%, 36rem); margin-bottom: 0; text-align: center; }
+  .hero.failed .wordmark { margin-bottom: 28px; font-size: 3.5rem; }
+  .hero.failed .load-status { display: block; }
+  .hero.failed .line { visibility: hidden; display: none; }
+  .hero.failed .count, .hero.failed .wait, .hero.failed .start-note, .loading .reload { display: none; }
+  .hero.failed .departure:not(:has(.from-file)) .reload {
+    display: inline-block;
+    margin-top: 22px;
+    padding: 10px 24px;
+    font: inherit;
+    color: #132841;
+    background: #edf7ff;
+    border: 0;
+    border-radius: 2em;
+    cursor: pointer;
+  }
+  .loading .why, .loading .from-file {
+    margin: 16px auto 0;
+    text-align: left;
+    user-select: text;
+    -webkit-user-select: text;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    color: #e3efff;
+  }
+  .loading .why {
+    font: .8rem/1.45 ui-monospace, monospace;
+    max-height: 34svh;
+    overflow: auto;
+    padding: 12px;
+    background: #0513296b;
+    border-radius: 6px;
+  }
+  .loading .from-file { font-size: .95rem; line-height: 1.7; font-weight: 400; }
+  @media (max-height: 465px) {
+    .loading { background: linear-gradient(#07142a, #204570); }
+    .departure { margin-bottom: 0; }
+    .wordmark, .hero.failed .wordmark { margin-bottom: 18px; font-size: 40px; }
+    .wait { margin-top: 12px; }
   }
   /* ?debug=1 (or the I key): the build and the address that reproduces the view, over everything, to read off a screenshot. */
   .debug {
@@ -342,37 +438,8 @@
     font: 11px/1.35 ui-monospace, monospace; white-space: pre-wrap; overflow-wrap: anywhere;
     color: #fff; background: rgba(0, 0, 0, .72); border-radius: 4px;
   }
-  .loading .line {
-    position: relative;
-    width: min(220px, 50vw);
-    height: 2px;
-    overflow: hidden;
-    border-radius: 1px;
-    background: rgba(255, 255, 255, .16);
-  }
-  /* The part done (--done, 0 to 1, set by the script), and a faint light
-     that runs along the line while the page works. */
-  .loading .line::before, .loading .line::after { content: ""; position: absolute; inset: 0; }
-  .loading .line::before {
-    background: rgba(255, 255, 255, .8);
-    transform-origin: left;
-    transform: scaleX(var(--done, 0));
-    transition: transform .4s;
-  }
-  .loading .line::after {
-    width: 35%;
-    background: linear-gradient(90deg, transparent, rgba(255, 255, 255, .45), transparent);
-    animation: sky-sweep 1.8s ease-in-out infinite;
-  }
-  .loading p {
-    margin: 14px 0 0;
-    font-size: 12px;
-    letter-spacing: .14em;
-    color: rgba(255, 255, 255, .78);
-  }
-  @keyframes sky-appear { to { opacity: 1; } }
-  @keyframes sky-sweep { from { transform: translateX(-100%); } to { transform: translateX(290%); } }
   @media (prefers-reduced-motion: reduce) {
     .title, .panel, .fs, .stick { transition: none; }
-    .loading .line::after { animation: none; display: none; }
+    .loading, .loading .line span::after { transition: none; }
+    .loading .line .current::before { animation: none; }
   }

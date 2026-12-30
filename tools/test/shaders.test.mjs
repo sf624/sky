@@ -45,7 +45,7 @@ test("every loading of the renderer waits for the shaders' files first, outside 
   // (The smoke test answers the files a second late, so a start without the wait fails there too; a wait inside the
   // loop of levels would try every level again after a failed fetch, each with the same error.)
   const src = fs.readFileSync(path.join(ROOT, 'js', 'quality.js'), 'utf8');
-  assert.match(src, /\n  async function load\(\) \{\n    await shadersLoaded\(\);\n    for \(;;\) \{\n/);
+  assert.match(src, /\n  async function load\(device\) \{\n    await shadersLoaded\(\);\n    progress.update\('loadGraphics', 0\);\n    if \(device\) await device.ready;\n    for \(;;\) \{\n/);
   assert.equal(src.match(/shadersLoaded\(\)/g).length, 1);
 });
 
@@ -69,10 +69,12 @@ test('the loader fetches each file once, all at once, beside js/ and at the comm
   assert.throws(() => shaderText('fs'), /not loaded/);
   assert.throws(() => shaderFiles('fs'), /not loaded/);
   assert.throws(() => starBytes(), /data\/stars\.bin is not loaded/);
-  const asked = [];
+  const asked = [], reports = [];
   let pending = 0, most = 0;
   const get = fakeFetch(asked);
-  await loadShaders(async (url) => { pending++; most = Math.max(most, pending); await null; const r = await get(url); pending--; return r; }, 'abcdef1');
+  await loadShaders(async (url) => { pending++; most = Math.max(most, pending); await null; const r = await get(url); pending--; return r; },
+    'abcdef1', (n, total) => reports.push([n, total]));
+  assert.deepEqual(reports, Array.from({ length: FETCHED.length + 1 }, (_, n) => [n, FETCHED.length]));
   assert.equal(asked.length, FETCHED.length);
   assert.equal(most, FETCHED.length); // all asked for before any answer: one round
   const page = pathToFileURL(path.join(ROOT, 'index.html'));

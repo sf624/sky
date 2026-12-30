@@ -377,7 +377,11 @@ import { wrap, loaded, update } from './loop.js';
   const REAL_STEP = 10;
   const atStep = t => Math.floor(t * 3600 / REAL_STEP + 1e-6) * REAL_STEP / 3600;
   let playing = false, pace = +rate.value, last = 0, clock = 0, moonClock = 0, shiftClock = 0, shown = null, ticks = 0;
-  const setLast = v => { last = v; };
+  function resumeClock() {
+    if (!playing) return;
+    if (pace !== 1) last = performance.now();
+    schedule();
+  }
   // The time, the date, the moon's age and the day's shift, in the state and on the sliders.
   function setTime(t, day, age, shift) {
     state.time = t;
@@ -427,7 +431,7 @@ import { wrap, loaded, update } from './loop.js';
   function schedule() {
     if (!loaded) return;
     const id = ++ticks;
-    const next = () => { if (playing && id === ticks) { tick(); schedule(); } };
+    const next = () => { if (loaded && playing && id === ticks) { tick(); schedule(); } };
     if (pace === 1) setTimeout(next, 1000);
     else requestAnimationFrame(next);
   }
@@ -447,7 +451,7 @@ import { wrap, loaded, update } from './loop.js';
     if (playing) schedule();
   });
   // Back in the tab, real time is the present again at once.
-  document.addEventListener('visibilitychange', () => { if (!document.hidden && playing && pace === 1) tick(); });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && loaded && playing && pace === 1) tick(); });
   // Now: today's date, the time of the clock, the moon's age of the date (as
   // moving the date sets it), and real time, playing.
   // On the UTC clock: the date and the time in UTC.
@@ -501,4 +505,4 @@ import { wrap, loaded, update } from './loop.js';
       toNow();
     }, () => { hereButton.title = TEXT[LANG].hereFailed; }, { timeout: 20000, maximumAge: 600000 });
   });
-export { sit, seatControl, seatRow, paneControl, flapControl, enterCupola, sliders, readInputs, LOW_FIRST, MID_FIRST, showWeather, weatherAt, pixels, setAltitude, rate, playing, pace, setLast, schedule, setPlaying, toNow };
+export { sit, seatControl, seatRow, paneControl, flapControl, enterCupola, sliders, readInputs, LOW_FIRST, MID_FIRST, showWeather, weatherAt, pixels, setAltitude, rate, playing, pace, resumeClock, setPlaying, toNow };

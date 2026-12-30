@@ -25,6 +25,7 @@
 <link rel="modulepreload" href="js/cupola.js">
 <link rel="modulepreload" href="js/slices.js">
 <link rel="modulepreload" href="js/gl.js">
+<link rel="modulepreload" href="js/compiler.js">
 <link rel="modulepreload" href="js/glsl.js">
 <link rel="modulepreload" href="js/shaders.js">
 <link rel="modulepreload" href="js/labels.js">
@@ -38,6 +39,7 @@
 <link rel="modulepreload" href="js/steering.js">
 <link rel="modulepreload" href="js/panel.js">
 <link rel="modulepreload" href="js/startview.js">
+<link rel="modulepreload" href="js/loading.js">
 <link rel="modulepreload" href="js/quality.js">
 <link rel="modulepreload" href="js/debug.js">
 <!-- The fragment shaders' files in glsl/ (the scene's root and its parts in glsl/scene/), and the star catalogue in
@@ -96,9 +98,27 @@
 <section class="hero" data-sky="loading">
   <canvas id="sky" aria-label="巡航中の航空機から見た、空と雲と海" data-t-label="canvas"></canvas>
   <canvas class="hud" hidden aria-hidden="true"></canvas>
-  <div class="loading" role="status">
-    <div class="line"></div>
-    <p data-t="loading">読み込み中…</p>
+  <div class="loading">
+    <div class="departure">
+      <div class="wordmark" aria-hidden="true">Sky</div>
+      <div class="start-note" hidden></div>
+      <div class="load-status">
+        <p data-t="loadFiles" role="status">データを読み込み中</p>
+        <span class="count" aria-hidden="true"></span>
+      </div>
+      <div class="line" role="progressbar" data-t-label="loadProgress" aria-label="読み込みの進み具合"
+           aria-valuemin="0" aria-valuemax="4" aria-valuenow="0">
+        <span data-t="dataStep" class="current">データ</span>
+        <span data-t="graphicsStep">描画準備</span>
+        <span data-t="weatherStep">空と雲</span>
+        <span data-t="pictureStep">初回描画</span>
+      </div>
+      <div class="wait" hidden>
+        <span data-t="slowStart">初回は少し時間がかかります。</span>
+        <span><span data-t="elapsed">経過</span> <span class="elapsed"></span></span>
+      </div>
+      <button class="reload" type="button" data-t="retryPage">もう一度試す</button>
+    </div>
   </div>
   <div class="title">
     <h1>Sky</h1>
@@ -332,10 +352,13 @@ const TEXT = {
     canvas: '巡航中の航空機から見た、空と雲と海',
     subtitle: 'レイリー散乱で描く、雲の上の空',
     hint: 'ドラッグで見回す・矢印キーで操縦',
-    loading: '読み込み中…',
+    loadFiles: 'データを読み込み中', loadGraphics: '描画を準備中', loadWeather: '空と雲を計算中', loadFrame: '最初の景色を描いています',
+    dataStep: 'データ', graphicsStep: '描画準備', weatherStep: '空と雲', pictureStep: '初回描画',
+    loadProgress: '読み込みの進み具合', slowStart: '初回は少し時間がかかります。', elapsed: '経過', retryPage: 'もう一度試す',
+    moduleFailed: 'ページの読み込みに失敗しました',
     failed: '空を描けませんでした',
-    lost: 'GPU が描くのをやめました。画質を下げてやり直します…',
-    lostAgain: 'GPU が描くのをやめました。やり直します…',
+    lost: '描画が止まったため、画質を下げて再開します。',
+    lostAgain: '描画が止まったため、もう一度準備しています。',
     fullScreen: '全画面表示',
     exitFullScreen: '全画面を終了',
     play: '時間を進める', now: 'いまの日時', here: '現在地のいまの空', hereFailed: '現在地がわかりませんでした',
@@ -352,7 +375,7 @@ const TEXT = {
     quality: '画質', qualityAuto: '自動', qualityLow: '低', qualityMid: '中', qualityHigh: '高', qualityMax: '最高',
     qualityAutoAt: level => '自動（' + level + '）',
     noWebGL: 'このブラウザでは WebGL2 が使えません',
-    fromFile: 'ファイルとして開いたページは動きません。ウェブサーバーから開いてください。このフォルダーで\npython3 -m http.server\nを実行し、http://localhost:8000/ を開きます（公開版: https://sf624.github.io/sky/）。',
+    fromFile: 'Sky を手元で動かすには、このフォルダーで次のコマンドを実行してください。\npython3 -m http.server 8000 --bind 127.0.0.1\nブラウザで http://127.0.0.1:8000/ を開くと起動します。',
     lang: '言語 / Language',
     sound: '音', soundOff: 'なし', soundAirliner: '旅客機', soundWhine: 'エンジン近く', soundWind: '風',
     volume: '音量', soundWait: 'クリックで再生',
@@ -378,7 +401,10 @@ const TEXT = {
     canvas: 'The sky, clouds and sea, seen from a cruising aircraft',
     subtitle: 'The sky above the clouds, drawn with Rayleigh scattering',
     hint: 'Drag to look around · steer with the arrow keys',
-    loading: 'Loading…',
+    loadFiles: 'Loading data', loadGraphics: 'Preparing graphics', loadWeather: 'Building the sky and clouds', loadFrame: 'Drawing the first frame',
+    dataStep: 'Data', graphicsStep: 'Graphics', weatherStep: 'Sky', pictureStep: 'First frame',
+    loadProgress: 'Loading progress', slowStart: 'The first visit may take a little longer.', elapsed: 'Elapsed', retryPage: 'Try again',
+    moduleFailed: 'Sky could not load',
     failed: 'The sky could not be drawn',
     lost: 'The GPU stopped drawing. Starting again at a lower quality…',
     lostAgain: 'The GPU stopped drawing. Starting again…',
@@ -398,7 +424,7 @@ const TEXT = {
     quality: 'Quality', qualityAuto: 'Auto', qualityLow: 'Low', qualityMid: 'Medium', qualityHigh: 'High', qualityMax: 'Max',
     qualityAutoAt: level => 'Auto (' + level + ')',
     noWebGL: 'This browser has no WebGL2',
-    fromFile: 'This page does not run when opened as a file. Open it from a web server: in its folder, run\npython3 -m http.server\nthen open http://localhost:8000/ (or see the published page, https://sf624.github.io/sky/).',
+    fromFile: 'Sky needs a web server. Run this command in the folder that contains the page.\npython3 -m http.server 8000 --bind 127.0.0.1\nThen open http://127.0.0.1:8000/ in your browser.',
     lang: 'Language / 言語',
     sound: 'Sound', soundOff: 'Off', soundAirliner: 'Airliner', soundWhine: 'Near engines', soundWind: 'Wind',
     volume: 'Volume', soundWait: 'click to play',
@@ -502,7 +528,23 @@ if (location.protocol === 'file:') {
   said.className = 'from-file';
   said.textContent = [LANG, LANG === 'ja' ? 'en' : 'ja'].map(l => TEXT[l].fromFile).join('\n\n');
   said.closest('.hero').classList.add('failed');
+  const site = document.createElement('a');
+  site.href = 'https://sf624.github.io/sky/';
+  site.textContent = LANG === 'ja' ? '公開版を開く' : 'Open Sky online';
+  said.after(site);
   console.info(TEXT.en.fromFile);
+} else {
+  // The module that normally reports a failure may itself fail to load.
+  const screen = document.querySelector('.hero');
+  screen.querySelector('.reload').addEventListener('click', () => location.reload());
+  window.addEventListener('error', event => {
+    if (event.target?.type !== 'module' || event.target.tagName !== 'SCRIPT') return;
+    const said = screen.querySelector('.loading p');
+    said.dataset.t = 'moduleFailed';
+    said.textContent = TEXT[LANG].moduleFailed;
+    screen.classList.add('failed');
+    screen.dataset.sky = 'failed';
+  }, true);
 }
 </script>
 </section>

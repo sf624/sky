@@ -5,14 +5,12 @@ import { params, stats } from './flags.js';
 import { view } from './camera.js';
 import { hero } from './labels.js';
 import { makeSky } from './renderer.js';
+import { loadingPanel } from './loading.js';
 import { shadersLoaded } from './shaders.js';
-import { heroCanvas, render, setRender, loaded, kick, update } from './loop.js';
+import { heroCanvas, render, setRender, loaded, setLoaded, kick, update } from './loop.js';
+import { resumeClock } from './controls.js';
 import { showPicture } from './sound.js';
-  const loadingLine = hero.querySelector('.loading .line');
-  let share = 0;
-  const done = s => {
-    if (s > share) loadingLine.style.setProperty('--done', share = s);
-  };
+  const progress = loadingPanel(hero);
 
   // ---------- Stats ----------
   // ?stats (or ?stats=1): a small overlay with what the hero costs on this
@@ -387,12 +385,10 @@ import { showPicture } from './sound.js';
   // A context for a new level: the last level's textures and programs are
   // freed by losing the context on purpose (WEBGL_lose_context), and the
   // browser gives it back empty. A context lost for real is waited for.
-  let used = false, retiring = null, back = null;
-  const once = type => new Promise(resolve => heroCanvas.addEventListener(type, resolve, { once: true }));
+  let used = false, retiring = null;
   heroCanvas.addEventListener('webglcontextlost', e => {
     e.preventDefault();                      // so that the browser may give it back
     if (stats && !retiring) stats.lost++;
-    back = once('webglcontextrestored');
     if (retiring) {
       const ext = retiring;
       retiring = null;
@@ -411,18 +407,26 @@ import { showPicture } from './sound.js';
     }
     const gl = heroCanvas.getContext('webgl2');
     if (!gl) return;
-    if (!gl.isContextLost()) {
-      const ext = gl.getExtension('WEBGL_lose_context');
-      if (!ext) return;                      // (the old level's work stays until it is collected)
-      retiring = ext;
-      const gone = once('webglcontextlost');
-      ext.loseContext();
-      await gone;
-    }
-    let late;
-    await Promise.race([back, new Promise((resolve, reject) => {
-      late = setTimeout(() => reject(new Error('The WebGL context was lost, and the browser did not give it back.')), 10000);
-    })]).finally(() => clearTimeout(late));
+    const lost = gl.isContextLost();
+    const ext = lost ? null : gl.getExtension('WEBGL_lose_context');
+    if (!lost && !ext) return;
+    // The loss event can still be queued when isContextLost() first
+    // returns true. Wait for this restoration, even in that interval.
+    await new Promise((resolve, reject) => {
+      const restored = () => {
+        clearTimeout(timer);
+        resolve();
+      };
+      const timer = setTimeout(() => {
+        heroCanvas.removeEventListener('webglcontextrestored', restored);
+        reject(new Error('The WebGL context was lost, and the browser did not give it back.'));
+      }, 10000);
+      heroCanvas.addEventListener('webglcontextrestored', restored, { once: true });
+      if (ext) {
+        retiring = ext;
+        ext.loseContext();
+      }
+    });
   }
 
   // What failed at each level tried, for the message.
@@ -430,13 +434,17 @@ import { showPicture } from './sound.js';
   // Makes the renderer at `level`, or the first level below it that starts.
   // First the shaders' files: one that did not load fails this and every
   // later loading of the visit at once, with its name, at no level.
-  async function load() {
+  async function load(device) {
     await shadersLoaded();
+    progress.update('loadGraphics', 0);
+    if (device) await device.ready;
     for (;;) {
+      // A lower level also needs a working context.
+      await freshContext();
+      const attempt = new AbortController();
       try {
-        await freshContext();
         const made = await makeSky(heroCanvas, view, {
-          done, timed, wake: kick,
+          done: progress.update, timed, device, signal: attempt.signal, wake: kick,
           // (The GPU's times only where they are used: the tools' pages
           // name a level, and their GL traces stay those of before.)
           gpuTimed: choice === 'auto' || stats ? gpuTimed : null,
@@ -454,6 +462,8 @@ import { showPicture } from './sound.js';
           shown: () => {
             shownAt = performance.now();
             if (stats && stats.first === null) stats.first = shownAt;
+            progress.update('loadFrame', 1);
+            progress.stop();
             showPicture(true);
             const at = level;
             setTimeout(() => {
@@ -470,20 +480,21 @@ import { showPicture } from './sound.js';
         if (!made) throw Object.assign(new Error('This browser gives no WebGL2.'), { none: true });
         return made;
       } catch (err) {
+        attempt.abort();
         console.error(err);
         tried.push(`${level || '?'}: ${String(err && err.message || err).trim()}`);
         if (err.none || !level || level === LEVELS[0]) throw Object.assign(new Error(tried.join('\n')), { none: err.none });
         level = below(level);
         steppedDown(level);
         showQuality();
-        share = 0;
-        loadingLine.style.setProperty('--done', 0);
+        progress.start('lost');
       }
     }
   }
   // The loading failed at every level: its text says so, and stays, with
   // the reasons (a phone has no console to read) and the GPU's name.
   function fail(err) {
+    progress.stop();
     const said = hero.querySelector('.loading p');
     said.dataset.t = err.none ? 'noWebGL' : 'failed';
     said.textContent = TEXT[LANG][said.dataset.t];
@@ -524,33 +535,32 @@ import { showPicture } from './sound.js';
   // Another level, once the page draws: the loading state again, over the
   // dark, while it compiles and bakes.
   // (note: the loading's text meanwhile, a key of TEXT.)
-  async function restart(to, note = 'loading') {
+  async function restart(to, note = '') {
     if (restarting) return;
     restarting = true;
     const asked = choice;
     measure = null;
+    // The exposure probe spans several frames. Keep the same Sun and
+    // view for all of them, even when changing quality in a time-lapse.
+    setLoaded(false);
     setRender(null);
     level = to;
     if (choice === 'auto') remember();
     showQuality();
     showPicture(false);
     hero.dataset.sky = 'loading';
-    const said = hero.querySelector('.loading p');
-    said.dataset.t = note;
-    said.textContent = TEXT[LANG][note];
-    share = 0;
-    loadingLine.style.setProperty('--done', 0);
+    progress.start(note);
     try {
       setRender(await load());
       hero.dataset.sky = 'ready';
-      said.dataset.t = 'loading';
-      said.textContent = TEXT[LANG].loading;
     } catch (err) {
       fail(err);
     }
     restarting = false;
+    setLoaded(true);
     update();
+    if (render) resumeClock();
     // (A level chosen in the panel meanwhile.)
     if (render && choice !== asked && named(choice) && choice !== level) restart(choice);
   }
-export { named, choice, level, remember, load, fail, fall, showQuality };
+export { named, choice, level, remember, load, fail, fall, showQuality, progress };
