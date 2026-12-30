@@ -1,10 +1,11 @@
 # Developing Sky
 
 How to run the page, how to judge a change, and the rules the code keeps.
-For how a frame is made, see [design.md](design.md). Plans and known
-flaws are in the [issues](https://github.com/sf624/sky/issues), not in
-this directory: these documents describe the code as it is. A change that
-alters what they describe updates them in the same pull request.
+See [the project vision](vision.md) for the aims and
+[the design](design.md) for how the current code draws a frame. Update
+the technical documents with the code they describe. Keep plans and
+known flaws in the [issues](https://github.com/sf624/sky/issues) and
+their order on the [board](roadmap.md).
 
 ## The files
 
@@ -13,7 +14,7 @@ alters what they describe updates them in the same pull request.
 | `index.html`, `sky.css`, `js/`, `glsl/`, `data/` | The page: its markup and classic scripts, its CSS, its modules, its shaders, the star catalogue | [design.md](design.md#the-page) (a table of each) |
 | `land/` | The land's tiles of levels 0 and 1 (`?land=1`) | [design.md](design.md#land-a-probe) |
 | `tools/` | The test tools (`tools/sky.mjs`), their unit tests, the data builders, the atmosphere's reference | [tools/README.md](../tools/README.md) |
-| `docs/` | These documents, the manual, the roadmap | |
+| `docs/` | The manual, project vision, design, development and board guide | |
 | `.github/workflows/` | CI and the publishing | [What CI checks](#what-ci-checks), [Publishing](#publishing) |
 | `package.json`, `package-lock.json`, `eslint.config.js` | The lint's dependencies and its rules; not part of the site | [Checking the code](#checking-the-code) |
 
@@ -200,6 +201,10 @@ url, renderer, picture, frame, canvas, css, dpr, quality, choice, frameMs, expos
 holds no element and does no work: the picture is the same.
 
 ## Judging a change
+
+For a comparison across renderers or a claim about realism, see
+[how to judge realism](vision.md#how-to-judge-realism). The checks below
+cover a change to Sky.
 
 **The tools.** [`tools/`](https://github.com/sf624/sky/blob/main/tools/README.md) (in the repository, not on the site) does the checks below from
 the command line, in headless Chrome on a fake clock: stills of a fixed
