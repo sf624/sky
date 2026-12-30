@@ -122,6 +122,7 @@
       <button class="reload" type="button" data-t="retryPage">もう一度試す</button>
     </div>
   </div>
+  <div class="map-status" role="status" hidden></div>
   <div class="title">
     <h1>Sky</h1>
     <p data-t="subtitle">レイリー散乱で描く、雲の上の空</p>
@@ -369,6 +370,7 @@ const TEXT = {
     time: '時刻', date: '日付', moon: '月', haze: '大気の霞', wind: '海上の風',
     lat: '緯度', lon: '経度', clock: '時計', clockSolar: '太陽時', clockUTC: '協定世界時 (UTC)',
     lonSolar: '太陽時でも、経度によってオーロラの見える方向が変わります',
+    landLoading: '地図を読み込み中', landUnavailable: '地図を表示できません', landPartial: '地図の一部を表示できません',
     landLine: (lat, lon, clock) => '真下: ' + TEXT.ja.latText(lat) + ' ' + TEXT.ja.lonText(lon) + ' · 現地太陽時 ' + clock,
     moonUTC: '時計が UTC のときは、その日時の本当の月になる',
     latText: l => (l < 0 ? '南緯 ' : l > 0 ? '北緯 ' : '') + Math.abs(l).toFixed(1) + '°',
@@ -405,6 +407,7 @@ const TEXT = {
     canvas: 'The sky, clouds and sea, seen from a cruising aircraft',
     subtitle: 'The sky above the clouds, drawn with Rayleigh scattering',
     hint: 'Drag to look around · steer with the arrow keys',
+    landLoading: 'Loading map', landUnavailable: 'Map unavailable', landPartial: 'Map incomplete',
     loadFiles: 'Loading data', loadGraphics: 'Preparing graphics', loadWeather: 'Building the sky and clouds', loadFrame: 'Drawing the first frame',
     dataStep: 'Data', graphicsStep: 'Graphics', weatherStep: 'Sky', pictureStep: 'First frame',
     loadProgress: 'Loading progress', slowStart: 'The first visit may take a little longer.', elapsed: 'Elapsed', retryPage: 'Try again',

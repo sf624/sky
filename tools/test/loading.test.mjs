@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { prepareMiddle } from '../../js/compiler.js';
-import { loadingPanel } from '../../js/loading.js';
+import { loadingPanel, mapNotice } from '../../js/loading.js';
 
 function element() {
   const classes = new Set(), style = new Map(), attrs = new Map();
@@ -12,6 +12,35 @@ function element() {
     setAttribute: (name, value) => attrs.set(name, value),
   };
 }
+
+test('the map notice survives retries, goes quiet in flight and reports failures', t => {
+  globalThis.TEXT = { en: { landLoading: 'Loading map', landUnavailable: 'Map unavailable', landPartial: 'Map incomplete' } };
+  globalThis.LANG = 'en';
+  t.after(() => { delete globalThis.TEXT; delete globalThis.LANG; });
+  const el = element(), say = mapNotice(el);
+  el.hidden = true;
+  say('loading', false);
+  assert.equal(el.hidden, false);
+  assert.equal(el.textContent, 'Loading map');
+  assert.equal(el.dataset.t, 'landLoading');
+  say('loading', false);
+  assert.equal(el.hidden, false);
+  say('ready', false);
+  assert.equal(el.hidden, true);
+  say('loading', false);
+  assert.equal(el.hidden, true);
+  say('failed', false);
+  assert.equal(el.hidden, false);
+  assert.equal(el.textContent, 'Map incomplete');
+  say('failed', true);
+  assert.equal(el.textContent, 'Map unavailable');
+  // The same element is reused when a graphics context is restored.
+  const again = mapNotice(el);
+  again('loading', false);
+  assert.equal(el.textContent, 'Loading map');
+  again('failed', true);
+  assert.equal(el.textContent, 'Map unavailable');
+});
 
 test('completed work advances the four steps, a repeated exposure does not rewind the bar and a retry starts with the files in hand', t => {
   const keys = ['loadFiles', 'loadGraphics', 'loadWeather', 'loadFrame', 'lost'];

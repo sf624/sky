@@ -283,7 +283,13 @@ Higher values, up to 9, spread the oval towards the equator.
 **Altitude**: 300 m to 400 km, the height of the International Space
 Station (11,000 m at first).
 
-With the experimental map (`?land=1`), altitude is measured from sea level.
+With the experimental map (`?land=1`), the sea can appear first, even
+over land. **Loading map** at the top right means Sky is still loading
+the area. You can look around and fly while you wait. The message goes
+away once the first map is in place. Press **I** to see the map status
+during flight. If the map cannot load, Sky says **Map unavailable**.
+
+Altitude is measured from sea level.
 The view rises to stay at least 300 m above the ground below you. When this
 happens, the panel shows your actual altitude separately. The slider keeps
 your chosen altitude, and the view returns to it over lower ground.

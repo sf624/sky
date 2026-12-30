@@ -4202,7 +4202,8 @@ under an altostratus is grey, not the blue of a clear sky. Their shadow
 The map (`?land=1`, `LAND_ON` in JS) adds a surface pass once the
 first picture is on screen. The compiler can reuse every startup program
 between the sea and map views. The index request starts once that
-picture is shown. The extra program (`LAND_PASS`) waits a frame so the browser can present
+picture is shown. The level 0 tile under the aircraft is requested first.
+The extra program (`LAND_PASS`) waits a frame so the browser can present
 the picture. A fence lets the GPU allocate the colour tiles before
 the page checks for errors. A one-pixel draw lets the driver finish
 its work while tiles download. The page waits on a GPU fence before
@@ -4451,6 +4452,11 @@ binds a one-pixel texture for the scene's integer sampler.
   wants are on and drawn at their full fade (`ready`; `loading` meanwhile
   and while a tile waits to be tried again, `failed` when one was given
   up; not there without `?land=1`).
+  The debug panel reports this state. Until the initial load finishes,
+  `mapNotice` also shows the progress at the top right. When space is
+  tight, the debug panel replaces the notice. Routine tile changes stay
+  quiet. A failed index or program leaves a map unavailable message.
+  A missing required tile leaves a map incomplete message.
   The tile index on its own changes no pixel. Its arrival leaves the
   running mean alone. While a tile fades in, the frames go on as while the exposure
   moves (`landEasing`): the picture follows within a few frames, and its
