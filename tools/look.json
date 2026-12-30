@@ -7913,10 +7913,10 @@
      "measure": "edgeRatio",
      "label": "shading along the flat side",
      "region": [
-      0.743,
-      0.6585,
-      0.018,
-      0.0097
+      0.754,
+      0.6556,
+      0.0102,
+      0.007
      ],
      "min": 0.8
     },
@@ -7924,17 +7924,64 @@
      "measure": "lumaPct",
      "label": "the fairing covers the water",
      "region": [
-      0.743,
-      0.6585,
-      0.018,
-      0.0097
+      0.754,
+      0.6556,
+      0.0102,
+      0.007
      ],
      "min": 60,
      "max": 108
     }
    ],
    "bad": "round fairings in #358",
-   "note": "Look below the flap, just behind the trailing edge. The side of the nearer cover is flat across its height. On the round cone the light fell off from top to bottom, giving a ratio near 0.35."
+   "note": "Look below the flap, just behind the trailing edge. The nearer cover has a flat side. The patch stays inside the shorter tail introduced in #394. The original round cone gives a ratio of 0.27 here."
+  },
+  {
+   "name": "window-fairing-tails-11km",
+   "q": "date=319&time=15.85&clock=solar&lat=35&lon=135&alt=11&at=152.121,110.175&yaw=83.04&pitch=-9.67&heading=6&bank=0&climb=0&speed=0&cloud=0.57&mid=0&cirrus=0.25&haze=1&wind=6&moon=5&quality=max&wing=right&row=wing",
+   "reported": "2026-12-31",
+   "wrong": "black openings and stripes across the tops of the three fairings behind the retracted flap",
+   "measures": [
+    {
+     "measure": "lumaPct",
+     "label": "inner tail",
+     "region": [
+      0.13,
+      0.812,
+      0.036,
+      0.048
+     ],
+     "p": 1,
+     "min": 90
+    },
+    {
+     "measure": "lumaPct",
+     "label": "middle tail",
+     "region": [
+      0.616,
+      0.348,
+      0.026,
+      0.018
+     ],
+     "p": 1,
+     "min": 98
+    },
+    {
+     "measure": "lumaPct",
+     "label": "outer tail",
+     "region": [
+      0.797,
+      0.215,
+      0.011,
+      0.007
+     ],
+     "p": 1,
+     "min": 97
+    }
+   ],
+   "bad": "fairing tails in #394",
+   "note": "Check the top of each tail just behind the trailing edge. The pale paint should continue under the flap without a black slot or a stripe. The linkage channel remains open farther forward.",
+   "size": "2005x1318"
   },
   {
    "name": "window-track-pin-650m",

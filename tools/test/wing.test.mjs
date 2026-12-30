@@ -471,6 +471,26 @@ function surface(paths, include, top = false, fromSide = false) {
   };
 }
 
+test('the fairing paint wraps over each tail but leaves the linkage channel open', () => {
+  const clean = wingPaths({ flap: 0, landing: 0, brake: 0 });
+  const skin = kind => kind === 6;
+  const floor = surface(clean, skin), roof = surface(clean, skin, true);
+  for (const s of [3.8, ...TRACKS]) {
+    const edge = section(s, 1, 0)[2];
+    // The top and the keel must be distinct surfaces across the
+    // trailing edge, including the strip still under the flap.
+    for (const dx of [-0.025, 0, 0.025]) {
+      for (const dz of [0.12, 0, -0.12, -0.2]) {
+        const x = -s + dx, z = edge + dz;
+        assert.ok(roof(x, z) - floor(x, z) > 0.06, `open tail at ${s} m, ${dx}, ${dz}`);
+      }
+      // A ray from above the linkage must still reach the keel.
+      const x = -s + dx, z = edge + 0.43;
+      close(roof(x, z), floor(x, z));
+    }
+  }
+});
+
 // Only the fixed lower skin uses paint 2 without a pivot.
 const underside = paths => surface(paths, (kind, scale) =>
   (kind === 2 && !scale) || [5, 8, 13].includes(kind));

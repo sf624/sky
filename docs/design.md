@@ -605,6 +605,10 @@ of the lip are estimates.
 
 The shoulders of each fairing follow the local underside on either
 side of the track. Short returns back the seams when stowed.
+The channel above the links is open. Aft of the last link the
+painted skin wraps over the tail, starting under the flap. The
+overlap is an estimate. From the [window in cruise](https://commons.wikimedia.org/wiki/File:767_Wing_%283837849595%29.jpg)
+the two exposed tails have continuous upper surfaces.
 
 Each of the two outboard drives has a three-piece fairing. See
 [ATA 27-50, outboard flap drive](https://studylib.net/doc/25825954/286742389-b767-ata-27-student-book--1-).
