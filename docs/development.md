@@ -219,24 +219,35 @@ that each module declares or imports every name of another module it uses
 would give the element, with no error). The Python test of `make-land-tiles.py` needs numpy and
 Pillow and is not run there.
 
-**The look invariants.** `node tools/sky.mjs look` renders the views of
-the flaws the owner reported (`tools/look.json`), one still each, and
-measures each against absolute limits. No base is needed, so a flaw
-that was merged once is still flagged afterwards. Allow an hour on a shared desktop
-GPU for one page. Run it before pushing any change of the page
-(`index.html`, `sky.css`, `js/`, `glsl/`, `data/`), and put its lines (`PASS`, `FAIL`, `KNOWN`) and its last
-line (`look: 9 PASS, 5 KNOWN, 0 FAIL at <commit>`) in the pull
-request's description. `check` runs it first. A pull request that
-changes the picture also carries the contact sheet of the registry,
-before | after (`look --sheet --base origin/main`, one picture with each
-step of a sweep beside its base at the same step), with
-what changed described in words, and shows it to the owner. It is a
-local test: it needs a GPU to run in that time. The measures, and what
-each cannot tell, are in
+**Choosing the visual checks.** Reproduce a reported flaw with its exact
+view first. Repeat that case while working on it. Before pushing, choose
+the smallest set that covers what the change can affect.
+
+| What changed | What to check |
+| --- | --- |
+| Text, documentation, tools | Run the tests for the change. No sky renders are needed. |
+| Controls, layout or loading, with the same picture | Exercise the affected paths, including a phone and a desktop. Run the smoke test and check the first visible frame. |
+| A local part of the picture | Run `node tools/sky.mjs look --quick --only 'window-*' --sheet --base origin/main`, replacing the example with the affected names or prefixes. Include a case with the feature off. Check the changed views in flight and against photographs. |
+| A change that reaches the whole scene, such as shared exposure, lighting or the final pass | Start with `look --quick` and add views that exercise the affected path, including extremes of light or height where relevant. |
+| A rebase | Keep the existing evidence for unchanged behaviour. Test any conflict resolutions and the parts that now interact. Label the original comparisons with their base. |
+
+Use `--plan` to see the entries and number of distinct views before
+rendering. Follow unexpected differences with focused checks. The full
+registry and photo matrix are available for deeper investigation. Both
+are optional, including for merges. A typical quick run covers eight
+views at the registry's original size, with the same limits. A bare
+`look` still runs the whole registry. A GPU run of `check` also runs it
+unless restricted by name or with `--quick` or `--only`.
+
+In the pull request name the selection and summarize the counts, changes
+and gaps. Include the relevant pairs. Keep the detailed log local.
+Each limit is absolute, so measuring one page alone still catches
+a return of a recorded flaw. The measures are in
 [tools/README.md](../tools/README.md#look-invariants).
 
-**When the owner reports a flaw.** Add it to `tools/look.json` in the
-pull request that fixes it:
+**When the owner reports a flaw.** Use a browser interaction test for
+a control or a startup issue. For a picture flaw, add an entry to
+`tools/look.json` in the pull request that fixes it.
 - the view: the query line of the debug overlay (see above), as it was
   reported, with the date and one line of what was wrong;
 - a measure of the flaw, on a region of the picture, with a limit;
@@ -285,11 +296,11 @@ not with other renderers or memory. Look at several views: the default,
 low sun, near the cloud tops, under the cloud base, cirrus overhead,
 night, haze, strong wind.
 
-A change of the picture is checked over a matrix of scenes, each beside a
-photograph of the same kind: altitude (about 0.3 km, 3 to 5 km, 11 km) by
+Choose representative scenes from this matrix for the affected paths
+and compare them with similar photographs. Vary altitude (about 0.3 km, 3 to 5 km, 11 km) by
 time (day, dusk, night) by clouds (low clouds, thin clouds, few and many),
-towards the sun and away from it, at rest and in flight; a change of the
-air, the light or the exposure also at 40, 100 and 400 km (the
+towards the sun and away from it, at rest and in flight. For air,
+light or exposure, consider 40, 100 and 400 km (the
 stratosphere, the top of the air, the station's height), looking level, 30
 degrees down and straight down. The rule and what
 to report are in [`CLAUDE.md`](https://github.com/sf624/sky/blob/main/CLAUDE.md).
@@ -1331,7 +1342,8 @@ scenes that change most come first, small changes get an enlarged crop
 under their scene, and the views that must not get worse come last.
 
 The pictures are renders of the page (1280x720, JPEG at quality 88,
-taken at rest with `speed=0` and the panel hidden). They live on the
+taken at rest with `speed=0` and the panel hidden). For the interface
+itself, show the control in use at the relevant screen sizes. They live on the
 branch `pr-shots`, which has no history in common with `main` and is
 never merged: one folder per pull request number, for example
 `241/cruise-before.jpg`. A description names a picture by the commit it

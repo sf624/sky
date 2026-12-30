@@ -12,46 +12,58 @@ Read these before you touch this repository.
 - The picture comes before the processing load. Keep the page usable on a
   desktop GPU, but do not trade detail for milliseconds.
 
+## Choosing checks
+
+- Start with the exact case that changed. While iterating, repeat that
+  case alone. Choose the scope before pushing (see "Judging a change"
+  in `docs/development.md`).
+- Documentation and tool changes need their own checks. For controls,
+  layout or loading with the same picture, run smoke, check the affected
+  interactions on desktop and phone, and look at the first frame. Skip
+  the sky matrix in both cases.
+- For a picture change, start with `node tools/sky.mjs look --quick` and
+  the affected cases, e.g. `--only 'window-*'`. Use `--plan` to list the
+  views without drawing them. Include a control with the feature off.
+- For shared light, exposure or output, add representative cases across
+  the affected conditions. Follow unexpected differences with focused
+  checks. The full registry and the full photo matrix are optional.
+  Neither is a condition for opening, pushing or merging a pull request.
+- After a rebase, reuse the evidence for unchanged behaviour. Identify
+  its base and check the conflict resolutions and new interactions.
+- Keep logs local. Report what ran, counts, key differences and gaps.
+  Show the relevant comparisons. Skip long logs and unrelated pictures.
+
 ## Changes of the picture
 
 A pull request that changes what is drawn (sky, light, clouds, thin
 clouds, sea, exposure) is checked against real photographs before it is
 shown to the owner. Before and after pictures alone are not enough.
 
-- Cover the representative scenes: low, middle and high altitude (about
-  0.3 km, 3 to 5 km, 11 km) and above the cruise (20 and 40 km), by day, at dusk and at night, with low clouds
-  and with thin clouds (few and many), looking towards the sun, away from
-  it, up and down. A change of one part still gets the whole matrix once:
-  exposure and light reach every scene.
+- Pick relevant stills and flight segments from low altitude (0.3 km),
+  3 to 5 km, cruise (11 km), 20 km and 40 km. Include daylight, dusk,
+  night, cloud type, cover and angle to the Sun as the change warrants.
 - For each scene, put a photograph of the same kind (same height, sun
   height and framing, as near as can be found) beside the render, and
   write down what still looks wrong: shape, outline, scale of detail,
   colour, saturation, brightness, gradients. Then judge whether the pair
   feels alike. Say plainly when it does not; do not report "better than
   before" as "real".
-- Look in flight too, not only at stills, and at each altitude.
-- Measure the start on Direct3D 11 (`node tools/sky.mjs d3d`, see
-  `tools/README.md`) before the change is shown: a shader that starts in
-  seconds here can take minutes in Chrome on Windows, or never start.
+- For startup or shader changes measure the start on Direct3D 11
+  (`node tools/sky.mjs d3d`, see `tools/README.md`) where available.
+  Say when it could not be tested.
 - Photographs are for comparison only (for example from Wikimedia Commons,
   with their source noted). They never go into the repository.
-- Put the photo-against-render sheets and the list of differences in the
-  pull request's description, and show them to the owner.
+- Show the photo comparisons to the owner privately. In the pull request
+  describe the differences and cite the sources.
 - The owner decides from the description alone. Embed pictures before |
   after of the scenes that change and of the scenes he must check, each
   with a line that says what to look at; preview links alone are not
   enough. The pictures are renders of the page only and live on the
   branch `pr-shots` (see "Pictures in a pull request's description" in
   `docs/development.md`).
-- Run `node tools/sky.mjs look` before pushing any change of the page
-  (`index.html`, `sky.css`, `js/`, `glsl/`; `check` runs it first), and put its
-  lines in the pull request's description. Add the contact sheet of its views, before | after
-  (`look --sheet --base origin/main`), described in words. A flaw the owner
-  reports gets an entry in `tools/look.json` in the pull request that
-  fixes it, with a measure shown to fail before the fix and pass after
-  (see "Judging a change" in `docs/development.md`).
-
-See "Realism" in `docs/development.md`.
+- A picture flaw the owner reports gets an entry in `tools/look.json`
+  with a measure shown to fail before the fix and pass after it. Use
+  interaction tests for interface failures.
 
 ## Rules
 

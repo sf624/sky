@@ -11,18 +11,31 @@ import { LAND_TILES, landMissing } from './browser.mjs';
 export const REGISTRY_FILE = path.join(import.meta.dirname, '..', 'look.json');
 export const loadRegistry = (file = REGISTRY_FILE) => JSON.parse(fs.readFileSync(file, 'utf8'));
 
-// The entries to run: all, or those named (--only a,b).
-export function pick(reg, { only } = {}) {
-  let list = reg.entries;
-  if (only) {
-    const names = only.split(',');
-    for (const n of names) if (!list.some((e) => e.name === n)) throw new Error(`look: no entry ${n} (${list.map((e) => e.name).join(', ')})`);
-    // An entry measured against another (a measure's `against`) brings that one along.
-    const need = new Set(names);
-    for (const e of reg.entries) if (need.has(e.name)) for (const m of e.measures) if (m.against) need.add(m.against);
-    list = list.filter((e) => need.has(e.name));
+// A small cross-section of the sky. Add the affected views with --only.
+const QUICK = [
+  'sea-whitecaps-comets-0.3km', 'sun-dazzle-3km', 'cumulus-half-4km-down', 'deck-white-11km',
+  'cirrus-edge-frays-11km', 'night-moon-stars-11km', 'twilit-earth-hue-20km', 'sky-40km-dusk',
+];
+
+export function pick(reg, { quick, only } = {}) {
+  if (!quick && only === undefined) return reg.entries;
+  const entries = new Map(reg.entries.map(e => [e.name, e]));
+  const need = new Set(quick ? QUICK : []);
+  for (const name of only === undefined ? [] : only.split(',')) {
+    if (name.endsWith('*') && name.length > 1) {
+      const matches = reg.entries.filter(e => e.name.startsWith(name.slice(0, -1)));
+      if (!matches.length) throw new Error(`look: no entries matching ${name}`);
+      for (const e of matches) need.add(e.name);
+    } else need.add(name);
   }
-  return list;
+  // A comparison can have a reference of its own. Set visits each addition once,
+  // including references earlier in the registry and both sides of a mutual check.
+  for (const name of need) {
+    const e = entries.get(name);
+    if (!e) throw new Error(`look: no entry "${name}" (see look --plan)`);
+    for (const m of e.measures) if (m.against) need.add(m.against);
+  }
+  return reg.entries.filter(e => need.has(e.name));
 }
 
 // The stills of an entry: one, or with a sweep ({ param, values }) one for each value of a parameter of the page
@@ -145,7 +158,7 @@ export function sheetViews(list, size, dir, baseDir) {
   return [...views.values()];
 }
 
-// The command. opt: { page, at (the commit, for the summary), base, baseName, only, size, dir, from, sheet }.
+// The command. opt: { page, at (the commit, for the summary), base, baseName, quick, only, size, dir, from, sheet, plan }.
 export async function look(session, opt) {
   const reg = loadRegistry();
   const list = pick(reg, opt);
@@ -154,8 +167,14 @@ export async function look(session, opt) {
   let errors = {};
   // The registry's size unless --size: the limits are in pixels of that size (specks, runs).
   opt.size = opt.size || parseSize(reg.size);
+  const count = sheetViews(list, opt.size, '').length;
+  console.log(`look: ${list.length} of ${reg.entries.length} entries, ${count} distinct views per page`);
+  if (opt.plan) {
+    for (const e of list) console.log(e.name);
+    return true;
+  }
   if (!opt.from) {
-    console.log(`look: ${list.length} entries, page ${opt.page}, ${opt.size.w}x${opt.size.h}`);
+    console.log(`page: ${opt.page}, ${opt.size.w}x${opt.size.h}`);
     errors = await render(session, opt.page, list, opt.size, opt.dir, reg);
   }
   const dir = opt.from || opt.dir;

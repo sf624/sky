@@ -18,8 +18,10 @@ const USAGE = `usage: node tools/sky.mjs <command> [options]
               stills of the fixed views (tools/views.json); with --base, compared with the base's
   img-diff    A.png B.png [--out D.png] [--gain G] [--box x,y,w,h]
               differences of two pictures
-  look        [--only a,b] [--size WxH] [--out DIR] [--from DIR] [--sheet [--base DIR|REV]]
+  look        [--quick] [--only a,b] [--plan] [--size WxH] [--out DIR] [--from DIR] [--sheet [--base DIR|REV]]
               the views of the reported flaws (tools/look.json), measured against absolute limits
+              --quick selects eight views. --only selects names or prefixes ('window-*'), added to --quick if both are given.
+              --plan lists the selection without rendering.
   check       [NAME...] [--base DIR|REV] [--size WxH] [--out DIR] [--ignore CLASSES] [--views a,b]
               runs look, then the checks (all of: trace stills wrap loop res flight steer); one line each;
               --views limits trace and stills to those views
@@ -48,7 +50,7 @@ environment:  SKY_GPU=1 (the GPU; default SwiftShader), SKY_CHROME, SKY_CHROME_L
 const LIMITS = { trace: 900, stills: 2400, look: 5400, check: 5400, proof: 5400, record: 7200, drive: 900, cloud: 900, perf: 300, smoke: 300, glsl: 900 };
 
 // The options that take no value: `--mobile --dpr 2.6` took '--dpr' as the value of --mobile, and the DPR stayed 1.
-const FLAGS = new Set(['mobile', 'no-gpu', 'sheet', 'warm']);
+const FLAGS = new Set(['mobile', 'no-gpu', 'sheet', 'warm', 'quick', 'plan']);
 function parseArgs(argv) {
   const opt = { _: [] };
   for (let i = 0; i < argv.length; i++) {
@@ -95,7 +97,7 @@ function commitOf(spec) {
   const head = git('rev-parse', '--short', 'HEAD').stdout.trim();
   return head + (git('status', '--porcelain', '--', 'index.html', 'sky.css', 'js', 'glsl', 'data').stdout.trim() ? '+changes' : '');
 }
-const lookOptions = (opt) => ({ only: opt.only });
+const lookOptions = (opt) => ({ only: opt.only, quick: 'quick' in opt });
 
 async function main() {
   let [cmd, ...rest] = process.argv.slice(2);
@@ -112,7 +114,14 @@ async function main() {
     opt.size = opt.size || PROOF_SIZE;
   }
   if (!['trace', 'trace-diff', 'stills', 'img-diff', 'look', 'check', 'record', 'drive', 'cloud', 'perf', 'smoke', 'glsl', 'd3d', 'd3dperf', 'proof'].includes(cmd)) throw new Error(`unknown command ${cmd}\n${USAGE}`);
-  // look --from DIR measures stills already made: no Chrome, no queue.
+  // No browser or queue for a plan or for remeasuring saved stills.
+  if ('plan' in opt) {
+    if (cmd !== 'look') throw new Error('--plan is for look');
+    const { look } = await import('./lib/look.mjs');
+    const { parseSize } = await import('./lib/run.mjs');
+    await look(null, { ...lookOptions(opt), size: opt.size && parseSize(opt.size), plan: true });
+    return 0;
+  }
   if (cmd === 'look' && opt.from && !('sheet' in opt)) {
     const { look } = await import('./lib/look.mjs');
     return (await look(null, { ...lookOptions(opt), from: path.resolve(opt.from) })) ? 0 : 1;
