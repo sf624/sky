@@ -4201,10 +4201,13 @@ under an altostratus is grey, not the blue of a clear sky. Their shadow
 
 The map (`?land=1`, `LAND_ON` in JS) adds a surface pass once the
 first picture is on screen. The compiler can reuse every startup program
-between the sea and map views. The map index and the extra program
-(`LAND_PASS`) start together. A one-pixel draw lets the driver finish
+between the sea and map views. The index request starts at once. The
+extra program (`LAND_PASS`) waits a frame so the browser can present
+the picture. A fence lets the GPU allocate the colour tiles before
+the page checks for errors. A one-pixel draw lets the driver finish
 its work while tiles download. The page waits on a GPU fence before
-uploading the first bitmap. Without a map it makes no tile requests and
+reading the exposure meter again or uploading the first bitmap.
+Without a map it makes no tile requests and
 binds a one-pixel texture for the scene's integer sampler.
 
 - **Elevation.** `tools/make-relief.py` reads the 30 arc-second surface
