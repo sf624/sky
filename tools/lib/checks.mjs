@@ -282,9 +282,9 @@ export const CHECKS = {
     return { ok: ok && !errors.length, msg: [...lines, ...errors].join('\n') };
   },
 
-  // No jump when the drawing size changes. (1) ?res=0.5: fly at half size, stop: the picture grows to full size,
+  // No jump when the drawing size changes. (1) ?res=0.5: fly at half size, stop: the frame grows to full size,
   // and neither the stop nor the growth shifts it against a still at that place. (2) Without res: slow frames
-  // make the picture smaller in flight, fast frames let it grow back (at high; at max it keeps its size).
+  // make the frame smaller in flight, fast frames let it grow back. The picture holds its full size on High.
   async res(ctx) {
     const v = 'date=172&time=14&cloud=0.6&yaw=40&pitch=-14&heading=0';
     const f = (n) => path.join(ctx.dir, n + '.png');
@@ -302,7 +302,7 @@ export const CHECKS = {
         if (name === 'stop') await p.eval(stop);
         await p.step(n, 16);
         await p.shot(f(name));
-        sizes[name] = (await p.draws()).sky.size;
+        sizes[name] = (await p.draws()).sky.frame;
       }
       expo = await exposureOf(p);   // the still is drawn at the settled picture's exposure (see flight)
     } finally {
@@ -319,10 +319,10 @@ export const CHECKS = {
       expect(s[0] === 0 && s[1] === 0, `${name}: no shift`);
     }
     expect(sizes.fly !== sizes.settled, 'res=0.5 draws smaller in flight');
-    expect(sizes.grown1 === sizes.settled && sizes.settled.startsWith(still.w + 'x'), 'the picture is full size soon after the stop');
+    expect(sizes.grown1 === sizes.settled && sizes.settled.startsWith(still.w + 'x'), 'the frame is full size soon after the stop');
     expect(diffPng(still, f('settled')).mean <= LIMITS.settled[ctx.renderer], `the settled picture is within ${LIMITS.settled[ctx.renderer]} of the still`);
 
-    // (2) Frames of 60 ms are too slow for 25 per second: the picture shrinks; frames of 33 ms (30 a second) let it
+    // (2) Frames of 60 ms are too slow for 25 per second: the frame shrinks; frames of 33 ms (30 a second) let it
     // grow back. So at high; at max the picture keeps the canvas's size whatever the frame time. (Until issue #80
     // frames of 24 to 40 ms kept it small: only frames of 16 ms grew it again.)
     const px = (s) => s.split('x').reduce((x, y) => x * y);
@@ -331,21 +331,22 @@ export const CHECKS = {
       pages.push(q);
       try {
         await q.step(30, 16);
-        const a = (await q.draws()).sky.size;
+        const a = (await q.draws()).sky.frame;
         await q.step(16, 60);
-        const b = (await q.draws()).sky.size;
+        const { frame: b, picture } = (await q.draws()).sky;
+        expect(picture === a, `${level}: expected a ${a} picture after slow frames, got ${picture}`);
         await q.step(300, 33);
-        const c = (await q.draws()).sky.size;
-        lines.push(`${level}: frame time sets the size: ${a} at 16 ms, ${b} after slow frames, ${c} after frames of 33 ms`);
+        const c = (await q.draws()).sky.frame;
+        lines.push(`${level}: frame time sets the size: ${a} at 16 ms, ${b} after slow frames (picture ${picture}), ${c} after frames of 33 ms`);
         if (level === 'max') expect(b === a && c === a, 'max keeps the canvas\'s size whatever the frame time');
-        else expect(px(b) < px(a) && c === a, 'slow frames shrink the picture and fast ones restore it');
+        else expect(px(b) < px(a) && c === a, 'slow frames shrink the frame and fast ones restore it');
       } finally {
         await q.close();
       }
     }
 
     // (3) Frame times that follow the pixels drawn (a: their share of the canvas's), at high, after 30 frames of 16
-    // ms and 16 of 60: the picture grows back as far as frames allow, and holds there (no grow, slow, shrink, grow).
+    // ms and 16 of 60: the frame grows back as far as frames allow, and holds there (no grow, slow, shrink, grow).
     // Proportional (41 a ms, with a seeded noise of 2 ms): it grows to at least 0.9 of the canvas's width and changes
     // size at most once after the first 300 frames. Waiting for a screen of 60 Hz (a GPU time of 35 a ms, rounded up
     // to 16.7, 33.3 or 50 ms; 110 s): the full size is too slow (50 ms). It grows to at least 0.9 of the width, never
@@ -365,17 +366,15 @@ export const CHECKS = {
       const q = await ctx.session.open(ctx.page, `${v}&speed=900&at=10,60&quality=high`, ctx.size);
       pages.push(q);
       try {
-        const size = (ms) => q.eval(`(window.__step(1, ${ms.toFixed(3)}), window.__draws.sky.size)`);
+        const size = (ms) => q.eval(`(window.__step(1, ${ms.toFixed(3)}), window.__draws.sky.frame)`);
         let full = '';
         for (let i = 0; i < 30; i++) full = await size(16);
         let last = full;
         for (let i = 0; i < 16; i++) last = await size(60);
-        // (A pass larger than the picture in a frame, such as a depth map drawn again, is not the picture's size.)
         const width = (s) => +s.split('x')[0] / +full.split('x')[0];
         let ms = 33, t = 0, changes = 0, shrinks = [], grownTo = 0, low = 1;
         for (let i = 0; frames ? i < frames : t < 110000; i++) {
-          let s = await size(ms);
-          if (px(s) > px(full)) s = last;
+          const s = await size(ms);
           if (s !== last && i >= 300) changes++;
           if (s !== last && px(s) < px(last) && t > 10000) shrinks.push(t);
           if (t > 10000 && grownTo >= 0.9) low = Math.min(low, width(s));
@@ -387,7 +386,7 @@ export const CHECKS = {
         lines.push(`high, ${name}: grown to ${grownTo.toFixed(3)} of the width, ${changes} changes of size after frame 300, ` +
           `shrinks after 10 s at ${shrinks.map(x => (x / 1000).toFixed(1) + ' s').join(', ') || 'none'}, ` +
           `smallest after that ${grownTo >= 0.9 ? low.toFixed(3) : '-'}, end ${width(last).toFixed(3)}`);
-        expect(grownTo >= 0.9, `${name}: the picture grows back to at least 0.9 of the width`);
+        expect(grownTo >= 0.9, `${name}: the frame grows back to at least 0.9 of the width`);
         if (name === 'proportional') expect(changes <= 1, `${name}: at most one change of size after frame 300`);
         else {
           expect(low >= 0.88, `${name}: once grown, never under 0.88 of the width`);

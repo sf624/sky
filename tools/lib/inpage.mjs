@@ -110,17 +110,21 @@ function install(cfg, hashBytes) {
       tex: new Map(), dirty: new Map(), screen: false, ids: new Map(), count: {}, locs: new Map(), fbo: null, errors: [] });
     return s;
   };
-  // window.__draws[canvas] = { screen, offscreen, size }: draw calls to the canvas, to framebuffers, and the
-  // largest viewport of the offscreen draws since the last draw to the canvas (the size the picture is drawn at;
-  // the largest, so that a small pass after the picture, such as the page's exposure meter, does not count).
+  // window.__draws[canvas] counts draw calls to the canvas and to framebuffers. size is the
+  // largest offscreen viewport since the last draw to the canvas. A square map can be larger
+  // than the picture. Record the actual viewports of the scene (the star catalogue) and the
+  // mean (past distances and counts) independently of the sizes the renderer reports.
+  const scenes = new WeakSet(), means = new WeakSet();
   const draws = window.__draws = {};
   const areas = new Map();   // per canvas name: the largest offscreen area since the last screen draw (0: none yet)
   const countDraw = (gl) => {
     const s = st(gl), name = nameOf(gl.canvas);
-    const d = draws[name] || (draws[name] = { screen: 0, offscreen: 0, size: '' });
+    const d = draws[name] || (draws[name] = { screen: 0, offscreen: 0, size: '', frame: '', picture: '' });
     if (s.drawFb) {
       d.offscreen++;
       const vp = s.vp || [0, 0, gl.drawingBufferWidth, gl.drawingBufferHeight];
+      if (scenes.has(s.program)) d.frame = vp[2] + 'x' + vp[3];
+      if (means.has(s.program)) d.picture = vp[2] + 'x' + vp[3];
       if (vp[2] * vp[3] >= (areas.get(name) || 0)) {
         areas.set(name, vp[2] * vp[3]);
         d.size = vp[2] + 'x' + vp[3];
@@ -389,7 +393,12 @@ function install(cfg, hashBytes) {
           s.att.set(fb, att);
         }
       } else if (m === 'drawBuffers') { if (s.drawFb) s.bufs.set(s.drawFb, [...a[0]]); }
-      else if (m === 'getUniformLocation' && r) s.locs.set(r, idOf(this, a[0]) + '.' + a[1]);
+      else if (m === 'useProgram') s.program = a[0];
+      else if (m === 'getUniformLocation' && r) {
+        s.locs.set(r, idOf(this, a[0]) + '.' + a[1]);
+        if (a[1] === 'uStars') scenes.add(a[0]);
+        if (a[1] === 'uPastAux') means.add(a[0]);
+      }
       if (DRAWS.has(m)) {
         if (m.startsWith('draw')) countDraw(this);
         if (T.on) markDraw(this);

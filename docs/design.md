@@ -6095,9 +6095,15 @@ all dimmed and reddened by the air:
   curve determine whether the star shows. On a moonless night from
   cruise the faintest stars of the catalogue just show. The brightest
   ones come out first at dusk.
-- **A star's spot.** The reference angle is the central pixel of a
-  `STAR_ROWS` = 900 row frame (4.6 arcminutes). The reference Gaussian
-  radius is 0.7 of this angle for a faint star, rising to about 0.9
+- **A star's spot.** On High the picture sets the width and gain of the
+  spot. The frame can change size during a turn. On the other levels
+  the frame sets both. `uStarRows` gives the height of this grid. In
+  either case the camera projects the star onto the actual frame, so
+  the distance from the star to a sample includes the frame's jitter.
+
+  A pixel in the centre of a frame with `STAR_ROWS` = 900 rows spans
+  4.6 arcminutes. The Gaussian radius is 0.7 of this angle for a
+  faint star, rising to about 0.9
   for the brightest. At 720 rows the core has 0.8 of its strength.
   The night's tone curve nearly squares a faint core, so reducing it by
   the ratio of pixel areas would lose too much light.
@@ -6122,8 +6128,8 @@ all dimmed and reddened by the air:
   two. These are approximations for the picture as shown. Clipping
   still costs the brightest stars some light.
 - **On a coarse grid.** Let `spot` be the reference angle divided by the
-  angle of a frame pixel, at most 1. From 720 down to 450 rows we blend
-  into a spot whose radius scales as `spot^0.4` in frame pixels. Below
+  angle of a pixel on this grid, at most 1. From 720 down to 450 rows we
+  blend into a spot whose radius scales as `spot^0.4` in those pixels. Below
   450 rows the core of a star of apparent magnitude 3 or brighter has
   strength `0.6 + 0.4 × spot`. At magnitude 5 or fainter it has full
   strength, with a boost of up to 10% between 360 and 180 rows. The
@@ -7675,11 +7681,12 @@ textures for it, each with a second texture beside it (`aux`):
   `enlarge` enlarges it there where the canvas has more pixels (see
   [The drawing size](#the-drawing-size)).
 
-The frame is as large as the picture, except at the quality levels whose
-`frame` is under 1 (`low` and `mid`: half the picture's width and height,
-see [Quality levels](#quality-levels)): then the frame, and with it the
-passes and the light, are drawn smaller, and `mean`, compiled with
-`UPSCALE`, joins them into the picture where their rays fell (below).
+At full scale each frame covers the picture pixel for pixel on High and
+Max. Low and Mid draw half the rows and columns. In motion Low, Mid
+and High can reduce the frame further (see [The drawing size](#the-drawing-size)).
+Their passes and lighting shrink with the frame. The picture keeps its
+grid. `mean`, compiled with `UPSCALE` on these three levels, combines
+the rays where they fell.
 
 **Storage.** Half floats (RGBA16F) where the GPU can draw to them
 (`EXT_color_buffer_half_float` or `EXT_color_buffer_float`, and the
@@ -7844,43 +7851,69 @@ cloud has gone, the neighbourhood check lets its light go. If the
 distance went back to the sea sooner, the light would stay on the sea
 and trail behind a near cloud in flight, in streaks.
 
-**A frame smaller than the picture** (`UPSCALE`, the levels with `frame`
-under 1). The camera measures both axes in units of the height.
-`frameSize` rounds the number of rows and takes just enough columns
-to cover the picture at that scale. `mean` lines up the centres of
-the frame and the picture. It maps the distance from the centre
-along either axis by the ratio of their heights. Stretching the frame
-to fit the width would move stars near the sides whenever rounding
-changed the aspect ratio, for instance as a turn came to a stop.
+**A frame smaller than the picture.** The camera measures both axes
+in units of the height. `frameSize` rounds the number of rows and
+takes just enough columns to cover the picture at that scale.
+`mean` lines up the centres of the frame and the picture. It maps
+the distance from the centre along either axis by the ratio of their
+heights. Stretching the frame to fit the width would move stars near
+the sides whenever rounding changed the aspect ratio, for instance
+as a turn came to a stop.
 
-All the rays of a frame cross their pixels at the same place,
-`uJitter`, which `mean` is given too. At rest (`uTrust` 63), each pixel of
-the picture takes the ray that fell nearest its middle, weighed by how near
-(`exp(-2 d^2)`, `d` in the picture's pixels: 1 on the middle, 0.13 a
-pixel off), and the mean counts these weights instead of frames (B of
-`aux` holds their sum, rounded up or down at random to its 8 bits' steps,
-so that small weights still count). Over the frames the rays fall all
-over each pixel, and a still comes out as sharp as the picture's own
-size: what the frame draws in a quarter of the pixels, the picture holds
-in all of them, after some four times as many frames.
+At full size on High each pixel gets one ray with weight 1. `mean`
+gets a zero offset. For a smaller frame the renderer passes the shift
+of the rays within their pixels as `uJitter`, in frame pixels.
 
-In flight (`uTrust` below 63), a ray that meets the ground or a cloud
-takes the frame through the GPU's filter where its rays fell, with
-weight 0.5. With the weights above, all pixels at the same place in a
-frame's pixels followed that frame's noise together. A fine grid showed
-on moving clouds. The trust in motion is `(IN_MOTION - 1) * frame`
-(4.5 at half size) in these weights, about the same time as at full size.
+At rest (`uTrust` 63) each picture pixel takes the nearest ray with
+weight `exp(-2 d²)`, where `d` is the distance to the centre in picture
+pixels. This gives weight 1 at the centre and 0.13 one pixel away.
+The blue channel of `aux` stores the sum of the weights. Random
+rounding to 8 bits lets even small weights count. With half the
+rows and columns, about four times as many frames give the same
+coverage as at full size.
+
+In flight (`uTrust` below 63) moving clouds showed a fine grid. Pixels
+at the same offset from a ray picked up the same noise together.
+For rays that meet ground or cloud, sample the new frame with the
+GPU's bilinear filter, accounting for `uJitter`. Give the result
+weight 0.5 on Low and Mid, 1 on High. The past can count for
+`(IN_MOTION - 1) * frame`, or 4.5 on Low and Mid and 9 on High.
 
 In open sky (distance code 65535) the view turns without parallax.
-Filtering the frame spread a star over more pixels and lost faint
-ones at Low and Mid. With `uTrust` above 1, keep the nearest ray and
-its weight in flight too. The level in A still takes the GPU's filter.
-A pixel with no past still takes the filtered frame.
+Filtering the frame spread each star over more pixels and lost
+faint ones. Once `uTrust` exceeds 1, keep the nearest ray with its
+own weight. The level in the alpha channel still uses the bilinear
+filter. A pixel with no past also starts with a filtered colour.
 
-In motion the past of that sky gets a sharper read too. The four
-texels for the clamp give the bilinear value `B`. To the Catmull-Rom
-value `C` add `a (C - B)`, then clamp as before. With `a` fixed at
-1/3 some waves could grow when the new ray had little weight. Use
+On **High** the past already gets the sharper Keys filter. A ray
+can land on the shoulder of a star even when the picture pixel spans
+its centre. To estimate the difference, project both places into the
+previous picture. Read its light with the same bilinear filter at the
+pixel centre (`B`, from the four neighbours already in hand) and at
+the ray (`S`). Before taking the mean, adjust the new sample by
+
+    4 max(f.x (1 − f.x), f.y (1 − f.y)) (B − S)
+
+Here `f` is the fractional pixel offset of the projected centre. A
+bilinear read mixes two neighbours with variance `f (1 − f)` per axis.
+This gives a weight from zero when the grids line up to one when
+either axis is half a pixel out. This estimate uses the old gradient
+once, without feeding the Keys filter's extra contrast back into it.
+Clamp the result to the range of the four neighbours and the sample
+itself. Skip the adjustment on a doubtful match, a ray led by a
+nearer object or a sample outside the past view. It takes more than
+one frame of history to apply it.
+
+A smaller frame also brings fewer rays close to each picture pixel.
+In the moving open sky cap the weight of the past at `uTrust` times
+the ratio of frame to picture heights. This lets the peaks follow a
+turn. At the lowest scales the small number of samples still makes
+the peaks fluctuate.
+
+On **Low and Mid**, the four texels for the clamp give the bilinear
+value `B`. Add `a (C - B)` to the Catmull-Rom value `C`, then clamp
+as before. With `a` fixed at 1/3 some waves could grow when the new
+ray had little weight. Use
 `a = min(1/3, 2 w)`, where `w` is that ray's weight.
 
 For a uniform shift and weight, before the clamp, a wave of angular
@@ -7901,8 +7934,9 @@ clouds at rest as well (its pixels fall on the picture's in a pattern that
 repeats every few pixels); half, a whole number of the picture's pixels to
 each of the frame's, does not.
 
-**The weights.** The new frame weighs `1 / (n + 1)`, with `n` the past's
-count, capped by `uTrust`, which the JS sets per frame:
+**The weights.** A ray of weight `w` takes `w / (n + w)` of the mean.
+The past counts for `n`, at most `uTrust`. The table gives the weights
+for a full-size frame (`w = 1`).
 
 | Situation | `uTrust` | New frame weighs |
 |---|---|---|
@@ -7921,8 +7955,8 @@ takes over.
 **When drawing stops.** At rest (speed 0, no drag), the renderer counts
 the frames since the last change or the last move of the exposure
 (`calm`) and stops once it reaches `SETTLE + RELIGHT` = 38: 39 frames in
-all after the last change, if the exposure does not move. With a frame
-smaller than the picture, `SETTLE` is divided by the ratio of their pixels
+all after the last change, if the exposure does not move. On Low and
+Mid, `SETTLE` is divided by the ratio of frame to picture pixels at rest
 (`settleFrames`: 128 at half size, 135 frames in all). While the
 aircraft flies, it never stops. Playing at real time, each step of 10 s
 starts the count again (see [Playing](#from-the-address-bar-to-the-first-frame)).
@@ -7963,13 +7997,11 @@ enlarges the picture to them itself, in two passes of the shader
   stands alone against its four neighbours (noise, a star), then the
   dither, at the canvas's pixels.
 
-The picture is as shown (after the exposure and the tone curve), which is
-what both expect. On such a canvas the same passes also show the picture
-drawn smaller while the view moves (below). Where the canvas is no larger
-than the drawn size (one device pixel per CSS pixel within the limit),
-`show` copies the picture, or stretches one drawn smaller, as before, and
-the tools' captures at a device pixel ratio of 1 are the same as without
-`enlarge`.
+The picture already has its exposure and tone curve. The same passes
+enlarge it to the canvas when the frame shrinks in motion. Where the
+canvas and the picture have the same size, `show` simply copies it.
+At a device pixel ratio of 1, within the drawing limit, the captures
+match those with `enlarge` turned off.
 
 The sharpening is for a still picture: while the view moves it is off,
 and once it stops it comes in as the picture settles (`still`, over
@@ -8000,17 +8032,20 @@ glare get no halo. At `low` on a phone's screen the same passes made the
 grid of the half-size frames plainer, so `low` and `mid` keep the
 browser's stretch.
 
-**Dynamic resolution.** While the view moves or the light
-changes (within 150 ms of the last such frame), the frame and the picture
-are drawn at `scale` times the drawn size, and `show` stretches them to
-the canvas (`enlarge`, where it has more pixels than the drawn size).
-(At the levels whose `frame` is under 1 the picture stays at the canvas's
-size and only the frame shrinks: `frame` times `scale` times the canvas.
-Its targets, and those of the passes and the light, are made at full
-scale and drawn in their lower left, so that a change of the scale makes
-no new ones: made anew at each step, their framebuffer checks waited for
-the GPU, up to some 100 ms on a phone. The mean reads the part drawn,
-`uFrameRes`.)
+**Dynamic resolution.** The renderer adjusts the number of samples
+while the view moves or the light changes, and for 150 ms afterwards.
+It draws a frame at `scale` times the level's usual size (`frame`
+times the drawn size). Low, Mid and High keep the accumulated picture
+at the drawn size throughout. A turn keeps the same grid for the past
+even when successive frames sample at different scales.
+
+Allocate the frame, passes and lighting at full scale, draw into the
+lower left and give `mean` the active area (`uFrameRes`). Reallocating
+on each change of scale cost up to 100 ms in framebuffer checks on a
+phone. A fixed grid also avoids stretching a changing picture to the
+canvas. On High that stretch softened points such as stars a second
+time after filtering in flight.
+
 The wall clock measures frames that follow one another: two measures in a
 row slower than `SCALE_SLOW` (40 ms) shrink `scale` (by
 `sqrt(SCALE_AIM / ms)`, with `SCALE_AIM` = 30, down to the level's
@@ -8020,18 +8055,17 @@ growth's square (the pixels' share of a frame's time is at most all of
 it), so by `sqrt(SCALE_ROOM / ms)`, at most `SCALE_GROW` (1.12) and up to
 1, and only by 1 % or more. Within `SCALE_GROW` of full size it grows to
 full size if frames there would take under `SCALE_FULL` (37 ms). Frames
-of 37 to 40 ms at full size may therefore keep the picture at 0.95 to 0.99
-of the canvas's width, and the whole picture is resampled to the canvas
-to save a few percent of its pixels (simulated with 2 ms of noise in each
+of 37 to 40 ms at full size may therefore keep the frame at 0.95 to 0.99
+of its usual width (simulated with 2 ms of noise in each
 frame: up to 38.5 ms the noise lets it reach full size, at 39 ms it stays
 at 0.98).
-A larger `SCALE_FULL` took the picture to full size there too, but frames
+A larger `SCALE_FULL` took the frame to full size there too, but frames
 then near 40 ms crossed it now and then by their noise, and it shrank to
 0.86 (5 times in 10 minutes at 39 ms, simulated).
 
 If the second of two slow measures comes within `SCALE_SOON` (3)
 measures of a growth (the growth's own measure not counted), that size
-was too large (`tooLarge`): the picture goes straight back to
+was too large (`tooLarge`). The frame goes straight back to
 `SCALE_BELOW` (0.92) of it, or to its size before the growth if that was
 smaller, and grows no further than that (`ceiling`) for `hold` ms. The
 hold starts at `SCALE_HOLD` (30 s) and doubles at each such failure, up
@@ -8040,13 +8074,7 @@ to the size that was too large holds for `SCALE_SOON` measures, or once
 a measure under the ceiling says frames at the ceiling would take at most
 `SCALE_ROOM` (the load has fallen: the ceiling is lifted then). Slow
 frames at a size held for longer (a slider moved, the depth maps drawn
-again) set no ceiling, and shrink the picture as above.
-
-Each change of the size at `high` makes new textures and targets for the
-picture, the frame, the passes and the light (about 12 changes while the
-picture grows back from 0.6 of the canvas's width in steps of 4 %). The
-mean goes on: in flight the past is reprojected from its own size
-(`uResPast`), as from any frame, not begun again.
+again) set no ceiling, and shrink the frame as above.
 
 Until issue #80 it grew only under 24 ms a frame, and frames of 24 to 40
 ms (30 frames a second) kept a picture that a few slow frames had shrunk
@@ -8060,7 +8088,7 @@ below the ceiling, and grew back over some 2 s at each try; and a failure at ful
 ceiling of 1 read as none). The
 `res` check drives frame times that follow the pixels drawn (`a`, their
 share of the canvas's) at `high`, 1280 x 720, after 16 frames of 60 ms.
-At `41 a` ms (with 2 ms of noise, 900 frames) the picture grows three
+At `41 a` ms (with 2 ms of noise, 900 frames) the frame grows three
 times to 0.95 of the width and stays (the first rule: back to full size,
 then 11 changes of size after frame 300, four shrinks to as little as
 0.85). On a screen of 60 Hz with a GPU time of `35 a` ms (110 s), it
@@ -8070,12 +8098,14 @@ under 0.92 of the width. Over 10 minutes (simulated, the same rule): with
 a GPU time of 35 ms at full size, 13 changes of size after the first
 10 s, four of them tries at full size that fail (at about 40, 105, 227
 and 468 s), never under 0.90; at 25 ms, full size from 3.4 s on and no
-change after. At rest
-the picture is drawn at full size; the smaller past then counts as one
-frame. `?res=` fixes `scale` for tests.
+change after. When High returns to full rows at rest, cloud detail
+and sea reflections sharpen quickly if the smaller past counts as one
+frame. The renderer detects this from successive frame heights.
+`?res=` fixes `scale` in motion for tests.
 
-At `max` (`minScale` 1) the picture is never drawn smaller: the picture
-comes first there. Until issue #80 it shrank there too, and in flight it
+On Max (`minScale` 1), automatic scaling leaves the frame and picture
+at full size. A test that sets a smaller scale reduces both. Until
+issue #80 the picture could shrink on Max too. In flight it
 could stay small: frames between 24 and 40 ms neither shrink nor grow
 it, so a second of slow frames (a slider moved, the depth maps drawn
 again) took it down, and at 30 frames a second it never grew back. On
@@ -8129,10 +8159,10 @@ asks which level it is.
   at most that many pixels at the panel's resolution WQHD (`#pixels`, which
   scales them, and caps `max`), and at most that many per CSS pixel. The
   browser stretches a smaller canvas to the screen.
-- `frame`: the frame is drawn at this share of the picture's width and
-  height, and `mean` joins it into the picture where its rays fell (see
-  [the mean over frames](#the-heros-mean-over-frames)): a quarter of the
-  pixels a frame, and still as sharp at rest. In flight the picture is
+- `frame` gives the fraction of the picture's width and height to draw
+  at full scale. `mean` joins each ray where it fell (see
+  [the mean over frames](#the-heros-mean-over-frames)). On Low and Mid
+  a quarter of the pixels per frame gives a sharp picture at rest. In flight the picture is
   softer, about as sharp as the frame. The shaders read the detail of the
   clouds, the sea and the cirrus for the picture's pixels, not the
   frame's (`Q_FRAME` in `fs`, the size of a pixel times it): read for the
@@ -8140,7 +8170,7 @@ asks which level it is.
   clouds stayed as soft at rest as a picture of the frame's size.
 - `minScale`: the smallest drawing scale while the view moves (see
   [The drawing size](#the-drawing-size)); `MIN_SCALE` where not given. At
-  `max`, 1: the picture keeps the canvas's size in flight.
+  `max` the value is 1, so the frame stays at full size in flight.
 - `keys`: `mean` reads the past through Keys' six-point cubic (`KEYS`)
   instead of Catmull-Rom: sharper in flight, for 25 bilinear reads a pixel
   instead of nine (see [the mean over frames](#the-heros-mean-over-frames)).

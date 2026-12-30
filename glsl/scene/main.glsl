@@ -808,14 +808,17 @@ void main() {
     }
     vec4 st[3];
     for (int k = 0; k < 3; k++) st[k] = vec4(0.0);
-    // Measure the star's spot in frame pixels. A reference pixel spans
-    // the same angle as one of a 900-row frame. On a coarser grid
+    // On High the picture can hold a narrower spot than one frame
+    // can show. Use its grid for the width and gain. The projection
+    // and the distance to the sample below still use frame pixels.
+    // A reference pixel spans one row in 900. On a coarser grid
     // the core first falls with spot, then
     // (720 to 450 rows) we blend into a narrower, brighter spot so
     // that faint stars still stand out through the night's tone curve.
     // Only those near the limit need the extra gain at very low
     // resolution. The brightest stars already show too much light.
-    float ref = 2.0 * uTan / STAR_ROWS, unit = max(ref, pix), spot = ref / unit;
+    float pitch = 2.0 * uTan / uStarRows;
+    float ref = 2.0 * uTan / STAR_ROWS, unit = max(ref, pitch), spot = ref / unit;
     float coarse = 1.0 - smoothstep(0.5, 0.8, spot);
     // The correction for where a star falls between the rays (below)
     // evens out its light and so takes down its highest peaks. A frame
@@ -830,7 +833,7 @@ void main() {
     float narrow = mix(1.0, pow(spot, 0.4), coarse);
     // A circular spot on the sky stretches near the edges of the view.
     // From 720 to 1035 rows blend into a round core in screen pixels.
-    float fine = smoothstep(0.8, 1.15, ref / pix);
+    float fine = smoothstep(0.8, 1.15, ref / pitch);
     ivec2 cell = starCell(c);
     for (int s = 0; s < SLOTS; s++) {
       vec4 t = texelFetch(uStars, ivec2(cell.x * SLOTS + s, cell.y), 0);

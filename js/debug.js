@@ -50,12 +50,12 @@ import { named, choice, level } from './quality.js';
     const info = gl && gl.getExtension('WEBGL_debug_renderer_info');
     const query = debugQuery().join('&'), E = window.__exposure;
     const meta = document.querySelector('meta[name="build"]');
-    // (The size the picture is drawn at, as ?stats reads it; none before the first frame.)
+    // The same sizes as in ?stats, available after the first frame.
     const sizes = render && render.sizes && render.sizes();
     return {
       build: meta ? meta.content : 'dev', query, url: location.origin + location.pathname + '?' + query,
       renderer: gl ? String(gl.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER)) : null,
-      picture: sizes ? sizes.picture : null,
+      picture: sizes ? sizes.picture : null, frame: sizes ? sizes.frame : null,
       canvas: [heroCanvas.width, heroCanvas.height], css: [heroCanvas.clientWidth, heroCanvas.clientHeight],
       dpr: window.devicePixelRatio || 1, quality: level, choice,
       frameMs: debug.at && performance.now() - debug.at < 1000 ? rounded(debug.ms, 1) : null,
@@ -66,8 +66,9 @@ import { named, choice, level } from './quality.js';
   let debugBox = null, debugTimer = 0;
   function showDebug() {
     const d = debugData(), box = debugBox;
+    const frame = d.frame && d.frame.some((n, i) => n !== d.picture[i]) ? `frame ${d.frame.join('x')}, ` : '';
     box.head.textContent = `build ${d.build}\n${d.renderer || 'no renderer yet'}\n` +
-      `picture ${d.picture ? d.picture.join('x') : '-'}, canvas ${d.canvas.join('x')}, CSS ${d.css.join('x')}, DPR ${rounded(d.dpr, 2)}\n` +
+      `${frame}picture ${d.picture ? d.picture.join('x') : '-'}, canvas ${d.canvas.join('x')}, CSS ${d.css.join('x')}, DPR ${rounded(d.dpr, 2)}\n` +
       `quality ${d.quality || '-'}${d.choice === 'auto' ? ' (auto)' : ''}, ${d.frameMs === null ? 'at rest' : d.frameMs + ' ms a frame'}, ` +
       `exposure ${d.exposure === null ? '-' : d.exposure + ' (log2)'}`;
     // The line breaks after each &, not inside a number.
