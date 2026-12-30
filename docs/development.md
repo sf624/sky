@@ -303,7 +303,7 @@ towards the sun and away from it, at rest and in flight. For air,
 light or exposure, consider 40, 100 and 400 km (the
 stratosphere, the top of the air, the station's height), looking level, 30
 degrees down and straight down. The rule and what
-to report are in [`CLAUDE.md`](https://github.com/sf624/sky/blob/main/CLAUDE.md).
+to report are in [`AGENTS.md`](https://github.com/sf624/sky/blob/main/AGENTS.md).
 The picture comes before the processing load.
 
 Pair a photograph from the air with the page by the sun's height at the
