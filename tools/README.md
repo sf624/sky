@@ -4,7 +4,7 @@ Tools that test the page in headless Chrome. They prove that a change leaves the
 
 What to look at in a change, and why (stills, flight, the wrap, GPU time), is in [docs/development.md](../docs/development.md#judging-a-change). This file says how the tools do it.
 
-`make-stars.py`, which builds the star catalogue, is described in [The star catalogue](../docs/development.md#the-star-catalogue). Everything else here is about testing.
+`make-stars.py`, which builds the star catalogue, is described in [The star catalogue](../docs/development.md#the-star-catalogue). The recording tool below shares the test clock and the browser with the checks.
 
 They need Node 22 and a Chrome or Chromium. The page's modules (`js/*.js`) are ES modules to Node through `package.json` (`"type": "module"`), so the unit tests import them on any Node 22. The tools have no npm dependency; `package.json` names only ESLint and its list of globals, for the lint (see [Checking the code](../docs/development.md#checking-the-code)). Python only for the two data builders.
 
@@ -32,15 +32,58 @@ Output goes to a folder of its own for each run, under `tools/out/` (ignored by 
 | `proof --base DIR\|REV [--views a,b] [--size WxH]` | The refactor proof, for a change that only moves code: `check trace stills` with no ignored class, on a short list of views, page against base. See [The refactor proof](#the-refactor-proof). |
 | `smoke [--size WxH] [--frames N]` | The page starts: no shader that fails to compile or link, no console error or exception, no failed request, a first picture within `SKY_SMOKE_FIRST_MS` (default 360 s), not blank. 320x180, 4 frames. Prints `PASS` or one `FAIL` line for each cause; exit status 1 on failure. CI runs it (see [What CI checks](../docs/development.md#what-ci-checks)). The server answers the files the page's loader fetches, the shaders' files of `glsl/` and the star catalogue of `data/` (`fetchedFile`), 1 s late (`SMOKE.filesMs`), as a slow network would: a page that starts without waiting for them fails. A page whose shader's file or star catalogue does not load (a 404, a 500) says `data-sky="failed"` and fails the run at once. A page that throws at start, or whose module does not load (a 404, a wrong MIME type), never becomes ready: the run ends after `SKY_READY_MS` (default 180 s) with the errors it logged. Then the page opened as a file (`file://`), where a browser does not load its modules: its hero must show the notice, in both languages, with no console error but the failed loads of its modules, shaders' files and data files (lines that name a file of its `js/`, `glsl/` or `data/`; a page without a module skips this). |
 | `glsl [--levels a,b] [--out DIR]` | Every shader text the page hands to the compiler, at each quality level and in the states of `GLSL_STATES` (`lib/glsl.mjs`), through glslangValidator (on PATH, or `SKY_GLSLANG`), each distinct text alone. The page runs on SwiftShader or the GPU, 160x90, with a stand-in for each fragment shader (the script `RECORD` records the texts first, and answers `getShaderSource` with them, so `window.__programs()` names each program). Prints one `FAIL` line for each message not in `GLSL_KNOWN` (its place named as `file:line` of `glsl/`), for each known one that no longer comes, and for each shader, level or name a root asks for that the states leave out; then `PASS` or `FAIL` with the count of programs and texts. The texts are in its folder (`NNN.frag`, and `index.txt`: the programs of each). `--levels` takes some levels only, without the coverage check. CI runs it (see [Checking the code](../docs/development.md#checking-the-code)). |
+| `record [--q QUERY] [--seconds N] [--out FILE.webm]` | [Record a flight](#record-a-flight) on the page clock. Only this command uses FFmpeg. |
 | `cloud --view wall\|north\|south [--pad KM] [--out DIR]` | A still and the extinction of its low clouds for [the cloud reference](#the-cloud-reference). |
 | `drive SCRIPT.json` | A scripted capture, for anything else. See below. |
 | `d3d [page\|programs\|switch\|fxc] [--base DIR\|REV] [--runs N] [--q QUERY] [--size WxH] [--frames N] [--limit S] [--shot S --out PREFIX] [--weather W] [--at S] [--warm]` | On WSL only: the start on Windows Chrome's Direct3D 11 (with `--warm`, also a reload and a second visit), the wait for a weather chosen after it, or each program's compile alone (see [Direct3D 11 on Windows](#direct3d-11-on-windows)). Not one of the checks. |
 | `d3dperf [--base DIR\|REV] [--rounds N] [--views a,b] [--frames N] [--size WxH] [--speed KMH] [--fail RATIO] [--limit S]` | On WSL only: the frame time on Direct3D 11 of eleven views, the page against the base (default `origin/main`) in turns, a verdict for each and one line for the pull request (see [Frame time on Direct3D 11](#frame-time-on-direct3d-11-d3dperf)). Not one of the checks. |
-| `perf [--q QUERY] [--size WxH] [--dpr R] [--mobile] [--cpu N] [--no-gpu] [--seconds S]` | Real time, without the fake clock: the time from navigation to the first draw of each canvas and to its first picture (the first draw to the canvas itself), the tasks of the main thread over 50 ms until then (the longest, and the time blocked: the sum of their time over 50 ms), the quality level and the canvas's size, the frame rate, the GPU time per kind of draw (median and p90), and the mean GPU time of all draws per frame shown. The sky and its glare draw to the canvas in the same frame and count together. `--dpr` sets the device pixel ratio (a phone's, 2.6 for example), `--mobile` the mobile viewport and touch (a coarse pointer), `--cpu N` the main thread N times slower (DevTools' CPU throttling, as a phone's). With `stats` in the query it prints the page's overlay at the end. `--no-gpu` leaves out its own GPU timing of each draw (a query round each), for pages that time themselves (`stats=bench3`). It waits for the end of the page's loading (`data-sky`) and a first picture before it measures the frames. With `timing` in the query (`--q 'quality=low&timing'`), it also prints the page's console lines of its loading (`console: Sky: …`), the parts of the start. Use it on the GPU, before and after a change; other runs that share the GPU make it vary by 10 to 20 %. |
+| `perf [--q QUERY] [--size WxH] [--dpr R] [--mobile] [--cpu N] [--no-gpu] [--seconds S]` | Real time, without the fake clock: the time from navigation to the first draw of each canvas and to its first picture (the first draw to the canvas itself), the tasks of the main thread over 50 ms until then (the longest, and the time blocked: the sum of their time over 50 ms), the quality level and the canvas's size, the frame rate, the GPU time per kind of draw (median and p90), and the mean GPU time of all draws per frame shown. The sky and its glare draw to the canvas in the same frame and count together. The GPU total also includes the indexed draw of the wing when a window seat is selected. `--dpr` sets the device pixel ratio (a phone's, 2.6 for example), `--mobile` the mobile viewport and touch (a coarse pointer), `--cpu N` the main thread N times slower (DevTools' CPU throttling, as a phone's). With `stats` in the query it prints the page's overlay at the end. `--no-gpu` leaves out its own GPU timing of each draw (a query round each), for pages that time themselves (`stats=bench3`). It waits for the end of the page's loading (`data-sky`) and a first picture before it measures the frames. With `timing` in the query (`--q 'quality=low&timing'`), it also prints the page's console lines of its loading (`console: Sky: …`), the parts of the start. Use it on the GPU, before and after a change; other runs that share the GPU make it vary by 10 to 20 %. |
 
 The default size is 1280x720 on the GPU and 480x270 on SwiftShader; a view may set its own (`dpr2-fhd`).
 
 Every page the tools load gets `quality=max` in its query, unless the query names a level (`quality=low`, or `quality=auto` for the automatic choice): the pictures are those of before there were levels, and the same on every machine.
+
+## Record a flight
+
+With a checkout of this repository, Node 22, Chrome and FFmpeg with
+libvpx-vp9, you can make a silent 1280 × 720 WebM at 60 frames a second.
+The first example records ten seconds from the left window. The second
+uses the right seat, with the glass effects switched off.
+
+```sh
+SKY_GPU=1 node tools/sky.mjs record --out left.webm
+SKY_GPU=1 node tools/sky.mjs record --seconds 20 --out right.webm \
+  --q 'wing=right&pane=0&heading=73&alt=0.5&speed=500&climb=7'
+```
+
+To film a scene you chose, set the aircraft moving, press **I** on
+the page and use **Copy URL**. Pass the address in quotes to `--q`.
+The tool takes just the query from the address and opens the local page.
+An explicit query uses the page's usual exterior view unless it includes
+`wing=left` or `wing=right`. A `yaw` in the query keeps the direction you
+were looking in, which may put the wing outside the picture.
+Use `row=wing` for a closer view.
+The recorder also accepts `flaps=auto`, `up`, `takeoff`, `landing` and
+`ground`. Only `ground` shows the raised spoilers.
+
+The tool sets full resolution, hides the HUD and captures the canvas.
+It keeps the chosen quality, using max for auto or when omitted. At low
+or medium quality the page can draw a smaller canvas. In that case the
+tool reports the native size and scales the view to 720p. Speed
+defaults to 500 km/h and must keep the aircraft moving after the page
+rounds it to a control setting. For land it waits at rest for
+the tiles. It then flies two seconds for the exposure and the moving
+average to settle. The first recorded frame is after that run-up. The
+page clock advances by 1/60 s per picture, however long rendering and
+encoding take. Long flights may need a larger `SKY_TIMEOUT`.
+
+`--seconds` is a positive whole number, by default 10. Give a new file
+name ending in `.webm` or leave out `--out` for a fresh directory under
+`tools/out/record/`. The tool reports the path and frame count on success.
+FFmpeg receives one stream of full-quality canvas JPEGs over a pipe.
+It converts full-range BT.601 to limited-range BT.709 for the VP9 video.
+It writes in a temporary directory next to the destination, so allow
+space for two copies of the finished video.
 
 ## The views
 
@@ -126,6 +169,7 @@ The measures (`lib/measures.mjs`), each on a region `[x, y, w, h]` (fractions of
 
 | Measure | What it gives | What it cannot tell |
 |---|---|---|
+| `edgeBow` | Vertical drop in pixels of the centre of an edge from the line between its ends. Averages the first RGB step of length 14 or more in each of three bands, each 4% of the box width. | Needs a plain background and a fixed camera. Returns zero if the edge is missing. This is a projected curve, not a distance in metres. |
 | `lumaPct` | The `p`-th percentile of the luma. A moonlit night is dark; sunlit tops are near white; the sky at 40 km is near black. | Whether the brightness is right for the scene: it holds a limit, not a photograph's value. |
 | `brightColour` | The mean r/g, b/g or saturation (`of`) of the brightest pixels (over the `p`-th percentile), of their levels as shown (not of linear light: `meanColour`): white tops near 1, 1 and 0. | Which pixels are cloud: in a view with sun glitter or a bright sky, those are the brightest. |
 | `regularity` | The rebound of the luma's autocorrelation, in square windows of the region (the largest over them): how far the autocorrelation rises again after falling, along any direction. A lattice or rows rebound 0.9 to 2; natural cloud 0.3 to 0.6. Each window alone, so that the period may change with perspective. | A regular pattern larger than half a window (64 px), or one in a small part of a window. A single large cloud edge can rebound too (the many-clouds view at 3 km gives 0.58 on main). |
@@ -243,10 +287,11 @@ A file may also hold a list of such scripts: they run one after another in the s
 | `SKY_GPU` | `1`: draw on the GPU. Unset or `0`: SwiftShader, Chrome's software renderer, which works anywhere (CI too) and gives the same pixels on every run. |
 | `SKY_GPU_ADAPTER` | On WSL2, the D3D12 adapter to use (default `NVIDIA`). |
 | `SKY_CHROME` | The Chrome to start. Else the newest Chromium in Playwright's cache (`~/.cache/ms-playwright`), else `google-chrome` or `chromium` on PATH. |
+| `SKY_FFMPEG` | FFmpeg executable for `record`. By default the `ffmpeg` on PATH, then a Linux build in Playwright’s cache. |
 | `SKY_CHROME_LIBS` | Directories put before `LD_LIBRARY_PATH` for Chrome, where it lacks system libraries. |
 | `SKY_WRAP` | The queue for heavy runs: a path to a program that runs its arguments (like `heavy`). Default: `~/.claude/bin/heavy` if it exists. `none`: no queue. |
 | `SKY_MEMORY_MAX` | The memory cap under the queue (default `3G`). |
-| `SKY_TIMEOUT` | The time limit in seconds (defaults: trace 900, stills 2400, look 5400 for one page or 10800 for two, check 5400, drive and cloud 900, perf 300). |
+| `SKY_TIMEOUT` | The time limit in seconds (defaults: trace 900, stills 2400, look 5400 for one page or 10800 for two, check 5400, record 7200, drive and cloud 900, perf 300). |
 | `SKY_READY_MS` | How long to wait for the page to be ready (default 180000). |
 | `SKY_LAND_MS` | How long to wait for the land's tiles (`?land=1`) to be on and drawn (default 60000). |
 | `SKY_LAND_TILES` | The folder the land's level 2 is served from (`K/IX_IY.webp`; see [The land's tiles](#the-lands-tiles)). Default `tools/land`. `net`: the index as it is, level 2 from the data site. |

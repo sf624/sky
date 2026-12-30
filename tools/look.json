@@ -7719,6 +7719,218 @@
    ],
    "bad": "#345",
    "note": "Two scales at the same point in flight. On #345 the median shifts were 4 pixels at the left and 3 at the right. Check both edges as well as the centre."
+  },
+  {
+   "name": "window-wing-11km",
+   "q": "date=200&lat=35&time=15.1&alt=11&wing=left&pane=0&yaw=40&pitch=-7&heading=125&cloud=0&mid=0&cirrus=0&haze=0.96",
+   "reported": "2026-12-29",
+   "wrong": "the wing first looked flat, then bent too much in cruise and had a second turn up at the tip",
+   "measures": [
+    {
+     "measure": "meanColour",
+     "label": "blue / green at the tip",
+     "region": [
+      0.518,
+      0.352,
+      0.016,
+      0.009
+     ],
+     "of": "bg",
+     "max": 1.35
+    },
+    {
+     "measure": "lumaPct",
+     "label": "flap / wing box",
+     "region": [
+      0.8,
+      0.491,
+      0.042,
+      0.013
+     ],
+     "against": "window-wing-11km",
+     "againstRegion": [
+      0.8,
+      0.424,
+      0.042,
+      0.012
+     ],
+     "min": 1.16
+    },
+    {
+     "measure": "edgeBow",
+     "label": "drop of the upper edge (px)",
+     "region": [
+      0.547,
+      0.3,
+      0.391,
+      0.182
+     ],
+     "min": 2.1,
+     "max": 3.7
+    }
+   ],
+   "bad": "window-seat prototype, #358 before the 767 revision",
+   "note": "Use the clear sky above the wing. At 1280 by 720 check the paint at the tip, the pale flap and the curvature independently of the overall slope. The old wing dipped about 4.4 pixels in the middle of this stretch."
+  },
+  {
+   "name": "window-lights-11km",
+   "q": "date=314&time=23&lat=35&moon=0&alt=11&heading=125&wing=left&yaw=40&pitch=-7&pane=0&cloud=0&mid=0&cirrus=0&haze=0.96",
+   "reported": "2026-12-29",
+   "wrong": "the position light covered much of the wingtip and lit a long strip of paint",
+   "measures": [
+    {
+     "measure": "lumaPct",
+     "label": "white point between flashes",
+     "region": [
+      0.449,
+      0.305,
+      0.102,
+      0.075
+     ],
+     "p": 100,
+     "min": 120
+    },
+    {
+     "measure": "lumaPct",
+     "label": "15th brightest pixel",
+     "region": [
+      0.449,
+      0.305,
+      0.102,
+      0.075
+     ],
+     "p": 99.8,
+     "max": 65
+    }
+   ],
+   "bad": "#358 before the 767 revision",
+   "note": "From a rear window the small white light shows against the dark. The rest of the cap stays dim. At 1280 by 720 the box covers both the old tip and the new one."
+  },
+  {
+   "name": "window-takeoff-650m",
+   "q": "date=200&lat=35&time=15.1&alt=0.65&speed=300&pane=0&cloud=0&mid=0&cirrus=0&haze=0.96&heading=125&wing=left&yaw=40&pitch=1&flaps=takeoff",
+   "reported": "2026-12-30",
+   "wrong": "the small flap peeled away from the wing, leaving a long dark gap even at takeoff",
+   "measures": [
+    {
+     "measure": "lumaPct",
+     "label": "lower tenth at the flap seam",
+     "region": [
+      0.739,
+      0.56,
+      0.033,
+      0.036
+     ],
+     "p": 10,
+     "min": 112
+    }
+   ],
+   "bad": "first 767 prototype on #358",
+   "note": "Look along the flap from the rear window. A fine joint is visible. In the earlier model a dark band crossed this patch and the tenth percentile was about 52."
+  },
+  {
+   "name": "window-approach-650m",
+   "q": "date=200&lat=35&time=15.1&alt=0.65&speed=300&pane=0&cloud=0&mid=0&cirrus=0&haze=0.96&heading=125&wing=right&row=wing&flaps=landing",
+   "reported": "2026-12-30",
+   "wrong": "the wing had no separate spoilers ahead of the deployed flap",
+   "measures": [
+    {
+     "measure": "lumaPct",
+     "label": "closed spoiler",
+     "region": [
+      0.477,
+      0.319,
+      0.059,
+      0.064
+     ],
+     "min": 152
+    }
+   ],
+   "bad": "first 767 prototype on #358",
+   "note": "Hold the view over the right wing. The panels lie flat on approach. After touchdown their shaded backs stand up and the flap stays down."
+  },
+  {
+   "name": "window-touchdown-650m",
+   "q": "date=200&lat=35&time=15.1&alt=0.65&speed=300&pane=0&cloud=0&mid=0&cirrus=0&haze=0.96&heading=125&wing=right&row=wing&flaps=ground",
+   "reported": "2026-12-30",
+   "wrong": "the wing had no separate spoilers ahead of the deployed flap",
+   "measures": [
+    {
+     "measure": "lumaPct",
+     "label": "raised spoiler",
+     "region": [
+      0.477,
+      0.319,
+      0.059,
+      0.064
+     ],
+     "max": 126
+    },
+    {
+     "measure": "lumaPct",
+     "label": "top of raised spoiler",
+     "region": [
+      0.57,
+      0.293,
+      0.026,
+      0.011
+     ],
+     "max": 119
+    }
+   ],
+   "bad": "first 767 prototype on #358",
+   "note": "Look at the back of the outer spoilers. The first region sees the raised panel. The second is high enough to see the wing box at 50° (137 on the earlier model) and the dark panel at 60°. Boeing gives 60° for all six at touchdown (NTSB NYC96IA116, p. 8)."
+  },
+  {
+   "name": "window-overcast-300m",
+   "q": "date=200&lat=35&time=15.1&alt=0.3&speed=300&pane=0&cloud=0&mid=1&midform=0&midbase=2.2&cirrus=0&haze=1.5&heading=125&wing=right&row=wing&flaps=ground",
+   "reported": "2026-12-30",
+   "wrong": "under a bright grey sky the top of the wing went dark as soon as the cloud cut off direct sunlight",
+   "measures": [
+    {
+     "measure": "lumaPct",
+     "label": "upper skin",
+     "region": [
+      0.133,
+      0.345,
+      0.122,
+      0.037
+     ],
+     "min": 142
+    },
+    {
+     "measure": "lumaPct",
+     "label": "lowered flap",
+     "region": [
+      0.545,
+      0.565,
+      0.064,
+      0.039
+     ],
+     "min": 140,
+     "max": 195
+    },
+    {
+     "measure": "lumaPct",
+     "label": "raised spoiler / aileron",
+     "region": [
+      0.477,
+      0.319,
+      0.059,
+      0.064
+     ],
+     "against": "window-overcast-300m",
+     "againstRegion": [
+      0.175,
+      0.602,
+      0.107,
+      0.045
+     ],
+     "max": 0.55
+    }
+   ],
+   "bad": "first touchdown view on #358",
+   "note": "In a bright overcast view from the right window the upper skin and the lowered flap still catch light from the cloud. Keep the back of the open spoiler in shade."
   }
  ]
 }

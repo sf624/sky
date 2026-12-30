@@ -12,7 +12,12 @@ function settled() {
   };
   return new Function(`
     let pinnedScale = 0, scale = 0.7, restart = false, chained = false, lastStir = 0;
-    let wakes = 0;
+    let wakes = 0, seatPast = 0, flapsPast, presentations = 0;
+    const state = { seat: 0, pane: true, flaps: 'auto' }, pictures = [], turn = 0, v = {}, cam = {}, pictured = null;
+    function present() {
+      presentations++;
+      ${part('seatPast = state.seat *', 'const outside = cabinTarget(')}
+    }
     const wake = () => wakes++, render = {};
     ${part('render.pin = s => {', '\n    };')}
     };
@@ -25,7 +30,7 @@ function settled() {
       ${part('\n      chained = ', '\n      sizes = { shown:')}
       return { small, chained };
     }
-    return { pin: render.pin, frame, wakes: () => wakes };
+    return { pin: render.pin, frame, wakes: () => wakes, state, presentations: () => presentations };
   `)();
 }
 
@@ -50,6 +55,32 @@ test('a flight goes back to the scale it had before the benchmark', () => {
   assert.deepEqual(r.frame(true), { small: 0.35, chained: true });
   r.pin(0);
   assert.deepEqual(r.frame(true), before);
+});
+
+test('changing a seat on a settled sky presents just one new view without another sky frame', () => {
+  const r = settled();
+  for (const [seat, pane, draws] of [[0, true, 0], [-1, true, 1], [-1, false, 2], [1, false, 3], [0, false, 4], [0, true, 4]]) {
+    Object.assign(r.state, { seat, pane });
+    assert.equal(r.frame(false), false);
+    assert.equal(r.frame(false), false);
+    assert.equal(r.presentations(), draws);
+  }
+});
+
+test('at rest each change of flap position redraws the wing once over the same sky', () => {
+  const r = settled();
+  r.state.seat = 1;
+  for (const [flaps, count] of [['landing', 1], ['ground', 2], ['up', 3], ['takeoff', 4], ['auto', 5]]) {
+    r.state.flaps = flaps;
+    assert.equal(r.frame(false), false);
+    assert.equal(r.frame(false), false);
+    assert.equal(r.presentations(), count);
+  }
+  r.state.seat = 0;
+  r.frame(false);
+  r.state.flaps = 'ground';
+  assert.equal(r.frame(false), false);
+  assert.equal(r.presentations(), 6);
 });
 
 test('keep polling while the first aurora program links, even on a settled sky', () => {

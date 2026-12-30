@@ -168,7 +168,7 @@ export async function drive(session, root, script, size) {
   }
 }
 
-// Real time, no fake clock: the time from navigation to the first drawArrays of each canvas and to its first
+// Real time, no fake clock: the time from navigation to the first draw of each canvas and to its first
 // picture (the first draw to the canvas itself), the long tasks of the main thread until then, the frame rate,
 // and per canvas and kind of draw (target, size, program) the GPU time (EXT_disjoint_timer_query_webgl2).
 export const PERF = `(() => {
@@ -177,13 +177,13 @@ export const PERF = `(() => {
     new PerformanceObserver((l) => { for (const e of l.getEntries()) G.long.push([e.startTime, e.duration]); })
       .observe({ type: 'longtask', buffered: true });
   } catch (e) {}
-  const P = WebGL2RenderingContext.prototype, draw = P.drawArrays, use = P.useProgram, bind = P.bindFramebuffer, vp = P.viewport;
+  const P = WebGL2RenderingContext.prototype, use = P.useProgram, bind = P.bindFramebuffer, vp = P.viewport;
   const pend = [], shown = new Set();
   let ids = 0;
   P.useProgram = function (p) { this.__prog = p ? (p.__id || (p.__id = ++ids)) : 0; return use.call(this, p); };
   P.bindFramebuffer = function (t, f) { if (t !== this.READ_FRAMEBUFFER) this.__fb = f; return bind.call(this, t, f); };
   P.viewport = function (x, y, w, h) { this.__vp = w + 'x' + h; return vp.call(this, x, y, w, h); };
-  P.drawArrays = function (...a) {
+  const timed = (draw) => function (...a) {
     const id = this.canvas.id || '?';
     if (!(id in G.first)) G.first[id] = performance.now();
     // The first picture: the first draw to the canvas once the page says it has loaded (data-sky, see page.mjs).
@@ -199,6 +199,8 @@ export const PERF = `(() => {
     // Take the frame time here, since the queries can finish at different times.
     pend.push([this, q, key, this.__fb ? null : document.timeline.currentTime]);
   };
+  P.drawArrays = timed(P.drawArrays);
+  P.drawElements = timed(P.drawElements);  // The wing uses an index buffer.
   setInterval(() => {
     for (let i = pend.length - 1; i >= 0; i--) {
       const [gl, q, key, frame] = pend[i];

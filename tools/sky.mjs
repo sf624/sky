@@ -29,6 +29,8 @@ const USAGE = `usage: node tools/sky.mjs <command> [options]
               the page starts: no shader or console error, no failed request, a first picture in time, not blank (CI runs it)
   glsl        [--levels a,b] [--out DIR]
               every shader text the page hands to the compiler, at each level, through glslangValidator (CI runs it)
+  record      [--q QUERY|URL] [--seconds N] [--out FILE.webm]
+              film the sky at 1280x720, 60 fps (default: 10 s from the left window, needs FFmpeg with libvpx-vp9)
   cloud       --view wall|north|south [--pad KM] [--out DIR]   a still and its low cloud extinction for tools/ref
   drive       SCRIPT.json      a scripted capture (steps, eval, shot, size, mouse; see README)
   perf        [--q QUERY] [--size WxH] [--dpr R] [--mobile] [--cpu N] [--no-gpu] [--seconds S]
@@ -38,12 +40,12 @@ const USAGE = `usage: node tools/sky.mjs <command> [options]
   d3dperf     [--base DIR|REV] [--rounds N] [--views a,b] [--frames N] [--size WxH] [--speed KMH] [--fail RATIO] [--limit S]
               on WSL: the frame time on Direct3D 11 against the base (default origin/main), in turns; one line to paste
 common:       --page DIR (the page to test; default: this repository)
-environment:  SKY_GPU=1 (the GPU; default SwiftShader), SKY_CHROME, SKY_CHROME_LIBS, SKY_WRAP, SKY_TIMEOUT, SKY_WIN_CHROME`;
+environment:  SKY_GPU=1 (the GPU; default SwiftShader), SKY_CHROME, SKY_CHROME_LIBS, SKY_WRAP, SKY_TIMEOUT, SKY_WIN_CHROME, SKY_FFMPEG`;
 
 // Commands that start Chrome, and their time limits (s).
 // One pass of look (238 entries, 368 distinct views) took 59 minutes alongside two other
 // GPU runs. A comparison sheet renders two pages unless --from supplies one of them.
-const LIMITS = { trace: 900, stills: 2400, look: 5400, check: 5400, proof: 5400, drive: 900, cloud: 900, perf: 300, smoke: 300, glsl: 900 };
+const LIMITS = { trace: 900, stills: 2400, look: 5400, check: 5400, proof: 5400, record: 7200, drive: 900, cloud: 900, perf: 300, smoke: 300, glsl: 900 };
 
 // The options that take no value: `--mobile --dpr 2.6` took '--dpr' as the value of --mobile, and the DPR stayed 1.
 const FLAGS = new Set(['mobile', 'no-gpu', 'sheet', 'warm']);
@@ -109,7 +111,7 @@ async function main() {
     opt.views = opt.views || PROOF_VIEWS;
     opt.size = opt.size || PROOF_SIZE;
   }
-  if (!['trace', 'trace-diff', 'stills', 'img-diff', 'look', 'check', 'drive', 'cloud', 'perf', 'smoke', 'glsl', 'd3d', 'd3dperf', 'proof'].includes(cmd)) throw new Error(`unknown command ${cmd}\n${USAGE}`);
+  if (!['trace', 'trace-diff', 'stills', 'img-diff', 'look', 'check', 'record', 'drive', 'cloud', 'perf', 'smoke', 'glsl', 'd3d', 'd3dperf', 'proof'].includes(cmd)) throw new Error(`unknown command ${cmd}\n${USAGE}`);
   // look --from DIR measures stills already made: no Chrome, no queue.
   if (cmd === 'look' && opt.from && !('sheet' in opt)) {
     const { look } = await import('./lib/look.mjs');
@@ -178,12 +180,23 @@ async function main() {
       frames: +(opt.frames || FRAMES), size: parseSize(opt.size || '1920x1080'), limit: +(opt.limit || 300), speed: +(opt.speed ?? SPEED),
       fail: +(opt.fail || FAIL), out: path.join(out('d3dperf'), 'frames.json'), at: commitOf(page), baseName: baseAt && baseAt !== baseSpec ? `${baseSpec} (${baseAt})` : baseSpec });
   }
+  let film;
+  if (cmd === 'record') {
+    if (opt._.length || Object.keys(opt).some(k => !['_', 'page', 'out', 'q', 'seconds'].includes(k))) {
+      throw new Error('record accepts --page, --q, --seconds and --out');
+    }
+    const { recording, findEncoder, record } = await import('./lib/record.mjs');
+    const plan = recording({ ...opt, out: opt.out ?? path.join(out('record'), 'flight.webm') });
+    const encoder = findEncoder();
+    film = session => record(session, page, plan, encoder);
+  }
   const { Session } = await import('./lib/page.mjs');
   const run = await import('./lib/run.mjs');
   const session = await Session.start();
   let lookOk = true;
   try {
     console.log(`chrome: ${session.chrome.version} (${session.chrome.renderer}: ${await session.renderer()})`);
+    if (film) { await film(session); return 0; }
     const size = run.parseSize(opt.size || (gpu ? '1280x720' : '480x270'));
     if (cmd === 'trace') {
       const file = opt.out ? path.resolve(opt.out) : path.join(TOOLS, 'out', 'trace', `${stamp}-${opt.view || 'query'}.trace`);

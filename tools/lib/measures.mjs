@@ -34,6 +34,31 @@ export function cloudMask(R, { cloudLuma: min = 120, cloudSat: sat = 0.22 } = {}
   return m;
 }
 
+// First sharp colour change in each column of a plain background.
+// Measure the drop in the middle from a line through the two ends.
+// A tilt of the camera then contributes no bend. Positive is down.
+export function edgeBow(img, { region: box } = {}) {
+  const { w, h, r, g, b } = region(img, box);
+  const band = Math.max(1, Math.round(w * 0.04));
+  const height = start => {
+    let sum = 0;
+    for (let x = start; x < start + band; x++) {
+      let y = 1;
+      for (; y < h; y++) {
+        const i = y * w + x;
+        if ((r[i] - r[i - w]) ** 2 + (g[i] - g[i - w]) ** 2 + (b[i] - b[i - w]) ** 2 >= 14 ** 2) break;
+      }
+      if (y === h) return null;
+      sum += y;
+    }
+    return sum / band;
+  };
+  const last = w - band;
+  const a = height(0), b1 = height(Math.floor(last / 2)), b2 = height(Math.ceil(last / 2)), c = height(last);
+  if ([a, b1, b2, c].includes(null)) return 0;
+  return (b1 + b2 - a - c) / 2;
+}
+
 // lumaPct: the p-th percentile (default 50) of the luma (0 to 255, as shown) in the region.
 export function lumaPct(img, { region: box, p = 50 } = {}) {
   return at(sorted(region(img, box).l), p);
@@ -1172,4 +1197,4 @@ export function straightRun(img, { region: box, pct = 80, tol = 8, gap = 3, step
   return best;
 }
 
-export const MEASURES = { darkPieces, blobRelief, tileRepeat, straightRun, fray, outlineWidth, foamCover, foamLight, foamRepeat, foamBig, foamWays, foamWind, foamLong, lumaPct, brightColour, meanColour, cover, coverRise, coverFall, exposureStep, balanceStep, lumaRise, flatPlate, clumping, regularity, spectrumPeak, detailScale, specksCv, speckDensity, grain, pixelPairs, verticalWalls, edgeRatio, relief, blobSize, lineDip, columnJump, patchStops, stars, starLight, starColour, starDrift, starShape, texture, fringe, rollEven, rollLong };
+export const MEASURES = { darkPieces, blobRelief, tileRepeat, straightRun, fray, outlineWidth, foamCover, foamLight, foamRepeat, foamBig, foamWays, foamWind, foamLong, edgeBow, lumaPct, brightColour, meanColour, cover, coverRise, coverFall, exposureStep, balanceStep, lumaRise, flatPlate, clumping, regularity, spectrumPeak, detailScale, specksCv, speckDensity, grain, pixelPairs, verticalWalls, edgeRatio, relief, blobSize, lineDip, columnJump, patchStops, stars, starLight, starColour, starDrift, starShape, texture, fringe, rollEven, rollLong };

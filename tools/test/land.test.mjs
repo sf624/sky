@@ -184,11 +184,11 @@ test('the index keeps the running mean and a new tile wakes the renderer', () =>
     return text.slice(i, j);
   };
   const step = new Function('land', 'lookPast', 'wind', `
-    const LAND_ON = true, state = { wind }, aurora = null, builtHaze = 0, altSeen = 3;
+    const LAND_ON = true, state = { wind, low: { wet: 0 }, seat: 0 }, aurora = null, builtHaze = 0, altSeen = 3;
     const v = { cloud: 0 }, lowKey = () => '', midOn = false, turned = 0;
     const reset = false;
     ${part('const landEasing =', 'if (LAND_ON) landSay(')}
-    ${part('const look = [!!aurora,', 'const moved =')}
+    ${part('const wetSeat =', 'const moved =')}
     ${part('const lit = !reset && look', '\n')}
     return { look, lit, landEasing };
   `);

@@ -78,6 +78,10 @@ These are read directly.
 | `yaw` | the sun's direction as a `yaw`, + 65 | Direction of view, degrees: 0 south, 90 west, -90 east. A larger `yaw` turns the view to the right (clockwise seen from above) |
 | `pitch` | -8 | Elevation of the view, degrees, up positive. Not clamped (a drag clamps to 90: straight up or down) |
 | `heading` | `yaw` - 60 | Direction flown at the start, degrees, as `yaw` (0 south, 90 west; the HUD shows it as a compass bearing, 180 more). The aircraft can turn from it (see [design.md](design.md#steering)) |
+| `wing` | off | `left` (also `1`) or `right` for a view from a seat behind the wing. Without a `yaw` in the address the eye turns 85° towards that wing from the heading. Other values leave the wing and glass off. |
+| `row` | `aft` | With a wing showing, `wing` selects the closer view over the wing. It uses a 34° vertical field. The default yaw is 77.5° towards the wing and the default pitch is −7°. Explicit `yaw` and `pitch` take precedence. |
+| `flaps` | `auto` | A window seat follows the flight by default. Use `up`, `takeoff`, `landing` or `ground` to hold a position. Only `ground` raises the spoilers. A link starts at the chosen position. Changes in flight move the wing surfaces in sequence without changing the flight path. |
+| `pane` | 1 | `0` disables scattering and reflections while the wing is visible. |
 | `bank` | 0 | The aircraft's bank, degrees, right wing down positive, clamped to ±60. In flight it turns; at speed 0 it only tilts the view |
 | `climb` | 0 | The aircraft's climb, degrees, nose up positive, clamped to ±15. In flight the altitude changes; at speed 0 it only tilts the view |
 | `stick` | none | `1`: shows the steering stick, which otherwise shows only on a touch screen (`pointer: coarse`) |
@@ -776,10 +780,12 @@ fetches every file it lists at once before the renderer is made, and a
 `<link rel="preload" as="fetch" href="glsl/….glsl" crossorigin>` in the head
 of `index.html`; a unit test checks that the list, the folder and the links
 agree, and that every name the renderer links is listed. `.gitattributes` keeps them at LF line ends. The
-vertex shader is a string in `js/renderer.js` (`VS`).
+full-screen vertex shader is a string in `js/renderer.js` (`VS`). The
+wing uses `wingVertex` in `js/seat.js`.
 
 A file that several shaders include stands directly in `glsl/`, like
-`tone.glsl` for the scene, meter and dazzle. List it once in the parts
+`tone.glsl` for the scene, meter, dazzle, wing and pane, or
+`window.glsl` for the pane and dazzle. List it once in the parts
 of each root that includes it and preload it once. The scene's own
 parts, 28 files below the root `glsl/scene.glsl`, are in
 `glsl/scene/` (the table of the parts is in

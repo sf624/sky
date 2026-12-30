@@ -28,6 +28,12 @@ import { named, choice, level } from './quality.js';
       quality: level || (named(choice) ? choice : 'auto'), pixels: pixels.value,
       hud: hudOn ? 1 : 0, lang: LANG,
     };
+    if (state.seat) {
+      q.wing = state.seat < 0 ? 'left' : 'right';
+      if (!state.pane) q.pane = 0;
+      if (state.overWing) q.row = 'wing';
+      if (state.flaps !== 'auto') q.flaps = state.flaps;
+    }
     // Keep the low layer as setLow left it. Rounding its base can change
     // the depth limit or put the layer on the other side of the tower limit.
     for (const k in state.low) if (state.low[k] !== LOW_FIRST[k]) q['low.' + k] = state.low[k];
