@@ -5,8 +5,8 @@ import { RG, WL, BR, MA, BO, W, WS, DEPTH_MU, DEPTH_R, depths, buildDepths, NMU,
 import { lowUniform, lowKey, lowLimit, lowLightKey, midUniform, midKey, state, setBuiltHaze, builtHaze } from './state.js';
 import { GRID, SLOTS, starData, buildStars } from './stars.js';
 import { NIGHT, smooth01, ciLightsFor, DAY_BALANCE, alongLine, PICTURE_WHITE, pictureShare, dayCloud, warmGround, landLimit, placeOn, BALANCE_TIME, BALANCE_STILL, lumOf, DECK_LIGHT, SKY_UNIT, meets, litHaze, litBy, dayLights, balanceFor, DAY_SATURATION, saturationFor, nightEyeFor, nightGreyFor, nightDarkFor, shownFor, ISUN, CD, ROD_HALF, MESOPIC, moonLux, starMoonFor, starGapFor, airLevel, moonAirFor, exposureFor } from './exposure.js';
-import { fixedScale, NO_ENLARGE, LAND_ON, GREYS_ON } from './flags.js';
-import { orbitShare, placed, landPlace, landBearing, landWindow, landFrame, bigOn } from './world.js';
+import { fixedScale, NO_ENLARGE, LAND_ON, RELIEF_ON, GREYS_ON } from './flags.js';
+import { orbitShare, placed, landPlace, landBearing, landWindow, landAxes, bigOn } from './world.js';
 import { cameraOf } from './camera.js';
 import { eye, station, admitted, cupolaPass } from './cupola.js';
 import { nextFrame, soon, slices, shadowLayers } from './slices.js';
@@ -14,7 +14,10 @@ import { countMemory, countDraws, sceneSource } from './gl.js';
 import { prepareMiddle } from './compiler.js';
 import { shaderText, shaderFiles, starBytes } from './shaders.js';
 import { withDefines, nameLog } from './glsl.js';
+import { COLOUR_LAYERS, GLOBAL, RELIEF_LAYERS, PATCH, nextPatch, refineRelief, reliefDecoder, groundHeight, groundOrigin } from './relief.js';
+import { celestial } from './celestial.js';
 import { landSayPlace } from './labels.js';
+import { mapNotice } from './loading.js';
 import { auroraFor, auroraClock, LINES } from './aurora.js';
 import { playing, pace } from './controls.js';
   const WEAK_CHROMA = [0.3, 0.8];
@@ -91,13 +94,12 @@ import { playing, pace } from './controls.js';
     // it averages along the strip instead of blurring across it.
     const aniso = gl.getExtension('EXT_texture_filter_anisotropic');
     const anisotropy = aniso && Math.min(8, gl.getParameter(aniso.MAX_TEXTURE_MAX_ANISOTROPY_EXT));
-    // ?land=1: once the first picture is shown, land/tiles.json is fetched
-    // (the tiles there are of each level), the array on unit 31 is made
-    // (LAND_LAYERS layers of the tiles' size, all mips: see land.glsl), and
-    // level 0's eight tiles are asked for; then, every frame, the windows of
-    // levels 1 and 2 round the eye (landTick). A tile is fetched and decoded
-    // off the main thread, put on in one task of its own (its layer, then the
-    // array's mipmaps), and fades in over LAND_FADE ms of the page's time.
+    // ?land=1 starts the index and prepares the map after the first
+    // picture. The colour array on unit 31 has COLOUR_LAYERS layers
+    // with mips. Elevation and land cover use separate arrays. Their
+    // moving windows share the slot table with the colour tiles.
+    // Each tile is decoded off the main thread, uploaded in its own
+    // task and faded in over LAND_FADE ms of the page's time.
     // The nearest wanted tile goes first, LAND_FETCHES at a time. Until level
     // 0 is there, and if it fails, the sea is drawn. (One global image,
     // fetched and decoded while the programs compiled, held the first picture
@@ -110,12 +112,23 @@ import { playing, pace } from './controls.js';
     // per layer, the page's time it came, null until a frame sees it; want:
     // per layer, the tile its window wants there.)
     // (LAND_WAIT: the time limit of a tile's fetch, ms; LAND_RETRY, LAND_TRIES: see landMiss.)
-    const LAND_LAYERS = 40, LAND_FADE = 500, LAND_FETCHES = 2, LAND_DIR = 'land/', LAND_WAIT = 20000, LAND_RETRY = 2000, LAND_TRIES = 4;
+    const FIRST_COVER = COLOUR_LAYERS + RELIEF_LAYERS, COVER_SIZE = 1024;
+    const LAND_LAYERS = FIRST_COVER + 4, LAND_FADE = 500, LAND_FETCHES = 2, LAND_DIR = 'land/', LAND_WAIT = 20000, LAND_RETRY = 2000, LAND_TRIES = 4;
+    // A quality change keeps state but replaces all tile storage.
+    // Tile arrivals can lift a parked eye without going through the
+    // controls or the flight loop. Refresh the light at the new horizon.
+    const setGround = height => {
+      const alt = state.alt;
+      state.terrain = height;
+      if (state.alt !== alt) celestial();
+    };
+    setGround(0);
     const land = { state: LAND_ON ? 'waiting' : 'off', ms: 0, strip: 0, bytes: 0, tiles: 0, version: 0, seen: 0, fading: 0,
       slots: new Float32Array(4 * LAND_LAYERS).fill(-1), since: new Array(LAND_LAYERS).fill(-1), want: new Array(LAND_LAYERS).fill(''),
       queue: [], fetching: 0, putting: 0, failed: new Set(), tries: new Map(), gone: new Set(), hosts: new Map(), at: [],
-      eye: new Float32Array(4), levels: null };
-    window.__land = () => ({ state: land.state, ms: land.ms, strip: land.strip, bytes: land.bytes, tiles: land.tiles,
+      eye: new Float32Array(4), levels: null, heights: [], relief: false };
+    window.__land = () => ({ state: land.state, relief: land.relief, terrain: state.terrain, altitude: state.alt,
+      ms: land.ms, strip: land.strip, bytes: land.bytes, tiles: land.tiles, cover: land.covers || 0, detail: land.detail || 0, patches: land.patches || 0,
       waiting: land.queue.length + land.fetching, fading: land.fading, place: landPlace().map(x => x / RAD), sun: state.sun,
       placed: state.placed && state.placed.sun, heading: landBearing(state.heading), failed: [...land.failed], tries: [...land.tries] });
     // A tile of level k, (ix, iy), for a layer: wanted there (want), and its
@@ -128,9 +141,22 @@ import { playing, pace } from './controls.js';
       // (A tile of land that the index's only leaves out is not known: see landFetch.)
       const known = !(host && host.down) && !land.gone.has(key) && !(has && L.only && !L.only.has(xy));
       land.want[layer] = key;
+      if (k === 3 || k === 4) land.heights[layer] = null;
       land.slots.set([ix, iy, 0, known && !has ? 0 : -1], 4 * layer);
       land.since[layer] = land.slots[4 * layer + 3] === 0 ? null : -1;
       if (known && has && !land.failed.has(key) && !land.tries.has(key)) land.queue.push({ k, ix, iy, layer, key });
+    };
+    // The eye may have left a tile since a retry was queued or decoded.
+    // Release its retry and host lock too, or the map will wait forever.
+    const landDiscard = t => {
+      if (land.state === 'failed') return true;
+      const host = land.hosts.get(land.levels[t.k].url);
+      if (!lost && land.want[t.layer] === t.key && !host?.down) return false;
+      land.tries.delete(t.key);
+      if (host?.probe === t.key) host.probe = null;
+      // This may be the last outstanding retry on an otherwise still page.
+      if (!lost && wake) wake();
+      return true;
     };
     // A tile that did not come (t; net: no answer, the host not reached, or
     // not allowed by CORS): tried again after LAND_RETRY ms, four times as
@@ -142,6 +168,7 @@ import { playing, pace } from './controls.js';
     // alone (its probe) until it answers; if it never does, it is down, and
     // its level stays the coarser one's for the session.
     const landMiss = (t, err, net) => {
+      if (landDiscard(t)) return;
       const host = land.hosts.get(land.levels[t.k].url);
       if (host && net) {
         if (host.probe && host.probe !== t.key) { land.queue.push(t); return; }
@@ -156,7 +183,7 @@ import { playing, pace } from './controls.js';
           if (host.probe === t.key) {
             host.probe = null;
             host.down = true;
-            land.queue = land.queue.filter(q => land.levels[q.k].url !== land.levels[t.k].url);
+            land.queue = land.queue.filter(q => !landDiscard(q));
           }
         } else {
           land.failed.add(t.key);
@@ -167,13 +194,7 @@ import { playing, pace } from './controls.js';
       }
       land.tries.set(t.key, n);
       setTimeout(() => {
-        if (lost || land.want[t.layer] !== t.key) {
-          land.tries.delete(t.key);
-          if (host && host.probe === t.key) host.probe = null;
-          landPump();
-          return;
-        }
-        land.queue.push(t);
+        if (!landDiscard(t)) land.queue.push(t);
         landPump();
       }, LAND_RETRY * 4 ** (n - 1));
     };
@@ -186,11 +207,145 @@ import { playing, pace } from './controls.js';
       gl.deleteQuery(q);
       if (!gl.getParameter(landTimer.GPU_DISJOINT_EXT)) console.info(`Sky: land tile ${key}, GPU ${(ns / 1e6).toFixed(2)} ms`);
     };
-    const landPut = (t, bitmap) => {
-      if (lost || land.want[t.layer] !== t.key) { bitmap.close(); return; }
-      const t0 = performance.now();
-      const q = landTimer && gl.createQuery();
-      if (q) gl.beginQuery(landTimer.TIME_ELAPSED_EXT, q);
+    // Heights use no colour channels or mipmaps. Unit 30 holds a 3-D
+    // texture in the cloud programs and this array in the land pass.
+    const reliefStart = () => {
+      gl.activeTexture(gl.TEXTURE30);
+      try {
+        land.decode = reliefDecoder(land.size);
+        land.elevation = gl.createTexture();
+        gl.bindTexture(gl.TEXTURE_2D_ARRAY, land.elevation);
+        gl.texStorage3D(gl.TEXTURE_2D_ARRAY, 1, gl.R16F, land.size, land.size, RELIEF_LAYERS);
+        gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+        gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+        gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+        gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+        if (gl.getError() !== gl.NO_ERROR) throw new Error('cannot allocate the height array');
+      } catch (err) {
+        if (land.elevation) gl.deleteTexture(land.elevation);
+        land.decode = null;
+        land.relief = false;
+        console.warn('Sky: using the flat map:', err);
+      }
+      gl.activeTexture(gl.TEXTURE0);
+    };
+    // Four 2° tiles at the original water mask's sampling. Each byte
+    // describes four cells. Unit 22 has a separate 3D cloud texture.
+    const coverStart = () => {
+      gl.activeTexture(gl.TEXTURE22);
+      land.cover = gl.createTexture();
+      gl.bindTexture(gl.TEXTURE_2D_ARRAY, land.cover);
+      gl.texStorage3D(gl.TEXTURE_2D_ARRAY, 1, gl.R8, COVER_SIZE, COVER_SIZE, 4);
+      gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+      gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+      if (gl.getError() !== gl.NO_ERROR) {
+        gl.deleteTexture(land.cover);
+        land.cover = null;
+      } else {
+        gl.activeTexture(gl.TEXTURE2);
+        land.parcels = gl.createTexture();
+        gl.bindTexture(gl.TEXTURE_2D, land.parcels);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+        if (anisotropy) gl.texParameterf(gl.TEXTURE_2D, aniso.TEXTURE_MAX_ANISOTROPY_EXT, anisotropy);
+      }
+      gl.activeTexture(gl.TEXTURE0);
+    };
+    // The parcel texture is shared by all cover tiles. Fetch it on
+    // the first successful upload. Until then the small marks are off.
+    const loadParcels = async (retry = true) => {
+      const stop = new AbortController(), limit = setTimeout(() => stop.abort(), LAND_WAIT);
+      let bitmap;
+      land.putting++;
+      try {
+        const r = await fetch(LAND_DIR + 'parcels.webp', { signal: stop.signal });
+        if (!r.ok) throw new Error(`HTTP ${r.status}`);
+        const blob = await r.blob();
+        bitmap = await createImageBitmap(blob, { premultiplyAlpha: 'none', colorSpaceConversion: 'none' });
+        if (lost || land.state !== 'ready') return;
+        gl.activeTexture(gl.TEXTURE2);
+        gl.bindTexture(gl.TEXTURE_2D, land.parcels);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, bitmap.width, bitmap.height, 0, gl.RGBA, gl.UNSIGNED_BYTE, bitmap);
+        gl.generateMipmap(gl.TEXTURE_2D);
+        if (gl.getError() !== gl.NO_ERROR) throw new Error('parcel upload failed');
+        land.bytes += blob.size;
+        land.parcelSince = null;
+        land.version++;
+      } catch (err) {
+        if (!lost && land.state === 'ready') {
+          if (retry && (stop.signal.aborted || err instanceof TypeError)) {
+            // Keep the map busy until the retry starts or the view goes away.
+            await new Promise(resolve => setTimeout(resolve, LAND_RETRY));
+            if (!lost && land.state === 'ready') loadParcels(false);
+          } else console.warn('Sky: keeping the coarse ground colour:', err);
+        }
+      } finally {
+        clearTimeout(limit);
+        bitmap?.close();
+        land.putting--;
+        if (!lost) gl.activeTexture(gl.TEXTURE0);
+        if (!lost && wake) wake();
+      }
+    };
+    const coverPut = (layer, bitmap) => {
+      gl.activeTexture(gl.TEXTURE22);
+      gl.bindTexture(gl.TEXTURE_2D_ARRAY, land.cover);
+      gl.texSubImage3D(gl.TEXTURE_2D_ARRAY, 0, 0, 0, layer - FIRST_COVER, COVER_SIZE, COVER_SIZE, 1, gl.RED, gl.UNSIGNED_BYTE, bitmap);
+      if (gl.getError() !== gl.NO_ERROR) throw new Error('cover upload failed');
+      land.covers = (land.covers || 0) + 1;
+      if (land.covers === 1) loadParcels();
+    };
+    const heightPut = (layer, km) => {
+      gl.activeTexture(gl.TEXTURE30);
+      gl.bindTexture(gl.TEXTURE_2D_ARRAY, land.elevation);
+      gl.texSubImage3D(gl.TEXTURE_2D_ARRAY, 0, 0, 0, layer - COLOUR_LAYERS, land.size, land.size, 1, gl.RED, gl.FLOAT, km);
+      if (gl.getError() !== gl.NO_ERROR) throw new Error('height upload failed');
+    };
+    const reliefPut = (layer, bitmap) => {
+      const { codes, km } = land.decode(bitmap);
+      heightPut(layer, km);
+      land.heights[layer] = codes;
+    };
+    // The nearest patch first, one job at a time. Never upload a
+    // finished patch into a slot the flight has since reused.
+    let building = false;
+    const buildPatch = async ({ ix, iy, layer, codes, key }) => {
+      const cancelled = () => lost || land.state !== 'ready' || land.want[layer] !== key || state.selectedAlt >= 200;
+      building = true;
+      land.putting++;
+      try {
+        await soon();
+        if (cancelled()) return;
+        const km = new Float32Array(land.size * land.size);
+        await slices([refineRelief(codes, ix, iy, km, cancelled)], () => {}, soon);
+        if (cancelled()) return;
+        heightPut(layer, km);
+        land.heights[layer] = km;
+        land.slots[4*layer+3] = 1;
+        land.since[layer] = null;
+        land.version++;
+        land.patches = 1 + (land.patches || 0);
+      } catch (err) {
+        // A patch is optional. Leave the original grid visible here.
+        if (!cancelled()) {
+          land.slots[4*layer+3] = 0;
+          console.warn('Sky: could not refine the height grid:', err);
+        }
+      } finally {
+        if (!lost) gl.activeTexture(gl.TEXTURE0);
+        land.putting--;
+        building = false;
+        if (!lost && wake) wake();
+      }
+    };
+    const patchTick = (px, py) => {
+      const x = px/PATCH.deg, y = py/PATCH.deg;
+      const patch = landWindow(x, y, PATCH.cols, PATCH.rows, land.at[5], 2);
+      land.at[5] = patch.at;
+      const todo = nextPatch(land, patch, x, y, building);
+      if (todo) buildPatch(todo);
+    };
+    const colourPut = (layer, bitmap) => {
       // The tile and its mips are made in a texture of one layer (land.one),
       // and copied into its layer of the array, level by level: the array's
       // own generateMipmap made the mips of all 40 layers for each tile
@@ -204,14 +359,30 @@ import { playing, pace } from './controls.js';
       gl.bindTexture(gl.TEXTURE_2D_ARRAY, land.texture);
       for (let i = 0, n = land.size; i < land.mips; i++, n = Math.max(1, n >> 1)) {
         gl.framebufferTexture2D(gl.READ_FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, land.one, i);
-        gl.copyTexSubImage3D(gl.TEXTURE_2D_ARRAY, i, 0, 0, t.layer, 0, 0, n, n);
+        gl.copyTexSubImage3D(gl.TEXTURE_2D_ARRAY, i, 0, 0, layer, 0, 0, n, n);
       }
       gl.framebufferTexture2D(gl.READ_FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, null, 0);
       gl.bindFramebuffer(gl.READ_FRAMEBUFFER, read);
       gl.bindTexture(gl.TEXTURE_2D, null);
-      gl.activeTexture(gl.TEXTURE0);
-      if (q) { gl.endQuery(landTimer.TIME_ELAPSED_EXT); landGpu(q, t.key); }
-      bitmap.close();
+    };
+    const landPut = (t, bitmap) => {
+      if (landDiscard(t)) { bitmap.close(); return; }
+      const t0 = performance.now();
+      const q = landTimer && gl.createQuery();
+      if (q) gl.beginQuery(landTimer.TIME_ELAPSED_EXT, q);
+      try {
+        if (t.k === 5) coverPut(t.layer, bitmap);
+        else if (t.k >= 3) reliefPut(t.layer, bitmap);
+        else colourPut(t.layer, bitmap);
+      } catch (err) {
+        landMiss(t, err, false);
+        return;
+      } finally {
+        gl.activeTexture(gl.TEXTURE0);
+        if (q) { gl.endQuery(landTimer.TIME_ELAPSED_EXT); landGpu(q, t.key); }
+        bitmap.close();
+      }
+      land.tries.delete(t.key);
       const ms = performance.now() - t0;
       land.ms += ms;
       land.strip = Math.max(land.strip, ms);
@@ -227,15 +398,17 @@ import { playing, pace } from './controls.js';
     // The next tiles, the nearest to the eye first (in its level's tiles; level 0 before all).
     const landPump = () => {
       while (land.fetching < LAND_FETCHES && land.queue.length) {
-        land.queue = land.queue.filter(t => land.want[t.layer] === t.key);
+        land.queue = land.queue.filter(t => !landDiscard(t));
         // (Not to a host being asked through its probe: they wait.)
         const free = t => { const h = land.hosts.get(land.levels[t.k].url); return !h || !h.probe || h.probe === t.key; };
         if (!land.queue.some(free)) break;
         const far = t => {
-          if (t.k === 0) return -1;
-          const e = t.k === 1 ? land.eye.subarray(0, 2) : land.eye.subarray(2, 4), cols = land.levels[t.k].cols;
-          const dx = Math.abs(t.ix + 0.5 - e[0]);
-          return Math.max(Math.min(dx, cols - dx), Math.abs(t.iy + 0.5 - e[1])) + 0.5 * t.k;
+          if (t.k === 0) return -2;
+          if (t.k === 3) return -1;
+          const e = t.k === 2 ? land.eye.subarray(2, 4) : land.eye, cols = land.levels[t.k].cols;
+          const factor = t.k === 5 ? 9 : t.k === 4 ? 2 : 1;
+          const dx = Math.abs(t.ix + 0.5 - factor * e[0]);
+          return Math.max(Math.min(dx, cols - dx), Math.abs(t.iy + 0.5 - factor * e[1])) + (t.k === 2 ? 1.0 : 0.5);
         };
         let best = -1;
         for (let i = 0; i < land.queue.length; i++) if (free(land.queue[i]) && (best < 0 || far(land.queue[i]) < far(land.queue[best]))) best = i;
@@ -249,11 +422,17 @@ import { playing, pace } from './controls.js';
           land.bytes += b.size;
           return createImageBitmap(b, { premultiplyAlpha: 'none', colorSpaceConversion: 'none' });
         }).then(bitmap => {
-          land.tries.delete(t.key);
+          const size = t.k === 5 ? COVER_SIZE : land.size;
+          if (bitmap.width !== size || bitmap.height !== size) {
+            bitmap.close();
+            throw new Error('wrong tile size');
+          }
           const host = land.hosts.get(land.levels[t.k].url);
           if (host && host.probe === t.key) host.probe = null;
           land.putting++;
-          setTimeout(() => { land.putting--; landPut(t, bitmap); }, 0);
+          const put = () => setTimeout(() => { land.putting--; landPut(t, bitmap); }, 0);
+          if (land.warm) land.warm.then(put);
+          else put();
         }).catch(err => landMiss(t, stop.signal.aborted ? `no answer in ${LAND_WAIT} ms` : err, stop.signal.aborted || err instanceof TypeError)).finally(() => {
           clearTimeout(limit);
           land.fetching--;
@@ -266,7 +445,7 @@ import { playing, pace } from './controls.js';
     // its window round it, where its level fades out; a tile leaving it is
     // further than that, and its layer is taken at once), and the fades.
     const landTick = now => {
-      if (!land.levels) return;
+      if (land.state !== 'ready') return;
       const [lat, lon] = landPlace();
       const px = ((lon / RAD + 180) % 360 + 360) % 360, py = 90 - lat / RAD;
       for (const k of [1, 2]) {
@@ -277,6 +456,19 @@ import { playing, pace } from './controls.js';
         land.at[k] = w.at;
         for (const [ix, iy, slot] of w) landWant(k, ix, iy, 8 + 16 * (k - 1) + slot);
       }
+      if (land.relief) {
+        const L = land.levels[4];
+        const w = landWindow(px / L.deg, py / L.deg, L.cols, L.rows, land.at[4], 2);
+        land.at[4] = w.at;
+        for (const [ix, iy, slot] of w) landWant(4, ix, iy, COLOUR_LAYERS + GLOBAL + slot);
+        if (state.selectedAlt < 200) patchTick(px, py);
+        if (land.cover && state.selectedAlt < 68) {
+          const c = land.levels[5];
+          const tiles = landWindow(px / c.deg, py / c.deg, c.cols, c.rows, land.at[6], 2);
+          land.at[6] = tiles.at;
+          for (const [ix, iy, slot] of tiles) landWant(5, ix, iy, FIRST_COVER + slot);
+        }
+      }
       land.fading = 0;
       for (let l = 0; l < LAND_LAYERS; l++) {
         if (land.since[l] === null) land.since[l] = now;
@@ -285,6 +477,12 @@ import { playing, pace } from './controls.js';
         land.slots[4 * l + 2] = f;
         if (f < 1) land.fading += 1 - f;
       }
+      if (land.parcelSince === null) land.parcelSince = now;
+      if (land.parcelSince !== undefined) {
+        land.detail = Math.min(1, Math.max(0, (now - land.parcelSince) / LAND_FADE));
+        land.fading += 1 - land.detail;
+      }
+      setGround(land.relief ? groundHeight(land, px, py, state.selectedAlt) : 0);
       landPump();
     };
     // data-land on the hero tells the test tools when the tiles the view
@@ -293,31 +491,55 @@ import { playing, pace } from './controls.js';
     // others, or while a tile waits to be tried again. (Not there without ?land=1.) eased: whether this frame is
     // still easing to the tiles (landEasing).
     const landHero = document.querySelector('.hero');
-    if (LAND_ON && landHero) landHero.dataset.land = 'loading';
+    const notice = LAND_ON && mapNotice(landHero.querySelector('.map-status'));
+    if (LAND_ON) {
+      landHero.dataset.land = 'loading';
+      notice('loading', false);
+    }
     const landSay = eased => {
       const busy = land.state !== 'ready' || land.queue.length || land.fetching || land.putting || land.tries.size || land.fading > 0 || eased;
       const v = land.state === 'failed' || land.failed.size ? 'failed' : busy ? 'loading' : 'ready';
-      if (landHero && landHero.dataset.land !== v) landHero.dataset.land = v;
+      if (landHero.dataset.land !== v) landHero.dataset.land = v;
+      notice(v, land.state === 'failed');
+    };
+    const landStop = err => {
+      if (lost) return;
+      land.state = 'failed';
+      land.queue.length = 0;
+      land.tries.clear();
+      land.fading = 0;
+      setGround(0);
+      for (const t of [land.elevation, land.cover, land.parcels, land.texture, land.one]) if (t) gl.deleteTexture(t);
+      land.heights.length = 0;
+      land.decode = null;
+      console.error('Sky: no land:', err);
+      if (wake) wake();
     };
     const landFetch = () => {
       land.state = 'loading';
-      fetch(`${LAND_DIR}tiles.json`).then(r => {
+      const index = fetch(`${LAND_DIR}tiles.json`).then(r => {
         if (!r.ok) throw new Error(`${LAND_DIR}tiles.json: HTTP ${r.status}`);
         return r.json();
-      }).then(m => {
+      });
+      Promise.all([index, prepareLand()]).then(async ([m]) => {
         if (lost) return;
         if (m.size !== 1112 || m.border !== 16 || m.levels.length !== 3) throw new Error('land/tiles.json: not the tiles fs reads');
         // (A level's base: where its tiles are, beside the page if empty; on another host, fetched with CORS. only, if
         // there: the tiles of land that are there, the others left to the coarser level; the test tools' index has
         // it, the page's never.)
-        land.levels = m.levels.map(L => ({ ...L, land: new Set(L.land), only: L.only && new Set(L.only), url: new URL(L.base || LAND_DIR, location.href).href }));
+        land.relief = RELIEF_ON && m.relief?.length === 2;
+        const levels = land.relief ? m.levels.concat(m.relief, m.cover || []) : m.levels;
+        land.levels = levels.map(L => ({
+          ...L, land: new Set(L.land), only: L.only && new Set(L.only),
+          url: new URL(L.base || LAND_DIR, location.href).href,
+        }));
         for (const L of land.levels) if (L.base) land.hosts.set(L.url, { probe: null, down: false });
         gl.activeTexture(gl.TEXTURE31);
         land.texture = gl.createTexture();
         gl.bindTexture(gl.TEXTURE_2D_ARRAY, land.texture);
         land.size = m.size;
         land.mips = Math.floor(Math.log2(m.size)) + 1;
-        gl.texStorage3D(gl.TEXTURE_2D_ARRAY, land.mips, gl.SRGB8_ALPHA8, m.size, m.size, LAND_LAYERS);
+        gl.texStorage3D(gl.TEXTURE_2D_ARRAY, land.mips, gl.SRGB8_ALPHA8, m.size, m.size, COLOUR_LAYERS);
         gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
         gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
         gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
@@ -330,6 +552,9 @@ import { playing, pace } from './controls.js';
         gl.bindTexture(gl.TEXTURE_2D, null);
         land.frame = gl.createFramebuffer();
         gl.activeTexture(gl.TEXTURE0);
+        // getError can block on the whole allocation. Let the driver
+        // finish first, before any tile upload can consume the error.
+        await settle();
         // (Out of memory for the array, some 280 MB: the land stays off, the page goes on.)
         if (gl.getError() === gl.OUT_OF_MEMORY) {
           gl.deleteTexture(land.texture);
@@ -337,15 +562,37 @@ import { playing, pace } from './controls.js';
           gl.deleteFramebuffer(land.frame);
           throw new Error('out of memory for the tiles');
         }
-        for (let iy = 0; iy < 2; iy++) for (let ix = 0; ix < 4; ix++) landWant(0, ix, iy, ix + 4 * iy);
+        // Request the coarse tile under the aircraft before distant
+        // continents. The texture layer still belongs to the same tile.
+        const [lat, lon] = landPlace();
+        const first = Math.floor((lon / RAD + 180) / 90) % 4 + (lat > 0 ? 0 : 4);
+        for (let i = 0; i < 8; i++) {
+          const slot = (first + i) % 8;
+          landWant(0, slot % 4, Math.floor(slot / 4), slot);
+        }
+        if (land.relief) reliefStart();
+        if (land.relief && land.levels[5]) coverStart();
+        if (land.relief) for (let iy = 0; iy < 2; iy++) for (let ix = 0; ix < 4; ix++) landWant(3, ix, iy, COLOUR_LAYERS + ix + 4 * iy);
+        // Some drivers finish compiling on the first draw. Let that
+        // happen on the existing one-pixel target before a bitmap
+        // upload could block the main thread behind the draw.
+        gl.bindFramebuffer(gl.FRAMEBUFFER, material.target);
+        gl.useProgram(mapProgram);
+        gl.uniform1i(place(mapProgram, 'uHeight'), land.relief ? 30 : 31);
+        gl.uniform1i(place(mapProgram, 'uCover'), land.cover ? 22 : 31);
+        gl.uniform1i(place(mapProgram, 'uParcels'), 2);
+        gl.uniform2f(place(mapProgram, 'uRes'), 1, 1);
+        gl.drawArrays(gl.TRIANGLES, 0, 3);
+        gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+        gl.useProgram(prog);
+        land.warm = settle().catch(err => {
+          if (!lost) console.warn('Sky: could not wait for the map program:', err);
+        }).finally(() => { land.warm = null; });
         land.state = 'ready';
         mark('land tiles.json');
         landPump();
         if (wake) wake();
-      }).catch(err => {
-        land.state = 'failed';
-        console.error('Sky: no land:', err);
-      });
+      }).catch(landStop);
     };
     // A renderer without a GPU (SwiftShader, llvmpipe, Microsoft's Basic
     // Render Driver) would build the cirrus's ice for minutes: it builds it
@@ -500,6 +747,27 @@ import { playing, pace } from './controls.js';
     if (!parallelD3D && ciProg) await settle();
     // (With the middle clouds' lines if the page starts with middle clouds: see `mid`.)
     const midFirst = state.mid > 0;
+    // Land has its own pass so its textures don't exceed the scene's
+    // sampler budget. Compile only after the first picture, alongside
+    // the map request. Every startup program stays identical at sea.
+    let mapProgram = null;
+    const prepareLand = async () => {
+      // Give the browser a chance to present the sky before starting
+      // the extra compile. Drain it as for the startup programs.
+      await nextFrame();
+      alive();
+      const p = link('fs', '#define LAND_PASS');
+      if (!parallelD3D) await settle();
+      const list = [p];
+      do {
+        await nextFrame();
+        alive();
+      } while (!through(list));
+      checked(list);
+      fixedFor(p);
+      gl.useProgram(prog);
+      mapProgram = p;
+    };
     const prog = link('fs', '', midFirst);
     if (!parallelD3D) await settle();
     // Let the compiler discard the other stage of the cloud pass in each
@@ -1162,10 +1430,10 @@ import { playing, pace } from './controls.js';
     C('uniform1i', 'uIce', 10);
     C('uniform1i', 'uIceWay', 11);
     C('uniform1i', 'uCiMap', 13);
-    // Keep the same programs with and without the map. An unused sampler
-    // still needs a compatible unit. While the map is off, uLandOn stays
-    // zero and uLand can share the waves' array without allocating a tile.
-    C('uniform1i', 'uLand', LAND_ON ? 31 : 4);
+    // Two programs, one unit: the tile array in the land pass, its
+    // integer output in the scene. No extra sampler in the scene.
+    C('uniform1i', 'uLand', 31);
+    C('uniform1i', 'uSurface', 31);
     if (LAND_ON) C('uniform4fv', 'uLandRGB', landBasis());
     C('uniform4fv', 'uBR', new Float32Array(BR));
     C('uniform4fv', 'uBO', new Float32Array(BO));
@@ -1251,6 +1519,28 @@ import { playing, pace } from './controls.js';
       auroraReady = true;
       return false;
     };
+    // A complete one-pixel texture keeps the integer sampler valid before
+    // the map is visible. Uploads into land.one also use this binding.
+    const material = { tex: null, target: null, w: 0, h: 0 };
+    const materialSize = (w, h) => {
+      gl.activeTexture(gl.TEXTURE31);
+      if (w === material.w && h === material.h) gl.bindTexture(gl.TEXTURE_2D, material.tex);
+      else {
+        if (material.tex) gl.deleteTexture(material.tex);
+        material.tex = gl.createTexture();
+        gl.bindTexture(gl.TEXTURE_2D, material.tex);
+        gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA32UI, w, h);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+        material.target ||= gl.createFramebuffer();
+        gl.bindFramebuffer(gl.FRAMEBUFFER, material.target);
+        gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, material.tex, 0);
+        if (w > 1 && gl.getError() !== gl.NO_ERROR) throw new Error('cannot allocate the land pass');
+        complete('the land pass');
+        material.w = w; material.h = h;
+      }
+      gl.activeTexture(gl.TEXTURE0);
+    };
     const hasPasses = (v, midOn) => (state.cirrus > 0 && ciProg) || v.cloud > 0 || midOn || aurora;
     const draw = (...args) => drawSteps(...args).next();
     function* drawSteps(v, cam, w, h, each, stage, vw = w, vh = h, probe = false) {
@@ -1261,6 +1551,24 @@ import { playing, pace } from './controls.js';
         tableHaze = builtHaze;
       }
       gl.viewport(0, 0, vw, vh);
+      let mapped = mapProgram && land.state === 'ready' && land.tiles > 0;
+      // When there is room, two texels above the picture hold the
+      // fractions of the sun and moon not hidden behind a ridge.
+      const rows = land.relief && h < rowLimit ? h + 1 : h;
+      if (stage === 1) {
+        if (mapped) {
+          try {
+            materialSize(w, rows);
+          } catch (err) {
+            landStop(err);
+            material.w = material.h = 0;
+            mapped = false;
+          }
+        }
+        if (!mapped) materialSize(1, 1);
+      }
+      const axes = LAND_ON && landAxes();
+      const here = mapped && land.relief && groundOrigin(axes, RG);
       const view = [
         ['uniform2f', 'uRes', w, h],
         ['uniformMatrix3fv', 'uCam', false, cam],
@@ -1301,7 +1609,16 @@ import { playing, pace } from './controls.js';
         ['uniform1f', 'uLightShare', state.lightShare],
         ['uniform2fv', 'uCiLights', ciLightsFor(v.alt)],
         ['uniform1f', 'uStage', stage],
-        ...(LAND_ON ? [['uniformMatrix3fv', 'uLandFrame', false, landFrame()], ['uniform1f', 'uLandOn', land.state === 'ready' ? 1 : 0], ['uniform4fv', 'uLandSlot', land.slots], ['uniform4fv', 'uLandEye', land.eye]] : []),
+        ...(LAND_ON ? [
+          ['uniformMatrix3fv', 'uLandFrame', false, new Float32Array(axes)],
+          ['uniform1f', 'uLandOn', mapped ? land.relief ? 2 : 1 : 0],
+          ['uniform4fv', 'uLandSlot', land.slots], ['uniform4fv', 'uLandEye', land.eye],
+        ] : []),
+        ...(here ? [
+          ['uniform3iv', 'uWholeKm', here.whole], ['uniform3fv', 'uPartKm', here.part],
+          ['uniform4fv', 'uCoverOrigin', here.cover], ['uniform4fv', 'uParcelOrigin', here.parcel],
+          ['uniform1f', 'uDetail', land.detail || 0],
+        ] : []),
         ...each,
       ];
       // The depth test lets the shaders' depth be written (Th, Tc, the distance).
@@ -1314,6 +1631,17 @@ import { playing, pace } from './controls.js';
         gl.drawArrays(gl.TRIANGLES, 0, 3);
       };
       const midOn = !!mid && mid.ready && state.mid > 0;
+      if (stage === 1) {
+        if (mapped) {
+          gl.viewport(0, 0, w, rows);
+          gl.bindFramebuffer(gl.FRAMEBUFFER, material.target);
+          gl.useProgram(mapProgram);
+          set(mapProgram, view);
+          gl.drawArrays(gl.TRIANGLES, 0, 3);
+          gl.viewport(0, 0, vw, vh);
+        }
+        gl.bindFramebuffer(gl.FRAMEBUFFER, shot.target);
+      }
       if (stage === 1 && hasPasses(v, midOn)) {
         // (The cirrus's may be coarser still: ciPass, Q_CI_PASS in fs.)
         const ciPass = Q.ciPass || Q.pass;
@@ -1671,6 +1999,9 @@ import { playing, pace } from './controls.js';
     gl.bufferData(gl.PIXEL_PACK_BUFFER, meterBytes.length, gl.STREAM_READ);
     gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
     const poll = () => {
+      // Even a signalled meter buffer can queue behind the first map
+      // draw on getBufferSubData. Keep the reading for the next frame.
+      if (land.warm) return;
       if (pack.fence) {
         // (After METER_WAIT frames it is taken anyway: some browsers tell
         // a fence has passed only on a later task, which a page stepped
@@ -2296,6 +2627,7 @@ import { playing, pace } from './controls.js';
       lap('');
       const fitted = fit();
       if (!fitted) return false;
+      if (LAND_ON) landTick(now);
       const v = view(), cam = cameraOf(v);
       lap('start');
       poll();
@@ -2346,7 +2678,6 @@ import { playing, pace } from './controls.js';
       // (The land's tiles as they come and fade in: like the exposure moving, the picture follows them within a few
       // frames, without starting its mean again: counted in the look, every tile restarted it, and a flight showed
       // the clouds' grain for half a second.)
-      if (LAND_ON) landTick(now);
       // The index alone adds no colour. Keep it out of the look too.
       const landEasing = LAND_ON && (land.fading > 0 || land.version !== land.seen);
       if (LAND_ON) land.seen = land.version;

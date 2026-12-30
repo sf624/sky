@@ -82,7 +82,7 @@ import { sound } from './sound.js';
     if (pitch) climb = clampTo(climb + pitch * PITCH_RATE * dt, CLIMB_MAX);
     const v = state.speed / 3600;                       // km/s
     // At the top and the bottom of the altitude's range the aircraft levels off.
-    const limited = v > 0 && (climb > 0 && state.alt >= ALT_MAX || climb < 0 && state.alt <= ALT_MIN);
+    const limited = v > 0 && (climb > 0 && state.alt >= ALT_MAX || climb < 0 && state.alt <= state.terrain + ALT_MIN);
     if (limited && !pitch) climb = toward(climb, 0, PITCH_RATE * dt);
     state.bank = bank;
     state.climb = climb;
@@ -102,7 +102,9 @@ import { sound } from './sound.js';
     state.place[0] = bigWrap(state.place[0] + ahead * Math.sin(h));
     state.place[1] = bigWrap(state.place[1] + ahead * Math.cos(h));
     if (LAND_ON) landStep(ahead * Math.sin(h), ahead * Math.cos(h));
-    if (climb && step) {
+    // A descent against the terrain floor must leave the chosen altitude
+    // alone. It will be reachable again on the other side of the ridge.
+    if (climb && step && !limited) {
       const was = state.alt;
       climbTo(state.alt + step * Math.sin(climb));
       state.climbed += state.alt - was;

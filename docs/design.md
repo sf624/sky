@@ -59,7 +59,7 @@ sun's dazzle does both. The wing and the pane use its sunlight scale.
 Each root includes it once. The page fetches
 the file only once.
 
-The scene also has 28 parts in `glsl/scene/` (step 5 of
+The scene also has parts in `glsl/scene/` (step 5 of
 [#4](https://github.com/sf624/sky/issues/4), December 2026). The root,
 `glsl/scene.glsl`, holds the `#version` line, one line
 `#include "scene/….glsl"` for each part, the blank lines between the
@@ -130,11 +130,12 @@ part's lines, so an error on it names a line past the root's end.
 | `pass/tops-map.glsl` | `main` of `TOPS_MAP`, with `topsBound` and `topAt`. |
 | `pass/air-table.glsl` | `main` of `AIR_LUT`. |
 | `pass/sky-light.glsl` | `main` of `SKY_LIGHT`, with `skyLightTexel`. |
-| `pass/view-ray.glsl` | `viewRay`, the pixel's ray: the code of the passes' `#else` branch before its inner frame, for the low and middle clouds' passes and the picture. |
+| `pass/view-ray.glsl` | `viewRay` gives the pixel's ray. The clouds and the scene read the surface distance through `surfaceEnd`. |
 | `pass/clouds.glsl` | `main` of `CLOUD_PASS`. |
 | `pass/mid-map.glsl` | `main` of `MID_MAP`. |
 | `pass/middle.glsl` | `main` of `MID_PASS`, with `midClouds`. |
-| `land.glsl` | The land probe (`?land=1`): its tiles, spectra, `landAt`, `addLand`. Only the final pass includes it. |
+| `land.glsl` | Map colours, spectra and lighting. `materialAt` samples the tiles, `materialRead` unpacks the result and `addLand` lights the surface. |
+| `pass/relief.glsl` | `LAND_PASS` finds the ground and computes slope, shadow, water boundaries, land cover and colours. |
 | `main.glsl` | `main` of the picture (one function of some 1,000 lines): it joins the passes and draws the air, the sky, the sea, the land, the sun and the moon. |
 
 Some code stands where the text first needed it rather than with its
@@ -167,7 +168,8 @@ select).
 | `aurora.js` | The magnetic frame, oval boundaries, activity and light for the [aurora](#aurora). |
 | `stars.js` | The star texture, built from the catalogue's bytes (`buildStars(bin)`, `data/stars.bin`). |
 | `exposure.js` | Exposure, white balance, saturation, the eye. |
-| `flags.js` | What the address asks for at load: `?res`, `?enlarge=0`, `?land=1`, `?greys=0` and `?aurora`. Also the address's parameters (`params`) and the record of `?stats` (`stats`). |
+| `flags.js` | What the address asks for at load: `?res`, `?enlarge=0`, `?land=1`, `?relief=0`, `?greys=0` and `?aurora`. Also the address's parameters (`params`) and the record of `?stats` (`stats`). |
+| `relief.js` | Decodes the height grid and samples the ground below the eye. |
 | `world.js` | The share of orbit, the weather at large, the land's place and axes, `farElev`. |
 | `celestial.js` | `celestial()`: the sun, the moon and the lights in `state`; the year asked for (`?year=`). |
 | `cupola.js` | The eye, field of view, station axes, the Sun through each opening and the window draw. |
@@ -322,7 +324,7 @@ counts. After six seconds the page shows elapsed time.
    `data/stars.bin`, are asked for as soon as the modules have run, all at
    once, once a visit (`shadersLoaded`); when every file is in, the
    files' texts become the shaders' texts (`joinShaders`; the scene's
-   root joined with its 28 parts by `assemble`), and the catalogue's bytes
+   root joined with its parts by `assemble`), and the catalogue's bytes
    are kept for `buildStars` (`starBytes`).
    **Data** counts completed files. While they arrive, desktop browsers
    with `navigator.userAgentData` can start WebGL2 on an `OffscreenCanvas`
@@ -4197,15 +4199,144 @@ under an altostratus is grey, not the blue of a clear sky. Their shadow
 
 ## Land (a probe)
 
-The map switch (`?land=1`, `LAND_ON` in JS) keeps the same shader
-sources so the browser can reuse compiled programs. Only the final pass
-contains the map lookup. The uniform `uLandOn` enables it when the tile
-array is ready. Until then the sea uses its usual spectrum (`SEA`).
-With the switch off the page never requests the map or allocates its
-texture. The unused sampler `uLand` shares unit 4 with `uWaves`, which
-has the same sampler type. This keeps it clear of the 2D sampler on
-unit 0, the default for every sampler.
+The map (`?land=1`, `LAND_ON` in JS) adds a surface pass once the
+first picture is on screen. The compiler can reuse every startup program
+between the sea and map views. The index request starts once that
+picture is shown. The level 0 tile under the aircraft is requested first.
+The extra program (`LAND_PASS`) waits a frame so the browser can present
+the picture. A fence lets the GPU allocate the colour tiles before
+the page checks for errors. A one-pixel draw lets the driver finish
+its work while tiles download. The page waits on a GPU fence before
+reading the exposure meter again or uploading the first bitmap.
+Without a map it makes no tile requests and
+binds a one-pixel texture for the scene's integer sampler.
 
+- **Elevation.** `tools/make-relief.py` reads the 30 arc-second surface
+  grid from [ETOPO 2022](../THIRD_PARTY_NOTICES.md#etopo-2022).
+  It places the cell centres on the colour map's geographic grid.
+  Negative heights become zero. Heights up to 9 km are encoded in
+  eight bits along the sRGB curve to give the finest steps near sea
+  level. Lossless WebP preserves those codes. Some basins and lakes do
+  not follow the water surface. The colour mask and elevations come
+  from different surveys and can disagree near a coast.
+- **Height tiles.** Level 3 has eight tiles of 90° at 12 samples per
+  degree (10 by 10 source cells averaged per sample). Level 4 comes
+  from [the data site](development.md#publishing). It follows
+  the eye in a 2 by 2 window of 9° tiles at 120 samples per degree.
+  Its spacing from north to south is about 930 m. In each direction
+  the fine grid hands over to the coarse one from 0.23 to 0.40 tile
+  away. Across a join, both sides ease to the smaller fade of the two
+  tiles over 32 samples. At a corner all four tiles count.
+  An absent level leaves the coarser grid in place. A tile known to
+  have no heights above sea level takes the surface down to zero.
+  `?land=1&relief=0` skips both grids. An older index and a GPU unable
+  to hold the height array also give the flat map.
+- **Altitude.** `groundHeight` in `js/relief.js` decodes the same
+  samples as the GPU and interpolates them below the aircraft.
+  `state.terrain` holds that height in km. The eye, instruments and
+  atmosphere use `state.alt`, the higher of the selected altitude and
+  300 m above the ground. The field and copied URL keep
+  `state.selectedAlt`. When the eye rises over a mountain the panel
+  shows the actual altitude too.
+- **Nearby terrain.** Below 200 km the browser can derive four 1.8°
+  patches from the surrounding 9° tiles. The sample spacing is 6 arc
+  seconds (about 185 m north to south). The source is still 30 arc
+  seconds. These patches contain plausible small features, not survey data.
+  The nearest patch runs first in short slices. It uses the parent tile's
+  border for the filter and needs no further downloads. The browser skips
+  flat blocks and patches beyond the visible area and its margin.
+  It discards an unfinished patch if the flight has moved
+  away. A missing patch leaves the 30 arc-second grid visible.
+  - Before interpolation, a limited combination of second differences
+    at one and two cells compensates for smoothing. We chose its weights
+    by averaging each group of 5 by 5 back to the source grid. Separable
+    Catmull–Rom interpolation gives the surface between those samples.
+    Flat stretches use zero tangents at each end to avoid a ripple.
+  - On rough slopes, waves with phases fixed to the Earth add grooves
+    that run roughly downhill. Their angle accounts for the decreasing
+    distance between meridians. Slopes, curvature and latitude limit the
+    amplitude. The effect fades away towards the poles. An interpolated
+    lower bound from the minimum of each original 3 by 3 neighbourhood
+    keeps the filter from carving a pit beside a steep shore. Water and
+    other surfaces below 60 m retain the original heights. The effect
+    reaches full strength above 240 m.
+  - The GPU and the altitude control both fade to the original heights
+    between altitudes of 120 and 200 km. The GPU also fades out the patch
+    from 0.26 to 0.40 patch widths from the eye, using the same edge and
+    corner rules as the source tiles. The GPU filters the resulting grid
+    linearly. Finer texture comes from the lighting.
+- **Visibility.** `firstLand` searches the part of the view ray in
+  the lowest 9 km of the atmosphere. Steps grow with distance from
+  entry. Neighbouring rays under 9 km sample at the same distances so
+  a ridge stays solid against the sky. Even a grazing chord fits inside
+  479 steps. The spacing starts at 80 m near the ground, growing
+  faster after the first 55 km. From orbit it starts at 120 m.
+  Four bisections narrow the interval. A secant step between its
+  endpoints, with up to 3 m extra on either side, estimates the hit.
+  In this step the shader interpolates four local height samples itself
+  to avoid hardware rounding of the weights. For a short ray it uses
+  the difference of squared radii divided by their sum for clearance
+  and the product of roots for the sea intersection. This keeps small
+  distances when the two radii nearly agree.
+  A narrow ridge can still fall
+  between samples. The first hit ends the view through the air and
+  through low and middle clouds. Their coverage still comes from
+  the weather controls.
+- **Lighting.** Heights on either side of the hit give the slope.
+  A second march towards the light estimates the shadow of ridges.
+  Four pairs of closer samples locate the ridge nearest to blocking
+  the light, measured in apparent disc radii.
+  Finer variations of slope and exposed rock on snowy faces come from
+  noise fixed to the globe. They do not change the silhouette.
+  Two texels in an extra row store the fractions of the Sun and Moon
+  visible over the terrain, each estimated over 16 directions. These
+  dim the glare, the Sun's rays and the sharp forward peak of haze
+  against a mountain. This approximates the shade in the air between
+  the ridge and the eye. The entire sky above the ridge stays lit.
+- **Land cover.** `tools/make-cover.py` builds level 5 from the
+  [2017 Copernicus classification](../THIRD_PARTY_NOTICES.md#copernicus-global-land-service-land-cover-100-m)
+  used for colour. It keeps one water bit per sample at 1/1008°
+  (about 110 m north to south). Four bits, in row order, occupy the low
+  half of a byte. The high half encodes the counts of built-up cells
+  `u` and crop cells `c` in that block as `u*(11-u)/2 + c`.
+  Code 14 with water means sea, 14 without water means four built-up
+  cells and 15 means use the coarser map. This last case includes
+  open sea far from the surveyed coast, where Natural Earth can still
+  supply an island. A tile spans 2° and includes 16 extra samples on
+  each side. Four 1024 × 1024 tiles fit in 4 MiB (`R8`, unit 22,
+  slots 56 to 59). They load below 68 km. The mask fades between
+  altitudes of 34 and 68 km, between footprints of 36 and 110 m and
+  between distances of 0.23 and 0.40 tile along either axis. Shared
+  borders use the smaller fade of the adjoining tiles.
+- **Shorelines.** `coverAt` reconstructs the water fraction from the
+  bits with a widened quadratic B-spline. A second interpolation uses
+  the four nearest samples with cubic easing in each direction.
+  It bounds the first estimate, so a one-cell-wide river or island
+  keeps its centre. Up to six bands of noise break up the edge.
+  They weaken in developed areas and drop out as their wavelengths
+  approach a pixel. With valid data at full weight, adjacent samples
+  of the same class stay connected along their row or column.
+  The last step cuts the bank to the width of a pixel. A channel
+  with no water colour of its own gets a dark tint inland.
+- **Fields and towns.** `groundDetail` varies the base colour with
+  noise at several scales. Built-up and crop counts control how much
+  of a shared texture to use. `tools/make-parcels.py` fills periodic
+  Voronoi regions with streets, yards, roofs and farm plots using a
+  fixed seed. The red channel holds towns and alpha holds fields.
+  A value of 128 is neutral. Each hemisphere uses a stereographic
+  projection, blended across the equator. The shader uses the
+  projected pixel footprint to select mip levels. The texture
+  (`land/parcels.webp`, unit 2, 1536 × 1536, about 12 MiB with mips)
+  loads once the first cover tile arrives. These details change the
+  surface colour. The elevation grid still determines the silhouette.
+- **Between passes.** One `RGBA32UI` texel per scene pixel holds
+  the hit distance (zero for sky), three 10-bit land channels, three
+  8-bit water channels and a weight, and two half floats for the
+  land fraction and direct light. The two colours use square roots.
+  The pass costs 16 bytes per pixel plus at most one row. The height
+  array uses another 39.6 MB on the GPU. The page keeps up to 14.8 MB
+  of source codes and 19.8 MB of reconstructed heights in memory for
+  sampling beneath the eye, apart from temporary work buffers.
 - **The tiles.** Levels 0 and 1 in `land/` beside `index.html`, level 2
   on the data site (`base`, below): NASA's Blue Marble: Next
   Generation, the base map of August 2004 (no relief, no bathymetry), from
@@ -4284,7 +4415,7 @@ unit 0, the default for every sampler.
   not there, or a host that does not answer, leaves the level under it
   in its place without a word from the page (see `landMiss`; the browser
   itself still logs each failed request).
-- **On the GPU.** One array on unit 31, `SRGB8_ALPHA8`, 1112 squared, 40
+- **Colour on the GPU.** One array on unit 31, `SRGB8_ALPHA8`, 1112 squared, 40
   layers with all their mips (264 MB), trilinear and anisotropic: layers 0
   to 7 hold level 0, 8 to 23 a window of 4 x 4 tiles of level 1, 24 to 39
   one of level 2. A window is 4 x 4 tiles round the eye; a tile's
@@ -4298,13 +4429,14 @@ unit 0, the default for every sampler.
   there). `uLandSlot` (per layer: ix, iy, fade, kind)
   says what each layer holds; `uLandEye` the eye in level 1's and 2's
   tiles.
-- **Loading.** Once the first picture is shown, `makeSky` fetches
-  `land/tiles.json`, makes the array and asks for level 0's tiles; every
-  frame `landTick` asks for the windows' tiles, the nearest to the eye
+- **Loading.** After the first picture, `makeSky` requests the index
+  (`land/tiles.json`) and prepares the map pass. Once both are ready
+  it allocates the arrays and requests the global tiles.
+  Each frame `landTick` asks for the windows' tiles, the nearest to the eye
   first, two fetches at a time. A tile is decoded off the main thread
-  (`createImageBitmap`) and put on in a task of its own (`landPut`: into
-  a texture of one layer, `land.one`, whose mips are made there, then
-  copied level by level into its layer of the array), then fades in over
+  (`createImageBitmap`). Each upload has its own task. `landPut` decodes
+  heights from the red channel to km, uploads the cover bytes unchanged
+  or builds colour mipmaps in `land.one` and copies them into the array. The tile fades in over
   0.5 s of the page's time. (The array's own `generateMipmap` made the
   mips of all 40 layers for each tile: on Direct3D 11, RTX 3090, 0.85 ms
   of the GPU a tile, median, against 0.25 now; the picture is the same
@@ -4320,6 +4452,11 @@ unit 0, the default for every sampler.
   wants are on and drawn at their full fade (`ready`; `loading` meanwhile
   and while a tile waits to be tried again, `failed` when one was given
   up; not there without `?land=1`).
+  The debug panel reports this state. Until the initial load finishes,
+  `mapNotice` also shows the progress at the top right. When space is
+  tight, the debug panel replaces the notice. Routine tile changes stay
+  quiet. A failed index or program leaves a map unavailable message.
+  A missing required tile leaves a map incomplete message.
   The tile index on its own changes no pixel. Its arrival leaves the
   running mean alone. While a tile fades in, the frames go on as while the exposure
   moves (`landEasing`): the picture follows within a few frames, and its
@@ -4367,12 +4504,29 @@ unit 0, the default for every sampler.
   own. It is written when its text changes, at most four times a second
   and when a slider moves; on the UTC clock it is the solar time of the
   place, not the clock's UTC.)
+  Copy URL saves the flight rotation in `turn` as two angles for the
+  local vertical in the original frame, then the remaining rotation
+  around it. The independent weather offset `at` repeats along a flight.
   `uLandFrame` holds the page's axes there (x west, y up, z
   south) on the Earth's: a point of the sphere `RG` is turned into its
   latitude and longitude exactly, from orbit too. The weather knows
   nothing of the land.
-- **Drawing** (`landAt`, `landLevel`, `addLand`, called where the scene
-  meets the sea). Each level is read with `textureGrad` along the pixel's
+- **Precision near the ground.** `groundOrigin` starts with the
+  double-precision frame. It splits the point below the eye into
+  whole kilometres and a remainder on each Earth axis. It also
+  supplies the 2° tile number, offset in that tile and fractional
+  coordinates of the two parcel projections. `groundStep` forms a
+  small offset from that point. For a unit normal `n` in the local
+  frame it evaluates `n.y - 1` as `-(n.x²+n.z²)/(1+n.y)`.
+  The shader computes nearby angular differences before adding the
+  tile number, including across 180°. Distant and near-polar hits use
+  the global height mapping. The noise hash uses integer lattice
+  addresses, with the fraction taken from the local offset. For
+  slopes, each rotated lattice advances an integer number of cells
+  per 32 km along each axis. Moving the origin across that boundary
+  keeps the same lattice.
+- **Drawing.** `materialAt` uses `landLevel` at the surface hit.
+  Each colour level is read with `textureGrad` along the pixel's
   footprint on the ground (as the sea's, turned into degrees east and
   south), from the finest, each over what is left of the coarser: a level
   weighs by its tile's fade, by the footprint (a finer level hands over to
@@ -4440,8 +4594,8 @@ unit 0, the default for every sampler.
   weighed at all on ANGLE over Mesa's Direct3D 12, the GL of WSL: the copy
   read as the light after the sea, so every coast had all of the sea's
   light and the land's over it, a pale line 2 to 3 pixels wide from 11 km,
-  brighter than either side.) The air in front, the clouds'
-  shadows and the haze are the sea's.
+  brighter than either side.) The air and haze in front stop at the
+  first surface. The ground receives the clouds' shadows.
 - **The water's own colour.** The water's colour is read as the land's,
   level over level; a tile without an image and what no level covers count
   as the open sea's flat colour. Its distance from that colour, in levels
@@ -4475,8 +4629,8 @@ unit 0, the default for every sampler.
   the bright ground as it meters anything else.
 - **Samplers.** Including the map, the final pass has 14 samplers at
   Low, 15 at Mid and 16 at High and Max. The last two use all the
-  sampler slots Direct3D 11 provides. Sharing a texture unit when the
-  map is off does not reduce the number of samplers in the program.
+  sampler slots Direct3D 11 provides. Reading the surface in one
+  texture keeps that count unchanged when the map is on.
 
 ## Middle clouds
 
@@ -8574,7 +8728,11 @@ later if the page starts without cirrus: when cirrus is first shown):
 | `uIceWay` | 11 | a quarter of the ice's size, RGBA8, mipmapped, repeating | `ice` shader, from the ice and its age | R, G: the way the ice runs; B, A: the mean age of the ice, with its weight |
 | `uCiMap` | 13 | 256^2 over 256 km, RGBA8, mipmapped, repeating | `ice` shader | The cirrus's map: how much for each deck, and of what kinds |
 | `uRolls` | 25 | the level's `rolls`: 1024^2 over 128 km (`low`, `mid` 512^2 over 64 km; 256^2 without a GPU), RG16F, mipmapped, repeating; one texel of RG8 where the GPU draws into no half floats | `rolls` shader, 483 draws in batches, only on a page with middle clouds (at start, or when they are first shown) | The middle clouds' rolls (see [Middle clouds](#middle-clouds)). R: the pattern, -1 in a trough to 1 on a crest; G: its envelope |
-| `uLand` | 31 (4 when off) | 1112 x 1112 x 40, SRGB8_ALPHA8, mipmapped, trilinear and anisotropic where available, clamped (264 MB with its mipmaps) | JS, from the tiles (`land/`, and the data site for level 2) after the first picture, a tile at a time, only with `?land=1` | The ground's colour and the share of land, three levels of tiles (see [Land](#land-a-probe)) |
+| `uParcels` | 2 | 1536 x 1536, RGBA8, mipmapped, repeating | JS, on the first successful land cover upload | Small-scale colour variations for fields and towns |
+| `uCover` | 22 | 1024 x 1024 x 4, R8, nearest | JS, from the land cover tiles on the data site | Four water bits and a land use code per texel |
+| `uHeight` | 30 | 1112 x 1112 x 16, R16F, bilinear | JS after the first picture, only with elevation | Height in km for the surface pass |
+| `uSurface` | 31 | Scene size plus a row when available, RGBA32UI, nearest | `LAND_PASS` before clouds and ground | Depth and material for the scene, depth for the clouds, disc visibility in the extra row |
+| `uLand` | 31 | 1112 x 1112 x 40, SRGB8_ALPHA8, mipmapped, trilinear and anisotropic where available, clamped (264 MB with its mipmaps) | JS, from the tiles (`land/`, and the data site for level 2) after the first picture, a tile at a time, only with `?land=1` | The ground's colour and the share of land, three levels of tiles (see [Land](#land-a-probe)) |
 
 Made with the clouds' amount (at the first frame, and again when `cloud`
 changes), by `fs` itself compiled with `TOPS_MAP` (`topsProg`):

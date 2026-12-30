@@ -232,8 +232,8 @@ import { wrap, loaded, update } from './loop.js';
   function setAltitude(h) {
     state.alt = Math.min(ALT_MAX, Math.max(ALT_MIN, h));
     if (state.cupola && state.alt < ALT_MAX) leaveCupola();
-    alt.value = altPlace(state.alt);
-    altOut.value = altText(state.alt);
+    alt.value = altPlace(state.selectedAlt);
+    altOut.value = altText(state.selectedAlt);
     update();
   }
   alt.addEventListener('input', () => {
@@ -250,16 +250,16 @@ import { wrap, loaded, update } from './loop.js';
   altOut.addEventListener('change', () => {
     const h = altTyped(altOut.value);
     if (Number.isFinite(h) && h > 0) setAltitude(h);
-    else altOut.value = altText(state.alt);
+    else altOut.value = altText(state.selectedAlt);
   });
   altOut.addEventListener('keydown', e => {
     if (e.key === 'Enter') altOut.blur();
-    if (e.key === 'Escape') { altOut.value = altText(state.alt); altOut.blur(); }
+    if (e.key === 'Escape') { altOut.value = altText(state.selectedAlt); altOut.blur(); }
   });
   {
     const a = +params.get('alt');
     state.alt = params.has('alt') && Number.isFinite(a) ? Math.min(ALT_MAX, Math.max(ALT_MIN, a)) : CRUISE;
-    alt.value = altPlace(state.alt);
+    alt.value = altPlace(state.selectedAlt);
   }
 
   // The speed: a slider like the altitude's, fine at an aircraft's speeds and

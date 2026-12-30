@@ -286,6 +286,11 @@ void main() {
   bool down = base.x > 0.0 && base.x < 1e8;
   float ta = uAlt > hi ? (top.x > 0.0 && top.x < 1e8 ? top.x : 1e9) : uAlt < lo ? (ground ? 1e9 : base.y) : 0.0;
   float reach = marchReach(400.0, hi), tb = min(uAlt >= lo && down ? base.x : top.y, reach);
+  // The extra row looks along the sun's rays, not along a screen ray.
+  if (!beam && uLandOn > 1.0) {
+    float t = surfaceEnd(Q_PASS);
+    if (t > 0.0) tb = min(tb, t);
+  }
   if (uMid.x > 0.0 && tb > ta) midClouds(o, d, ta, tb, min(min(top.y, 2.0 * tb), reach), jitter, Tm, sSun, sAmb, tMid, tWide);
   // The sun's disc through the layer. The picture's sun is SUN_DIM times
   // dimmer than the real one (SUN_L against ISUN over the disc's solid

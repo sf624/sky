@@ -12,6 +12,10 @@ void main() {
   vec2 top = raySphere(o, d, RG + CT), base = raySphere(o, d, RG + CB);
   float ta = max(uAlt > CT ? top.x : uAlt < CB ? base.y : 0.0, 0.0);
   float tb = min(ground ? (uAlt < CB ? -1.0 : base.x) : top.y, uAlt > ORBIT_KM.x ? marchReach(600.0, CT) : 600.0);
+  if (uLandOn > 1.0 && uStage == 1.0) {
+    float t = surfaceEnd(Q_PASS);
+    if (t > 0.0) tb = min(tb, t);
+  }
   if (uCloud > 0.0 && tb > ta) {
     // (Q_GOLD: the march's jitters over the frames, here and for the
     // light's point (tauStar), step by the golden ratio and the plastic

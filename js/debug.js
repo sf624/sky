@@ -1,6 +1,7 @@
 import { RAD } from './constants.js';
 import { MID_RANGE, state } from './state.js';
-import { params, auroraKp } from './flags.js';
+import { params, auroraKp, LAND_ON, RELIEF_ON } from './flags.js';
+import { flightTurn } from './world.js';
 import { yearGiven, YEAR } from './celestial.js';
 import { heroCanvas, render, debug } from './loop.js';
 import { LOW_FIRST, MID_FIRST, pixels } from './controls.js';
@@ -20,7 +21,7 @@ import { named, choice, level } from './quality.js';
     const deg = x => rounded(((x / RAD) % 360 + 540) % 360 - 180, 2);
     const q = {
       date: rounded(state.day, 0), time: rounded(state.time, 3), clock: state.clock,
-      lat: rounded(state.lat, 2), lon: rounded(state.lon, 2), alt: rounded(state.alt, 4),
+      lat: rounded(state.lat, 2), lon: rounded(state.lon, 2), alt: rounded(state.selectedAlt, 4),
       at: rounded(state.place[0], 3) + ',' + rounded(state.place[1], 3),
       yaw: deg(state.yaw), pitch: rounded(state.pitch / RAD, 2),
       heading: deg(state.heading), bank: rounded(state.bank / RAD, 2), climb: rounded(state.climb / RAD, 2),
@@ -29,6 +30,12 @@ import { named, choice, level } from './quality.js';
       quality: level || (named(choice) ? choice : 'auto'), pixels: pixels.value,
       hud: hudOn ? 1 : 0, lang: LANG,
     };
+    if (LAND_ON) {
+      q.land = 1;
+      const turn = flightTurn();
+      if (turn) q.turn = turn;
+      if (!RELIEF_ON) q.relief = 0;
+    }
     if (state.seat) {
       q.wing = state.seat < 0 ? 'left' : 'right';
       if (!state.pane) q.pane = 0;
@@ -63,6 +70,7 @@ import { named, choice, level } from './quality.js';
       dpr: window.devicePixelRatio || 1, quality: level, choice,
       frameMs: debug.at && performance.now() - debug.at < 1000 ? rounded(debug.ms, 1) : null,
       exposure: typeof E === 'number' ? rounded(E, 3) : null,
+      map: LAND_ON ? hero.dataset.land || 'waiting' : null,
     };
   }
   window.__debug = debugData;
@@ -73,7 +81,8 @@ import { named, choice, level } from './quality.js';
     box.head.textContent = `build ${d.build}\n${d.renderer || 'no renderer yet'}\n` +
       `${frame}picture ${d.picture ? d.picture.join('x') : '-'}, canvas ${d.canvas.join('x')}, CSS ${d.css.join('x')}, DPR ${rounded(d.dpr, 2)}\n` +
       `quality ${d.quality || '-'}${d.choice === 'auto' ? ' (auto)' : ''}, ${d.frameMs === null ? 'at rest' : d.frameMs + ' ms a frame'}, ` +
-      `exposure ${d.exposure === null ? '-' : d.exposure + ' (log2)'}`;
+      `exposure ${d.exposure === null ? '-' : d.exposure + ' (log2)'}` +
+      (d.map ? `\nmap ${d.map}` : '');
     // The line breaks after each &, not inside a number.
     box.line.replaceChildren(...d.query.split('&').flatMap((p, i) => [document.createTextNode((i ? '&' : '?') + p), document.createElement('wbr')]));
     box.url = d.url;

@@ -148,6 +148,9 @@ size the picture is drawn at (`picture`), which follows your choice of
 [drawing resolution](#drawing-resolution-and-quality). Use it to report a
 flaw with a screenshot.
 
+With `?land=1`, **Copy URL** keeps the position and orientation reached
+in flight. The latitude and longitude in the panel still give the starting point.
+
 **The debug box and the link from Copy URL include latitude and longitude.**
 Check both before sharing, especially after using **Here and now**.
 
@@ -279,6 +282,27 @@ Higher values, up to 9, spread the oval towards the equator.
 
 **Altitude**: 300 m to 400 km, the height of the International Space
 Station (11,000 m at first).
+
+With the experimental map (`?land=1`), the sea can appear first, even
+over land. **Loading map** at the top right means Sky is still loading
+the area. You can look around and fly while you wait. The message goes
+away once the first map is in place. Press **I** to see the map status
+during flight. If the map cannot load, Sky says **Map unavailable**.
+
+Altitude is measured from sea level.
+The view rises to stay at least 300 m above the ground below you. When this
+happens, the panel shows your actual altitude separately. The slider keeps
+your chosen altitude, and the view returns to it over lower ground.
+
+The elevation data has a spacing of about 1 km near the equator.
+For nearby mountains, Sky estimates the shape between samples and adds
+fine ridges and gullies to the slopes. The position and height of a peak
+may differ from the real mountain. Distant terrain uses a coarser grid.
+Closer to the ground, Sky uses a 2017 land cover map with samples about
+110 m apart from north to south. It shows which areas are water, fields
+or towns. Sky fills in the banks, plots and rooftops. Individual buildings
+and roads can be missing or in different places. Streams narrower than a
+sample can disappear. Use `?land=1&relief=0` for a flat map without these details.
 
 - Above the cruise the sky overhead turns dark, the horizon curves and a
   thin blue band lies along it.
@@ -424,9 +448,9 @@ Serve the folder over HTTP. With Python 3, run this in the folder containing
 python3 -m http.server 8000 --bind 127.0.0.1
 ```
 
-The optional land view (`?land=1`) loads a map index and images for the area
+The optional land view (`?land=1`) loads an index, colours, heights and land cover for the area
 around the aircraft, even when you look straight up. The browser requests
-detailed tiles from `sf624.github.io/sky-land/` even when you run a local
+detailed colour, height and land cover tiles from `sf624.github.io/sky-land/` even when you run a local
 copy. Their addresses identify regions on the map.
 
 ## How the picture is made

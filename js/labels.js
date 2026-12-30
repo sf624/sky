@@ -1,4 +1,4 @@
-import { RAD } from './constants.js';
+import { RAD, ALT_MIN } from './constants.js';
 import { state } from './state.js';
 import { LAND_ON } from './flags.js';
 import { landAxes, landPlace } from './world.js';
@@ -10,6 +10,7 @@ import { YEAR } from './celestial.js';
   const timeOut = document.getElementById('timeOut'), moonOut = document.getElementById('moonOut');
   const hazeOut = document.getElementById('hazeOut');
   const alt = document.getElementById('alt'), altOut = document.getElementById('altOut');
+  const actualHeight = document.getElementById('altActual');
   const cloudOut = document.getElementById('cloudOut');
   const wind = document.getElementById('wind'), windOut = document.getElementById('windOut');
   const speed = document.getElementById('speed'), speedOut = document.getElementById('speedOut');
@@ -29,7 +30,21 @@ import { YEAR } from './celestial.js';
     lon.closest('label').after(landLine);
   }
   const landSayPlace = (now, force) => {
-    if (!landLine || (!force && now - landLineAt < 250)) return;
+    if (!landLine) return;
+    const lifted = state.alt > state.selectedAlt;
+    const visible = !actualHeight.hidden;
+    if (visible !== lifted) {
+      actualHeight.hidden = !lifted;
+      for (const field of [alt, altOut]) {
+        if (lifted) field.setAttribute('aria-describedby', 'altActual');
+        else field.removeAttribute('aria-describedby');
+      }
+    }
+    if (!force && visible === lifted && now - landLineAt < 250) return;
+    if (lifted) {
+      const value = TEXT[LANG].lifted(altText(state.alt), altText(ALT_MIN));
+      if (actualHeight.textContent !== value) actualHeight.textContent = value;
+    }
     landLineAt = now;
     const F = landAxes(), s = state.sun, [la, lo] = landPlace();
     const sx = F[0] * s[0] + F[3] * s[1] + F[6] * s[2], sy = F[1] * s[0] + F[4] * s[1] + F[7] * s[2];
@@ -65,8 +80,8 @@ import { YEAR } from './celestial.js';
     moonOut.textContent = a < 1.5 || a > 28 ? T.newMoon : Math.abs(a - 7.4) < 1 ? T.firstQuarter
       : Math.abs(a - 14.8) < 1 ? T.fullMoon : Math.abs(a - 22.1) < 1 ? T.lastQuarter : T.moonAge(a.toFixed(0));
     hazeOut.textContent = T.hazes[state.haze < 0.5 ? 0 : state.haze < 1.5 ? 1 : state.haze < 3 ? 2 : 3];
-    if (document.activeElement !== altOut) altOut.value = altText(state.alt);
-    alt.setAttribute('aria-valuetext', altText(state.alt));      // (a screen reader reads the height, not the slider's place)
+    if (document.activeElement !== altOut) altOut.value = altText(state.selectedAlt);
+    alt.setAttribute('aria-valuetext', altText(state.selectedAlt));      // (a screen reader reads the height, not the slider's place)
     cloudOut.textContent = T.clouds[state.cloud < 0.02 ? 0 : state.cloud < 0.35 ? 1 : state.cloud < 0.65 ? 2 : state.cloud < 0.9 ? 3 : 4];
     windOut.textContent = state.wind.toFixed(0) + ' m/s';
     speedOut.textContent = speedText(state.speed).join(' ');

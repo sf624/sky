@@ -206,7 +206,9 @@ uniform sampler2D uFar;
 // march may meet cloud within 1, 2, 4 and 8 texels of it (R, G, B, A: 250
 // m to 2 km), as a share of CB to CT. Made with the clouds' amount.
 uniform sampler2D uTops;
-#ifdef CIRRUS_PASS
+#ifdef LAND_PASS
+layout(location = 0) out uvec4 outSurface;
+#elif defined(CIRRUS_PASS)
 // The cirrus's pass (see highCloud): tHigh and lk, as their bits, and Th as
 // the depth. One target: see below.
 layout(location = 0) out uvec4 outCirrus;
