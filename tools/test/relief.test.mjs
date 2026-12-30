@@ -4,18 +4,23 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { state } from '../../js/state.js';
 import { ALT_MIN } from '../../js/constants.js';
-import { COLOUR_LAYERS, GLOBAL, RELIEF_LAYERS, groundHeight, sampleRelief } from '../../js/relief.js';
+import { COLOUR_LAYERS, GLOBAL, RELIEF_LAYERS, PATCH, nextPatch, refineRelief, groundHeight, sampleRelief } from '../../js/relief.js';
 
 const index = JSON.parse(fs.readFileSync(new URL('../../land/tiles.json', import.meta.url)));
 const levels = [...index.levels, ...index.relief];
 const size = index.size;
 const near = (a, b) => assert.ok(Math.abs(a - b) < 1e-6, `${a} vs ${b}`);
 
-test('the surface has two grids registered to the colour map and local fixtures for Mount Fuji', () => {
+const emptyMap = () => ({
+  slots: new Float32Array(4 * (COLOUR_LAYERS + RELIEF_LAYERS)).fill(-1),
+  heights: [], since: [], want: [], levels, size
+});
+
+test('the surface has two source grids registered to the colour map and local fixtures for Mount Fuji', () => {
   assert.deepEqual([index.size, index.border], [1112, 16]);
   assert.deepEqual(index.relief.map(l => [l.deg, l.per, l.cols, l.rows]), [[90, 12, 4, 2], [9, 120, 40, 20]]);
   assert.equal(levels[1].deg, 2 * levels[4].deg);
-  assert.deepEqual([COLOUR_LAYERS, GLOBAL, RELIEF_LAYERS], [40, 8, 12]);
+  assert.deepEqual([COLOUR_LAYERS, GLOBAL, RELIEF_LAYERS], [40, 8, 16]);
   for (const k of [3, 4]) {
     const keys = levels[k].land;
     assert.equal(new Set(keys).size, keys.length);
@@ -37,7 +42,7 @@ test('decode the four heights before interpolating across a pixel or a tile edge
 });
 
 test('a stale, fading, missing or known-empty tile at the eye', () => {
-  const land = { slots: new Float32Array(4 * 52).fill(-1), heights: [], levels, size };
+  const land = emptyMap();
   const z = () => groundHeight(land, 183.5, 93.5);
   const tile = (layer, x, y, weight, kind, code) => {
     land.slots.set([x, y, weight, kind], layer * 4);
@@ -59,7 +64,7 @@ test('a stale, fading, missing or known-empty tile at the eye', () => {
 });
 
 test('at a corner the sample straddles the border and the first cell, also on the last row', () => {
-  const land = { slots: new Float32Array(4 * 52).fill(-1), heights: [], levels, size };
+  const land = emptyMap();
   for (const [layer, y, py, j] of [[48, 0, 0, 16], [50, 19, 180, 1095]]) {
     const a = land.heights[layer] = new Uint8Array(size * size);
     land.slots.set([0, y, 1, 1], layer * 4);
@@ -70,7 +75,7 @@ test('at a corner the sample straddles the border and the first cell, also on th
 });
 
 test('the two sides of a loading edge agree, also when the diagonal has not arrived', () => {
-  const land = { slots: new Float32Array(4 * 52).fill(-1), heights: [], levels, size };
+  const land = emptyMap();
   const high = new Uint8Array(size * size).fill(255);
   const at = (x, y, w) => {
     const layer = 48 + x % 2 + 2 * (y % 2);
@@ -109,4 +114,87 @@ test('the altitude returns to the selection when the mountain drops away', () =>
     state.terrain = 0;
     state.alt = old;
   }
+});
+
+function reconstruct(codes, ix, iy) {
+  const result = new Float32Array(size * size).fill(NaN);
+  const job = refineRelief(codes, ix, iy, result, () => false);
+  while (!job.next().done) { /* drain the slices */ }
+  return result;
+}
+
+test('the nearest patch waits for its own source, skips level ground and cancels on a move', () => {
+  const land = emptyMap();
+  assert.deepEqual([PATCH.cols, PATCH.rows, PATCH.deg], [200, 100, 1.8]);
+  const around = [[199, 49], [0, 49], [199, 50], [0, 50]];
+  const pick = () => nextPatch(land, around, 199.95, 50.2, false);
+  const codes = new Uint8Array(size * size).fill(180);
+  // A parent in the right slot but from a previous view.
+  land.slots.set([37, 10, 1, 1], 4 * 49);
+  land.heights[49] = codes;
+  assert.equal(pick(), undefined);
+  land.slots[4 * 49] = 39;
+  codes[100 * size + 1000] = 170;
+  land.slots.set([0, 10, 1, 1], 4 * 48);
+  land.heights[48] = new Uint8Array(size * size).fill(115);
+  assert.equal(nextPatch(land, around, 0.48, 50.2, false), undefined);
+  const { ix, iy, layer, key } = pick();
+  assert.deepEqual([ix, iy, layer], [199, 50, 53]);
+  assert.equal(land.slots[4 * 52 + 3], 0);
+  const out = new Float32Array(size * size).fill(-1);
+  const job = refineRelief(codes, ix, iy, out, () => land.want[layer] !== key);
+  assert.equal(job.next().done, false);
+  assert.equal(nextPatch(land, [[1, 50]], 1.2, 50.2, true), undefined);
+  assert.equal(job.next().done, true);
+  assert.equal(out.at(-1), -1);
+  assert.equal(land.heights[layer], null);
+});
+
+test('the same landscape in both 32-pixel borders at the date line', () => {
+  const tile = x0 => {
+    const a = new Uint8Array(size * size);
+    for (let y = 0; y < size; y++) for (let x = 0; x < size; x++)
+      a[y * size + x] = 105 + ((x + x0) % 24) + (y % 15);
+    return a;
+  };
+  const left = reconstruct(tile(39 * 1080), 199, 45);
+  const right = reconstruct(tile(0), 0, 45);
+  for (let y = 0; y < size; y++) {
+    const p = y * size;
+    assert.deepEqual(left.subarray(p + 1080, p + size), right.subarray(p, p + 32));
+  }
+  assert.ok(right.every(h => h > 0 && h < 9));
+});
+
+test('the foot of a cliff stays at the level of an elevated lake', () => {
+  const a = new Uint8Array(size * size).fill(62);
+  const lake = sampleRelief(a, size, 30, 30);
+  for (let y = 0; y < size; y++) a.fill(135, y * size + 120, (y + 1) * size);
+  const patch = reconstruct(a, 0, 40);
+  assert.ok(patch.every(z => z >= lake && z <= 9));
+  // A level area stays level. There is no extra roughness on the water.
+  // x=528 is the last centre with a full cell of level water beyond it.
+  for (let x = 0; x <= 528; x++) near(patch[85 * size + x], lake);
+});
+
+test('a reconstructed patch follows the tile and orbital fades without lifting the shore', () => {
+  const land = emptyMap();
+  const a = land.heights[48] = new Uint8Array(size * size).fill(255);
+  land.slots.set([20, 10, 1, 1], 4 * 48);
+  land.heights[52] = new Float32Array(size * size).fill(7);
+  land.slots.set([100, 50, 0.5, 1], 4 * 52);
+  const z = alt => groundHeight(land, 181, 91, alt);
+  near(z(1), 8);
+  near(z(160), 8.5);
+  near(z(200), 9);
+  land.slots[4 * 48 + 2] = 0.5;
+  near(z(1), 4);
+  land.slots[4 * 48 + 2] = 1;
+  near(groundHeight(land, 181.8 - 8*1.8/1080, 91), 8.6875);
+  near(groundHeight(land, 181.8, 91), 9);
+  land.slots[4 * 52] = 102;
+  near(z(1), 9);
+  land.slots[4 * 52] = 100;
+  a.fill(0);
+  near(z(1), 0);
 });

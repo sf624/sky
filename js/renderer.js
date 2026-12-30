@@ -14,7 +14,7 @@ import { countMemory, countDraws, sceneSource } from './gl.js';
 import { prepareMiddle } from './compiler.js';
 import { shaderText, shaderFiles, starBytes } from './shaders.js';
 import { withDefines, nameLog } from './glsl.js';
-import { COLOUR_LAYERS, GLOBAL, RELIEF_LAYERS, reliefDecoder, groundHeight } from './relief.js';
+import { COLOUR_LAYERS, GLOBAL, RELIEF_LAYERS, PATCH, nextPatch, refineRelief, reliefDecoder, groundHeight } from './relief.js';
 import { celestial } from './celestial.js';
 import { landSayPlace } from './labels.js';
 import { auroraFor, auroraClock, LINES } from './aurora.js';
@@ -127,7 +127,7 @@ import { playing, pace } from './controls.js';
       queue: [], fetching: 0, putting: 0, failed: new Set(), tries: new Map(), gone: new Set(), hosts: new Map(), at: [],
       eye: new Float32Array(4), levels: null, heights: [], relief: false };
     window.__land = () => ({ state: land.state, relief: land.relief, terrain: state.terrain, altitude: state.alt,
-      ms: land.ms, strip: land.strip, bytes: land.bytes, tiles: land.tiles,
+      ms: land.ms, strip: land.strip, bytes: land.bytes, tiles: land.tiles, patches: land.patches || 0,
       waiting: land.queue.length + land.fetching, fading: land.fading, place: landPlace().map(x => x / RAD), sun: state.sun,
       placed: state.placed && state.placed.sun, heading: landBearing(state.heading), failed: [...land.failed], tries: [...land.tries] });
     // A tile of level k, (ix, iy), for a layer: wanted there (want), and its
@@ -228,13 +228,55 @@ import { playing, pace } from './controls.js';
       }
       gl.activeTexture(gl.TEXTURE0);
     };
-    const reliefPut = (layer, bitmap) => {
-      const { codes, km } = land.decode(bitmap);
+    const heightPut = (layer, km) => {
       gl.activeTexture(gl.TEXTURE30);
       gl.bindTexture(gl.TEXTURE_2D_ARRAY, land.elevation);
       gl.texSubImage3D(gl.TEXTURE_2D_ARRAY, 0, 0, 0, layer - COLOUR_LAYERS, land.size, land.size, 1, gl.RED, gl.FLOAT, km);
       if (gl.getError() !== gl.NO_ERROR) throw new Error('height upload failed');
+    };
+    const reliefPut = (layer, bitmap) => {
+      const { codes, km } = land.decode(bitmap);
+      heightPut(layer, km);
       land.heights[layer] = codes;
+    };
+    // The nearest patch first, one job at a time. Never upload a
+    // finished patch into a slot the flight has since reused.
+    let building = false;
+    const buildPatch = async ({ ix, iy, layer, codes, key }) => {
+      const cancelled = () => lost || land.state !== 'ready' || land.want[layer] !== key || state.selectedAlt >= 200;
+      building = true;
+      land.putting++;
+      try {
+        await soon();
+        if (cancelled()) return;
+        const km = new Float32Array(land.size * land.size);
+        await slices([refineRelief(codes, ix, iy, km, cancelled)], () => {}, soon);
+        if (cancelled()) return;
+        heightPut(layer, km);
+        land.heights[layer] = km;
+        land.slots[4*layer+3] = 1;
+        land.since[layer] = null;
+        land.version++;
+        land.patches = 1 + (land.patches || 0);
+      } catch (err) {
+        // A patch is optional. Leave the original grid visible here.
+        if (!cancelled()) {
+          land.slots[4*layer+3] = 0;
+          console.warn('Sky: could not refine the height grid:', err);
+        }
+      } finally {
+        if (!lost) gl.activeTexture(gl.TEXTURE0);
+        land.putting--;
+        building = false;
+        if (!lost && wake) wake();
+      }
+    };
+    const patchTick = (px, py) => {
+      const x = px/PATCH.deg, y = py/PATCH.deg;
+      const patch = landWindow(x, y, PATCH.cols, PATCH.rows, land.at[5], 2);
+      land.at[5] = patch.at;
+      const todo = nextPatch(land, patch, x, y, building);
+      if (todo) buildPatch(todo);
     };
     const colourPut = (layer, bitmap) => {
       // The tile and its mips are made in a texture of one layer (land.one),
@@ -350,6 +392,7 @@ import { playing, pace } from './controls.js';
         const w = landWindow(px / L.deg, py / L.deg, L.cols, L.rows, land.at[4], 2);
         land.at[4] = w.at;
         for (const [ix, iy, slot] of w) landWant(4, ix, iy, COLOUR_LAYERS + GLOBAL + slot);
+        if (state.selectedAlt < 200) patchTick(px, py);
       }
       land.fading = 0;
       for (let l = 0; l < LAND_LAYERS; l++) {
@@ -359,7 +402,7 @@ import { playing, pace } from './controls.js';
         land.slots[4 * l + 2] = f;
         if (f < 1) land.fading += 1 - f;
       }
-      setGround(land.relief ? groundHeight(land, px, py) : 0);
+      setGround(land.relief ? groundHeight(land, px, py, state.selectedAlt) : 0);
       landPump();
     };
     // data-land on the hero tells the test tools when the tiles the view

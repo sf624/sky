@@ -94,7 +94,7 @@ See [how to check performance](docs/manual.md#what-it-needs) or
 
 - From orbit, how the Earth itself looks, its clouds and its night side, is
   still to come.
-- Try the experimental map with `?land=1`. [See Mount Fuji above a sea of clouds](https://sf624.github.io/sky/?land=1&date=210&time=11.5&lat=35.1&lon=138.7&alt=3.4&yaw=180&pitch=-3&weather=overcast&cloud=1&mid=0&cirrus=0&speed=0&lang=en).
+- Try the experimental map with `?land=1`. Sky adds fine ridges to nearby mountains using the slope of the terrain. [See Mount Fuji above a sea of clouds](https://sf624.github.io/sky/?land=1&date=210&time=11.5&lat=35.1&lon=138.7&alt=3.4&yaw=180&pitch=-3&weather=overcast&cloud=1&mid=0&cirrus=0&speed=0&lang=en).
 - Known flaws and plans are in the
   [issues](https://github.com/sf624/sky/issues).
 

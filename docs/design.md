@@ -4237,11 +4237,40 @@ binds a one-pixel texture for the scene's integer sampler.
   300 m above the ground. The field and copied URL keep
   `state.selectedAlt`. When the eye rises over a mountain the panel
   shows the actual altitude too.
+- **Nearby terrain.** Below 200 km the browser can derive four 1.8°
+  patches from the surrounding 9° tiles. The sample spacing is 6 arc
+  seconds (about 185 m north to south). The source is still 30 arc
+  seconds. These patches contain plausible small features, not survey data.
+  The nearest patch runs first in short slices. It uses the parent tile's
+  border for the filter and needs no further downloads. The browser skips
+  flat blocks and patches beyond the visible area and its margin.
+  It discards an unfinished patch if the flight has moved
+  away. A missing patch leaves the 30 arc-second grid visible.
+  - Before interpolation, a limited combination of second differences
+    at one and two cells compensates for smoothing. We chose its weights
+    by averaging each group of 5 by 5 back to the source grid. Separable
+    Catmull–Rom interpolation gives the surface between those samples.
+    Flat stretches use zero tangents at each end to avoid a ripple.
+  - On rough slopes, waves with phases fixed to the Earth add grooves
+    that run roughly downhill. Their angle accounts for the decreasing
+    distance between meridians. Slopes, curvature and latitude limit the
+    amplitude. The effect fades away towards the poles. An interpolated
+    lower bound from the minimum of each original 3 by 3 neighbourhood
+    keeps the filter from carving a pit beside a steep shore. Water and
+    other surfaces below 60 m retain the original heights. The effect
+    reaches full strength above 240 m.
+  - The GPU and the altitude control both fade to the original heights
+    between altitudes of 120 and 200 km. The GPU also fades out the patch
+    from 0.26 to 0.40 patch widths from the eye, using the same edge and
+    corner rules as the source tiles. The GPU filters the resulting grid
+    linearly. Finer texture comes from the lighting.
 - **Visibility.** `firstLand` searches the part of the view ray in
   the lowest 9 km of the atmosphere. Steps grow with distance from
   entry. Neighbouring rays under 9 km sample at the same distances so
   a ridge stays solid against the sky. Even a grazing chord fits inside
-  351 steps. Seven bisections refine a hit. A narrow ridge can still fall
+  479 steps. The spacing starts at 80 m near the ground, growing
+  faster after the first 55 km. From orbit it starts at 120 m.
+  Seven bisections refine a hit. A narrow ridge can still fall
   between samples. The first hit ends the view through the air and
   through low and middle clouds. Their coverage still comes from
   the weather controls.
@@ -4261,8 +4290,9 @@ binds a one-pixel texture for the scene's integer sampler.
   8-bit water channels and a weight, and two half floats for the
   land fraction and direct light. The two colours use square roots.
   The pass costs 16 bytes per pixel plus at most one row. The height
-  array uses another 29.7 MB on the GPU. The page keeps 14.8 MB of
-  tile codes in memory when all twelve layers hold images.
+  array uses another 39.6 MB on the GPU. The page keeps up to 14.8 MB
+  of source codes and 19.8 MB of reconstructed heights in memory for
+  sampling beneath the eye, apart from temporary work buffers.
 - **The tiles.** Levels 0 and 1 in `land/` beside `index.html`, level 2
   on the data site (`base`, below): NASA's Blue Marble: Next
   Generation, the base map of August 2004 (no relief, no bathymetry), from
@@ -8631,7 +8661,7 @@ later if the page starts without cirrus: when cirrus is first shown):
 | `uIceWay` | 11 | a quarter of the ice's size, RGBA8, mipmapped, repeating | `ice` shader, from the ice and its age | R, G: the way the ice runs; B, A: the mean age of the ice, with its weight |
 | `uCiMap` | 13 | 256^2 over 256 km, RGBA8, mipmapped, repeating | `ice` shader | The cirrus's map: how much for each deck, and of what kinds |
 | `uRolls` | 25 | the level's `rolls`: 1024^2 over 128 km (`low`, `mid` 512^2 over 64 km; 256^2 without a GPU), RG16F, mipmapped, repeating; one texel of RG8 where the GPU draws into no half floats | `rolls` shader, 483 draws in batches, only on a page with middle clouds (at start, or when they are first shown) | The middle clouds' rolls (see [Middle clouds](#middle-clouds)). R: the pattern, -1 in a trough to 1 on a crest; G: its envelope |
-| `uHeight` | 30 | 1112 x 1112 x 12, R16F, bilinear | JS after the first picture, only with elevation | Height in km for the surface pass |
+| `uHeight` | 30 | 1112 x 1112 x 16, R16F, bilinear | JS after the first picture, only with elevation | Height in km for the surface pass |
 | `uSurface` | 31 | Scene size plus a row when available, RGBA32UI, nearest | `LAND_PASS` before clouds and ground | Depth and material for the scene, depth for the clouds, disc visibility in the extra row |
 | `uLand` | 31 | 1112 x 1112 x 40, SRGB8_ALPHA8, mipmapped, trilinear and anisotropic where available, clamped (264 MB with its mipmaps) | JS, from the tiles (`land/`, and the data site for level 2) after the first picture, a tile at a time, only with `?land=1` | The ground's colour and the share of land, three levels of tiles (see [Land](#land-a-probe)) |
 

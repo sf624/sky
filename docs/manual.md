@@ -285,9 +285,11 @@ The view rises to stay at least 300 m above the ground below you. When this
 happens, the panel shows your actual altitude separately. The slider keeps
 your chosen altitude, and the view returns to it over lower ground.
 
-The map shows the shape of mountain ranges. Individual peaks can look too
-low or too round. Heights come from a grid about 1 km apart near the equator,
-with less detail in the distance. Use `?land=1&relief=0` for a flat map.
+The elevation data has a spacing of about 1 km near the equator.
+For nearby mountains, Sky estimates the shape between samples and adds
+fine ridges and gullies to the slopes. The position and height of a peak
+may differ from the real mountain. Distant terrain uses a coarser grid.
+Use `?land=1&relief=0` for a flat map.
 
 - Above the cruise the sky overhead turns dark, the horizon curves and a
   thin blue band lies along it.

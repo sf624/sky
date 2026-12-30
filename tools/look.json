@@ -6306,6 +6306,32 @@
    "note": "A bright line along the sloping horizon near the mean base. On #319 the contrast is 0.081. With a wet uneven base and its mist the line disappears. The mark tests the line, not the scale or shape of the rags."
   },
   {
+   "name": "land-alpine-ridges",
+   "land": [
+    "4/35_5",
+    "4/35_6"
+   ],
+   "q": "land=1&date=280&time=7&lat=35.7&lon=138.5&alt=2.7&yaw=88&pitch=-5&cloud=0&cirrus=0&mid=0&res=1&quality=high&haze=0.22",
+   "size": "1440x810",
+   "reported": "2026-12-31",
+   "wrong": "#374, the hills west of the eye look rounded and smooth even in low sunlight. Measure the contrast between adjoining ridges below the skyline.",
+   "measures": [
+    {
+     "measure": "texture",
+     "region": [
+      0.2,
+      0.5,
+      0.6,
+      0.34
+     ],
+     "m": 1,
+     "k1": 2,
+     "k2": 24,
+     "min": 0.0235
+    }
+   ]
+  },
+  {
    "name": "land-fuji-horizon-300m",
    "land": [
     "4/35_5",
