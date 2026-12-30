@@ -249,6 +249,20 @@ test('slices: runs every job to its end, reports after each, and waits only betw
   assert.ok(waits >= 1, `waits ${waits}`); // 20 ms of work: more than one slice
 });
 
+test('gl: the compiler sees code on the original lines, including the middle cloud selection', () => {
+  const { midLines, sceneSource } = M.gl;
+  const src = pageShaders().get('fs').trim() + '\n';
+  for (const mid of [false, true]) {
+    const result = sceneSource(src, mid);
+    const lines = midLines(src, mid).split('\n');
+    assert.deepEqual(result.split('\n').map(x => x.trim()), lines.map(x => x.split('//')[0].trim()));
+    assert.equal(result.endsWith('\n'), true);
+  }
+  for (const text of ['/* // */ float x;\n', '#define A 1 \\\n + 1\n']) {
+    assert.equal(sceneSource(text, false), text);
+  }
+});
+
 test("gl: midLines takes the middle clouds' lines of fs, or the lines without them, and leaves no marker; every line keeps its place", () => {
   const { midLines, countDraws } = M.gl;
   const fsText = pageShaders().get('fs').trim() + '\n';

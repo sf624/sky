@@ -10,7 +10,7 @@ import { orbitShare, placed, landPlace, landBearing, landWindow, landFrame, bigO
 import { cameraOf } from './camera.js';
 import { eye, station, admitted, cupolaPass } from './cupola.js';
 import { nextFrame, soon, slices, shadowLayers } from './slices.js';
-import { countMemory, countDraws, midLines } from './gl.js';
+import { countMemory, countDraws, sceneSource } from './gl.js';
 import { prepareMiddle } from './compiler.js';
 import { shaderText, shaderFiles, starBytes } from './shaders.js';
 import { withDefines, nameLog } from './glsl.js';
@@ -93,7 +93,7 @@ import { playing, pace } from './controls.js';
     const anisotropy = aniso && Math.min(8, gl.getParameter(aniso.MAX_TEXTURE_MAX_ANISOTROPY_EXT));
     // ?land=1: once the first picture is shown, land/tiles.json is fetched
     // (the tiles there are of each level), the array on unit 31 is made
-    // (LAND_LAYERS layers of the tiles' size, all mips: see LAND in fs), and
+    // (LAND_LAYERS layers of the tiles' size, all mips: see land.glsl), and
     // level 0's eight tiles are asked for; then, every frame, the windows of
     // levels 1 and 2 round the eye (landTick). A tile is fetched and decoded
     // off the main thread, put on in one task of its own (its layer, then the
@@ -438,7 +438,7 @@ import { playing, pace } from './controls.js';
     };
     // The vertex shader of every program, and the text of a fragment
     // shader: `defs`, lines put after the #version line (withDefines); `mid`,
-    // fs with the middle clouds' lines (see midLines).
+    // fs with the middle clouds' lines (see sceneSource).
     // A number as a GLSL ES 3.00 float literal that holds the script's value
     // exactly (as near as a float can): the shortest decimal that reads back
     // as the same number, with a decimal point always (1 is 1.0, 1e-7 is
@@ -450,11 +450,13 @@ import { playing, pace } from './controls.js';
     };
     const weakLook = `vec3(${[...WEAK_CHROMA, DAY_SATURATION - 1].map(glslFloat).join(', ')})`;
     const VS = '#version 300 es\nlayout(location = 0) in vec2 p;\nvoid main() { gl_Position = vec4(p, 0.0, 1.0); }';
+    const scenes = new Map();
     const fragment = (id, defs, mid) => {
       // (A last newline: the last line, an #endif, is a directive.)
-      let fsrc = shaderText(id).trim() + '\n';
-      if (id === 'fs') fsrc = midLines(fsrc, mid);
-      if (id === 'fs') defs = Object.entries({ ...Q.fs, ORBIT_KM: `vec2(${ORBIT_KM.map(k => k.toFixed(1))})`, DECK_LIGHT: `vec2(${DECK_LIGHT.map(glslFloat)})`, SKY_UNIT: glslFloat(SKY_UNIT), ...(Q.pass > 1 ? { Q_PASS: Q.pass.toFixed(1) } : {}), ...(Q.ciPass > Q.pass ? { Q_CI_PASS: Q.ciPass.toFixed(1) } : {}), ...(Q.ciPass > 1 ? { Q_CI_JITTER: 1 } : {}), ...(Q.frame < 1 ? { Q_FRAME: Q.frame.toFixed(2) } : {}), ...(Q.airLut && fine ? { Q_AIR_LUT: 1, Q_LUT_AZ: Q.airLut[0], Q_LUT_EL: Q.airLut[1], Q_LUT_S: Q.airLut[2], Q_LUT_MRT: LUT_MRT } : {}), ...(mid && rollSize !== ROLLS ? { Q_ROLL_KM: (rollSize * ROLL_TEXEL).toFixed(1) } : {}), ...(LAND_ON ? { LAND: 1 } : {}), ...(GREYS_ON ? { WEAK_LOOK: weakLook } : {}) }).map(([k, v]) => `#define ${k} ${v}\n`).join('') + (defs || '');
+      const source = shaderText(id).trim() + '\n';
+      if (id === 'fs' && !scenes.has(mid)) scenes.set(mid, sceneSource(source, mid));
+      const fsrc = id === 'fs' ? scenes.get(mid) : source;
+      if (id === 'fs') defs = Object.entries({ ...Q.fs, ORBIT_KM: `vec2(${ORBIT_KM.map(k => k.toFixed(1))})`, DECK_LIGHT: `vec2(${DECK_LIGHT.map(glslFloat)})`, SKY_UNIT: glslFloat(SKY_UNIT), ...(Q.pass > 1 ? { Q_PASS: Q.pass.toFixed(1) } : {}), ...(Q.ciPass > Q.pass ? { Q_CI_PASS: Q.ciPass.toFixed(1) } : {}), ...(Q.ciPass > 1 ? { Q_CI_JITTER: 1 } : {}), ...(Q.frame < 1 ? { Q_FRAME: Q.frame.toFixed(2) } : {}), ...(Q.airLut && fine ? { Q_AIR_LUT: 1, Q_LUT_AZ: Q.airLut[0], Q_LUT_EL: Q.airLut[1], Q_LUT_S: Q.airLut[2], Q_LUT_MRT: LUT_MRT } : {}), ...(mid && rollSize !== ROLLS ? { Q_ROLL_KM: (rollSize * ROLL_TEXEL).toFixed(1) } : {}), ...(GREYS_ON ? { WEAK_LOOK: weakLook } : {}) }).map(([k, v]) => `#define ${k} ${v}\n`).join('') + (defs || '');
       return withDefines(fsrc, defs);
     };
     // (sourceFiles: the files of each program's fragment shader, by source number, for its messages; see nameLog.)
@@ -1160,10 +1162,11 @@ import { playing, pace } from './controls.js';
     C('uniform1i', 'uIce', 10);
     C('uniform1i', 'uIceWay', 11);
     C('uniform1i', 'uCiMap', 13);
-    if (LAND_ON) {
-      C('uniform1i', 'uLand', 31);
-      C('uniform4fv', 'uLandRGB', landBasis());
-    }
+    // Keep the same programs with and without the map. An unused sampler
+    // still needs a compatible unit. While the map is off, uLandOn stays
+    // zero and uLand can share the waves' array without allocating a tile.
+    C('uniform1i', 'uLand', LAND_ON ? 31 : 4);
+    if (LAND_ON) C('uniform4fv', 'uLandRGB', landBasis());
     C('uniform4fv', 'uBR', new Float32Array(BR));
     C('uniform4fv', 'uBO', new Float32Array(BO));
     C('uniform4fv', 'uWL', new Float32Array(WL.map(l => l / 550)));

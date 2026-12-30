@@ -1328,7 +1328,9 @@ fails on any error or warning not listed with its reason in `GLSL_KNOWN`
 (`tools/lib/glsl.mjs`), on a known one that no longer comes, and when the
 states leave out a shader, a level, or a name that a root asks for
 (`#ifdef X`). It also checks that each level links both stages of the
-low clouds outside the view from orbit. It does not see programs made only by
+low clouds outside the view from orbit. At 11 km and 40 km, it compares
+program names and fragment sources for the same view with and without
+`land=1` at each quality level. It does not see programs made only by
 `?stats=bench3`, nor the defines that depend on the GPU: the texts are those
 of the machine that runs it (on SwiftShader, `Q_ROLL_KM` at every level and
 seven targets for the air's table, `Q_LUT_MRT 7`). glslang knows nothing
