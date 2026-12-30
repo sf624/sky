@@ -14,7 +14,7 @@ layout(location = 3) in vec4 joint;
 uniform mat3 uBody;
 uniform vec2 uLens;
 uniform float uSide, uBend;
-uniform vec4 uPath[9];
+uniform vec4 uPath[13];
 uniform float uRow, uFlap;
 out float vStation;
 out vec3 vPoint, vNormal;
@@ -35,11 +35,11 @@ void main() {
   int part = int(joint.w);
   if (part > 0) {
     vec3 track = vec3(0.0, 0.0, 1.0);
-    if (part == 1 || part == 5) track = vec3(-${Math.sin(SWEEP)}, 0.0, ${Math.cos(SWEEP)});
+    if (part == 1 || part == 5 || part == 9 || part == 11) track = vec3(-${Math.sin(SWEEP)}, 0.0, ${Math.cos(SWEEP)});
     if (part == 7 || part == 8) track = vec3(-${Math.sin(SLAT_SWEEP)}, 0.0, ${Math.cos(SLAT_SWEEP)});
     if (part == 3) {
-      // The short trailing flap first turns on the inboard flap.
-      vec3 pivot = joint.xyz - vec3(0.10, 1.232, 0.0) * joint.z;
+      // A low hinge carries the short aft flap on the main panel.
+      vec3 pivot = joint.xyz - vec3(0.87, 1.232, 0.0) * joint.z;
       movePart(p, n, track, pivot, uPath[3]);
       part = 2;
     }

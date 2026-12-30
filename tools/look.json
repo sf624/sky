@@ -7904,6 +7904,39 @@
    "note": "Look along the flap from the rear window. A fine joint is visible. In the earlier model a dark band crossed this patch and the tenth percentile was about 52."
   },
   {
+   "name": "window-fairing-650m",
+   "q": "date=200&lat=35&time=15.1&alt=0.65&speed=300&pane=0&cloud=0&mid=0&cirrus=0&haze=0.96&heading=125&wing=left&yaw=40&pitch=1&flaps=takeoff",
+   "reported": "2026-12-30",
+   "wrong": "the flap track fairings look like round cones from the rear window",
+   "measures": [
+    {
+     "measure": "edgeRatio",
+     "label": "shading along the flat side",
+     "region": [
+      0.743,
+      0.6585,
+      0.018,
+      0.0097
+     ],
+     "min": 0.8
+    },
+    {
+     "measure": "lumaPct",
+     "label": "the fairing covers the water",
+     "region": [
+      0.743,
+      0.6585,
+      0.018,
+      0.0097
+     ],
+     "min": 60,
+     "max": 108
+    }
+   ],
+   "bad": "round fairings in #358",
+   "note": "Look below the flap, just behind the trailing edge. The side of the nearer cover is flat across its height. On the round cone the light fell off from top to bottom, giving a ratio near 0.35."
+  },
+  {
    "name": "window-approach-650m",
    "q": "date=200&lat=35&time=15.1&alt=0.65&speed=300&pane=0&cloud=0&mid=0&cirrus=0&haze=0.96&heading=125&wing=right&row=wing&flaps=landing",
    "reported": "2026-12-30",
