@@ -280,6 +280,15 @@ Higher values, up to 9, spread the oval towards the equator.
 **Altitude**: 300 m to 400 km, the height of the International Space
 Station (11,000 m at first).
 
+With the experimental map (`?land=1`), altitude is measured from sea level.
+The view rises to stay at least 300 m above the ground below you. When this
+happens, the panel shows your actual altitude separately. The slider keeps
+your chosen altitude, and the view returns to it over lower ground.
+
+The map shows the shape of mountain ranges. Individual peaks can look too
+low or too round. Heights come from a grid about 1 km apart near the equator,
+with less detail in the distance. Use `?land=1&relief=0` for a flat map.
+
 - Above the cruise the sky overhead turns dark, the horizon curves and a
   thin blue band lies along it.
 - Above 100 km the eye is out of the air: the sky is black, and the air is a
@@ -424,9 +433,9 @@ Serve the folder over HTTP. With Python 3, run this in the folder containing
 python3 -m http.server 8000 --bind 127.0.0.1
 ```
 
-The optional land view (`?land=1`) loads a map index and images for the area
+The optional land view (`?land=1`) loads an index, colours and heights for the area
 around the aircraft, even when you look straight up. The browser requests
-detailed tiles from `sf624.github.io/sky-land/` even when you run a local
+detailed colour and height tiles from `sf624.github.io/sky-land/` even when you run a local
 copy. Their addresses identify regions on the map.
 
 ## How the picture is made

@@ -40,6 +40,8 @@ test('every module declares or imports each of those names it uses, and every to
 test('the check sees a deleted import, a forgotten closed, and not keys, properties, strings or comments', () => {
   const top = new Map([['level', ['quality.js']], ['state', ['state.js']], ['closed', ['main.js']]]);
   const free = (src) => freeNames(namesOf(src), ['level', 'closed'], top);
+  assert.deepEqual(free('const o = { get level() { return 0; }, set level(closed) { f(closed); } };'), []);
+  assert.deepEqual(free('const o = { get level() { return closed; } };'), ['closed (an element id or a window property)']);
   assert.deepEqual(free("import { level } from './quality.js';\n  const a = level + 1;\n"), []);
   assert.deepEqual(free('  const a = level + 1;\n'), ['level (an element id or a window property)']);
   assert.deepEqual(free('  if (closed) a();\n'), ['closed (an element id or a window property)']);

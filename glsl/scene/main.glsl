@@ -4,6 +4,10 @@ void main() {
   float tmax;
   bool ground;
   viewRay(1.0, 1.0, uJitter, o, d, tmax, ground);
+  if (uLandOn > 1.0) {
+    float t = surfaceEnd(1.0);
+    if (t > 0.0) { tmax = t; ground = true; }
+  }
   tAir = airIn(o, d, tmax);
 #if Q_AIR_LUT
   if (lutHeightShare() > 0.0) {
@@ -139,8 +143,18 @@ void main() {
   }
 //]
   float mu = dot(d, uSun);
-  vec3 phaseSun = phases(mu);
-  vec3 phaseMoon = phases(dot(d, uMoon));
+  vec2 discs = vec2(1.0);
+  if (uLandOn > 1.0 && textureSize(uSurface, 0).y > int(uRes.y)) {
+    discs.x = uintBitsToFloat(texelFetch(uSurface, ivec2(0, int(uRes.y)), 0).r);
+    discs.y = uintBitsToFloat(texelFetch(uSurface, ivec2(1, int(uRes.y)), 0).r);
+  }
+  // In a ridge's shadow the short path between the eye and the rock
+  // scatters little of the forward peak. Leave the open sky above it lit.
+  vec2 forward = ground && uLandOn > 1.0 && length(o + d*tmax) > RG + 0.001 ? discs : vec2(1.0);
+  vec3 phaseSun = phases(mu, true);
+  vec3 phaseMoon = phases(dot(d, uMoon), true);
+  phaseSun.y += forward.x * sharpLobe(mu);
+  phaseMoon.y += forward.y * sharpLobe(dot(d, uMoon));
 
   // What the clouds leave of the light of the sky in the low air.
   // The clouds shade the air below their tops (see cloudShadow). Light
@@ -366,7 +380,7 @@ void main() {
   // its end less at its start, seen through the layers before it, as the
   // march adds it.
   {
-    vec2 uv = lutUV(d, vec3(0.0, 1.0, 0.0), uAlt), sh = vec2(sharpLobe(mu), sharpLobe(dot(d, uMoon)));
+    vec2 uv = lutUV(d, vec3(0.0, 1.0, 0.0), uAlt), sh = forward * vec2(sharpLobe(mu), sharpLobe(dot(d, uMoon)));
     vec4 La[3], Lb[3];
     vec4 Sc[3], Sd[3];
     vec3 odb, odx;
@@ -423,7 +437,8 @@ void main() {
       // (The ray's end from its own slice: mixed from the slices of distance
       // on either side, a ray that met the sea between them lost the light
       // of the dense air near its end.)
-      vec2 zf = atLayer || atCut ? lutZ(tEnd) : vec2(LUT_END, 1.0);
+      bool raised = uLandOn > 1.0 && ground && length(o + d * tEnd) > RG + 0.001;
+      vec2 zf = atLayer || atCut || raised ? lutZ(tEnd) : vec2(LUT_END, 1.0);
       airSlice(uv, zf.x, zf.y, false, sh, Lb, odb);
       // The mist of this piece: its own light, through the air before it
       // (that up to where it starts), and what it leaves of the air's (the
@@ -467,7 +482,7 @@ void main() {
           // What the table's light had of the piece, airX, goes in full: else the sun's glow came through a closed deck.)
           float seen = visX * exp(-mist.w * clamp((ts - max(tA, tMist)) / max(tEnd - max(tA, tMist), 1e-4), 0.0, 1.0));
           f = float(m + 1) / float(pieces);
-          zf = m + 1 == pieces && b >= tEnd && !atLayer && !atCut ? vec2(LUT_END, 1.0) : lutZ(a + (b - a) * f * f);
+          zf = m + 1 == pieces && b >= tEnd && !atLayer && !atCut && !raised ? vec2(LUT_END, 1.0) : lutZ(a + (b - a) * f * f);
           airSlice(uv, zf.x, zf.y, true, sh, Sd, odx);
           for (int k = 0; k < 3; k++) L[k] += (mist.z > 0.0 ? seen * lit / mean - airX[k] : vec4(visX * (lit / mean - 1.0))) * max(Sd[k] - Sc[k], 0.0);
           Sc = Sd;
@@ -682,7 +697,8 @@ void main() {
     // (Water of the map's own colour: its body, seaBody, for addSea.)
     vec4 A[3];
     seaBody = SEA;
-    float land = uLandOn > 0.0 ? landAt(pg, d, tmax, A, seaBody) : 0.0;
+    float direct = 0.0;
+    float land = uLandOn > 0.0 ? materialRead(A, seaBody, direct) : 0.0;
     // The sea's light is made apart (Ls, Gs) and added by its share. (Made
     // in L and mixed back with a copy of L from before, it was not: on
     // ANGLE over Mesa's Direct3D 12 the copy read as L after addSea, so a
@@ -696,7 +712,7 @@ void main() {
         G[k] += (1.0 - land) * Gs[k];
       }
     }
-    if (land > 0.0) addLand(pg, d, od, extM, visX, down, land, A, L);
+    if (land > 0.0) addLand(pg, d, od, extM, visX, down, land, A, direct, L);
   } else {
     // Beyond the atmosphere: the sun, the moon, airglow, the Milky Way,
     // the zodiacal light and stars, all dimmed and reddened by the air.
@@ -1003,6 +1019,7 @@ void main() {
 //]
     // The thin cloud towards the light (ciGlare: read above; 0 without it).
     dim *= exp(-(j == 0 ? ciGlare.x : ciGlare.y));
+    dim *= j == 0 ? discs.x : discs.y;
     // (From above the air, from where the light's ray enters it, none if it
     // misses it; from inside, from the eye.)
     vec2 gAir = eyeSphere(o, gd, RT - RG);

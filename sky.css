@@ -126,6 +126,7 @@
     font-size: 15px; line-height: 1; background: #e3f4ff; }
   .panel #play:hover { background: white; }
   .panel .alt { min-width: 0; }
+  #altActual:not([hidden]) { display: block; font-size: .86em; margin-top: .25rem; color: var(--accent); }
   .panel .row input {
     width: 8ch; min-width: 0; padding: 0; margin: 0; border: 0; border-radius: 3px;
     color: var(--accent); background: transparent;

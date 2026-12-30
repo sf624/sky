@@ -20,6 +20,7 @@
 <link rel="modulepreload" href="js/exposure.js">
 <link rel="modulepreload" href="js/flags.js">
 <link rel="modulepreload" href="js/world.js">
+<link rel="modulepreload" href="js/relief.js">
 <link rel="modulepreload" href="js/celestial.js">
 <link rel="modulepreload" href="js/camera.js">
 <link rel="modulepreload" href="js/cupola.js">
@@ -81,6 +82,7 @@
 <link rel="preload" as="fetch" href="glsl/scene/pass/mid-map.glsl" crossorigin>
 <link rel="preload" as="fetch" href="glsl/scene/pass/middle.glsl" crossorigin>
 <link rel="preload" as="fetch" href="glsl/scene/land.glsl" crossorigin>
+<link rel="preload" as="fetch" href="glsl/scene/pass/relief.glsl" crossorigin>
 <link rel="preload" as="fetch" href="glsl/scene/main.glsl" crossorigin>
 <link rel="preload" as="fetch" href="glsl/mean.glsl" crossorigin>
 <link rel="preload" as="fetch" href="glsl/show.glsl" crossorigin>
@@ -159,6 +161,7 @@
         </div>
         <input id="alt" type="range" min="0" max="1035" step="1" aria-label="高度" data-t-label="alt">
         <span class="ticks" aria-hidden="true"></span>
+        <span id="altActual" hidden></span>
       </div>
     </div>
     <div class="options">
@@ -371,6 +374,7 @@ const TEXT = {
     latText: l => (l < 0 ? '南緯 ' : l > 0 ? '北緯 ' : '') + Math.abs(l).toFixed(1) + '°',
     lonText: l => (Math.abs(l) >= 180 || l === 0 ? '' : l < 0 ? '西経 ' : '東経 ') + Math.abs(l).toFixed(1) + '°',
     cupola: 'ISS キューポラ', cupolaTitle: '高度400 kmのISSから地球を見る', nadir: '真下', limb: '地平線',
+    lifted: (height, gap) => '地形に合わせて高度 ' + height + '（地上 ' + gap + '）',
     alt: '高度', altField: '高度（m または km）', speed: '速度', cloud: '雲', mid: '中層の雲', cirrus: '薄雲', pixels: '描画解像度', fhd: 'フルHD',
     quality: '画質', qualityAuto: '自動', qualityLow: '低', qualityMid: '中', qualityHigh: '高', qualityMax: '最高',
     qualityAutoAt: level => '自動（' + level + '）',
@@ -420,6 +424,7 @@ const TEXT = {
     latText: l => Math.abs(l).toFixed(1) + '°' + (l < 0 ? ' S' : l > 0 ? ' N' : ''),
     lonText: l => Math.abs(l).toFixed(1) + '°' + (Math.abs(l) >= 180 || l === 0 ? '' : l < 0 ? ' W' : ' E'),
     cupola: 'ISS Cupola', cupolaTitle: 'Look down from the ISS at 400 km', nadir: 'Down', limb: 'Horizon',
+    lifted: (height, gap) => 'Raised to ' + height + ' (' + gap + ' above ground)',
     alt: 'Altitude', altField: 'Altitude (m or km)', speed: 'Speed', cloud: 'Clouds', mid: 'Middle clouds', cirrus: 'Thin clouds', pixels: 'Drawing resolution', fhd: 'Full HD',
     quality: 'Quality', qualityAuto: 'Auto', qualityLow: 'Low', qualityMid: 'Medium', qualityHigh: 'High', qualityMax: 'Max',
     qualityAutoAt: level => 'Auto (' + level + ')',

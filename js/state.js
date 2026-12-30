@@ -1,4 +1,4 @@
-import { RAD, CRUISE } from './constants.js';
+import { RAD, CRUISE, ALT_MIN } from './constants.js';
   // Axes: x west, y up, z south. The view starts towards the south-west.
   // The low layer's record within its bounds (setLow; LOW_RANGE: the least and the most of each field). The shell
   // of the low clouds ends at CT = 5 km in fs, and what stands higher is cut off flat: so a lifted base takes from
@@ -65,7 +65,13 @@ import { RAD, CRUISE } from './constants.js';
     cupola: false,
     time: 15, day: 80, moonAge: 13, haze: 1, yaw: 45 * RAD, pitch: -8 * RAD,
     elev: 0, sun: [0, 1, 0], sunOn: 1, moon: [0, 1, 0], moonI: 0, sky: new Float32Array(9),
-    alt: CRUISE, cloud: 0.5, wind: 6, light: [0, 1, 0], lightI: 1, lightShare: 1,
+    // Controls and shared links keep the selected height above sea level.
+    // The instruments, camera and light see the same height even when the
+    // ground rises above it. Return to the selection as the land falls.
+    selectedAlt: CRUISE, terrain: 0,
+    get alt() { return Math.max(this.selectedAlt, this.terrain + ALT_MIN); },
+    set alt(km) { this.selectedAlt = km; },
+    cloud: 0.5, wind: 6, light: [0, 1, 0], lightI: 1, lightShare: 1,
     // Flight: speed in km/h, heading like yaw, and the way made (km, wrapped to the weather map).
     // The aircraft's climb (the nose up) and bank (the right wing down), radians (see fly);
     // climbed: the height the flight itself has climbed (km, a running sum), which

@@ -47,6 +47,7 @@ import { assemble } from './glsl.js';
       'scene/pass/mid-map.glsl',
       'scene/pass/middle.glsl',
       'scene/land.glsl',
+      'scene/pass/relief.glsl',
       'scene/main.glsl',
     ],
     'dazzle.glsl': ['tone.glsl', 'window.glsl'],

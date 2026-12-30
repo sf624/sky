@@ -118,18 +118,21 @@ import { LAND_ON } from './flags.js';
   // fades out towards the tiles past the window's edge, which are not
   // there: see landHas in fs). A tile leaving is 1.75 tiles from the eye or
   // more, past the level's fade (1 to 1.5 tiles): it is not drawn.
-  const landWindow = (x, y, cols, rows, was) => {
-    const keep = (e, a, n) => {
-      const d = n ? e - a - n * Math.floor((e - a) / n + 0.5) : e - a;
-      return d >= 1.25 && d <= 2.75;
+  // The fine heights need only 2 x 2 tiles. They fade to the coarse
+  // surface from 0.23 to 0.40 tiles away (see reliefAt).
+  const landWindow = (x, y, cols, rows, was, n = 4) => {
+    const margin = n === 2 ? 0.40 : 1.25;
+    const keep = (e, a, count) => {
+      const d = count ? e - a - count * Math.floor((e - a) / count + 0.5) : e - a;
+      return d >= margin && d <= n - margin;
     };
-    let x0 = Math.floor(x - 1.5), y0 = Math.min(Math.max(Math.floor(y - 1.5), 0), rows - 4);
+    let x0 = Math.floor(x + 0.5 - n / 2), y0 = Math.min(Math.max(Math.floor(y + 0.5 - n / 2), 0), rows - n);
     if (was && keep(x, was[0], cols)) x0 = was[0];
     if (was && keep(y, was[1], 0)) y0 = was[1];
     const out = [];
-    for (let j = 0; j < 4; j++) for (let i = 0; i < 4; i++) {
+    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
       const ix = ((x0 + i) % cols + cols) % cols, iy = y0 + j;
-      out.push([ix, iy, (ix % 4) + 4 * (iy % 4)]);
+      out.push([ix, iy, (ix % n) + n * (iy % n)]);
     }
     out.at = [x0, y0];
     return out;

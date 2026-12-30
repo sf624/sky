@@ -6306,6 +6306,53 @@
    "note": "A bright line along the sloping horizon near the mean base. On #319 the contrast is 0.081. With a wet uneven base and its mist the line disappears. The mark tests the line, not the scale or shape of the rags."
   },
   {
+   "name": "land-fuji-horizon-300m",
+   "land": [
+    "4/35_5",
+    "4/35_6"
+   ],
+   "q": "land=1&date=343&lat=34.8&lon=138.5&alt=0.3&time=9.5&yaw=197&pitch=0&cloud=0&mid=0&cirrus=0&quality=high&haze=0.4&res=1",
+   "size": "1440x810",
+   "reported": "2026-12-31",
+   "wrong": "#374, a shallow ray across Suruga Bay exhausted the search before it reached Mount Fuji. A strip of sky separated the peak from the coast.",
+   "measures": [
+    {
+     "measure": "meanColour",
+     "of": "rg",
+     "region": [
+      0.501,
+      0.5,
+      0.023,
+      0.006
+     ],
+     "max": 0.832
+    }
+   ]
+  },
+  {
+   "name": "land-sun-behind-fuji",
+   "land": [
+    "4/35_5",
+    "4/35_6"
+   ],
+   "q": "land=1&date=80&time=17.7&lat=35.4&lon=138.8&alt=0.3&yaw=87.39&pitch=3.67&cloud=0&mid=0&cirrus=0&res=1&quality=high",
+   "reported": "2026-12-31",
+   "wrong": "#374, the Sun was hidden behind Mount Fuji but a bright spot and glare remained on its flank.",
+   "measures": [
+    {
+     "measure": "lumaPct",
+     "region": [
+      0.496,
+      0.501,
+      0.008,
+      0.012
+     ],
+     "p": 90,
+     "max": 175
+    }
+   ]
+  },
+  {
    "name": "land-tile-join-3km",
    "q": "land=1&date=227&time=12&lat=-1.3021&lon=-49.5&alt=3&yaw=180&pitch=-89&cloud=0&cirrus=0&quality=high&res=1",
    "land": [

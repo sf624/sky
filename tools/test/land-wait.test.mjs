@@ -21,6 +21,29 @@ function landSay(land, hero) {
 
 const done = () => ({ state: 'ready', queue: [], fetching: 0, putting: 0, fading: 0, failed: new Set(), tries: new Map() });
 
+test('a retry overtaken by the moving window releases its host and the wait for the map', () => {
+  const src = pageText(PAGE), a = src.indexOf('    const landDiscard =');
+  assert.ok(a >= 0);
+  const b = src.indexOf('\n    };\n', a);
+  const host = {}, t = { k: 4, layer: 50, key: '4/15_5' };
+  const land = { ...done(), want: [], levels: [], hosts: new Map([['here', host]]) };
+  let wake = false;
+  const discard = new Function('land', 'lost', 'wake', src.slice(a, b + 7) + 'return landDiscard;')(land, false, () => { wake = true; });
+  land.levels[t.k] = { url: 'here' };
+  land.want[t.layer] = host.probe = t.key;
+  land.tries.set(t.key, 1);
+  assert.equal(discard(t), false);
+  assert.equal(land.tries.size, 1);
+  assert.equal(wake, false);
+  land.want[t.layer] = '4/17_5';
+  assert.equal(discard(t), true);
+  assert.equal(host.probe, null);
+  assert.equal(wake, true, 'refresh the mark even if a retry ends while the plane is parked');
+  const hero = { dataset: {} };
+  landSay(land, hero)(false);
+  assert.equal(hero.dataset.land, 'ready');
+});
+
 test('the page says ready only when no tile is asked for, fetched, put on or fading, and the frame is not easing', () => {
   const hero = { dataset: {} };
   const land = done(), say = landSay(land, hero);
@@ -87,10 +110,15 @@ test('the index\'s only: a tile of land left out is not known (no fetch, the coa
 
 test('the tools serve the land of a level fetched from elsewhere from a folder: the index names it, and lists what it holds', async () => {
   const m = { size: 1112, border: 16, levels: [{ base: '', land: ['0_0'] }, { base: '', land: ['1_1'] },
-    { base: 'https://sf624.github.io/sky-land/v1/', land: ['28_19', '28_20', '0_0'] }] };
-  const has = (t) => ['2/28_19', '2/28_20'].includes(t);
+    { base: 'https://sf624.github.io/sky-land/v1/', land: ['28_19', '28_20', '0_0'] }],
+    relief: [{ land: ['0_0'] }, { base: 'https://sf624.github.io/sky-land/relief-v1/', land: ['35_6', '30_6'] }] };
+  const has = (t) => ['2/28_19', '2/28_20', '4/35_6'].includes(t);
   const got = landIndex(m, has);
   assert.deepEqual(got.levels.slice(0, 2), m.levels.slice(0, 2));
+  assert.deepEqual(got.relief[0], m.relief[0]);
+  assert.deepEqual(got.relief[1], { base: '/land-tiles/', land: ['35_6', '30_6'], only: ['35_6'] });
+  const { levels } = m;
+  assert.ok(!('relief' in landIndex({ levels }, has)), 'older colour-only index');
   assert.deepEqual(got.levels[2], { base: '/land-tiles/', land: ['28_19', '28_20', '0_0'], only: ['28_19', '28_20'] });
   assert.equal('only' in landIndex(m, () => true).levels[2], false);
   assert.equal(m.levels[2].base, 'https://sf624.github.io/sky-land/v1/', 'the index read is not changed');
@@ -111,6 +139,10 @@ test('the tools serve the land of a level fetched from elsewhere from a folder: 
       const index = await (await fetch(new URL('land/tiles.json', page))).json();
       if (process.env.SKY_LAND_TILES !== 'net') {
         assert.equal(index.levels[2].base, '/land-tiles/');
+        assert.equal(index.relief[1].base, '/land-tiles/');
+        const h = await fetch(new URL(`${index.relief[1].base}4/35_6.webp`, page));
+        assert.equal(h.status, landMissing(['4/35_6']).length ? 404 : 200);
+        await h.arrayBuffer();
         const r = await fetch(new URL(`${index.levels[2].base}2/29_20.webp`, page));
         assert.equal(r.status, landMissing(['2/29_20']).length ? 404 : 200);
         assert.equal((await fetch(new URL('/land-tiles/2/0_0.webp', page))).status, 404);

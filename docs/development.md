@@ -12,7 +12,7 @@ their order on the [board](roadmap.md).
 | Where | What | Described in |
 |---|---|---|
 | `index.html`, `sky.css`, `js/`, `glsl/`, `data/` | The page: its markup and classic scripts, its CSS, its modules, its shaders, the star catalogue | [design.md](design.md#the-page) (a table of each) |
-| `land/` | The land's tiles of levels 0 and 1 (`?land=1`) | [design.md](design.md#land-a-probe) |
+| `land/` | The map index, colour levels 0 and 1 and elevation level 3 (`?land=1`) | [design.md](design.md#land-a-probe) |
 | `tools/` | The test tools (`tools/sky.mjs`), their unit tests, the data builders, the atmosphere's reference | [tools/README.md](../tools/README.md) |
 | `docs/` | The manual, project vision, design, development and board guide | |
 | `.github/workflows/` | CI and the publishing | [What CI checks](#what-ci-checks), [Publishing](#publishing) |
@@ -65,7 +65,7 @@ debug overlay shows them so).
 | `lon` | -180 to 180, 0.1 | 135 | Longitude of the observer, degrees, east positive. Places the magnetic poles on either clock. With UTC it also places the sun, moon and stars |
 | `haze` | 0 to 6, 0.05 | 1 | Multiplier on the aerosol (an optical depth of 0.09 at 550 nm at 1, a clear day; see [The air](design.md#the-air)) |
 | `wind` | 1 to 15, 0.5 | 6 | Wind over the sea, m/s |
-| `alt` | 0.3 to 400, any | 11 | Altitude of the eye, km. The slider is even in km (20 m a step) up to 13 km and even in log(h) above (0.57 % a step); the value beside it takes a number typed in m or km (a bare number from 300 on is metres) |
+| `alt` | 0.3 to 400, any | 11 | Requested altitude in km above sea level. Over terrain the eye stays at least 0.3 km above the local surface. The slider is even in km (20 m a step) up to 13 km and even in log(h) above (0.57 % a step); the value beside it takes a number typed in m or km (a bare number from 300 on is metres) |
 | `cupola` | 0 or 1 | 0 | [ISS Cupola](manual.md#iss-cupola). At 1 start level at 400 km, heading 0, looking straight down. `heading` turns the station. `yaw` (default the heading) and `pitch` (−90 to 0) point the eye. `speed` defaults to 27600 km/h in this view. |
 | `speed` | 0 to 30000 | 900 | Speed, km/h. 0 stands still, and drawing stops once the picture is clean. Up to 3000 rounded to 50 (as when the slider ended there); above, as given. The slider: steps of 50 up to 1000, then 40 steps even in log up to 30 000 |
 | `cloud` | 0 to 1, 0.01 | 0.5 | Amount of low cloud |
@@ -107,7 +107,8 @@ These are read directly.
 | `timing` | none | Present (`?timing`): the loading prints its parts to the console as each ends, and every 5 s the programs it still waits for (see [design.md](design.md#from-the-address-bar-to-the-first-frame)) |
 | `clock` | `solar` | `utc`: `time`, `date` and `year` are a moment in UTC, `lon` places the observer, and the moon is the real moon of that moment (see [design.md](design.md#sun-moon-and-sky-in-the-js)). Anything else: local solar time |
 | `year` | this year | The year of the date, a whole number from 1900 to 2100 (anything else is this year). On the UTC clock it makes the moment, and the debug overlay's address gives it there (and on the solar clock when the address gave one) |
-| `land` | none | `1`: a probe of land (see [design.md](design.md#land-a-probe)): the coasts and the ground's colour from tiles (levels 0 and 1 beside the page, `land/`; level 2 from the data site, see [Publishing](#publishing)), fetched after the first picture, the nearest to the eye first, each drawn as it comes. The start is at `lat` and `lon` (`lon` places the land on either clock). The panel gets a read-only line under the longitude with the place under the eye and its local solar time (the sliders stay the start's). Without it the page compiles, draws and loads what it did before |
+| `land` | none | `1` enables the [experimental map](design.md#land-a-probe) with coastlines, surface colours and elevation. Sky starts at `lat` and `lon` on either clock. The panel shows the current position and local solar time below the longitude. Map requests start after the first picture. Colour level 2 and height level 4 come from the [data site](#publishing). The other levels travel with the page. |
+| `relief` | on with `land=1` | `0` keeps the colour map flat and skips height requests. With the map off neither switch loads heights. |
 | `greys` | `1` | `0`: turns off the camera's weak-colour law (issue #226; see [design.md](design.md#exposure-and-the-tone-curve)): with it on, by day the saturation and the look's per-channel power act by the pixel's own colourfulness, its spread in log after the saturation (`WEAK_CHROMA`): none for colours near grey, in full for strong ones, by degrees between. A low deck under a low sun comes out grey-white with grey shade instead of cream crests and blue troughs; the sky and the sea keep their colour. Twilight and night, which have no saturation, do not change. With `0` the page compiles and draws what it did before |
 | `now` | none | `1` does what the now button does: today's date, the present time and the moon's age for the date, playing in real time (on the UTC clock, the date and the time in UTC). It wins over `time`, `date` and `moon`; a `rate` given with it wins over real time |
 
@@ -212,7 +213,7 @@ set of views against a base, the wrap, the loop, the drawing size, flight
 against a still, and a GL trace that shows whether a change sends the
 same commands to WebGL. For example
 `node tools/sky.mjs check --base origin/main`. No run needs the network:
-with `?land=1` they serve the land's level 2 from a folder, not from the
+with `?land=1` they serve map levels 2 and 4 from a folder, not from the
 data site (`SKY_LAND_TILES`).
 
 The unit tests of `tools/` (`node --test tools/test/*.test.mjs`; no GPU, no
@@ -222,8 +223,14 @@ browser) run on every pull request and on each push to main, in the
 modules as files: the import graph, a `modulepreload` link for each, and
 that each module declares or imports every name of another module it uses
 (a forgotten import of a name that is also an element id, such as `level`,
-would give the element, with no error). The Python test of `make-land-tiles.py` needs numpy and
-Pillow and is not run there.
+would give the element, with no error). Run the map builders' tests separately with
+`python3 -m unittest discover -s tools/test -p '*tiles_test.py'`.
+They need NumPy and Pillow with WebP support. Regenerate the colour tiles
+first, then run `python3 tools/make-relief.py ETOPO_2022_v1_30s_N90W180_surface.tif land`
+with Rasterio installed. See the [data source and credits](../THIRD_PARTY_NOTICES.md#etopo-2022).
+The height builder checks the download and adds the elevation levels to
+the existing index. Neither the source raster nor its libraries are
+needed by the browser.
 
 **Choosing the visual checks.** Reproduce a reported flaw with its exact
 view first. Repeat that case while working on it. Before pushing, choose
@@ -809,7 +816,7 @@ A file that several shaders include stands directly in `glsl/`, like
 `tone.glsl` for the scene, meter, dazzle, wing and pane, or
 `window.glsl` for the pane and dazzle. List it once in the parts
 of each root that includes it and preload it once. The scene's own
-parts, 28 files below the root `glsl/scene.glsl`, are in
+parts below the root `glsl/scene.glsl` are in
 `glsl/scene/` (the table of the parts is in
 [design.md](design.md#the-page)). The loader joins them into one text
 before anything is compiled (`assemble`, `js/glsl.js`), and that one text
@@ -1222,13 +1229,21 @@ files of `glsl/` (its subfolders' too) and the loader's list
 (`SHADER_FILES`) differ, or the files of `data/` (but its notices, `*.md`)
 and the loader's list of data files (`DATA_FILES`).
 
-The finest level of the land's tiles (level 2: 1831 tiles, 236 MB) is not
-in this repository. It is published from the repository `sf624/sky-land`
-at https://sf624.github.io/sky-land/v1/, on the page's own host, and
-`land/tiles.json` names it as level 2's `base` (see
-[design.md](design.md#land-a-probe)). The tools never fetch it: they
-serve level 2 from a folder of their own (`SKY_LAND_TILES`, see
-`tools/README.md`).
+The detailed colour and elevation tiles live in the repository
+`sf624/sky-land`. The `base` on each level in `land/tiles.json` names
+a published folder on the same host as Sky.
+
+| Level | Contents | Base | Files | Size |
+|---|---|---|---:|---:|
+| 2 | Colour | `https://sf624.github.io/sky-land/v1/` | 1,831 | 236 MB |
+| 4 | Elevation | `https://sf624.github.io/sky-land/relief-v1/` | 570 | 70 MB |
+
+To recreate the published height grid, add
+`--base https://sf624.github.io/sky-land/relief-v1/` to the generator
+command above. Only the folder `4/` goes into the new directory on the
+data site. Leave `v1/` unchanged. Keep the coarse grid and combined
+index in `land/`. The tools serve the two fine levels locally by default
+(`SKY_LAND_TILES`, see [tools/README.md](../tools/README.md#the-lands-tiles)).
 
 ### What CI checks
 
@@ -1330,7 +1345,9 @@ states leave out a shader, a level, or a name that a root asks for
 (`#ifdef X`). It also checks that each level links both stages of the
 low clouds outside the view from orbit. At 11 km and 40 km, it compares
 program names and fragment sources for the same view with and without
-`land=1` at each quality level. It does not see programs made only by
+`land=1` at each quality level. The only extra program allowed with the
+map is `LAND_PASS`, built after the first frame. Every shared source
+must match. It does not see programs made only by
 `?stats=bench3`, nor the defines that depend on the GPU: the texts are those
 of the machine that runs it (on SwiftShader, `Q_ROLL_KM` at every level and
 seven targets for the air's table, `Q_LUT_MRT 7`). glslang knows nothing

@@ -127,7 +127,7 @@ test('the land\'s place over a pole and across 180 degrees: no jump; the sky tur
 
 test('the land\'s windows: 16 tiles in 16 slots, round the eye, across 180 degrees and at the poles', () => {
   const text = pageText(PAGE);
-  const landWindow = new Function(piece(text, 'const landWindow = (x, y, cols, rows, was) => {') + 'return landWindow;')();
+  const landWindow = new Function(piece(text, 'const landWindow = (x, y, cols, rows, was, n = 4) => {') + 'return landWindow;')();
   for (const [cols, rows] of [[20, 10], [80, 40]]) {
     for (let x = 0; x < cols; x += 0.37) for (const y of [0.1, 1.2, rows / 2 + 0.3, rows - 0.2]) {
       const w = landWindow(x, y, cols, rows);
@@ -149,7 +149,7 @@ test('the land\'s windows: 16 tiles in 16 slots, round the eye, across 180 degre
 
 test('the land\'s windows keep their tiles while the eye goes back and forth over a tile\'s middle', () => {
   const text = pageText(PAGE);
-  const landWindow = new Function(piece(text, 'const landWindow = (x, y, cols, rows, was) => {') + 'return landWindow;')();
+  const landWindow = new Function(piece(text, 'const landWindow = (x, y, cols, rows, was, n = 4) => {') + 'return landWindow;')();
   const key = (w) => w.map((t) => `${t[0]}_${t[1]}`).sort().join();
   for (const [cols, rows] of [[20, 10], [80, 40]]) {
     for (const [x, y] of [[10.5, 5.5], [0.5, 3.5], [cols - 0.5, rows / 2 + 0.5], [3.5, 1.5]]) {
@@ -207,4 +207,26 @@ test('the index keeps the running mean and a new tile wakes the renderer', () =>
   land.fading = 0;
   assert.equal(step(land, look, 6).landEasing, false);
   assert.equal(step(land, look, 12).lit, true);
+});
+
+test('the four fine height slots cover the fade, including over 180 degrees and at the poles', () => {
+  const f = piece(pageText(PAGE), 'const landWindow = (x, y, cols, rows, was, n = 4) => {');
+  const windowOf = new Function(f + 'return landWindow;')();
+  let at = null;
+  for (const y of [0, 0.1, 1.4, 9.999, 10, 10.4, 10.63, 19.9, 20]) {
+    for (const x of [39.9, 0, 0.1, 0.49, 0.51, 0.61, 0.49, 0.39, 36.5, 36.6, 37, 39.995]) {
+      const w = windowOf(x, y, 40, 20, at, 2);
+      at = w.at;
+      assert.equal(w.length, 4);
+      assert.equal(new Set(w.map(t => t[2])).size, 4);
+      for (const [i, j, k] of w) {
+        assert.ok(i >= 0 && i < 40 && j >= 0 && j < 20);
+        assert.equal(k, i % 2 + 2 * (j % 2));
+      }
+      for (const dx of [-0.3999, 0, 0.3999]) for (const dy of [-0.3999, 0, 0.3999]) {
+        const i = Math.floor(((x + dx) % 40 + 40) % 40), j = Math.max(0, Math.min(19, Math.floor(y + dy)));
+        assert.ok(w.some(t => t[0] === i && t[1] === j), `${x} ${y}: missing ${i}_${j}`);
+      }
+    }
+  }
 });

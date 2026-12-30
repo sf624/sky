@@ -313,7 +313,7 @@ A file may also hold a list of such scripts: they run one after another in the s
 | `SKY_TIMEOUT` | The time limit in seconds (defaults: trace 900, stills 2400, look 5400 for one page or 10800 for two, check 5400, record 7200, drive and cloud 900, perf 300). |
 | `SKY_READY_MS` | How long to wait for the page to be ready (default 180000). |
 | `SKY_LAND_MS` | How long to wait for the land's tiles (`?land=1`) to be on and drawn (default 60000). |
-| `SKY_LAND_TILES` | The folder the land's level 2 is served from (`K/IX_IY.webp`; see [The land's tiles](#the-lands-tiles)). Default `tools/land`. `net`: the index as it is, level 2 from the data site. |
+| `SKY_LAND_TILES` | The folder serving the fine colour (2) and height (4) grids (`K/IX_IY.webp`; see [The land's tiles](#the-lands-tiles)). Default `tools/land`. `net`: the index as it is, level 2 from the data site. |
 
 With a queue, the command runs again inside it: `heavy timeout --foreground -k 10 T systemd-run --user --scope -p MemoryMax=… -p MemorySwapMax=0 -p TasksMax=500 -p RuntimeMaxSec=… node tools/sky.mjs …` (without `systemd-run` where there is none). It prints one line when it queues. The queue and everything under it run in a process group of their own, and the command passes `SIGINT`, `SIGTERM` and `SIGHUP` on to that group: Ctrl-C stops the run and frees the queue's slot. Without a queue, the command runs directly, with its own time limit.
 
@@ -321,9 +321,20 @@ Chrome always dies with the command: it is started in a process group of its own
 
 ### The land's tiles
 
-With `?land=1` the page reads `land/tiles.json`; its level 2 is on the data site (its `base`), on the network. No run of the tools fetches it. Their server answers a page's `land/tiles.json` with an index of its own (`landIndex` in `lib/browser.mjs`): level 2's `base` is `/land-tiles/`, served from a folder (`SKY_LAND_TILES`, default `tools/land`), and its `only` lists the tiles of land that the folder holds. The page leaves the others to level 1, at once and without a fetch, so that a picture depends on the folder alone. (A base given in the page's URL would have left the tiles that the folder lacks to the loader: each tried four times over 42 s before level 1 took its place.)
+With `?land=1` the page reads `land/tiles.json`. It normally fetches fine
+colour (level 2) and height (level 4) tiles from the data site. For
+local tests, `landIndex` in `lib/browser.mjs` rewrites each external
+base to `/land-tiles/` and lists the locally available tiles in `only`.
+Missing detail gives way to the coarse level without network requests.
+A look entry can require specific files in its `land` list.
 
-`tools/land/2` holds the four tiles that the look entries name (`28_19`, `28_20`, `29_19`, `29_20`: the Amazon's mouth, 0.76 MB): with them, the entries' stills are those drawn with the whole level, within 2 levels. For a view elsewhere, point `SKY_LAND_TILES` at a whole level 2 (a copy of the data site's `v1/`, or the builder's output); `SKY_LAND_TILES=net` checks the data site itself.
+The default folder, `tools/land`, has four colour tiles at the mouth
+of the Amazon and two height tiles around Mount Fuji. For a whole
+Earth comparison, set `SKY_LAND_TILES` to a directory containing both
+`2/` from the data site's `v1/` and `4/` from `relief-v1/`.
+If the folder has no `4/`, the server uses `tools/land/4` for heights.
+If `4/` exists, only the height tiles in that folder count.
+`SKY_LAND_TILES=net` explicitly opts in to the live site.
 
 ### WSL2
 
@@ -660,7 +671,7 @@ Other copies broken on purpose, each caught: the loop stopping one frame early (
 | `test/measures.test.mjs` | Unit tests of the measures on synthetic pictures, and of the registry: `node --test tools/test/*.test.mjs`. |
 | `lib/d3d.mjs` | The command `d3d`: Windows Chrome on Direct3D 11, its harness pages, its cleanup. |
 | `lib/d3dperf.mjs` | The command `d3dperf`: its views, the rounds in turns, the verdict. |
-| `land/2/` | Test data: four tiles of the land's level 2 (see [The land's tiles](#the-lands-tiles)). |
+| `land/2/`, `land/4/` | Test data for both fine levels (see [The land's tiles](#the-lands-tiles)). |
 | `test/land-wait.test.mjs`, `test/land.test.mjs` | Unit tests of the land's loader and of the tools' wait and server for it; of the land's place, windows and colours in the page. |
 | `make-land-tiles.py`, `test/land_tiles_test.py` | The land's tiles for `?land=1` (see `docs/design.md`, "Land"), in Python with Pillow and NumPy; its unit tests (the TIFF reader, the Land Cover map's shares by area, Natural Earth's shapes drawn into cells, the two joined, the land and the colour at a coast): `python3 -m unittest discover -s tools/test -p '*_test.py'`. |
 | `test/aurora.test.mjs`, `test/aurora-extra.test.mjs` | Field directions at the poles, the oval at its seam, motion across the map and at New Year, and the activity in a shared address. |
