@@ -4,11 +4,16 @@ Read these before you touch this repository.
 
 ## The goal
 
-- The page should draw a sky that looks real: a picture that could be a
-  photograph from an aircraft window. Any means is fine. Physical
-  simulation is a means, not a requirement: where it does not help the
-  picture, it may be replaced or removed.
-- Judge a change by looking at it, against real photographs.
+- Aim for photorealistic skies in a browser. Compare both stills and
+  continuous flight with real views from an aircraft window. Preserve
+  the continuous altitude range from 300 m to 400 km.
+- Put cloud shape, lighting, motion and atmospheric realism first.
+  Wings and terrain give the sky scale and context. See
+  [the project vision](docs/vision.md) for how to weigh trade-offs.
+- Prefer physical models when they improve realism, generality or
+  maintainability. Explain where an empirical fix works and why. Look
+  for a shared cause before adding another correction. Compare alternatives
+  on the same inputs before replacing an algorithm.
 - The picture comes before the processing load. Keep the page usable on a
   desktop GPU, but do not trade detail for milliseconds.
 
@@ -28,6 +33,8 @@ Read these before you touch this repository.
   the affected conditions. Follow unexpected differences with focused
   checks. The full registry and the full photo matrix are optional.
   Neither is a condition for opening, pushing or merging a pull request.
+- If the change affects motion, watch the transition in flight. When
+  judging generality, include a case kept out of tuning.
 - After a rebase, reuse the evidence for unchanged behaviour. Identify
   its base and check the conflict resolutions and new interactions.
 - Keep logs local. Report what ran, counts, key differences and gaps.
@@ -84,8 +91,8 @@ shown to the owner. Before and after pictures alone are not enough.
   (https://github.com/sf624/sky/issues), not into the repository. Their
   order is on the project board; read `docs/roadmap.md` before starting
   work, and keep the board current.
-- `docs/` describes the code as it is. Update it in the same pull request
-  when a change alters what it says.
+- Update the technical docs in the same pull request as the code they
+  describe.
 
 ## Where things are
 
@@ -105,6 +112,7 @@ shown to the owner. Before and after pictures alone are not enough.
   version. Keep both in step.
 - `docs/manual.md`: each control in full, for users. `docs/manual.ja.md`:
   its Japanese version. Keep both in step, and with the READMEs.
+- `docs/vision.md`: what to aim for and how to compare alternatives.
 - `docs/design.md`: how a frame is made.
 - `docs/development.md`: running, URL parameters, judging a change, GLSL
   rules, GPU time, publishing, licences.
