@@ -6306,6 +6306,94 @@
    "note": "A bright line along the sloping horizon near the mean base. On #319 the contrast is 0.081. With a wet uneven base and its mist the line disappears. The mark tests the line, not the scale or shape of the rags."
   },
   {
+   "name": "land-omi-plain",
+   "land": [
+    "2/70_12",
+    "4/35_6",
+    "5/158_27"
+   ],
+   "q": "date=365&time=15&clock=solar&lat=35.3&lon=136.5&alt=3.32&at=3.028,2.708&yaw=116.03&pitch=-37.6&heading=48.19&bank=0&climb=0&speed=0&cloud=0&mid=0&cirrus=0&haze=0.45&wind=5&moon=21.5&quality=max&res=1&hud=0&lang=ja&land=1&turn=0.21590502,0.19394035,-0.00036541",
+   "size": "1280x720",
+   "reported": "2026-12-31",
+   "wrong": "#201, the plain below the hills east of Lake Biwa is a blur at 3.32 km. Measure local contrast in the foreground.",
+   "measures": [
+    {
+     "measure": "texture",
+     "region": [
+      0.11,
+      0.57,
+      0.78,
+      0.386
+     ],
+     "m": 1,
+     "k1": 1,
+     "k2": 22,
+     "min": 0.036
+    }
+   ],
+   "bad": "first elevation draft on #398",
+   "fixed": "#398",
+   "note": "Compare with the same flight rotation restored in both versions. The old map scored 0.0034. Check the size and arrangement of the plots against a photograph too."
+  },
+  {
+   "name": "land-nobi-rivers",
+   "land": [
+    "2/70_12",
+    "4/35_6",
+    "5/158_27"
+   ],
+   "q": "land=1&date=215&lat=35.2&lon=136.7&time=11&alt=4.6&yaw=150&pitch=-68&speed=0&cloud=0&cirrus=0&mid=0&res=1&quality=high&haze=0.4",
+   "size": "1280x720",
+   "reported": "2026-12-31",
+   "wrong": "#201, coarsening the original water mask disconnects two channels in the Nōbi Plain. Follow both from the top to the bottom.",
+   "measures": [
+    {
+     "measure": "waterChannels",
+     "min": 2,
+     "max": 2
+    }
+   ],
+   "bad": "first elevation draft on #398",
+   "fixed": "#398",
+   "note": "The previous map had no blue channel that spanned the full frame. This check depends on the colour of the water and the absence of bridges."
+  },
+  {
+   "name": "land-suruga-coast",
+   "land": [
+    "2/70_12",
+    "4/35_6",
+    "5/159_27"
+   ],
+   "q": "land=1&date=217&lat=35&lon=138.5&time=10&alt=3.2&yaw=160&pitch=-47&speed=0&cloud=0&cirrus=0&mid=0&res=1&quality=high&haze=0.35",
+   "size": "1280x720",
+   "reported": "2026-12-31",
+   "wrong": "#201, the coarse map rounds off the harbour in Suruga Bay. Check the tip of the bright spit and the dark water against the opposite bank.",
+   "measures": [
+    {
+     "measure": "lumaPct",
+     "region": [
+      0.603,
+      0.85,
+      0.04,
+      0.018
+     ],
+     "min": 128
+    },
+    {
+     "measure": "lumaPct",
+     "region": [
+      0.51,
+      0.53,
+      0.018,
+      0.05
+     ],
+     "max": 136
+    }
+   ],
+   "bad": "first elevation draft on #398",
+   "fixed": "#398"
+  },
+  {
    "name": "land-alpine-ridges",
    "land": [
     "4/35_5",

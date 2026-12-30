@@ -111,13 +111,16 @@ test('the index\'s only: a tile of land left out is not known (no fetch, the coa
 test('the tools serve the land of a level fetched from elsewhere from a folder: the index names it, and lists what it holds', async () => {
   const m = { size: 1112, border: 16, levels: [{ base: '', land: ['0_0'] }, { base: '', land: ['1_1'] },
     { base: 'https://sf624.github.io/sky-land/v1/', land: ['28_19', '28_20', '0_0'] }],
-    relief: [{ land: ['0_0'] }, { base: 'https://sf624.github.io/sky-land/relief-v1/', land: ['35_6', '30_6'] }] };
-  const has = (t) => ['2/28_19', '2/28_20', '4/35_6'].includes(t);
+    relief: [{ land: ['0_0'] }, { base: 'https://sf624.github.io/sky-land/relief-v1/', land: ['35_6', '30_6'] }],
+    cover: { base: 'https://sf624.github.io/sky-land/cover-v1/', land: ['158_27', '159_27'] } };
+  const has = (t) => ['2/28_19', '2/28_20', '4/35_6', '5/158_27'].includes(t);
   const got = landIndex(m, has);
   assert.deepEqual(got.levels.slice(0, 2), m.levels.slice(0, 2));
   assert.deepEqual(got.relief[0], m.relief[0]);
   assert.deepEqual(got.relief[1], { base: '/land-tiles/', land: ['35_6', '30_6'], only: ['35_6'] });
+  assert.deepEqual(got.cover, { base: '/land-tiles/', land: ['158_27', '159_27'], only: ['158_27'] });
   const { levels } = m;
+  assert.ok(!('cover' in landIndex({ levels, relief: m.relief }, has)));
   assert.ok(!('relief' in landIndex({ levels }, has)), 'older colour-only index');
   assert.deepEqual(got.levels[2], { base: '/land-tiles/', land: ['28_19', '28_20', '0_0'], only: ['28_19', '28_20'] });
   assert.equal('only' in landIndex(m, () => true).levels[2], false);

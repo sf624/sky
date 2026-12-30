@@ -77,12 +77,14 @@ export function landIndex(m, has) {
     const there = L.land.filter((t) => has(`${k}/${t}`));
     return { ...L, base: '/land-tiles/', ...(there.length < L.land.length ? { only: there } : {}) };
   };
-  return { ...m, levels: m.levels.map(local(0)), ...(m.relief && { relief: m.relief.map(local(m.levels.length)) }) };
+  return { ...m, levels: m.levels.map(local(0)), ...(m.relief && { relief: m.relief.map(local(m.levels.length)) }),
+    ...(m.cover && { cover: local(5)(m.cover, 0) }) };
 }
-// An existing copy of v1 contains only 2/. Use the checked-in height
-// fixtures in that case. Never fill gaps in a supplied level.
+// An existing copy of v1 contains only 2/. Fall back to the fixtures
+// for a missing level. Never fill gaps in a supplied level.
 const heightTiles = !LAND_NET && fs.existsSync(path.join(LAND_TILES, '4')) ? LAND_TILES : fixtures;
-const landFile = t => path.join(t.startsWith('4/') ? heightTiles : LAND_TILES, `${t}.webp`);
+const coverTiles = !LAND_NET && fs.existsSync(path.join(LAND_TILES, '5')) ? LAND_TILES : fixtures;
+const landFile = t => path.join(t.startsWith('4/') ? heightTiles : t.startsWith('5/') ? coverTiles : LAND_TILES, `${t}.webp`);
 const landHas = t => fs.existsSync(landFile(t));
 // The tiles (K/IX_IY) of the list that the folder lacks (none with SKY_LAND_TILES=net).
 export const landMissing = (tiles = []) => (LAND_NET ? [] : tiles.filter((t) => !landHas(t)));

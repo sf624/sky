@@ -12,7 +12,7 @@ their order on the [board](roadmap.md).
 | Where | What | Described in |
 |---|---|---|
 | `index.html`, `sky.css`, `js/`, `glsl/`, `data/` | The page: its markup and classic scripts, its CSS, its modules, its shaders, the star catalogue | [design.md](design.md#the-page) (a table of each) |
-| `land/` | The map index, colour levels 0 and 1 and elevation level 3 (`?land=1`) | [design.md](design.md#land-a-probe) |
+| `land/` | The map index, parcel texture, colour levels 0 and 1 and elevation level 3 (`?land=1`) | [design.md](design.md#land-a-probe) |
 | `tools/` | The test tools (`tools/sky.mjs`), their unit tests, the data builders, the atmosphere's reference | [tools/README.md](../tools/README.md) |
 | `docs/` | The manual, project vision, design, development and board guide | |
 | `.github/workflows/` | CI and the publishing | [What CI checks](#what-ci-checks), [Publishing](#publishing) |
@@ -107,8 +107,9 @@ These are read directly.
 | `timing` | none | Present (`?timing`): the loading prints its parts to the console as each ends, and every 5 s the programs it still waits for (see [design.md](design.md#from-the-address-bar-to-the-first-frame)) |
 | `clock` | `solar` | `utc`: `time`, `date` and `year` are a moment in UTC, `lon` places the observer, and the moon is the real moon of that moment (see [design.md](design.md#sun-moon-and-sky-in-the-js)). Anything else: local solar time |
 | `year` | this year | The year of the date, a whole number from 1900 to 2100 (anything else is this year). On the UTC clock it makes the moment, and the debug overlay's address gives it there (and on the solar clock when the address gave one) |
-| `land` | none | `1` enables the [experimental map](design.md#land-a-probe) with coastlines, surface colours and elevation. Sky starts at `lat` and `lon` on either clock. The panel shows the current position and local solar time below the longitude. Map requests start after the first picture. Colour level 2 and height level 4 come from the [data site](#publishing). The other levels travel with the page. |
-| `relief` | on with `land=1` | Sky reconstructs nearby ridges from level 4 in the browser. `0` keeps the colour map flat and skips height requests. With the map off neither switch loads heights. |
+| `land` | none | `1` enables the [experimental map](design.md#land-a-probe) with coastlines, surface colours and elevation. The starting position is `lat` and `lon` on either clock. The panel shows the current position and local solar time below the longitude. The index and map shader wait for the first picture. Colour level 2, height level 4 and land cover level 5 come from the [data site](#publishing). The other levels travel with the page. |
+| `turn` | `0,0,0` | With `land=1`, Copy URL saves the rotation of the Earth frame since departure. Three angles in degrees give the westward and southward angles of the local vertical in the starting frame and the rotation of the axes around it. The weather offset `at` is independent. |
+| `relief` | on with `land=1` | Sky reconstructs nearby ridges from level 4 in the browser. `0` keeps the colour map flat and skips heights, land cover and the parcel texture. With the map off neither switch loads heights. |
 | `greys` | `1` | `0`: turns off the camera's weak-colour law (issue #226; see [design.md](design.md#exposure-and-the-tone-curve)): with it on, by day the saturation and the look's per-channel power act by the pixel's own colourfulness, its spread in log after the saturation (`WEAK_CHROMA`): none for colours near grey, in full for strong ones, by degrees between. A low deck under a low sun comes out grey-white with grey shade instead of cream crests and blue troughs; the sky and the sea keep their colour. Twilight and night, which have no saturation, do not change. With `0` the page compiles and draws what it did before |
 | `now` | none | `1` does what the now button does: today's date, the present time and the moon's age for the date, playing in real time (on the UTC clock, the date and the time in UTC). It wins over `time`, `date` and `moon`; a `rate` given with it wins over real time |
 
@@ -213,8 +214,8 @@ set of views against a base, the wrap, the loop, the drawing size, flight
 against a still, and a GL trace that shows whether a change sends the
 same commands to WebGL. For example
 `node tools/sky.mjs check --base origin/main`. No run needs the network:
-with `?land=1` they serve map levels 2 and 4 from a folder, not from the
-data site (`SKY_LAND_TILES`).
+with `?land=1` they serve map levels 2, 4 and 5 from a local folder
+(`SKY_LAND_TILES`).
 
 The unit tests of `tools/` (`node --test tools/test/*.test.mjs`; no GPU, no
 browser) run on every pull request and on each push to main, in the
@@ -229,8 +230,12 @@ They need NumPy and Pillow with WebP support. Regenerate the colour tiles
 first, then run `python3 tools/make-relief.py ETOPO_2022_v1_30s_N90W180_surface.tif land`
 with Rasterio installed. See the [data source and credits](../THIRD_PARTY_NOTICES.md#etopo-2022).
 The height builder checks the download and adds the elevation levels to
-the existing index. Neither the source raster nor its libraries are
-needed by the browser.
+the existing index. Then run `python3 tools/make-cover.py LC100.tif land`
+with the same [2017 classification](../THIRD_PARTY_NOTICES.md#copernicus-global-land-service-land-cover-100-m)
+as the colour builder. It verifies the input checksum and adds `cover` to
+the index. Run `python3 tools/make-parcels.py land/parcels.webp` to
+rebuild the shared ground texture with NumPy and Pillow. The browser
+only needs the generated files.
 
 **Choosing the visual checks.** Reproduce a reported flaw with its exact
 view first. Repeat that case while working on it. Before pushing, choose
@@ -1229,7 +1234,7 @@ files of `glsl/` (its subfolders' too) and the loader's list
 (`SHADER_FILES`) differ, or the files of `data/` (but its notices, `*.md`)
 and the loader's list of data files (`DATA_FILES`).
 
-The detailed colour and elevation tiles live in the repository
+The detailed colour, elevation and land cover tiles live in the repository
 `sf624/sky-land`. The `base` on each level in `land/tiles.json` names
 a published folder on the same host as Sky.
 
@@ -1237,12 +1242,12 @@ a published folder on the same host as Sky.
 |---|---|---|---:|---:|
 | 2 | Colour | `https://sf624.github.io/sky-land/v1/` | 1,831 | 236 MB |
 | 4 | Elevation | `https://sf624.github.io/sky-land/relief-v1/` | 570 | 70 MB |
+| 5 | Land cover | `https://sf624.github.io/sky-land/cover-v1/` | 5,162 | 242 MB |
 
-To recreate the published height grid, add
-`--base https://sf624.github.io/sky-land/relief-v1/` to the generator
-command above. Only the folder `4/` goes into the new directory on the
-data site. Leave `v1/` unchanged. Keep the coarse grid and combined
-index in `land/`. The tools serve the two fine levels locally by default
+For the published index, pass `--base` and the URL from the table to
+each generator. The data site holds each numbered folder under its
+own base. Keep the coarse levels, parcel texture and combined index
+in `land/`. The tools serve the three detailed levels locally by default
 (`SKY_LAND_TILES`, see [tools/README.md](../tools/README.md#the-lands-tiles)).
 
 ### What CI checks

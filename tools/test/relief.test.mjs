@@ -3,13 +3,37 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { state } from '../../js/state.js';
+import { RG } from '../../js/atmosphere.js';
 import { ALT_MIN } from '../../js/constants.js';
-import { COLOUR_LAYERS, GLOBAL, RELIEF_LAYERS, PATCH, nextPatch, refineRelief, groundHeight, sampleRelief } from '../../js/relief.js';
+import { COLOUR_LAYERS, GLOBAL, RELIEF_LAYERS, PATCH, nextPatch, refineRelief, groundHeight, sampleRelief, groundOrigin } from '../../js/relief.js';
 
 const index = JSON.parse(fs.readFileSync(new URL('../../land/tiles.json', import.meta.url)));
 const levels = [...index.levels, ...index.relief];
 const size = index.size;
 const near = (a, b) => assert.ok(Math.abs(a - b) < 1e-6, `${a} vs ${b}`);
+
+test('the whole km and phases survive a float upload at high longitude, at the seam and at both poles', () => {
+  const error = (a, b, period) => Math.abs(a-b-period*Math.round((a-b)/period));
+  for (const lat of [90, 77.5, 35.105772, 0.00001, 0, -59.71, -90]) {
+    for (const lon of [180, 179.999999, -179.999999, -180, 136.2360882, -122.4]) {
+      const a = lat * Math.PI/180, b = lon * Math.PI/180;
+      const up = [Math.cos(a)*Math.cos(b), Math.cos(a)*Math.sin(b), Math.sin(a)];
+      const { whole, part, cover, parcel } = groundOrigin(new Float64Array([0, 0, 0, ...up]), RG);
+      assert.ok([...part, ...cover, ...parcel].every(Number.isFinite));
+      for (let j = 0; j < 3; j++) {
+        assert.ok(Number.isInteger(whole[j]));
+        assert.ok(Math.abs(whole[j]+Math.fround(part[j])-up[j]*RG) < 1e-7);
+      }
+      assert.ok(Number.isInteger(cover[0]) && cover[0] >= 0 && cover[0] < 180);
+      assert.ok(error(cover[0]+Math.fround(cover[2]), (lon+180)/2, 180) < 1e-7);
+      assert.ok(Math.abs(cover[1]+Math.fround(cover[3])-(90-lat)/2) < 1e-7);
+      for (const pole of [1, -1]) if (lat*pole >= -1) {
+        const k = 1.57*RG / (3.456*(1+pole*up[2]));
+        for (let j = 0; j < 2; j++) assert.ok(error(Math.fround(parcel[1-pole+j]), k*up[j], 1) < 1e-7);
+      }
+    }
+  }
+});
 
 const emptyMap = () => ({
   slots: new Float32Array(4 * (COLOUR_LAYERS + RELIEF_LAYERS)).fill(-1),

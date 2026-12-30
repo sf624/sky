@@ -224,6 +224,7 @@ The measures (`lib/measures.mjs`), each on a region `[x, y, w, h]` (fractions of
 | `starShape` | For the `n` (default 12) brightest points found by `stars` at least `t` levels (default 30) above the sky, take the median axis ratio of their light. A point scores 1.1 to 1.4 and a streak 2 or more. With `of: 'radius'`, take the median RMS distance in pixels from the light's centroid. Both use luma above the median on the rim of a 13 × 13 window (`r` = 6), counting pixels at least a quarter as bright as the peak above that background. | Close pairs can look like one broad star. A uniform image scores zero, so check the number of stars too. |
 | `texture` | The contrast of detail some 5 to 50 px across: the luma, cleared of points (a median over `2 m + 1` px square, `m` 2), averaged over boxes of `2 k1 + 1` and `2 k2 + 1` px (`k1` 2, `k2` 24), the RMS of their difference over the mean of the larger. Streaks of cirrus against the sky some 0.02 to 0.1; a flat veil or a clear sky by day under 0.01. | Whether the detail is cloud: the horizon, the sea's waves and a moon's edge count too, so keep them out of the region. On a dark night the grain of the picture alone gives 0.02 to 0.03. |
 | `fringe` | Foam beside the white of the whitecaps: the pixels within `k` px (default 10) of a white one (luma at least `white`, 235) that are brighter than their surroundings (over the mean of 33 x 33 px by more than `t`, 25) without being white, per white pixel. Whitecaps as flat white blobs on dark water: 0.43 at 15 m/s from 0.3 km (main at #141); with trails of foam torn into streaks behind them: 0.69. | Which bright pixels are foam: glitter and a bright mirrored sky beside a whitecap count too; and how real the trails look. |
+| `waterChannels` | Count of separate blue areas that reach both top and bottom (four neighbours). In the clear, downward Nōbi river view, water has red below 121, blue over red by more than 28 and over green by more than 5 (sRGB levels). A bridge or strong reflection can split one area. |
 | `foamCover` | The share of the region, in %, whose luminance (linear) is over `k` (2.2) times the water's (the median of its row and of the 8 rows either side): the whitecaps' cover as a photograph is read for it. Monahan and O'Muircheartaigh (1980): 0.98 % at 10 m/s, 1.86 at 12, 4.1 at 15. | Foam from glitter: a sparkle counts, so use views away from the sun. The page shows foam some 40 times the water where a hazy photograph shows 3 to 4 times: a faint patch that no photograph would count passes 2.2. |
 | `foamLight` | The foam's light over the region, in % of the water's: the mean of the luminance over the water's, less 1, of the pixels over `k` (1.6) times the water, spread over the whole region. | The same view at another exposure or tone curve: the page clips foam at white. It compares stills of one view. Unlike `foamCover` it does not grow when the same foam lies in smaller pieces. |
 | `foamRepeat` | Foam that stands again one tile on: the correlation of the foam (the pixels over `k`, 4, times the water) with itself moved `shift` px along the rows. Breakers drawn from a map that repeats, seen straight down with the rows along the map: 0.27 at a shift of one tile (#169); foam that does not repeat: within some 0.05 of 0. | A repeat along another direction, or at another shift than the one given: it tests the tile it is told. |
@@ -322,18 +323,19 @@ Chrome always dies with the command: it is started in a process group of its own
 ### The land's tiles
 
 With `?land=1` the page reads `land/tiles.json`. It normally fetches fine
-colour (level 2) and height (level 4) tiles from the data site. For
+colour (level 2), height (level 4) and land cover (level 5) tiles from the data site. For
 local tests, `landIndex` in `lib/browser.mjs` rewrites each external
 base to `/land-tiles/` and lists the locally available tiles in `only`.
 Missing detail gives way to the coarse level without network requests.
 A look entry can require specific files in its `land` list.
 
 The default folder, `tools/land`, has four colour tiles at the mouth
-of the Amazon and two height tiles around Mount Fuji. For a whole
-Earth comparison, set `SKY_LAND_TILES` to a directory containing both
-`2/` from the data site's `v1/` and `4/` from `relief-v1/`.
-If the folder has no `4/`, the server uses `tools/land/4` for heights.
-If `4/` exists, only the height tiles in that folder count.
+of the Amazon, a colour tile in Japan, two height tiles around Mount
+Fuji and two land cover tiles in central Japan. For the whole globe,
+set `SKY_LAND_TILES` to a directory containing `2/` from the data
+site's `v1/`, `4/` from `relief-v1/` and `5/` from `cover-v1/`.
+A missing `4/` or `5/` selects that level from `tools/land`.
+If the directory exists, only the files in it count for that level.
 `SKY_LAND_TILES=net` explicitly opts in to the live site.
 
 ### WSL2
@@ -673,6 +675,7 @@ Other copies broken on purpose, each caught: the loop stopping one frame early (
 | `lib/d3dperf.mjs` | The command `d3dperf`: its views, the rounds in turns, the verdict. |
 | `land/2/`, `land/4/` | Test data for both fine levels (see [The land's tiles](#the-lands-tiles)). |
 | `test/land-wait.test.mjs`, `test/land.test.mjs` | Unit tests of the land's loader and of the tools' wait and server for it; of the land's place, windows and colours in the page. |
+| `make-relief.py`, `make-cover.py`, `make-parcels.py` | Build the height grids, the water and land use tiles and the shared parcel texture. See [the build instructions](../docs/development.md#judging-a-change). The Python tile tests include round trips through the cover encoding and shared borders. |
 | `make-land-tiles.py`, `test/land_tiles_test.py` | The land's tiles for `?land=1` (see `docs/design.md`, "Land"), in Python with Pillow and NumPy; its unit tests (the TIFF reader, the Land Cover map's shares by area, Natural Earth's shapes drawn into cells, the two joined, the land and the colour at a coast): `python3 -m unittest discover -s tools/test -p '*_test.py'`. |
 | `test/aurora.test.mjs`, `test/aurora-extra.test.mjs` | Field directions at the poles, the oval at its seam, motion across the map and at New Year, and the activity in a shared address. |
 | `test/page-text.test.mjs` | Unit tests of `pageText`: this repository's page with every module of `js/` put back once, a page of one file, a stamped and a missing module, a split page (the join's order, a module imported twice, a missing import); `pageShaders` of this page (its ten shaders) and of a page with its shaders as blocks and as files of `glsl/` (the same `pageText`; a missing file, blocks beside the list); the shader loader as the module gives it, read on a Node without `require()` of an ES module. |
