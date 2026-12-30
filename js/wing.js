@@ -278,6 +278,7 @@ function vertex(p, u, mode = FIXED, pivot = [0, 0, 0]) {
 
 function wingGeometry() {
   const vertices = [], indices = [];
+  const quad = (a, b, c, d) => indices.push(a, b, c, a, c, d);
   const delta = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
   const cross = ([x, y, z], [a, b, c]) => [y * c - z * b, z * a - x * c, x * b - y * a];
   const unit = n => {
@@ -297,10 +298,11 @@ function wingGeometry() {
         vertices.push(x, y, z, ...n, u, kind, a, b, c, mode);
         if (i && j) {
           const k = first + i * width + j;
-          indices.push(k - width - 1, k - width, k, k - width - 1, k, k - 1);
+          quad(k - width - 1, k - width, k, k - 1);
         }
       }
     }
+    return first;
   };
 
   const cap = (s, us, kind, shape, reverse) =>
@@ -639,13 +641,14 @@ function wingGeometry() {
   // The rear shell narrows behind the flap to a small, blunt end.
   // Each station gives distance along the cover, half width, depth
   // of the upper edge and depth of the keel relative to the trailing edge.
+  const tailStart = 0.78;
   const mould = [
     [0, 0.012, 0.003, 0.038], [0.024, 0.058, 0.002, 0.096],
     [0.069, 0.113, 0.001, 0.177], [0.12, 0.158, 0.001, 0.239],
     [0.19, 0.191, 0.002, 0.296], [0.26, 0.203, 0.002, 0.326],
     [0.36, 0.210, 0.003, 0.352], [0.52, 0.207, 0.003, 0.368],
     [0.65, 0.201, 0.004, 0.360], [0.73, 0.183, 0.006, 0.332],
-    [0.78, 0.160, 0.009, 0.302], [0.87, 0.102, 0.033, 0.219],
+    [tailStart, 0.160, 0.009, 0.302], [0.87, 0.102, 0.033, 0.219],
     [0.97, 0.039, 0.067, 0.135], [0.994, 0.023, 0.076, 0.113],
     [1, 0.014, 0.081, 0.107],
   ];
@@ -746,7 +749,15 @@ function wingGeometry() {
       // facing one another. Join the two skins only along these edges.
       const face = (q, c, inset) => shell(q, c, mode, rim(q), inset);
       if (mode === middle) keel = arc.map(q => face(q, [0, -1, 0, -1], 1));
-      patch(arc, corners, 6, (q, c) => face(q, c, 0), true);
+      const first = patch(arc, corners, 6, (q, c) => face(q, c, 0), true);
+      // Join the upper lips with the same painted skin behind the
+      // last link. Start where the tail tapers, under the flap, so
+      // an oblique view from the window cannot see into the shell.
+      for (let j = 1; j < arc.length; j++) {
+        if (arc[j - 1] < tailStart) continue;
+        const left = first + j * corners.length, right = left + corners.length - 1;
+        quad(left - corners.length, left, right, right - corners.length);
+      }
       patch(arc, corners, 3, (q, c) => face(q, c, 1));
       for (const c of [corners[0], corners.at(-1)]) {
         patch(arc, [0, 1], 2, (q, inset) => face(q, c, inset), c === corners.at(-1));
@@ -773,10 +784,9 @@ function wingGeometry() {
           return inset;
         }, forward);
       }
-      // Close only the nose and the narrow part behind the trailing edge.
-      const tip = arc.filter(q => q < 0.10 || q >= length / (length + tail) - 0.035);
-      if (tip.length > 1) {
-        patch(tip, [corners[0], corners.at(-1)], 2, (q, c) => face(q, c, 0));
+      const nose = arc.filter(q => q < 0.10);
+      if (nose.length > 1) {
+        patch(nose, [corners[0], corners.at(-1)], 2, (q, c) => face(q, c, 0));
       }
       // Circular inspection seams on the flat sides of the inner
       // fairing, kept clear of the rounded shoulders and the joints.
