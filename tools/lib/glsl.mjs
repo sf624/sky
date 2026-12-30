@@ -15,14 +15,16 @@ import { which } from './browser.mjs';
 // The states the page starts in, at every level of QUALITY (js/constants.js). Together they make it link each
 // program it can link at its start: the scene without and with the middle clouds; the cirrus's pass and ice; the
 // middle clouds' pass, map, air table and the rolls' draws; the programs over CELLS_KM (orbit, 30 km) with and
-// without the middle clouds; the land (LAND in every program of the scene); the camera's weak-colour law off
+// without the middle clouds, the map on and off, the camera's weak-colour law off
 // (greys=0: no WEAK_LOOK) and the window view (wing=left) under a polar aurora.
 // coverage() checks that each name a root asks for is on in some program and off in another.
-export const GLSL_STATES = [
-  { name: 'plain', q: 'cloud=0.5&mid=0&cirrus=0&alt=11&greys=0' },
+const mapControls = [
+  { name: 'cruise', q: 'cloud=0.5&mid=0&cirrus=0.4&alt=11' },
   { name: 'all', q: 'cloud=0.5&mid=0.5&cirrus=0.5&alt=40&wing=left&date=355&time=23&lat=69.6&lon=19&moon=0&aurora=5' },
-  { name: 'land', q: 'cloud=0.5&mid=0.5&cirrus=0.5&alt=40&land=1' },
-  { name: 'land-plain', q: 'cloud=0.5&mid=0&cirrus=0&alt=400&land=1&cupola=1' },
+];
+export const GLSL_STATES = [
+  ...mapControls.flatMap(s => [s, { name: 'land-' + s.name, q: s.q + '&land=1' }]),
+  { name: 'cupola', q: 'cloud=0.5&mid=0&cirrus=0&alt=400&greys=0&cupola=1' },
 ];
 
 // The size the page is opened at: the picture does not matter here.
@@ -119,6 +121,15 @@ export function coverage(programs, { SHADERS, LEVELS, asks }) {
     for (const level of LEVELS) {
       const stages = clouds.filter((p) => p.level === level).map((p) => /^#define CLOUD_STAGE (\S+)/m.exec(p.text)?.[1]);
       for (const stage of ['0.0', '1.0']) if (!stages.includes(stage)) missing.push(`${level}: cloud stage ${stage} never linked`);
+    }
+  }
+  // Switching the map on should let the browser reuse every program.
+  // Even an unused define changes the source the compiler sees.
+  for (const level of LEVELS) for (const control of mapControls) {
+    const byState = state => new Map(programs.filter(p => p.level === level && p.state === state).map(p => [p.name, p.text]));
+    const sea = byState(control.name), land = byState('land-' + control.name);
+    for (const name of new Set([...sea.keys(), ...land.keys()])) {
+      if (sea.get(name) !== land.get(name)) missing.push(`${level} ${control.name}: land=1 changes ${name}`);
     }
   }
   return missing;

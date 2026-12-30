@@ -29,10 +29,6 @@
 
 #include "scene/sea.glsl"
 
-#ifdef LAND
-#include "scene/land.glsl"
-#endif
-
 #include "scene/cirrus/sheets.glsl"
 
 #include "scene/cirrus/ice.glsl"
@@ -62,6 +58,7 @@
 #include "scene/pass/middle.glsl"
 //]
 #else
+#include "scene/land.glsl"
 #include "scene/main.glsl"
 #endif
 #endif

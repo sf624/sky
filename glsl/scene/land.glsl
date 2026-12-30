@@ -5,9 +5,10 @@
 // 12 texels a degree (9.3 km), tiles of 90 degrees; level 1 at 60 a degree
 // (1.9 km), tiles of 18; level 2 at 240 a degree (0.46 km), tiles of 4.5.
 // Each tile is LAND_C texels of its own and a border of LAND_B of its
-// neighbours'. They are layers of one array on unit 31 (the scene reads 15
-// textures, and Direct3D 11 gives a program 16): layers 0 to 7 hold level
-// 0, 8 to 23 a window of 4 x 4 tiles of level 1 round the eye, 24 to 39 one
+// neighbours'. They share one array on unit 31. With uLand, the final
+// pass uses all 16 samplers on Direct3D 11 at High and Max, even when
+// the map is off. Layers 0 to 7 hold level 0, 8 to 23 a window of 4 x 4
+// tiles of level 1 round the eye, 24 to 39 one
 // of level 2; a tile (ix, iy) of a window is in its slot (ix mod 4, iy mod
 // 4). RGB: the colour, as sRGB (decoded by the texture's format): the mean
 // of the land's and the water's in the texel (see LAND_SEA); A: how much of

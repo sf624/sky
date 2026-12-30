@@ -33,7 +33,7 @@ test('judge: a known line passes, a new one fails, a known line that no longer c
 test('asked: the names each root asks about, from the files on disk', () => {
   const a = asked(SHADERS, FILES);
   assert.deepEqual(Object.keys(a).sort(), Object.keys(SHADERS).sort());
-  for (const n of ['CIRRUS_PASS', 'CLOUD_PASS', 'SHADOW_MAP', 'TOPS_MAP', 'SKY_LIGHT', 'AIR_LUT', 'MID_PASS', 'MID_MAP', 'LAND']) assert.ok(a.fs.includes(n), n);
+  for (const n of ['CIRRUS_PASS', 'CLOUD_PASS', 'SHADOW_MAP', 'TOPS_MAP', 'SKY_LIGHT', 'AIR_LUT', 'MID_PASS', 'MID_MAP']) assert.ok(a.fs.includes(n), n);
   assert.deepEqual(a.mean, ['KEYS', 'UPSCALE']);
   assert.deepEqual(asked({ x: 'x.glsl' }, new Map([['x.glsl', '#ifdef A\n#elif defined(B) || defined( C )\n#endif\n#if Q_X > 1\n#endif\n  #  ifndef D\n#endif\n']])), { x: ['A', 'B', 'C', 'D'] });
 });
@@ -61,6 +61,18 @@ test('coverage: a shader never linked, a level without programs, a name always o
   assert.deepEqual(coverage([all[0], all[2]], { SHADERS: S, LEVELS: ['low', 'max'], asks: {} }), ['fs: never with the middle clouds']);
   // (A #define in the text, not a word of a comment or of another name.)
   assert.deepEqual(coverage([p('fs', 'fs', 'low', '// #define B\n#define BB\n'), all[1], all[2]], { SHADERS: S, LEVELS: ['low', 'max'], asks: { fs: ['B'] } }), []);
+});
+
+test('the land switch reuses the same programs, including the scene', () => {
+  const cruise = { id: 'fs', name: 'fs', text: 'void main() {}', level: 'high', state: 'cruise' };
+  const all = { ...cruise, name: 'fs with middle clouds', state: 'all' };
+  const programs = [cruise, all, ...[cruise, all].map(p => ({ ...p, state: 'land-' + p.state }))];
+  const check = () => coverage(programs, { SHADERS: { fs: 'scene.glsl' }, LEVELS: ['high'], asks: {} });
+  assert.deepEqual(check(), []);
+  programs[2].text = '#define LAND 1\n' + cruise.text;
+  assert.deepEqual(check(), ['high cruise: land=1 changes fs']);
+  programs.pop();
+  assert.deepEqual(check(), ['high cruise: land=1 changes fs', 'high all: land=1 changes fs with middle clouds']);
 });
 
 test('the states: each a query of the page, none names a level (every level of QUALITY is crossed with each)', () => {
