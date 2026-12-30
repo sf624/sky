@@ -306,8 +306,14 @@ vec2 bigPlace(vec2 xe) {
 // the distance: the slider's weather ends where the field's own cloud and that share make it whole, along the
 // field's own shapes, not on a circle. (So flying at 11 km the weather changes from some 1250 km from the start on,
 // and from orbit the start's weather is a region of cloud among the others.)
+// Without land the sampler clamps level 2 to its single level. With
+// land, level 2 is the same fixed map. Level 0 carries the three
+// regional amounts in eye-relative km (inverse of regionalClouds in far).
+vec3 localCover(vec2 xe) {
+  return textureLod(uFar, 0.5 + 0.5 * xe / (768.0 + abs(xe)), 0.0).rgb;
+}
 float bigField(vec2 a) {
-  float l = textureLod(uFar, a / BIG_KM + 0.5 / FAR_MAP, 0.0).a, m = textureLod(uFar, a * (BIG_FINE.x / BIG_KM) + 0.37, 0.0).a;
+  float l = textureLod(uFar, a / BIG_KM + 0.5 / FAR_MAP, 2.0).a, m = textureLod(uFar, a * (BIG_FINE.x / BIG_KM) + 0.37, 2.0).a;
   return l * (1.0 - BIG_FINE.y * (1.0 - m));
 }
 // The low clouds' amount at xe. Within BIG_NEAR.x of the place 0,0 the slider's alone (and where no place in view
@@ -324,10 +330,11 @@ float bigField(vec2 a) {
 // slider's alone, a clear region far from the start was lit as under the slider's deck: at cloud 0.9 the sea there
 // got some 0.35 of its sky's light.)
 float bigCloud(vec2 xe) {
+  if (uBigOn.x > 1.5) return localCover(xe).r;
   vec2 a = bigPlace(xe);
   float r = length(a);
   if (r <= BIG_NEAR.x) return uCloud;
-  float l = textureLod(uFar, a / BIG_KM + 0.5 / FAR_MAP, 0.0).a, f = textureLod(uFar, a * (BIG_FINE.x / BIG_KM) + 0.37, 0.0).a;
+  float l = textureLod(uFar, a / BIG_KM + 0.5 / FAR_MAP, 2.0).a, f = textureLod(uFar, a * (BIG_FINE.x / BIG_KM) + 0.37, 2.0).a;
   float w = smoothstep(BIG_NEAR.x, BIG_NEAR.y, r), e = exp(BIG_TWO.x * (l + f - BIG_TWO.y) * w);
   // (The ceiling, mix(1, max(DECK_TOP, uCloud), w), written without a term of uniforms alone: Microsoft's compiler
   // took max(DECK_TOP, uCloud) out of the march's loop and kept it live through it, and on Direct3D 11 the overcast
@@ -362,13 +369,19 @@ float groundAt(vec2 xe) {
 // place (whole within BIG_NEAR.x of the place 0,0): where the field read lead km off is over edge.x, up to
 // edge.y (BIG_CI for the thin clouds, BIG_MID for the middle ones: lead in xy, edge in zw). (Cirrus lies in shields and bands ahead of the cloud of a front, and where the low clouds are thin
 // and few, so is the sky above them, mostly: clear regions are clear.)
-float bigShare(vec2 xe, vec2 lead, vec2 edge) {
+const vec4 BIG_CI = vec4(260.0, -170.0, 0.5, 0.85), BIG_MID = vec4(-90.0, 120.0, 0.4, 0.75);
+float bigShare(vec2 xe, bool cirrus) {
+  if (uBigOn.x > 1.5) {
+    vec3 cover = localCover(xe);
+    return cirrus ? cover.b : cover.g;
+  }
+  vec4 field = cirrus ? BIG_CI : BIG_MID;
+  vec2 lead = field.xy, edge = field.zw;
   vec2 a = bigPlace(xe);
   float r = length(a);
   if (r <= BIG_NEAR.x) return 1.0;
   return min(smoothstep(edge.x, edge.y, bigField(a + lead)) + 1.0 - smoothstep(BIG_NEAR.x, BIG_NEAR.y, r), 1.0);
 }
-const vec4 BIG_CI = vec4(260.0, -170.0, 0.5, 0.85), BIG_MID = vec4(-90.0, 120.0, 0.4, 0.75);
 // The mean share of the light that the low clouds let through to the air at p (h km high), which the table of the
 // air's light takes (it has no place for their shadows) and the scene's pieces of shade undo where the clouds' map
 // has its own (see Q_LUT_SHADE): under the tops, down to 0.15 under a full deck. By the cloud at the place
@@ -483,7 +496,7 @@ Layer cloudLayer(vec2 x, float lod, float cloud) {
   // the weather map's level 5.5, it stepped every 1 / 256 of a texel of 8 km, along straight lines of x and z, and
   // as far moves the place in the noise, by 8 km for 1 of the map, each step moved the noise by up to 25
   // m: the clouds were cut along straight lines, which showed in near cloud as vertical seams.)
-  a.far = textureLod(uFar, x / WEATHER_KM + (0.37 + 0.5 / FAR_MAP), 0.0);
+  a.far = textureLod(uFar, x / WEATHER_KM + (0.37 + 0.5 / FAR_MAP), 2.0);
   a.level = CB + 0.15 + 0.15 * smoothstep(0.25, 0.75, a.far.b) + uLow.x;
   // (The record's form is a bias inside the smoothstep, not a form set in a branch: set so, Direct3D's compiler no
   // longer knew that the form lies from 0 to 1, and the frame over a deck took 5 % longer with the same picture.)

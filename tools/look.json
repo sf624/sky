@@ -6306,6 +6306,36 @@
    "note": "A bright line along the sloping horizon near the mean base. On #319 the contrast is 0.081. With a wet uneven base and its mist the line disappears. The mark tests the line, not the scale or shape of the rags."
   },
   {
+   "name": "climate-ocean-desert",
+   "q": "land=1&weather=local&date=183&time=14&lat=24&alt=11&yaw=-23.45&pitch=-38&quality=high&at=0,0&speed=0&hud=0",
+   "sweep": {
+    "param": "lon",
+    "values": [
+     -145,
+     12
+    ]
+   },
+   "reported": "2026-12-30",
+   "wrong": "#375. Changing longitude from the Pacific to the Sahara left the same clouds above both. Hold the Sun and the small field fixed.",
+   "measures": [
+    {
+     "measure": "coverFall",
+     "region": [
+      0.05,
+      0.18,
+      0.9,
+      0.76
+     ],
+     "cloudLuma": 135,
+     "cloudSat": 0.18,
+     "min": 0.09
+    }
+   ],
+   "bad": "#398",
+   "fixed": "Local climate (#375)",
+   "note": "The bright, low-saturation share should drop over the desert. This measures the visible difference in two views. It cannot recover cloud fraction from a photograph."
+  },
+  {
    "name": "land-omi-plain",
    "land": [
     "2/70_12",

@@ -20,6 +20,7 @@ The page includes the following code and data by others (BSD-3-Clause, CC0-1.0, 
 | [CIE 1931 colour-matching functions, 2 degree observer](https://doi.org/10.25039/CIE.DS.xvudnb9b) | CIE 2019 data set | citation asked | the table `CMF` in `js/atmosphere.js`, 12 wavelengths |
 | The moon's periodic terms of the ELP-2000/82 lunar theory (Chapront-Touzé and Chapront, Astronomy and Astrophysics 124, 1983), as abridged in Jean Meeus, *Astronomical Algorithms* (2nd ed., Willmann-Bell, 1998), chapter 47, tables 47.A and 47.B and the additive terms | 2nd edition, 1998 | numerical constants of a published theory; citation given | the tables `MOON_LR` (the first 32 of the 60 rows of 47.A) and `MOON_B` (the first 29 of the 60 rows of 47.B), with the mean arguments and the additive terms, in `moonPlace` in `js/astronomy.js`; typed in from the book, and checked against JPL Horizons (`tools/test/moon.test.mjs`) |
 | [Wikidata](https://www.wikidata.org/) | retrieved 2026-11-15 | CC0-1.0 | the star catalogue `data/stars.bin` (its layout in `data/stars.md`), built by `tools/make-stars.py` |
+| [NCEP/NCAR Reanalysis 1](https://psl.noaa.gov/data/gridded/data.ncep.reanalysis.html), NOAA Physical Sciences Laboratory | 1991–2020 monthly means | CC0-1.0 | Total cloud cover in `land/weather-v1.bin`, built with `tools/make-climate.py` |
 | [ETOPO 2022 Global Relief Model](https://doi.org/10.25921/fd45-gt74), NOAA National Centers for Environmental Information | v1, 30 arc-second Ice Surface grid | CC0-1.0 | heights for the map in `land/3` and `land/4`, built with `tools/make-relief.py` |
 | [Blue Marble: Next Generation](https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/base-map/), by Reto Stöckli, NASA Earth Observatory: the base map of August 2004 at full resolution, eight tiles of 21600 x 21600 (`world.200408.3x21600x21600.A1.jpg` to `D2`) | 2004, retrieved 2026-12-02 | NASA media, not subject to copyright in the United States; credit asked | the land's tiles (read only with `?land=1`; levels 0 and 1 in `land/` beside `index.html`, level 2 on the data site https://sf624.github.io/sky-land/v1/): tiles of three levels (0.46, 1.9 and 9.3 km a texel), the colour re-encoded as WebP at quality 90 (42.2, 38.8 and 39.9 dB against the source over the land 2 pixels or more from the water), and the ice in the image taken as land, built by `tools/make-land-tiles.py` |
 | [Copernicus Global Land Service: Land Cover 100m: collection 3: epoch 2017: Globe](https://zenodo.org/records/3518036) (doi:10.5281/zenodo.3518036), by Buchhorn, Smets, Bertels, De Roo, Lesiv, Tsendbazar, Herold and Fritz: the discrete classification (`PROBAV_LC100_global_v3.0.1_2017-conso_Discrete-Classification-map_EPSG-4326.tif`) | V3.0.1, retrieved 2026-12-03 | CC BY 4.0 | the land mask (the tiles' alpha) that `tools/make-land-tiles.py` builds: its water (permanent inland water and open sea) and land. `tools/make-cover.py` also encodes water, cropland and built-up areas in level 5 |
@@ -205,6 +206,21 @@ License; additional terms may apply.
 https://www.wikidata.org/wiki/Wikidata:Copyright
 https://creativecommons.org/publicdomain/zero/1.0/
 ```
+
+### NCEP/NCAR Reanalysis 1
+
+NCEP Reanalysis data provided by the NOAA PSL, Boulder, Colorado, USA,
+from their website at <https://psl.noaa.gov>. The [US government data
+catalogue](https://catalog.data.gov/dataset/ncep-ncar-reanalysis-1)
+lists the data under [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/).
+
+Sky uses the [monthly mean total cloud cover for 1991–2020](https://downloads.psl.noaa.gov/Datasets/ncep.reanalysis.derived/surface_gauss/tcdc.eatm.mon.ltm.1991-2020.nc)
+(`tcdc.eatm.mon.ltm.1991-2020.nc`, SHA-256
+`61c7021d96fdf65d06ca63c8b1106b2e0dd94b93412a41b80463f3b306f7ef7e`).
+It interpolates the Gaussian latitudes onto evenly spaced rows and
+stores the fractions in eight bits. The same file also includes averages
+from the global land mask and ETOPO heights described below. Sky estimates
+the cloud layers and individual patches.
 
 ### ETOPO 2022
 

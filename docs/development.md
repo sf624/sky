@@ -12,7 +12,7 @@ their order on the [board](roadmap.md).
 | Where | What | Described in |
 |---|---|---|
 | `index.html`, `sky.css`, `js/`, `glsl/`, `data/` | The page: its markup and classic scripts, its CSS, its modules, its shaders, the star catalogue | [design.md](design.md#the-page) (a table of each) |
-| `land/` | The map index, parcel texture, colour levels 0 and 1 and elevation level 3 (`?land=1`) | [design.md](design.md#land-a-probe) |
+| `land/` | The map index, seasonal weather file, parcel texture, colour levels 0 and 1 and elevation level 3 (`?land=1`) | [design.md](design.md#land-a-probe) |
 | `tools/` | The test tools (`tools/sky.mjs`), their unit tests, the data builders, the atmosphere's reference | [tools/README.md](../tools/README.md) |
 | `docs/` | The manual, project vision, design, development and board guide | |
 | `.github/workflows/` | CI and the publishing | [What CI checks](#what-ci-checks), [Publishing](#publishing) |
@@ -90,7 +90,7 @@ These are read directly.
 | `stick` | none | `1`: shows the steering stick, which otherwise shows only on a touch screen (`pointer: coarse`) |
 | `hud` | stored choice, else off | `1`: shows the HUD, `0`: hides it (see [design.md](design.md#the-hud)). Not stored; the panel's switch and `H` store their choice |
 | `at` | `0,0` | Starting place, `x,z` in km: on the weather map wrapped to 0 to 256, on the weather at large (see [design.md](design.md#low-clouds), `bigCloud`) to -4096 to 4096. Below 40 km the weather at large leaves the cloud whole within 1250 km of 0,0 |
-| `weather` | none | A weather of the panel's list, by its id: `clear`, `fair`, `mixed`, `overcast`, `rain`, `cirrus`, `altocumulus`, `ac-cumulus`, `altostratus` (see `WEATHERS` and [design.md](design.md#weathers)). It sets `cloud`, `mid`, `cirrus`, `haze`, `wind`, the low and middle layers and the place. Explicit values override the weather. `random` uses `seed` and skips `rain`. Another value counts as none |
+| `weather` | `local` for a map with no weather settings, otherwise none | With `land=1`, `local` varies the cloud layers by place and season. Cloud amounts and layer fields take precedence. See [Local climate](design.md#local-climate) for the default and older links. A weather of the panel's list, by its id: `clear`, `fair`, `mixed`, `overcast`, `rain`, `cirrus`, `altocumulus`, `ac-cumulus`, `altostratus` (see `WEATHERS` and [design.md](design.md#weathers)). It sets `cloud`, `mid`, `cirrus`, `haze`, `wind`, the low and middle layers and the place. Explicit values override the weather. `random` uses `seed` and skips `rain`. Another value counts as none |
 | `seed` | drawn at random | With `weather=random`: a whole number that gives the weather, its values and its place. Without it, the page draws a seed and adds it to the address |
 | `pixels` | stored choice, else `wqhd` | The hero's drawing limit: `fhd`, `wqhd` or `4k`. Not stored |
 | `enlarge` | on | `0`: the canvas stays as large as the picture at every level, and the browser stretches it to the screen, as before the page enlarged it itself at `high` and `max` (see [design.md](design.md#the-drawing-size)). For comparing on a screen finer than the drawing limit |
@@ -236,6 +236,12 @@ as the colour builder. It verifies the input checksum and adds `cover` to
 the index. Run `python3 tools/make-parcels.py land/parcels.webp` to
 rebuild the shared ground texture with NumPy and Pillow. The browser
 only needs the generated files.
+
+To rebuild the optional global weather file, install h5py, NumPy and
+Pillow with WebP support. Download the [monthly file from NOAA](../THIRD_PARTY_NOTICES.md#ncepncar-reanalysis-1).
+From the root run `python3 tools/make-climate.py tcdc.eatm.mon.ltm.1991-2020.nc land`.
+It checks the source digest, reads the global colour and height tiles and
+writes `land/weather-v1.bin`. The page never contacts NOAA.
 
 **Choosing the visual checks.** Reproduce a reported flaw with its exact
 view first. Repeat that case while working on it. Before pushing, choose

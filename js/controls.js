@@ -3,7 +3,8 @@ import { RAD, HERO_PIXELS, CRUISE, ALT_MIN, ALT_LINEAR, ALT_MAX, ALT_STEP, ALT_L
 import { setHeroPixels } from './sizes.js';
 import { setLow, MID_RANGE, setMid, state } from './state.js';
 import { onClock, LUNATION } from './astronomy.js';
-import { params } from './flags.js';
+import { params, LAND_ON } from './flags.js';
+import { climate, loadClimate, weatherOrigin } from './climate.js';
 import { bigWrap } from './world.js';
 import { celestial, YEAR_MIN, YEAR_MAX, YEAR, setYEAR } from './celestial.js';
 import { time, moon, date, haze, play, alt, altOut, wind, speed, lat, lon, clockSelect, showLabels, altText } from './labels.js';
@@ -40,6 +41,7 @@ import { wrap, loaded, update } from './loop.js';
   for (const id in sliders) {
     document.getElementById(id).addEventListener('input', () => {
       read(id);
+      if ((id === 'lat' || id === 'lon') && state.localWeather) placeWeather(weatherOrigin(state.lat, state.lon));
       if (id === 'date') read('moon');      // set from the date, above
       update();
     });
@@ -48,15 +50,24 @@ import { wrap, loaded, update } from './loop.js';
   // A weather of WEATHERS sets the sliders of WEATHER_SLIDERS, the low
   // and middle layers and the place: chosen from the list, its usual values;
   // drawn by the die, a weather by weight and values within its ranges, from
-  // a seed. The list shows the weather while the sliders and both layers hold
-  // what it set, and "custom" once one is moved. Nothing changes by itself: a
-  // time-lapse keeps the weather. In the address, ?weather=NAME or
+  // a seed. The list shows the preset while the sliders and both layers hold
+  // what it set, and "custom" once one is moved. Local climate instead
+  // follows the calendar and the Earth frame. In the address, ?weather=NAME or
   // ?weather=random&seed=N; the sliders, low.*, midform and the
   // other middle layer fields, and at= win over it.
   const WEATHER_SLIDERS = ['cloud', 'mid', 'cirrus', 'haze', 'wind'];
   // (Not named in a weather: no cloud of that layer, the haze and the wind as at first, the record as at first.)
   const WEATHER_FIRST = { cloud: 0, mid: 0, cirrus: 0, haze: +haze.defaultValue, wind: +wind.defaultValue }, MID_FIRST = { ...state.midLayer };
   const LOW_FIRST = { ...state.low };
+  // Local cover is read per place. These are the base settings for
+  // the layers, separate from the named presets and the seeded draw.
+  const local = { id: 'local', cloud: 0.5, mid: 0.46, cirrus: 0.58 };
+  const layers = ['cloud', 'mid', 'cirrus'];
+  const climateNote = document.getElementById('weatherGuide');
+  function placeWeather(at) {
+    state.drift = at.map(x => wrap(x));
+    state.place = at.map(x => bigWrap(x));
+  }
   const lowMatches = w => Object.keys(LOW_FIRST).every(k => state.low[k] === (w.low?.[k] ?? LOW_FIRST[k]));
   const weatherList = document.getElementById('weather'), weatherOut = document.getElementById('weatherOut');
   // chosen: { w, values: the sliders after their rounding, mid: the record, random } or null.
@@ -94,6 +105,9 @@ import { wrap, loaded, update } from './loop.js';
   // Sets the sliders and both layers. Each weather starts with fresh defaults.
   // (A depth not given goes with the form: null, as at first.)
   function setWeather(w, values, mid, random) {
+    state.localWeather = w === local;
+    if (!state.localWeather) state.localLow = null;
+    if (state.localWeather && !climate.pending) loadClimate().then(() => { showWeather(); update(); });
     for (const id of WEATHER_SLIDERS) document.getElementById(id).value = values[id];
     setLow({ ...LOW_FIRST, ...w.low });
     Object.assign(state.midLayer, MID_FIRST);
@@ -101,6 +115,17 @@ import { wrap, loaded, update } from './loop.js';
     chosen = { w, values: sliderValues(), mid: { ...state.midLayer }, random };
   }
   function showWeather() {
+    climateNote.hidden = !state.localWeather;
+    for (const id of layers) document.getElementById(id).parentElement.hidden = state.localWeather;
+    if (state.localWeather) {
+      weatherList.value = local.id;
+      weatherList.lastChild.hidden = true;
+      weatherOut.textContent = '';
+      const key = climate.failed ? 'weatherMissing' : climate.data ? 'weatherGuide' : 'weatherPending';
+      climateNote.dataset.t = key;
+      climateNote.textContent = TEXT[LANG][key];
+      return;
+    }
     const now = sliderValues();
     const same = chosen && lowMatches(chosen.w) && WEATHER_SLIDERS.every(id => now[id] === chosen.values[id])
       && Object.keys(MID_RANGE).every(k => state.midLayer[k] === chosen.mid[k]);
@@ -127,7 +152,13 @@ import { wrap, loaded, update } from './loop.js';
   let weatherAt = null;
   {
     const name = params.get('weather'), w = WEATHERS.find(w => w.id === name);
-    if (name === 'random') {
+    const fixedLayers = layers.some(id => params.has(id)) || Object.keys(LOW_FIRST).some(k => params.has('low.' + k))
+      || Object.keys(MID_RANGE).some(k => params.has('mid' + k));
+    const automatic = name === 'local' || (name === null && !['seed', 'at', 'wind', 'haze'].some(id => params.has(id)));
+    if (LAND_ON && automatic && !fixedLayers) {
+      const v = weatherValues(local);
+      setWeather(local, v.values, v.mid, false);
+    } else if (name === 'random') {
       const asked = params.get('seed'), seed = asked !== null && asked !== '' && isFinite(asked) ? Math.floor(+asked) >>> 0 : newSeed();
       const d = drawWeather(seed);
       setWeather(d.w, d.values, d.mid, true);
@@ -168,18 +199,17 @@ import { wrap, loaded, update } from './loop.js';
   function toWeather(w, values, mid, at, random, seed) {
     setWeather(w, values, mid, random);
     for (const id of WEATHER_SLIDERS) read(id);
-    state.drift = [wrap(at[0]), wrap(at[1])];
-    state.place = [bigWrap(at[0]), bigWrap(at[1])];
+    placeWeather(at);
     weatherAddress(random ? 'random' : w.id, random ? seed : undefined);
     showWeather();
     showLabels();
     update();
   }
   weatherList.addEventListener('change', () => {
-    const w = WEATHERS.find(w => w.id === weatherList.value);
+    const w = LAND_ON && weatherList.value === local.id ? local : WEATHERS.find(w => w.id === weatherList.value);
     if (!w) return;
     const v = weatherValues(w);
-    toWeather(w, v.values, v.mid, w.at || [0, 0], false);
+    toWeather(w, v.values, v.mid, w === local ? weatherOrigin(state.lat, state.lon) : w.at || [0, 0], false);
   });
   document.getElementById('roll').addEventListener('click', () => {
     const seed = newSeed(), d = drawWeather(seed);
@@ -500,9 +530,10 @@ import { wrap, loaded, update } from './loop.js';
       const round = x => Math.round(x * 10) / 10;
       lat.value = state.lat = round(p.coords.latitude);
       lon.value = state.lon = round(p.coords.longitude);
+      if (state.localWeather) placeWeather(weatherOrigin(state.lat, state.lon));
       clockSelect.value = state.clock = 'utc';
       hereButton.title = TEXT[LANG].here;
       toNow();
     }, () => { hereButton.title = TEXT[LANG].hereFailed; }, { timeout: 20000, maximumAge: 600000 });
   });
-export { sit, seatControl, seatRow, paneControl, flapControl, enterCupola, sliders, readInputs, LOW_FIRST, MID_FIRST, showWeather, weatherAt, pixels, setAltitude, rate, playing, pace, resumeClock, setPlaying, toNow };
+export { sit, seatControl, seatRow, paneControl, flapControl, enterCupola, sliders, readInputs, LOW_FIRST, MID_FIRST, showWeather, placeWeather, weatherAt, pixels, setAltitude, rate, playing, pace, resumeClock, setPlaying, toNow };

@@ -465,7 +465,7 @@ float ciDensityAll(vec2 x, int k, vec2 f1, vec2 f2, bool fibres, bool lite, vec4
 float ciDensity(vec2 x, int k, vec2 f1, vec2 f2, bool fibres, bool lite, vec4 fieldsIn, vec4 fibIn) {
   float d = ciDensityAll(x, k, f1, f2, fibres, lite, fieldsIn, fibIn);
   if (uBigOn.x > 0.0 && d + ciBody + ciVeil + ciWide > 0.0) {
-    float s = bigShare(x - uDrift, BIG_CI.xy, BIG_CI.zw);
+    float s = bigShare(x - uDrift, true);
     d *= s;
     ciBody *= s;
     ciVeil *= s;

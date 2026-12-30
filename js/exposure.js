@@ -296,7 +296,9 @@ import { horizonDip } from './astronomy.js';
   // midThrough.) SKY_UNIT: the sky's light on a cloud by the moon and at
   // night, of what lights a white surface facing up (see fs).
   const DECK_LIGHT = [0.5, 1.06], SHEET_LIGHT = [1, 1], SKY_UNIT = 0.35;
-  const lowCover = () => smooth01((state.cloud - 0.4) / 0.6);
+  // The meter also returns the regional low layer over the aircraft.
+  const eyeCloud = () => state.localLow ?? state.cloud;
+  const lowCover = () => smooth01((eyeCloud() - 0.4) / 0.6);
   const lowAbove = h => 1 - smooth01((h - LOW_SHELL[0]) / (LOW_SHELL[1] - LOW_SHELL[0]));
   // How far the eye at alt is under the low layer: from its tops down to its
   // base (the base LOW_LAYER[0] km over the level and low.base, the deck
@@ -431,7 +433,7 @@ import { horizonDip } from './astronomy.js';
   // marches in them (which is the slab's light on the level sea, as the
   // middle sheet's), all of it at 1; the record's form moves it with the
   // amount, as it moves the layer's form in fs.
-  const lowDeck = () => smooth01((state.cloud + state.low.form - 0.5) / 0.4);
+  const lowDeck = () => smooth01((eyeCloud() + state.low.form - 0.5) / 0.4);
   // The light through a layer on a level surface at height alt (addLevel's
   // slab, with the layer's gains), the sun's and the moon's and the
   // night's, against daylight's, of luminance 1. moonSky: the moon's sky
@@ -463,7 +465,7 @@ import { horizonDip } from './astronomy.js';
     // and as we climb through it, reaching full weight at cloud top.
     const upper = smooth01((amount - 0.3) / 0.7)
                 * smooth01((base + depth - state.alt) / Math.max(0.1, depth));
-    const closed = smooth01((state.cloud - 0.8) / 0.2);
+    const closed = smooth01((eyeCloud() - 0.8) / 0.2);
     const cover = reader * (overhead + (1 - overhead) * upper);
     const fog = wet * overhead * closed * smooth01((state.elev - DUSK[0]) / DUSK[0]);
     const held = overhead > 0 ? -reader * closed * Math.log2(1 - (1 - LOW_BEAM) * overhead) : 0;

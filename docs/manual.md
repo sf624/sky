@@ -200,7 +200,7 @@ On a small screen, scroll inside the open group to reach the last controls.
 - **Here and now (pin)** asks for your location only when you press the button.
   With your permission, Sky rounds the coordinates to the nearest 0.1 degree,
   switches to UTC and starts the clock at the current time. It does not save
-  your location in the browser settings. Choose the weather separately.
+  your location in the browser settings. Sky does not fetch live weather.
   With `?land=1`, the [map tiles](#running-a-local-copy) can reveal the
   approximate position of the aircraft.
 - **Speed of time**: real time, 1 min/s, 10 min/s, 16 min/s (a day in a
@@ -252,8 +252,19 @@ Higher values, up to 9, spread the oval towards the equator.
 
 ### Weather
 
-- **Weather**: a list of weathers: Clear, Fair weather (small cumulus),
-  Partly cloudy (cumulus and cirrus: the page's first sky), Overcast,
+With the experimental map (`?land=1`), **Local climate** chooses the clouds
+for each part of the view. A flight from the coast into the mountains can
+take you from a low deck into patches of higher cloud. Changing the month
+also changes the sky. Sky uses average cloud cover for 1991–2020 and
+estimates how much belongs in each layer. It cannot tell you the weather
+on a particular day.
+
+You can still change haze and wind. Pick a preset below to adjust the
+three cloud layers by hand. Choose **Local climate** again to go back.
+Links that specify a preset or cloud amounts keep those settings.
+
+- The nine presets are Clear, Fair weather (small cumulus),
+  Partly cloudy (cumulus and cirrus, the default without the map), Overcast,
   Rain clouds, Cirrus, Altocumulus, Two layers (altocumulus over cumulus)
   and Altostratus (a grey sheet over low cloud). Choosing one sets Clouds, Middle clouds,
   Thin clouds, Haze and Wind at sea, and moves the aircraft to a place on
@@ -267,7 +278,7 @@ Higher values, up to 9, spread the oval towards the equator.
   The die picks from the other eight options, varies the values a little
   and shows "random". Choose **Rain clouds** directly from the list.
 
-  The sliders stay usable. Once one is moved, the list shows "Custom".
+  Moving a slider after choosing a preset changes the label to "Custom".
 
   The address follows a choice (`?weather=overcast`, or
   `?weather=random&seed=1234` for a draw), so a sky can be shared.
@@ -447,6 +458,10 @@ Serve the folder over HTTP. With Python 3, run this in the folder containing
 ```sh
 python3 -m http.server 8000 --bind 127.0.0.1
 ```
+
+**Local climate** loads one global file (742 kB) from the page's own site.
+If it is unavailable, Sky uses the standard cloud settings. To retry,
+choose a preset and then return to **Local climate**.
 
 The optional land view (`?land=1`) loads an index, colours, heights and land cover for the area
 around the aircraft, even when you look straight up. The browser requests

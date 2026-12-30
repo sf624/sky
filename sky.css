@@ -164,6 +164,7 @@
   .panel .local button { display: flex; align-items: center; justify-content: center; gap: 6px; }
   .panel .pick, .panel .orbit { display: flex; align-items: center; gap: 6px; }
   .panel .pick select { flex: 1; }
+  #weatherGuide { grid-column: span 2; align-self: center; line-height: 1.5; color: #d4e9ff; }
   .panel .orbit { flex-wrap: wrap; align-self: end; }
   .panel .flight { display: grid; grid-template-columns: 1fr 1fr; gap: 0 12px; }
   .panel .cabin { grid-template-columns: minmax(0, 1fr) auto; }

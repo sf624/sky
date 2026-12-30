@@ -183,7 +183,7 @@ test('the index keeps the running mean and a new tile wakes the renderer', () =>
     assert.ok(i >= 0 && j > i, from);
     return text.slice(i, j);
   };
-  const step = new Function('land', 'lookPast', 'wind', `
+  const step = new Function('land', 'lookPast', 'wind', 'region', `
     const LAND_ON = true, state = { wind, low: { wet: 0 }, seat: 0 }, aurora = null, builtHaze = 0, altSeen = 3;
     const v = { cloud: 0 }, lowKey = () => '', midOn = false, turned = 0;
     const reset = false;
@@ -194,6 +194,7 @@ test('the index keeps the running mean and a new tile wakes the renderer', () =>
   `);
   const land = { state: 'loading', version: 0, seen: 0, fading: 0 };
   const { look } = step(land, '', 6);
+  assert.notEqual(step(land, look, 6, '35,135,400').look, look, 'monthly data has arrived');
   for (const state of ['ready', 'failed']) {
     land.state = state;
     assert.deepEqual(step(land, look, 6), { look, lit: false, landEasing: false });
