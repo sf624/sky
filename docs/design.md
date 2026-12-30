@@ -7080,6 +7080,31 @@ to 0.011 stops over 20 frames from place to place. The band of glow
 
 `exposureFor` returns the exposure.
 
+With `?land=1`, once the map is ready, `levelsOf` can lower this target
+by up to half a stop. A bright desert in the middle of the frame otherwise
+looks very pale. The colours in the map stay the same.
+
+For each block looking down, compare red minus blue per unit of luminance
+with what grey ground would give under the same light. The latter includes
+the light of the air on the way to the eye. Divide the excess by the share
+of light from the surface, using at least 0.42 for the divisor. `warmGround`
+goes from zero to one over an excess of 0.18 to 0.50, and fades out as the
+air's share goes from 0.5 to 0.8.
+
+A cloud lit from behind can look warm even above a closed deck. Discount
+blocks too bright for sand. Subtract the air's light and divide the rest
+by what a white diffuse surface would return under the same sky (four
+times the luminance of the level light from `litBy`, scaled by `ISUN`).
+This apparent reflectance includes the loss on the way to the eye.
+Keep full weight through 0.375 and fade to zero at 0.75. A dimmer cloud
+in warm light can still count.
+
+The reduction is proportional to the share of light from these warm areas
+in the whole view. Each block counts by its luminance with the same discount
+near the sun as for `lit`. Multiply its warm share by `below`. The reduction
+comes in as the sun rises from 8 to 20 degrees. All four fades use a
+smoothstep.
+
 **The night's key.** The exposure above is the eye's adaptation: it sets
 the rods' grey (`uNightEye`, `uNightGrey`), the night's steeper curve
 (`uNightDark`, `DARK_EYE`), the moon's sparkles, and it is what
