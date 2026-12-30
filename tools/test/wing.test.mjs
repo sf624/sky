@@ -400,6 +400,46 @@ test('each track tapers to a rounded box section behind the trailing edge', () =
   }
 });
 
+function trackPoint(paths, { at: [x, y, z], axis: [h, w, scale, part] }) {
+  const sweep = [1, 9, 11].includes(part) ? SWEEP : 0;
+  const c = Math.cos(sweep);
+  const move = (index, height, forward) => {
+    const [sin, turn, aft, drop] = paths.slice(index * 4, index * 4 + 4);
+    const d = c * (z - forward), up = y - height;
+    const pull = -turn * d - sin * up - aft * scale;
+    x -= Math.sin(sweep) * pull;
+    y += sin * d - turn * up - drop * scale;
+    z += c * pull;
+  };
+  if (part === 3) move(3, h - 0.87 * scale, w - 1.232 * scale);
+  move(part === 3 ? 2 : part, h, w);
+  return [x, y, z];
+}
+
+test('the moving front pin and fork fit between the sides of both fixed outer fairings', () => {
+  const { vertices: v } = geometry;
+  for (const s of TRACKS) {
+    let width = 0;
+    const front = [];
+    for (let i = 0; i < v.length; i += STRIDE) {
+      const x = Math.abs(v[i] + s), kind = v[i + 7], part = v[i + 11];
+      if (x > 0.35) continue;
+      if (kind === 6 && part === 0) width = Math.max(width, x);
+      // The front bearing is forward of the flap's local origin.
+      // The rear lug is free to leave the pocket through the opening.
+      if (kind === 7 && part === 1 && v[i + 2] > v[i + 9]) {
+        front.push({ at: v.slice(i, i + 3), axis: v.slice(i + 8, i + 12) });
+      }
+    }
+    assert.ok(front.length && width > 0);
+    for (let i = 0; i <= 40; i++) {
+      const paths = wingPaths({ flap: Math.min(i / 20, 1), landing: Math.max(i / 20 - 1, 0), brake: 0 });
+      const reach = Math.max(...front.map(p => Math.abs(trackPoint(paths, p)[0] + s)));
+      assert.ok(reach < width, 'pin at ' + s + ' m reaches ' + reach + ' m, half width ' + width);
+    }
+  }
+});
+
 test('the flap moves mostly aft at first and the track links keep their lengths', () => {
   const { vertices: v, indices } = geometry;
   // Find the links whose ends ride on different joints. Opposite
@@ -426,21 +466,6 @@ test('the flap moves mostly aft at first and the track links keep their lengths'
       assert.ok(paths[6] > 0.43 && paths[6] < 0.53);
       assert.ok(Math.abs(paths[4]) < Math.sin(4 * Math.PI / 180));
     }
-    function position({ at: [x, y, z], axis: [h, w, scale, part] }) {
-      const sweep = [1, 9, 11].includes(part) ? SWEEP : 0;
-      const c = Math.cos(sweep);
-      const move = (index, height, forward) => {
-        const [sin, turn, aft, drop] = paths.slice(index * 4, index * 4 + 4);
-        const d = c * (z - forward), up = y - height;
-        const pull = -turn * d - sin * up - aft * scale;
-        x -= Math.sin(sweep) * pull;
-        y += sin * d - turn * up - drop * scale;
-        z += c * pull;
-      };
-      if (part === 3) move(3, h - 0.87 * scale, w - 1.232 * scale);
-      move(part === 3 ? 2 : part, h, w);
-      return [x, y, z];
-    }
-    for (const [a, b] of links) close(length(position(a), position(b)), length(a.at, b.at), 0.00001);
+    for (const [a, b] of links) close(length(trackPoint(paths, a), trackPoint(paths, b)), length(a.at, b.at), 0.00001);
   }
 });

@@ -582,6 +582,14 @@ corners. Each cover narrows behind the trailing edge. A curved cut
 leaves a lip under the links when the rear cover moves with the flap.
 The inner cover is deeper and splits again at the low hinge.
 
+The outer flap moves inboard as it travels back. A fork centred in
+the pocket at rest would push its front pin through the inboard wall.
+The bearing centres can therefore sit at different positions along
+their swept hinge axes. The front pin starts farther outboard and the
+beam's elbow sits farther inboard. The links keep their lengths and
+the planar mechanism still sets the same flap angles. The inner
+fairing has room under the low hinge for the end of the pin.
+
 One inner and five outer slats keep their lips against the fixed
 leading edge at takeoff. As the slot opens on approach, each lip
 descends in proportion to the depth of its recess. A uniform drop
