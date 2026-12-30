@@ -22,7 +22,7 @@ The page includes the following code and data by others (BSD-3-Clause, CC0-1.0, 
 | [Wikidata](https://www.wikidata.org/) | retrieved 2026-11-15 | CC0-1.0 | the star catalogue `data/stars.bin` (its layout in `data/stars.md`), built by `tools/make-stars.py` |
 | [ETOPO 2022 Global Relief Model](https://doi.org/10.25921/fd45-gt74), NOAA National Centers for Environmental Information | v1, 30 arc-second Ice Surface grid | CC0-1.0 | heights for the map in `land/3` and `land/4`, built with `tools/make-relief.py` |
 | [Blue Marble: Next Generation](https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/base-map/), by Reto Stöckli, NASA Earth Observatory: the base map of August 2004 at full resolution, eight tiles of 21600 x 21600 (`world.200408.3x21600x21600.A1.jpg` to `D2`) | 2004, retrieved 2026-12-02 | NASA media, not subject to copyright in the United States; credit asked | the land's tiles (read only with `?land=1`; levels 0 and 1 in `land/` beside `index.html`, level 2 on the data site https://sf624.github.io/sky-land/v1/): tiles of three levels (0.46, 1.9 and 9.3 km a texel), the colour re-encoded as WebP at quality 90 (42.2, 38.8 and 39.9 dB against the source over the land 2 pixels or more from the water), and the ice in the image taken as land, built by `tools/make-land-tiles.py` |
-| [Copernicus Global Land Service: Land Cover 100m: collection 3: epoch 2017: Globe](https://zenodo.org/records/3518036) (doi:10.5281/zenodo.3518036), by Buchhorn, Smets, Bertels, De Roo, Lesiv, Tsendbazar, Herold and Fritz: the discrete classification (`PROBAV_LC100_global_v3.0.1_2017-conso_Discrete-Classification-map_EPSG-4326.tif`) | V3.0.1, retrieved 2026-12-03 | CC BY 4.0 | the land mask (the tiles' alpha) that `tools/make-land-tiles.py` builds: its water (permanent inland water and open sea) and land |
+| [Copernicus Global Land Service: Land Cover 100m: collection 3: epoch 2017: Globe](https://zenodo.org/records/3518036) (doi:10.5281/zenodo.3518036), by Buchhorn, Smets, Bertels, De Roo, Lesiv, Tsendbazar, Herold and Fritz: the discrete classification (`PROBAV_LC100_global_v3.0.1_2017-conso_Discrete-Classification-map_EPSG-4326.tif`) | V3.0.1, retrieved 2026-12-03 | CC BY 4.0 | the land mask (the tiles' alpha) that `tools/make-land-tiles.py` builds: its water (permanent inland water and open sea) and land. `tools/make-cover.py` also encodes water, cropland and built-up areas in level 5 |
 | [Natural Earth](https://www.naturalearthdata.com/downloads/10m-physical-vectors/), 1:10m physical vectors: Land (`ne_10m_land.zip`) and Lakes (`ne_10m_lakes.zip`) | land 5.1.1, lakes 5.0.0, retrieved 2026-12-02 | public domain | the land mask where the Land Cover map has no land: the remote islands it leaves out, north of 78.25 N and south of 60 S |
 
 ## License texts
@@ -274,6 +274,13 @@ Contains modified Copernicus Service information 2020.
 The map shows land cover in 2017 (`time_reference_year` in the source
 TIFF). Its `copyright` field gives the publication year, 2020.
 
+For level 5, Sky repacks the classification into lossless WebP tiles
+at [the data site](https://sf624.github.io/sky-land/cover-v1/).
+Each block of four cells stores four water bits and a summary of
+cropland, built-up areas, sea or missing data. Samples in
+`tools/land/5` use the same format and licence. The smaller features
+drawn around these samples are Sky's estimates.
+
 Generated using European Union's Copernicus Land Monitoring Service
 information ([data set](https://doi.org/10.5281/zenodo.3518036)).
 
@@ -293,8 +300,8 @@ Processing (`tools/make-land-tiles.py`): of the discrete classification
 (1/1008 degree, 80 N to 60 S), the classes permanent water bodies (80) and
 open sea (200) are water, no data (0) is left to Natural Earth, every other
 class is land; the share of land of each pixel of Blue Marble's grid (4.2 x
-4.2 cells) is taken by area. Only that share, as the tiles' alpha, is
-published; the classes themselves are not.
+4.2 cells) is taken by area. In levels 0–2, the alpha channel holds that
+share. Level 5 retains the finer information described above.
 
 ### Natural Earth
 

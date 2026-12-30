@@ -46,6 +46,35 @@ import { LAND_ON } from './flags.js';
     M.set([a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], 6);
     W.set(M);
   };
+  // The flight can cross a pole or change heading. The point on the
+  // repeating weather map cannot recover the turn of the globe. Encode
+  // the up vector by two angles in the departure frame, then the twist
+  // of the west axis around it. At either pole the twist absorbs the
+  // choice of longitude. Eight decimal places keep the error below 1 cm.
+  const flightTurn = () => {
+    const m = state.landTurn;
+    const a = Math.atan2(m[3], m[4]), b = Math.atan2(m[5], Math.hypot(m[3], m[4]));
+    const sin = Math.sin(a), cos = Math.cos(a);
+    const x = m[0] * cos - m[1] * sin;
+    const z = m[2] * Math.cos(b) - (m[0] * sin + m[1] * cos) * Math.sin(b);
+    const degrees = [a, b, Math.atan2(z, x)].map(angle => +(angle / RAD).toFixed(8));
+    return degrees.some(Boolean) ? degrees.join(',') : '';
+  };
+  const restoreFlight = text => {
+    if (!text) return;
+    const fields = text.split(',');
+    if (fields.length !== 3 || fields.some(x => !x.trim() || !Number.isFinite(+x) || Math.abs(+x) > 180)) return;
+    const [a, b, c] = fields.map(x => +x * RAD);
+    if (Math.abs(b) > Math.PI / 2) return;
+    const x = [Math.cos(a), -Math.sin(a), 0];
+    const up = [Math.sin(a) * Math.cos(b), Math.cos(a) * Math.cos(b), Math.sin(b)];
+    const z = [-Math.sin(a) * Math.sin(b), -Math.cos(a) * Math.sin(b), Math.cos(b)];
+    for (let i = 0; i < 3; i++) {
+      state.landTurn[i] = x[i] * Math.cos(c) + z[i] * Math.sin(c);
+      state.landTurn[3 + i] = up[i];
+      state.landTurn[6 + i] = z[i] * Math.cos(c) - x[i] * Math.sin(c);
+    }
+  };
   // A direction in the start's axes (as celestial makes it) in the eye's.
   // In flight the sun, the moon, the stars and the lights' heights follow
   // the axes every frame (celestial); the tables made from them (the air's,
@@ -157,4 +186,4 @@ import { LAND_ON } from './flags.js';
   // the limb towards the set sun by 2.7, its band burnt white, both further
   // from photographs from the station.)
   const farElev = (e, alt) => e + orbitShare(alt) * horizonDip(alt);
-export { orbitShare, bigWrap, landStep, landSkyDue, landSky, PLACED, placed, landAxes, landPlace, landBearing, landWindow, landFrame, bigOn, farElev };
+export { orbitShare, bigWrap, landStep, flightTurn, restoreFlight, landSkyDue, landSky, PLACED, placed, landAxes, landPlace, landBearing, landWindow, landFrame, bigOn, farElev };

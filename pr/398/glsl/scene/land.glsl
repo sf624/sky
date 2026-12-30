@@ -23,7 +23,7 @@ uniform vec4 uLandRGB[9];
 // What each layer holds: the tile's ix and iy, how far it has faded in (0
 // to 1), and its kind (1: an image; 0: a tile with neither land nor water
 // of its own colour, not loaded: the open sea; -1: nothing yet).
-uniform vec4 uLandSlot[56];
+uniform vec4 uLandSlot[60];
 // The eye in level 1's and level 2's tiles (x east from 180 W, y south from
 // the north pole): each level fades out from 1 to 1.5 tiles away from it,
 // inside the window it has round the eye.
@@ -253,6 +253,9 @@ vec4 landLevel(int k, vec2 p, vec2 ga, vec2 gc, out float a, out float tx, out f
 // reflectance (A), and the water's body there (W: SEA, or the map's colour
 // of the water, see LAND_SEA).
 #ifdef LAND_PASS
+vec3 groundStep(vec3 n);
+float coverAt(vec2 p, vec3 earth, vec3 delta, float pixel, float old, inout vec4 body, out vec4 use);
+void groundDetail(inout vec3 colour, vec3 up, vec3 delta, vec3 da, vec3 db, vec4 use);
 float materialAt(vec3 pg, vec3 d, float t, out vec3 albedo, out vec4 water) {
   albedo = vec3(0.0);
   water = vec4(0.0);
@@ -314,9 +317,13 @@ float materialAt(vec3 pg, vec3 d, float t, out vec3 albedo, out vec4 water) {
   // the mask's own mean where it is as large as they are.
   float w = clamp(tx / tw, 0.002, 0.5);
   float share = smoothstep(0.5 - w, 0.5 + w, alpha / (1.0 - rest));
+  vec4 use;
+  vec3 delta = groundStep(n);
+  if (uLandOn > 1.0) share = coverAt(p,g,delta,along,share,water,use);
   share *= 1.0 - rest;
   if (share <= 0.0) return 0.0;
   albedo = col / cw;
+  if (uLandOn > 1.0) groundDetail(albedo,g,delta,ea,ec,use);
   return share;
 }
 #else

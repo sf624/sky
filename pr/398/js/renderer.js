@@ -6,7 +6,7 @@ import { lowUniform, lowKey, lowLimit, lowLightKey, midUniform, midKey, state, s
 import { GRID, SLOTS, starData, buildStars } from './stars.js';
 import { NIGHT, smooth01, ciLightsFor, DAY_BALANCE, alongLine, PICTURE_WHITE, pictureShare, dayCloud, warmGround, landLimit, placeOn, BALANCE_TIME, BALANCE_STILL, lumOf, DECK_LIGHT, SKY_UNIT, meets, litHaze, litBy, dayLights, balanceFor, DAY_SATURATION, saturationFor, nightEyeFor, nightGreyFor, nightDarkFor, shownFor, ISUN, CD, ROD_HALF, MESOPIC, moonLux, starMoonFor, starGapFor, airLevel, moonAirFor, exposureFor } from './exposure.js';
 import { fixedScale, NO_ENLARGE, LAND_ON, RELIEF_ON, GREYS_ON } from './flags.js';
-import { orbitShare, placed, landPlace, landBearing, landWindow, landFrame, bigOn } from './world.js';
+import { orbitShare, placed, landPlace, landBearing, landWindow, landAxes, bigOn } from './world.js';
 import { cameraOf } from './camera.js';
 import { eye, station, admitted, cupolaPass } from './cupola.js';
 import { nextFrame, soon, slices, shadowLayers } from './slices.js';
@@ -14,7 +14,7 @@ import { countMemory, countDraws, sceneSource } from './gl.js';
 import { prepareMiddle } from './compiler.js';
 import { shaderText, shaderFiles, starBytes } from './shaders.js';
 import { withDefines, nameLog } from './glsl.js';
-import { COLOUR_LAYERS, GLOBAL, RELIEF_LAYERS, PATCH, nextPatch, refineRelief, reliefDecoder, groundHeight } from './relief.js';
+import { COLOUR_LAYERS, GLOBAL, RELIEF_LAYERS, PATCH, nextPatch, refineRelief, reliefDecoder, groundHeight, groundOrigin } from './relief.js';
 import { celestial } from './celestial.js';
 import { landSayPlace } from './labels.js';
 import { auroraFor, auroraClock, LINES } from './aurora.js';
@@ -93,13 +93,12 @@ import { playing, pace } from './controls.js';
     // it averages along the strip instead of blurring across it.
     const aniso = gl.getExtension('EXT_texture_filter_anisotropic');
     const anisotropy = aniso && Math.min(8, gl.getParameter(aniso.MAX_TEXTURE_MAX_ANISOTROPY_EXT));
-    // ?land=1: once the first picture is shown, land/tiles.json is fetched
-    // (the tiles there are of each level), the array on unit 31 is made
-    // (LAND_LAYERS layers of the tiles' size, all mips: see land.glsl), and
-    // level 0's eight tiles are asked for; then, every frame, the windows of
-    // levels 1 and 2 round the eye (landTick). A tile is fetched and decoded
-    // off the main thread, put on in one task of its own (its layer, then the
-    // array's mipmaps), and fades in over LAND_FADE ms of the page's time.
+    // ?land=1 starts the index and prepares the map after the first
+    // picture. The colour array on unit 31 has COLOUR_LAYERS layers
+    // with mips. Elevation and land cover use separate arrays. Their
+    // moving windows share the slot table with the colour tiles.
+    // Each tile is decoded off the main thread, uploaded in its own
+    // task and faded in over LAND_FADE ms of the page's time.
     // The nearest wanted tile goes first, LAND_FETCHES at a time. Until level
     // 0 is there, and if it fails, the sea is drawn. (One global image,
     // fetched and decoded while the programs compiled, held the first picture
@@ -112,7 +111,8 @@ import { playing, pace } from './controls.js';
     // per layer, the page's time it came, null until a frame sees it; want:
     // per layer, the tile its window wants there.)
     // (LAND_WAIT: the time limit of a tile's fetch, ms; LAND_RETRY, LAND_TRIES: see landMiss.)
-    const LAND_LAYERS = COLOUR_LAYERS + RELIEF_LAYERS, LAND_FADE = 500, LAND_FETCHES = 2, LAND_DIR = 'land/', LAND_WAIT = 20000, LAND_RETRY = 2000, LAND_TRIES = 4;
+    const FIRST_COVER = COLOUR_LAYERS + RELIEF_LAYERS, COVER_SIZE = 1024;
+    const LAND_LAYERS = FIRST_COVER + 4, LAND_FADE = 500, LAND_FETCHES = 2, LAND_DIR = 'land/', LAND_WAIT = 20000, LAND_RETRY = 2000, LAND_TRIES = 4;
     // A quality change keeps state but replaces all tile storage.
     // Tile arrivals can lift a parked eye without going through the
     // controls or the flight loop. Refresh the light at the new horizon.
@@ -127,7 +127,7 @@ import { playing, pace } from './controls.js';
       queue: [], fetching: 0, putting: 0, failed: new Set(), tries: new Map(), gone: new Set(), hosts: new Map(), at: [],
       eye: new Float32Array(4), levels: null, heights: [], relief: false };
     window.__land = () => ({ state: land.state, relief: land.relief, terrain: state.terrain, altitude: state.alt,
-      ms: land.ms, strip: land.strip, bytes: land.bytes, tiles: land.tiles, patches: land.patches || 0,
+      ms: land.ms, strip: land.strip, bytes: land.bytes, tiles: land.tiles, cover: land.covers || 0, detail: land.detail || 0, patches: land.patches || 0,
       waiting: land.queue.length + land.fetching, fading: land.fading, place: landPlace().map(x => x / RAD), sun: state.sun,
       placed: state.placed && state.placed.sun, heading: landBearing(state.heading), failed: [...land.failed], tries: [...land.tries] });
     // A tile of level k, (ix, iy), for a layer: wanted there (want), and its
@@ -140,7 +140,7 @@ import { playing, pace } from './controls.js';
       // (A tile of land that the index's only leaves out is not known: see landFetch.)
       const known = !(host && host.down) && !land.gone.has(key) && !(has && L.only && !L.only.has(xy));
       land.want[layer] = key;
-      if (k >= 3) land.heights[layer] = null;
+      if (k === 3 || k === 4) land.heights[layer] = null;
       land.slots.set([ix, iy, 0, known && !has ? 0 : -1], 4 * layer);
       land.since[layer] = land.slots[4 * layer + 3] === 0 ? null : -1;
       if (known && has && !land.failed.has(key) && !land.tries.has(key)) land.queue.push({ k, ix, iy, layer, key });
@@ -228,6 +228,72 @@ import { playing, pace } from './controls.js';
       }
       gl.activeTexture(gl.TEXTURE0);
     };
+    // Four 2° tiles at the original water mask's sampling. Each byte
+    // describes four cells. Unit 22 has a separate 3D cloud texture.
+    const coverStart = () => {
+      gl.activeTexture(gl.TEXTURE22);
+      land.cover = gl.createTexture();
+      gl.bindTexture(gl.TEXTURE_2D_ARRAY, land.cover);
+      gl.texStorage3D(gl.TEXTURE_2D_ARRAY, 1, gl.R8, COVER_SIZE, COVER_SIZE, 4);
+      gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+      gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+      if (gl.getError() !== gl.NO_ERROR) {
+        gl.deleteTexture(land.cover);
+        land.cover = null;
+      } else {
+        gl.activeTexture(gl.TEXTURE2);
+        land.parcels = gl.createTexture();
+        gl.bindTexture(gl.TEXTURE_2D, land.parcels);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+        if (anisotropy) gl.texParameterf(gl.TEXTURE_2D, aniso.TEXTURE_MAX_ANISOTROPY_EXT, anisotropy);
+      }
+      gl.activeTexture(gl.TEXTURE0);
+    };
+    // The parcel texture is shared by all cover tiles. Fetch it on
+    // the first successful upload. Until then the small marks are off.
+    const loadParcels = async (retry = true) => {
+      const stop = new AbortController(), limit = setTimeout(() => stop.abort(), LAND_WAIT);
+      let bitmap;
+      land.putting++;
+      try {
+        const r = await fetch(LAND_DIR + 'parcels.webp', { signal: stop.signal });
+        if (!r.ok) throw new Error(`HTTP ${r.status}`);
+        const blob = await r.blob();
+        bitmap = await createImageBitmap(blob, { premultiplyAlpha: 'none', colorSpaceConversion: 'none' });
+        if (lost || land.state !== 'ready') return;
+        gl.activeTexture(gl.TEXTURE2);
+        gl.bindTexture(gl.TEXTURE_2D, land.parcels);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, bitmap.width, bitmap.height, 0, gl.RGBA, gl.UNSIGNED_BYTE, bitmap);
+        gl.generateMipmap(gl.TEXTURE_2D);
+        if (gl.getError() !== gl.NO_ERROR) throw new Error('parcel upload failed');
+        land.bytes += blob.size;
+        land.parcelSince = null;
+        land.version++;
+      } catch (err) {
+        if (!lost && land.state === 'ready') {
+          if (retry && (stop.signal.aborted || err instanceof TypeError)) {
+            // Keep the map busy until the retry starts or the view goes away.
+            await new Promise(resolve => setTimeout(resolve, LAND_RETRY));
+            if (!lost && land.state === 'ready') loadParcels(false);
+          } else console.warn('Sky: keeping the coarse ground colour:', err);
+        }
+      } finally {
+        clearTimeout(limit);
+        bitmap?.close();
+        land.putting--;
+        if (!lost) gl.activeTexture(gl.TEXTURE0);
+        if (!lost && wake) wake();
+      }
+    };
+    const coverPut = (layer, bitmap) => {
+      gl.activeTexture(gl.TEXTURE22);
+      gl.bindTexture(gl.TEXTURE_2D_ARRAY, land.cover);
+      gl.texSubImage3D(gl.TEXTURE_2D_ARRAY, 0, 0, 0, layer - FIRST_COVER, COVER_SIZE, COVER_SIZE, 1, gl.RED, gl.UNSIGNED_BYTE, bitmap);
+      if (gl.getError() !== gl.NO_ERROR) throw new Error('cover upload failed');
+      land.covers = (land.covers || 0) + 1;
+      if (land.covers === 1) loadParcels();
+    };
     const heightPut = (layer, km) => {
       gl.activeTexture(gl.TEXTURE30);
       gl.bindTexture(gl.TEXTURE_2D_ARRAY, land.elevation);
@@ -304,7 +370,8 @@ import { playing, pace } from './controls.js';
       const q = landTimer && gl.createQuery();
       if (q) gl.beginQuery(landTimer.TIME_ELAPSED_EXT, q);
       try {
-        if (t.k >= 3) reliefPut(t.layer, bitmap);
+        if (t.k === 5) coverPut(t.layer, bitmap);
+        else if (t.k >= 3) reliefPut(t.layer, bitmap);
         else colourPut(t.layer, bitmap);
       } catch (err) {
         landMiss(t, err, false);
@@ -338,7 +405,7 @@ import { playing, pace } from './controls.js';
           if (t.k === 0) return -2;
           if (t.k === 3) return -1;
           const e = t.k === 2 ? land.eye.subarray(2, 4) : land.eye, cols = land.levels[t.k].cols;
-          const factor = t.k === 4 ? 2 : 1;
+          const factor = t.k === 5 ? 9 : t.k === 4 ? 2 : 1;
           const dx = Math.abs(t.ix + 0.5 - factor * e[0]);
           return Math.max(Math.min(dx, cols - dx), Math.abs(t.iy + 0.5 - factor * e[1])) + (t.k === 2 ? 1.0 : 0.5);
         };
@@ -354,7 +421,8 @@ import { playing, pace } from './controls.js';
           land.bytes += b.size;
           return createImageBitmap(b, { premultiplyAlpha: 'none', colorSpaceConversion: 'none' });
         }).then(bitmap => {
-          if (bitmap.width !== land.size || bitmap.height !== land.size) {
+          const size = t.k === 5 ? COVER_SIZE : land.size;
+          if (bitmap.width !== size || bitmap.height !== size) {
             bitmap.close();
             throw new Error('wrong tile size');
           }
@@ -393,6 +461,12 @@ import { playing, pace } from './controls.js';
         land.at[4] = w.at;
         for (const [ix, iy, slot] of w) landWant(4, ix, iy, COLOUR_LAYERS + GLOBAL + slot);
         if (state.selectedAlt < 200) patchTick(px, py);
+        if (land.cover && state.selectedAlt < 68) {
+          const c = land.levels[5];
+          const tiles = landWindow(px / c.deg, py / c.deg, c.cols, c.rows, land.at[6], 2);
+          land.at[6] = tiles.at;
+          for (const [ix, iy, slot] of tiles) landWant(5, ix, iy, FIRST_COVER + slot);
+        }
       }
       land.fading = 0;
       for (let l = 0; l < LAND_LAYERS; l++) {
@@ -401,6 +475,11 @@ import { playing, pace } from './controls.js';
         const f = Math.min(1, Math.max(0, (now - land.since[l]) / LAND_FADE));
         land.slots[4 * l + 2] = f;
         if (f < 1) land.fading += 1 - f;
+      }
+      if (land.parcelSince === null) land.parcelSince = now;
+      if (land.parcelSince !== undefined) {
+        land.detail = Math.min(1, Math.max(0, (now - land.parcelSince) / LAND_FADE));
+        land.fading += 1 - land.detail;
       }
       setGround(land.relief ? groundHeight(land, px, py, state.selectedAlt) : 0);
       landPump();
@@ -424,7 +503,7 @@ import { playing, pace } from './controls.js';
       land.tries.clear();
       land.fading = 0;
       setGround(0);
-      for (const t of [land.elevation, land.texture, land.one]) if (t) gl.deleteTexture(t);
+      for (const t of [land.elevation, land.cover, land.parcels, land.texture, land.one]) if (t) gl.deleteTexture(t);
       land.heights.length = 0;
       land.decode = null;
       console.error('Sky: no land:', err);
@@ -443,7 +522,11 @@ import { playing, pace } from './controls.js';
         // there: the tiles of land that are there, the others left to the coarser level; the test tools' index has
         // it, the page's never.)
         land.relief = RELIEF_ON && m.relief?.length === 2;
-        land.levels = m.levels.concat(land.relief ? m.relief : []).map(L => ({ ...L, land: new Set(L.land), only: L.only && new Set(L.only), url: new URL(L.base || LAND_DIR, location.href).href }));
+        const levels = land.relief ? m.levels.concat(m.relief, m.cover || []) : m.levels;
+        land.levels = levels.map(L => ({
+          ...L, land: new Set(L.land), only: L.only && new Set(L.only),
+          url: new URL(L.base || LAND_DIR, location.href).href,
+        }));
         for (const L of land.levels) if (L.base) land.hosts.set(L.url, { probe: null, down: false });
         gl.activeTexture(gl.TEXTURE31);
         land.texture = gl.createTexture();
@@ -475,6 +558,7 @@ import { playing, pace } from './controls.js';
         }
         for (let iy = 0; iy < 2; iy++) for (let ix = 0; ix < 4; ix++) landWant(0, ix, iy, ix + 4 * iy);
         if (land.relief) reliefStart();
+        if (land.relief && land.levels[5]) coverStart();
         if (land.relief) for (let iy = 0; iy < 2; iy++) for (let ix = 0; ix < 4; ix++) landWant(3, ix, iy, COLOUR_LAYERS + ix + 4 * iy);
         // Some drivers finish compiling on the first draw. Let that
         // happen on the existing one-pixel target before a bitmap
@@ -482,6 +566,8 @@ import { playing, pace } from './controls.js';
         gl.bindFramebuffer(gl.FRAMEBUFFER, material.target);
         gl.useProgram(mapProgram);
         gl.uniform1i(place(mapProgram, 'uHeight'), land.relief ? 30 : 31);
+        gl.uniform1i(place(mapProgram, 'uCover'), land.cover ? 22 : 31);
+        gl.uniform1i(place(mapProgram, 'uParcels'), 2);
         gl.uniform2f(place(mapProgram, 'uRes'), 1, 1);
         gl.drawArrays(gl.TRIANGLES, 0, 3);
         gl.bindFramebuffer(gl.FRAMEBUFFER, null);
@@ -1468,6 +1554,8 @@ import { playing, pace } from './controls.js';
         }
         if (!mapped) materialSize(1, 1);
       }
+      const axes = LAND_ON && landAxes();
+      const here = mapped && land.relief && groundOrigin(axes, RG);
       const view = [
         ['uniform2f', 'uRes', w, h],
         ['uniformMatrix3fv', 'uCam', false, cam],
@@ -1508,7 +1596,16 @@ import { playing, pace } from './controls.js';
         ['uniform1f', 'uLightShare', state.lightShare],
         ['uniform2fv', 'uCiLights', ciLightsFor(v.alt)],
         ['uniform1f', 'uStage', stage],
-        ...(LAND_ON ? [['uniformMatrix3fv', 'uLandFrame', false, landFrame()], ['uniform1f', 'uLandOn', mapped ? land.relief ? 2 : 1 : 0], ['uniform4fv', 'uLandSlot', land.slots], ['uniform4fv', 'uLandEye', land.eye]] : []),
+        ...(LAND_ON ? [
+          ['uniformMatrix3fv', 'uLandFrame', false, new Float32Array(axes)],
+          ['uniform1f', 'uLandOn', mapped ? land.relief ? 2 : 1 : 0],
+          ['uniform4fv', 'uLandSlot', land.slots], ['uniform4fv', 'uLandEye', land.eye],
+        ] : []),
+        ...(here ? [
+          ['uniform3iv', 'uWholeKm', here.whole], ['uniform3fv', 'uPartKm', here.part],
+          ['uniform4fv', 'uCoverOrigin', here.cover], ['uniform4fv', 'uParcelOrigin', here.parcel],
+          ['uniform1f', 'uDetail', land.detail || 0],
+        ] : []),
         ...each,
       ];
       // The depth test lets the shaders' depth be written (Th, Tc, the distance).

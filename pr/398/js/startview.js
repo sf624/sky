@@ -1,8 +1,8 @@
 import { RAD } from './constants.js';
 import { state } from './state.js';
 import { selectFlaps } from './wing.js';
-import { params } from './flags.js';
-import { bigWrap } from './world.js';
+import { params, LAND_ON } from './flags.js';
+import { bigWrap, restoreFlight } from './world.js';
 import { celestial } from './celestial.js';
 import { wrap, update } from './loop.js';
 import { sit, seatControl, seatRow, paneControl, flapControl, enterCupola, sliders, readInputs, showWeather, weatherAt, rate, playing, setPlaying, toNow } from './controls.js';
@@ -10,6 +10,7 @@ import { BANK_MAX, CLIMB_MAX, clampTo } from './steering.js';
 
   new ResizeObserver(update).observe(document.body);
   window.addEventListener('resize', update);
+  if (LAND_ON) restoreFlight(params.get('turn'));
   readInputs();
   // The time and the moon's age run unrounded while playing: ?debug=1 gives them so, and they are taken as given
   // (a slider would round them to its step), when in range.
