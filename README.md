@@ -52,7 +52,7 @@ for sound, image quality and language. Press the same button again to close it.
 |---|---|
 | **Play (▶)**, **Speed of time** | Runs the time, from real time to an hour a second. |
 | **Now (clock)** | Today's date and the present time, in real time. |
-| **Here and now (pin)** | The sky where you are, now. The browser asks first; the place is sent nowhere. |
+| **Here and now (pin)** | The sky where you are, now. Needs your permission. Choose the weather separately. |
 | **Time**, **Date**, **Clock** | The time of day and the day of the year, in local solar time or UTC. |
 | **Latitude**, **Longitude** | Where you are. Longitude places you relative to the auroral oval on either clock. |
 | **Moon** | The age of the moon, 0 to 29.5 days. |
@@ -70,7 +70,9 @@ touch the screen or press a key to bring them back. The browser remembers
 the language, the HUD, the sound and its volume, the drawing resolution and the quality.
 
 A view can also be given in the address, for example `?time=16.75&yaw=60&pitch=-6`.
-All the parameters are listed in [docs/development.md](docs/development.md#url-parameters).
+Press **I** and choose **Copy URL** to share the current view. The link includes
+latitude and longitude. Check them before sharing, especially after using the pin.
+See the [list of parameters](docs/development.md#url-parameters).
 
 Details of each control, its range and its limits, and how the picture is made:
 [docs/manual.md](docs/manual.md).
@@ -81,12 +83,12 @@ use Node 22, Chrome and FFmpeg with libvpx-vp9.
 ## What it needs
 
 - A browser with WebGL2. Without it, the page says so.
-- A fast GPU. On an RTX 3090 a frame takes about 9 ms at 2560×1440. Laptops
-  and phones are slower: lower the Quality or the Drawing resolution, or set the
-  Speed to 0.
-- A few seconds at the first start, while the page prepares the picture.
+- A GPU fast enough to draw the view. If motion is jerky, lower **Quality**
+  or **Drawing resolution**. For a fixed viewpoint, set **Speed** to 0.
+- The first view can take several seconds to appear.
 
-Details, with the times measured: [docs/manual.md](docs/manual.md#what-it-needs).
+See [how to check performance](docs/manual.md#what-it-needs) or
+[run a local copy](docs/manual.md#running-a-local-copy).
 
 ## What is unfinished
 
