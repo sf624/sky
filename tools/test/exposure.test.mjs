@@ -94,6 +94,15 @@ test('at fixed exposure the light from a sheet on the wing follows the cloud as 
   const low = wingSky(0);
   assert.equal(low[0], 1);
   assert.ok(both[1] > 0 && both[1] < low[1]);
+  // A reading of zero is a clear sky, even with the slider at one.
+  state.localLow = 0;
+  assert.deepEqual(wingSky(0), [0, 0]);
+  state.cloud = 0;
+  state.localLow = 1;
+  assert.deepEqual(wingSky(0), low);
+  state.localLow = null;
+  assert.deepEqual(wingSky(0), [0, 0]);
+  state.cloud = 1;
   state.sun = [0.8, -0.6, 0];
   assert.deepEqual(wingSky(0), [0, 0]);
 });

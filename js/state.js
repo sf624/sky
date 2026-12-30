@@ -71,7 +71,7 @@ import { RAD, CRUISE, ALT_MIN } from './constants.js';
     selectedAlt: CRUISE, terrain: 0,
     get alt() { return Math.max(this.selectedAlt, this.terrain + ALT_MIN); },
     set alt(km) { this.selectedAlt = km; },
-    cloud: 0.5, wind: 6, light: [0, 1, 0], lightI: 1, lightShare: 1,
+    localWeather: false, localLow: null, cloud: 0.5, wind: 6, light: [0, 1, 0], lightI: 1, lightShare: 1,
     // Flight: speed in km/h, heading like yaw, and the way made (km, wrapped to the weather map).
     // The aircraft's climb (the nose up) and bank (the right wing down), radians (see fly);
     // climbed: the height the flight itself has climbed (km, a running sum), which

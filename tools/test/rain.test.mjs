@@ -3,6 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { WEATHER_KM } from '../../js/constants.js';
 import { state, setLow, setMid, MID_RANGE, midUniform } from '../../js/state.js';
+import { weatherOrigin } from '../../js/climate.js';
 import { exposureFor } from '../../js/exposure.js';
 import { PAGE, pageText } from '../ref/air.mjs';
 
@@ -21,13 +22,15 @@ function open(search) {
   const inputs = ['cloud', 'mid', 'cirrus', 'haze', 'wind'];
   const read = id => { state[id] = +elements[id].value; };
   const elements = {};
-  for (const id of [...inputs, 'weather', 'weatherOut', 'roll']) {
-    elements[id] = { value: state[id], defaultValue: state[id], lastChild: {},
+  for (const id of [...inputs, 'weather', 'weatherOut', 'roll', 'weatherGuide']) {
+    elements[id] = { value: state[id], defaultValue: state[id], lastChild: {}, parentElement: {}, dataset: {},
       addEventListener(name, f) { this[name] = f; } };
   }
   const location = { search, hash: '#sky' };
   const env = {
     WEATHER_KM, MID_RANGE, setLow, setMid, state, location, params: new URLSearchParams(search),
+    LAND_ON: new URLSearchParams(search).get('land') === '1', weatherOrigin,
+    climate: { data: true, pending: Promise.resolve() },
     sliders: Object.fromEntries(inputs.map(id => [id, {}])), read, haze: elements.haze, wind: elements.wind,
     document: { getElementById: id => elements[id] }, TEXT: { en: { weatherRandom: 'random' } }, LANG: 'en',
     history: { replaceState(_, title, url) { location.search = url; } },
@@ -82,6 +85,32 @@ test('an existing seed still draws the same sky and never inherits a wet layer',
   ui.roll.click();
   assert.notEqual(ui.weather.value, 'rain');
   assert.deepEqual(state.low, first.low);
+});
+
+test('land chooses seasonal clouds unless a link already sets the weather', () => {
+  const ui = open('?land=1');
+  assert.equal(ui.weather.value, 'local');
+  assert.equal(ui.weatherGuide.dataset.t, 'weatherGuide');
+  assert.equal(ui.mid.parentElement.hidden, true);
+  state.localLow = 0.1;
+  ui.select('rain');
+  assert.equal(state.localLow, null);
+  assert.equal(ui.weatherGuide.hidden, true);
+  assert.equal(ui.mid.parentElement.hidden, false);
+  assert.equal(state.low.wet, 1);
+  ui.select('local');
+  assert.equal(state.low.wet, 0);
+  assert.match(ui.location.search, /weather=local/);
+  assert.deepEqual(state.place, weatherOrigin(state.lat, state.lon));
+  assert.equal(open('?land=1&weather=local&at=0,2&haze=0.5&wind=3').weather.value, 'local');
+  for (const q of ['cloud=0', 'cirrus=0', 'mid=0', 'midbase=3', 'low.wet=1']) {
+    for (const prefix of ['?land=1&', '?land=1&weather=local&']) assert.notEqual(open(prefix + q).weather.value, 'local', q);
+  }
+  for (const q of ['at=1,2', 'seed=9', 'weather=clear', 'wind=6', 'haze=0.5']) {
+    assert.notEqual(open('?land=1&' + q).weather.value, 'local', q);
+  }
+  assert.notEqual(open('?weather=local').weather.value, 'local');
+  assert.deepEqual(open('?land=1&weather=random&seed=1234').weatherAt, [18, 32]);
 });
 
 test('daylight through a wet sheet lifts mist but leaves bright gaps, high views and night alone', () => {

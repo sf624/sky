@@ -26,11 +26,11 @@ float baseSlab(float sheet, float depth, float cv) {
 
 // How much of a thick base's beam gives way to skylight, under
 // the base and in its reflection on the water.
-float baseSpread(float sun, float tDown, float slab) {
+float baseSpread(float sun, float tDown, float slab, vec2 xe) {
   float day = max(sun, 0.0);
   // Light through gaps has not crossed a slab. Count only the
   // share of the light coming through cloud, as seen from below.
-  float cover = smoothstep(0.4, 1.0, uCloud);
+  float cover = smoothstep(0.4, 1.0, uBigOn.x > 1.5 ? localCover(xe).r : uCloud);
   float share = tDown * cover / mix(1.0, tDown, cover);
   return 0.5 * day * day * slab * (1.0 - tDown) * share;
 }
@@ -209,12 +209,13 @@ void clouds(vec3 o, vec3 d, float ta, float tb, float jitter,
   float nearby = 1.0 - smoothstep(HEAP_HOLD.z, HEAP_HOLD.w, 0.6 * ds);
   // Steeper rays can afford a closer look at the first cloud they
   // hit. Leave the long steps at orbital heights alone.
+  float overhead = Q_LITE == 1 && uStage == 0.0 && uBigOn.x > 1.5 ? localCover(d.xz * ta).r : uCloud;
   float fineTop = Q_LITE == 1 && uStage == 0.0
-    ? smoothstep(0.1, 0.3, -d.y) * smoothstep(0.5, 0.85, uCloud + uLow.z)
+    ? smoothstep(0.1, 0.3, -d.y) * smoothstep(0.5, 0.85, overhead + uLow.z)
       * (1.0 - smoothstep(0.45, 0.8, ds))
     : 0.0;
   float lightWidth = Q_LITE == 1 && uStage == 0.0
-    ? 1.0 - 0.5 * nearby * smoothstep(0.0, 0.1, -d.y) * smoothstep(0.5, 0.85, uCloud + uLow.z)
+    ? 1.0 - 0.5 * nearby * smoothstep(0.0, 0.1, -d.y) * smoothstep(0.5, 0.85, overhead + uLow.z)
     : 1.0;
   // The march shakes the noise of the tile too, near the eye (see
   // cloudShape): read through the GPU's filter its surfaces are facets 62 m
@@ -527,7 +528,7 @@ void clouds(vec3 o, vec3 d, float ta, float tb, float jitter,
           // by the place, not by the cloud there: by cloudAt (!= uCloud), the cloud pass had 29 instructions more on
           // Direct3D 11 than with the test of before (< uCloud), and the frame at the start took up to 1.09 times as
           // long; by the place, 4 more.)
-          if (uBigOn.x > 0.0 && length(bigPlace(p.xz)) > BIG_NEAR.x) top = vec4(CT);
+          if (uBigOn.x > 1.5 || (uBigOn.x > 0.0 && length(bigPlace(p.xz)) > BIG_NEAR.x)) top = vec4(CT);
           vec4 room = min((heightAt(p) - top) / max(-dy, 1e-4), vec4(0.25, 0.5, 1.0, 2.0) / sqrt(max(1.0 - dy * dy, 1e-6)));
           next = max(next, max(max(room.x, room.y), max(room.z, room.w)) - jitter * COARSE * dsAir);
         }
@@ -1291,7 +1292,7 @@ void clouds(vec3 o, vec3 d, float ta, float tb, float jitter,
       // Apply it to both kinds of base together, or the outline of one
       // shows against the other. The half and the square are a fit by
       // eye to photographs. The square leaves low sunlight nearly alone.
-      float spread = baseSpread(dot(upL, uSun), tDown, slabLevel);
+      float spread = baseSpread(dot(upL, uSun), tDown, slabLevel, ps.xz);
       many *= 1.0 - spread;
       amb *= 1.0 + spread;
       // With the sun low, the sky's light comes more from the sun's side

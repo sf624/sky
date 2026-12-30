@@ -21,6 +21,7 @@
 <link rel="modulepreload" href="js/flags.js">
 <link rel="modulepreload" href="js/world.js">
 <link rel="modulepreload" href="js/relief.js">
+<link rel="modulepreload" href="js/climate.js">
 <link rel="modulepreload" href="js/celestial.js">
 <link rel="modulepreload" href="js/camera.js">
 <link rel="modulepreload" href="js/cupola.js">
@@ -219,6 +220,7 @@
             </button>
           </span>
         </div>
+        <div id="weatherGuide" hidden role="status" data-t="weatherGuide"></div>
         <label>
           <span class="row"><span data-t="cloud">雲</span><output id="cloudOut"></output></span>
           <input id="cloud" type="range" min="0" max="1" step="0.01" value="0.5">
@@ -399,6 +401,9 @@ const TEXT = {
     hazes: ['澄みきった', '澄んだ', 'うす霞', '霞'],
     clouds: ['なし', '少ない', '中くらい', '多い', '一面'],
     cirri: ['なし', '少ない', '中くらい', '多い'],
+    weatherGuide: '地形と月ごとの平均雲量から雲を描きます。雲の量を自分で変えるには、別の天気を選んでください。',
+    weatherPending: '月ごとの雲量を読み込んでいます。',
+    weatherMissing: '月ごとの雲量を読み込めなかったため、通常の設定で雲を描いています。',
     weather: '天気', weatherCustom: 'カスタム', weatherRandom: 'ランダム', roll: '天気をランダムに選ぶ',
   },
   en: {
@@ -449,6 +454,9 @@ const TEXT = {
     hazes: ['crystal clear', 'clear', 'light haze', 'hazy'],
     clouds: ['none', 'few', 'some', 'many', 'overcast'],
     cirri: ['none', 'few', 'some', 'many'],
+    weatherGuide: 'Clouds follow the terrain and monthly averages. Choose another weather setting to adjust the layers yourself.',
+    weatherPending: 'Loading monthly cloud cover…',
+    weatherMissing: 'Monthly cloud cover is unavailable. Using the standard cloud settings.',
     weather: 'Weather', weatherCustom: 'Custom', weatherRandom: 'random', roll: 'Random weather',
   },
 };
@@ -488,7 +496,9 @@ const WEATHERS = [
 // (shown only while the sliders differ from the weather chosen).
 {
   const list = document.getElementById('weather');
-  for (const w of [...WEATHERS, { id: 'custom' }]) {
+  const local = new URLSearchParams(location.search).get('land') === '1'
+    ? [{ id: 'local', en: 'Local climate', ja: '地形と季節に合わせる' }] : [];
+  for (const w of [...local, ...WEATHERS, { id: 'custom' }]) {
     const key = w.id === 'custom' ? 'weatherCustom' : 'weather.' + w.id, option = document.createElement('option');
     if (w.en) { TEXT.en[key] = w.en; TEXT.ja[key] = w.ja; }
     option.value = w.id;

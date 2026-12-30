@@ -2,10 +2,11 @@ import { RAD } from './constants.js';
 import { state } from './state.js';
 import { selectFlaps } from './wing.js';
 import { params, LAND_ON } from './flags.js';
-import { bigWrap, restoreFlight } from './world.js';
+import { restoreFlight } from './world.js';
+import { weatherOrigin } from './climate.js';
 import { celestial } from './celestial.js';
-import { wrap, update } from './loop.js';
-import { sit, seatControl, seatRow, paneControl, flapControl, enterCupola, sliders, readInputs, showWeather, weatherAt, rate, playing, setPlaying, toNow } from './controls.js';
+import { update } from './loop.js';
+import { sit, seatControl, seatRow, paneControl, flapControl, enterCupola, sliders, readInputs, showWeather, placeWeather, weatherAt, rate, playing, setPlaying, toNow } from './controls.js';
 import { BANK_MAX, CLIMB_MAX, clampTo } from './steering.js';
 
   new ResizeObserver(update).observe(document.body);
@@ -54,11 +55,9 @@ import { BANK_MAX, CLIMB_MAX, clampTo } from './steering.js';
   // A place to start from, in km: ?at=120,40
   if (params.has('at')) {
     const [x, z] = params.get('at').split(',');
-    state.drift = [wrap(+x || 0), wrap(+z || 0)];
-    state.place = [bigWrap(+x || 0), bigWrap(+z || 0)];
-  } else if (weatherAt) {
-    state.drift = [wrap(weatherAt[0]), wrap(weatherAt[1])];
-    state.place = [bigWrap(weatherAt[0]), bigWrap(weatherAt[1])];
-  }
+    placeWeather([+x || 0, +z || 0]);
+  } else if (state.localWeather) {
+    placeWeather(weatherOrigin(state.lat, state.lon));
+  } else if (weatherAt) placeWeather(weatherAt);
   if (params.get('cupola') === '1') enterCupola(true);
   showWeather();

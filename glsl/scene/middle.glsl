@@ -487,7 +487,13 @@ float midDensity(vec3 p, float lod, bool fine, bool eye) {
   midLump = mix(midMottle, midLump, form);
   float den = (MID_SIGMA.x * (1.0 - form) * sheet + MID_SIGMA.y * form * cells) / mix(MID_SIGMA.x, MID_SIGMA.y, form);
   // (As much as the weather at large leaves at the place, see bigShare.)
-  return uBigOn.x > 0.0 && den > 0.0 ? den * bigShare(p.xz, BIG_MID.xy, BIG_MID.zw) : den;
+  if (uBigOn.x > 0.0 && den > 0.0) {
+    float share = bigShare(p.xz, false);
+    // The distant cells use the vertical column for their own light.
+    if (uBigOn.x > 1.5) midCol *= share;
+    return den * share;
+  }
+  return den;
 }
 float midExtinction(float den) {
   return mix(MID_SIGMA.x, MID_SIGMA.y, uMid.y) * min(den / MID_FULL, MID_THICK_MAX);

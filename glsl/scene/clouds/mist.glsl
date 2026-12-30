@@ -78,7 +78,7 @@ float mistFor(vec3 o, vec3 d, float tmax) {
   // (A closed sheet's tops stand at some three quarters of the layer's depth: tTop in cloudShape.)
   mistAt = vec2(a.level, a.level + 0.75 * a.depth);
   vec3 up = normalize(p);
-  float mu0 = max(dot(up, uLight), 0.0), tDown = mix(1.0, UNDER, cover), spread = baseSpread(dot(up, uSun), tDown, 1.0);
+  float mu0 = max(dot(up, uLight), 0.0), tDown = mix(1.0, UNDER, cover), spread = baseSpread(dot(up, uSun), tDown, 1.0, p.xz);
   // Below: the light of the deck, as its base is lit (throughDeck,
   // baseSpread), by its mean depth: that which leaves the air under it
   // UNDER of the sky's light (underAt).

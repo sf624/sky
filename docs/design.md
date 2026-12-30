@@ -41,7 +41,7 @@ fetch while the page is parsed. The full-screen vertex shader is a string in
 | `rolls.glsl` | `rolls` | Grows the map of the middle clouds' rolls once, when middle clouds are first shown (see [Middle clouds](#middle-clouds)). Five programs, one for each of its draws. |
 | `ice.glsl` | `ice` | Draws the cirrus's map, ice and way once, at start or when cirrus is first shown (see [Cirrus](#cirrus)). |
 | `waves.glsl` | `waves` | Draws the map of the waves on the sea once, at start. |
-| `far.glsl` | `far` | Draws the map of far (`uFar` in `fs`, see `cloudLayer`) once, when the weather map is made: the weather map smoothed over tens of km. |
+| `far.glsl` | `far` | Smooths the weather map over tens of km for `cloudLayer`. In [Local climate](#local-climate), a second pass updates the regional cloud amounts. |
 | `aurora.glsl` | `aurora` | Integrates [auroral light](#aurora) along the camera rays before the scene. |
 | `scene.glsl` | `fs` | The scene draws air, clouds, sea, cirrus, sun, moon and stars. Its other `main` functions have programs of their own. `CLOUD_PASS` draws the [low clouds](#low-clouds) in two stages before the scene, with separate programs for the stages except in the view from orbit. `CIRRUS_PASS` draws the [cirrus](#cirrus) before the scene. `SHADOW_MAP` makes the clouds' depth maps, `TOPS_MAP` the map of the tops and `SKY_LIGHT` the sky's light on the clouds. On a page with middle clouds, more programs with their lines in the text (see [Middle clouds](#middle-clouds)). |
 | `mean.glsl` | `mean` | Joins each new frame of the aircraft's view to the picture so far. |
@@ -169,6 +169,7 @@ select).
 | `stars.js` | The star texture, built from the catalogue's bytes (`buildStars(bin)`, `data/stars.bin`). |
 | `exposure.js` | Exposure, white balance, saturation, the eye. |
 | `flags.js` | What the address asks for at load: `?res`, `?enlarge=0`, `?land=1`, `?relief=0`, `?greys=0` and `?aurora`. Also the address's parameters (`params`) and the record of `?stats` (`stats`). |
+| `climate.js` | Loads the monthly cloud field, interpolates the season and updates the regional map. |
 | `relief.js` | Decodes the height grid and samples the ground below the eye. |
 | `world.js` | The share of orbit, the weather at large, the land's place and axes, `farElev`. |
 | `celestial.js` | `celestial()`: the sun, the moon and the lights in `state`; the year asked for (`?year=`). |
@@ -244,7 +245,49 @@ defaults of any fields it leaves out.
   (`cloud`, `mid`, `cirrus`, `haze`, `wind`, `midform`, `midbase`,
   `middepth`, `midrolls`, `low.*`, `at`), so that the address can be shared.
   `?weather=random` without a seed only adds the seed drawn.
-- Nothing changes the weather by itself: the time-lapse leaves it.
+- A preset stays fixed through a time-lapse. The seasonal option below
+  follows the calendar.
+
+#### Local climate
+
+With the map on, `weather=local` lets clouds change across the view.
+This is the default for a map link with no weather settings. Explicit
+cloud amounts and low or middle layer fields always take precedence.
+Presets, including seeded draws, still use the fixed weather map. A
+link with only `at`, `seed`, `haze` or `wind` among the weather parameters
+also keeps the earlier behaviour unless it requests `weather=local`.
+
+`climate.js` loads a single global file on first use. The first 223,488
+bytes hold twelve months of total cloud cover from NCEP/NCAR Reanalysis 1,
+in order from January. Each plane has 192 columns east from Greenwich
+and 97 rows from the north pole to the south. Linear filtering between
+month centres wraps from December to January. The next 518,400 bytes
+hold 720 × 360 cells from 180° W, north to south. Each pair gives the
+land fraction and `sqrt(mean height / 9 km)`. All
+values use the full byte range. The surface uses the global grids, so
+the cloud pattern is independent of delays or gaps in detailed tiles.
+
+The `far` shader projects the same frame as the ground onto a unit sphere.
+It varies the monthly mean with smooth noise in Earth coordinates at
+roughly 700, 220 and 75 km. It estimates the three layers from this total.
+There is more low cloud over water, less where the ground rises through
+the low layer, and more middle cloud over high ground. The low layer
+uses the resulting cover. The other two get a fraction of the density
+at middle and thin cloud settings of 0.46 and 0.58. These are visual
+choices. The map contains no observations of individual layers or days.
+
+`uBigOn.x = 2` selects this field in the scene, lighting and cloud passes.
+It occupies level 0 of `uFar`, leaving the original map at level 2.
+For each eye-relative coordinate x in km, the texture coordinate is
+`0.5 + 0.5 x / (768 + |x|)`. This puts samples about 3 km apart near
+the aircraft. Only a change of Earth frame or season redraws this map.
+The small field starts at a phase set by latitude and longitude, then
+moves with the existing flight integrator. **Copy URL** preserves this
+phase, the Earth rotation and the calendar year.
+
+Until the data arrive, or after a failure, Sky uses its ordinary cloud
+maps with the local option's layer settings. Choosing another preset
+and switching back retries a failed load.
 
 ## Conventions
 
@@ -6740,7 +6783,12 @@ for what the night eye sees. Before, the zodiacal light was left out (`zodiY`): 
 was drawn then some four times its own light, and counted in, it darkened
 a spring evening's view of its cone by 0.25 to 0.56 stops.
 
-**The meter.** After `mean`, the shader `meter` draws a target of 64 by 36
+**The meter.** With the map enabled an extra row carries the regional
+low cloud amount overhead for white balance and light on the wing. It
+comes from the centre of `uFar` and travels with the meter reading.
+The row is excluded from the exposure statistics.
+
+After `mean`, the shader `meter` samples the picture in a grid of 64 by 36
 texels (`METER`): each is a block of the picture and holds the mean level
 of 4 by 4 points in it, in 16 bits over two 8-bit channels (the other
 two hold the block's colour before the white balance, for the balance:
@@ -8721,7 +8769,9 @@ later if the page starts without cirrus: when cirrus is first shown):
 | `uHeads` | 22 | 128^3, RGBA8, mipmapped, repeating (9.6 MB with its mipmaps) | `noise` shader, each slice with the noise's | The heads of heaps, and (R, G, B) the domes of a sheet's top (see [Low clouds](#low-clouds)): R, G, B, A: heads on jittered lattices of 4, 8, 16 and 32 cells per tile, sheared together (each point kept 0.15 of a cell off the cell's sides; a ball of a radius of 0.4 to 0.64 of a cell, a little flatter than wide; the eight cells round the nearest corner hold every ball that reaches a place). The height of the ball's surface, 0.5 at its rim; where two meet the higher wins |
 | `uTower` | 30 | 576 x 96 x 96, R8, three levels, clamped (6 MB) | `noise` shader, a slice of each model with the noise's first 96 slices (128 lobes to a draw, the draws after the first blended by `MAX`) | The towers' models (see [Low clouds](#low-clouds)), six side by side along x, a slice a height: how far inside the model's surface a place is. |
 | `uWeather` | 3 | 1024^2 over 256 km, RGBA8, mipmapped, repeating | `noise` shader | The layer of low cloud (see `cloudLayer`). R: its amount; G: its depth; B: gusts on the sea (and the level of the bases); A: where the air rises (towers) |
-| `uFar` | 12 | `FAR_MAP` = 128^2 over 256 km, RGBA32F (RGBA16F where the GPU cannot draw or filter full floats, RGBA8 where it draws no half floats), linear, repeating (256 kB) | `far` shader, one draw after the weather map's mipmaps | `far` (see `cloudLayer`): the weather map's levels 5 and 6 in equal parts, texel (i, j) at the place (i, j) / `FAR_MAP`, where both levels have their kinks, so that the filter between texels gives the field the levels give. Its texels are 2 km: the filter steps every 7.8 m (1 / 256 of a texel) and moves the noise by 4 m at most, where a read of the weather map's level 5.5 moved it by up to 25 m every 31 m. A finer map falls out of the GPU's cache and costs frame time (1024^2: 1.04 to 1.08x on Direct3D 11). Half floats come out of the filter rounded to 1 / 2048, which moves the noise by up to 10 m. A: the weather at large (see `bigCloud`), over `BIG_KM` |
+| `uMonths` | 6 | 192 × 97 × 12, R8, linear, repeats east and in time | `climate.js` | [Monthly total cloud cover](#local-climate), only in the regional pass |
+| `uGround` | 22 | 720 × 360, RG8, linear, repeats east | `climate.js` | Land fraction and height, only in the regional pass |
+| `uFar` | 12 | `FAR_MAP` = 128^2 over 256 km (with land, level 2 of a 512^2 texture whose level 0 holds the regional amounts), RGBA32F (RGBA16F where the GPU cannot draw or filter full floats, RGBA8 where it draws no half floats), linear, repeating (256 kB) | `far` shader, one draw after the weather map's mipmaps | `far` (see `cloudLayer`): the weather map's levels 5 and 6 in equal parts, texel (i, j) at the place (i, j) / `FAR_MAP`, where both levels have their kinks, so that the filter between texels gives the field the levels give. Its texels are 2 km: the filter steps every 7.8 m (1 / 256 of a texel) and moves the noise by 4 m at most, where a read of the weather map's level 5.5 moved it by up to 25 m every 31 m. A finer map falls out of the GPU's cache and costs frame time (1024^2: 1.04 to 1.08x on Direct3D 11). Half floats come out of the filter rounded to 1 / 2048, which moves the noise by up to 10 m. A: the weather at large (see `bigCloud`), over `BIG_KM` |
 | `uWaves` | 4 | 512^2, RGBA8, mipmapped, anisotropic where available | `waves` shader | R, G: wave slopes; B: slope squared; A: streaks |
 | `uAirLut` | 29 | `LUT_AZ` x `LUT_EL` x (13 `LUT_N` + 2), RGBA16F, linear: 128 x 128 x 912 (`high`, `max`; 119.5 MB), 64 x 48 x 288 (`low`; 7.1 MB); none at `mid` | `fs` with `AIR_LUT`, straight into its layers, two draws a slice (four where the GPU draws into fewer than seven targets) | The air's light and depth along view rays (see [The air](#the-air)), made again when the light, the air, the height or the clouds change |
 | `uIce` | 10 | the level's `ice`: 4096 x 4096 (`low` 1024, `mid` 2048; 1024 x 1024 without a GPU), RGBA8, mipmapped, repeating, anisotropic where available | `ice` shader, in pieces | The ice of the cirrus, four kinds (see [Cirrus](#cirrus)) |

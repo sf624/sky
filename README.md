@@ -52,11 +52,11 @@ for sound, image quality and language. Press the same button again to close it.
 |---|---|
 | **Play (▶)**, **Speed of time** | Runs the time, from real time to an hour a second. |
 | **Now (clock)** | Today's date and the present time, in real time. |
-| **Here and now (pin)** | The sky where you are, now. Needs your permission. Choose the weather separately. |
+| **Here and now (pin)** | The sky where you are, now. Needs your permission. The weather is simulated. |
 | **Time**, **Date**, **Clock** | The time of day and the day of the year, in local solar time or UTC. |
 | **Latitude**, **Longitude** | Where you are. Longitude places you relative to the auroral oval on either clock. |
 | **Moon** | The age of the moon, 0 to 29.5 days. |
-| **Weather** | Nine skies, including **Rain clouds** for mist under a low ceiling. The die picks from the other eight. |
+| **Weather** | Nine presets, including **Rain clouds** for mist under a low ceiling. The die picks from the other eight. The experimental map also offers **Local climate**. |
 | **Haze**, **Wind at sea** | A whiter horizon; a wider glare of the sun on the sea, and whitecaps. |
 | **Altitude**, **Speed** | 300 m to 400 km (type an exact height beside the slider); 0 to 30,000 km/h. |
 | **Clouds**, **Middle clouds**, **Thin clouds** | The amount of low cloud, middle cloud and high thin cloud. |
@@ -95,6 +95,7 @@ See [how to check performance](docs/manual.md#what-it-needs) or
 - From orbit, how the Earth itself looks, its clouds and its night side, is
   still to come.
 - Try the experimental map with `?land=1`. Look for ridges, riverbanks and patches of farmland. Sky estimates small features between map samples, including the shapes of fields and rooftops. [See Mount Fuji above a sea of clouds](https://sf624.github.io/sky/?land=1&date=210&time=11.5&lat=35.1&lon=138.7&alt=3.4&yaw=180&pitch=-3&weather=overcast&cloud=1&mid=0&cirrus=0&speed=0&lang=en).
+- On the map, **Local climate** varies the clouds with the season, sea and terrain. [Try Ise Bay in July](https://sf624.github.io/sky/?land=1&weather=local&date=183&time=14&lat=35.2&lon=136.7&alt=11&pitch=-38&yaw=-23.45&speed=0&lang=en). Move the date to January to compare. Choose a preset to adjust the three cloud layers yourself.
 - Known flaws and plans are in the
   [issues](https://github.com/sf624/sky/issues).
 
