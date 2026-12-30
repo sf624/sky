@@ -13,7 +13,8 @@ in float vStation;
 uniform sampler2D uPicture, uFrame, uRanges;
 uniform mat3 uBody;
 uniform vec4 uPlan; // exposed span, chord fraction at the hinge, flap limits
-uniform vec4 uPath[19];
+// The array size must match PATH_COUNT in js/wing.js in both stages.
+uniform vec4 uPath[21];
 uniform vec2 uLens;
 uniform vec3 uLight, uUp, uSun;
 uniform vec3 uSheet; // cover, exposed diffuse light, contrast power
@@ -126,9 +127,6 @@ vec3 enamel(float s, float u, int kind, vec3 n) {
   float tip = uPlan.x - s;
   grey += (1.0 - smoothstep(0.30, 0.34, tip)) * 0.29 * (1.0 - root);
   grey *= 1.0 - 0.31 * gap(tip - 0.35, 0.009);
-  // Service seams on the sides and belly of each track fairing.
-  float collar = gap(u - 0.72, 0.0045) + gap(u - 0.19, 0.004);
-  float rim = gap(u - 0.737, 0.004);
   if (kind == 17) {
     float rib = gap(side, 0.026) + 0.4 * gap(abs(side) - 0.11, 0.014);
     float label = (1.0 - smoothstep(0.21, 0.24, 0.5 - abs(side))) * gap(h + 0.036, 0.017);
@@ -147,7 +145,8 @@ vec3 enamel(float s, float u, int kind, vec3 n) {
     return vec3((0.16 + 0.25 * rod) * (0.8 + 0.62 * n.y) + 0.28 * gap(u - 0.49, 0.026));
   }
   if (kind == 19) return vec3(0.68);
-  if (kind == 6) return vec3(1.06 + 0.19 * n.y - 0.48 * collar + 0.19 * rim);
+  // The moving seams are gaps between the three fairing shells.
+  if (kind == 6) return vec3(1.06 + 0.19 * n.y);
   if (kind == 10) return vec3(u < 0.24 ? 0.56 : 0.13);
   if (kind == 11) return vec3(0.79 - 0.4 * gap(u - 0.87, 0.015));
   if (kind == 4 || kind == 9) {

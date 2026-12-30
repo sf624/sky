@@ -560,11 +560,13 @@ The moving surfaces follow the description and drawings in
 [Rudolph, *High-Lift Systems on Commercial Subsonic Airliners*, §2.1.6](https://ntrs.nasa.gov/api/citations/19960052267/downloads/19960052267.pdf#page=66).
 The mesh includes the leading part of the flap under the spoiler.
 At takeoff it slides aft through about 85% of this overlap and turns
-down 15°. The links lift the nose of the flap back towards the
-spoiler as it turns. A narrow slot remains, hidden from the seat
-by the lip. Its shadow travels across the curved surface. The
+down 15°. The links carry the rounded nose below the spoiler as
+the flap rolls out. Check the curved skin and the small fins against
+the underside of the spoiler throughout the stroke. At takeoff the
+lip still hides a narrow slot from the seat. Its shadow travels across the curved surface. The
 single outer flap runs normal to its leading edge,
-about 25° inboard of straight aft. On approach it turns down to 43°.
+about 25° inboard of straight aft. On approach it turns down to
+[43° on the 767-300](https://ntrs.nasa.gov/api/citations/19960052267/downloads/19960052267.pdf#page=69).
 The inner flap runs straight aft and reaches 36°. Its smaller second
 element turns another 24.5° relative to the first. The aileron between
 the flaps droops on its own hinge.
@@ -595,14 +597,21 @@ identifies a lower panel support and seal. The overlap and the shape
 of the lip are estimates.
 
 The shoulders of each fairing follow the local underside on either
-side of the track. Short returns back the joins when stowed. The
-middle cover has a bevel at the rear so that the main flap can
-pass above it on the way through takeoff.
+side of the track. Short returns back the seams when stowed.
 
-The outer drive on the inboard flap has three fairing sections.
-The nose stays on the wing. A separate arm and rod tip the long
-middle cover down. The tail follows the short aft flap around a
-low hinge on the main flap. The second slot opens late. The
+Each of the two outboard drives has a three-piece fairing. See
+[ATA 27-50, outboard flap drive](https://studylib.net/doc/25825954/286742389-b767-ata-27-student-book--1-).
+The nose stays on the wing. A rod from the drive arm tips the middle
+cover down early, then brings it back towards the nose. The joint
+opens wider at the top and narrows again, as seen in the inspection
+video. The tail travels with the flap. The drawings and footage
+constrain the motion but leave the pivot positions uncertain.
+
+The outer drive on the inboard flap also has three covers. A rod
+from the main flap sets the angle of the long middle cover. Its
+upright rear edge passes below the moving flap. The tail follows
+the short aft flap around a low hinge on the main flap. The second
+slot opens late. The
 [767-3S2F training manual, ATA 27-50, p. 97](https://studylib.net/doc/25825954/286742389-b767-ata-27-student-book--1-)
 describes a cam separating the aft flap between lever positions 25
 and 30. We approximate its effect over the last 30% of travel from

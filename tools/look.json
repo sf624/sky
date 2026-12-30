@@ -8019,6 +8019,75 @@
    "note": "At the outboard end of the inboard flap the forward joint should stay close. Look for the bracket in the opening farther aft. The earlier wing read 57 at the forward linkage and 93 at the aft joint."
   },
   {
+   "name": "window-outboard-joint-1648m",
+   "q": "date=200&time=15.1&alt=1.648&speed=0&pane=0&cloud=0&mid=0&cirrus=0&haze=0.96&heading=0&wing=right&row=wing&yaw=-86&pitch=18&flaps=auto&wingEye=15.5106,-1.2,5.8054",
+   "reported": "2026-12-30",
+   "wrong": "the front and middle sections of each outboard fairing stayed rigidly together",
+   "measures": [
+    {
+     "measure": "lumaPct",
+     "label": "top of the opening between nose and centre",
+     "region": [
+      0.5484,
+      0.3528,
+      0.0141,
+      0.0472
+     ],
+     "p": 50,
+     "min": 20,
+     "max": 65
+    }
+   ],
+   "bad": "the merged wing in #385",
+   "note": "The dark wedge opens near the wing, then narrows. The mesh test checks both tracks, the backing and the stowed and deployed shapes."
+  },
+  {
+   "name": "window-inboard-shoulder-650m",
+   "q": "date=200&time=15.1&alt=0.65&speed=0&pane=0&cloud=0&mid=0&cirrus=0&haze=0.96&heading=0&wing=right&row=wing&yaw=-83&pitch=12&flaps=up&wingEye=6.2757,-2.8002,8.331",
+   "reported": "2026-12-30",
+   "wrong": "a bevel cut away the square aft end of the inboard middle cover",
+   "measures": [
+    {
+     "measure": "lumaPct",
+     "label": "upright seam above the inspection ring",
+     "region": [
+      0.4492,
+      0.3125,
+      0.0266,
+      0.0292
+     ],
+     "p": 18,
+     "min": 16,
+     "max": 64
+    }
+   ],
+   "bad": "the merged wing in #385",
+   "note": "At rest the seam should run up to the shoulder. Inspect the top of the joint beside the inspection ring."
+  },
+  {
+   "name": "window-spoiler-clearance-1546m",
+   "q": "date=200&time=15.1&alt=1.546&speed=0&pane=0&cloud=0&mid=0&cirrus=0&haze=0.96&heading=0&wing=right&row=wing&yaw=175&pitch=-4&flaps=auto&wingEye=3.7461,-1.6808,9.4051",
+   "reported": "2026-12-30",
+   "wrong": "the inboard flap came through the spoiler during extension",
+   "measures": [
+    {
+     "measure": "lumaPct",
+     "label": "light through the slot below the spoiler",
+     "region": [
+      0.1734,
+      0.4125,
+      0.0328,
+      0.0167
+     ],
+     "p": 50,
+     "min": 156,
+     "max": 229
+    }
+   ],
+   "bad": "the merged wing in #385",
+   "note": "Look along the inside of the slot just before the takeoff position. The gap should admit light. Check the actual clearance over the stroke with the mesh tests."
+  },
+  {
    "name": "window-inboard-corner-650m",
    "q": "date=200&time=15.1&alt=0.65&speed=0&pane=0&cloud=0&mid=0&cirrus=0&haze=0.96&heading=0&wing=right&row=wing&yaw=-78&pitch=12&flaps=takeoff&wingEye=8.5073,-3.4749,7.7994",
    "reported": "2026-12-30",
@@ -8026,12 +8095,12 @@
    "measures": [
     {
      "measure": "lumaPct",
-     "label": "shadow at the bevel",
+     "label": "shadow above the middle cover",
      "region": [
-      0.448,
-      0.375,
-      0.018,
-      0.027
+      0.4844,
+      0.3472,
+      0.0156,
+      0.0139
      ],
      "p": 20,
      "min": 24,
@@ -8039,7 +8108,7 @@
     }
    ],
    "bad": "second version of #385",
-   "note": "Follow the upper edge at the joint next to the triangular bracket. The old corner read 92 here. The mesh test also checks both flap elements through the turn."
+   "note": "Measure the shadow on the flap just above the cover. The protruding shoulder read 97 here. The mesh test also checks both flap elements through the turn."
   },
   {
    "name": "window-stowed-linkage-650m",
