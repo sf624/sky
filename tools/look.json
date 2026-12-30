@@ -8019,6 +8019,55 @@
    "note": "At the outboard end of the inboard flap the forward joint should stay close. Look for the bracket in the opening farther aft. The earlier wing read 57 at the forward linkage and 93 at the aft joint."
   },
   {
+   "name": "window-fairing-turn-650m",
+   "q": "date=200&time=15.1&alt=0.65&speed=0&pane=0&cloud=0&mid=0&cirrus=0&haze=0.96&heading=0&wing=right&row=wing&yaw=77.5&pitch=35&flaps=up&wingEye=11.82,-1.54,5.62",
+   "reported": "2026-12-30",
+   "wrong": "the aft joint of each outboard fairing scooped into the side wall and ran straight across the belly",
+   "measures": [
+    {
+     "measure": "lumaPct",
+     "label": "side wall",
+     "region": [
+      0.7039,
+      0.3222,
+      0.0266,
+      0.0222
+     ],
+     "p": 5,
+     "min": 10,
+     "max": 47
+    },
+    {
+     "measure": "lumaPct",
+     "label": "inboard corner",
+     "region": [
+      0.7406,
+      0.4472,
+      0.0266,
+      0.0222
+     ],
+     "p": 5,
+     "min": 10,
+     "max": 47
+    },
+    {
+     "measure": "lumaPct",
+     "label": "belly",
+     "region": [
+      0.6977,
+      0.5306,
+      0.0266,
+      0.0222
+     ],
+     "p": 5,
+     "min": 10,
+     "max": 47
+    }
+   ],
+   "bad": "first version of #394",
+   "note": "With the nose at the left, follow the seam aft down the wall and forward across the belly. The mesh test checks both tracks."
+  },
+  {
    "name": "window-outboard-joint-1648m",
    "q": "date=200&time=15.1&alt=1.648&speed=0&pane=0&cloud=0&mid=0&cirrus=0&haze=0.96&heading=0&wing=right&row=wing&yaw=-86&pitch=18&flaps=auto&wingEye=15.5106,-1.2,5.8054",
    "reported": "2026-12-30",
@@ -8026,20 +8075,32 @@
    "measures": [
     {
      "measure": "lumaPct",
-     "label": "top of the opening between nose and centre",
+     "label": "shadow at the top of the opening",
      "region": [
-      0.5484,
-      0.3528,
-      0.0141,
-      0.0472
+      0.5234,
+      0.3722,
+      0.1141,
+      0.0278
      ],
-     "p": 50,
+     "p": 8,
      "min": 20,
      "max": 65
+    },
+    {
+     "measure": "lumaPct",
+     "label": "narrower shadow lower down",
+     "region": [
+      0.5234,
+      0.4264,
+      0.1141,
+      0.0347
+     ],
+     "p": 8,
+     "min": 70
     }
    ],
    "bad": "the merged wing in #385",
-   "note": "The dark wedge opens near the wing, then narrows. The mesh test checks both tracks, the backing and the stowed and deployed shapes."
+   "note": "Both strips cross the front joint. Its shadow covers more of the upper strip. The rigid cover in #385 read 92 there. The mesh test checks both tracks through the stroke."
   },
   {
    "name": "window-inboard-shoulder-650m",
