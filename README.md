@@ -15,7 +15,7 @@ and the stars, from the way light scatters.
 <a href="https://sf624.github.io/sky/?land=1&date=104&time=10.8&lat=30.3&lon=31.2&alt=250&pitch=-79&yaw=180&cloud=0.05&mid=0&cirrus=0&haze=0.7&lang=en"><img src="docs/images/sea.jpg" width="49%" alt="The Nile Delta between the desert and the Mediterranean from 250 km"></a>
 <a href="https://sf624.github.io/sky/?date=319&time=16.9&yaw=64&pitch=-7&at=200,150&cirrus=0.18&cloud=0.56&lang=en"><img src="docs/images/sunset.jpg" width="49%" alt="Shafts of sunlight between the clouds as the sun sets"></a>
 <a href="https://sf624.github.io/sky/?date=172&time=19.46&lat=35&yaw=121&pitch=-4&cloud=0.52&cirrus=0.47&lang=en"><img src="docs/images/twilight.jpg" width="49%" alt="A streak of pink high cloud at dusk"></a>
-<a href="https://sf624.github.io/sky/?cupola=1&land=1&date=172&lat=36&lon=138&time=13.8&heading=0&pitch=-90&cloud=0.28&mid=0&cirrus=0.08&lang=en"><img src="docs/images/orbit.jpg" width="49%" alt="Japan through the Earth-facing window of the ISS Cupola"></a>
+<a href="https://sf624.github.io/sky/?cupola=1&date=80&lat=0&time=14&heading=0&pitch=-29&cloud=0.5&mid=0.2&cirrus=0.24&lang=en"><img src="docs/images/orbit.jpg" width="49%" alt="The curve of Earth through three side windows of the ISS Cupola"></a>
 <a href="https://sf624.github.io/sky/?date=355&time=23&lat=60&lon=0&moon=0&alt=400&cloud=0.5&cirrus=0&yaw=175&pitch=-18&aurora=5&lang=en"><img src="docs/images/night.jpg" width="49%" alt="The red and green arc of the aurora seen from 400 km"></a>
 </p>
 
