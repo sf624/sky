@@ -66,90 +66,147 @@
     letter-spacing: .12em;
     opacity: .92;
   }
+  /* Time and altitude stay in view. The other controls open one group
+     at a time above the same four buttons, even on a short screen. */
   .panel {
+    --edge: max(12px, min(4vh, 36px), env(safe-area-inset-bottom));
     position: absolute;
     left: 50%;
-    bottom: clamp(16px, 5vh, 44px);
+    bottom: var(--edge);
     transform: translateX(-50%);
-    width: min(840px, calc(100vw - 32px));
-    display: grid;
-    grid-template-columns: repeat(4, 1fr);
-    gap: 8px 24px;
-    padding: 14px 22px 16px;
-    border-radius: 18px;
-    background: rgba(24, 58, 120, .34);
-    border: 1px solid rgba(255, 255, 255, .28);
-    -webkit-backdrop-filter: blur(14px) saturate(1.2);
-    backdrop-filter: blur(14px) saturate(1.2);
+    width: min(804px, calc(100% - 32px));
+    /* Leave the full-screen button above the panel on short screens. */
+    max-height: calc(100% - var(--edge) - max(62px, env(safe-area-inset-top)));
+    overflow: auto;
+    overscroll-behavior: contain;
+    display: flex;
+    flex-direction: column;
+    --columns: 1.15fr 1fr;
+    gap: 12px 28px;
+    padding: 17px 20px 12px;
+    border-radius: 19px;
+    border: 1px solid rgba(220, 240, 255, .32);
+    background: rgba(9, 25, 48, .77);
+    -webkit-backdrop-filter: blur(18px) saturate(1.2);
+    backdrop-filter: blur(18px) saturate(1.2);
+    box-shadow: 0 5px 24px #08182924;
     font-size: 13px;
-    letter-spacing: .06em;
+    line-height: 1.55;
+    letter-spacing: .02em;
+    color-scheme: dark;
+    --rule: rgba(230, 244, 255, .21);
+    --accent: #bce6ff;
   }
-  .panel label:not([hidden]) { display: block; }
-  /* The time row: play, now, the rate, then the time slider; the slider
-     goes to a line of its own when the row is too narrow for its label. */
-  .panel .time { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; }
-  .panel .time label { flex: 1; min-width: 260px; }
-  .panel button {
-    width: 38px; height: 38px; flex: none;
-    border-radius: 50%;
-    border: 1px solid rgba(255, 255, 255, .6);
-    background: rgba(255, 255, 255, .12);
-    color: #fff; font-size: 14px; line-height: 1;
+  .panel [hidden] { display: none !important; }
+  .panel label { display: block; }
+  .panel :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .panel button, .panel select {
+    border-radius: 9px;
+    border: 1px solid var(--rule);
+    background: rgba(220, 240, 255, .1);
+    color: inherit; font: inherit; letter-spacing: inherit;
+    min-height: 36px;
     cursor: pointer;
+    padding: 4px 9px;
   }
-  .panel button:hover { background: rgba(255, 255, 255, .25); }
-  .panel label:has(:disabled) { opacity: .5; }
-  .panel button svg { display: block; width: 18px; height: 18px; margin: auto; }
-  .panel .row { display: flex; justify-content: space-between; }
-  .panel output { font-variant-numeric: tabular-nums; opacity: .9; }
-  .panel .land-line { grid-column: 1 / -1; font-variant-numeric: tabular-nums; opacity: .9; overflow-wrap: anywhere; }
-  /* The altitude's value is a field: it reads as the other values until
-     it is touched, then takes a number in m or km (see setAltitude). */
-  .panel .row input { width: 8ch; min-width: 0; padding: 0; margin: 0; border: 0; border-radius: 3px; background: none;
-    color: inherit; font: inherit; letter-spacing: inherit; text-align: right; font-variant-numeric: tabular-nums; opacity: .9; }
-  /* The altitude has a row of its own: a long track, even in km up to
-     ALT_LINEAR, with the heights of ALT_TICKS written under it. */
-  .panel .alt { grid-column: 1 / -1; }
-  .panel .alt .row { align-items: center; gap: 4px; flex-wrap: wrap; }
-  .panel .orbit { display: flex; gap: 4px; }
-  .panel .orbit button { width: auto; height: 30px; border-radius: 8px; padding: 0 9px; font-size: 12px; }
-  .panel .orbit button[aria-pressed=true] { color: #101e2c; background: #d9ecff; }
-  @media (max-width: 430px) {
-    .panel .orbit:has([aria-pressed=true]) { order: 1; flex-basis: 100%; justify-content: center; }
+  .panel select { width: 100%; min-width: 0; }
+  .panel select option { color: white; background: #18304c; }
+  .panel button:hover, .panel select:hover { background: rgba(220, 240, 255, .21); }
+  .panel :is(button, select):active { transform: translateY(1px); }
+  .panel button svg { display: block; width: 18px; height: 18px; flex: none; margin: auto; }
+  .panel label:has(:disabled) { opacity: .58; }
+  .panel .row { display: flex; justify-content: space-between; align-items: baseline; gap: 4px; min-height: 23px; }
+  .panel output { font-variant-numeric: tabular-nums; color: var(--accent); }
+  .panel .land-line { grid-column: 1 / -1; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; color: var(--accent); }
+  .panel .essentials { display: grid; flex: none; grid-template-columns: var(--columns); gap: inherit; }
+  .panel .time { display: flex; align-items: flex-start; gap: 9px; min-width: 0; }
+  .panel .time label { flex: 1; min-width: 0; }
+  .panel .time select { width: auto; border-color: transparent; margin-top: 6px; padding-inline: 5px; }
+  .panel #play { margin-top: 4px; width: 41px; height: 41px; border-radius: 50%; flex: none; color: #122943;
+    font-size: 15px; line-height: 1; background: #e3f4ff; }
+  .panel #play:hover { background: white; }
+  .panel .alt { min-width: 0; }
+  .panel .row input {
+    width: 8ch; min-width: 0; padding: 0; margin: 0; border: 0; border-radius: 3px;
+    color: var(--accent); background: transparent;
+    font: inherit; letter-spacing: inherit; text-align: right; font-variant-numeric: tabular-nums;
   }
-  .panel .alt .ticks { position: relative; display: block; height: 12px; margin: 1px 8px 0; font-size: 10px;
-    line-height: 12px; letter-spacing: 0; opacity: .7; font-variant-numeric: tabular-nums; }
+  .panel .alt input:focus { outline: 1px solid var(--accent); outline-offset: 1px; }
+  .panel input[type=range] { display: block; width: 100%; margin: 0; height: 25px; accent-color: var(--accent); cursor: pointer; }
+  .panel .alt .ticks { position: relative; display: block; height: 12px; margin: 0 8px; font-size: 10px;
+    line-height: 12px; letter-spacing: 0; opacity: .78; font-variant-numeric: tabular-nums; }
   .panel .alt .ticks span { position: absolute; transform: translateX(-50%); white-space: nowrap; }
-  .panel .row input:focus { outline: 1px solid rgba(255, 255, 255, .6); outline-offset: 1px; background: rgba(0, 0, 0, .2); opacity: 1; }
-  .panel input[type=range] { width: 100%; margin: 4px 0 0; accent-color: #fff; }
-  .panel select {
-    width: 100%; margin: 4px 0 0; padding: 4px 8px;
-    border-radius: 8px;
-    border: 1px solid rgba(255, 255, 255, .6);
-    background: rgba(255, 255, 255, .12);
-    color: #fff; font: inherit; letter-spacing: inherit;
-    cursor: pointer;
+  .panel .ticks span:last-child { transform: translateX(-68%); }
+  .options {
+    display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0 5px;
+    grid-template-rows: minmax(0, 1fr) auto; min-height: 0;
+    border-top: 1px solid var(--rule);
   }
-  .panel select option { color: #123; }
-  .panel .time select { width: auto; flex: none; margin: 0; }
-  /* The weather: its list, and beside it a die that draws one at random. */
-  .panel .pick { display: flex; align-items: center; gap: 6px; margin-top: 4px; }
-  .panel .pick select { flex: 1; min-width: 0; margin: 0; padding: 4px 6px; letter-spacing: 0; }
-  .panel .pick button { width: 28px; height: 28px; }
-  .panel .pick button svg { width: 16px; height: 16px; }
-  /* Flight: a pair of controls for the window and another for flying. */
+  .options > [role=group] {
+    grid-column: 1 / -1; grid-row: 1;
+    display: grid; grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 14px 22px; align-items: start;
+    padding: 16px 4px;
+    min-height: 0; overflow-y: auto; overscroll-behavior: contain;
+    border-bottom: 1px solid var(--rule);
+  }
+  .options > [role=group] > * { min-width: 0; }
+  .options .reveal {
+    grid-row: 2;
+    display: flex; gap: 9px; align-items: center; justify-content: center;
+    margin-top: 10px; padding: 5px 2px; min-height: 40px;
+    background: transparent; border-color: transparent; font-weight: 500;
+  }
+  .panel .reveal svg, .panel .local svg { margin: 0; }
+  .panel .reveal[aria-expanded=true], .panel .orbit button[aria-pressed=true] { background: #d5eeff; color: #0b243d; }
+  .panel .local { display: flex; align-self: end; flex-wrap: wrap; gap: 6px; }
+  .panel .local button { display: flex; align-items: center; justify-content: center; gap: 6px; }
+  .panel .pick, .panel .orbit { display: flex; align-items: center; gap: 6px; }
+  .panel .pick select { flex: 1; }
+  .panel .orbit { flex-wrap: wrap; align-self: end; }
   .panel .flight { display: grid; grid-template-columns: 1fr 1fr; gap: 0 12px; }
-  .panel .cabin { grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: 0 8px; }
-  .panel .cabin select { padding-inline: 3px; letter-spacing: 0; }
-  /* Let the seat names fit when the panel has narrow columns.
-     Give the window controls above them the same width. */
-  @media (max-width: 420px), (min-width: 701px) and (max-width: 980px) {
-    .panel .cabin, .panel label:has(#row) { grid-column: span 2; }
-    .panel .cabin { grid-template-columns: 1fr 1fr; }
-    .panel #flaps { padding-inline: 3px; letter-spacing: 0; }
+  .panel .cabin { grid-template-columns: minmax(0, 1fr) auto; }
+  .panel .cabin label:has(:disabled) { display: none; }
+  .panel .orbit:has(#cupola[aria-pressed=true]) { grid-column: 1 / -1; }
+  .panel .flight input[type=checkbox] { display: block; width: 21px; height: 21px; margin: 7px 0 0; accent-color: var(--accent); cursor: pointer; }
+  @media (max-width: 760px) {
+    .panel { width: min(480px, calc(100% - 24px)); padding: 12px 15px 9px; --columns: minmax(0, 1fr); gap: 9px; }
+    .options > [role=group] { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 14px; padding-block: 12px; }
+    .panel .reveal { margin-top: 7px; gap: 4px; flex-direction: column; font-size: 12px; min-height: 46px; }
+    .panel .local, .panel .orbit, .panel .cabin { grid-column: 1 / -1; }
+    .panel .cabin { grid-template-columns: 1fr 1fr; gap: 14px; }
   }
-  .panel .flight button { display: block; margin: 2px 0 0; width: 30px; height: 30px; }
-  .panel .flight input[type=checkbox] { display: block; width: 20px; height: 20px; margin: 7px 0 0; accent-color: #fff; cursor: pointer; }
+  @media (max-width: 400px) {
+    .panel { width: calc(100% - 16px); padding-inline: 11px; font-size: 12px; }
+    .panel .time { gap: 6px; }
+    .panel .reveal { font-size: 11px; letter-spacing: 0; }
+    .panel .reveal span { line-height: 1.16; }
+    .panel select { padding-inline: 4px; }
+    .panel #skyOptions > :first-child { grid-column: 1 / -1; }
+  }
+  @media (max-height: 540px) {
+    .panel { --edge: max(7px, env(safe-area-inset-bottom)); gap: 6px 16px; padding-block: 9px 7px; }
+    .panel .reveal { min-height: 36px; margin-top: 5px; flex-direction: row; }
+    .options > [role=group] { gap: 7px 14px; padding-block: 8px; }
+  }
+  @media (max-height: 540px) and (max-width: 760px) {
+    .panel .reveal svg { display: none; }
+  }
+  @media (max-height: 540px) and (min-width: 548px) and (max-width: 760px) {
+    .panel { width: calc(100% - 32px); --columns: 1.26fr 1fr; font-size: 12px; }
+    .options > [role=group] { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .panel .local, .panel .orbit, .panel .cabin { grid-column: auto; }
+    .panel .local button { padding-inline: 5px; }
+    .panel .cabin { grid-template-columns: minmax(0, 1fr) auto; }
+  }
+  @media (max-height: 375px) {
+    .panel .row { min-height: 19px; }
+    .options > [role=group] { row-gap: 4px; padding-block: 4px; }
+  }
+  @media (max-height: 350px) and (max-width: 547px) {
+    .panel { max-height: calc(100% - 64px); }
+    .panel:has(.reveal[aria-expanded=true]) .essentials { display: none; }
+  }
   /* The stick, for steering on a touch screen (see Steering in the script):
      bottom left. It stays when the panel fades, fainter; held, it keeps the
      panel away. */
@@ -208,21 +265,11 @@
   .fs .leave, .hero:fullscreen .fs .enter { display: none; }
   .hero:fullscreen .fs .leave { display: block; }
   .fs[hidden] { display: none; }
-  @media (max-width: 700px) {
-    .panel { grid-template-columns: repeat(2, 1fr); gap: 6px 18px; padding: 12px 16px 14px; }
-  }
-  /* A short window (a phone on its side): a smaller title nearer the top,
-     the panel in fewer rows when it is wide enough, and a panel that never
-     runs off the screen (it scrolls inside itself). */
-  .panel { max-height: calc(100% - 2 * clamp(16px, 5vh, 44px)); overflow-y: auto; }
   @media (max-height: 560px) {
     .title { left: 16px; top: 16px; right: 70px; }
     .title h1 { font-size: clamp(32px, 11vh, 56px); }
     .title p { margin-top: 6px; font-size: 14px; }
     .title .hint { margin-top: 4px; }
-  }
-  @media (max-height: 560px) and (min-width: 701px) {
-    .panel { grid-template-columns: repeat(5, 1fr); width: min(1040px, calc(100vw - 32px)); gap: 4px 20px; padding: 10px 18px 12px; }
   }
   /* The title and the hint are shown at first, then fade for good (.told).
      The panel and the full-screen button fade while nothing moves (.still)
@@ -233,6 +280,7 @@
   .title { transition: opacity 1s, visibility 1s; }
   .hero.told .title { opacity: 0; visibility: hidden; }
   .panel, .fs { transition: opacity .6s; }
+  .hero:has(.reveal[aria-expanded=true]) .title { opacity: 0; }
   .hero.still .panel, .hero.still .fs { opacity: 0; pointer-events: none; }
   /* The cursor goes with them, when their fade starts (a cursor cannot
      fade), and comes back with them; it wins over grab and grabbing. */
@@ -273,7 +321,9 @@
   /* ?debug=1 (or the I key): the build and the address that reproduces the view, over everything, to read off a screenshot. */
   .debug {
     position: fixed; z-index: 101; top: max(8px, env(safe-area-inset-top)); left: max(8px, env(safe-area-inset-left));
-    margin: 0; padding: 6px 8px; width: max-content; max-width: min(560px, calc(100vw - 16px)); box-sizing: border-box;
+    margin: 0; padding: 6px 8px; width: max-content; box-sizing: border-box;
+    /* Leave the full-screen button clear on phones as well. */
+    max-width: min(560px, calc(100vw - 62px - max(8px, env(safe-area-inset-left))));
     pointer-events: none; font: 11px/1.35 ui-monospace, monospace; white-space: pre-wrap; overflow-wrap: anywhere;
     color: #fff; background: rgba(0, 0, 0, .74); border-radius: 4px; text-align: left; user-select: text; -webkit-user-select: text;
   }
