@@ -65,7 +65,7 @@ The scene also has 28 parts in `glsl/scene/` (step 5 of
 `#include "scene/….glsl"` for each part, the blank lines between the
 sections, and the frames that span parts: the passes' frame
 (`#ifdef CIRRUS_PASS` … `#else`, one part for each pass's `main`),
-`#ifdef LAND` around the land, and the middle clouds' markers around
+and the middle clouds' markers around
 `middle.glsl` and around the `#elif` lines of their passes. So the root
 reads as the list of what each program compiles. Each part is a run of
 whole lines in the order of the one file it was cut from, and holds whole
@@ -78,24 +78,27 @@ becomes the text of the file it names (names relative to `glsl/`), which
 ends in one newline. A missing file, a file included twice, a cycle or a
 malformed include line fails the loading, with the file's name, as a
 failed fetch does. The joiner does not run the preprocessor: every program
-gets the same joined text, and `fragment()` applies `midLines` and the
-defines to it, as it did to the one file. For a root without includes,
+starts from the same joined text. For each version of the scene,
+`sceneSource` applies `midLines`, then removes line comments and
+indentation. If there are block comments or backslashes it skips that
+last step. `fragment()` keeps these two sources and adds each pass's
+defines when needed. For a root without includes,
 the joiner gives the file's own text.
 
 The joined text keeps each file's own line numbers for the compiler's
 messages. `assemble` returns the files in the order they were included
 (the root first): a file's place in that list is its source number.
 It puts `#line 1 k` before the text of part `k` and, after it, `#line n 0`
-for the root's next line `n`. A skipped branch (`#ifdef LAND` without the
-land, every pass but the program's own) skips the `#line` that follows its
+for the root's next line `n`. A skipped branch (every pass but the
+program's own) skips the `#line` that follows its
 part too, while its lines still count, so the root's line is given again
 after each of its `#elif`, `#else` and `#endif` lines. A directive right
 before another is left out. `withDefines` puts the defines after the
 `#version` line and `#line 2 0` after them (in the one-file shaders as
 well), and `midLines` leaves an empty line in place of each line it takes
-out, keeping the joiner's directives. So `ERROR: 13:45:` from the
-compiler is line 45 of `files[13]`, and `nameLog` writes it
-`ERROR: scene/land.glsl:45:` (`WARNING:` too) in the message that the
+out, keeping the joiner's directives. So `ERROR: 1:45:` from the
+compiler is line 45 of `files[1]`, and `nameLog` writes it
+`ERROR: scene/head.glsl:45:` (`WARNING:` too) in the message that the
 page shows and logs (`check` in the renderer passes each compiler's log
 through it; a link's log and a log of another form are left as they are).
 One kind of line is out of reach: an `#elif`, `#else` or `#endif` of the
@@ -118,7 +121,6 @@ part's lines, so an error on it names a line past the root's end.
 | `clouds/mist.glsl` | `mistFor`, `mistStep`, `mistShare`, the light and thickness of the mist beside a wet low layer. |
 | `clouds/march.glsl` | `throughDeck`, `skyThrough`, `hg`, `airRun`, `marchReach`, and `clouds()`: the low clouds' march and light, one function of some 1,000 lines. |
 | `sea.glsl` | The sea: `SEA`, its body's colour, `skyAt`, the waves' slopes, the glitter, the tilt of the footprint, `addSea`. |
-| `land.glsl` | The land probe (`?land=1`): its tiles, spectra, `landAt`, `addLand`. The root's `#ifdef LAND` stands around its include line. |
 | `cirrus/sheets.glsl` | The cirrus's decks and sheets, the ice texture, its noise, warp and veil. |
 | `cirrus/ice.glsl` | The fibres, the tufts and the kinds of ice, `ciDensityAll`, `ciDensity`, the ice's height by its age (`ciHeight`, `ciSpread`). |
 | `cirrus/march.glsl` | The ice's depth and phases, the low sun along the decks, `highCloud` (the march), `cirrusLight`. |
@@ -132,6 +134,7 @@ part's lines, so an error on it names a line past the root's end.
 | `pass/clouds.glsl` | `main` of `CLOUD_PASS`. |
 | `pass/mid-map.glsl` | `main` of `MID_MAP`. |
 | `pass/middle.glsl` | `main` of `MID_PASS`, with `midClouds`. |
+| `land.glsl` | The land probe (`?land=1`): its tiles, spectra, `landAt`, `addLand`. Only the final pass includes it. |
 | `main.glsl` | `main` of the picture (one function of some 1,000 lines): it joins the passes and draws the air, the sky, the sea, the land, the sun and the moon. |
 
 Some code stands where the text first needed it rather than with its
@@ -4173,13 +4176,14 @@ under an altostratus is grey, not the blue of a clear sky. Their shadow
 
 ## Land (a probe)
 
-Only with `?land=1` (`LAND_ON` in the JS): every program of `fs` is then
-compiled with `#define LAND`, and the code below exists only there.
-Without it the page compiles the code it did before (the source differs
-by the lines inside `#ifdef LAND`, and by the macro `SEA_BODY(k)` in
-`addSea`, which without `LAND` stands for `SEA[k]`, the text of before:
-after the preprocessor the programs are main's), binds nothing more and
-fetches nothing more.
+The map switch (`?land=1`, `LAND_ON` in JS) keeps the same shader
+sources so the browser can reuse compiled programs. Only the final pass
+contains the map lookup. The uniform `uLandOn` enables it when the tile
+array is ready. Until then the sea uses its usual spectrum (`SEA`).
+With the switch off the page never requests the map or allocates its
+texture. The unused sampler `uLand` shares unit 4 with `uWaves`, which
+has the same sampler type. This keeps it clear of the 2D sampler on
+unit 0, the default for every sampler.
 
 - **The tiles.** Levels 0 and 1 in `land/` beside `index.html`, level 2
   on the data site (`base`, below): NASA's Blue Marble: Next
@@ -4448,8 +4452,10 @@ fetches nothing more.
   the sea's: over a desert (some 0.35) the sky's light from below and the
   light on the clouds' bases are those of a sea. The exposure meter meters
   the bright ground as it meters anything else.
-- **Samplers.** The scene reads 15 textures; the array is the 16th,
-  Direct3D 11's last.
+- **Samplers.** Including the map, the final pass has 14 samplers at
+  Low, 15 at Mid and 16 at High and Max. The last two use all the
+  sampler slots Direct3D 11 provides. Sharing a texture unit when the
+  map is off does not reduce the number of samplers in the program.
 
 ## Middle clouds
 
@@ -8547,7 +8553,7 @@ later if the page starts without cirrus: when cirrus is first shown):
 | `uIceWay` | 11 | a quarter of the ice's size, RGBA8, mipmapped, repeating | `ice` shader, from the ice and its age | R, G: the way the ice runs; B, A: the mean age of the ice, with its weight |
 | `uCiMap` | 13 | 256^2 over 256 km, RGBA8, mipmapped, repeating | `ice` shader | The cirrus's map: how much for each deck, and of what kinds |
 | `uRolls` | 25 | the level's `rolls`: 1024^2 over 128 km (`low`, `mid` 512^2 over 64 km; 256^2 without a GPU), RG16F, mipmapped, repeating; one texel of RG8 where the GPU draws into no half floats | `rolls` shader, 483 draws in batches, only on a page with middle clouds (at start, or when they are first shown) | The middle clouds' rolls (see [Middle clouds](#middle-clouds)). R: the pattern, -1 in a trough to 1 on a crest; G: its envelope |
-| `uLand` | 31 | 1112 x 1112 x 40, SRGB8_ALPHA8, mipmapped, trilinear and anisotropic where available, clamped (264 MB with its mipmaps) | JS, from the tiles (`land/`, and the data site for level 2) after the first picture, a tile at a time, only with `?land=1` | The ground's colour and the share of land, three levels of tiles (see [Land](#land-a-probe)) |
+| `uLand` | 31 (4 when off) | 1112 x 1112 x 40, SRGB8_ALPHA8, mipmapped, trilinear and anisotropic where available, clamped (264 MB with its mipmaps) | JS, from the tiles (`land/`, and the data site for level 2) after the first picture, a tile at a time, only with `?land=1` | The ground's colour and the share of land, three levels of tiles (see [Land](#land-a-probe)) |
 
 Made with the clouds' amount (at the first frame, and again when `cloud`
 changes), by `fs` itself compiled with `TOPS_MAP` (`topsProg`):

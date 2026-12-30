@@ -6,10 +6,9 @@
   // the browser stretches it to the screen, as before the shader "enlarge"
   // (to compare).
   const NO_ENLARGE = new URLSearchParams(location.search).get('enlarge') === '0';
-  // ?land=1: a probe of land (see LAND in fs): the ground's colour and the
-  // coasts from tiles beside the page (land/), fetched and put on the GPU
-  // after the first picture. Without it the page
-  // compiles, draws and loads what it did before.
+  // ?land=1 loads the colour and coastline tiles after the first picture.
+  // Both views compile the same scene. With the map off, uLandOn stays
+  // zero and the page skips the tile requests and the texture allocation.
   const LAND_ON = new URLSearchParams(location.search).get('land') === '1';
   // The camera's weak-colour law, on by default (?greys=0 gives the page as it was; see WEAK_LOOK in fs): by day the
   // saturation and the look's per-channel power act by the pixel's own
