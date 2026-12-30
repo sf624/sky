@@ -393,7 +393,7 @@ import { playing, pace } from './controls.js';
         if (!r.ok) throw new Error(`${LAND_DIR}tiles.json: HTTP ${r.status}`);
         return r.json();
       });
-      Promise.all([index, prepareLand()]).then(([m]) => {
+      Promise.all([index, prepareLand()]).then(async ([m]) => {
         if (lost) return;
         if (m.size !== 1112 || m.border !== 16 || m.levels.length !== 3) throw new Error('land/tiles.json: not the tiles fs reads');
         // (A level's base: where its tiles are, beside the page if empty; on another host, fetched with CORS. only, if
@@ -420,6 +420,9 @@ import { playing, pace } from './controls.js';
         gl.bindTexture(gl.TEXTURE_2D, null);
         land.frame = gl.createFramebuffer();
         gl.activeTexture(gl.TEXTURE0);
+        // getError can block on the whole allocation. Let the driver
+        // finish first, before any tile upload can consume the error.
+        await settle();
         // (Out of memory for the array, some 280 MB: the land stays off, the page goes on.)
         if (gl.getError() === gl.OUT_OF_MEMORY) {
           gl.deleteTexture(land.texture);
@@ -607,7 +610,12 @@ import { playing, pace } from './controls.js';
     // the map request. Every startup program stays identical at sea.
     let mapProgram = null;
     const prepareLand = async () => {
+      // Give the browser a chance to present the sky before starting
+      // the extra compile. Drain it as for the startup programs.
+      await nextFrame();
+      alive();
       const p = link('fs', '#define LAND_PASS');
+      if (!parallelD3D) await settle();
       const list = [p];
       do {
         await nextFrame();
@@ -1838,6 +1846,9 @@ import { playing, pace } from './controls.js';
     gl.bufferData(gl.PIXEL_PACK_BUFFER, meterBytes.length, gl.STREAM_READ);
     gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
     const poll = () => {
+      // Even a signalled meter buffer can queue behind the first map
+      // draw on getBufferSubData. Keep the reading for the next frame.
+      if (land.warm) return;
       if (pack.fence) {
         // (After METER_WAIT frames it is taken anyway: some browsers tell
         // a fence has passed only on a later task, which a page stepped
