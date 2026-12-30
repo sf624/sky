@@ -27,7 +27,7 @@ Output goes to a folder of its own for each run, under `tools/out/` (ignored by 
 | `trace-diff A B [--ignore CLASSES] [--max N]` | Compares two traces. Prints the first differences by canvas, frame and call, then a summary. Exit status 0 if identical, 1 if not. |
 | `stills [--views a,b] [--base DIR\|REV] [--size WxH]` | Stills of the views in `tools/views.json`, and `index.html` to look at them. With `--base`, also the base's stills, the difference of each, and a difference picture (x8). |
 | `img-diff A.png B.png [--out D.png] [--gain G] [--box x,y,w,h]` | Mean and max difference of two pictures (8-bit levels), the share of pixels that differ by more than 2 and 8 levels, and the worst tile of an 8 x 8 grid. |
-| `look [--only a,b] [--page DIR\|REV] [--size WxH] [--from DIR] [--sheet [--base DIR\|REV]]` | The look invariants: a still of each view of `look.json`, measured against its limits. See [Look invariants](#look-invariants). |
+| `look [--quick] [--only a,b] [--plan] [--page DIR\|REV] [--size WxH] [--from DIR] [--sheet [--base DIR\|REV]]` | The look invariants: a still of each view of `look.json`, measured against its limits. See [Look invariants](#look-invariants). |
 | `check [NAME...] [--base DIR\|REV] [--size WxH] [--ignore CLASSES] [--views a,b]` | Runs `look` on the GPU (unless names are given without `look`; on SwiftShader it is skipped, with a line saying so), then the checks below, or those named. One line each, `PASS`, `FAIL` or `SKIP`, then a last line `PASS` or `FAIL` for the whole set. Exit status 0 only if none fails. |
 | `proof --base DIR\|REV [--views a,b] [--size WxH]` | The refactor proof, for a change that only moves code: `check trace stills` with no ignored class, on a short list of views, page against base. See [The refactor proof](#the-refactor-proof). |
 | `smoke [--size WxH] [--frames N]` | The page starts: no shader that fails to compile or link, no console error or exception, no failed request, a first picture within `SKY_SMOKE_FIRST_MS` (default 360 s), not blank. 320x180, 4 frames. Prints `PASS` or one `FAIL` line for each cause; exit status 1 on failure. CI runs it (see [What CI checks](../docs/development.md#what-ci-checks)). The server answers the files the page's loader fetches, the shaders' files of `glsl/` and the star catalogue of `data/` (`fetchedFile`), 1 s late (`SMOKE.filesMs`), as a slow network would: a page that starts without waiting for them fails. A page whose shader's file or star catalogue does not load (a 404, a 500) says `data-sky="failed"` and fails the run at once. A page that throws at start, or whose module does not load (a 404, a wrong MIME type), never becomes ready: the run ends after `SKY_READY_MS` (default 180 s) with the errors it logged. Then the page opened as a file (`file://`), where a browser does not load its modules: its hero must show the notice, in both languages, with no console error but the failed loads of its modules, shaders' files and data files (lines that name a file of its `js/`, `glsl/` or `data/`; a page without a module skips this). |
@@ -144,6 +144,25 @@ CI runs it for pull requests with the label `refactor` (see [What CI checks](../
 
 ## Look invariants
 
+`node tools/sky.mjs look --quick` draws eight views of daylight, dusk and
+night, from the sea to 40 km. Add the cases the change affects with
+`--only`. Names are comma-separated. A final star selects a prefix.
+Quote the list so the shell leaves it alone.
+
+```sh
+node tools/sky.mjs look --quick --only 'window-*' --plan
+node tools/sky.mjs look --quick --only 'window-*' --sheet --base origin/main
+node tools/sky.mjs look --only land-open-sea-11km
+```
+
+`--plan` lists exactly what would run without starting a browser.
+`--only` on its own takes just that selection and any references.
+A sweep keeps all its values. A missing name or empty match is an error.
+Without either selector, `look` runs all entries. The selection also
+applies to `--from`, both sides of a sheet and the look step in `check`.
+See [Choosing the visual checks](../docs/development.md#judging-a-change)
+for the scope to use before pushing.
+
 `look.json` holds the flaws the owner reported, one entry each: the view (the query of the debug overlay, as reported), the date, what was wrong, the measures with their limits, and the commits where the flaw was seen (`bad`) and fixed (`fixed`). An entry with `?land=1` names the land's tiles of level 2 its view needs (`land`: `K/IX_IY`); `look` stops before it renders if the folder of tiles lacks one (see [The land's tiles](#the-lands-tiles)). `look` renders each view once (one still of 46 frames of 50 ms at 1280x720, the registry's `size`; two entries with the same query share it) and prints a line per entry:
 
 - `PASS`: every measure within its limits.
@@ -151,7 +170,7 @@ CI runs it for pull requests with the label `refactor` (see [What CI checks](../
 - `KNOWN`: a known open flaw (`expected: "fail"`) still fails. It does not fail the run.
 - `PASS?`: a known open flaw passes. The run fails until the mark is removed (or the limit is set where the fix leaves it).
 
-The last line is the one to paste into a pull request: `look: 9 PASS, 5 KNOWN, 0 FAIL at efd2b2f` (`+changes` when the page's files, `index.html`, `sky.css`, `js/`, `glsl/` or `data/`, have uncommitted changes). Exit status 0 when no entry is `FAIL` or `PASS?`.
+For a pull request, summarize the selection and the last line, for example `look: 9 PASS, 5 KNOWN, 0 FAIL at efd2b2f` (`+changes` when the page's files, `index.html`, `sky.css`, `js/`, `glsl/` or `data/`, have uncommitted changes). Exit status 0 when no entry is `FAIL` or `PASS?`.
 
 The limits are absolute: no base is needed, and a flaw that was merged is still flagged after. They are set from the stills of the bad and the fixed pull requests (`bad`, `fixed`: `#N`), with a margin both ways; they change only on purpose, in a commit that says why. `--page REV` renders a commit (exported like a base): `look --page REV --only overcast-rows-11km` shows the proof of an entry, REV being the last commit of its pull request on main (`gh pr view N --json mergeCommit -q .mergeCommit.oid`). `--from DIR` measures the stills of an earlier run again, without Chrome (to try a limit). `--sheet` writes `sheet.png`, a grid of stills labelled by entry and sweep value. With `--base REV` each pair is base | page (`look --sheet --base origin/main` for a pull request).
 The grid groups entries that share a query and a size. Each value in a sweep stays beside its counterpart in the base.
