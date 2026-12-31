@@ -256,6 +256,9 @@ vec4 landLevel(int k, vec2 p, vec2 ga, vec2 gc, out float a, out float tx, out f
 vec3 groundStep(vec3 n);
 float coverAt(vec2 p, vec3 earth, vec3 delta, float pixel, float old, inout vec4 body, out vec4 use);
 void groundDetail(inout vec3 colour, vec3 up, vec3 delta, vec3 da, vec3 db, vec4 use);
+#ifdef AERIAL
+void aerialColour(inout vec3 colour, vec3 base, vec3 up, vec3 delta, vec2 da, vec2 db);
+#endif
 float materialAt(vec3 pg, vec3 d, float t, out vec3 albedo, out vec4 water) {
   albedo = vec3(0.0);
   water = vec4(0.0);
@@ -323,7 +326,12 @@ float materialAt(vec3 pg, vec3 d, float t, out vec3 albedo, out vec4 water) {
   share *= 1.0 - rest;
   if (share <= 0.0) return 0.0;
   albedo = col / cw;
-  if (uLandOn > 1.0) groundDetail(albedo,g,delta,ea,ec,use);
+  if (uLandOn > 1.0) {
+    groundDetail(albedo,g,delta,ea,ec,use);
+#ifdef AERIAL
+    aerialColour(albedo,col/cw,g,delta,ga,gc);
+#endif
+  }
   return share;
 }
 #else

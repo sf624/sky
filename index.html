@@ -21,6 +21,7 @@
 <link rel="modulepreload" href="js/flags.js">
 <link rel="modulepreload" href="js/world.js">
 <link rel="modulepreload" href="js/relief.js">
+<link rel="modulepreload" href="js/aerial.js">
 <link rel="modulepreload" href="js/climate.js">
 <link rel="modulepreload" href="js/celestial.js">
 <link rel="modulepreload" href="js/camera.js">
@@ -124,6 +125,8 @@
     </div>
   </div>
   <div class="map-status" role="status" hidden></div>
+  <a class="aerial-credit" hidden href="https://maps.gsi.go.jp/development/ichiran.html"
+     target="_blank" rel="noopener noreferrer" data-t="aerialCredit">地理院タイルを加工して作成</a>
   <div class="title">
     <h1>Sky</h1>
     <p data-t="subtitle">レイリー散乱で描く、雲の上の空</p>
@@ -372,6 +375,7 @@ const TEXT = {
     time: '時刻', date: '日付', moon: '月', haze: '大気の霞', wind: '海上の風',
     lat: '緯度', lon: '経度', clock: '時計', clockSolar: '太陽時', clockUTC: '協定世界時 (UTC)',
     lonSolar: '太陽時でも、経度によってオーロラの見える方向が変わります',
+    aerialCredit: '地理院タイルを加工して作成',
     landLoading: '地図を読み込み中', landUnavailable: '地図を表示できません', landPartial: '地図の一部を表示できません',
     landLine: (lat, lon, clock) => '真下: ' + TEXT.ja.latText(lat) + ' ' + TEXT.ja.lonText(lon) + ' · 現地太陽時 ' + clock,
     moonUTC: '時計が UTC のときは、その日時の本当の月になる',
@@ -412,6 +416,7 @@ const TEXT = {
     canvas: 'The sky, clouds and sea, seen from a cruising aircraft',
     subtitle: 'The sky above the clouds, drawn with Rayleigh scattering',
     hint: 'Drag to look around · steer with the arrow keys',
+    aerialCredit: 'Adapted from GSI Tiles',
     landLoading: 'Loading map', landUnavailable: 'Map unavailable', landPartial: 'Map incomplete',
     loadFiles: 'Loading data', loadGraphics: 'Preparing graphics', loadWeather: 'Building the sky and clouds', loadFrame: 'Drawing the first frame',
     dataStep: 'Data', graphicsStep: 'Graphics', weatherStep: 'Sky', pictureStep: 'First frame',

@@ -1,5 +1,5 @@
 // Offline flight. Advance the page once per output frame, even on a
-// machine that cannot draw in real time. Only the sky canvas is filmed.
+// machine that cannot draw in real time. Keep any photo credit on the film.
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -8,6 +8,7 @@ import { once } from 'node:events';
 import { pipeline } from 'node:stream/promises';
 import { sleep, which } from './browser.mjs';
 import { waitLand } from './page.mjs';
+import { captureCanvas } from './frame.mjs';
 
 const FPS = 60, W = 1280, H = 720;
 const DAY = 'date=80&lat=35&time=13.5&moon=0&alt=4&cloud=0.48&cirrus=0.03&wind=12&mid=0.25&midform=1&midbase=5.1&middepth=0.7&wing=left&heading=44&pitch=-3&quality=high';
@@ -76,6 +77,7 @@ async function prepare(page, land) {
     const sky = document.getElementById('sky'), gl = sky.getContext('webgl2');
     // Low and medium quality may cap the canvas below 720p. Scale
     // it as the browser does on screen, keeping the user's quality.
+    const take = ${captureCanvas};
     const frame = document.createElement('canvas');
     frame.width = ${W}; frame.height = ${H};
     window.__take = () => {
@@ -83,9 +85,7 @@ async function prepare(page, land) {
       const code = gl.getError();
       if (gl.isContextLost() || code) throw Error('record: WebGL frame failed, error ' + code);
       if (${land} && document.querySelector('[data-land]')?.dataset.land !== 'ready') throw Error('record: land is not ready');
-      const direct = sky.width === frame.width && sky.height === frame.height;
-      if (!direct) frame.getContext('2d').drawImage(sky, 0, 0, frame.width, frame.height);
-      return { time: state.flown, size: [sky.width, sky.height], data: (direct ? sky : frame).toDataURL('image/jpeg', 1) };
+      return { time: state.flown, size: [sky.width, sky.height], data: take(sky, frame).toDataURL('image/jpeg', 1) };
     };
   })()`);
   // Two seconds for the meter and the moving average to settle.

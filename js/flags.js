@@ -23,6 +23,7 @@
   // A view can be given in the address: ?time=17.5&cloud=0.7&yaw=120&pitch=-10
   const params = new URLSearchParams(location.search);
   const RELIEF_ON = LAND_ON && params.get('relief') !== '0';
+  const AERIAL_ON = RELIEF_ON && params.get('aerial') === 'gsi';
   // The address can set the activity, including zero. Preserve that choice when sharing a view.
   const auroraParam = params.get('aurora')?.trim();
   const auroraKp = auroraParam && Number.isFinite(+auroraParam) ? Math.min(9, Math.max(0, +auroraParam)) : null;
@@ -31,4 +32,4 @@
         // The parts of a frame: the script's time in each (a mean over the
         // last few dozen frames), and the draws and pixels of the last frame.
         parts: { mean: new Map(), lap(name, ms) { this.mean.set(name, (this.mean.get(name) ?? ms) * 0.95 + ms * 0.05); }, draws: 0, pixels: 0 } } : null;
-export { fixedScale, NO_ENLARGE, LAND_ON, RELIEF_ON, GREYS_ON, params, auroraKp, stats };
+export { fixedScale, NO_ENLARGE, LAND_ON, RELIEF_ON, AERIAL_ON, GREYS_ON, params, auroraKp, stats };

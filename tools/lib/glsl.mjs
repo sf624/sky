@@ -24,6 +24,8 @@ const mapControls = [
 ];
 export const GLSL_STATES = [
   ...mapControls.flatMap(s => [s, { name: 'land-' + s.name, q: s.q + '&land=1' }]),
+  // Compile the photography path over a location outside its coverage.
+  { name: 'aerial', q: 'land=1&aerial=gsi&lat=0&lon=0&alt=11' },
   { name: 'cupola', q: 'cloud=0.5&mid=0&cirrus=0&alt=400&greys=0&cupola=1' },
 ];
 
@@ -72,9 +74,10 @@ export async function collect(session, root, { size, levels, states = GLSL_STATE
       // Frame two presents the sky. The map links on a later animation
       // frame. Wait for its source, independently of tile downloads.
       await p.step(2);
-      if (st.name.startsWith('land-')) {
+      if (st.name.startsWith('land-') || st.name === 'aerial') {
+        const pass = st.name === 'aerial' ? 'fs (LAND_PASS, AERIAL)' : 'fs (LAND_PASS)';
         for (let frame = 2; ; frame++) {
-          if (await p.eval("window.__programs?.().some(p => p.name === 'fs (LAND_PASS)')")) break;
+          if (await p.eval(`window.__programs?.().some(p => p.name === '${pass}')`)) break;
           if (frame >= 10) throw new Error(`${level} ${st.name}: no LAND_PASS after ${frame} frames`);
           await p.step(1);
         }

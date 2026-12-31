@@ -3,7 +3,25 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { captureCanvas } from '../lib/frame.mjs';
 import { encode, findEncoder, pictures, recording } from '../lib/record.mjs';
+
+test('capture the source credit on direct and scaled frames only when shown', () => {
+  let credit = null;
+  const labels = [];
+  const ctx = { drawImage() {}, fillRect() {}, measureText: () => ({ width: 310 }), fillText: s => labels.push(s) };
+  const frame = { width: 1280, height: 720, getContext: () => ctx };
+  const document = { querySelector: () => credit, createElement: () => frame };
+  const sky = { width: frame.width, height: frame.height, ownerDocument: document };
+  assert.equal(captureCanvas(sky, frame), sky);
+  assert.equal(captureCanvas(sky), sky);
+  assert.equal(captureCanvas({ ...sky, width: 640 }, frame), frame);
+  assert.equal(labels.length, 0);
+  credit = { href: 'https://maps.gsi.go.jp/development/ichiran.html' };
+  assert.equal(captureCanvas(sky), frame);
+  assert.equal(captureCanvas({ ...sky, width: 640 }, frame), frame);
+  assert.deepEqual(labels, Array(2).fill('Adapted from GSI Tiles · ' + credit.href));
+});
 
 function folder(t) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sky-record-'));

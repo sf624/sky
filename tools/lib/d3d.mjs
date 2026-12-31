@@ -8,6 +8,7 @@ import path from 'node:path';
 import { spawn, execFileSync } from 'node:child_process';
 import { startServer, serveLandIndex, sleep, withQuality, TYPES } from './browser.mjs';
 import { pageShaders } from '../ref/air.mjs';
+import { captureCanvas } from './frame.mjs';
 
 const CHROME = process.env.SKY_WIN_CHROME || '/mnt/c/Program Files/Google/Chrome/Application/chrome.exe';
 // Windows programs want a Windows working directory.
@@ -108,7 +109,8 @@ const INJECT = `<script>(() => {
       else if (SHOT) setTimeout(() => {
         // (With ?land=1, the land's state as the shot is taken: its tiles, place and loader.)
         if (window.__land) post({ ev: 'console', msg: 'land at the shot: ' + JSON.stringify(window.__land()) });
-        finish({ ev: 'shot', png: document.getElementById('sky').toDataURL('image/png') });
+        const take = ${captureCanvas};
+        finish({ ev: 'shot', png: take(document.getElementById('sky')).toDataURL('image/png') });
       }, SHOT * 1000);
       else if (SWITCH && !hero.classList.contains('failed')) setTimeout(async () => {
         const list = document.getElementById('weather'), at = performance.now();

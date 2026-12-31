@@ -68,6 +68,9 @@ The recorder also accepts `flaps=auto`, `up`, `takeoff`, `landing` and
 `ground`. Only `ground` shows the raised spoilers.
 
 The tool sets full resolution, hides the HUD and captures the canvas.
+For a map with `aerial=gsi`, the tool also keeps the GSI credit on
+the recording if photographs appear. The page requests these images
+directly from GSI, even when the other land tiles are local.
 It keeps the chosen quality, using max for auto or when omitted. At low
 or medium quality the page can draw a smaller canvas. In that case the
 tool reports the native size and scales the view to 720p. Speed

@@ -39,7 +39,7 @@ test('Copy URL keeps a wet layer, including the limits imposed by the height of 
   const env = {
     state, LOW_FIRST: first, MID_RANGE, MID_FIRST: state.midLayer, RAD: Math.PI / 180,
     rounded: (x, n) => +x.toFixed(n), level: 'high', pixels: { value: 'auto' }, hudOn: false,
-    LANG: 'en', params: new URLSearchParams(), yearGiven: false, auroraKp: null, LAND_ON: false, RELIEF_ON: false,
+    LANG: 'en', params: new URLSearchParams(), yearGiven: false, auroraKp: null, LAND_ON: false, RELIEF_ON: false, AERIAL_ON: false,
     flightTurn: () => '0.1,-0.2,1',
   };
   const query = new Function(...Object.keys(env), text.slice(start, end) + 'return debugQuery();');
@@ -65,6 +65,9 @@ test('Copy URL keeps a wet layer, including the limits imposed by the height of 
   assert.equal(copied().has('turn'), false);
   env.RELIEF_ON = true;
   assert.equal(copied().has('relief'), false);
+  assert.equal(copied().has('aerial'), false);
+  env.AERIAL_ON = true;
+  assert.equal(copied().get('aerial'), 'gsi');
   const selected = state.alt;
   try {
     state.alt = 0.3;
