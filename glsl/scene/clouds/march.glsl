@@ -295,8 +295,6 @@ void clouds(vec3 o, vec3 d, float ta, float tb, float jitter,
   // The field tells how far the next surface is, roughly: stride through
   // clear air, and slow down to a pixel's worth near a cloud, so that its
   // edge comes out crisp. came: the step that led here.
-  bool inFog = false;   // the eye is in a cloud
-  float wetHere = 0.0;
   float fPrev = 1.0, came = within ? ds : COARSE * dsAir;
   int walk = 0;
   float skipped = 0.0;
@@ -339,10 +337,6 @@ void clouds(vec3 o, vec3 d, float ta, float tb, float jitter,
       p = d * t;
       f = cloudField(p, lod, true, y, bump, body, edge, lump, q, fb);
       if (f > 0.0) cavE = heapCav;
-      if (f > 0.0 && within) {
-        inFog = true;
-        wetHere = uWet * (1.0 - formAt);
-      }
       if (within && uStage > 0.5 && uWet > 0.0 && uCloud > 0.4) {
         loss = mistBase(deckCover(vec2(0.0)), formAt) * mistLevel(overBase);
       }
@@ -1335,14 +1329,6 @@ void clouds(vec3 o, vec3 d, float ta, float tb, float jitter,
       sAmb /= share;
       sLean /= share;
     }
-    // In cloud round the eye, all pixels show it some 20 m off, and in
-    // flight the mean moved every pixel's past by the same way: the strip
-    // that each frame uncovers kept its edge across the picture, in faint
-    // upright bands. The distance strays there by a fifth from pixel to
-    // pixel, within what the mean takes for the same thing.
-    // Dense mist already separates the light of near and far patches.
-    // Large changes of the distance here broke the mist into moving dots.
-    if (inFog) tBar *= exp2(mix(0.5, 0.075, wetHere) * (hash(gl_FragCoord.xy + 2.37 * uPass + 41.7) - 0.5));
     // A thin sheet lets light escape before it scatters again. Looking
     // down with the light high, keep (1 - t) / (1 + 12 t) of the multiple
     // term (fit to traced paths, see design.md). Use the whole ray, with

@@ -281,6 +281,18 @@ void main() {
       codeWas = mix(codeWas, code, other);
     }
     n = any(isnan(was)) ? 0.0 : min(n, uTrust);
+    // In dense cloud the picture can cross the window in a few frames.
+    // When the lookup first comes inside an edge, going straight from no
+    // history to a full sample leaves that edge in the mean as a band.
+    // Ease in the past over a frame and a half of travel from that edge.
+    if (inv > 1.0 / 0.30 && parallax * inv > 2.0) {
+      vec2 move = st - gl_FragCoord.xy / uRes;
+      vec2 room = mix(st, 1.0 - st, step(vec2(0.0), move));
+      vec2 left = room / max(abs(move), vec2(1e-6));
+      float steps = min(left.x, left.y);
+      float nearby = smoothstep(1.0 / 0.30, 1.0 / 0.12, inv) * smoothstep(2.0, 8.0, parallax * inv);
+      n *= mix(1.0, smoothstep(0.0, 1.5, steps), nearby);
+    }
 #ifdef UPSCALE
 #ifdef KEYS
     if (skyMoves) {

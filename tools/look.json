@@ -6200,6 +6200,27 @@
    "note": "The fine contrast over the near cloud in the flown still: 9.90 bad (one shake of the near noise for the whole frame, in a first version of #206), 6.14 fixed, 6.30 on main. A still holds the boil as a crumbled, blocky edge; the change from frame to frame over 8 pixels and more (the boil itself) was 21 times main's here, the same as main's once fixed. At 250 km/h the cloud has passed out of the region."
   },
   {
+   "name": "inside-deck-grain-1.2km-flown",
+   "q": "weather=overcast&cloud=1&cirrus=0.05&date=300&time=8.3&lat=35&heading=60&climb=6.5&yaw=-30&pitch=-3&at=-63.5764385,93.7086449&alt=1.1650934&speed=500&quality=max&res=1",
+   "reported": "2026-12-22",
+   "wrong": "A moving grain filled the view inside the cloud just before the blue opening in the climb in #311.",
+   "measures": [
+    {
+     "measure": "grain",
+     "region": [
+      0.2,
+      0.2,
+      0.6,
+      0.6
+     ],
+     "max": 1.5
+    }
+   ],
+   "bad": "#404",
+   "fixed": "#405",
+   "note": "The central 60% on each axis at 54 s in the dry climb. Start 45 steps of 50 ms earlier. Grain was 2.384% on #404 and 0.518% here. The next view checks the blue opening separately."
+  },
+  {
    "name": "fog-veil-grain-1.2km-flown",
    "q": "weather=overcast&cloud=1&cirrus=0.05&date=300&time=8.3&lat=35&heading=60&climb=6.5&yaw=-30&pitch=-3&at=-63.3912,93.8156&alt=1.1895&speed=500",
    "reported": "2026-12-22",
