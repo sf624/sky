@@ -2703,10 +2703,10 @@ grows with them.
 
 - The steps grow with the distance: `ds = max(DS_NEAR, t * min(DS_REL *
   (1 + t / L), rel))`, with `DS_NEAR` = 8 m and `DS_REL` = 0.0045 (the
-  steps were 20 m up to 4.4 km). Strides through clear air are planned as
-  before, with `dsAir = max(DS_MIN, ds)` and `DS_MIN` = 20 m; so are the
-  steps under a base, which has no fine noise (rays that grazed it crept
-  along it). Steps of 3 m looked the same and cost half as much again. On a
+  steps were 20 m up to 4.4 km). Strides through clear air use
+  `dsAir = max(DS_MIN, ds)` with `DS_MIN` = 20 m. Under a base, where
+  the field has no fine noise, the shortest step is a fraction of that
+  same length. Steps of 3 m looked the same and cost half as much again. On a
   long path the march must end within its budget (`COARSE * 80` steps'
   worth), all of it for the part beyond the knee (`DS_MIN / DS_REL`, 4.4
   km), wherever the ray enters the shell. The budget used to pay for the
@@ -2735,7 +2735,7 @@ grows with them.
   of the horizon, with square corners (`deck-reaches-horizon-1.5km`). In
   clear air both stages raise their minimum step from `FINE * dsIn` to
   `COARSE * dsAir` with a smooth step from 40 to 60% of that budget.
-  A ray landing in a cloud still goes back and walks. A long step can
+  A long stride from clear air into a cloud still steps back. A stride can
   miss a thin fringe. Against a march with four times the steps, no more
   than 0.004% of the pixels just over the deck differ by over 25 levels at
   `max` (1.8% before).
@@ -2801,10 +2801,24 @@ grows with them.
   off a heap standing into a gap. (Steps no finer than `1.5 ds` there
   besides went into the deck without stepping back where `ds` is long:
   from 40 km, a field of dark specks.)
-  Inside, steps of
-  `0.5 * f`, at most `ds` while more than 60 % gets through, growing to
-  `dsAir` where little does; in a faint fringe as long as takes a seventh
-  of the light, up to `dsAir`.
+- Inside a cloud take the larger of `2 * f` and `FINE * dsIn`.
+  The usual upper limit is `dsIn`, which grows to `dsAir` at a
+  smooth base. Where little light gets through, or a step takes less
+  than a seventh of it, the limit can also grow to `dsAir`.
+  Near the eye cap the result at the larger of `ds` and 5% of the
+  distance. On Max this resolves the first 160 m in steps of at most
+  8 m and lets them grow to 20 m at 400 m.
+- Count the full step once. Stepping back over a length already
+  integrated can hide the sea too early. Near the eye on Max, a 20 m
+  step followed by a return to 8 m used to count 12 m of the same
+  cloud twice.
+- A grazing ray can also use up its budget in a thin fringe. It then
+  leaves dark dots along a bright opening at the base of a deck. Over
+  the same 40 to 60% of the budget as in air, raise the minimum step
+  towards `COARSE * dsAir`. Limit that increase to a step of optical
+  depth 0.12, about 11% of the incident light lost. Loose edges of
+  nearby heaps already have a minimum step towards `ds` with this
+  same limit.
 - The detail of the noise read (`lod`) follows the pixel's footprint at
   that distance, or a fifth of the step if that is larger. On `low`,
   looking down on a nearby deck, the first stage uses a tenth. It also
