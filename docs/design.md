@@ -4346,6 +4346,9 @@ binds a one-pixel texture for the scene's integer sampler.
   the difference of squared radii divided by their sum for clearance
   and the product of roots for the sea intersection. This keeps small
   distances when the two radii nearly agree.
+  The view, Sun and Moon rays share one call to `firstLand`. The
+  shader uses `LONG_N` for the search and slope loops to discourage
+  the driver from unrolling them when the map first draws.
   A narrow ridge can still fall
   between samples. The first hit ends the view through the air and
   through low and middle clouds. Their coverage still comes from
