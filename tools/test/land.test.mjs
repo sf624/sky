@@ -127,7 +127,7 @@ test('the land\'s place over a pole and across 180 degrees: no jump; the sky tur
 
 test('the land\'s windows: 16 tiles in 16 slots, round the eye, across 180 degrees and at the poles', () => {
   const text = pageText(PAGE);
-  const landWindow = new Function(piece(text, 'const landWindow = (x, y, cols, rows, was, n = 4) => {') + 'return landWindow;')();
+  const landWindow = new Function(piece(text, 'const landWindow = (x, y, cols, rows, was, n = 4, alt) => {') + 'return landWindow;')();
   for (const [cols, rows] of [[20, 10], [80, 40]]) {
     for (let x = 0; x < cols; x += 0.37) for (const y of [0.1, 1.2, rows / 2 + 0.3, rows - 0.2]) {
       const w = landWindow(x, y, cols, rows);
@@ -149,7 +149,7 @@ test('the land\'s windows: 16 tiles in 16 slots, round the eye, across 180 degre
 
 test('the land\'s windows keep their tiles while the eye goes back and forth over a tile\'s middle', () => {
   const text = pageText(PAGE);
-  const landWindow = new Function(piece(text, 'const landWindow = (x, y, cols, rows, was, n = 4) => {') + 'return landWindow;')();
+  const landWindow = new Function(piece(text, 'const landWindow = (x, y, cols, rows, was, n = 4, alt) => {') + 'return landWindow;')();
   const key = (w) => w.map((t) => `${t[0]}_${t[1]}`).sort().join();
   for (const [cols, rows] of [[20, 10], [80, 40]]) {
     for (const [x, y] of [[10.5, 5.5], [0.5, 3.5], [cols - 0.5, rows / 2 + 0.5], [3.5, 1.5]]) {
@@ -211,7 +211,7 @@ test('the index keeps the running mean and a new tile wakes the renderer', () =>
 });
 
 test('the four fine height slots cover the fade, including over 180 degrees and at the poles', () => {
-  const f = piece(pageText(PAGE), 'const landWindow = (x, y, cols, rows, was, n = 4) => {');
+  const f = piece(pageText(PAGE), 'const landWindow = (x, y, cols, rows, was, n = 4, alt) => {');
   const windowOf = new Function(f + 'return landWindow;')();
   let at = null;
   for (const y of [0, 0.1, 1.4, 9.999, 10, 10.4, 10.63, 19.9, 20]) {
@@ -227,6 +227,43 @@ test('the four fine height slots cover the fade, including over 180 degrees and 
       for (const dx of [-0.3999, 0, 0.3999]) for (const dy of [-0.3999, 0, 0.3999]) {
         const i = Math.floor(((x + dx) % 40 + 40) % 40), j = Math.max(0, Math.min(19, Math.floor(y + dy)));
         assert.ok(w.some(t => t[0] === i && t[1] === j), `${x} ${y}: missing ${i}_${j}`);
+      }
+    }
+  }
+});
+
+test('the middle colour level keeps visible peaks and the tiles that blend at their edges', () => {
+  const text = pageText(PAGE), RAD = Math.PI / 180, RG = 6360;
+  const dip = text.split('\n').find(s => s.includes('const horizonDip ='));
+  const reach = new Function('RG', 'RAD', dip + piece(text, 'const colourReach = (x, y, cols, alt) => {') + piece(text, 'const landWindow = (x, y, cols, rows, was, n = 4, alt) => {')
+    + 'return { colourReach, landWindow };')(RG, RAD);
+  const L = { cols: 20, rows: 10, deg: 18 }, edge = 16 / 1080;
+  const wanted = (lat, lon, alt) => reach.colourReach((lon + 180) / 18, (90 - lat) / 18, L.cols, alt);
+  const at = alt => reach.landWindow(150 / 18, 5, 20, 10, null, 4, alt).filter(t => t[3]);
+  assert.equal(at(undefined).length, 16);
+  assert.equal(at(11).length, 4);
+  assert.ok(at(400).length > at(11).length);
+  const sea = wanted(0, -30, 11);
+  assert.ok(sea(8, 4) && sea(8, 5) && sea(7, 4) && !sea(9, 4) && !sea(9, 7));
+  assert.ok(wanted(0, -30, 400)(9, 4));
+  assert.ok(wanted(0, 179.9, 11)(0, 4));
+  assert.ok(wanted(89, -180, 11)(10, 0));
+
+  // Follow the tangent from the eye to a summit at each bearing.
+  // Include neighbours within the shader's 16-texel blend at a join.
+  const tangent = h => Math.atan2(Math.sqrt(h * (2 * RG + h)), RG);
+  for (const alt of [0.3, 11, 40, 400]) for (const lat of [-89, -67, 0, 35, 71, 89]) {
+    const a = lat * RAD, d = tangent(Math.max(alt, 9.3)) + tangent(9);
+    for (const lon of [-179.99, -30, 135, 179.99]) {
+      const near = wanted(lat, lon, alt);
+      for (let b = 0; b < Math.PI * 2; b += 0.08) {
+        const p = Math.asin(Math.sin(a) * Math.cos(d) + Math.cos(a) * Math.sin(d) * Math.cos(b));
+        const delta = Math.atan2(Math.sin(b) * Math.sin(d) * Math.cos(a), Math.cos(d) - Math.sin(a) * Math.sin(p));
+        const x = (lon + 180 + delta / RAD) / L.deg, y = (90 - p / RAD) / L.deg;
+        for (const dx of [-edge, edge]) for (const dy of [-edge, edge]) {
+          const ix = (Math.floor(x + dx) + L.cols) % L.cols, iy = Math.floor(y + dy);
+          if (iy >= 0 && iy < L.rows) assert.ok(near(ix, iy), `${alt} km at ${lat}, ${lon} missed ${ix}_${iy}`);
+        }
       }
     }
   }

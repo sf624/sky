@@ -4531,7 +4531,13 @@ binds a one-pixel texture for the scene's integer sampler.
   (`land/tiles.json`) and prepares the map pass. Once both are ready
   it allocates the arrays and requests the global tiles.
   Each frame `landTick` asks for the windows' tiles, the nearest to the eye
-  first, two fetches at a time. A tile is decoded off the main thread
+  first, two fetches at a time. For level 1, the browser can skip tiles
+  beyond the horizon in every viewing direction. It bounds the visible
+  region by the sum of the horizon angles at the eye and a 9 km summit.
+  It allows for the eye rising to 9.3 km as heights arrive, then adds
+  one degree for flight and the blend with adjacent tiles. The window
+  keeps its 16 layers. A tile already there stays until its slot moves.
+  A tile is decoded off the main thread
   (`createImageBitmap`). Each upload has its own task. `landPut` decodes
   heights from the red channel to km, uploads the cover bytes unchanged
   or builds colour mipmaps in `land.one` and copies them into the array. The tile fades in over

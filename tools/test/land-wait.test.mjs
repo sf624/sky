@@ -97,7 +97,7 @@ test('the tools wait for the land: none without the mark, frames until ready, a 
 
 // landWant of the page, on a land object of our own.
 function landWant(land) {
-  const text = pageText(PAGE), head = '    const landWant = (k, ix, iy, layer) => {';
+  const text = pageText(PAGE), head = '    const landWant = (k, ix, iy, layer, needed = true) => {';
   const a = text.indexOf(head);
   assert.ok(a >= 0, 'landWant not found');
   const b = text.indexOf('\n    };\n', a);
@@ -163,4 +163,31 @@ test('the tools serve the land of a level fetched from elsewhere from a folder: 
       }
     } finally { server.close(); }
   } finally { fs.rmSync(dir, { recursive: true }); }
+});
+
+test('a tile beyond the horizon can wait without evicting itself or keeping a displaced request', () => {
+  const land = { want: [''], slots: new Float32Array(4).fill(-1), since: [-1], queue: [],
+    failed: new Set(), tries: new Map(), gone: new Set(), hosts: new Map(),
+    levels: [null, { land: new Set(['1_1', '5_1']) }] };
+  const want = landWant(land);
+  want(1, 1, 1, 0, false);
+  assert.equal(land.queue.length, 0);
+  want(1, 1, 1, 0, true);
+  const first = land.queue.shift();
+  assert.equal(first.key, '1/1_1');
+  land.slots[3] = 1;
+  land.since[0] = 123;
+  want(1, 1, 1, 0, false);
+  want(1, 1, 1, 0, true);
+  assert.equal(land.queue.length, 0);
+  assert.equal(land.want[0], first.key);
+  assert.equal(land.slots[3], 1);
+  assert.equal(land.since[0], 123);
+  want(1, 5, 1, 0, false);
+  assert.equal(land.want[0], '');
+  assert.equal(land.slots[3], -1);
+  assert.equal(land.since[0], -1);
+  assert.equal(land.queue.length, 0);
+  want(1, 5, 1, 0, true);
+  assert.equal(land.queue.shift().key, '1/5_1');
 });
