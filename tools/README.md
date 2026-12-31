@@ -27,6 +27,7 @@ Output goes to a folder of its own for each run, under `tools/out/` (ignored by 
 | `trace-diff A B [--ignore CLASSES] [--max N]` | Compares two traces. Prints the first differences by canvas, frame and call, then a summary. Exit status 0 if identical, 1 if not. |
 | `stills [--views a,b] [--base DIR\|REV] [--size WxH]` | Stills of the views in `tools/views.json`, and `index.html` to look at them. With `--base`, also the base's stills, the difference of each, and a difference picture (x8). |
 | `img-diff A.png B.png [--out D.png] [--gain G] [--box x,y,w,h]` | Mean and max difference of two pictures (8-bit levels), the share of pixels that differ by more than 2 and 8 levels, and the worst tile of an 8 x 8 grid. |
+| `sample --seed N [--only a,b] [--plan] [--size WxH] [--page DIR\|REV] [--base DIR\|REV]` | [Fresh views](#fresh-views) and a short climb drawn at the same places on both pages. |
 | `look [--quick] [--only a,b] [--plan] [--page DIR\|REV] [--size WxH] [--from DIR] [--sheet [--base DIR\|REV]]` | The look invariants: a still of each view of `look.json`, measured against its limits. See [Look invariants](#look-invariants). |
 | `check [NAME...] [--base DIR\|REV] [--size WxH] [--ignore CLASSES] [--views a,b]` | Runs `look` on the GPU (unless names are given without `look`; on SwiftShader it is skipped, with a line saying so), then the checks below, or those named. One line each, `PASS`, `FAIL` or `SKIP`, then a last line `PASS` or `FAIL` for the whole set. Exit status 0 only if none fails. |
 | `proof --base DIR\|REV [--views a,b] [--size WxH]` | The refactor proof, for a change that only moves code: `check trace stills` with no ignored class, on a short list of views, page against base. See [The refactor proof](#the-refactor-proof). |
@@ -141,6 +142,50 @@ It passes when, for every view, the GL trace is identical (every call, argument,
 What it does not prove: views and states the six views do not reach (the land with `?land=1`, the HUD, other weathers and places, a drag or the play button, the interface text); anything that depends on the GPU's rounding (it runs on SwiftShader, where the same page gives the same pixels twice on one machine); the look in flight; the time it takes. For a change that is allowed to change the picture, use [the judging of a change](../docs/development.md#judging-a-change) instead. A change that moves code and also changes the picture shows up here as a difference: split it.
 
 CI runs it for pull requests with the label `refactor` (see [What CI checks](../docs/development.md#what-ci-checks)).
+
+## Fresh views
+
+Pick a seed once after you finish a change. Use the same command and
+version of these tools for both pages. Keep a case you used to tune the
+picture as an example or a regression. Leave it out of the next fresh
+sample. The seed here is a worked example.
+
+```sh
+node tools/sky.mjs sample --seed 112 --plan --base origin/main
+node tools/sky.mjs sample --seed 112 --base origin/main
+node tools/sky.mjs sample --seed 112 --only climb --size 960x540
+```
+
+The seed is an integer from 0 to 4294967295. The plan lists the queries,
+step numbers, time per step and cost in visits, steps and pictures, without
+opening Chrome. Use `--only` to select views. The other views keep their
+places in the random sequence. No other command runs this sample.
+
+- `side` looks across heaps at 2 km. In `sunset` at 3 km check the rays
+  between the clouds and the light on their edges.
+- `cruise` at 11 km and `high` at 40 km show the shapes of groups and gaps.
+- `climb` follows one flight through an overcast sky from 320 m to about
+  2 km. It runs at 900 km/h and 15° to cover both sides of the layer in
+  27 seconds. The clock steps by 100 ms. The first step starts the clock.
+  After step 270 it sets the speed to zero and keeps the same tab open.
+
+The default is 960×540 on Max. A full sample saves 34 pictures per page.
+In the output directory, `sample.png` puts the same steps together.
+`sample.json` records the generator version, seed, queries, sizes and
+timing, then the browser, renderer, applied query, camera, exposure, quality, viewports
+and measurements. To replay, use the same seed, selection, size and tools
+with `--page` and `--base` set to the saved revisions. Keep local edits
+separately. A stalled climb or a difference in flight, Sun position,
+resolved query, canvas, device scale or quality between pages fails the comparison.
+
+Read `mean` as average luma in 8-bit sRGB levels. Consecutive frames give
+the mean absolute change in luma (`change`) and in the sum of horizontal
+and vertical edge strengths (`edgeChange`). Three in a row also give the
+mean absolute `secondDifference`. After stopping, `fromRest` compares
+each picture with the last one. Inspect nearby frames for flashes, edges
+that jump and trails that linger. Motion and adaptation also move these
+numbers. There is no pass threshold. Check any suspect interval at the
+frame rate of the flight you are comparing.
 
 ## Look invariants
 
@@ -668,6 +713,7 @@ Other copies broken on purpose, each caught: the loop stopping one frame early (
 | `lib/run.mjs` | Running a view; the commands `trace`, `stills`, `drive`, `perf`; base revisions. |
 | `lib/checks.mjs` | The checks and their limits. |
 | `look.json` | The look invariants: the flaws reported, their views, measures and limits. |
+| `lib/sample.mjs`, `test/sample.test.mjs` | Selection and replay of fresh views, including motion and the stop. |
 | `lib/look.mjs`, `lib/measures.mjs`, `lib/sheet.mjs` | The command `look`; the measures of a still; the contact sheet. |
 | `test/proof.test.mjs` | Unit tests of the proof's list of views (they exist and cover day, dusk, night, thin clouds, cruising height and orbit), and of the trace class `line` (it leaves out the lines `#line L S` and empty lines of shader texts, nothing else). |
 | `test/measures.test.mjs` | Unit tests of the measures on synthetic pictures, and of the registry: `node --test tools/test/*.test.mjs`. |

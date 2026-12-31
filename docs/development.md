@@ -263,6 +263,11 @@ views at the registry's original size, with the same limits. A bare
 `look` still runs the whole registry. A GPU run of `check` also runs it
 unless restricted by name or with `--quick` or `--only`.
 
+For a separate check after tuning, [sample a few fresh views](../tools/README.md#fresh-views)
+with a seed chosen once for both pages. `sample --plan` shows the cost
+before drawing. It is optional and leaves the fixed regressions in
+`look` alone.
+
 In the pull request name the selection and summarize the counts, changes
 and gaps. Include the relevant pairs. Keep the detailed log local.
 Each limit is absolute, so measuring one page alone still catches
