@@ -168,13 +168,13 @@ void firstLand(vec3 o, vec3 d, out float tmax, out bool ground) {
   // can miss a crest on a lower ray that the one above it sees.
   float start = t, prev = t;
   float orbit = smoothstep(120.0, 200.0, uAlt);
-  for (int i = 0; i < 480; i++) {
+  for (int i = 0; i < LONG_N(480); i++) {
     float gap = clearance(o,d*t,false);
     if (gap <= 0.0) {
       // Use the same interpolation on both sides of the final
       // bracket. Leave a few metres for filtering error in the
       // earlier samples. Clamp to the original search interval.
-      for (int k = 0; k < 4; k++) {
+      for (int k = 0; k < LONG_N(4); k++) {
         float m = 0.5 * (prev + t);
         if (clearance(o,d*m,false) > 0.0) prev = m;
         else t = m;
@@ -466,9 +466,13 @@ float slopeLight(vec3 p, float t, inout vec3 m) {
   float mu = dot(n, uLight);
   vec3 x = normalize(cross(n, vec3(0.0,0.0,1.0))), z = cross(x, n);
   float r = max(0.10, min(t * 0.0025, 4.0));
-  float dx = reliefAt(p + r*x) - reliefAt(p - r*x);
-  float dz = reliefAt(p + r*z) - reliefAt(p - r*z);
-  vec3 meanSlope = (dx*x+dz*z)/(2.0*r);
+  // One copy of the same height lookup for the four sides of the slope.
+  vec4 height = vec4(0.0);
+  for (int i = 0; i < LONG_N(4); i++) {
+    vec3 offset = i < 2 ? r*x : r*z;
+    height[i] = reliefAt((i & 1) == 0 ? p + offset : p - offset);
+  }
+  vec3 meanSlope = ((height.x - height.y)*x + (height.z - height.w)*z)/(2.0*r);
   vec3 grade = roughSlope(p,n,t,meanSlope,m);
   // A face can still catch the low sun above the horizon. A ray through
   // the sea sphere cannot light it, even if the local slope faces the sun.
@@ -482,7 +486,7 @@ float slopeLight(vec3 p, float t, inout vec3 m) {
   float reach = 0.13, best = 1e6;
   float footprint = min(0.60, t * uTan / uRes.y);
   float ridge = 0.0, halfStep = 0.0;
-  for (int i = 0; i < 42; i++) {
+  for (int i = 0; i < LONG_N(42); i++) {
     vec3 q = p + reach * uLight;
     float h = length(q) - RG;
     if (h > 9.0) break;
@@ -503,10 +507,10 @@ float slopeLight(vec3 p, float t, inout vec3 m) {
   // Refine the tightest clearance along the ray. A ridge falling
   // between samples would leave a staircase in the shadow.
   if (ridge == 0.0) return cosine;
-  for (int j = 0; j < 4; j++) {
+  for (int j = 0; j < LONG_N(4); j++) {
     halfStep *= 0.5;
     float centre = ridge;
-    for (int side = -1; side <= 1; side += 2) {
+    for (int side = -1; side <= LONG_N(1); side += 2) {
       float r = max(0.13, centre + float(side) * halfStep);
       vec3 q = p + r * uLight;
       float gap = (length(q) - RG + 0.020 - reliefAt(q)) /
@@ -521,41 +525,50 @@ float slopeLight(vec3 p, float t, inout vec3 m) {
   return cosine * smoothstep(-1.0, 1.0, best);
 }
 
-// The two texels above the picture give the visible fraction of each
-// disc to every pixel, including the three that feed the dazzle pass.
-// Sample both sides of a ridge even when the centre is off screen.
-float discOverLand(vec3 light, float radius) {
-  vec3 o = vec3(0.0, RG + uAlt, 0.0);
-  if (seaLimit(light) < 1e8) return 0.0;
-  if (uAlt > 9.0 && raySphere(o, light, RG + 9.0).y <= 0.0 && light.y > 0.0) return 1.0;
-  vec3 x = normalize(cross(abs(light.y) < 0.98 ? vec3(0,1,0) : vec3(1,0,0), light));
-  vec3 y = cross(light, x);
-  float visible = 0.0;
-  for (int i = 0; i < LONG_N(16); i++) {
-    float a = 2.39996323 * float(i), r = sqrt((float(i) + 0.5) / 16.0);
-    vec3 d = normalize(light + r * radius * (cos(a) * x + sin(a) * y));
-    float t;
-    bool hit;
-    firstLand(o, d, t, hit);
-    if (!hit) visible += 1.0 / 16.0;
-  }
-  return visible;
-}
-
+// The extra row holds the visible fractions of the Sun and Moon. The
+// first two texels there look along 16 rays each. A picture pixel has
+// one view ray. Share a call to firstLand across all three paths to
+// avoid giving the driver three copies of the terrain search.
 void main() {
-  if (gl_FragCoord.y >= uRes.y) {
-    float visible = 1.0;
-    if (gl_FragCoord.x < 1.0 && uSunI > 0.0) visible = discOverLand(uSun, SUN_R);
-    else if (gl_FragCoord.x >= 1.0 && gl_FragCoord.x < 2.0 && uMoonTop > 0.0) visible = discOverLand(uMoon, MOON_R);
-    outSurface = uvec4(floatBitsToUint(visible));
-    return;
-  }
-  vec3 o,d,m;
+  bool disc = gl_FragCoord.y >= uRes.y;
+  vec3 o, d, m, x, y, light;
   vec4 w;
-  float t;
+  float t, radius;
   bool ground;
-  viewRay(1.0, 1.0, uJitter, o, d, t, ground);
-  if (uLandOn > 1.0) firstLand(o, d, t, ground);
+  if (disc) {
+    bool sun = gl_FragCoord.x < 1.0;
+    if (gl_FragCoord.x >= 2.0 || (sun ? uSunI : uMoonTop) <= 0.0) {
+      outSurface = uvec4(floatBitsToUint(1.0));
+      return;
+    }
+    o = vec3(0.0, RG + uAlt, 0.0);
+    light = sun ? uSun : uMoon;
+    radius = sun ? SUN_R : MOON_R;
+    if (seaLimit(light) < 1e8) { outSurface = uvec4(0u); return; }
+    if (uAlt > 9.0 && raySphere(o, light, RG + 9.0).y <= 0.0 && light.y > 0.0) {
+      outSurface = uvec4(floatBitsToUint(1.0));
+      return;
+    }
+    x = normalize(cross(abs(light.y) < 0.98 ? vec3(0,1,0) : vec3(1,0,0), light));
+    y = cross(light, x);
+  } else {
+    viewRay(1.0, 1.0, uJitter, o, d, t, ground);
+  }
+
+  // With a flat map, viewRay already found the hit on the sea sphere.
+  if (disc || uLandOn > 1.0) {
+    float visible = 0.0;
+    int rays = disc ? 16 : 1;
+    for (int i = 0; i < rays; i++) {
+      if (disc) {
+        float a = 2.39996323 * float(i), r = sqrt((float(i) + 0.5) / 16.0);
+        d = normalize(light + r * radius * (cos(a) * x + sin(a) * y));
+      }
+      firstLand(o, d, t, ground);
+      if (disc && !ground) visible += 1.0 / 16.0;
+    }
+    if (disc) { outSurface = uvec4(floatBitsToUint(visible)); return; }
+  }
   if (!ground) { outSurface = uvec4(0u); return; }
   vec3 p = o + d*t;
   float share = materialAt(p, d, t, m, w);
