@@ -5,8 +5,9 @@ import { RG, WL, BR, MA, BO, W, WS, DEPTH_MU, DEPTH_R, depths, buildDepths, NMU,
 import { lowUniform, lowKey, lowLimit, lowLightKey, midUniform, midKey, state, setBuiltHaze, builtHaze } from './state.js';
 import { GRID, SLOTS, starData, buildStars } from './stars.js';
 import { NIGHT, smooth01, ciLightsFor, DAY_BALANCE, alongLine, PICTURE_WHITE, pictureShare, dayCloud, warmGround, landLimit, placeOn, BALANCE_TIME, BALANCE_STILL, lumOf, DECK_LIGHT, SKY_UNIT, meets, litHaze, litBy, dayLights, balanceFor, DAY_SATURATION, saturationFor, nightEyeFor, nightGreyFor, nightDarkFor, shownFor, ISUN, CD, ROD_HALF, MESOPIC, moonLux, starMoonFor, starGapFor, airLevel, moonAirFor, exposureFor } from './exposure.js';
-import { fixedScale, NO_ENLARGE, LAND_ON, RELIEF_ON, GREYS_ON } from './flags.js';
+import { fixedScale, NO_ENLARGE, LAND_ON, RELIEF_ON, AERIAL_ON, GREYS_ON } from './flags.js';
 import { orbitShare, placed, landPlace, landBearing, landWindow, landAxes, landFrame, bigOn } from './world.js';
+import { aerialLayer, aerialView } from './aerial.js';
 import { cameraOf } from './camera.js';
 import { eye, station, admitted, cupolaPass } from './cupola.js';
 import { nextFrame, soon, slices, shadowLayers } from './slices.js';
@@ -128,7 +129,15 @@ import { playing, pace } from './controls.js';
       slots: new Float32Array(4 * LAND_LAYERS).fill(-1), since: new Array(LAND_LAYERS).fill(-1), want: new Array(LAND_LAYERS).fill(''),
       queue: [], fetching: 0, putting: 0, failed: new Set(), tries: new Map(), gone: new Set(), hosts: new Map(), at: [],
       eye: new Float32Array(4), levels: null, heights: [], relief: false };
-    window.__land = () => ({ state: land.state, relief: land.relief, terrain: state.terrain, altitude: state.alt,
+    const aerial = AERIAL_ON && aerialLayer(gl, document.querySelector('.aerial-credit'), updated => {
+      if (updated && !state.speed) land.version++;
+      if (!lost && wake) wake();
+    });
+    if (aerial) {
+      canvas.addEventListener('webglcontextlost', aerial.close, { once: true });
+      signal?.addEventListener('abort', aerial.close, { once: true });
+    }
+    window.__land = () => ({ state: land.state, aerial: aerial && aerial.info(), relief: land.relief, terrain: state.terrain, altitude: state.alt,
       ms: land.ms, strip: land.strip, bytes: land.bytes, tiles: land.tiles, cover: land.covers || 0, detail: land.detail || 0, patches: land.patches || 0,
       waiting: land.queue.length + land.fetching, fading: land.fading, place: landPlace().map(x => x / RAD), sun: state.sun,
       placed: state.placed && state.placed.sun, heading: landBearing(state.heading), failed: [...land.failed], tries: [...land.tries] });
@@ -498,7 +507,7 @@ import { playing, pace } from './controls.js';
       notice('loading', false);
     }
     const landSay = eased => {
-      const busy = land.state !== 'ready' || land.queue.length || land.fetching || land.putting || land.tries.size || land.fading > 0 || eased;
+      const busy = land.state !== 'ready' || land.queue.length || land.fetching || land.putting || land.tries.size || land.fading > 0 || eased || land.photoPending;
       const v = land.state === 'failed' || land.failed.size ? 'failed' : busy ? 'loading' : 'ready';
       if (landHero.dataset.land !== v) landHero.dataset.land = v;
       notice(v, land.state === 'failed');
@@ -506,6 +515,7 @@ import { playing, pace } from './controls.js';
     const landStop = err => {
       if (lost) return;
       land.state = 'failed';
+      if (aerial) aerial.close();
       land.queue.length = 0;
       land.tries.clear();
       land.fading = 0;
@@ -582,6 +592,7 @@ import { playing, pace } from './controls.js';
         gl.uniform1i(place(mapProgram, 'uHeight'), land.relief ? 30 : 31);
         gl.uniform1i(place(mapProgram, 'uCover'), land.cover ? 22 : 31);
         gl.uniform1i(place(mapProgram, 'uParcels'), 2);
+        if (aerial) gl.uniform1i(place(mapProgram, 'uAerial'), 2);
         gl.uniform2f(place(mapProgram, 'uRes'), 1, 1);
         gl.drawArrays(gl.TRIANGLES, 0, 3);
         gl.bindFramebuffer(gl.FRAMEBUFFER, null);
@@ -757,7 +768,7 @@ import { playing, pace } from './controls.js';
       // the extra compile. Drain it as for the startup programs.
       await nextFrame();
       alive();
-      const p = link('fs', '#define LAND_PASS');
+      const p = link('fs', '#define LAND_PASS' + (aerial ? '\n#define AERIAL' : ''));
       if (!parallelD3D) await settle();
       const list = [p];
       do {
@@ -1651,6 +1662,7 @@ import { playing, pace } from './controls.js';
           gl.bindFramebuffer(gl.FRAMEBUFFER, material.target);
           gl.useProgram(mapProgram);
           set(mapProgram, view);
+          if (aerial) aerial.draw(mapProgram, place);
           gl.drawArrays(gl.TRIANGLES, 0, 3);
           gl.viewport(0, 0, vw, vh);
         }
@@ -2666,6 +2678,14 @@ import { playing, pace } from './controls.js';
       // a new origin, a change of mode or an hour of seasonal drift.
       const region = localWeather ? [site, Math.round(season * 8760)].join() : '';
       const v = view(), cam = cameraOf(v);
+      if (aerial && land.relief && land.state === 'ready' && land.tiles) {
+        const aspect = gl.drawingBufferWidth / gl.drawingBufferHeight;
+        const fading = aerial.tick(now, aerialView(landAxes(), cam, v.fov, aspect, v.alt - state.terrain));
+        // A still (including the wait before a recording) waits for the
+        // visible photos. In flight they can stream over a ready map.
+        land.photoPending = !state.speed && aerial.waiting();
+        if (!state.speed) land.fading += fading;
+      }
       lap('start');
       poll();
       lap('read');

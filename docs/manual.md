@@ -315,6 +315,16 @@ or towns. Sky fills in the banks, plots and rooftops. Individual buildings
 and roads can be missing or in different places. Streams narrower than a
 sample can disappear. Use `?land=1&relief=0` for a flat map without these details.
 
+Over Japan, `?land=1&aerial=gsi` adds roads, field boundaries and other
+detail from [GSI Tiles](https://maps.gsi.go.jp/development/ichiran.html).
+Try looking down at 3 km. The photographs appear a few tiles at a time
+and fade into the map about 7 km from the point below you. They fade
+out between 8 and 14 km above the ground. Coverage and survey dates
+vary. Some tiles use satellite images. The sky, light and reflections
+continue to change with the time of day. The water follows a separate
+map, so a bank can miss the one in the photo. Where an image is missing,
+Sky keeps the underlying map.
+
 - Above the cruise the sky overhead turns dark, the horizon curves and a
   thin blue band lies along it.
 - Above 100 km the eye is out of the air: the sky is black, and the air is a
@@ -467,6 +477,13 @@ The optional land view (`?land=1`) loads an index, colours, heights and land cov
 around the aircraft, even when you look straight up. The browser requests
 detailed colour, height and land cover tiles from `sf624.github.io/sky-land/` even when you run a local
 copy. Their addresses identify regions on the map.
+
+Adding `aerial=gsi` to a map with relief also requests tiles from
+`cyberjapandata.gsi.go.jp`. Each address identifies a square about
+2 km wide. If you use the location button, this can reveal your
+neighbourhood to GSI. Omit `aerial=gsi` to avoid these requests.
+**Copy URL** keeps the option. Keep the credit visible when sharing
+a picture or recording.
 
 ## How the picture is made
 

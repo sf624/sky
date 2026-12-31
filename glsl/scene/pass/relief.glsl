@@ -25,6 +25,55 @@ vec2 coverStep(vec3 up, vec3 delta) {
   return (90.0/PI)*q*(1.0-q*q*(1.0/3.0-q*q*(.2-q*q/7.0)));
 }
 
+#ifdef AERIAL
+uniform sampler2D uAerial;
+uniform vec3 uAerialEye;
+uniform vec4 uAerialFade[16];
+
+float aerialFade(ivec2 cell) {
+  ivec2 i = cell & 7;
+  return uAerialFade[i.y*2+i.x/4][i.x%4];
+}
+
+void aerialColour(inout vec3 colour, vec3 base, vec3 up, vec3 delta, vec2 da, vec2 db) {
+  if (uAerialEye.z == 0.0 || dot(delta,delta) > 1e-5) return;
+  // Web Mercator, relative to the eye in tiles at z14. Expand the
+  // change in northing over the last few km to retain metre precision.
+  vec2 dg = 2.0*coverStep(up,delta);
+  float sec = 1.0/length(uLandFrame[1].xy);
+  float a = sec*uLandFrame[1].z, y = radians(dg.y);
+  dg.y *= sec*(1.0-y*.5*a+y*y*(1.0+2.0*a*a)/6.0);
+  const float scale = 16384.0/360.0;
+  vec2 d = dg*scale;
+  float weight = uAerialEye.z*(1.0-smoothstep(2.1,3.4,length(d)));
+  if (weight <= 0.0) return;
+  // The mip chain ends at eight texels per tile. Keep the widest
+  // bilinear footprint clear of any missing or recycled neighbour.
+  vec2 p = uAerialEye.xy+d, f = fract(p)-.5;
+  ivec2 cell = ivec2(floor(p)), side = ivec2(sign(f));
+  vec2 edge = smoothstep(vec2(.28),vec2(.425),abs(f));
+  float own = aerialFade(cell);
+  float ex = aerialFade(cell+ivec2(side.x,0));
+  float ey = aerialFade(cell+ivec2(0,side.y));
+  float both = aerialFade(cell+side);
+  vec3 neighbour = mix(vec3(1.0),vec3(ex,ey,both),vec3(edge,edge.x*edge.y));
+  weight *= min(min(own,neighbour.x),min(neighbour.y,neighbour.z));
+  if (weight <= 0.0) return;
+
+  // Use the photographic texture at short wavelengths. The broader
+  // colours come from the same map as the surrounding hills, so changes
+  // of date and illumination in the survey do not relight the scene.
+  vec2 uv = p/8.0, grad = vec2(1.0,1.0/length(up.xy))*(scale/8.0);
+  vec3 photo = textureGrad(uAerial,uv,da*grad,db*grad).rgb;
+  vec3 wide = textureLod(uAerial,uv,5.0).rgb;
+  const vec3 Y = vec3(.2126,.7152,.0722);
+  float v = dot(photo,Y), avg = dot(wide,Y), l = dot(base,Y);
+  vec3 tint = mix(base,l*photo/max(v,.002),.34);
+  float contrast = clamp((v+.012)/(avg+.012),.22,4.2);
+  colour = mix(colour,tint*contrast,weight);
+}
+#endif
+
 vec2 mapDegrees(vec3 pg) {
   vec3 g = uLandFrame * pg;
   float r = length(g.xy);

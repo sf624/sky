@@ -88,6 +88,7 @@ WebGL 2 に対応したブラウザーと GPU が必要です。初めて開く�
 
 - 宇宙から見た地表や雲、夜の地球の描写は改良中です。
 - URL に `?land=1` を付けると、山や海岸線を描く試験機能を使えます。上空から川の流れや田畑、市街地を眺められます。細かな尾根や田畑の区画、屋根の形は、地図をもとに描き足しています。[雲海から顔を出す富士山を眺める](https://sf624.github.io/sky/?land=1&date=210&time=11.5&lat=35.1&lon=138.7&alt=3.4&yaw=180&pitch=-3&weather=overcast&cloud=1&mid=0&cirrus=0&speed=0&lang=ja)
+- 日本の上空では、`?land=1&aerial=gsi` を付けると地表に航空写真を重ねられます。[高度 3,320 m から道路や田畑を眺める](https://sf624.github.io/sky/?land=1&aerial=gsi&lat=35.3&lon=136.5&date=365&time=15&alt=3.32&yaw=116.03&pitch=-50&cloud=0&mid=0&cirrus=0&haze=0.45&speed=0&lang=ja)。写真は国土地理院から直接読み込みます。画像の URL から表示中の地域が分かります。
 - 地図を表示すると、季節や海陸の違い、標高に応じて雲の出方が変わります。[7月の伊勢湾](https://sf624.github.io/sky/?land=1&weather=local&date=183&time=14&lat=35.2&lon=136.7&alt=11&pitch=-38&yaw=-23.45&speed=0&lang=ja)を開き、日付を1月に変えて見比べてみてください。雲の量を自分で調整するには、「天気」で別の項目を選びます。
 - 既知の不具合や今後の予定は [GitHub の Issues](https://github.com/sf624/sky/issues) にまとめています。
 
@@ -101,6 +102,7 @@ Sky は [MIT ライセンス](LICENSE)で公開しています。第三者が作
 - Copernicus Global Land Service の Land Cover 100 m（CC BY 4.0、加工して使用）
 - 米国海洋大気庁（NOAA）の標高データ ETOPO 2022（CC0）
 - Natural Earth（パブリックドメイン）
+- [地理院タイル](https://maps.gsi.go.jp/development/ichiran.html)（航空写真を選んだときに加工して使用）
 
 ## 開発する方へ
 

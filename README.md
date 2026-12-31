@@ -95,6 +95,7 @@ See [how to check performance](docs/manual.md#what-it-needs) or
 - From orbit, how the Earth itself looks, its clouds and its night side, is
   still to come.
 - Try the experimental map with `?land=1`. Look for ridges, riverbanks and patches of farmland. Sky estimates small features between map samples, including the shapes of fields and rooftops. [See Mount Fuji above a sea of clouds](https://sf624.github.io/sky/?land=1&date=210&time=11.5&lat=35.1&lon=138.7&alt=3.4&yaw=180&pitch=-3&weather=overcast&cloud=1&mid=0&cirrus=0&speed=0&lang=en).
+- Over Japan, [see the roads and fields from 3,320 m](https://sf624.github.io/sky/?land=1&aerial=gsi&lat=35.3&lon=136.5&date=365&time=15&alt=3.32&yaw=116.03&pitch=-50&cloud=0&mid=0&cirrus=0&haze=0.45&speed=0&lang=en). With `?land=1&aerial=gsi`, the browser requests nearby photographs directly from the Geospatial Information Authority of Japan (GSI). The tile addresses reveal the area in view.
 - On the map, **Local climate** varies the clouds with the season, sea and terrain. [Try Ise Bay in July](https://sf624.github.io/sky/?land=1&weather=local&date=183&time=14&lat=35.2&lon=136.7&alt=11&pitch=-38&yaw=-23.45&speed=0&lang=en). Move the date to January to compare. Choose a preset to adjust the three cloud layers yourself.
 - Known flaws and plans are in the
   [issues](https://github.com/sf624/sky/issues).
@@ -104,6 +105,7 @@ See [how to check performance](docs/manual.md#what-it-needs) or
 MIT licence ([LICENSE](LICENSE)).
 A few small pieces of code and data by others are under their own terms (MIT, BSD and others); [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) lists them, with the star data from Wikidata (CC0).
 The map uses Blue Marble: Next Generation (credit "NASA Earth Observatory"), modified Land Cover 100 m from the Copernicus Global Land Service (CC BY 4.0), elevation from NOAA's ETOPO 2022 (CC0) and Natural Earth (public domain).
+The optional photographs are adapted from [GSI Tiles](https://maps.gsi.go.jp/development/ichiran.html).
 
 ## For developers
 

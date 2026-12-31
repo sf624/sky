@@ -51,6 +51,11 @@ test('a retry overtaken by the moving window releases its host and the wait for 
 test('the page says ready only when no tile is asked for, fetched, put on or fading, and the frame is not easing', () => {
   const hero = { dataset: {} };
   const land = done(), say = landSay(land, hero);
+  for (const n of [1, 0]) {
+    land.photoPending = n;
+    say(false);
+    assert.equal(hero.dataset.land, n ? 'loading' : 'ready', 'waiting for photography');
+  }
   say(false);
   assert.equal(hero.dataset.land, 'ready');
   say(true);
