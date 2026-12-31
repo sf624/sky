@@ -6200,6 +6200,65 @@
    "note": "The fine contrast over the near cloud in the flown still: 9.90 bad (one shake of the near noise for the whole frame, in a first version of #206), 6.14 fixed, 6.30 on main. A still holds the boil as a crumbled, blocky edge; the change from frame to frame over 8 pixels and more (the boil itself) was 21 times main's here, the same as main's once fixed. At 250 km/h the cloud has passed out of the region."
   },
   {
+   "name": "deck-entry-specks-0.83km-flown",
+   "q": "weather=overcast&cloud=1&cirrus=0.05&date=300&time=8.3&lat=35&at=-66.4127646,92.0710913&alt=0.7919421&speed=500&climb=6.5&heading=60&yaw=-30&pitch=-3&pixels=fhd&quality=max&res=1&hud=0",
+   "reported": "2026-12-31",
+   "wrong": "On the way up to a closed deck, dark dots lined the thin bright gap over the sea (#311).",
+   "measures": [
+    {
+     "measure": "lineDip",
+     "region": [
+      0.75,
+      0.45,
+      0.25,
+      0.12
+     ],
+     "tilt": 0.114,
+     "wander": true,
+     "max": 0.033
+    },
+    {
+     "measure": "lineDip",
+     "region": [
+      0.75,
+      0.45,
+      0.25,
+      0.12
+     ],
+     "tilt": 0.114,
+     "wander": true,
+     "bright": true,
+     "min": 0.06
+    }
+   ],
+   "bad": "#405",
+   "fixed": "#406",
+   "note": "The right quarter of the gap at 30.27 s, in the dry climb. The camera looks out to the side and the climb tips the horizon. The dark dip fell from 0.044 to 0.027. Check that the bright gap survives too."
+  },
+  {
+   "name": "deck-entry-sea-0.85km-flown",
+   "q": "weather=overcast&cloud=1&cirrus=0.05&date=300&time=8.3&lat=35&at=-66.2056172,92.1906879&alt=0.8191947&speed=500&climb=6.5&heading=60&yaw=-30&pitch=-3&pixels=fhd&quality=max&res=1&hud=0",
+   "reported": "2026-12-31",
+   "wrong": "The sea faded too soon as the eye entered dry cloud. Part of each step in the mist counted twice (#311).",
+   "measures": [
+    {
+     "measure": "brightColour",
+     "region": [
+      0.04,
+      0.68,
+      0.92,
+      0.28
+     ],
+     "p": 0,
+     "of": "sat",
+     "min": 0.07
+    }
+   ],
+   "bad": "#405",
+   "fixed": "#406",
+   "note": "At 32 s on the same climb. Mean saturation over the water below the mist (p = 0 includes every pixel) rose from 0.049 to 0.093. In clear air on approach it was 0.29."
+  },
+  {
    "name": "inside-deck-grain-1.2km-flown",
    "q": "weather=overcast&cloud=1&cirrus=0.05&date=300&time=8.3&lat=35&heading=60&climb=6.5&yaw=-30&pitch=-3&at=-63.5764385,93.7086449&alt=1.1650934&speed=500&quality=max&res=1",
    "reported": "2026-12-22",

@@ -347,7 +347,9 @@ void clouds(vec3 o, vec3 d, float ta, float tb, float jitter,
         ds *= 1.0 - 0.7 * fineTop * (1.0 - smoothstep(0.15, 0.5, float(i) / float(CLOUD_STEPS)));
         dsAir = max(DS_MIN, ds);
       }
-      if (f > 0.0 && came > 1.5 * ds) {
+      // An initial stride or a stride through air can overshoot the edge.
+      // A step in cloud already counted the light lost along its whole length.
+      if (f > 0.0 && came > 1.5 * ds && (i == 0 || fPrev <= 0.0)) {
         // Strode into a cloud: go back and walk, though not to before the
         // start (with the eye in a cloud, that would put the cloud behind
         // it, and the sky would show through).
@@ -360,18 +362,26 @@ void clouds(vec3 o, vec3 d, float ta, float tb, float jitter,
       // The smallest steps linger in a loose fringe. Allow a longer step
       // there. Leave the distant march and a plain sheet alone.
       float slowRim = smoothstep(0.65, 1.0, formAt) * (1.0 - smoothstep(0.014, 0.044, ds));
-      // Under a base, which has no fine noise, the fine steps are no finer
-      // than dsAir: rays that graze it crept along it.
+      // Use the same share of the remaining search in air and in a faint
+      // fringe. A ray grazing a base can spend the whole budget in either.
+      float stride = smoothstep(0.4, 0.6, float(i) / float(CLOUD_STEPS));
+      // Under a base the fine step starts at a fraction of dsAir.
       float dsIn = mix(ds, dsAir, smoothstep(0.0, 0.1, fb));
       if (f > 0.0) {
-        // Fine steps find the surface and what shows through its fringe;
-        // where little gets through, the old steps do.
         float den = cloudExtinction(f, lod, y, body, edge);
-        // In a faint fringe (a shred) a step may be as long as takes a
-        // seventh of the light, up to dsAir.
-        next = clamp(2.0 * f, FINE * dsIn, max(mix(dsAir, dsIn, smoothstep(0.1, 0.6, Tc)), min(dsAir, 0.15 / max(den, 1e-3))));
-        // Limit the extra distance in the cloud by its optical depth.
-        next = max(next, min(ds, 0.12 / max(den, 1e-3)) * slowRim);
+        // Longer steps where little gets through, or in a faint fringe
+        // where the step takes at most a seventh of the light.
+        float cap = mix(dsAir, dsIn, smoothstep(0.1, 0.6, Tc));
+        cap = max(cap, min(dsAir, 0.15 / max(den, 1e-3)));
+        // A thin patch at the eye can fill just a few steps. Resolve its
+        // depth at ds, then let the step grow to 5% of the range.
+        cap = min(cap, max(ds, 0.05 * t));
+        next = min(cap, max(2.0 * f, FINE * dsIn));
+        // Lengthen a short step in faint cloud, more so late in the
+        // march, up to an optical depth of 0.12.
+        float limit = 0.12 / max(den, 1e-3);
+        next = max(next, min(ds, limit) * slowRim);
+        next = max(next, min(COARSE * dsAir, limit) * stride);
         a = 1.0 - exp(-den * next);
         float t0 = t;
         if (!lit) {
@@ -485,7 +495,6 @@ void clouds(vec3 o, vec3 d, float ta, float tb, float jitter,
         // into a cloud still steps back and walks (above). (Both stages: with
         // the first alone, a ray that met a crest and went on over the tops
         // behind it ran out in the second, and left dark specks and dashes.)
-        float stride = smoothstep(0.4, 0.6, float(i) / float(CLOUD_STEPS));
         next = max(next, mix(FINE * dsIn, COARSE * dsAir, stride));
         // Under a sheet's top as it stands without its domes but over the top sunk between them (sheetGap, km over it),
         // a ray going down steps as far as takes it 0.8 of the way down to the sunk top: the field there is the
