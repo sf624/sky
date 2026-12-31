@@ -2768,13 +2768,10 @@ grows with them.
   landed past it and saw clear sky, the other landed in it, stepped back
   and drew it, so that the mist broke into dots in flight
   (`fog-veil-grain-1.2km-flown` in `tools/look.json`) and came out too
-  thin at rest. In a cloud round the eye, the distance given to the mean
-  (`tBar`) strays by up to a fifth from pixel to pixel: with one distance
-  for all, the strip uncovered by each frame kept its edge in the mean as
-  a faint upright band. In a sheet in rain the variation falls to
-  about 3% each way. The mist makes the light sensitive to that
-  distance and a larger variation breaks it into moving dots.
-  In heaps and in a dry layer the variation stays as before.
+  thin at rest. The march passes its mean distance (`tBar`) to the
+  scene unchanged. Varying it at random to hide bands in the moving
+  picture made the light inside a cloud break into dots. The mean over
+  frames now deals with those bands at the edge of the picture.
 - The plan must not jump where the end of the ray does: a ray that meets
   the sea is planned as if the sea were a mirror and the ray went on up to
   `CT`. So a cloud in front of the horizon looks the same above and below
@@ -3084,6 +3081,19 @@ diagonal hatch.
 Stage 1 keeps what the scene takes of the clouds (`tBar`, the sun's light
 on them, the sky's and its lean, as their bits, and `Tc` as the depth) in
 the second layer of `uPasses` (see [The hero's mean over frames](#the-heros-mean-over-frames)).
+
+Inside dense cloud, a patch can pass across the whole view in a few
+frames. The mean over time has too few samples to smooth the light.
+The scene averages the three light values of stage 1 over a 3 by 3
+grid in the low cloud pass. Adjacent rays share light samples, so
+the grid takes every second pixel. A neighbour has full weight up to
+120 m and 1% transmission. Its weight falls smoothly to zero at 300 m
+or 20% transmission. Clear rays have zero weight. The centre always
+counts once. These light values already include opacity. Divide their
+weighted sum by the weighted sum of the opacities and multiply by the
+centre's opacity. Blend that result into the centre according to the
+same distance and transmission limits. Each ray keeps its own distance
+and transmission, including at the blue opening above the cloud.
 
 **The light** is worked out from optical depths at points inside each
 cloud. For a low light behind the eye the return from a lit wall also
@@ -8183,6 +8193,15 @@ holds a near cloud's light, the pixel moves with that cloud; once the
 cloud has gone, the neighbourhood check lets its light go. If the
 distance went back to the sea sooner, the light would stay on the sea
 and trail behind a near cloud in flight, in streaks.
+
+**Newly visible strips.** In a close cloud many pixels move by much the
+same amount. A sharp change from no history at the edge to a full sample
+just inside left a band on every strip that came into view. For a pixel
+whose previous position is inside the picture, follow the same step back
+towards the edge. The count from the past rises smoothly from zero at
+that edge to its usual value 1.5 steps in. Use the first edge reached on
+either axis. The correction fades in over 2 to 8 pixels of parallax and
+from 300 to 120 m in inverse distance. It leaves a still view alone.
 
 **A frame smaller than the picture.** The camera measures both axes
 in units of the height. `frameSize` rounds the number of rows and

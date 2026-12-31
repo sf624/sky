@@ -1,3 +1,10 @@
+// Only share light between close, opaque parts of a cloud. A clear ray
+// has a negative distance. Keep the sky and thin edges out of the mean.
+float nearCloudWeight(float distanceKm, float transmittance) {
+  if (distanceKm <= 0.0) return 0.0;
+  return (1.0 - smoothstep(0.12, 0.30, distanceKm)) * (1.0 - smoothstep(0.01, 0.20, transmittance));
+}
+
 void main() {
   shadowAxes();
   vec3 o, d;
@@ -39,7 +46,31 @@ void main() {
     uvec4 cl = texelFetch(uPasses, here, 0);
     Tc = texelFetch(uPassDepth, here, 0).r;
     tBar = uintBitsToFloat(cl.x);
-    float sAmb = uintBitsToFloat(cl.z), sLean = uintBitsToFloat(cl.w);
+    vec3 lowLight = uintBitsToFloat(cl.yzw);
+    float nearWeight = nearCloudWeight(tBar, Tc);
+    if (nearWeight > 0.0) {
+      // At flight speed, the mean over frames loses the light of nearby
+      // drops almost at once. Step two pixels to reach other light samples.
+      // Keep this ray's own distance and transmission for the view beyond.
+      ivec2 last = ivec2(ceil(uRes / Q_PASS)) - 1;
+      vec3 sum = lowLight;
+      // Each light already includes the opacity of its ray. Average per
+      // unit of opacity, then apply this ray's opacity once.
+      float opacity = 1.0 - Tc;
+      float weight = opacity;
+      for (int j = 0; j < 9; j++) {
+        if (j == 4) continue;
+        ivec2 offset = 2 * ivec2(j % 3 - 1, j / 3 - 1);
+        ivec3 at = ivec3(clamp(here.xy + offset, ivec2(0), last), 1);
+        vec4 sampleLight = uintBitsToFloat(texelFetch(uPasses, at, 0));
+        float Tj = texelFetch(uPassDepth, at, 0).r;
+        float w = nearCloudWeight(sampleLight.x, Tj);
+        sum += w * sampleLight.yzw;
+        weight += w * (1.0 - Tj);
+      }
+      lowLight = mix(lowLight, sum * (opacity / weight), nearWeight);
+    }
+    float sAmb = lowLight.y, sLean = lowLight.z;
 //[ middle clouds
     cloudAmb = sAmb;
 //]
@@ -51,7 +82,7 @@ void main() {
       bool lit = uLightI > 0.0 && raySphere(pc, uLight, RG).y < 0.0;
       cloudOl = lit ? depthToTop(pc, uLight) : vec3(0.0);
       cloudLit = lit;
-      cloudSun = uintBitsToFloat(cl.y);
+      cloudSun = lowLight.x;
       vec4 msS[3], msM[3], lhS[3], lvS[3];
       cloudSky(rc - RG, dot(pc, uSun) / rc, msS);
       cloudSky(rc - RG, dot(pc, uMoon) / rc, msM);
