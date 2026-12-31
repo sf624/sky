@@ -135,9 +135,18 @@ import { playing, pace } from './controls.js';
     // A tile of level k, (ix, iy), for a layer: wanted there (want), and its
     // kind until it comes (-1: to be fetched, or not known; 0: neither land
     // nor water of its own colour).
-    const landWant = (k, ix, iy, layer) => {
+    const landWant = (k, ix, iy, layer, needed = true) => {
       const key = `${k}/${ix}_${iy}`;
       if (land.want[layer] === key) return;
+      // Keep the same tile on hand as the horizon retreats. Release
+      // a displaced tile even if its replacement is still out of sight.
+      if (!needed) {
+        if (!land.want[layer]) return;
+        land.want[layer] = '';
+        land.since[layer] = -1;
+        land.slots[4 * layer + 3] = -1;
+        return;
+      }
       const L = land.levels[k], host = land.hosts.get(L.url), xy = `${ix}_${iy}`, has = L.land.has(xy);
       // (A tile of land that the index's only leaves out is not known: see landFetch.)
       const known = !(host && host.down) && !land.gone.has(key) && !(has && L.only && !L.only.has(xy));
@@ -453,9 +462,9 @@ import { playing, pace } from './controls.js';
         const L = land.levels[k], x = px / L.deg, y = py / L.deg;
         land.eye[2 * k - 2] = x;
         land.eye[2 * k - 1] = y;
-        const w = landWindow(x, y, L.cols, L.rows, land.at[k]);
+        const w = landWindow(x, y, L.cols, L.rows, land.at[k], 4, k === 1 ? state.selectedAlt : undefined);
         land.at[k] = w.at;
-        for (const [ix, iy, slot] of w) landWant(k, ix, iy, 8 + 16 * (k - 1) + slot);
+        for (const [ix, iy, slot, needed] of w) landWant(k, ix, iy, 8 + 16 * (k - 1) + slot, needed);
       }
       if (land.relief) {
         const L = land.levels[4];
