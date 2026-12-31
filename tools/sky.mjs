@@ -18,6 +18,8 @@ const USAGE = `usage: node tools/sky.mjs <command> [options]
               stills of the fixed views (tools/views.json); with --base, compared with the base's
   img-diff    A.png B.png [--out D.png] [--gain G] [--box x,y,w,h]
               differences of two pictures
+  sample      --seed N [--only side,sunset,cruise,high,climb] [--plan] [--base DIR|REV] [--size WxH] [--out DIR]
+              a few fresh views and a flight for inspection, separate from look
   look        [--quick] [--only a,b] [--plan] [--size WxH] [--out DIR] [--from DIR] [--sheet [--base DIR|REV]]
               the views of the reported flaws (tools/look.json), measured against absolute limits
               --quick selects eight views. --only selects names or prefixes ('window-*'), added to --quick if both are given.
@@ -47,7 +49,7 @@ environment:  SKY_GPU=1 (the GPU; default SwiftShader), SKY_CHROME, SKY_CHROME_L
 // Commands that start Chrome, and their time limits (s).
 // One pass of look (238 entries, 368 distinct views) took 59 minutes alongside two other
 // GPU runs. A comparison sheet renders two pages unless --from supplies one of them.
-const LIMITS = { trace: 900, stills: 2400, look: 5400, check: 5400, proof: 5400, record: 7200, drive: 900, cloud: 900, perf: 300, smoke: 300, glsl: 900 };
+const LIMITS = { trace: 900, stills: 2400, sample: 1200, look: 5400, check: 5400, proof: 5400, record: 7200, drive: 900, cloud: 900, perf: 300, smoke: 300, glsl: 900 };
 
 // The options that take no value: `--mobile --dpr 2.6` took '--dpr' as the value of --mobile, and the DPR stayed 1.
 const FLAGS = new Set(['mobile', 'no-gpu', 'sheet', 'warm', 'quick', 'plan']);
@@ -89,13 +91,18 @@ function wrapped(cmd, secs) {
   process.on('exit', () => { if (child.exitCode === null && child.signalCode === null) pass('SIGTERM'); });
   return new Promise((resolve) => child.on('exit', (code, sig) => resolve(code ?? (sig ? 128 : 1))));
 }
-// The commit a page is at, for look's summary: a revision's short SHA; this repository's HEAD, with
-// '+changes' when the page's files (index.html, sky.css, js/, glsl/, data/) differ from it; nothing for another directory.
+// A directory can share a name with a branch. Resolve it the way the
+// renderer does. An exported page outside a checkout has no revision.
 function commitOf(spec) {
-  const git = (...a) => spawnSync('git', ['-C', REPO, ...a], { encoding: 'utf8' });
-  if (spec !== REPO) { const r = git('rev-parse', '--short', '--verify', '--quiet', spec + '^{commit}'); return r.status === 0 ? r.stdout.trim() : ''; }
-  const head = git('rev-parse', '--short', 'HEAD').stdout.trim();
-  return head + (git('status', '--porcelain', '--', 'index.html', 'sky.css', 'js', 'glsl', 'data').stdout.trim() ? '+changes' : '');
+  const local = fs.existsSync(spec) && fs.statSync(spec).isDirectory();
+  if (local && !fs.existsSync(path.join(spec, '.git'))) return '';
+  const git = (...args) => spawnSync('git', ['--no-optional-locks', '-C', local ? spec : REPO, ...args], { encoding: 'utf8' });
+  const r = git('rev-parse', '--short', '--verify', '--quiet', (local ? 'HEAD' : spec) + '^{commit}');
+  if (r.status !== 0) return '';
+  const head = r.stdout.trim();
+  if (!local) return head;
+  const status = git('status', '--porcelain', '--', 'index.html', 'sky.css', 'js', 'glsl', 'data');
+  return head + (status.status !== 0 || status.stdout.trim() ? '+changes' : '');
 }
 const lookOptions = (opt) => ({ only: opt.only, quick: 'quick' in opt });
 
@@ -113,10 +120,19 @@ async function main() {
     opt.views = opt.views || PROOF_VIEWS;
     opt.size = opt.size || PROOF_SIZE;
   }
-  if (!['trace', 'trace-diff', 'stills', 'img-diff', 'look', 'check', 'record', 'drive', 'cloud', 'perf', 'smoke', 'glsl', 'd3d', 'd3dperf', 'proof'].includes(cmd)) throw new Error(`unknown command ${cmd}\n${USAGE}`);
+  if (!['trace', 'trace-diff', 'stills', 'img-diff', 'sample', 'look', 'check', 'record', 'drive', 'cloud', 'perf', 'smoke', 'glsl', 'd3d', 'd3dperf', 'proof'].includes(cmd)) throw new Error(`unknown command ${cmd}\n${USAGE}`);
+  let trial;
+  if (cmd === 'sample') {
+    const { samplePlan, describe } = await import('./lib/sample.mjs');
+    trial = samplePlan(opt);
+    if ('plan' in opt) {
+      console.log(describe(trial, opt.base ? 2 : 1));
+      return 0;
+    }
+  }
   // No browser or queue for a plan or for remeasuring saved stills.
   if ('plan' in opt) {
-    if (cmd !== 'look') throw new Error('--plan is for look');
+    if (cmd !== 'look') throw new Error('--plan is for look or sample');
     const { look } = await import('./lib/look.mjs');
     const { parseSize } = await import('./lib/run.mjs');
     await look(null, { ...lookOptions(opt), size: opt.size && parseSize(opt.size), plan: true });
@@ -135,7 +151,7 @@ async function main() {
     setTimeout(() => { console.error(`${cmd}: time limit of ${secs} s reached`); process.exit(124); }, secs * 1000).unref();
   }
   // --page: a directory, or (for look) a git revision exported like a base.
-  const rev = cmd === 'look' && opt.page && !fs.existsSync(opt.page);
+  const rev = (cmd === 'look' || cmd === 'sample') && opt.page && !fs.existsSync(opt.page);
   const page = rev ? (await import('./lib/run.mjs')).resolveBase(opt.page, REPO) : path.resolve(opt.page || REPO);
   const gpu = !!process.env.SKY_GPU && process.env.SKY_GPU !== '0';
   // Without --out, each run writes to a folder of its own, so that two runs do not mix their files.
@@ -206,6 +222,14 @@ async function main() {
   try {
     console.log(`chrome: ${session.chrome.version} (${session.chrome.renderer}: ${await session.renderer()})`);
     if (film) { await film(session); return 0; }
+    if (trial) {
+      const { sample, describe } = await import('./lib/sample.mjs');
+      const pages = [{ side: 'page', root: page, revision: commitOf(opt.page || REPO) }];
+      if (opt.base) pages.unshift({ side: 'base', root: run.resolveBase(opt.base, REPO), revision: commitOf(opt.base) });
+      console.log(describe(trial, pages.length));
+      await sample(session, trial, pages, out('sample'));
+      return 0;
+    }
     const size = run.parseSize(opt.size || (gpu ? '1280x720' : '480x270'));
     if (cmd === 'trace') {
       const file = opt.out ? path.resolve(opt.out) : path.join(TOOLS, 'out', 'trace', `${stamp}-${opt.view || 'query'}.trace`);
