@@ -1,6 +1,6 @@
 import { RAD } from './constants.js';
 import { MID_RANGE, state } from './state.js';
-import { params, auroraKp, LAND_ON, RELIEF_ON } from './flags.js';
+import { params, auroraKp, LAND_ON, RELIEF_ON, AERIAL_ON } from './flags.js';
 import { flightTurn } from './world.js';
 import { yearGiven, YEAR } from './celestial.js';
 import { heroCanvas, render, debug } from './loop.js';
@@ -36,6 +36,7 @@ import { named, choice, level } from './quality.js';
       const turn = flightTurn();
       if (turn) q.turn = turn;
       if (!RELIEF_ON) q.relief = 0;
+      if (AERIAL_ON) q.aerial = 'gsi';
     }
     if (state.seat) {
       q.wing = state.seat < 0 ? 'left' : 'right';

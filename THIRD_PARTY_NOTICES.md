@@ -1,6 +1,6 @@
 # Third-party notices
 
-The page includes the following code and data by others (BSD-3-Clause, CC0-1.0, MIT, the Unlicense, a CIE data set that asks for a citation, NASA's Blue Marble, which asks for a credit, Copernicus Global Land Service's Land Cover map, under CC BY 4.0, and Natural Earth, in the public domain). Their license texts, and the attributions and citations they ask for, are reproduced below. The rest of the project is under the MIT license in [LICENSE](LICENSE).
+The page includes the following code and data by others (BSD-3-Clause, CC0-1.0, MIT, the Unlicense, a CIE data set that asks for a citation, NASA's Blue Marble, which asks for a credit, Copernicus Global Land Service's Land Cover map, under CC BY 4.0, Natural Earth, in the public domain, and optional GSI imagery under the Public Data License). Their license texts, and the attributions and citations they ask for, are reproduced below. The rest of the project is under the MIT license in [LICENSE](LICENSE).
 
 ## Code
 
@@ -25,6 +25,18 @@ The page includes the following code and data by others (BSD-3-Clause, CC0-1.0, 
 | [Blue Marble: Next Generation](https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/base-map/), by Reto Stöckli, NASA Earth Observatory: the base map of August 2004 at full resolution, eight tiles of 21600 x 21600 (`world.200408.3x21600x21600.A1.jpg` to `D2`) | 2004, retrieved 2026-12-02 | NASA media, not subject to copyright in the United States; credit asked | the land's tiles (read only with `?land=1`; levels 0 and 1 in `land/` beside `index.html`, level 2 on the data site https://sf624.github.io/sky-land/v1/): tiles of three levels (0.46, 1.9 and 9.3 km a texel), the colour re-encoded as WebP at quality 90 (42.2, 38.8 and 39.9 dB against the source over the land 2 pixels or more from the water), and the ice in the image taken as land, built by `tools/make-land-tiles.py` |
 | [Copernicus Global Land Service: Land Cover 100m: collection 3: epoch 2017: Globe](https://zenodo.org/records/3518036) (doi:10.5281/zenodo.3518036), by Buchhorn, Smets, Bertels, De Roo, Lesiv, Tsendbazar, Herold and Fritz: the discrete classification (`PROBAV_LC100_global_v3.0.1_2017-conso_Discrete-Classification-map_EPSG-4326.tif`) | V3.0.1, retrieved 2026-12-03 | CC BY 4.0 | the land mask (the tiles' alpha) that `tools/make-land-tiles.py` builds: its water (permanent inland water and open sea) and land. `tools/make-cover.py` also encodes water, cropland and built-up areas in level 5 |
 | [Natural Earth](https://www.naturalearthdata.com/downloads/10m-physical-vectors/), 1:10m physical vectors: Land (`ne_10m_land.zip`) and Lakes (`ne_10m_lakes.zip`) | land 5.1.1, lakes 5.0.0, retrieved 2026-12-02 | public domain | the land mask where the Land Cover map has no land: the remote islands it leaves out, north of 78.25 N and south of 60 S |
+| [GSI Tiles](https://maps.gsi.go.jp/development/ichiran.html), Geospatial Information Authority of Japan | Nationwide seamless photography (`seamlessphoto`), live zoom 14 | [GSI terms](https://www.gsi.go.jp/kikakuchousei/kikakuchousei40182.html), Public Data License 1.0 | Loaded directly by `js/aerial.js` only for `?land=1&aerial=gsi` |
+
+### GSI Tiles
+
+Adapted from [GSI Tiles](https://maps.gsi.go.jp/development/ichiran.html)
+by the Geospatial Information Authority of Japan. Sky filters the
+photographs and blends them with the land colours, relief and lighting.
+No source images are bundled. The photographs include imagery from
+different dates and some satellite data. Sky uses only level 14 and
+keeps its window north of the GRUS imagery near Okinotorishima.
+
+[地理院タイル](https://maps.gsi.go.jp/development/ichiran.html)（国土地理院）を加工して作成。
 
 ## License texts
 

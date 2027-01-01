@@ -168,9 +168,10 @@ select).
 | `aurora.js` | The magnetic frame, oval boundaries, activity and light for the [aurora](#aurora). |
 | `stars.js` | The star texture, built from the catalogue's bytes (`buildStars(bin)`, `data/stars.bin`). |
 | `exposure.js` | Exposure, white balance, saturation, the eye. |
-| `flags.js` | What the address asks for at load: `?res`, `?enlarge=0`, `?land=1`, `?relief=0`, `?greys=0` and `?aurora`. Also the address's parameters (`params`) and the record of `?stats` (`stats`). |
+| `flags.js` | What the address asks for at load: `?res`, `?enlarge=0`, `?land=1`, `?relief=0`, `?aerial=gsi`, `?greys=0` and `?aurora`. Also the address's parameters (`params`) and the record of `?stats` (`stats`). |
 | `climate.js` | Loads the monthly cloud field, interpolates the season and updates the regional map. |
 | `relief.js` | Decodes the height grid and samples the ground below the eye. |
+| `aerial.js` | Selects visible GSI photo tiles and manages their texture, arrival and credit. |
 | `world.js` | The share of orbit, the weather at large, the land's place and axes, `farElev`. |
 | `celestial.js` | `celestial()`: the sun, the moon and the lights in `state`; the year asked for (`?year=`). |
 | `cupola.js` | The eye, field of view, station axes, the Sun through each opening and the window draw. |
@@ -4360,6 +4361,33 @@ binds a one-pixel texture for the scene's integer sampler.
   dim the glare, the Sun's rays and the sharp forward peak of haze
   against a mountain. This approximates the shade in the air between
   the ridge and the eye. The entire sky above the ridge stays lit.
+- **Photography.** With `?land=1&aerial=gsi` and relief, the surface
+  program also defines `AERIAL`. It reads zoom 14 of
+  [GSI Tiles](../THIRD_PARTY_NOTICES.md#gsi-tiles) near the aircraft.
+  The centre must be within 24–46° N, 122–146° E and less than 14 km
+  above the ground. The actual coverage is smaller. The visible part
+  of a circle of radius 3.4 tiles, with a margin for relief and turns,
+  fits an 8 × 8 texture. At 35° N a tile spans about 2 km.
+  - The CPU computes the eye in Web Mercator and sends only the
+    remainder within the texture. `aerialColour` works relative to
+    this point. It integrates the local Mercator scale to third order
+    in the change of latitude. The two gradients include that scale.
+    The last mip has eight texels per tile. A missing neighbour lowers
+    the weight to zero before a bilinear read can cross into it.
+  - Each new tile fades in over 600 ms. The effect fades away
+    from 2.1 to 3.4 tiles and from 8 to 14 km above the ground.
+    The ratio of local luminance to a filtered sample restores
+    street and field contrast. The tint mixes in some photographic
+    colour. The surface pass still applies the terrain lighting and
+    uses the map for water. Survey dates, shorelines and shadows
+    in the photos can disagree with the simulation.
+  - Requests go to GSI one at a time, with at least 100 ms between
+    the end of one and the start of the next. A 404 leaves the
+    existing map in place. Other failures stop further photo requests.
+    The page keeps the current texture in memory. It makes no offline
+    copy. At rest the map status includes pending photos and fades.
+    In flight they can arrive after the map is ready. `__land().aerial`
+    reports completed uploads, bytes, misses, pending work and errors.
 - **Land cover.** `tools/make-cover.py` builds level 5 from the
   [2017 Copernicus classification](../THIRD_PARTY_NOTICES.md#copernicus-global-land-service-land-cover-100-m)
   used for colour. It keeps one water bit per sample at 1/1008°
@@ -8811,6 +8839,7 @@ later if the page starts without cirrus: when cirrus is first shown):
 | `uIceWay` | 11 | a quarter of the ice's size, RGBA8, mipmapped, repeating | `ice` shader, from the ice and its age | R, G: the way the ice runs; B, A: the mean age of the ice, with its weight |
 | `uCiMap` | 13 | 256^2 over 256 km, RGBA8, mipmapped, repeating | `ice` shader | The cirrus's map: how much for each deck, and of what kinds |
 | `uRolls` | 25 | the level's `rolls`: 1024^2 over 128 km (`low`, `mid` 512^2 over 64 km; 256^2 without a GPU), RG16F, mipmapped, repeating; one texel of RG8 where the GPU draws into no half floats | `rolls` shader, 483 draws in batches, only on a page with middle clouds (at start, or when they are first shown) | The middle clouds' rolls (see [Middle clouds](#middle-clouds)). R: the pattern, -1 in a trough to 1 on a crest; G: its envelope |
+| `uAerial` | 29 | 2048 × 2048, SRGB8_ALPHA8, 6 mip levels, trilinear, repeating | JS on the first photo upload, only with `aerial=gsi` | Near-ground colour detail in `LAND_PASS` |
 | `uParcels` | 2 | 1536 x 1536, RGBA8, mipmapped, repeating | JS, on the first successful land cover upload | Small-scale colour variations for fields and towns |
 | `uCover` | 22 | 1024 x 1024 x 4, R8, nearest | JS, from the land cover tiles on the data site | Four water bits and a land use code per texel |
 | `uHeight` | 30 | 1112 x 1112 x 16, R16F, bilinear | JS after the first picture, only with elevation | Height in km for the surface pass |

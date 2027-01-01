@@ -242,6 +242,23 @@
     .hero:not(.still) .stick { opacity: 0; visibility: hidden; transition: opacity .6s, visibility .6s; }
   }
   .hero:not(.shown) .stick { visibility: hidden; }
+  /* The imagery credit stays on screen when the controls fade. */
+  .aerial-credit {
+    position: absolute;
+    z-index: 3;
+    right: max(4px, env(safe-area-inset-right));
+    bottom: max(3px, env(safe-area-inset-bottom));
+    padding: 2px 7px;
+    border-radius: 4px;
+    background: rgba(10, 27, 51, .84);
+    color: white;
+    font-size: 12px;
+    line-height: 16px;
+    text-underline-offset: 2px;
+  }
+  .aerial-credit:not([hidden]) ~ .panel {
+    --edge: max(28px, min(4vh, 36px), calc(25px + env(safe-area-inset-bottom)));
+  }
   .title .hint {
     margin: 10px 0 0;
     font-size: 12px;

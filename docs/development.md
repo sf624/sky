@@ -110,6 +110,7 @@ These are read directly.
 | `land` | none | `1` enables the [experimental map](design.md#land-a-probe) with coastlines, surface colours and elevation. The starting position is `lat` and `lon` on either clock. The panel shows the current position and local solar time below the longitude. The index and map shader wait for the first picture. Colour level 2, height level 4 and land cover level 5 come from the [data site](#publishing). The other levels travel with the page. |
 | `turn` | `0,0,0` | With `land=1`, Copy URL saves the rotation of the Earth frame since departure. Three angles in degrees give the westward and southward angles of the local vertical in the starting frame and the rotation of the axes around it. The weather offset `at` is independent. |
 | `relief` | on with `land=1` | Sky reconstructs nearby ridges from level 4 in the browser. `0` keeps the colour map flat and skips heights, land cover and the parcel texture. With the map off neither switch loads heights. |
+| `aerial` | off | With `land=1` and relief, `gsi` requests nearby photographs directly from the [GSI tile server](https://maps.gsi.go.jp/development/ichiran.html) over Japan. The requests identify the map area. See [Land](design.md#land-a-probe). |
 | `greys` | `1` | `0`: turns off the camera's weak-colour law (issue #226; see [design.md](design.md#exposure-and-the-tone-curve)): with it on, by day the saturation and the look's per-channel power act by the pixel's own colourfulness, its spread in log after the saturation (`WEAK_CHROMA`): none for colours near grey, in full for strong ones, by degrees between. A low deck under a low sun comes out grey-white with grey shade instead of cream crests and blue troughs; the sky and the sea keep their colour. Twilight and night, which have no saturation, do not change. With `0` the page compiles and draws what it did before |
 | `now` | none | `1` does what the now button does: today's date, the present time and the moon's age for the date, playing in real time (on the UTC clock, the date and the time in UTC). It wins over `time`, `date` and `moon`; a `rate` given with it wins over real time |
 
@@ -1363,7 +1364,9 @@ low clouds outside the view from orbit. At 11 km and 40 km, it compares
 program names and fragment sources for the same view with and without
 `land=1` at each quality level. The only extra program allowed with the
 map is `LAND_PASS`, built after the first frame. Every shared source
-must match. It does not see programs made only by
+must match. A separate view outside photo coverage compiles
+`LAND_PASS` with `AERIAL` without requesting any photos.
+The check does not see programs made only by
 `?stats=bench3`, nor the defines that depend on the GPU: the texts are those
 of the machine that runs it (on SwiftShader, `Q_ROLL_KM` at every level and
 seven targets for the air's table, `Q_LUT_MRT 7`). glslang knows nothing
