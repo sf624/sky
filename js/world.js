@@ -119,6 +119,20 @@ import { LAND_ON } from './flags.js';
     for (let j = 0; j < 3; j++) for (let i = 0; i < 3; i++) F[3 * j + i] = E[i] * W[3 * j] + E[3 + i] * W[3 * j + 1] + E[6 + i] * W[3 * j + 2];
     return F;
   };
+  // A line from the eye to a 9 km summit can just graze the sea.
+  // The eye can rise to 300 m above that summit as heights arrive.
+  // Add one degree for the 16-texel edge blend and for flight.
+  const colourReach = (x, y, cols, alt) => {
+    const deg = 360 / cols, lat = (90 - y * deg) * RAD;
+    const arc = horizonDip(Math.max(alt, 9.3)) + horizonDip(9) + 1;
+    // A cap that contains a pole reaches all longitudes.
+    const lon = Math.abs(lat) + arc * RAD >= Math.PI / 2 ? 180
+      : Math.asin(Math.sin(arc * RAD) / Math.cos(lat)) / RAD;
+    return (ix, iy) => {
+      const dx = Math.abs(ix + 0.5 - x);
+      return Math.min(dx, cols - dx) <= 0.5 + lon / deg && Math.abs(iy + 0.5 - y) <= 0.5 + arc / deg;
+    };
+  };
   const landPlace = () => {
     const F = landAxes();
     return [Math.asin(Math.min(1, Math.max(-1, F[5]))), Math.atan2(F[4], F[3])];
@@ -136,7 +150,7 @@ import { LAND_ON } from './flags.js';
   };
   // ?land=1: the window of 4 x 4 tiles of a level round x, y (the eye in
   // the level's tiles, x east from 180 W, y south from the north pole; cols
-  // and rows: the level's), as [ix, iy, slot], and its corner (at: x0, y0):
+  // and rows: the level's), as [ix, iy, slot, needed], and its corner (at: x0, y0):
   // a tile's slot is (ix mod 4) + 4 (iy mod 4), so that the window moves a
   // column or a row at a time and the others keep theirs (4 divides cols:
   // no clash across 180 degrees). A new window has the eye in its middle
@@ -149,7 +163,8 @@ import { LAND_ON } from './flags.js';
   // more, past the level's fade (1 to 1.5 tiles): it is not drawn.
   // The fine heights need only 2 x 2 tiles. They fade to the coarse
   // surface from 0.23 to 0.40 tiles away (see reliefAt).
-  const landWindow = (x, y, cols, rows, was, n = 4) => {
+  // With an altitude, mark which tiles can contribute to the view.
+  const landWindow = (x, y, cols, rows, was, n = 4, alt) => {
     const margin = n === 2 ? 0.40 : 1.25;
     const keep = (e, a, count) => {
       const d = count ? e - a - count * Math.floor((e - a) / count + 0.5) : e - a;
@@ -158,10 +173,11 @@ import { LAND_ON } from './flags.js';
     let x0 = Math.floor(x + 0.5 - n / 2), y0 = Math.min(Math.max(Math.floor(y + 0.5 - n / 2), 0), rows - n);
     if (was && keep(x, was[0], cols)) x0 = was[0];
     if (was && keep(y, was[1], 0)) y0 = was[1];
+    const near = alt === undefined ? null : colourReach(x, y, cols, alt);
     const out = [];
     for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
       const ix = ((x0 + i) % cols + cols) % cols, iy = y0 + j;
-      out.push([ix, iy, (ix % n) + n * (iy % n)]);
+      out.push([ix, iy, (ix % n) + n * (iy % n), !near || near(ix, iy)]);
     }
     out.at = [x0, y0];
     return out;
