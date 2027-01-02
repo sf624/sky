@@ -1084,8 +1084,8 @@ the year too when the moment crosses New Year (`onClock`: 03:00 solar
 time on 1 January at 135 degrees east is 18:03 UTC on 31 December of the
 year before). The debug overlay's address gives the year on the UTC clock,
 and on either clock when the address gave one.
-The moon's age starts from the
-date (`moonAgeOn`: the mean lunation, from the new moon of 6 January 2000)
+The moon's age starts from the date (`moonAgeOn(year, day)` in `astronomy.js`:
+the mean lunation from the new moon of 6 January 2000, evaluated at 03:00 UTC)
 and is set again whenever the date slider moves; the moon slider then
 changes it alone. With `date` and no `moon` in the address, it follows the
 given date.

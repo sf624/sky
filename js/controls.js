@@ -2,17 +2,13 @@ import { pitchLimit } from './cupola.js';
 import { RAD, HERO_PIXELS, CRUISE, ALT_MIN, ALT_LINEAR, ALT_MAX, ALT_STEP, ALT_LOG_STEPS, WEATHER_KM } from './constants.js';
 import { setHeroPixels } from './sizes.js';
 import { setLow, MID_RANGE, setMid, state } from './state.js';
-import { onClock, LUNATION } from './astronomy.js';
+import { onClock, LUNATION, moonAgeOn } from './astronomy.js';
 import { params, LAND_ON } from './flags.js';
 import { climate, loadClimate, weatherOrigin } from './climate.js';
 import { bigWrap } from './world.js';
 import { celestial, YEAR_MIN, YEAR_MAX, YEAR, setYEAR } from './celestial.js';
 import { time, moon, date, haze, play, alt, altOut, wind, speed, lat, lon, clockSelect, showLabels, altText } from './labels.js';
 import { wrap, loaded, update } from './loop.js';
-  const moonAgeOn = day => {
-    const jd = Date.UTC(YEAR, 0, day, 3) / 864e5 + 2440587.5;       // noon in Japan
-    return ((jd - 2451550.26) % LUNATION + LUNATION) % LUNATION;
-  };
   // A leap year has 366 days. The sun's declination takes the day number as it is.
   const setYear = y => {
     setYEAR(Math.min(YEAR_MAX, Math.max(YEAR_MIN, y)));
@@ -24,8 +20,8 @@ import { wrap, loaded, update } from './loop.js';
   const dayOf = d => Math.min(+date.max,
     Math.round((new Date(d.getFullYear(), d.getMonth(), d.getDate()) - new Date(d.getFullYear(), 0, 0)) / 864e5));
   if (!date.hasAttribute('value')) date.value = dayOf(new Date());
-  if (!moon.hasAttribute('value')) moon.value = moonAgeOn(+date.value);
-  date.addEventListener('input', () => { moon.value = moonAgeOn(+date.value); });
+  if (!moon.hasAttribute('value')) moon.value = moonAgeOn(YEAR, +date.value);
+  date.addEventListener('input', () => { moon.value = moonAgeOn(YEAR, +date.value); });
   // Each slider sets its own part of the state: moving one does not round
   // the others (while playing, the time and the moon's age run unrounded).
   const sliders = { time: 'time', date: 'day', moon: 'moonAge', haze: 'haze',
@@ -229,7 +225,7 @@ import { wrap, loaded, update } from './loop.js';
     try { localStorage.setItem('sky.pixels', pixels.value); } catch (err) {}
     update();
   });
-  if (params.has('date') && !params.has('moon')) moon.value = moonAgeOn(+date.value);
+  if (params.has('date') && !params.has('moon')) moon.value = moonAgeOn(YEAR, +date.value);
 
   // The altitude: a slider on a row of its own, as long as the panel. Up to
   // ALT_LINEAR it is even in km, a step (of the arrow keys too) ALT_STEP, 20 m:
@@ -492,7 +488,7 @@ import { wrap, loaded, update } from './loop.js';
       - Date.UTC(d.getUTCFullYear(), 0, 0)) / 864e5)) : dayOf(d);
     clock = utc ? d.getUTCHours() + d.getUTCMinutes() / 60 + (d.getUTCSeconds() + d.getUTCMilliseconds() / 1000) / 3600
       : d.getHours() + d.getMinutes() / 60 + (d.getSeconds() + d.getMilliseconds() / 1000) / 3600;
-    moonClock = moonAgeOn(day);
+    moonClock = moonAgeOn(YEAR, day);
     shiftClock = 0;
     setTime(atStep(clock), day, moonClock, 0);
     rate.value = pace = 1;
