@@ -149,7 +149,7 @@ part's lines, so an error on it names a line past the root's end.
 | `night.glsl` | `hash3`, `noise3`, the moon's disc (`moonPixel`), the star catalogue's cells, the Milky Way, the zodiacal light, `glowSeen`. |
 | `light.glsl` | The phase functions; the light the air scatters towards the eye (`addLight`, `addSharp`, `lightOnce`); `airDeck`. |
 | `air-table.glsl` | `tAir`, `lutD`, `lutRay`; the air's table (`Q_AIR_LUT`, `AIR_LUT`): its axes, slices and reads. |
-| `helpers.glsl` | Small functions the later parts use: the planet's shadow (`shadowSpan`), `hash` (included from `glsl/hash.glsl`, shared with `mean.glsl`, `show.glsl` and `enlarge.glsl`), `ign`, the view from the aircraft (`eyeSphere`, `airIn`, `orbitShare`), the airglow's depth, `ihash`. |
+| `helpers.glsl` | Small functions the later parts use: the planet's shadow (`shadowSpan`), `hash` (included from `glsl/hash.glsl`, shared with `mean.glsl`, `show.glsl` and `enlarge.glsl`), `ign`, the view from the aircraft (`eyeSphere`, `airIn`, `orbitShare`), the airglow's depth, `ihash` (included from `glsl/ihash.glsl`, shared with `noise.glsl`, `rolls.glsl`, `ice.glsl`, `waves.glsl` and `far.glsl`). |
 | `clouds/weather.glsl` | The low clouds' constants, `eye()`, `LONG_N`, `UNSEEN`, the shape's state, the weather at large, the cells from orbit (`CELLS`), the layer's record (`Layer`), the heads. |
 | `clouds/shape.glsl` | `cloudShape`, `cloudField`, `cloudExtinction`, `cloudDensity`. |
 | `clouds/maps.glsl` | The clouds' depth maps: their uniforms, axes and reads (`mapAt`, `mapDepth`). |
@@ -9039,7 +9039,7 @@ as the cirrus reads it.
 
 Their random numbers come from one integer hash, `ihash`: Wellons'
 lowbias32 (two rounds of xor-shift and multiply, from hash-prospector, in
-the public domain). The `noise` and `ice` shaders hash a lattice cell's
+the public domain), in [`ihash.glsl`](../glsl/ihash.glsl). The `noise` and `ice` shaders hash a lattice cell's
 coordinates, packed into one word, plus the seed; the `rolls` shader a texel's number (its noise); the `waves` shader the
 number of the wave; `fs` the lattices of its noise and the patches of the cirrus's fibres. The word, and its low 21 and 10 bits moved up, are
 three random numbers, with 11, 11 and 10 bits of their own. The cirrus's

@@ -12,15 +12,7 @@ uniform float uZ;
 uniform vec2 uSize;
 out vec4 outColor;
 
-// An integer hash: Wellons' lowbias32, as in the noise shader.
-uint ihash(uint x) {
-  x ^= x >> 16u;
-  x *= 0x7feb352du;
-  x ^= x >> 15u;
-  x *= 0x846ca68bu;
-  x ^= x >> 16u;
-  return x;
-}
+#include "ihash.glsl"
 
 // ---------- The cirrus's ice ----------
 // A tile of ICE_KM square (half a unit of the cirrus's frame). The ice is

@@ -13,16 +13,7 @@ uniform vec4 uLobes[128];
 uniform vec2 uTower;
 out vec4 outColor;
 
-// An integer hash: xor-shifts and multiplies, Wellons' lowbias32
-// (hash-prospector, public domain). Inputs one apart give unrelated words.
-uint ihash(uint x) {
-  x ^= x >> 16u;
-  x *= 0x7feb352du;
-  x ^= x >> 15u;
-  x *= 0x846ca68bu;
-  x ^= x >> 16u;
-  return x;
-}
+#include "ihash.glsl"
 
 // Three random numbers (0 to 1) for a lattice point; the lattice repeats
 // every `period` points (at most 1024). One hash of the cell, its

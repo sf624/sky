@@ -9,11 +9,11 @@ import { shaderLoader as referenceShaderLoader } from '../ref/air.mjs';
 
 // Each filename's index is its source number in the joined text.
 const shaderSources = [
-  ['noise', ['noise.glsl']],
-  ['rolls', ['rolls.glsl']],
-  ['ice', ['ice.glsl']],
-  ['waves', ['waves.glsl']],
-  ['far', ['far.glsl']],
+  ['noise', ['noise.glsl', 'ihash.glsl']],
+  ['rolls', ['rolls.glsl', 'ihash.glsl']],
+  ['ice', ['ice.glsl', 'ihash.glsl']],
+  ['waves', ['waves.glsl', 'ihash.glsl']],
+  ['far', ['far.glsl', 'ihash.glsl']],
   ['aurora', ['aurora.glsl']],
   ['fs', [
     'scene.glsl',
@@ -25,6 +25,7 @@ const shaderSources = [
     'scene/air-table.glsl',
     'scene/helpers.glsl',
     'hash.glsl',
+    'ihash.glsl',
     'scene/clouds/weather.glsl',
     'scene/clouds/shape.glsl',
     'scene/clouds/maps.glsl',
