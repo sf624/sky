@@ -41,8 +41,12 @@ export function solver({ grid, size, eye, light, pitch, tan }) {
   // A jittered pixel. Accumulate the first and later orders of sunlight
   // separately. Keep escape weights by hemisphere so that one set of paths
   // can also test other sky and ground radiances. A miss contributes zero.
-  return (x, y, width, height, paths) => {
+  // With breakdown, append sunlight at cloud collision 2 and at 3+ (n starts
+  // at zero). Like one and many, both are radiance per unit solar irradiance
+  // (sr^-1), averaged over all paths. No air scattering or boundary light.
+  return (x, y, width, height, paths, breakdown = false) => {
     const random = rng(1 + y * width + x);
+    const orders = breakdown === true ? [0, 0] : null;
     let one = 0, many = 0, up = 0, down = 0, hits = 0;
     for (let sample = 0; sample < paths; sample++) {
       const u = (2 * (x + random()) - width) * tan / height;
@@ -65,6 +69,7 @@ export function solver({ grid, size, eye, light, pitch, tan }) {
           const value = weight * phase(dx * sx + dy * sy + dz * sz);
           if (n) many += value;
           else one += value;
+          if (orders && n) orders[n === 1 ? 0 : 1] += value;
         }
         px = ox; py = oy; pz = oz;
         if (n >= 40) { // Russian roulette for long paths.
@@ -82,6 +87,8 @@ export function solver({ grid, size, eye, light, pitch, tan }) {
         dy = dy * mu + h * rise;
       }
     }
-    return [one, many, up, down, hits].map(v => v / paths);
+    const result = [one, many, up, down, hits];
+    if (orders) result.push(...orders);
+    return result.map(v => v / paths);
   };
 }

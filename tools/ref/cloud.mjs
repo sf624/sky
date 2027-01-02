@@ -5,11 +5,20 @@ import path from 'node:path';
 import { readPng, writePng } from '../lib/png.mjs';
 import { solver } from './cloud-mc.mjs';
 
-const [dir, count = '2048'] = process.argv.slice(2), paths = Number(count);
+const [dir, count = '2048', mode, ...coords] = process.argv.slice(2), paths = Number(count);
 if (!dir || !Number.isSafeInteger(paths) || paths < 1) throw Error('usage: node tools/ref/cloud.mjs DIR [PATHS]');
 const file = name => path.join(dir, name);
 const camera = JSON.parse(fs.readFileSync(file('camera.json')));
 const sample = solver({ ...camera, grid: fs.readFileSync(file('grid.bin')) });
+if (mode !== undefined) {
+  const [x, y] = coords.map(Number);
+  if (mode !== '--probe' || !/^[0-9]+$/.test(count) ||
+      coords.length !== 2 || !coords.every(v => /^\d+$/.test(v)) || x >= 160 || y >= 90)
+    throw Error('usage: node tools/ref/cloud.mjs DIR PATHS --probe X Y');
+  const values = sample(x, y, 160, 90, paths, true);
+  fs.writeSync(1, JSON.stringify({ x, y, paths, values }) + '\n');
+  process.exit(0);
+}
 const page = readPng(file('page.png'));
 const w = 160, h = 90, rgb = new Uint8Array(w * h * 3);
 if (page.w !== w * 8 || page.h !== h * 8) throw Error('Expected a 1280 x 720 capture');
