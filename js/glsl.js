@@ -41,8 +41,9 @@
   //   part's lines would count as lines of the file around it.) A directive
   //   right before another is left out, and none comes after a file's last
   //   line. So a compiler's message names the file and its line (nameLog),
-  //   except on an #elif, #else or #endif of the root that ends a skipped
-  //   branch holding a part: no directive can reach that line, and its
+  //   except on an #elif, #else or #endif of a file with includes that ends
+  //   a skipped branch holding a part or a #line directive: no directive
+  //   can reach that line, and its
   //   number is too large.
   //   The #version line must come first: a root's line 1 is its #version
   //   line, and withDefines puts `#line 2 0` after the defines.

@@ -28,12 +28,7 @@ float luma(vec3 c) {
 }
 
 #ifdef SHARPEN
-// hash12 of "Hash without Sine" by David Hoskins (MIT): see THIRD_PARTY_NOTICES.md.
-float hash(vec2 p) {
-  vec3 p3 = fract(vec3(p.xyx) * 0.1031);
-  p3 += dot(p3, p3.yzx + 33.33);
-  return fract((p3.x + p3.y) * p3.z);
-}
+#include "hash.glsl"
 
 // Contrast-adaptive sharpening: each pixel moves away from the mean of its
 // four neighbours, by as much as keeps it within 0 and 1 where they are

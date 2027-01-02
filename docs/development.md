@@ -831,7 +831,8 @@ wing uses `wingVertex` in `js/seat.js`.
 
 A file that several shaders include stands directly in `glsl/`, like
 `tone.glsl` for the scene, meter, dazzle, wing and pane, or
-`window.glsl` for the pane and dazzle. List it once in the parts
+`window.glsl` for the pane and dazzle. The scene, `mean`, `show` and
+`enlarge` share `hash.glsl`. List it once in the parts
 of each root that includes it and preload it once. The scene's own
 parts below the root `glsl/scene.glsl` are in
 `glsl/scene/` (the table of the parts is in
@@ -873,8 +874,9 @@ that the root includes before every part that uses it.
   scene/clouds/shadows.glsl:9: 'x' : undeclared identifier`. The line is
   the file's own, in every program and with or without the middle
   clouds. One exception: an error on an `#elif`, `#else` or `#endif` line
-  of `glsl/scene.glsl` that ends a branch the program skips gives a number
-  past the root's end: look at those frame lines. A
+  of a file with includes (such as `mean.glsl` or `enlarge.glsl`)
+  that ends a branch the program skips can give a number that is too large:
+  look at those frame lines. A
   log in another form than `ERROR: source:line:` (a link's, another
   browser's) is shown as the driver gave it. A program that a level
   needs and that does not compile fails that level: the message lists

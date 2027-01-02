@@ -43,12 +43,7 @@ layout(location = 1) out vec4 outAux;
 
 const float RG = 6360.0;        // ground radius, km
 
-// hash12 of "Hash without Sine" by David Hoskins (MIT): see THIRD_PARTY_NOTICES.md.
-float hash(vec2 p) {
-  vec3 p3 = fract(vec3(p.xyx) * 0.1031);
-  p3 += dot(p3, p3.yzx + 33.33);
-  return fract((p3.x + p3.y) * p3.z);
-}
+#include "hash.glsl"
 
 // The code of a distance (see distanceCode in the other shader) as one
 // number from 0 to 1, and one over the distance (km; 0: infinitely far).

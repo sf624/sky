@@ -29,12 +29,7 @@ bool shadowSpan(vec3 o, vec3 d, float tmax, vec3 s, inout float sa, inout float 
   return true;
 }
 
-// hash12 of "Hash without Sine" by David Hoskins (MIT): see THIRD_PARTY_NOTICES.md.
-float hash(vec2 p) {
-  vec3 p3 = fract(vec3(p.xyx) * 0.1031);
-  p3 += dot(p3, p3.yzx + 33.33);
-  return fract((p3.x + p3.y) * p3.z);
-}
+#include "hash.glsl"
 
 // After Jimenez (2014), "Next Generation Post Processing in Call of Duty: Advanced Warfare".
 // Interleaved gradient noise, from a phase of its own for each pixel (a

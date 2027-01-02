@@ -15,7 +15,7 @@ import { assemble } from './glsl.js';
   // assemble in glsl.js), by that file, relative to glsl/. They are listed
   // here, not read from the root, so that all are fetched in one round trip
   // with the shaders' own files. (A unit test keeps each list equal to the
-  // root's includes and to the files on disk.)
+  // root's includes, nested ones too, and to the files on disk.)
   const SHADER_PARTS = {
     'scene.glsl': [
       'scene/head.glsl',
@@ -25,6 +25,7 @@ import { assemble } from './glsl.js';
       'scene/light.glsl',
       'scene/air-table.glsl',
       'scene/helpers.glsl',
+      'hash.glsl',
       'scene/clouds/weather.glsl',
       'scene/clouds/shape.glsl',
       'scene/clouds/maps.glsl',
@@ -54,6 +55,9 @@ import { assemble } from './glsl.js';
     'meter.glsl': ['tone.glsl'],
     'wing.glsl': ['tone.glsl'],
     'pane.glsl': ['tone.glsl', 'window.glsl'],
+    'mean.glsl': ['hash.glsl'],
+    'show.glsl': ['hash.glsl'],
+    'enlarge.glsl': ['hash.glsl'],
   };
   // Every shader file the page fetches, relative to glsl/ (a file of a
   // subfolder as 'scene/sea.glsl'): each shader's own, then the files it
