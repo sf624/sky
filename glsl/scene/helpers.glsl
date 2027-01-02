@@ -111,12 +111,4 @@ float airglowDepth(vec3 o, vec3 d, float tmax) {
   return 0.5 * (inside.w - inside.x) / (AIRGLOW.w - AIRGLOW.x) + 0.5 * (inside.z - inside.y) / (AIRGLOW.z - AIRGLOW.y);
 }
 
-// An integer hash: Wellons' lowbias32, as in the noise shader.
-uint ihash(uint x) {
-  x ^= x >> 16u;
-  x *= 0x7feb352du;
-  x ^= x >> 15u;
-  x *= 0x846ca68bu;
-  x ^= x >> 16u;
-  return x;
-}
+#include "ihash.glsl"

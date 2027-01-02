@@ -110,7 +110,9 @@ test("every shader joins from the files on disk: every include resolves, none tw
   }
   // A part in a shader's folder belongs to that shader; the shared parts stand directly in glsl/.
   const all = Object.values(joined).flatMap((r) => r.files);
-  assert.deepEqual([...new Set(all.filter((f, i) => all.indexOf(f) !== i))], ['hash.glsl', 'tone.glsl', 'window.glsl']);
+  assert.deepEqual([...new Set(all.filter((f, i) => all.indexOf(f) !== i))].sort(), ['hash.glsl', 'ihash.glsl', 'tone.glsl', 'window.glsl']);
+  assert.deepEqual(Object.keys(joined).filter(f => joined[f].files.includes('ihash.glsl')).sort(),
+    ['far.glsl', 'ice.glsl', 'noise.glsl', 'rolls.glsl', 'scene.glsl', 'waves.glsl']);
   assert.deepEqual(Object.keys(joined).filter(f => joined[f].files.includes('hash.glsl')).sort(),
     ['enlarge.glsl', 'mean.glsl', 'scene.glsl', 'show.glsl']);
   assert.deepEqual(Object.keys(joined).filter(f => joined[f].files.includes('window.glsl')), ['dazzle.glsl', 'pane.glsl']);
@@ -187,10 +189,20 @@ test('midLines on each file and then the join gives the lines of the joined text
 
 // ---- Each line's place in the compiler's messages ----
 
+// The conditions of #if and #elif that places() evaluates: defined(X), !defined(X), defined(X) || defined(Y) || …
+const CONDITION = /^(?:!\s*defined\s*\(\s*\w+\s*\)|defined\s*\(\s*\w+\s*\)(?:\s*\|\|\s*defined\s*\(\s*\w+\s*\))*)$/;
+const definedIn = (e) => (CONDITION.test(e) ? [...e.matchAll(/defined\s*\(\s*(\w+)\s*\)/g)].map((m) => m[1]) : null);
+
+// The names that a text's frames ask for, in #ifdef, #ifndef and the conditions above.
+function askedNames(text) {
+  return [...new Set([...text.matchAll(/^\s*#\s*(ifdef|ifndef|if|elif)\b(.*)$/gm)].flatMap(([, kind, rest]) =>
+    (kind === 'ifdef' || kind === 'ifndef' ? rest.trim().match(/^\w+/) : definedIn(rest.trim())) ?? []))];
+}
+
 // Where the compiler takes each line of a text to be, as a GLSL ES 3.00 preprocessor counts: `#line L S` makes the
 // next line line L of source S, and every line after it, taken or skipped, counts one more. A #line in a branch that
 // is skipped does nothing. Branches are taken or skipped by the frames that ask whether a name is defined (#ifdef,
-// #ifndef, #if defined(X), #elif defined(X), #else, #endif), with the names of `defined` (a Set) and of the #define
+// #ifndef, #if and #elif of a CONDITION, #else, #endif), with the names of `defined` (a Set) and of the #define
 // lines taken on the way. A frame that asks anything else (#if Q_GOLD), or about a name not in `asks` (a Set; all
 // names if null), is "open": each of its branches is read as taken (from an #elif that asks anything else on, too),
 // and it must hold no #line there. (A frame without #line does not change the count: its lines are checked in
@@ -202,7 +214,7 @@ function places(text, defined, asks = null) {
   let source = 0, line = 1, skippedLine = false;
   const taking = (fs = frames) => fs.every((f) => f.now);
   const known = (n) => !asks || asks.has(n);
-  const test = (e) => { const m = /^(!?)\s*defined\s*\(\s*(\w+)\s*\)$/.exec(e); return m && known(m[2]) ? names.has(m[2]) !== !!m[1] : null; };
+  const test = (e) => { const n = definedIn(e); return n && n.every(known) ? n.some((x) => names.has(x)) !== e.startsWith('!') : null; };
   for (const l of text.replace(/\n$/, '').split('\n')) {
     const d = /^\s*#\s*(\w+)\s*(.*)$/.exec(l), [kind, rest] = d ? [d[1], d[2].trim()] : [];
     let taken = taking();
@@ -241,6 +253,22 @@ test('places: the counting of a preprocessor, on small texts', () => {
   assert.throws(() => places('#if Q\n#line 1 1\n#endif', new Set()), /#line in a frame of another test/);
 });
 
+test('places and askedNames: an OR of defined calls in every combination; other expressions stay strict', () => {
+  const text = '#if defined(Z)\nz\n#elif defined(A) || defined ( B )\n#line 10 1\na\n#else\n#line 20 2\nb\n#endif';
+  const asked = askedNames(text);
+  assert.deepEqual(asked, ['Z', 'A', 'B']);
+  for (const [set, want] of [[[], '2:20'], [['A'], '1:10'], [['B'], '1:10'], [['A', 'B'], '1:10']]) {
+    const got = places(text, new Set(set), new Set(asked)).filter((p, i) => p.taken && ['a', 'b'].includes(text.split('\n')[i]));
+    assert.deepEqual(got.map((p) => p.at.join(':')), [want], set.join(' '));
+  }
+  for (const e of ['defined(A) || Q', 'defined(A) && defined(B)', 'defined(A) || !defined(B)', 'defined(A) || defined(B) && Q', 'defined(A) ||']) {
+    assert.deepEqual(askedNames(`#if ${e}`), [], e);
+    assert.throws(() => places(`#if ${e}\n#line 1 1\n#endif`, new Set(['A'])), /#line in a frame of another test/, e);
+  }
+  // A name that is not asked for leaves the whole OR open, even if another name in it is defined.
+  assert.throws(() => places('#if defined(A) || defined(B)\n#line 1 1\n#endif', new Set(['A']), new Set(['A'])), /#line in a frame of another test/);
+});
+
 // The place of each line of a file in the joined text, from the files themselves: [source, line] for each line that
 // is not an include, in the order of the text (an include gives its file's lines in its place).
 function origins(file, files) {
@@ -254,7 +282,7 @@ test("every line of every program's text keeps its file's place: every set of th
   // No file holds a #line of its own, and no part defines a name that the root asks for.
   for (const [f, t] of TEXTS) assert.ok(!/^\s*#\s*line\b/m.test(t), `${f} holds a #line`);
   for (const [file, r] of Object.entries(joined)) {
-    const asked = [...new Set([...TEXTS.get(file).matchAll(/^\s*#\s*(?:ifn?def\s+(\w+)|(?:el)?if\s+defined\s*\(\s*(\w+)\s*\))/gm)].map((m) => m[1] || m[2]))];
+    const asked = askedNames(TEXTS.get(file));
     for (const f of r.files.slice(1)) for (const n of asked) assert.ok(!new RegExp(`^\\s*#\\s*(define|undef)\\s+${n}\\b`, 'm').test(TEXTS.get(f)), `${f} defines ${n}`);
     const want = origins(file, r.files);
     // Every set of the names the root asks for (fragment() in renderer.js gives each program one of them), with

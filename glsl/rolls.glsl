@@ -65,15 +65,7 @@ void main() {
   outColor = vec4(eps, cos(th), sin(th), q * q);
 }
 #elif defined(ROLL_SEED)
-// (lowbias32, as in the other shaders.)
-uint ihash(uint x) {
-  x ^= x >> 16u;
-  x *= 0x7feb352du;
-  x ^= x >> 15u;
-  x *= 0x846ca68bu;
-  x ^= x >> 16u;
-  return x;
-}
+#include "ihash.glsl"
 float unit(uint h) { return (float(h >> 8u) + 0.5) / 16777216.0; }
 // White noise, a normal deviate of 0.01 a texel (Box and Muller's, from two words of the hash).
 void main() {

@@ -832,7 +832,8 @@ wing uses `wingVertex` in `js/seat.js`.
 A file that several shaders include stands directly in `glsl/`, like
 `tone.glsl` for the scene, meter, dazzle, wing and pane, or
 `window.glsl` for the pane and dazzle. The scene, `mean`, `show` and
-`enlarge` share `hash.glsl`. List it once in the parts
+`enlarge` share `hash.glsl`; `noise`, `rolls`, `ice`, `waves`, `far` and the
+scene share `ihash.glsl`. List it once in the parts
 of each root that includes it and preload it once. The scene's own
 parts below the root `glsl/scene.glsl` are in
 `glsl/scene/` (the table of the parts is in
@@ -874,7 +875,7 @@ that the root includes before every part that uses it.
   scene/clouds/shadows.glsl:9: 'x' : undeclared identifier`. The line is
   the file's own, in every program and with or without the middle
   clouds. One exception: an error on an `#elif`, `#else` or `#endif` line
-  of a file with includes (such as `mean.glsl` or `enlarge.glsl`)
+  of a file with includes (such as `mean.glsl`, `enlarge.glsl` or `rolls.glsl`)
   that ends a branch the program skips can give a number that is too large:
   look at those frame lines. A
   log in another form than `ERROR: source:line:` (a link's, another
@@ -991,8 +992,6 @@ The shaders must run on any WebGL2. The code keeps these rules:
     `LN_FLUX_MAX`, `WEATHER_KM`, `BIG_KM`, `BIG_NEAR` (1250 km, `x` of
     the vector in `fs`) and `ISUN` (20, also in the JS's `sunlitLevel`, `exposure.js`). `RG`
     is also in the `mean` shader.
-  - The integer hash `ihash` (lowbias32): in the `noise`, `rolls`, `ice`,
-    `waves`, `far` and `fs` shaders.
   - The map of the rolls: eight texels to a roll (`IH2`, `IH6` in the
     `rolls` shader; `ROLL_TEXEL` in the JS, from which `fs` gets
     `Q_ROLL_KM`, 128 at `max`); its channels (`ROLL_MAP` in the `rolls`
