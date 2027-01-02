@@ -886,11 +886,11 @@ The shaders must run on any WebGL2. The code keeps these rules:
   `textureGrad` or `texelFetch`, never `texture`. Inside loops and branches
   the implicit derivatives that `texture` needs are undefined, and most of
   the scene is loops and branches.
-- **No reversed `smoothstep`.** `smoothstep(edge0, edge1, x)` is undefined
-  when `edge0 >= edge1`. Write `1.0 - smoothstep(lo, hi, x)`. The rule
-  holds for new code. Two old ones remain in `main`: the sun's disc
-  (`smoothstep(0.0050, 0.0043, …)`) and the moon's edge
-  (`smoothstep(1.0, 1.0 - 1.5 * pix / MOON_R, rm)`).
+- **Ordered `smoothstep` edges.** The result is undefined if `edge0 >= edge1`.
+  For `lo < hi`, use `1.0 - smoothstep(lo, hi, x)` for a decreasing ramp or
+  reflect the inputs with `smoothstep(-hi, -lo, -x)`. The sun disc and the moon
+  glare veil (25° to 45°) in `glsl/scene/main.glsl` use reflected inputs.
+  The lunar limb in `glsl/scene/night.glsl` uses `1.0 - smoothstep(...)`.
 - **No constant-alpha blending.** Some drivers ignore the alpha of
   `blendColor`, so `CONSTANT_ALPHA` and `ONE_MINUS_CONSTANT_ALPHA` leave the
   picture as it was. The mean over frames is computed in a shader, with
