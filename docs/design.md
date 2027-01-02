@@ -458,7 +458,9 @@ counts. After six seconds the page shows elapsed time.
 3. **Hand-over and errors.** The hero's `data-sky` becomes `ready` once
    the renderer is available. A page that cannot load the module or a
    required file reports the error and offers **Try again**, which
-   reloads the page. A shader or data file that fails names the file.
+   reloads the page. Each shader or data file has a 30-second deadline
+   covering its response and body. A file failure sets `data-sky` to
+   `failed` and shows the file's path and the reason on screen.
    Changing the quality cannot repair the download. A failure while
    building the renderer can instead trigger a lower quality level
    (see [Quality levels](#quality-levels)). The page keeps the downloaded

@@ -63,6 +63,8 @@ import { assemble } from './glsl.js';
   // bytes: the star catalogue (data/stars.md says what it holds).
   const STARS = 'stars.bin';
   const DATA_FILES = [STARS];
+  // One deadline per resource, including both the response and its body.
+  const RESOURCE_WAIT_MS = 30000;
   // The address of a file, relative to this module, so that the page works
   // under any path (the site's root, pr/N/). On the published copy, the
   // commit it was built from (<meta name="sky-version">, written by
@@ -99,39 +101,65 @@ import { assemble } from './glsl.js';
   let shaders = new Map(), data = new Map(), loading = null;
   // Fetches every file at once (the shaders' as text, the data files' as
   // bytes), then joins the shaders. The promise fails, with the file's name,
-  // if one does not load (a status other than 200 to 299, or no network);
-  // the start then fails as any failed start does. (A handler is put on it
-  // at once: the start reads it only after the first paint.)
+  // if one does not load or exceeds its deadline. A handler is put on it
+  // at once: the start reads it only after the first paint.
   function loadShaders(get = fetch, version = pageVersion(), progress) {
     const files = new Map(), bytes = new Map();
+    const pending = new Set();
     const total = SHADER_FILES.length + DATA_FILES.length;
     if (progress) progress(0, total);
-    const one = (what, file, read, keep) => get(fileUrl(file, version))
-      .then(res => {
+    const one = async (what, file, read, keep) => {
+      const stop = new AbortController();
+      const failed = `The ${what} ${file} did not load`;
+      let timer, cancel, abortError;
+      // The race also settles if a fetch or body reader ignores the signal.
+      const cancelled = new Promise((_, reject) => {
+        cancel = error => {
+          abortError = error;
+          clearTimeout(timer);
+          reject(error);
+          stop.abort(error);
+        };
+        timer = setTimeout(() => {
+          const error = new Error(`${failed}: timed out after ${RESOURCE_WAIT_MS} ms`);
+          error.name = 'TimeoutError';
+          cancel(error);
+        }, RESOURCE_WAIT_MS);
+      });
+      pending.add(cancel);
+      const fetchAndRead = async () => {
+        const res = await get(fileUrl(file, version), { signal: stop.signal });
+        if (stop.signal.aborted) throw abortError;
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         return read(res);
-      })
-      .then(value => {
-        keep(value);
-        if (progress) progress(files.size + bytes.size, total);
-      }, err => {
+      };
+      let value;
+      try {
+        value = await Promise.race([cancelled, fetchAndRead()]);
+      } catch (err) {
         progress = null;
-        const said = new Error(`The ${what} ${file} did not load: ${err && err.message || err}`);
-        console.error(said);
-        throw said;
-      });
+        if (stop.signal.aborted) throw abortError;
+        throw new Error(`${failed}: ${err && err.message || err}`, { cause: err });
+      } finally {
+        pending.delete(cancel);
+        clearTimeout(timer);
+      }
+      keep(value);
+      if (progress) progress(files.size + bytes.size, total);
+    };
     loading = Promise.all([
       ...SHADER_FILES.map(file => one('shader file', `glsl/${file}`, res => res.text(), text => { files.set(file, text); })),
       ...DATA_FILES.map(file => one('data file', `data/${file}`, res => res.arrayBuffer(), buffer => { bytes.set(file, buffer); })),
     ])
       .then(() => {
-        try {
-          shaders = joinShaders(files);
-        } catch (err) {
-          console.error(err);
-          throw err;
-        }
+        shaders = joinShaders(files);
         data = bytes;
+      })
+      .catch(err => {
+        progress = null;
+        for (const cancel of pending) cancel(err);
+        console.error(err);
+        throw err;
       });
     loading.catch(() => {});
     return loading;

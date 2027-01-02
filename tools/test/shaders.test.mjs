@@ -192,3 +192,281 @@ test("a preload link for each file the loader fetches, at the loader's address a
   const sha = 'abcdef1', out = stampPage(html, sha, pageModules(ROOT), shaderFilesOnDisk(ROOT), dataFilesOnDisk(ROOT));
   assert.deepEqual(links(out).map((href) => new URL(href, page).href), FETCHED.map((f) => url(f, sha)));
 });
+
+function resourceTimers(t) {
+  const timers = new Map();
+  t.mock.method(globalThis, 'setTimeout', (expire, delay) => {
+    timers.set(expire, delay);
+    return expire;
+  });
+  t.mock.method(globalThis, 'clearTimeout', expire => timers.delete(expire));
+  return timers;
+}
+
+const resourceResponse = {
+  ok: true,
+  text: async () => 'shader source',
+  arrayBuffer: async () => new Uint8Array([1, 2, 3]).buffer,
+};
+
+for (const [file, stalledRead] of [
+  ['glsl/noise.glsl', null],
+  ['glsl/noise.glsl', 'text'],
+  ['data/stars.bin', 'arrayBuffer'],
+]) {
+  test(`the resource deadline aborts a stalled ${stalledRead ?? 'fetch'} for ${file} and an explicit load recovers`, async t => {
+    const timers = resourceTimers(t), asked = [], reports = [], aborted = [];
+    const stalled = new Promise(() => {});
+    let signal, deadline, readStarted = false, othersFinished;
+    const others = new Promise(resolve => { othersFinished = resolve; });
+    const get = async (url, options) => {
+      asked.push(url);
+      if (!url.endsWith(`/${file}`)) return resourceResponse;
+      signal = options.signal;
+      deadline = [...timers.keys()].at(-1);
+      signal.addEventListener('abort', () => aborted.push(signal.reason), { once: true });
+      if (!stalledRead) return stalled;
+      return { ...resourceResponse, [stalledRead]: () => {
+        readStarted = true;
+        return stalled;
+      } };
+    };
+
+    const [{ first, error }, said] = await quiet(async () => {
+      const first = loadShaders(get, '', (n, total) => {
+        reports.push([n, total]);
+        if (n === FETCHED.length - 1) othersFinished();
+      });
+      assert.equal(shadersLoaded(), first);
+      await others;
+      assert.equal(asked.length, FETCHED.length);
+      assert.equal(readStarted, Boolean(stalledRead));
+      assert.equal(signal.aborted, false);
+      assert.equal(timers.size, 1);
+      const [[expire, delay]] = timers;
+      assert.equal(expire, deadline);
+      assert.ok(Number.isFinite(delay) && delay > 0);
+      expire();
+      const error = await first.catch(err => err);
+      return { first, error };
+    });
+
+    const kind = file.startsWith('glsl/') ? 'shader' : 'data';
+    assert.ok(error instanceof Error);
+    assert.equal(error.name, 'TimeoutError');
+    assert.ok(error.message.startsWith(`The ${kind} file ${file} did not load: timed out`));
+    assert.equal(signal.aborted, true);
+    assert.deepEqual(aborted, [error]);
+    assert.deepEqual(said, [error.message]);
+    assert.equal(timers.size, 0);
+    assert.deepEqual(reports, Array.from({ length: FETCHED.length }, (_, n) => [n, FETCHED.length]));
+    assert.equal(shadersLoaded(), first);
+    await assert.rejects(shadersLoaded(), err => err === error);
+
+    const retry = loadShaders(async () => resourceResponse, '');
+    assert.equal(shadersLoaded(), retry);
+    await retry;
+    assert.equal(shaderText('noise'), 'shader source\n');
+    assert.deepEqual(starBytes(), new Uint8Array([1, 2, 3]));
+    assert.equal(timers.size, 0);
+  });
+}
+
+test('a resource failure cancels a pending sibling and clears all deadlines', async t => {
+  const timers = resourceTimers(t), cause = new TypeError('Failed to fetch');
+  let pendingSignal;
+  const [error, said] = await quiet(() => loadShaders((url, { signal }) => {
+    if (url.endsWith('/glsl/noise.glsl')) throw cause;
+    if (url.endsWith('/data/stars.bin')) {
+      pendingSignal = signal;
+      return new Promise(() => {});
+    }
+    return Promise.resolve(resourceResponse);
+  }, '').catch(err => err));
+  assert.equal(error.message, 'The shader file glsl/noise.glsl did not load: Failed to fetch');
+  assert.equal(error.cause, cause);
+  assert.equal(pendingSignal.aborted, true);
+  assert.equal(pendingSignal.reason, error);
+  assert.deepEqual(said, [error.message]);
+  assert.equal(timers.size, 0);
+});
+
+function runPageSource(source, bindings) {
+  return new Function(...Object.keys(bindings), source)(...Object.values(bindings));
+}
+
+function startPage(t, shadersLoaded) {
+  const read = file => fs.readFileSync(path.join(ROOT, file), 'utf8');
+  const main = read('js/main.js');
+  const preload = main.match(/^shadersLoaded\(progress\.files\);$/m)[0];
+  const handover = main.match(/^    \.then\(\(\) => load\(device\)\)[\s\S]*$/m)[0];
+  const quality = read('js/quality.js').match(/^  async function load\(device\) \{[\s\S]*?^  function fail\(err\) \{[\s\S]*?^  \}/m)[0];
+  const retry = read('index.html').match(/^  const screen = document\.querySelector\('\.hero'\);\n  screen\.querySelector\('\.reload'\)\.addEventListener.*$/m)[0];
+  let why, click;
+  const status = { dataset: {}, after: el => { why = el; } };
+  const button = { addEventListener: (event, handler) => { assert.equal(event, 'click'); click = handler; } };
+  const hero = {
+    dataset: { sky: 'loading' }, classList: { add: t.mock.fn() },
+    querySelector: selector => ({ '.loading p': status, '.loading .why': why, '.reload': button })[selector],
+  };
+  const progress = { files: t.mock.fn(), update: t.mock.fn(), start: t.mock.fn(), stop: t.mock.fn() };
+  const reload = t.mock.fn(), makeSky = t.mock.fn(async () => ({})), freshContext = t.mock.fn();
+  const tried = [], noop = () => {};
+  const document = { querySelector: () => hero, createElement: () => ({}) };
+  const bindings = { hero, progress, shadersLoaded, setRender: noop, kick: noop, choice: 'high' };
+  const { load, fail } = runPageSource(quality + '\nreturn { load, fail };', {
+    ...bindings, tried, makeSky, freshContext, view: {}, timed: false, stats: null,
+    // Stub the failure handler's diagnostic context probe for the CPU test.
+    heroCanvas: { getContext: () => null }, showPicture: noop, document,
+    LANG: 'en', TEXT: { en: { failed: 'The sky could not be drawn' } },
+  });
+  runPageSource(retry, { document, location: { reload } });
+  // Start the real hand-over at the first-paint boundary with no device worker.
+  const waitForFiles = t.mock.fn(load);
+  const done = runPageSource(`${preload}\nreturn Promise.resolve()${handover}`, {
+    ...bindings, load: waitForFiles, fail, device: null, setLoaded: noop,
+    resumeClock: noop, showIntro: noop, wake: noop,
+  });
+  return { done, hero, status, reason: () => why.textContent, click, reload, progress, waitForFiles, makeSky, freshContext, tried };
+}
+
+for (const [file, stage] of [['glsl/noise.glsl', 'response'], ['data/stars.bin', 'body']]) {
+  test(`a stalled file ${stage} fails the page and Try again requests a reload`, async t => {
+    const first = await import(`../../js/shaders.js?page-timeout=${stage}`);
+    const savedDocument = Object.getOwnPropertyDescriptor(globalThis, 'document');
+    Object.defineProperty(globalThis, 'document', { configurable: true, value: { querySelector: () => null } });
+    t.after(() => {
+      if (savedDocument) Object.defineProperty(globalThis, 'document', savedDocument);
+      else delete globalThis.document;
+    });
+    const asked = [], timers = resourceTimers(t), stalled = new Promise(() => {});
+    const readBody = t.mock.fn(() => stalled);
+    let deadline, hang = true;
+    t.mock.method(globalThis, 'fetch', async url => {
+      asked.push(url);
+      if (!hang || !url.endsWith(`/${file}`)) return resourceResponse;
+      deadline = [...timers.keys()].at(-1);
+      return stage === 'body' ? { ...resourceResponse, arrayBuffer: readBody } : stalled;
+    });
+    const expected = FETCHED.map(f => new URL(`../../${f}`, import.meta.url).href);
+
+    const [failed] = await quiet(async () => {
+      const page = startPage(t, first.shadersLoaded);
+      assert.deepEqual(page.progress.files.mock.calls[0].arguments, [0, FETCHED.length]);
+      assert.deepEqual(asked, expected);
+      assert.deepEqual([...timers.values()], FETCHED.map(() => 30000));
+      const pending = first.shadersLoaded();
+      await Promise.resolve();
+      assert.equal(page.waitForFiles.mock.callCount(), 1);
+      assert.equal(page.hero.dataset.sky, 'loading');
+      assert.equal(readBody.mock.callCount(), stage === 'body' ? 1 : 0);
+      assert.deepEqual(asked, expected);
+      assert.equal(timers.get(deadline), 30000);
+      deadline();
+      await page.done;
+
+      const error = await pending.catch(err => err);
+      assert.equal(error.name, 'TimeoutError');
+      const kind = file.startsWith('glsl/') ? 'shader' : 'data';
+      assert.equal(error.message, `The ${kind} file ${file} did not load: timed out after 30000 ms`);
+      assert.equal(page.hero.dataset.sky, 'failed');
+      assert.deepEqual(page.hero.classList.add.mock.calls[0].arguments, ['failed']);
+      assert.equal(page.status.textContent, 'The sky could not be drawn');
+      assert.ok(page.reason().includes(error.message));
+      assert.equal(page.progress.update.mock.callCount(), 0);
+      assert.equal(page.freshContext.mock.callCount(), 0);
+      assert.equal(page.makeSky.mock.callCount(), 0);
+      assert.equal(page.progress.start.mock.callCount(), 0);
+      assert.deepEqual(page.tried, []);
+      assert.equal(timers.size, 0);
+      assert.equal(first.shadersLoaded(), pending);
+      await assert.rejects(first.shadersLoaded(), err => err === error);
+      assert.deepEqual(asked, expected);
+      return page;
+    });
+
+    failed.click();
+    assert.equal(failed.reload.mock.callCount(), 1);
+    assert.deepEqual(asked, expected);
+    hang = false;
+    const fresh = await import(`../../js/shaders.js?page-reload=${stage}`);
+    const reloaded = startPage(t, fresh.shadersLoaded);
+    await reloaded.done;
+    assert.equal(reloaded.hero.dataset.sky, 'ready');
+    assert.equal(reloaded.makeSky.mock.callCount(), 1);
+    assert.deepEqual(asked, [...expected, ...expected]);
+    assert.equal(timers.size, 0);
+  });
+}
+
+function useLegacyPageGlobals(t) {
+  class LegacyAbortController {
+    signal = Object.assign(new EventTarget(), { aborted: false });
+
+    abort() {
+      if (this.signal.aborted) return;
+      this.signal.aborted = true;
+      this.signal.dispatchEvent(new Event('abort'));
+    }
+  }
+
+  for (const [name, value] of Object.entries({
+    AbortController: LegacyAbortController,
+    document: { querySelector: () => null },
+  })) {
+    const saved = Object.getOwnPropertyDescriptor(globalThis, name);
+    Object.defineProperty(globalThis, name, { configurable: true, writable: true, value });
+    t.after(() => {
+      if (saved) Object.defineProperty(globalThis, name, saved);
+      else delete globalThis[name];
+    });
+  }
+}
+
+test('a visit loads with legacy abort signals', async t => {
+  const visit = await import('../../js/shaders.js?legacy=success');
+  useLegacyPageGlobals(t);
+  const timers = resourceTimers(t);
+  t.mock.method(globalThis, 'fetch', async () => resourceResponse);
+
+  const page = startPage(t, visit.shadersLoaded);
+  await quiet(() => page.done);
+
+  assert.equal(page.hero.dataset.sky, 'ready');
+  assert.equal(page.makeSky.mock.callCount(), 1);
+  assert.equal(visit.shaderText('noise'), 'shader source\n');
+  assert.deepEqual(visit.starBytes(), new Uint8Array([1, 2, 3]));
+  assert.equal(timers.size, 0);
+});
+
+test('a legacy abort signal preserves the timeout shown by the page', async t => {
+  const visit = await import('../../js/shaders.js?legacy=timeout');
+  useLegacyPageGlobals(t);
+  const timers = resourceTimers(t), file = 'glsl/noise.glsl';
+  // Keep the fetches in flight so the selected deadline fires first.
+  const stalled = new Promise(() => {});
+  let expire;
+  t.mock.method(globalThis, 'fetch', url => {
+    if (url.endsWith(`/${file}`)) expire = [...timers.keys()].at(-1);
+    return stalled;
+  });
+
+  await quiet(async () => {
+    const page = startPage(t, visit.shadersLoaded);
+    const pending = visit.shadersLoaded();
+    assert.equal(timers.get(expire), 30000);
+    expire();
+    await page.done;
+
+    const error = await pending.catch(err => err);
+    assert.ok(error instanceof Error);
+    assert.equal(error.name, 'TimeoutError');
+    assert.equal(error.message, `The shader file ${file} did not load: timed out after 30000 ms`);
+    assert.equal(page.hero.dataset.sky, 'failed');
+    assert.equal(page.status.textContent, 'The sky could not be drawn');
+    assert.ok(page.reason().includes(error.message));
+    assert.equal(page.makeSky.mock.callCount(), 0);
+    assert.equal(visit.shadersLoaded(), pending);
+    assert.equal(timers.size, 0);
+  });
+});
