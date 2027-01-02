@@ -2580,6 +2580,16 @@ seen from far above.)
   cones, the Worley cells of the noise, heads were soft lobes. Clamped all
   together, the seams' floor was the dome itself, smooth wherever two
   large seams met.)
+  Over the upward side of a dome the heads are read up to 50 m higher,
+  so that a crown over a thin neck comes down onto its cloud. The shift
+  grows from zero on the dome to its full extent 250 m outside it. From
+  100 m out the heads also lose the distance the crown came nearer the
+  dome, or it would swell. The inverse of the outward easing gives the
+  amount to take off before easing. The heads still fit inside `heapOut`.
+  In the neck, 20 to 240 m out, the 500 m and 250 m heads cut up to
+  half as deep as before. The effect fades out on steep flanks, small
+  heaps and towers. These distances are empirical. They help seat a
+  crown on its dome. Other loose puffs remain.
 - **Small heaps and loose pieces** (`RAG_*`). On a thin dome, two
   hollows between heads can meet. A row of separate round heads survives
   where a single heap should be. To see how small a heap is here, read
