@@ -4832,15 +4832,17 @@ binds a one-pixel texture for the scene's integer sampler.
   `webglcontextlost` sets `lost`. `alive` ends pending compile or fence waits,
   and tile work drops results at its loss checks. The index request and
   ordinary tile requests have no renderer-wide abort. The aerial layer
-  closes on loss or when `load` aborts a failed startup. `load` tries a
-  lower level if one is available. A [quality restart](#quality-levels)
-  drops the old draw function.
+  closes on loss or when the renderer's signal is aborted. A failed
+  startup aborts its attempt and tries a lower level if available.
+  A [quality restart](#quality-levels) also aborts the previous attempt
+  and drops its draw function. Aborting sets `lost` in that renderer,
+  so a late tile cannot bind its texture on the reused context.
   `freshContext` waits for restoration if lost, or requests loss and
   restoration when `WEBGL_lose_context` is available.
   The next `makeSky` creates its own storage and defers the pass again,
   keeping the page's flight state and shader sources. With a live context
   and no loss extension, `freshContext` returns without resetting the
-  context or disposing the old pass.
+  context or explicitly freeing the old GL objects.
 
 ## Middle clouds
 

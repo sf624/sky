@@ -45,7 +45,7 @@ test("every loading of the renderer waits for the shaders' files first, outside 
   // (The smoke test answers the files a second late, so a start without the wait fails there too; a wait inside the
   // loop of levels would try every level again after a failed fetch, each with the same error.)
   const src = fs.readFileSync(path.join(ROOT, 'js', 'quality.js'), 'utf8');
-  assert.match(src, /\n  async function load\(device\) \{\n    await shadersLoaded\(\);\n    progress.update\('loadGraphics', 0\);\n    if \(device\) await device.ready;\n    for \(;;\) \{\n/);
+  assert.match(src, /\n  async function load\(device\) \{\n    current\?\.abort\(\);\n    await shadersLoaded\(\);\n    progress.update\('loadGraphics', 0\);\n    if \(device\) await device.ready;\n    for \(;;\) \{\n/);
   assert.equal(src.match(/shadersLoaded\(\)/g).length, 1);
 });
 
@@ -300,7 +300,10 @@ function startPage(t, shadersLoaded) {
   const main = read('js/main.js');
   const preload = main.match(/^shadersLoaded\(progress\.files\);$/m)[0];
   const handover = main.match(/^    \.then\(\(\) => load\(device\)\)[\s\S]*$/m)[0];
-  const quality = read('js/quality.js').match(/^  async function load\(device\) \{[\s\S]*?^  function fail\(err\) \{[\s\S]*?^  \}/m)[0];
+  const qualitySource = read('js/quality.js');
+  // load and fail share the page's latest attempt: run its real declaration with them.
+  const declaration = qualitySource.match(/^  let current = null;$/m)[0];
+  const quality = declaration + '\n' + qualitySource.match(/^  async function load\(device\) \{[\s\S]*?^  function fail\(err\) \{[\s\S]*?^  \}/m)[0];
   const retry = read('index.html').match(/^  const screen = document\.querySelector\('\.hero'\);\n  screen\.querySelector\('\.reload'\)\.addEventListener.*$/m)[0];
   let why, click;
   const status = { dataset: {}, after: el => { why = el; } };
