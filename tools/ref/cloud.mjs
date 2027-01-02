@@ -11,11 +11,13 @@ const file = name => path.join(dir, name);
 const camera = JSON.parse(fs.readFileSync(file('camera.json')));
 const sample = solver({ ...camera, grid: fs.readFileSync(file('grid.bin')) });
 if (mode !== undefined) {
-  const [x, y] = coords.map(Number);
+  const [x, y] = coords.map(Number), [, , flag, value] = coords;
+  const seed = value === undefined ? undefined : Number(value);
+  const seeded = coords.length === 4 && flag === '--seed' && /^\d+$/.test(value) && seed >= 1 && seed <= 0xffffffff;
   if (mode !== '--probe' || !/^[0-9]+$/.test(count) ||
-      coords.length !== 2 || !coords.every(v => /^\d+$/.test(v)) || x >= 160 || y >= 90)
+      !(coords.length === 2 || seeded) || !coords.slice(0, 2).every(v => /^\d+$/.test(v)) || x >= 160 || y >= 90)
     throw Error('usage: node tools/ref/cloud.mjs DIR PATHS --probe X Y');
-  const values = sample(x, y, 160, 90, paths, true);
+  const values = sample(x, y, 160, 90, paths, true, seed);
   fs.writeSync(1, JSON.stringify({ x, y, paths, values }) + '\n');
   process.exit(0);
 }

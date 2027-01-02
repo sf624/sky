@@ -44,8 +44,12 @@ export function solver({ grid, size, eye, light, pitch, tan }) {
   // With breakdown, append sunlight at cloud collision 2 and at 3+ (n starts
   // at zero). Like one and many, both are radiance per unit solar irradiance
   // (sr^-1), averaged over all paths. No air scattering or boundary light.
-  return (x, y, width, height, paths, breakdown = false) => {
-    const random = rng(1 + y * width + x);
+  // An optional seed (1..4294967295) replaces the default pixel seed,
+  // 1 + y * width + x. A shared seed need not keep paths aligned after divergence.
+  return (x, y, width, height, paths, breakdown = false, seed) => {
+    if (seed !== undefined && !(Number.isInteger(seed) && seed >= 1 && seed <= 0xffffffff))
+      throw new Error('invalid seed');
+    const random = rng(seed ?? 1 + y * width + x);
     const orders = breakdown === true ? [0, 0] : null;
     let one = 0, many = 0, up = 0, down = 0, hits = 0;
     for (let sample = 0; sample < paths; sample++) {

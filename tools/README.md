@@ -665,8 +665,14 @@ at cloud collisions 1, 2 and 3+ respectively. `many` combines `second` and
 `higher`. The dimensionless escape weights `up` and `down` multiply assumed
 sky and ground radiances after a cloud hit. No boundary light is added.
 `1 - hit` estimates unscattered transmission through the finite grid.
-For the same capture and pixel, shorter runs are prefixes of longer
+For the same capture, pixel and seed, shorter runs are prefixes of longer
 runs, so they are not independent.
+
+After `--probe X Y`, an optional `--seed N` chooses the random seed, a
+decimal integer from 1 to 4294967295. The default is `1 + Y * 160 + X`.
+The output does not record it, so keep it with the measurement. A shared
+seed can pair runs on different fields, but it need not keep their paths
+aligned after they diverge.
 
 ## The reference
 

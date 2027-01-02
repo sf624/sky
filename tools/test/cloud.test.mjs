@@ -1,5 +1,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { capture, frame, isCloudFrame } from '../ref/cloud-grid.mjs';
 import { HEIGHT, RANGE, RATE, solver } from '../ref/cloud-mc.mjs';
 
@@ -201,5 +206,66 @@ test('a pitched ray crosses four layers with the sun vertically above or below',
       const tolerance = 5 * Math.sqrt(p * (1 - p) / slabPaths);
       assert.ok(Math.abs(actual - p) < tolerance, `${label} at mu=${mu}: ${actual}, expected ${p} ± ${tolerance}`);
     }
+  }
+});
+
+// Output of the solver before explicit seeds were added.
+const frozen = [0.0013896266830864222, 0.0010156170370911911, 0.359375, 0.2578125, 0.6171875,
+  0.0008240888145019165, 0.00019152822258927449];
+
+function seedGrid() {
+  const grid = new Uint8Array(size * size * HEIGHT);
+  grid.set([17, 17], 64 * size * size);
+  return grid;
+}
+
+function checkFrozen(values) {
+  assert.equal(values.length, frozen.length);
+  values.forEach((v, i) => assert.ok(Math.abs(v - frozen[i]) < 1e-12, `value ${i}: ${v}, expected ${frozen[i]}`));
+}
+
+test('explicit seeds reproduce the default stream or override it', () => {
+  const sample = solver({ ...scene, grid: seedGrid() });
+  const args = [80, 39, 160, 90, 128, true];
+  const legacy = sample(...args);
+  checkFrozen(legacy);
+  assert.deepEqual(sample(...args, 1 + 39 * 160 + 80), legacy);
+  const other = sample(...args, 1);
+  assert.deepEqual(sample(...args, 1), other);
+  assert.notDeepEqual(other, legacy);
+  assert.equal(sample(...args, 4294967295).length, 7);
+  for (const seed of [0, -1, 1.5, 4294967296, NaN, Infinity, '1', null])
+    assert.throws(() => sample(...args, seed), /invalid seed/);
+});
+
+test('the probe accepts a trailing seed and keeps its default output and usage error', t => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cloud-seed-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  fs.writeFileSync(path.join(dir, 'camera.json'), JSON.stringify(scene));
+  fs.writeFileSync(path.join(dir, 'grid.bin'), seedGrid());
+  const script = fileURLToPath(new URL('../ref/cloud.mjs', import.meta.url));
+  const run = (...extra) => spawnSync(process.execPath,
+    [script, dir, '128', '--probe', '80', '39', ...extra], { encoding: 'utf8' });
+
+  const legacy = run();
+  assert.equal(legacy.status, 0, legacy.stderr);
+  const { values } = JSON.parse(legacy.stdout);
+  checkFrozen(values);
+  assert.equal(legacy.stdout, JSON.stringify({ x: 80, y: 39, paths: 128, values }) + '\n');
+  assert.equal(run('--seed', '6321').stdout, legacy.stdout);
+
+  for (const seed of ['1', '4294967295']) {
+    const result = run('--seed', seed);
+    assert.equal(result.status, 0, result.stderr);
+    assert.notEqual(result.stdout, legacy.stdout);
+    assert.equal(run('--seed', seed).stdout, result.stdout);
+  }
+
+  for (const extra of [['--seed'], ['--seed', '0'], ['--seed', '4294967296'], ['--seed', '1.5'],
+    ['--seed', '1e3'], ['--other', '1'], ['--seed', '1', 'extra']]) {
+    const result = run(...extra);
+    assert.notEqual(result.status, 0);
+    assert.equal(result.stdout, '');
+    assert.match(result.stderr, /Error: usage: node tools\/ref\/cloud\.mjs DIR PATHS --probe X Y\r?\n/);
   }
 });
