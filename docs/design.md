@@ -107,7 +107,7 @@ part's lines, so an error on it names a line past the root's end.
 
 | Part (in `glsl/scene/`) | What it holds |
 |---|---|
-| `head.glsl` | Precision, the quality knobs (`Q_*`) and their defaults, the passes' macros (`CLOUD_FRAME`, `CI_JIT`, `PASS_PIX`), the uniforms, the outputs of each program, the light map's bits (`halfBits`, `halfPair`, `lightMapAt`). |
+| `head.glsl` | Precision, the quality knobs (`Q_*`) and their defaults, the passes' macros (`CLOUD_FRAME`, `CI_JIT`, `PASS_PIX`), common uniform declarations, the outputs of each program, the light map's bits (`halfBits`, `halfPair`, `lightMapAt`). |
 | `air.glsl` | The air's constants, and with them the eye's and the night's (`STAR_*`, `GLOW_*`, `GLARE`, `DISC_SEEN`, `MOON_R`, `GRID`, `SLOTS`); `glareShape`, `discSeen`, `raySphere`, the density profiles, `depthToTop`, the scattering tables (`msTable`, `multiScatter`, `msHaze`, `ciSky`). |
 | `night.glsl` | `hash3`, `noise3`, the moon's disc (`moonPixel`), the star catalogue's cells, the Milky Way, the zodiacal light, `glowSeen`. |
 | `light.glsl` | The phase functions; the light the air scatters towards the eye (`addLight`, `addSharp`, `lightOnce`); `airDeck`. |
@@ -136,7 +136,7 @@ part's lines, so an error on it names a line past the root's end.
 | `pass/middle.glsl` | `main` of `MID_PASS`, with `midClouds`. |
 | `land.glsl` | Map colours, spectra and lighting. `materialAt` samples the tiles, `materialRead` unpacks the result and `addLand` lights the surface. |
 | `pass/relief.glsl` | `LAND_PASS` finds the ground and computes slope, shadow, water boundaries, land cover and colours. |
-| `main.glsl` | `main` of the picture (one function of some 1,000 lines): it joins the passes and draws the air, the sky, the sea, the land, the sun and the moon. |
+| `main.glsl` | The picture's star uniforms (`uStars`, `uStarRows`, `uStarMoon`, `uStarGap`) and its `main` (one function of some 1,000 lines), which joins the passes and draws the air, the sky, the sea, the land, the sun and the moon. |
 
 Some code stands where the text first needed it rather than with its
 topic, since GLSL declares before use and the cut moved no line: the
