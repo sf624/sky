@@ -3656,7 +3656,10 @@ the heap, from 0.3 km a straight cut across it.)
   miss a cloud hiding the sun from the eye and let the glare through.
   Below the clouds `shadowScale` gives it a 10 km scale, bringing the
   lines to 78 m apart at the eye at the cost of coarser shadows far out
-  on the sea. From `CB` to `CT` the scale returns smoothly to 40 km.
+  on the sea. High and Max (`SHADOW_FINE`) take the same scale, which
+  brings their lines from 78 m to 20 m apart at the eye and makes texels
+  coarser beyond 20 km along an axis of the plane. From `CB` to `CT` the
+  scale returns smoothly to 40 km (`shadowClimb`). Mid keeps 40 km.
   The column and the middle clouds keep their scale throughout.
   At any scale the map's edge is infinitely far. So the
   map has no edge to fade at: far shadows blur into a mean shade. Across
@@ -3664,9 +3667,14 @@ the heap, from 0.3 km a straight cut across it.)
   on the sea under a sun 3 degrees high is 5 km long on the plane.
 - **A texel** (`shadowTexel`) marches its line from where it rises
   through the base `CB` (or its lowest point, if that is higher) to the
-  tops `CT`, in equal steps of `cloudDensity` without the fine noise:
+  tops `CT`, in equal steps of `cloudDensity`, without the fine noise
+  except in the light's map on High and Max:
   about `SHADOW_DS` = 0.2 km each, as many as the line's slope asks for,
-  between 24 and 96. The field is smoothed to half a step or to the
+  between 24 and 96. On High and Max the light's map takes 96 steps below
+  `CB`, and the lower bound eases to 24 at `CT`. The fine noise stays on
+  at every altitude there, because it is on or off and a switch would
+  change the shadows at once. Above `CT` it is the only extra cost, at the
+  old step count. The field is smoothed to half a step or to the
   texel, whichever is larger. Under a sun on the horizon a line climbs
   the shell over some 240 km; its steps are then 2.5 km long, and the
   shadows as smooth along the light. In the column, each step counts
@@ -3743,10 +3751,14 @@ What reads the light's map:
   spaced evenly out from the middle and turned by a new angle each frame
   (`ign`), and only then made a depth again. That is about 60 m under a
   high sun and 500 m under a sun 6 degrees high; on the sea the edge is
-  longer along the light by 1 / sin of its height. The sun is a disc, and
-  the light through a cloud's thin edge is spread around it by the
-  droplets' forward scattering: a real shadow on the sea fades over tens to
-  hundreds of metres. Read once, the map's contour was the edge of the
+  longer along the light by 1 / sin of its height. On High and Max the
+  angular radius below `CB` is the sun's own (`SUN_R`). This omits the
+  allowance for forward scattering by droplets at a thin cloud edge.
+  The wider filter there let too much direct sunlight into shadow when
+  checked against rays traced across the sun's disc. The width eases back
+  to `SHADOW_PEN` at `CT` as the map gets coarser. That transition accounts
+  for the map's resolution. The shadow on the water does not soften just
+  because the viewer climbs. Read once, the map's contour was the edge of the
   glitter, which shows white down to a hundredth of its light: the glitter
   was cut out along it, hard, and with a low sun into blocks (one texel is
   drawn out along the light on the sea). Points spaced evenly over a disc
