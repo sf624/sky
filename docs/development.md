@@ -1336,6 +1336,16 @@ for each, is in the file). It has no rule of style or formatting.
   fails here, where the browser would hand it the element. They also get
   the classic scripts' own names (`TEXT`, `LANG`, `WEATHERS`,
   `applyLanguage`, `SkySound`), read from `index.html`.
+- The two browser scripts that `tools/lib/d3d.mjs` holds as templates
+  (`INJECT`, `PROGRAMS`) are also checked, each as a script with the
+  browser's globals only, at its lines of the module
+  (`tools/lib/embedded.mjs`). A new or renamed template, or an escape or
+  `${…}` that it cannot map, fails the lint. Check this with
+  `node --test tools/test/lint-embedded.test.mjs`.
+- The compiler worker runs the text of a function from `js/compiler.js`.
+  The lint job also runs `node --test tools/test/compiler-scope.test.mjs`
+  to catch references to page globals or names in the enclosing module
+  that would be missing in the worker.
 - A finding is fixed, or its line kept with a comment that silences that
   rule there and says why. No rule is turned off or down to a warning to
   make a finding go away. A binding named `_` is not read on purpose (a

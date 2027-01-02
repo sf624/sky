@@ -4,100 +4,100 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <!-- The Pages workflow replaces "dev" with the commit (and the pull request) it publishes: shown by ?debug=1. -->
-<meta name="build" content="056c0e3 main">
+<meta name="build" content="36c5646 main">
 <title>Sky — レイリー散乱の空</title>
-<link rel="stylesheet" href="sky.css?v=056c0e33addcd61143b69bf3ca3a6844942119b7">
+<link rel="stylesheet" href="sky.css?v=36c564633ed21b602934fdae70bf311d72cc20f5">
 <!-- The page's script is a module, js/main.js (its tag ends the body), with the modules it imports, a
      file each in js/: their fetches start here, all at once, so that none waits for the one that imports it. -->
-<script type="importmap">{"imports":{"./js/aerial.js":"./js/aerial.js?v=056c0e33addcd61143b69bf3ca3a6844942119b7","./js/astronomy.js":"./js/astronomy.js?v=056c0e33addcd61143b69bf3ca3a6844942119b7","./js/atmosphere.js":"./js/atmosphere.js?v=056c0e33addcd61143b69bf3ca3a6844942119b7","./js/aurora.js":"./js/aurora.js?v=056c0e33addcd61143b69bf3ca3a6844942119b7","./js/camera.js":"./js/camera.js?v=056c0e33addcd61143b69bf3ca3a6844942119b7","./js/celestial.js":"./js/celestial.js?v=056c0e33addcd61143b69bf3ca3a6844942119b7","./js/climate.js":"./js/climate.js?v=056c0e33addcd61143b69bf3ca3a6844942119b7","./js/compiler.js":"./js/compiler.js?v=056c0e33addcd61143b69bf3ca3a6844942119b7","./js/constants.js":"./js/constants.js?v=056c0e33addcd61143b69bf3ca3a6844942119b7","./js/controls.js":"./js/controls.js?v=056c0e33addcd61143b69bf3ca3a6844942119b7","./js/cupola.js":"./js/cupola.js?v=056c0e33addcd61143b69bf3ca3a6844942119b7","./js/debug.js":"./js/debug.js?v=056c0e33addcd61143b69bf3ca3a6844942119b7","./js/exposure.js":"./js/exposure.js?v=056c0e33addcd61143b69bf3ca3a6844942119b7","./js/flags.js":"./js/flags.js?v=056c0e33addcd61143b69bf3ca3a6844942119b7","./js/gl.js":"./js/gl.js?v=056c0e33addcd61143b69bf3ca3a6844942119b7","./js/glsl.js":"./js/glsl.js?v=056c0e33addcd61143b69bf3ca3a6844942119b7","./js/hud.js":"./js/hud.js?v=056c0e33addcd61143b69bf3ca3a6844942119b7","./js/labels.js":"./js/labels.js?v=056c0e33addcd61143b69bf3ca3a6844942119b7","./js/loading.js":"./js/loading.js?v=056c0e33addcd61143b69bf3ca3a6844942119b7","./js/loop.js":"./js/loop.js?v=056c0e33addcd61143b69bf3ca3a6844942119b7","./js/main.js":"./js/main.js?v=056c0e33addcd61143b69bf3ca3a6844942119b7","./js/panel.js":"./js/panel.js?v=056c0e33addcd61143b69bf3ca3a6844942119b7","./js/quality.js":"./js/quality.js?v=056c0e33addcd61143b69bf3ca3a6844942119b7","./js/relief.js":"./js/relief.js?v=056c0e33addcd61143b69bf3ca3a6844942119b7","./js/renderer.js":"./js/renderer.js?v=056c0e33addcd61143b69bf3ca3a6844942119b7","./js/seat.js":"./js/seat.js?v=056c0e33addcd61143b69bf3ca3a6844942119b7","./js/shaders.js":"./js/shaders.js?v=056c0e33addcd61143b69bf3ca3a6844942119b7","./js/sizes.js":"./js/sizes.js?v=056c0e33addcd61143b69bf3ca3a6844942119b7","./js/slices.js":"./js/slices.js?v=056c0e33addcd61143b69bf3ca3a6844942119b7","./js/sound.js":"./js/sound.js?v=056c0e33addcd61143b69bf3ca3a6844942119b7","./js/stars.js":"./js/stars.js?v=056c0e33addcd61143b69bf3ca3a6844942119b7","./js/startview.js":"./js/startview.js?v=056c0e33addcd61143b69bf3ca3a6844942119b7","./js/state.js":"./js/state.js?v=056c0e33addcd61143b69bf3ca3a6844942119b7","./js/steering.js":"./js/steering.js?v=056c0e33addcd61143b69bf3ca3a6844942119b7","./js/wing.js":"./js/wing.js?v=056c0e33addcd61143b69bf3ca3a6844942119b7","./js/world.js":"./js/world.js?v=056c0e33addcd61143b69bf3ca3a6844942119b7"}}</script>
-<link rel="modulepreload" href="js/main.js?v=056c0e33addcd61143b69bf3ca3a6844942119b7">
-<link rel="modulepreload" href="js/constants.js?v=056c0e33addcd61143b69bf3ca3a6844942119b7">
-<link rel="modulepreload" href="js/sizes.js?v=056c0e33addcd61143b69bf3ca3a6844942119b7">
-<link rel="modulepreload" href="js/atmosphere.js?v=056c0e33addcd61143b69bf3ca3a6844942119b7">
-<link rel="modulepreload" href="js/state.js?v=056c0e33addcd61143b69bf3ca3a6844942119b7">
-<link rel="modulepreload" href="js/astronomy.js?v=056c0e33addcd61143b69bf3ca3a6844942119b7">
-<link rel="modulepreload" href="js/aurora.js?v=056c0e33addcd61143b69bf3ca3a6844942119b7">
-<link rel="modulepreload" href="js/stars.js?v=056c0e33addcd61143b69bf3ca3a6844942119b7">
-<link rel="modulepreload" href="js/exposure.js?v=056c0e33addcd61143b69bf3ca3a6844942119b7">
-<link rel="modulepreload" href="js/flags.js?v=056c0e33addcd61143b69bf3ca3a6844942119b7">
-<link rel="modulepreload" href="js/world.js?v=056c0e33addcd61143b69bf3ca3a6844942119b7">
-<link rel="modulepreload" href="js/relief.js?v=056c0e33addcd61143b69bf3ca3a6844942119b7">
-<link rel="modulepreload" href="js/aerial.js?v=056c0e33addcd61143b69bf3ca3a6844942119b7">
-<link rel="modulepreload" href="js/climate.js?v=056c0e33addcd61143b69bf3ca3a6844942119b7">
-<link rel="modulepreload" href="js/celestial.js?v=056c0e33addcd61143b69bf3ca3a6844942119b7">
-<link rel="modulepreload" href="js/camera.js?v=056c0e33addcd61143b69bf3ca3a6844942119b7">
-<link rel="modulepreload" href="js/cupola.js?v=056c0e33addcd61143b69bf3ca3a6844942119b7">
-<link rel="modulepreload" href="js/slices.js?v=056c0e33addcd61143b69bf3ca3a6844942119b7">
-<link rel="modulepreload" href="js/gl.js?v=056c0e33addcd61143b69bf3ca3a6844942119b7">
-<link rel="modulepreload" href="js/compiler.js?v=056c0e33addcd61143b69bf3ca3a6844942119b7">
-<link rel="modulepreload" href="js/glsl.js?v=056c0e33addcd61143b69bf3ca3a6844942119b7">
-<link rel="modulepreload" href="js/shaders.js?v=056c0e33addcd61143b69bf3ca3a6844942119b7">
-<link rel="modulepreload" href="js/labels.js?v=056c0e33addcd61143b69bf3ca3a6844942119b7">
-<link rel="modulepreload" href="js/renderer.js?v=056c0e33addcd61143b69bf3ca3a6844942119b7">
-<link rel="modulepreload" href="js/wing.js?v=056c0e33addcd61143b69bf3ca3a6844942119b7">
-<link rel="modulepreload" href="js/seat.js?v=056c0e33addcd61143b69bf3ca3a6844942119b7">
-<link rel="modulepreload" href="js/loop.js?v=056c0e33addcd61143b69bf3ca3a6844942119b7">
-<link rel="modulepreload" href="js/controls.js?v=056c0e33addcd61143b69bf3ca3a6844942119b7">
-<link rel="modulepreload" href="js/hud.js?v=056c0e33addcd61143b69bf3ca3a6844942119b7">
-<link rel="modulepreload" href="js/sound.js?v=056c0e33addcd61143b69bf3ca3a6844942119b7">
-<link rel="modulepreload" href="js/steering.js?v=056c0e33addcd61143b69bf3ca3a6844942119b7">
-<link rel="modulepreload" href="js/panel.js?v=056c0e33addcd61143b69bf3ca3a6844942119b7">
-<link rel="modulepreload" href="js/startview.js?v=056c0e33addcd61143b69bf3ca3a6844942119b7">
-<link rel="modulepreload" href="js/loading.js?v=056c0e33addcd61143b69bf3ca3a6844942119b7">
-<link rel="modulepreload" href="js/quality.js?v=056c0e33addcd61143b69bf3ca3a6844942119b7">
-<link rel="modulepreload" href="js/debug.js?v=056c0e33addcd61143b69bf3ca3a6844942119b7">
+<script type="importmap">{"imports":{"./js/aerial.js":"./js/aerial.js?v=36c564633ed21b602934fdae70bf311d72cc20f5","./js/astronomy.js":"./js/astronomy.js?v=36c564633ed21b602934fdae70bf311d72cc20f5","./js/atmosphere.js":"./js/atmosphere.js?v=36c564633ed21b602934fdae70bf311d72cc20f5","./js/aurora.js":"./js/aurora.js?v=36c564633ed21b602934fdae70bf311d72cc20f5","./js/camera.js":"./js/camera.js?v=36c564633ed21b602934fdae70bf311d72cc20f5","./js/celestial.js":"./js/celestial.js?v=36c564633ed21b602934fdae70bf311d72cc20f5","./js/climate.js":"./js/climate.js?v=36c564633ed21b602934fdae70bf311d72cc20f5","./js/compiler.js":"./js/compiler.js?v=36c564633ed21b602934fdae70bf311d72cc20f5","./js/constants.js":"./js/constants.js?v=36c564633ed21b602934fdae70bf311d72cc20f5","./js/controls.js":"./js/controls.js?v=36c564633ed21b602934fdae70bf311d72cc20f5","./js/cupola.js":"./js/cupola.js?v=36c564633ed21b602934fdae70bf311d72cc20f5","./js/debug.js":"./js/debug.js?v=36c564633ed21b602934fdae70bf311d72cc20f5","./js/exposure.js":"./js/exposure.js?v=36c564633ed21b602934fdae70bf311d72cc20f5","./js/flags.js":"./js/flags.js?v=36c564633ed21b602934fdae70bf311d72cc20f5","./js/gl.js":"./js/gl.js?v=36c564633ed21b602934fdae70bf311d72cc20f5","./js/glsl.js":"./js/glsl.js?v=36c564633ed21b602934fdae70bf311d72cc20f5","./js/hud.js":"./js/hud.js?v=36c564633ed21b602934fdae70bf311d72cc20f5","./js/labels.js":"./js/labels.js?v=36c564633ed21b602934fdae70bf311d72cc20f5","./js/loading.js":"./js/loading.js?v=36c564633ed21b602934fdae70bf311d72cc20f5","./js/loop.js":"./js/loop.js?v=36c564633ed21b602934fdae70bf311d72cc20f5","./js/main.js":"./js/main.js?v=36c564633ed21b602934fdae70bf311d72cc20f5","./js/panel.js":"./js/panel.js?v=36c564633ed21b602934fdae70bf311d72cc20f5","./js/quality.js":"./js/quality.js?v=36c564633ed21b602934fdae70bf311d72cc20f5","./js/relief.js":"./js/relief.js?v=36c564633ed21b602934fdae70bf311d72cc20f5","./js/renderer.js":"./js/renderer.js?v=36c564633ed21b602934fdae70bf311d72cc20f5","./js/seat.js":"./js/seat.js?v=36c564633ed21b602934fdae70bf311d72cc20f5","./js/shaders.js":"./js/shaders.js?v=36c564633ed21b602934fdae70bf311d72cc20f5","./js/sizes.js":"./js/sizes.js?v=36c564633ed21b602934fdae70bf311d72cc20f5","./js/slices.js":"./js/slices.js?v=36c564633ed21b602934fdae70bf311d72cc20f5","./js/sound.js":"./js/sound.js?v=36c564633ed21b602934fdae70bf311d72cc20f5","./js/stars.js":"./js/stars.js?v=36c564633ed21b602934fdae70bf311d72cc20f5","./js/startview.js":"./js/startview.js?v=36c564633ed21b602934fdae70bf311d72cc20f5","./js/state.js":"./js/state.js?v=36c564633ed21b602934fdae70bf311d72cc20f5","./js/steering.js":"./js/steering.js?v=36c564633ed21b602934fdae70bf311d72cc20f5","./js/wing.js":"./js/wing.js?v=36c564633ed21b602934fdae70bf311d72cc20f5","./js/world.js":"./js/world.js?v=36c564633ed21b602934fdae70bf311d72cc20f5"}}</script>
+<link rel="modulepreload" href="js/main.js?v=36c564633ed21b602934fdae70bf311d72cc20f5">
+<link rel="modulepreload" href="js/constants.js?v=36c564633ed21b602934fdae70bf311d72cc20f5">
+<link rel="modulepreload" href="js/sizes.js?v=36c564633ed21b602934fdae70bf311d72cc20f5">
+<link rel="modulepreload" href="js/atmosphere.js?v=36c564633ed21b602934fdae70bf311d72cc20f5">
+<link rel="modulepreload" href="js/state.js?v=36c564633ed21b602934fdae70bf311d72cc20f5">
+<link rel="modulepreload" href="js/astronomy.js?v=36c564633ed21b602934fdae70bf311d72cc20f5">
+<link rel="modulepreload" href="js/aurora.js?v=36c564633ed21b602934fdae70bf311d72cc20f5">
+<link rel="modulepreload" href="js/stars.js?v=36c564633ed21b602934fdae70bf311d72cc20f5">
+<link rel="modulepreload" href="js/exposure.js?v=36c564633ed21b602934fdae70bf311d72cc20f5">
+<link rel="modulepreload" href="js/flags.js?v=36c564633ed21b602934fdae70bf311d72cc20f5">
+<link rel="modulepreload" href="js/world.js?v=36c564633ed21b602934fdae70bf311d72cc20f5">
+<link rel="modulepreload" href="js/relief.js?v=36c564633ed21b602934fdae70bf311d72cc20f5">
+<link rel="modulepreload" href="js/aerial.js?v=36c564633ed21b602934fdae70bf311d72cc20f5">
+<link rel="modulepreload" href="js/climate.js?v=36c564633ed21b602934fdae70bf311d72cc20f5">
+<link rel="modulepreload" href="js/celestial.js?v=36c564633ed21b602934fdae70bf311d72cc20f5">
+<link rel="modulepreload" href="js/camera.js?v=36c564633ed21b602934fdae70bf311d72cc20f5">
+<link rel="modulepreload" href="js/cupola.js?v=36c564633ed21b602934fdae70bf311d72cc20f5">
+<link rel="modulepreload" href="js/slices.js?v=36c564633ed21b602934fdae70bf311d72cc20f5">
+<link rel="modulepreload" href="js/gl.js?v=36c564633ed21b602934fdae70bf311d72cc20f5">
+<link rel="modulepreload" href="js/compiler.js?v=36c564633ed21b602934fdae70bf311d72cc20f5">
+<link rel="modulepreload" href="js/glsl.js?v=36c564633ed21b602934fdae70bf311d72cc20f5">
+<link rel="modulepreload" href="js/shaders.js?v=36c564633ed21b602934fdae70bf311d72cc20f5">
+<link rel="modulepreload" href="js/labels.js?v=36c564633ed21b602934fdae70bf311d72cc20f5">
+<link rel="modulepreload" href="js/renderer.js?v=36c564633ed21b602934fdae70bf311d72cc20f5">
+<link rel="modulepreload" href="js/wing.js?v=36c564633ed21b602934fdae70bf311d72cc20f5">
+<link rel="modulepreload" href="js/seat.js?v=36c564633ed21b602934fdae70bf311d72cc20f5">
+<link rel="modulepreload" href="js/loop.js?v=36c564633ed21b602934fdae70bf311d72cc20f5">
+<link rel="modulepreload" href="js/controls.js?v=36c564633ed21b602934fdae70bf311d72cc20f5">
+<link rel="modulepreload" href="js/hud.js?v=36c564633ed21b602934fdae70bf311d72cc20f5">
+<link rel="modulepreload" href="js/sound.js?v=36c564633ed21b602934fdae70bf311d72cc20f5">
+<link rel="modulepreload" href="js/steering.js?v=36c564633ed21b602934fdae70bf311d72cc20f5">
+<link rel="modulepreload" href="js/panel.js?v=36c564633ed21b602934fdae70bf311d72cc20f5">
+<link rel="modulepreload" href="js/startview.js?v=36c564633ed21b602934fdae70bf311d72cc20f5">
+<link rel="modulepreload" href="js/loading.js?v=36c564633ed21b602934fdae70bf311d72cc20f5">
+<link rel="modulepreload" href="js/quality.js?v=36c564633ed21b602934fdae70bf311d72cc20f5">
+<link rel="modulepreload" href="js/debug.js?v=36c564633ed21b602934fdae70bf311d72cc20f5">
 <!-- The fragment shaders' files in glsl/ (the scene's root and its parts in glsl/scene/), and the star catalogue in
      data/, which js/shaders.js fetches: their fetches start here too, at the same addresses and in the same mode as
      the script's (as="fetch" crossorigin), so that each is fetched once. -->
-<link rel="preload" as="fetch" href="glsl/noise.glsl?v=056c0e33addcd61143b69bf3ca3a6844942119b7" crossorigin>
-<link rel="preload" as="fetch" href="glsl/rolls.glsl?v=056c0e33addcd61143b69bf3ca3a6844942119b7" crossorigin>
-<link rel="preload" as="fetch" href="glsl/ice.glsl?v=056c0e33addcd61143b69bf3ca3a6844942119b7" crossorigin>
-<link rel="preload" as="fetch" href="glsl/waves.glsl?v=056c0e33addcd61143b69bf3ca3a6844942119b7" crossorigin>
-<link rel="preload" as="fetch" href="glsl/far.glsl?v=056c0e33addcd61143b69bf3ca3a6844942119b7" crossorigin>
-<link rel="preload" as="fetch" href="glsl/aurora.glsl?v=056c0e33addcd61143b69bf3ca3a6844942119b7" crossorigin>
-<link rel="preload" as="fetch" href="glsl/scene.glsl?v=056c0e33addcd61143b69bf3ca3a6844942119b7" crossorigin>
-<link rel="preload" as="fetch" href="glsl/scene/head.glsl?v=056c0e33addcd61143b69bf3ca3a6844942119b7" crossorigin>
-<link rel="preload" as="fetch" href="glsl/scene/air.glsl?v=056c0e33addcd61143b69bf3ca3a6844942119b7" crossorigin>
-<link rel="preload" as="fetch" href="glsl/tone.glsl?v=056c0e33addcd61143b69bf3ca3a6844942119b7" crossorigin>
-<link rel="preload" as="fetch" href="glsl/scene/night.glsl?v=056c0e33addcd61143b69bf3ca3a6844942119b7" crossorigin>
-<link rel="preload" as="fetch" href="glsl/scene/light.glsl?v=056c0e33addcd61143b69bf3ca3a6844942119b7" crossorigin>
-<link rel="preload" as="fetch" href="glsl/scene/air-table.glsl?v=056c0e33addcd61143b69bf3ca3a6844942119b7" crossorigin>
-<link rel="preload" as="fetch" href="glsl/scene/helpers.glsl?v=056c0e33addcd61143b69bf3ca3a6844942119b7" crossorigin>
-<link rel="preload" as="fetch" href="glsl/scene/clouds/weather.glsl?v=056c0e33addcd61143b69bf3ca3a6844942119b7" crossorigin>
-<link rel="preload" as="fetch" href="glsl/scene/clouds/shape.glsl?v=056c0e33addcd61143b69bf3ca3a6844942119b7" crossorigin>
-<link rel="preload" as="fetch" href="glsl/scene/clouds/maps.glsl?v=056c0e33addcd61143b69bf3ca3a6844942119b7" crossorigin>
-<link rel="preload" as="fetch" href="glsl/scene/middle.glsl?v=056c0e33addcd61143b69bf3ca3a6844942119b7" crossorigin>
-<link rel="preload" as="fetch" href="glsl/scene/clouds/shadows.glsl?v=056c0e33addcd61143b69bf3ca3a6844942119b7" crossorigin>
-<link rel="preload" as="fetch" href="glsl/scene/clouds/march.glsl?v=056c0e33addcd61143b69bf3ca3a6844942119b7" crossorigin>
-<link rel="preload" as="fetch" href="glsl/scene/clouds/mist.glsl?v=056c0e33addcd61143b69bf3ca3a6844942119b7" crossorigin>
-<link rel="preload" as="fetch" href="glsl/scene/sea.glsl?v=056c0e33addcd61143b69bf3ca3a6844942119b7" crossorigin>
-<link rel="preload" as="fetch" href="glsl/scene/cirrus/sheets.glsl?v=056c0e33addcd61143b69bf3ca3a6844942119b7" crossorigin>
-<link rel="preload" as="fetch" href="glsl/scene/cirrus/ice.glsl?v=056c0e33addcd61143b69bf3ca3a6844942119b7" crossorigin>
-<link rel="preload" as="fetch" href="glsl/scene/cirrus/march.glsl?v=056c0e33addcd61143b69bf3ca3a6844942119b7" crossorigin>
-<link rel="preload" as="fetch" href="glsl/scene/distance.glsl?v=056c0e33addcd61143b69bf3ca3a6844942119b7" crossorigin>
-<link rel="preload" as="fetch" href="glsl/scene/pass/cirrus.glsl?v=056c0e33addcd61143b69bf3ca3a6844942119b7" crossorigin>
-<link rel="preload" as="fetch" href="glsl/scene/pass/shadow-map.glsl?v=056c0e33addcd61143b69bf3ca3a6844942119b7" crossorigin>
-<link rel="preload" as="fetch" href="glsl/scene/pass/tops-map.glsl?v=056c0e33addcd61143b69bf3ca3a6844942119b7" crossorigin>
-<link rel="preload" as="fetch" href="glsl/scene/pass/air-table.glsl?v=056c0e33addcd61143b69bf3ca3a6844942119b7" crossorigin>
-<link rel="preload" as="fetch" href="glsl/scene/pass/sky-light.glsl?v=056c0e33addcd61143b69bf3ca3a6844942119b7" crossorigin>
-<link rel="preload" as="fetch" href="glsl/scene/pass/view-ray.glsl?v=056c0e33addcd61143b69bf3ca3a6844942119b7" crossorigin>
-<link rel="preload" as="fetch" href="glsl/scene/pass/clouds.glsl?v=056c0e33addcd61143b69bf3ca3a6844942119b7" crossorigin>
-<link rel="preload" as="fetch" href="glsl/scene/pass/mid-map.glsl?v=056c0e33addcd61143b69bf3ca3a6844942119b7" crossorigin>
-<link rel="preload" as="fetch" href="glsl/scene/pass/middle.glsl?v=056c0e33addcd61143b69bf3ca3a6844942119b7" crossorigin>
-<link rel="preload" as="fetch" href="glsl/scene/land.glsl?v=056c0e33addcd61143b69bf3ca3a6844942119b7" crossorigin>
-<link rel="preload" as="fetch" href="glsl/scene/pass/relief.glsl?v=056c0e33addcd61143b69bf3ca3a6844942119b7" crossorigin>
-<link rel="preload" as="fetch" href="glsl/scene/main.glsl?v=056c0e33addcd61143b69bf3ca3a6844942119b7" crossorigin>
-<link rel="preload" as="fetch" href="glsl/mean.glsl?v=056c0e33addcd61143b69bf3ca3a6844942119b7" crossorigin>
-<link rel="preload" as="fetch" href="glsl/show.glsl?v=056c0e33addcd61143b69bf3ca3a6844942119b7" crossorigin>
-<link rel="preload" as="fetch" href="glsl/enlarge.glsl?v=056c0e33addcd61143b69bf3ca3a6844942119b7" crossorigin>
-<link rel="preload" as="fetch" href="glsl/dazzle.glsl?v=056c0e33addcd61143b69bf3ca3a6844942119b7" crossorigin>
-<link rel="preload" as="fetch" href="glsl/window.glsl?v=056c0e33addcd61143b69bf3ca3a6844942119b7" crossorigin>
-<link rel="preload" as="fetch" href="glsl/meter.glsl?v=056c0e33addcd61143b69bf3ca3a6844942119b7" crossorigin>
-<link rel="preload" as="fetch" href="glsl/wing.glsl?v=056c0e33addcd61143b69bf3ca3a6844942119b7" crossorigin>
-<link rel="preload" as="fetch" href="glsl/pane.glsl?v=056c0e33addcd61143b69bf3ca3a6844942119b7" crossorigin>
-<link rel="preload" as="fetch" href="glsl/cupola.glsl?v=056c0e33addcd61143b69bf3ca3a6844942119b7" crossorigin>
-<link rel="preload" as="fetch" href="data/stars.bin?v=056c0e33addcd61143b69bf3ca3a6844942119b7" crossorigin>
-<meta name="sky-version" content="056c0e33addcd61143b69bf3ca3a6844942119b7">
+<link rel="preload" as="fetch" href="glsl/noise.glsl?v=36c564633ed21b602934fdae70bf311d72cc20f5" crossorigin>
+<link rel="preload" as="fetch" href="glsl/rolls.glsl?v=36c564633ed21b602934fdae70bf311d72cc20f5" crossorigin>
+<link rel="preload" as="fetch" href="glsl/ice.glsl?v=36c564633ed21b602934fdae70bf311d72cc20f5" crossorigin>
+<link rel="preload" as="fetch" href="glsl/waves.glsl?v=36c564633ed21b602934fdae70bf311d72cc20f5" crossorigin>
+<link rel="preload" as="fetch" href="glsl/far.glsl?v=36c564633ed21b602934fdae70bf311d72cc20f5" crossorigin>
+<link rel="preload" as="fetch" href="glsl/aurora.glsl?v=36c564633ed21b602934fdae70bf311d72cc20f5" crossorigin>
+<link rel="preload" as="fetch" href="glsl/scene.glsl?v=36c564633ed21b602934fdae70bf311d72cc20f5" crossorigin>
+<link rel="preload" as="fetch" href="glsl/scene/head.glsl?v=36c564633ed21b602934fdae70bf311d72cc20f5" crossorigin>
+<link rel="preload" as="fetch" href="glsl/scene/air.glsl?v=36c564633ed21b602934fdae70bf311d72cc20f5" crossorigin>
+<link rel="preload" as="fetch" href="glsl/tone.glsl?v=36c564633ed21b602934fdae70bf311d72cc20f5" crossorigin>
+<link rel="preload" as="fetch" href="glsl/scene/night.glsl?v=36c564633ed21b602934fdae70bf311d72cc20f5" crossorigin>
+<link rel="preload" as="fetch" href="glsl/scene/light.glsl?v=36c564633ed21b602934fdae70bf311d72cc20f5" crossorigin>
+<link rel="preload" as="fetch" href="glsl/scene/air-table.glsl?v=36c564633ed21b602934fdae70bf311d72cc20f5" crossorigin>
+<link rel="preload" as="fetch" href="glsl/scene/helpers.glsl?v=36c564633ed21b602934fdae70bf311d72cc20f5" crossorigin>
+<link rel="preload" as="fetch" href="glsl/scene/clouds/weather.glsl?v=36c564633ed21b602934fdae70bf311d72cc20f5" crossorigin>
+<link rel="preload" as="fetch" href="glsl/scene/clouds/shape.glsl?v=36c564633ed21b602934fdae70bf311d72cc20f5" crossorigin>
+<link rel="preload" as="fetch" href="glsl/scene/clouds/maps.glsl?v=36c564633ed21b602934fdae70bf311d72cc20f5" crossorigin>
+<link rel="preload" as="fetch" href="glsl/scene/middle.glsl?v=36c564633ed21b602934fdae70bf311d72cc20f5" crossorigin>
+<link rel="preload" as="fetch" href="glsl/scene/clouds/shadows.glsl?v=36c564633ed21b602934fdae70bf311d72cc20f5" crossorigin>
+<link rel="preload" as="fetch" href="glsl/scene/clouds/march.glsl?v=36c564633ed21b602934fdae70bf311d72cc20f5" crossorigin>
+<link rel="preload" as="fetch" href="glsl/scene/clouds/mist.glsl?v=36c564633ed21b602934fdae70bf311d72cc20f5" crossorigin>
+<link rel="preload" as="fetch" href="glsl/scene/sea.glsl?v=36c564633ed21b602934fdae70bf311d72cc20f5" crossorigin>
+<link rel="preload" as="fetch" href="glsl/scene/cirrus/sheets.glsl?v=36c564633ed21b602934fdae70bf311d72cc20f5" crossorigin>
+<link rel="preload" as="fetch" href="glsl/scene/cirrus/ice.glsl?v=36c564633ed21b602934fdae70bf311d72cc20f5" crossorigin>
+<link rel="preload" as="fetch" href="glsl/scene/cirrus/march.glsl?v=36c564633ed21b602934fdae70bf311d72cc20f5" crossorigin>
+<link rel="preload" as="fetch" href="glsl/scene/distance.glsl?v=36c564633ed21b602934fdae70bf311d72cc20f5" crossorigin>
+<link rel="preload" as="fetch" href="glsl/scene/pass/cirrus.glsl?v=36c564633ed21b602934fdae70bf311d72cc20f5" crossorigin>
+<link rel="preload" as="fetch" href="glsl/scene/pass/shadow-map.glsl?v=36c564633ed21b602934fdae70bf311d72cc20f5" crossorigin>
+<link rel="preload" as="fetch" href="glsl/scene/pass/tops-map.glsl?v=36c564633ed21b602934fdae70bf311d72cc20f5" crossorigin>
+<link rel="preload" as="fetch" href="glsl/scene/pass/air-table.glsl?v=36c564633ed21b602934fdae70bf311d72cc20f5" crossorigin>
+<link rel="preload" as="fetch" href="glsl/scene/pass/sky-light.glsl?v=36c564633ed21b602934fdae70bf311d72cc20f5" crossorigin>
+<link rel="preload" as="fetch" href="glsl/scene/pass/view-ray.glsl?v=36c564633ed21b602934fdae70bf311d72cc20f5" crossorigin>
+<link rel="preload" as="fetch" href="glsl/scene/pass/clouds.glsl?v=36c564633ed21b602934fdae70bf311d72cc20f5" crossorigin>
+<link rel="preload" as="fetch" href="glsl/scene/pass/mid-map.glsl?v=36c564633ed21b602934fdae70bf311d72cc20f5" crossorigin>
+<link rel="preload" as="fetch" href="glsl/scene/pass/middle.glsl?v=36c564633ed21b602934fdae70bf311d72cc20f5" crossorigin>
+<link rel="preload" as="fetch" href="glsl/scene/land.glsl?v=36c564633ed21b602934fdae70bf311d72cc20f5" crossorigin>
+<link rel="preload" as="fetch" href="glsl/scene/pass/relief.glsl?v=36c564633ed21b602934fdae70bf311d72cc20f5" crossorigin>
+<link rel="preload" as="fetch" href="glsl/scene/main.glsl?v=36c564633ed21b602934fdae70bf311d72cc20f5" crossorigin>
+<link rel="preload" as="fetch" href="glsl/mean.glsl?v=36c564633ed21b602934fdae70bf311d72cc20f5" crossorigin>
+<link rel="preload" as="fetch" href="glsl/show.glsl?v=36c564633ed21b602934fdae70bf311d72cc20f5" crossorigin>
+<link rel="preload" as="fetch" href="glsl/enlarge.glsl?v=36c564633ed21b602934fdae70bf311d72cc20f5" crossorigin>
+<link rel="preload" as="fetch" href="glsl/dazzle.glsl?v=36c564633ed21b602934fdae70bf311d72cc20f5" crossorigin>
+<link rel="preload" as="fetch" href="glsl/window.glsl?v=36c564633ed21b602934fdae70bf311d72cc20f5" crossorigin>
+<link rel="preload" as="fetch" href="glsl/meter.glsl?v=36c564633ed21b602934fdae70bf311d72cc20f5" crossorigin>
+<link rel="preload" as="fetch" href="glsl/wing.glsl?v=36c564633ed21b602934fdae70bf311d72cc20f5" crossorigin>
+<link rel="preload" as="fetch" href="glsl/pane.glsl?v=36c564633ed21b602934fdae70bf311d72cc20f5" crossorigin>
+<link rel="preload" as="fetch" href="glsl/cupola.glsl?v=36c564633ed21b602934fdae70bf311d72cc20f5" crossorigin>
+<link rel="preload" as="fetch" href="data/stars.bin?v=36c564633ed21b602934fdae70bf311d72cc20f5" crossorigin>
+<meta name="sky-version" content="36c564633ed21b602934fdae70bf311d72cc20f5">
 </head>
 <body>
 
@@ -1060,6 +1060,6 @@ const SkySound = (() => {
 
 <!-- Everything else: a module, so it runs once the page is parsed. Opened from a file (file://), a
      browser does not load it, and the hero says so (the script after the panel). -->
-<script type="module" src="js/main.js?v=056c0e33addcd61143b69bf3ca3a6844942119b7"></script>
+<script type="module" src="js/main.js?v=36c564633ed21b602934fdae70bf311d72cc20f5"></script>
 </body>
 </html>
