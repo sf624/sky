@@ -211,4 +211,51 @@ vec4 shadowTexel(vec2 w, vec3 dir, vec3 ax, vec3 ay, int layer, bool fromEye) {
   vec4 tau = sum - below;
   return tau / (tau + SHADOW_ENC);
 }
+#ifdef SHADOW_FOUR
+// The light's four layers from one march, in shadowTexel's steps. Each
+// layer keeps its own sum: a shared one would round differently. The corner
+// texel is drawn after it, by shadowTexel.
+// (base: 0, from uLayer, so that the heights are not folded.)
+void shadowFour(vec2 w, vec3 dir, vec3 ax, vec3 ay, int base, out vec4 o[4]) {
+  float scale = uColumnMap == 0.0 ? shadowScale() : SHADOW_K;
+  vec2 v = scale * w / (1.0 - abs(w));
+  vec3 q = vec3(0.0, RG + uAlt, 0.0) + v.x * ax + v.y * ay;
+  float top = raySphere(q, dir, RG + CT).y;
+  vec2 c = raySphere(q, dir, RG + CB);
+  float start = c.y > c.x ? c.y : -dot(q, dir);
+  vec2 texel = mapTexel(v, uRes, scale);
+  bool fine = SHADOW_FINE && uColumnMap == 0.0;
+  float least = fine ? mix(96.0, 24.0, shadowClimb()) : 24.0;
+  int steps = int(clamp((CT - CB) / max(dir.y, 0.01) / SHADOW_DS, least, 96.0));
+  float ds = (top - start) / float(steps);
+  float lod = max(log2(0.5 * max(0.5 * ds, max(texel.x, texel.y)) / TEXEL_KM), 0.0);
+  vec4 s[4], below[4];
+  float sum[4];
+  int first[4], i0 = steps;
+  for (int l = 0; l < 4; l++) {
+    for (int k = 0; k < 4; k++) {
+      c = raySphere(q, dir, RG + CB + (CT - CB) * float(4 * (base + l) + k) / float(SHADOW_N));
+      s[l][k] = c.y > c.x ? c.y : -dot(q, dir);
+    }
+    below[l] = vec4(0.0);
+    sum[l] = 0.0;
+    first[l] = top <= s[l].x ? steps : max(int(floor((s[l].x - start) / ds)), 0);
+    i0 = min(i0, first[l]);
+  }
+  for (int i = i0; i < steps; i++) {
+    float a = start + float(i) * ds;
+    float den = cloudDensity(q - eye() + dir * (a + 0.5 * ds), lod, fine);
+    for (int l = 0; l < 4; l++) {
+      if (i >= first[l]) {
+        below[l] += den * clamp(s[l] - a, 0.0, ds);
+        sum[l] += den * ds;
+      }
+    }
+  }
+  for (int l = 0; l < 4; l++) {
+    vec4 tau = sum[l] - below[l];
+    o[l] = tau / (tau + SHADOW_ENC);
+  }
+}
+#endif
 #endif

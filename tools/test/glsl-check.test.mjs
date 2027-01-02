@@ -64,6 +64,16 @@ test('coverage: a shader never linked, a level without programs, a name always o
   assert.deepEqual(coverage([p('fs', 'fs', 'low', '// #define B\n#define BB\n'), all[1], all[2]], { SHADERS: S, LEVELS: ['low', 'max'], asks: { fs: ['B'] } }), []);
 });
 
+test('coverage: the four-layer shadow program at high and max alone', () => {
+  const p = (level, text, name = 'fs') => ({ id: 'fs', name, level, text });
+  const four = '#define SHADOW_MAP\n#define SHADOW_FOUR\n';
+  const check = (programs) => coverage(programs, { SHADERS: { fs: 'scene.glsl' }, LEVELS: ['mid', 'high', 'max'], asks: { fs: ['SHADOW_MAP'] } });
+  const programs = [p('mid', '', 'fs with middle clouds'), p('high', four), p('max', '#define SHADOW_MAP\n')];
+  assert.deepEqual(check(programs), ['max: SHADOW_FOUR never collected']);
+  programs.push(p('max', four), p('mid', four));
+  assert.deepEqual(check(programs), ['mid: SHADOW_FOUR unexpectedly collected']);
+});
+
 test('the land switch reuses the same startup programs, including the scene', () => {
   const cruise = { id: 'fs', name: 'fs', text: 'void main() {}', level: 'high', state: 'cruise' };
   const all = { ...cruise, name: 'fs with middle clouds', state: 'all' };

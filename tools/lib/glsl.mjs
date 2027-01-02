@@ -63,7 +63,7 @@ async function pageCode(root) {
   return { LEVELS, SHADERS: shaders.SHADERS, joined: shaders.joinShaders(files), files };
 }
 
-// Every program the page links at its start, at each level, in each state: { id, name, level, state, text } for the
+// Startup programs and the later four-layer shadow variant: { id, name, level, state, text } for the
 // fragment shaders, and the vertex shaders' texts.
 export async function collect(session, root, { size, levels, states = GLSL_STATES, log = () => {} }) {
   const programs = [], vertex = new Set();
@@ -83,7 +83,7 @@ export async function collect(session, root, { size, levels, states = GLSL_STATE
           await p.step(1);
         }
       }
-      const got = await p.eval('({ programs: window.__programs ? window.__programs() : null, vertex: window.__vertexTexts() })');
+      const got = await p.eval('({ programs: window.__programs ? window.__programs(true) : null, vertex: window.__vertexTexts() })');
       if (!got.programs) throw new Error('the page has no window.__programs');
       // (A level that does not start falls back to the one below, and says so: its programs would not be its own.)
       if (p.errors.length) throw new Error(`${level} ${st.name}: the page logged errors:\n  ${p.errors.slice(0, 5).join('\n  ')}`);
@@ -136,6 +136,15 @@ export function coverage(programs, { SHADERS, LEVELS, asks }) {
     for (const level of LEVELS) {
       const stages = clouds.filter((p) => p.level === level).map((p) => /^#define CLOUD_STAGE (\S+)/m.exec(p.text)?.[1]);
       for (const stage of ['0.0', '1.0']) if (!stages.includes(stage)) missing.push(`${level}: cloud stage ${stage} never linked`);
+    }
+  }
+  // The four-layer shadow program runs on supported GPUs at High and Max.
+  // The driver collects its source even on software renderers (see __programs).
+  if (asks.fs?.includes('SHADOW_MAP')) {
+    for (const level of LEVELS) {
+      const has = fs_.some((p) => p.level === level && /^#define SHADOW_FOUR$/m.test(p.text));
+      const want = level === 'high' || level === 'max';
+      if (has !== want) missing.push(`${level}: SHADOW_FOUR ${want ? 'never' : 'unexpectedly'} collected`);
     }
   }
   // The new surface pass starts after the first frame, on land only.

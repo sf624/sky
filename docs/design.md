@@ -3656,6 +3656,25 @@ over the map's texels round it, and the sheet's base beside it took the
 light of a deck that deep: dark blocks with straight edges in front of
 the heap, from 0.3 km a straight cut across it.)
 
+- **Climbing through changing light.** On High and Max a climb or
+  descent can make all four layers of the light's map due on each
+  frame. Their lines have the same origin and step grid, so a second
+  program (`SHADOW_FOUR`) samples the density once per step and writes
+  the four layers in a single draw. It keeps a separate start index and
+  sum for each layer, so that they round as in the usual program. A
+  separate draw updates the eye's corner texel. The column map and
+  partial updates keep their usual path. The program is linked and
+  drawn once while the page loads, before the first picture: on Mesa's
+  D3D12 its link held up a frame in flight by about 0.15 s, and its
+  first draw could hold up another. That draw covers one texel of each
+  layer, and the layers are then cleared. Every eligible page pays this
+  cost at its start, even if it never climbs. The program needs
+  parallel compilation. It is neither linked nor drawn on software
+  renderers, on Direct3D 11 or on Windows, where changing targets can
+  trigger a blocking compile. If it fails, or is not ready within 120
+  frames of loading, the usual program draws a layer at a time for the
+  rest of the session. Where the program is not linked, the GLSL check
+  asks the renderer for its source without compiling it.
 - **The plane.** A map lies on a plane across its lines, through the
   eye, with axes from `mapAxes` (the light's are `shX` and `shY`,
   `shadowAxes`). Each texel is a line. The plane is warped,

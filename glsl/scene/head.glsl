@@ -231,6 +231,9 @@ layout(location = 0) out uvec4 outClouds;
 // and how far about tMid the light comes from, as their bits, and Tm as the depth.
 layout(location = 0) out uvec4 outMid;
 //]
+#elif defined(SHADOW_FOUR)
+// The four layers of the light's map (see shadowFour).
+layout(location = 0) out vec4 outFour[4];
 #else
 layout(location = 0) out vec4 outColor;
 #endif
