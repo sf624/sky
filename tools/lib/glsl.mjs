@@ -5,6 +5,7 @@
 // given (so window.__programs() names each program and gives its text). The browser's compiler gets a small stand-in
 // for each fragment shader instead, so that a start takes seconds on SwiftShader, not minutes: only the texts matter
 // here. Each distinct text is written to a file and validated alone (-S frag, or -S vert for the vertex shader).
+// The four-target AIR_LUT variant is also validated when only the matching seven-target text was collected.
 // glslang's places (`ERROR: S:L:`) are named as the page names them (nameLog in js/glsl.js): `scene/sea.glsl:45`.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -172,16 +173,87 @@ export function judge(found, known = GLSL_KNOWN) {
   return { fresh: [...new Set(found)].filter((l) => !lines.has(l)), stale: [...lines].filter((l) => !found.includes(l)) };
 }
 
-// Validates every distinct text: writes each to dir (NNN.frag / NNN.vert, and index.txt: the programs of each),
-// runs glslang on each alone. Returns { texts, found: [{ file, line, programs }], ... }.
-export function validate(glslang, dir, { programs, vertex }, { joined, nameLog }) {
-  fs.mkdirSync(dir, { recursive: true });
+// The object-like defines from renderer.fragment(), ending at the reset inserted by withDefines().
+const FS_PREAMBLE = /^(#version 300 es\n)((?:#define [A-Za-z_]\w*(?: [^\r\n/\\]+)?\n)+)(?=#line 2 0\n)/;
+const FS_AIR_TABLE = /^#define Q_AIR_LUT 1\n#define Q_LUT_AZ [1-9]\d*\n#define Q_LUT_EL [1-9]\d*\n#define Q_LUT_S [1-9]\d*\n#define Q_LUT_MRT [47]\n/m;
+const FS_AIR_TABLE_DEFINE = /^(?:Q_AIR_LUT|Q_LUT_(?:AZ|EL|S|MRT))$/;
+const FS_SOFT_ROLL = /^#define Q_ROLL_KM 32\.0\n/m;
+const FS_SEVEN_TARGETS = /^#define Q_LUT_MRT 7\n/m;
+
+// Distinct glslang inputs with their source files and diagnostic labels.
+export function validationTexts({ programs, vertex }, joined) {
   const texts = new Map();
   for (const v of vertex) texts.set(v, { kind: 'vert', files: ['VS of js/renderer.js'], programs: ['the vertex shader'] });
   for (const p of programs) {
     if (!texts.has(p.text)) texts.set(p.text, { kind: 'frag', files: joined.get(p.id).files, programs: [] });
     texts.get(p.text).programs.push(`${p.name} at ${p.level} (${p.state})`);
   }
+
+  const targetFallbacks = [];
+  const fallbacks = [];
+  const combined = [];
+  const additional = [];
+  for (const p of programs) {
+    if (p.id !== 'fs') continue;
+    const preamble = FS_PREAMBLE.exec(p.text);
+    if (!preamble) continue;
+    const [head, version, defs] = preamble;
+    const names = defs.slice(0, -1).split('\n').map(line => line.split(' ', 3)[1]);
+    if (new Set(names).size !== names.length) continue;
+    const body = p.text.slice(head.length); // Starts with #line 2 0.
+    const add = (variants, variantDefs, label) => variants.push([p, version + variantDefs + body, label]);
+
+    // Only AIR_LUT uses Q_LUT_MRT. Keep the other defines and their order.
+    const airPass = names.includes('AIR_LUT');
+    const useFourTargets = airPass && FS_SEVEN_TARGETS.test(defs);
+    const fourTargetDefine = '#define Q_LUT_MRT 4\n';
+    if (useFourTargets) add(targetFallbacks, defs.replace(FS_SEVEN_TARGETS, fourTargetDefine), 'Q_LUT_MRT 4');
+
+    const airTable = FS_AIR_TABLE.test(defs);
+    // The renderer emits the whole air-table group or leaves it absent.
+    if (!airTable && names.some(name => FS_AIR_TABLE_DEFINE.test(name))) continue;
+
+    // Hardware uses 512 texels at low and mid and leaves the 1024-texel default at high and max.
+    const rollOverride = p.level === 'low' || p.level === 'mid' ? '64.0' : '';
+    const rollLabel = rollOverride ? `Q_ROLL_KM ${rollOverride}` : 'default Q_ROLL_KM';
+    const hardware = p.name.endsWith(' with middle clouds') && FS_SOFT_ROLL.test(defs)
+      ? defs.replace(FS_SOFT_ROLL, rollOverride ? `#define Q_ROLL_KM ${rollOverride}\n` : '')
+      : null;
+    if (hardware) {
+      add(rollOverride ? additional : fallbacks, hardware, rollLabel);
+      if (useFourTargets) {
+        add(additional, hardware.replace(FS_SEVEN_TARGETS, fourTargetDefine), `Q_LUT_MRT 4 with ${rollLabel}`);
+      }
+    }
+    // Without half- or full-float color targets, fragment() omits the entire table define group.
+    // The AIR_LUT pass itself is never linked there.
+    if (!airPass && airTable) {
+      const noFine = 'no-fine (Q_AIR_LUT off)';
+      add(fallbacks, defs.replace(FS_AIR_TABLE, ''), noFine);
+      if (hardware) {
+        add(rollOverride ? additional : combined, hardware.replace(FS_AIR_TABLE, ''), `${noFine} with ${rollLabel}`);
+      }
+    }
+  }
+
+  // Keep collected inputs first and preserve the existing supplement order when adding device combinations.
+  const supplements = new Map();
+  for (const variants of [targetFallbacks, fallbacks, combined, additional]) {
+    for (const [p, text, label] of variants) {
+      if (texts.has(text)) continue;
+      if (!supplements.has(text)) supplements.set(text, { ...texts.get(p.text), programs: [] });
+      supplements.get(text).programs.push(`validation-only ${label} from ${p.name} at ${p.level} (${p.state})`);
+    }
+  }
+  for (const [text, entry] of supplements) texts.set(text, entry);
+  return texts;
+}
+
+// Validates every distinct text: writes each to dir (NNN.frag / NNN.vert, and index.txt: the inputs of each),
+// runs glslang on each alone. Returns { texts, found: [{ file, line, programs }] }.
+export function validate(glslang, dir, collected, { joined, nameLog }) {
+  fs.mkdirSync(dir, { recursive: true });
+  const texts = validationTexts(collected, joined);
   const index = [], found = [];
   let n = 0;
   for (const [text, t] of texts) {

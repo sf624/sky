@@ -134,3 +134,44 @@ test('no blend factor CONSTANT_ALPHA or ONE_MINUS_CONSTANT_ALPHA in the page (by
   assert.match(code('gl.blendFuncSeparate(1, 0x8004, 1, 0);'), CONSTANT_ALPHA);
   assert.doesNotMatch(code('// not gl.CONSTANT_ALPHA\ngl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);'), CONSTANT_ALPHA);
 });
+
+import { validationTexts } from '../lib/glsl.mjs';
+
+const AIR_LUT_FILES = ['scene.glsl', 'scene/pass/air-table.glsl'];
+const MRT_SHADERS = new Map([['fs', { files: AIR_LUT_FILES }], ['show', { files: ['show.glsl'] }]]);
+const airLutProgram = (mrt) => ({
+  id: 'fs', name: 'fs (AIR_LUT)', level: 'high', state: 'cruise',
+  text: `#version 300 es\n#define Q_LUT_MRT ${mrt}\n#define AIR_LUT\n#line 2 0\nvoid main() {}\n`,
+});
+
+test('validation texts append distinct four-target air table variants with source locations and provenance', () => {
+  const seven = Object.freeze(airLutProgram(7));
+  const same = Object.freeze({ ...seven, state: 'land-cruise' });
+  const withMid = Object.freeze({ ...seven, name: 'fs (AIR_LUT) with middle clouds', state: 'all', text: seven.text + '// Middle clouds\n' });
+  const four = airLutProgram(4).text;
+  const vertex = '#version 300 es\nvoid main() { gl_Position = vec4(0.0); }';
+  const texts = validationTexts({ programs: Object.freeze([seven, same, withMid]), vertex: [vertex] }, MRT_SHADERS);
+
+  assert.deepEqual([...texts.keys()], [vertex, seven.text, withMid.text, four, four + '// Middle clouds\n']);
+  assert.deepEqual(texts.get(seven.text).programs, ['fs (AIR_LUT) at high (cruise)', 'fs (AIR_LUT) at high (land-cruise)']);
+  assert.deepEqual(texts.get(four), { kind: 'frag', files: AIR_LUT_FILES, programs: [
+    'validation-only Q_LUT_MRT 4 from fs (AIR_LUT) at high (cruise)',
+    'validation-only Q_LUT_MRT 4 from fs (AIR_LUT) at high (land-cruise)',
+  ] });
+});
+
+test('validation texts reuse a collected four-target air table variant', () => {
+  const seven = airLutProgram(7), four = { ...airLutProgram(4), state: 'all' };
+  const texts = validationTexts({ programs: [seven, four], vertex: [] }, MRT_SHADERS);
+  assert.deepEqual([...texts.keys()], [seven.text, four.text]);
+  assert.deepEqual(texts.get(four.text).programs, ['fs (AIR_LUT) at high (all)']);
+});
+
+test('validation texts leave missing MRT defines and unrelated shaders alone', () => {
+  const air = airLutProgram(7);
+  const missing = { ...air, text: air.text.replace('#define Q_LUT_MRT 7\n', '// #define Q_LUT_MRT 7\n') };
+  const scene = { ...air, name: 'fs', text: air.text.replace('#define AIR_LUT\n', '#define AIR_LUT_OTHER\n') };
+  const show = { ...air, id: 'show', name: 'show' };
+  const programs = [missing, scene, show];
+  assert.deepEqual([...validationTexts({ programs, vertex: [] }, MRT_SHADERS).keys()], programs.map(p => p.text));
+});
