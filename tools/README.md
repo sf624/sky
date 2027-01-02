@@ -645,6 +645,23 @@ by their hit fraction. The display curve is only for comparing shading.
 Clouds smaller than a 42 m cell, light from outside the grid and sampling
 noise can all affect the comparison.
 
+Use `node tools/ref/cloud.mjs DIR PATHS --probe X Y` for one pixel. Supply
+a positive safe integer path count and integer coordinates from the top
+left (X = 0–159, Y = 0–89). Use the matching, unmodified `camera.json`
+and `grid.bin` from one capture above (24 cells/km, 128 layers of bytes,
+same padding). This reads no still, writes no files and applies neither
+the opacity cut nor the display curve.
+
+Standard output is one JSON object `{x,y,paths,values}`. In order, `values`
+holds `[one, many, up, down, hit, second, higher]`, averaged over all paths.
+`one`, `second` and `higher` give radiance per unit solar irradiance (sr⁻¹)
+at cloud collisions 1, 2 and 3+ respectively. `many` combines `second` and
+`higher`. The dimensionless escape weights `up` and `down` multiply assumed
+sky and ground radiances after a cloud hit. No boundary light is added.
+`1 - hit` estimates unscattered transmission through the finite grid.
+For the same capture and pixel, shorter runs are prefixes of longer
+runs, so they are not independent.
+
 ## The reference
 
 `tools/ref` holds a Monte Carlo solver of the page's atmosphere, to check the air's light against (see "Against a reference, again" in [docs/design.md](../docs/design.md#the-air)). It runs in Node alone, without Chrome, and is not one of the checks. It reads the page's model out of the page itself (`pageText`; the block from "The atmosphere" to "Axes" in the script: the constants, the three density profiles, the phase functions, and the page's own tables to compare), and uses none of the page's approximations: a sphere, the planet's shadow, every order of scattering, ozone, the aerosol with its phase functions by height, and a ground (Lambert, or `--ground sea`: a flat mirror by Fresnel over water with a Lambert albedo). Backward paths from the eye, free paths by delta tracking against a majorant per shell, the sun's light taken at every collision, absorption as a weight, one wavelength at a time (the page's twelve). The light scattered once is a quadrature; the paths give the rest, by order. Radiance is per unit of the sun's irradiance, and as the page's linear sRGB before exposure (`col` in `fs`).
