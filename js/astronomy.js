@@ -131,7 +131,11 @@ import { RG } from './atmosphere.js';
     const elong = Math.acos(Math.cos(eclLat) * Math.cos(lon - sunLon)) / RAD;
     return { dir: v.map(x => x / len), lon, lat: eclLat, km, age: ahead * LUNATION, elong };
   }
+  const moonAgeOn = (year, day) => {
+    const jd = Date.UTC(year, 0, day, 3) / 864e5 + 2440587.5;       // noon in Japan
+    return ((jd - 2451550.26) % LUNATION + LUNATION) % LUNATION;
+  };
   // How far the horizon of an eye at height alt (km) lies under the level,
   // in degrees: 0 on the ground, 3.4 at 11 km, 10.1 at 100, 19.8 at 400.
   const horizonDip = alt => Math.acos(RG / (RG + Math.max(alt, 0))) / RAD;
-export { onSky, fromEcliptic, sunAndSidereal, onClock, LUNATION, moonOnSky, horizonDip };
+export { onSky, fromEcliptic, sunAndSidereal, onClock, LUNATION, moonOnSky, moonAgeOn, horizonDip };
