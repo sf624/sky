@@ -4,29 +4,12 @@
 // approximations: only the constants and the profiles.
 import fs from 'node:fs';
 import path from 'node:path';
-import { fileURLToPath, pathToFileURL } from 'node:url';
+import { PAGE, joinModules, shaderLoader } from '../lib/shader-loader.mjs';
 
-// This repository's page.
-export const PAGE = fileURLToPath(new URL('../../index.html', import.meta.url));
+export { PAGE, joinModules, shaderLoader };
 
-// The text of a page (the path of its index.html) as one string, as the page was when it was one file: each module
-// script it loads from beside it (<script type="module" src="js/main.js">, steps 3a and 3b of #4) put back in its place
-// as an inline <script>, with the modules it imports joined in before it: depth first through each module's `import`
-// lines, each module once, in the order the browser runs them; the `import` lines and the `export { … };` lists left
-// out. So the text of a module stands as it stood in the one script (the setter lines of the split aside), and the
-// tools read the JS and the shaders out of this, on a page of any kind: one file, one module, or many. The joined text
-// is for reading, not for running as one script: the hooks of the split declare a name in two modules (`fly`, `fall`,
-// `drawHud`, `setDebug`, `showQuality`: a `let` in the module that calls it, and the function).
-const IMPORT = /^import (?:\{[^}]*\} from )?'(\.\/[^']+)';\n/gm, EXPORT = /^export \{[^}]*\};\n/gm;
-export function joinModules(file, done = new Set()) {
-  if (done.has(file)) return '';
-  done.add(file);
-  if (!fs.existsSync(file)) throw new Error(`module ${file} is not there`);
-  const text = fs.readFileSync(file, 'utf8');
-  let out = '';
-  for (const m of text.matchAll(IMPORT)) out += joinModules(path.join(path.dirname(file), m[1]), done);
-  return out + text.replace(IMPORT, '').replace(EXPORT, '');
-}
+// The text of a page as one string, as it was before the split: each module script (steps 3a and 3b of #4)
+// put back in its place as an inline script, with the modules it imports joined in before it.
 // The shaders' files (step 4 of #4) go back in too, as the blocks they were (<script id="fs"
 // type="x-shader/x-fragment">, …), before the module's script, in the order of the page's list.
 export function pageText(indexPath = PAGE) {
@@ -44,18 +27,6 @@ export function pageText(indexPath = PAGE) {
 // glsl/, as the page's js/shaders.js lists and joins them (SHADER_FILES, joinShaders). Either way the text as
 // the page reads it: fragment() takes text.trim() + '\n' of it.
 const BLOCK = /<script id="(\w+)" type="x-shader\/x-fragment">\n?([\s\S]*?)<\/script>/g;
-// The page's loader of its shaders (what its js/shaders.js exports: SHADERS, SHADER_FILES, joinShaders), or null
-// before step 4. The stamp reads the list of files from it too. The module, with the modules it imports joined in
-// (joinModules), runs as the body of a function, its import.meta.url the file's address: so it is read at once, on
-// any Node 22 (an import() is asynchronous, and require() of an ES module needs Node 22.12).
-export function shaderLoader(indexPath = PAGE) {
-  const file = path.resolve(path.dirname(indexPath), 'js', 'shaders.js');
-  if (!fs.existsSync(file)) return null;
-  const names = /^export \{([^}]*)\};$/m.exec(fs.readFileSync(file, 'utf8'));
-  if (!names) throw new Error(`${file}: no export { … }; line`);
-  const body = joinModules(file).replace(/\bimport\.meta\.url\b/g, JSON.stringify(pathToFileURL(file).href));
-  return new Function(`'use strict';\n${body}\nreturn { ${names[1]} };`)();
-}
 export function pageShaders(indexPath = PAGE) {
   const out = new Map();
   for (const m of fs.readFileSync(indexPath, 'utf8').matchAll(BLOCK)) out.set(m[1], m[2]);

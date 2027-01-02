@@ -8,6 +8,12 @@ What to look at in a change, and why (stills, flight, the wrap, GPU time), is in
 
 They need Node 22 and a Chrome or Chromium. The page's modules (`js/*.js`) are ES modules to Node through `package.json` (`"type": "module"`), so the unit tests import them on any Node 22. The tools have no npm dependency; `package.json` names only ESLint and its list of globals, for the lint (see [Checking the code](../docs/development.md#checking-the-code)). Python only for the two data builders.
 
+`lib/shader-loader.mjs` reads a page's `js/shaders.js` synchronously on all
+versions of Node 22. It joins the module's imports before it and supplies the
+module's own file URL. `stamp.mjs` uses it for the shader and data lists.
+`ref/air.mjs` uses it to read the page and still exports `PAGE`, `joinModules`
+and `shaderLoader`. The reader returns `null` for older pages without `js/shaders.js`.
+
 ```sh
 node tools/sky.mjs check --base origin/main     # every check, this tree against main
 node tools/sky.mjs help                         # all commands and options
