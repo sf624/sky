@@ -37,8 +37,11 @@ const USAGE = `usage: node tools/sky.mjs <command> [options]
               film the sky at 1280x720, 60 fps (default: 10 s from the left window, needs FFmpeg with libvpx-vp9)
   cloud       --view wall|north|south [--pad KM] [--out DIR]   a still and its low cloud extinction for tools/ref
   drive       SCRIPT.json      a scripted capture (steps, eval, shot, size, mouse; see README)
-  perf        [--q QUERY] [--size WxH] [--dpr R] [--mobile] [--cpu N] [--no-gpu] [--seconds S]
+  perf        [--q QUERY] [--size WxH] [--dpr R] [--mobile] [--cpu N] [--no-gpu] [--seconds S] [--revisit]
               real time: time to the first draw, frame rate, GPU time per draw
+              --revisit measures a first visit and a revisit in the same browser session, with the existing cache policy
+              perf-pair JSON lines mark both visits and pair completion; the first visit has no cold-cache guarantee
+              paired random weather uses seed 1 when the query supplies no valid seed
   d3d         [page|programs|switch|fxc] [--base DIR|REV] [--runs N] [--q QUERY] [--size WxH] [--frames N] [--limit S] [--shot S --out PREFIX] [--weather W] [--at S] [--warm]
               on WSL: the start on Windows Chrome's Direct3D 11 (each program's compile, the page's ?timing, or the wait for a weather chosen)
   d3dperf     [--base DIR|REV] [--rounds N] [--views a,b] [--frames N] [--size WxH] [--speed KMH] [--fail RATIO] [--limit S]
@@ -52,18 +55,20 @@ environment:  SKY_GPU=1 (the GPU; default SwiftShader), SKY_CHROME, SKY_CHROME_L
 const LIMITS = { trace: 900, stills: 2400, sample: 1200, look: 5400, check: 5400, proof: 5400, record: 7200, drive: 900, cloud: 900, perf: 300, smoke: 300, glsl: 900 };
 
 // The options that take no value: `--mobile --dpr 2.6` took '--dpr' as the value of --mobile, and the DPR stayed 1.
-const FLAGS = new Set(['mobile', 'no-gpu', 'sheet', 'warm', 'quick', 'plan']);
-function parseArgs(argv) {
+const FLAGS = new Set(['mobile', 'no-gpu', 'sheet', 'warm', 'quick', 'plan', 'revisit']);
+function parseArgs(cmd, argv) {
   const opt = { _: [] };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a.startsWith('--')) {
       const [k, v] = a.includes('=') ? [a.slice(2, a.indexOf('=')), a.slice(a.indexOf('=') + 1)]
         : FLAGS.has(a.slice(2)) ? [a.slice(2), ''] : [a.slice(2), argv[++i]];
+      if (k === 'revisit' && (cmd !== 'perf' || a !== '--revisit')) throw new Error('--revisit is a flag for perf');
       if (v === undefined) throw new Error(`${a} needs a value`);
       opt[k] = v;
     } else opt._.push(a);
   }
+  if ('revisit' in opt && opt._.length) throw new Error('perf --revisit takes no positional arguments');
   return opt;
 }
 
@@ -109,7 +114,7 @@ const lookOptions = (opt) => ({ only: opt.only, quick: 'quick' in opt });
 async function main() {
   let [cmd, ...rest] = process.argv.slice(2);
   if (!cmd || cmd === 'help' || cmd === '--help') { console.log(USAGE); return 0; }
-  const opt = parseArgs(rest);
+  const opt = parseArgs(cmd, rest);
   // proof: check trace and stills, no ignored class, a short list of views; the tools of this tree measure both pages.
   const proof = cmd === 'proof';
   if (proof) {
@@ -271,7 +276,8 @@ async function main() {
       const { glslCheck, GLSL_SIZE } = await import('./lib/glsl.mjs');
       return await glslCheck(session, page, { size: run.parseSize(opt.size || GLSL_SIZE), dir: out('glsl'), levels: opt.levels && opt.levels.split(',') });
     }
-    if (cmd === 'perf') return await run.perf(session, page, { q: opt.q || '', size, seconds: +(opt.seconds || 5), dpr: +(opt.dpr || 1), mobile: 'mobile' in opt, cpu: +(opt.cpu || 1), noGpu: 'no-gpu' in opt });
+    if (cmd === 'perf') return await run.perf(session, page, { q: opt.q || '', size, seconds: +(opt.seconds || 5),
+      dpr: +(opt.dpr || 1), mobile: 'mobile' in opt, cpu: +(opt.cpu || 1), noGpu: 'no-gpu' in opt, revisit: 'revisit' in opt });
     const base = opt.base && run.resolveBase(opt.base, REPO);
     // check runs look first (unless names are given without look): the flaws reported stay fixed. Its limits
     // were set on the GPU, and its stills take minutes each on SwiftShader: there check skips it.

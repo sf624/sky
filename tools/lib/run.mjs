@@ -168,106 +168,628 @@ export async function drive(session, root, script, size) {
   }
 }
 
+const PERF_STARTUP_MS = 60_000;
+const PERF_FRAME_GRACE_MS = 5_000;
+
 // Real time, no fake clock: the time from navigation to the first draw of each canvas and to its first
 // picture (the first draw to the canvas itself), the long tasks of the main thread until then, the frame rate,
 // and per canvas and kind of draw (target, size, program) the GPU time (EXT_disjoint_timer_query_webgl2).
 export const PERF = `(() => {
-  const G = window.__perf = { first: {}, picture: {}, long: [], kinds: {}, frames: 0, on: false };
+  const G = window.__perf = { first: {}, picture: {}, long: [], kinds: {}, frames: 0, on: false,
+    draws: 0, shownFrames: 0, unframedDraws: 0, timerAvailable: false, disjoint: false };
+  const hidden = () => document.hidden === true || document.visibilityState === 'hidden';
+  let wasHidden = hidden();
+  document.addEventListener?.('visibilitychange', () => { wasHidden ||= hidden(); });
+  // Track readiness from the first sky picture and require a picture in the FPS window.
+  // Both checks are independent of elapsed queries.
+  let steadyPicture = false, skyInterrupted = false, skyObserver;
+  const noteSkyChanges = (records) => {
+    // The old values reveal a transition even when the page is already ready again.
+    skyInterrupted ||= records.some(record => record.oldValue !== 'ready');
+  };
+  G.checkVisit = (requireSteadyPicture = false) => {
+    if (wasHidden || hidden()) throw new Error('perf: page hidden since navigation');
+    const state = document.querySelector('[data-sky]')?.dataset.sky;
+    if (requireSteadyPicture && state !== 'ready') skyInterrupted = true;
+    if (state === 'failed') throw new Error('perf: page reports data-sky="failed"');
+    if (requireSteadyPicture && skyInterrupted) throw new Error('perf: page lost data-sky="ready" before measurement finished');
+    if (requireSteadyPicture && !steadyPicture) throw new Error('perf: no sky canvas picture during frame measurement');
+    return state;
+  };
+  const startWatchingSky = (skyState) => {
+    if (typeof MutationObserver !== 'function') return;
+    skyObserver = new MutationObserver(noteSkyChanges);
+    skyObserver.observe(skyState, { attributeFilter: ['data-sky'], attributeOldValue: true });
+  };
+  G.stopWatchingSky = () => {
+    if (!skyObserver) return;
+    noteSkyChanges(skyObserver.takeRecords());
+    skyObserver.disconnect();
+    skyObserver = undefined;
+  };
+  // The animation-frame timestamps and performance.now() use the document's navigation time origin.
+  // The first partial interval starts at navigation (0), even before this probe runs. The last ends
+  // when the first ready sky draw to the default framebuffer returns, before compositor presentation.
+  // Include both partials in the maximum. Without a frame observation or picture time it is unknown.
+  const startup = G.startup = { firstPictureMs: null, frames: 0, firstPartialMs: null, lastPartialMs: null, longestGapMs: null };
+  let startupFrame = null, startupTimer = null, lastFrame = null, longestFrameGap = 0;
+  const validTime = (t) => Number.isFinite(t) && t >= 0;
+  const finishStartup = (t) => {
+    if (G.startupDone) return;
+    G.startupDone = true;
+    if (startupFrame !== null) cancelAnimationFrame(startupFrame);
+    if (startupTimer !== null) clearTimeout(startupTimer);
+    if (!validTime(t) || (lastFrame !== null && t < lastFrame)) return;
+    startup.firstPictureMs = t;
+    if (lastFrame === null) return;
+    startup.lastPartialMs = t - lastFrame;
+    startup.longestGapMs = Math.max(startup.firstPartialMs, longestFrameGap, startup.lastPartialMs);
+  };
+  const tickStartup = (t) => {
+    startupFrame = null;
+    if (G.startupDone) return;
+    if (document.readyState !== 'loading') {
+      const sky = document.getElementById('sky');
+      if (!sky || sky.closest('[data-sky]')?.dataset.sky === 'failed') return finishStartup();
+    }
+    if (validTime(t) && (lastFrame === null || t > lastFrame)) {
+      if (lastFrame === null) startup.firstPartialMs = t;
+      else longestFrameGap = Math.max(longestFrameGap, t - lastFrame);
+      lastFrame = t;
+      startup.frames++;
+    }
+    startupFrame = requestAnimationFrame(tickStartup);
+  };
+  G.stopStartup = () => finishStartup();
+  if (typeof requestAnimationFrame === 'function') {
+    startupFrame = requestAnimationFrame(tickStartup);
+    startupTimer = setTimeout(G.stopStartup, ${PERF_STARTUP_MS});
+  }
   try {
     new PerformanceObserver((l) => { for (const e of l.getEntries()) G.long.push([e.startTime, e.duration]); })
       .observe({ type: 'longtask', buffered: true });
   } catch (e) {}
   const P = WebGL2RenderingContext.prototype, use = P.useProgram, bind = P.bindFramebuffer, vp = P.viewport;
-  const pend = [], shown = new Set();
+  const begin = P.beginQuery, end = P.endQuery, parameter = P.getParameter;
+  const pending = new Map(), pageTimers = new WeakSet(), shown = new Set(), timedFrames = new Set();
+  const discard = (gl, queries) => {
+    for (const [q] of queries) gl.deleteQuery(q);
+    pending.delete(gl);
+  };
+  // Sky can run its own elapsed query (auto quality or stats). Leave that query alone.
+  const elapsed = gl => gl.__ext?.TIME_ELAPSED_EXT ?? 0x88bf;
+  P.beginQuery = function (target, q) {
+    const result = begin.call(this, target, q);
+    if (q && target === elapsed(this)) pageTimers.add(this);
+    return result;
+  };
+  P.endQuery = function (target) {
+    const result = end.call(this, target);
+    if (target === elapsed(this)) pageTimers.delete(this);
+    return result;
+  };
+  // A page read can consume the disjoint flag before the probe next polls.
+  P.getParameter = function (name) {
+    const value = parameter.call(this, name);
+    const queries = pending.get(this);
+    if (queries && value === true && name === this.__ext.GPU_DISJOINT_EXT) {
+      G.disjoint = true;
+      discard(this, queries);
+    }
+    return value;
+  };
   let ids = 0;
   P.useProgram = function (p) { this.__prog = p ? (p.__id || (p.__id = ++ids)) : 0; return use.call(this, p); };
   P.bindFramebuffer = function (t, f) { if (t !== this.READ_FRAMEBUFFER) this.__fb = f; return bind.call(this, t, f); };
   P.viewport = function (x, y, w, h) { this.__vp = w + 'x' + h; return vp.call(this, x, y, w, h); };
-  const timed = (draw) => function (...a) {
+  const timeDraw = function (draw, args, id) {
+    G.draws++;
+    // Count submitted canvas frames independently of the order or success of their queries.
+    const frame = this.__fb ? null : document.timeline.currentTime;
+    if (Number.isFinite(frame)) G.shownFrames = shown.add(frame).size;
+    else if (!this.__fb) G.unframedDraws++;
+    if (!this.__ext) return draw.apply(this, args);
+    G.timerAvailable = true;
+    if (pageTimers.has(this)) return draw.apply(this, args);
+    const q = this.createQuery();
+    if (!q) return draw.apply(this, args);
+    const key = id + (this.__fb ? ' offscreen ' : ' canvas ') + (this.__vp || '?') + ' prog' + this.__prog;
+    const target = this.__ext.TIME_ELAPSED_EXT;
+    begin.call(this, target, q);
+    let drew = false;
+    try {
+      const result = draw.apply(this, args);
+      let queries = pending.get(this);
+      if (!queries) pending.set(this, queries = []);
+      queries.push([q, key, frame]);
+      drew = true;
+      return result;
+    } finally {
+      end.call(this, target);
+      if (!drew) this.deleteQuery(q);
+    }
+  };
+  const measureDraw = (draw) => function (...args) {
     const id = this.canvas.id || '?';
     if (!(id in G.first)) G.first[id] = performance.now();
-    // The first picture: the first draw to the canvas once the page says it has loaded (data-sky, see page.mjs).
-    if (!this.__fb && !(id in G.picture) && (document.querySelector('[data-sky]') || { dataset: {} }).dataset.sky !== 'loading') G.picture[id] = performance.now();
+    // Keep the first draw-to-canvas timestamps used in the existing output.
+    if (!this.__fb && !(id in G.picture) && document.querySelector('[data-sky]')?.dataset.sky !== 'loading') G.picture[id] = performance.now();
     if (this.__ext === undefined) this.__ext = this.getExtension('EXT_disjoint_timer_query_webgl2');
-    const key = id + (this.__fb ? ' offscreen ' : ' canvas ') + (this.__vp || '?') + ' prog' + this.__prog;
-    if (!G.on || !this.__ext) return draw.apply(this, a);
-    const q = this.createQuery();
-    this.beginQuery(this.__ext.TIME_ELAPSED_EXT, q);
-    draw.apply(this, a);
-    this.endQuery(this.__ext.TIME_ELAPSED_EXT);
-    // The sky and the glare both draw to the canvas in the same animation frame.
-    // Take the frame time here, since the queries can finish at different times.
-    pend.push([this, q, key, this.__fb ? null : document.timeline.currentTime]);
-  };
-  P.drawArrays = timed(P.drawArrays);
-  P.drawElements = timed(P.drawElements);  // The wing uses an index buffer.
-  setInterval(() => {
-    for (let i = pend.length - 1; i >= 0; i--) {
-      const [gl, q, key, frame] = pend[i];
-      if (!gl.getQueryParameter(q, gl.QUERY_RESULT_AVAILABLE)) continue;
-      if (!gl.getParameter(gl.__ext.GPU_DISJOINT_EXT)) {
-        (G.kinds[key] || (G.kinds[key] = [])).push(gl.getQueryParameter(q, gl.QUERY_RESULT) / 1e6);
-        if (frame !== null) G.frames = shown.add(frame).size;
+    if (id === 'sky') G.skyTimerAvailable = !!this.__ext;
+    const result = G.on ? timeDraw.call(this, draw, args, id) : draw.apply(this, args);
+    if ((!G.startupDone || (G.samplingFrames && !steadyPicture)) && !this.__fb && id === 'sky') {
+      const skyState = this.canvas.closest?.('[data-sky]');
+      if (skyState?.dataset.sky === 'ready' && this.canvas === document.getElementById('sky') && !this.isContextLost?.()) {
+        if (!G.startupDone) {
+          finishStartup(performance.now());
+          startWatchingSky(skyState);
+        }
+        if (G.samplingFrames) steadyPicture = true;
       }
-      gl.deleteQuery(q);
-      pend.splice(i, 1);
     }
-  }, 20);
-})()`;
-export async function perf(session, root, { q, size, seconds, dpr = 1, mobile = false, cpu = 1, noGpu = false }) {
-  q = '?' + withQuality(q);
-  const { targetId } = await session.chrome.send('Target.createTarget', { url: 'about:blank' });
-  const { sessionId } = await session.chrome.send('Target.attachToTarget', { targetId, flatten: true });
-  const s = (m, p) => session.chrome.send(m, p, sessionId);
-  const ev = async (expression) => (await s('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true })).result.value;
-  await s('Page.enable');
-  // With ?timing, the page's console lines of its loading (see docs/design.md), printed at the end.
-  const lines = [], listen = (m) => {
-    if (m.sessionId === sessionId && m.method === 'Runtime.consoleAPICalled' && (m.params.type === 'info' || m.params.type === 'error')) lines.push(m.params.args.map((a) => a.value ?? a.description).join(' '));
+    return result;
   };
-  if (/(^|&)timing(=|&|$)/.test(q.slice(1))) {
-    session.chrome.on(listen);
-    await s('Runtime.enable');
+  P.drawArrays = measureDraw(P.drawArrays);
+  P.drawElements = measureDraw(P.drawElements);  // The wing uses an index buffer.
+  const poll = () => {
+    for (const [gl, queries] of pending) {
+      const ready = [];
+      for (let i = queries.length - 1; i >= 0; i--) {
+        const [q, key, frame] = queries[i];
+        if (!gl.getQueryParameter(q, gl.QUERY_RESULT_AVAILABLE)) continue;
+        ready.push([key, frame, gl.getQueryParameter(q, gl.QUERY_RESULT)]);
+        gl.deleteQuery(q);
+        queries.splice(i, 1);
+      }
+      // Read once per context, even if none are ready. A disjoint also invalidates
+      // pending queries, whose later results cannot be accepted after the flag clears.
+      const disjoint = parameter.call(gl, gl.__ext.GPU_DISJOINT_EXT);
+      if (disjoint !== false) {
+        if (disjoint === true) G.disjoint = true;
+        discard(gl, queries);
+        continue;
+      }
+      if (!queries.length) pending.delete(gl);
+      for (const [key, frame, ns] of ready) {
+        if (!Number.isFinite(ns) || ns < 0) continue;
+        (G.kinds[key] || (G.kinds[key] = [])).push(ns / 1e6);
+        // Keep the legacy count of frames with a returned canvas sample.
+        if (Number.isFinite(frame)) G.frames = timedFrames.add(frame).size;
+      }
+    }
+  };
+  setInterval(poll, 20);
+  G.finish = () => {
+    G.on = false;
+    G.stopWatchingSky();
+    G.checkVisit(G.samplingFrames === false);
+    poll();
+    for (const [gl, queries] of pending) discard(gl, queries);
+    return G;
+  };
+})()`;
+
+export function gpuSummary({ frames, kinds = {}, draws: submitted, shownFrames, unframedDraws, disjoint }) {
+  let totalMs = 0, samples = 0, invalid = false;
+  const passes = [];
+  for (const [kind, times] of Object.entries(kinds)) {
+    const sorted = times.filter(time => Number.isFinite(time) && time >= 0);
+    const draws = sorted.length;
+    if (draws !== times.length) invalid = true;
+    if (!draws) continue;
+    samples += draws;
+    for (const time of sorted) totalMs += time;
+    sorted.sort((a, b) => a - b);
+    passes.push([kind, {
+      draws,
+      medianMs: sorted[Math.floor(draws / 2)],
+      p90Ms: sorted[Math.floor(draws * 0.9)],
+    }]);
   }
-  await s('Emulation.setDeviceMetricsOverride', { width: size.w, height: size.h, deviceScaleFactor: dpr, mobile });
-  if (mobile) await s('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 });
-  // --cpu N: the main thread N times slower, as a phone's (DevTools' CPU throttling).
-  if (cpu > 1) await s('Emulation.setCPUThrottlingRate', { rate: cpu });
-  await s('Page.addScriptToEvaluateOnNewDocument', { source: PERF });
-  await s('Page.navigate', { url: session.server.url(root) + (q || '') });
-  // Until the load event, the end of the page's loading (data-sky, see page.mjs) and a first picture.
-  const READY = `document.readyState === 'complete' && (document.querySelector('[data-sky]') || { dataset: {} }).dataset.sky !== 'loading'
-    && (!document.querySelector('canvas') || Object.keys(window.__perf.picture).length > 0)`;
-  for (let i = 0; i < 1200 && !(await ev(READY)); i++) await sleep(50);
-  await sleep(1500);
+  const complete = !invalid && !disjoint && !unframedDraws && (submitted === undefined || submitted === samples)
+    && (shownFrames === undefined || shownFrames === frames);
+  const frameMs = complete && Number.isInteger(frames) && frames > 0 && samples > 0 && Number.isFinite(totalMs)
+    ? totalMs / frames : null;
+  return { frameMs, passes: Object.fromEntries(passes) };
+}
+
+// The overlay rounds the texture and canvas estimate to whole decimal MB
+// and the renderer's drawing scale to two decimal places.
+function readPerfStats(document, search, debug) {
+  const unknown = { textureCanvasEstimateMB: null, drawScale: null };
+  const params = new URLSearchParams(search);
+  if (!params.has('stats') || params.get('stats') === '0') return unknown;
+  if (document.getElementById('sky')?.closest('[data-sky]')?.dataset?.sky !== 'ready') return unknown;
+
+  const overlays = document.querySelectorAll('.stats');
+  if (overlays.length !== 1) return unknown;
+  const [overlay] = overlays;
+  if (overlay.tagName !== 'PRE' || overlay.parentElement !== document.body || overlay.childElementCount !== 0) return unknown;
+
+  const text = overlay.textContent;
+  if (typeof text !== 'string') return unknown;
+  const lines = text.split('\n');
+  const memory = lines.filter(line => /^\s*GPU\s+memory\b/i.test(line));
+  if (memory.length !== 1) return unknown;
+  const match = /^GPU memory (0|[1-9]\d*) MB$/.exec(memory[0]);
+  if (!match) return unknown;
+
+  // Check the surrounding rows written by showStats. The memory row is
+  // present even while loading, and free-form renderer text can follow it.
+  const index = lines.indexOf(memory[0]);
+  if (!/^context lost \d+, failed \d+$/.test(lines[index + 1])) return unknown;
+  const firstIndex = lines[index - 1]?.startsWith('start ') ? index - 2 : index - 1;
+  if (!/^first picture \d+\.\d s$/.test(lines[firstIndex])) return unknown;
+  const drawnPicture = /^picture ([1-9]\d*x[1-9]\d*), frame ([1-9]\d*x[1-9]\d*), scale (\d+\.\d{2})$/;
+  if (!lines.slice(0, firstIndex).some(line => drawnPicture.test(line))) return unknown;
+
+  const mb = Number(match[1]);
+  const textureCanvasEstimateMB = Number.isSafeInteger(mb) ? mb : null;
+  let drawScale = null;
+  if (text.length <= 4096 && debug?.picture && debug?.frame) {
+    const pictureRows = lines.filter(line => /^\s*picture\b/i.test(line));
+    const pictureRow = lines[firstIndex - 2];
+    const sizes = drawnPicture.exec(pictureRow);
+    // Require a unique picture row in the stats block with matching debug sizes.
+    if (sizes && pictureRows.length === 1 && pictureRows[0] === pictureRow && lines[firstIndex - 1]?.startsWith('clouds ')
+      && Array.isArray(debug.picture) && Array.isArray(debug.frame)
+      && sizes[1] === debug.picture.join('x') && sizes[2] === debug.frame.join('x')) {
+      const scale = Number(sizes[3]);
+      if (sizes[3].length === 4 && scale > 0 && scale <= 1) drawScale = scale;
+    }
+  }
+  return { textureCanvasEstimateMB, drawScale };
+}
+
+export function readPerfMemory(document, search) {
+  return readPerfStats(document, search).textureCanvasEstimateMB;
+}
+
+function readPerfRevision(document) {
+  // tools/stamp.mjs writes this meta into the published page's head.
+  const stamps = document.querySelectorAll('meta[name="sky-version"]');
+  if (stamps.length !== 1 || stamps[0].parentElement !== document.head) return null;
+  return perfRevision(stamps[0].content);
+}
+
+const perfRevision = value => typeof value === 'string' && value.length === 40 && /^[0-9a-f]{40}$/.test(value) ? value : null;
+
+// Take a snapshot after timing. The renderer's debug frame is the scene pass,
+// and its picture is the temporal mean. Neither is inferred from canvas size.
+const PERF_RENDERER_LIMIT = 256;
+const PERF_SAMPLE = `(() => {
+  const perfRevision = ${perfRevision};
+  window.__perf?.checkVisit(true);
+  const canvas = document.getElementById('sky');
+  let debug;
+  if (canvas?.closest('[data-sky]')?.dataset.sky === 'ready') {
+    try { debug = window.__debug?.(); } catch {}
+  }
+  const renderer = debug?.renderer;
+  return {
+    quality: debug?.quality, scenePass: debug?.frame, picture: debug?.picture,
+    sceneQuery: debug?.query,
+    renderer: typeof renderer === 'string' && renderer.length <= ${PERF_RENDERER_LIMIT} ? renderer : null,
+    css: canvas && [canvas.clientWidth, canvas.clientHeight],
+    canvas: canvas && [canvas.width, canvas.height],
+    dpr: window.devicePixelRatio,
+    ...(${readPerfStats})(document, location.search, debug),
+    revision: (${readPerfRevision})(document),
+  };
+})()`;
+
+// Keep only scene values of known types. Never emit the page's debug URL,
+// arbitrary query parameters, or the browser's free-form renderer string.
+function perfScene(query) {
+  if (typeof query !== 'string' || !query) return null;
+  const params = new URLSearchParams(query), scene = {};
+  const number = /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?$/i;
+  const numeric = ['date', 'time', 'year', 'alt', 'lat', 'lon', 'yaw', 'pitch', 'heading', 'bank', 'climb', 'speed',
+    'cloud', 'mid', 'cirrus', 'haze', 'wind', 'moon', 'aurora', 'res'];
+  for (const key of numeric) {
+    const value = params.get(key);
+    if (number.test(value) && Number.isFinite(+value)) scene[key] = +value;
+  }
+  const at = params.get('at')?.split(',');
+  if (at?.length === 2 && at.every(value => number.test(value) && Number.isFinite(+value))) scene.at = at.map(Number);
+  const choices = { clock: ['solar', 'utc'], weather: ['local'], wing: ['left', 'right'], row: ['wing'],
+    pane: ['0'], cupola: ['1'], land: ['1'], relief: ['0'], aerial: ['gsi'], pixels: ['fhd', 'wqhd', '4k'] };
+  for (const [key, allowed] of Object.entries(choices)) {
+    const value = params.get(key);
+    if (allowed.includes(value)) scene[key] = value;
+  }
+  return Object.keys(scene).length ? scene : null;
+}
+
+export function buildPerfSample({ q = '', rendererMode, requestedDpr, snapshot = {}, counters = {}, noGpu = false }) {
+  const oneOf = (value, allowed) => allowed.includes(value) ? value : null;
+  const levels = ['low', 'mid', 'high', 'max'];
+  const requested = new URLSearchParams(withQuality(q)).get('quality');
+  const size = (value, min = 1) =>
+    Array.isArray(value) && value.length === 2 && value.every(n => Number.isInteger(n) && n >= min) ? value : null;
+  const dpr = value => Number.isFinite(value) && value > 0 ? value : null;
+  const ms = value => Number.isFinite(value) && value >= 0 ? value : null;
+  return {
+    rendererMode: oneOf(rendererMode, ['gpu-wsl', 'gpu', 'swiftshader']),
+    quality: { requested: oneOf(requested, ['auto', ...levels]), measured: oneOf(snapshot.quality, levels) },
+    size: { css: size(snapshot.css, 0), canvas: size(snapshot.canvas, 0), scenePass: size(snapshot.scenePass), picture: size(snapshot.picture) },
+    scene: perfScene(snapshot.sceneQuery),
+    dpr: { requested: dpr(requestedDpr), measured: dpr(snapshot.dpr) },
+    startupMs: { firstSkyDraw: ms(counters.first?.sky), firstSkyPicture: ms(counters.picture?.sky) },
+    gpuTimer: { enabled: !noGpu, available: oneOf(counters.skyTimerAvailable, [true, false]) },
+  };
+}
+
+// Match known renderer formats within a fixed input bound. Adapter names and
+// driver versions can be identifying, so only fixed labels leave this classifier.
+const ANGLE_OPENGL = /^ANGLE \((?:Microsoft(?: Corporation)?|Mesa(?:\/X\.org)?), ([a-z\d ._+,()-]{1,140}), OpenGL (?:ES )?\d\.\d(?: ?\(Core Profile\))?(?: Mesa [a-z\d.+~_-]{1,48})?\)$/i;
+const D3D12_ADAPTER = /^D3D12 \(([a-z\d ._+()-]{1,120})\)$/i;
+const ANGLE_D3D11 = /^ANGLE \(([a-z\d .()-]{1,48}), ([a-z\d ._+()-]{1,120}) Direct3D11 vs_[45]_[01](?:_level_9_[13])? ps_[45]_[01](?:_level_9_[13])?, D3D11\)$/i;
+const SWIFTSHADER = /^(?:Google SwiftShader|ANGLE \(Google(?: Inc\.)?, Vulkan \d\.\d\.\d{1,4} \(SwiftShader Device \(Subzero\)(?: \(0x[\da-f]{4,8}\))?\), SwiftShader driver\))$/i;
+const MESA_SOFTWARE = /^(?:llvmpipe \(LLVM \d{1,3}\.\d{1,3}\.\d{1,3}, \d{1,3} bits\)|softpipe)$/i;
+const BASIC_RENDER_DRIVER = /^Microsoft Basic Render Driver(?: \(0x[\da-f]{4,8}\))?$/i;
+
+function perfGpuVendor(adapter) {
+  if (/\b(?:swiftshader|llvmpipe|softpipe|software|basic render driver)\b/i.test(adapter)) return null;
+  if (/^NVIDIA\b/i.test(adapter)) return 'nvidia';
+  if (/^(?:AMD|ATI|Advanced Micro Devices)\b/i.test(adapter)) return 'amd';
+  if (/^Intel\b/i.test(adapter)) return 'intel';
+  return null;
+}
+
+function classifyPerfRenderer(renderer, rendererMode, platform) {
+  const unknown = { backend: 'unknown', gpuVendor: null };
+  if (typeof renderer !== 'string' || renderer.length > PERF_RENDERER_LIMIT) return unknown;
+  const angleGl = ANGLE_OPENGL.exec(renderer)?.[1] ?? '';
+  const d3d12 = D3D12_ADAPTER.exec(angleGl);
+  const d3d11 = ANGLE_D3D11.exec(renderer);
+  const basicDriver = (d3d11 && /^Microsoft(?: Corporation)?$/i.test(d3d11[1]) && BASIC_RENDER_DRIVER.test(d3d11[2]))
+    || (d3d12 && BASIC_RENDER_DRIVER.test(d3d12[1]));
+  // A GPU launch can fall back to software. The launch mode alone never identifies the renderer.
+  if (SWIFTSHADER.test(renderer) || MESA_SOFTWARE.test(renderer) || MESA_SOFTWARE.test(angleGl) || basicDriver) {
+    return { backend: 'software', gpuVendor: null };
+  }
+  // The local launcher selects gpu-wsl from /dev/dxg. The observed API
+  // must agree with the launcher and the OS before identifying either backend.
+  if (platform === 'linux' && rendererMode === 'gpu-wsl' && d3d12) {
+    const gpuVendor = perfGpuVendor(d3d12[1]);
+    if (gpuVendor) return { backend: 'wsl-angle-d3d12', gpuVendor };
+  }
+  if (platform === 'win32' && rendererMode === 'gpu' && d3d11) {
+    const vendor = perfGpuVendor(d3d11[1]);
+    const gpuVendor = perfGpuVendor(d3d11[2]);
+    if (vendor && vendor === gpuVendor) return { backend: 'native-d3d11', gpuVendor };
+  }
+  return unknown;
+}
+
+export function buildPerfContext({ browserProduct, rendererMode, platform, renderer, emulation } = {}) {
+  // Browser.getVersion provides a product string for the local Chromium session.
+  const major = typeof browserProduct === 'string' && browserProduct.length <= 48
+    ? /^(?:Chrome|HeadlessChrome|Chromium|Edg)\/([1-9]\d{0,2})\.\d{1,5}\.\d{1,5}\.\d{1,5}$/.exec(browserProduct)?.[1]
+    : null;
+  const flag = value => typeof value === 'boolean' ? value : null;
+  return {
+    browser: { engine: major ? 'blink' : 'unknown', major: major ? Number(major) : null },
+    ...classifyPerfRenderer(renderer, rendererMode, platform),
+    emulation: {
+      deviceMetrics: flag(emulation?.deviceMetrics), mobileViewport: flag(emulation?.mobileViewport),
+      touch: flag(emulation?.touch), cpuThrottled: flag(emulation?.cpuThrottled),
+    },
+  };
+}
+
+export async function perf(session, root, { q, size, seconds, dpr = 1, mobile = false, cpu = 1, noGpu = false, revisit = false },
+  { pause = sleep, log = console.log } = {}) {
+  const visits = revisit ? ['first', 'revisit'] : ['first'];
+  const mark = (event, fields) => log(`perf-pair ${JSON.stringify({ event, ...fields })}`);
+  let completedVisits = 0;
+  // A start without a complete end also describes an incomplete pair if the process is interrupted.
+  if (revisit) mark('start', { cachePolicy: 'unchanged', coldCacheGuaranteed: false });
+  try {
+    let query = '?' + withQuality(q);
+    if (revisit) {
+      const params = new URLSearchParams(query);
+      const seed = params.get('seed');
+      // Sky otherwise draws new random weather on each navigation.
+      if (params.get('weather') === 'random' && (seed === null || seed === '' || !Number.isFinite(+seed))) {
+        params.set('seed', '1');
+        query = '?' + params.toString();
+      }
+    }
+    const url = session.server.url(root) + query;
+    const viewport = { width: size.w, height: size.h, deviceScaleFactor: dpr, mobile };
+    for (const visit of visits) {
+      if (revisit) mark('visit-start', { visit });
+      await perfVisit(session.chrome, { q: query, url, viewport, seconds, cpu, noGpu }, { pause, log });
+      completedVisits++;
+      if (revisit) mark('visit-end', { visit });
+    }
+  } finally {
+    if (revisit) mark('end', completedVisits === visits.length
+      ? { status: 'complete', completedVisits }
+      : { status: 'incomplete', completedVisits, failedVisit: visits[completedVisits] });
+  }
+  return 0;
+}
+
+async function perfVisit(chrome, { q, url, viewport, seconds, cpu, noGpu }, { pause, log }) {
+  // A fresh target owns each probe and document. The browser context and server cache policy stay the same.
+  const { targetId } = await chrome.send('Target.createTarget', { url: 'about:blank' });
+  let listen, measured = false;
+  try {
+    const { sessionId } = await chrome.send('Target.attachToTarget', { targetId, flatten: true });
+    const s = (m, p) => chrome.send(m, p, sessionId);
+    const ev = async (expression) => {
+      const { result, exceptionDetails } = await s('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true });
+      if (exceptionDetails) throw new Error(exceptionDetails.exception?.description || exceptionDetails.text);
+      return result.value;
+    };
+    await s('Page.enable');
+    // With ?timing, collect this visit's console lines of its loading (see docs/design.md).
+    const lines = [];
+    if (/(^|&)timing(=|&|$)/.test(q.slice(1))) {
+      listen = (m) => {
+        if (m.sessionId === sessionId && m.method === 'Runtime.consoleAPICalled' && (m.params.type === 'info' || m.params.type === 'error')) lines.push(m.params.args.map((a) => a.value ?? a.description).join(' '));
+      };
+      chrome.on(listen);
+      await s('Runtime.enable');
+    }
+    await s('Emulation.setDeviceMetricsOverride', viewport);
+    if (viewport.mobile) await s('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 });
+    // --cpu N: the main thread N times slower (DevTools' CPU throttling).
+    if (cpu > 1) await s('Emulation.setCPUThrottlingRate', { rate: cpu });
+    await s('Page.addScriptToEvaluateOnNewDocument', { source: PERF });
+    const navigation = await s('Page.navigate', { url });
+    if (navigation.errorText) throw new Error(`perf: navigation failed: ${navigation.errorText}`);
+    if (navigation.isDownload) throw new Error('perf: navigation started a download');
+    await measurePerf(ev, { q, seconds, rendererMode: chrome.renderer, dpr: viewport.deviceScaleFactor, noGpu, browserProduct: chrome.version, mobile: viewport.mobile, cpu }, { pause, log });
+    if (listen) {
+      chrome.off(listen);
+      listen = undefined;
+    }
+    for (const l of lines) log(`console: ${l}`);
+    measured = true;
+  } finally {
+    if (listen) chrome.off(listen);
+    const close = closeVisit(chrome, targetId);
+    // Keep the original visit error if both measurement and target cleanup failed.
+    await (measured ? close : close.catch(() => {}));
+  }
+}
+
+async function closeVisit(chrome, targetId) {
+  const { success } = await chrome.send('Target.closeTarget', { targetId });
+  if (success === false) throw new Error('perf: failed to close the visit target');
+}
+
+async function measureFrameRate(ev, durationMs) {
+  const deadlineMs = durationMs + PERF_FRAME_GRACE_MS;
+  if (!(durationMs >= 0 && deadlineMs <= 2 ** 31 - 1)) {
+    throw new Error('perf: --seconds is outside the supported frame measurement range');
+  }
+  let timer;
+  // Keep the deadline in Node, where a suspended renderer can neither throttle nor stop it.
+  const deadline = new Promise((_, reject) => {
+    timer = setTimeout(() => {
+      reject(new Error(`perf: frame measurement timed out after ${deadlineMs} ms waiting for animation frames`));
+    }, deadlineMs);
+  });
+  try {
+    return await Promise.race([deadline, ev(`new Promise((resolve, reject) => {
+      const started = performance.now();
+      let n = 0, last = started, worst = 0, frame = null;
+      const stop = () => {
+        document.removeEventListener?.('visibilitychange', checkVisibility);
+        if (frame !== null) globalThis.cancelAnimationFrame?.(frame);
+        window.__perf.on = false;
+        window.__perf.samplingFrames = false;
+      };
+      const abort = (err) => {
+        stop();
+        window.__perf.stopWatchingSky?.();
+        reject(err);
+      };
+      const checkVisibility = () => {
+        if (document.hidden !== true && document.visibilityState !== 'hidden') return true;
+        abort(new Error('perf: page hidden during frame measurement'));
+        return false;
+      };
+      const f = (t) => {
+        frame = null;
+        if (!checkVisibility()) return;
+        n++;
+        worst = Math.max(worst, t - last);
+        last = t;
+        if (t - started < ${durationMs}) frame = requestAnimationFrame(f);
+        else {
+          stop();
+          resolve({ fps: +(n / ((t - started) / 1000)).toFixed(1), worstMs: +worst.toFixed(1) });
+        }
+      };
+      // A tab can be visible again by the next animation frame.
+      document.addEventListener?.('visibilitychange', checkVisibility);
+      if (checkVisibility()) {
+        try {
+          if (window.__perf.checkVisit && window.__perf.checkVisit() !== 'ready') {
+            throw new Error('perf: page is not ready at the start of frame measurement');
+          }
+          window.__perf.samplingFrames = true;
+          frame = requestAnimationFrame(f);
+        } catch (err) {
+          abort(err);
+        }
+      }
+    })`)]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function measurePerf(ev, { q, seconds, rendererMode, dpr, noGpu, browserProduct, mobile, cpu }, { pause, log }) {
+  // Wait for the new document's probe, load event, end of loading and first picture.
+  const READY = `(() => {
+    if (!window.__perf) return '';
+    const state = window.__perf.checkVisit();
+    return document.readyState === 'complete' && state === 'ready'
+      && window.__perf.startup.firstPictureMs !== null ? 'ready' : '';
+  })()`;
+  for (let polls = 1200; ; polls--) {
+    const state = await ev(READY);
+    if (state === 'ready') break;
+    if (state === 'failed') throw new Error('perf: page reports data-sky="failed"');
+    if (polls === 1) throw new Error('perf: page did not become ready');
+    await pause(50);
+  }
+  await ev('window.__perf?.stopStartup(), 0');
+  await pause(1500);
   if (!noGpu) await ev('window.__perf.on = true, 0');
   const level = await ev(`[document.querySelector('#quality') && document.querySelector('#quality').value, (document.querySelector('canvas') || {}).width, (document.querySelector('canvas') || {}).height].join(' ')`);
-  const fps = await ev(`new Promise((res) => { let n = 0, t0 = performance.now(), last = t0, worst = 0;
-    const f = (t) => { n++; worst = Math.max(worst, t - last); last = t;
-      if (t - t0 < ${seconds * 1000}) requestAnimationFrame(f); else res({ fps: +(n / ((t - t0) / 1000)).toFixed(1), worstMs: +worst.toFixed(1) }); };
-    requestAnimationFrame(f); })`);
-  await sleep(300);
-  const g = await ev('JSON.stringify(window.__perf)').then(JSON.parse);
+  const fps = await measureFrameRate(ev, seconds * 1000);
+  // Give outstanding queries a fixed drain period while the page keeps drawing untimed.
+  await pause(300);
+  const g = await ev('JSON.stringify(window.__perf.finish())').then(JSON.parse);
+  const snapshot = await ev(PERF_SAMPLE);
   const ms = (o) => Object.entries(o).map(([k, v]) => `${k} ${v.toFixed(0)}`).join(', ') || 'none';
-  console.log(`first draw (ms after navigation start): ${ms(g.first)}`);
-  console.log(`first picture on a canvas (ms after navigation start): ${ms(g.picture)}`);
+  log(`first draw (ms after navigation start): ${ms(g.first)}`);
+  log(`first picture on a canvas (ms after navigation start): ${ms(g.picture)}`);
   const until = Math.max(0, ...Object.values(g.picture)), long = g.long.filter(([t]) => t <= until);
-  console.log(`main thread until then: ${long.length} tasks over 50 ms` + (long.length ? `, the longest ${Math.max(...long.map(([, d]) => d)).toFixed(0)} ms,`
+  log(`main thread until then: ${long.length} tasks over 50 ms` + (long.length ? `, the longest ${Math.max(...long.map(([, d]) => d)).toFixed(0)} ms,`
     + ` blocked ${long.reduce((a, [, d]) => a + d - 50, 0).toFixed(0)} ms (the time over 50 ms)` : ''));
-  console.log(`quality and canvas: ${level}`);
-  console.log(`frame rate: ${fps.fps} per second, longest gap ${fps.worstMs} ms`);
-  const frames = g.frames, all = Object.values(g.kinds).flat().reduce((a, b) => a + b, 0);
-  if (frames) console.log(`GPU ms per frame (all draws, over ${frames} frames shown): ${(all / frames).toFixed(2)}`);
-  for (const [k, a] of Object.entries(g.kinds).sort()) {
-    a.sort((x, y) => x - y);
-    console.log(`${k}: ${a.length} draws, GPU ms median ${a[a.length >> 1].toFixed(2)}, p90 ${a[Math.floor(a.length * 0.9)].toFixed(2)}`);
+  log(`quality and canvas: ${level}`);
+  log(`frame rate: ${fps.fps} per second, longest gap ${fps.worstMs} ms`);
+  const { frames } = g;
+  const { frameMs, passes } = gpuSummary(g);
+  if (frameMs !== null) log(`GPU ms per frame (all draws, over ${frames} frames shown): ${frameMs.toFixed(2)}`);
+  else {
+    let reason = 'incomplete or invalid draw timings';
+    if (noGpu) reason = 'disabled by --no-gpu';
+    else if (g.disjoint) reason = 'disjoint timer queries';
+    else if (!g.timerAvailable && (g.draws > 0 || g.skyTimerAvailable === false)) reason = 'no timer extension';
+    else if (!g.shownFrames && !g.unframedDraws) reason = 'no frames shown while measuring';
+    log(`GPU frame timing unavailable (${reason})`);
   }
-  if (!Object.keys(g.kinds).length) console.log('no GPU times (no draws while measuring, or no timer extension)');
-  session.chrome.off(listen);
-  // With ?stats in the query: the page's overlay as it stands at the end.
-  const overlay = await ev(`(document.querySelector('.stats') || {}).textContent || ''`);
-  if (overlay) console.log('stats:\n  ' + overlay.split('\n').join('\n  '));
-  for (const l of lines) console.log(`console: ${l}`);
-  await session.chrome.send('Target.closeTarget', { targetId });
-  return 0;
+  const passRows = Object.entries(passes).sort();
+  for (const [k, { draws, medianMs, p90Ms }] of passRows) {
+    log(`${k}: ${draws} draws, GPU ms median ${medianMs.toFixed(2)}, p90 ${p90Ms.toFixed(2)}`);
+  }
+  log(`gpu-summary ${JSON.stringify({ frames, frameMs, passes })}`);
+  const sample = buildPerfSample({ q, rendererMode, requestedDpr: dpr, snapshot, counters: g, noGpu });
+  log(`perf-sample ${JSON.stringify(sample)}`);
+  const context = buildPerfContext({
+    browserProduct, rendererMode, platform: process.platform,
+    renderer: snapshot?.renderer,
+    emulation: { deviceMetrics: true, mobileViewport: mobile, touch: !!mobile, cpuThrottled: cpu > 1 },
+  });
+  log(`perf-context ${JSON.stringify(context)}`);
+  const memoryMB = snapshot?.textureCanvasEstimateMB;
+  const textureCanvasEstimateMB = Number.isSafeInteger(memoryMB) && memoryMB >= 0 ? memoryMB : null;
+  log(`perf-memory ${JSON.stringify({ textureCanvasEstimateMB })}`);
+  // These are observations after the query drain. Even matching sizes do
+  // not establish the scene or drawing scale of the earlier timed frames.
+  const revision = perfRevision(snapshot?.revision);
+  const scale = snapshot?.drawScale;
+  const drawScale = Number.isFinite(scale) && scale > 0 && scale <= 1 && Number(scale.toFixed(2)) === scale ? scale : null;
+  if (revision !== null || drawScale !== null) log(`perf-observation ${JSON.stringify({ revision, drawScale })}`);
+  log(`startup-summary ${JSON.stringify(g.startup)}`);
 }

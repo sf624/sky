@@ -1,56 +1,89 @@
 import { LINE_DIRECTIVE } from './glsl.js';
 
-  // Counts the bytes of the textures that gl makes, into memory.bytes (for
-  // ?stats, which shows them): it wraps the calls that allocate and free
-  // them on this context alone. The canvas's own buffers count 12 bytes a
+  // Counts logical texture allocations for ?stats, independently of driver
+  // residency. Assumes successful calls, default base and max mip levels,
+  // and 4 bytes per texel for unlisted formats. Tracks 2D, 3D and 2D array
+  // bindings with explicit image dimensions. The canvas counts 12 bytes a
   // pixel (colour, depth, and the one shown).
   function countMemory(gl, memory) {
-    const per = { [gl.RGBA8]: 4, [gl.RGBA16F]: 8, [gl.RGBA32F]: 16, [gl.RGBA32UI]: 16, [gl.RG8]: 2, [gl.R8]: 1,
+    const per = { [gl.RGBA8]: 4, [gl.SRGB8_ALPHA8]: 4, [gl.RGBA16F]: 8, [gl.RGBA32F]: 16, [gl.RGBA32UI]: 16,
+      [gl.RG8]: 2, [gl.R8]: 1,
       [gl.RG16F]: 4, [gl.R16F]: 2, [gl.R32F]: 4, [gl.DEPTH_COMPONENT32F]: 4, [gl.RGB10_A2]: 4, [gl.R11F_G11F_B10F]: 4 };
     const held = new Map();
     const binding = { [gl.TEXTURE_2D]: gl.TEXTURE_BINDING_2D, [gl.TEXTURE_3D]: gl.TEXTURE_BINDING_3D, [gl.TEXTURE_2D_ARRAY]: gl.TEXTURE_BINDING_2D_ARRAY };
-    // (Each texture's bytes by level; `fixed`: made with its levels, by texStorage.)
-    const add = (target, bytes, level, fixed = false) => {
-      const t = gl.getParameter(binding[target]);
+    const boundTexture = target => {
+      const pname = binding[target];
+      return pname === undefined ? null : gl.getParameter(pname);
+    };
+    const half = size => Math.max(1, Math.floor(size / 2));
+    const addImage = (target, level, format, w, h, d) => {
+      const t = boundTexture(target);
       if (!t) return;
-      const was = held.get(t) || [];
-      was[level] = bytes;
-      was.fixed = was.fixed || fixed;
-      held.set(t, was);
+      const allocation = held.get(t) ?? { levels: new Map() };
+      if (allocation.fixed) return;
+      const { levels } = allocation;
+      // A new base image starts a new generated chain. Keep explicit levels.
+      if (level === 0) {
+        for (const [l, image] of levels) if (image.generated) levels.delete(l);
+      }
+      levels.set(level, { w, h, d, bpp: per[format] || 4 });
+      held.set(t, allocation);
+    };
+    const addStorage = (target, levels, format, w, h, d) => {
+      const t = boundTexture(target);
+      if (!t || held.get(t)?.fixed) return;
+      const bpp = per[format] || 4;
+      let bytes = 0;
+      for (let l = 0; l < levels; l++) {
+        bytes += w * h * d * bpp;
+        w = half(w);
+        h = half(h);
+        if (target === gl.TEXTURE_3D) d = half(d);
+      }
+      held.set(t, { fixed: true, bytes });
     };
     const sum = () => {
       let b = 0;
-      for (const levels of held.values()) for (const x of levels) b += x || 0;
+      for (const allocation of held.values()) {
+        if (allocation.fixed) b += allocation.bytes;
+        else for (const { w, h, d, bpp } of allocation.levels.values()) b += w * h * d * bpp;
+      }
       memory.bytes = b + 12 * gl.drawingBufferWidth * gl.drawingBufferHeight;
     };
     const { texStorage2D, texStorage3D, texImage2D, texImage3D, deleteTexture, generateMipmap } = gl;
     gl.generateMipmap = function (target) {
-      const was = held.get(gl.getParameter(binding[target]));
-      if (was && !was.fixed && was[0]) was[1] = was[0] / (target === gl.TEXTURE_3D ? 7 : 3);
+      const levels = held.get(boundTexture(target))?.levels;
+      const base = levels?.get(0);
+      if (base && base.w > 0 && base.h > 0 && base.d > 0 && Number.isFinite(base.w * base.h * base.d)) {
+        let { w, h, d, bpp } = base;
+        const volume = target === gl.TEXTURE_3D;
+        for (let l = 1; w > 1 || h > 1 || (volume && d > 1); l++) {
+          w = half(w);
+          h = half(h);
+          if (volume) d = half(d);
+          levels.set(l, { w, h, d, bpp, generated: true });
+        }
+      }
       sum();
       return generateMipmap.apply(gl, arguments);
     };
     gl.texStorage2D = function (target, levels, format, w, h) {
-      let b = 0;
-      for (let l = 0; l < levels; l++) b += Math.max(1, w >> l) * Math.max(1, h >> l) * (per[format] || 4);
-      add(target, b, 0, true);
+      addStorage(target, levels, format, w, h, 1);
       sum();
       return texStorage2D.apply(gl, arguments);
     };
     gl.texStorage3D = function (target, levels, format, w, h, d) {
-      let b = 0;
-      for (let l = 0; l < levels; l++) b += Math.max(1, w >> l) * Math.max(1, h >> l) * (target === gl.TEXTURE_3D ? Math.max(1, d >> l) : d) * (per[format] || 4);
-      add(target, b, 0, true);
+      addStorage(target, levels, format, w, h, d);
       sum();
       return texStorage3D.apply(gl, arguments);
     };
     gl.texImage2D = function (target, level, format, w, h) {
-      if (arguments.length >= 8) add(target, w * h * (per[format] || 4), level);
+      if (arguments.length >= 8) addImage(target, level, format, w, h, 1);
       sum();
       return texImage2D.apply(gl, arguments);
     };
     gl.texImage3D = function (target, level, format, w, h, d) {
-      add(target, w * h * d * (per[format] || 4), level);
+      addImage(target, level, format, w, h, d);
       sum();
       return texImage3D.apply(gl, arguments);
     };

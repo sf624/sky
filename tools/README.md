@@ -38,7 +38,7 @@ Output goes to a folder of its own for each run, under `tools/out/` (ignored by 
 | `drive SCRIPT.json` | A scripted capture, for anything else. See below. |
 | `d3d [page\|programs\|switch\|fxc] [--base DIR\|REV] [--runs N] [--q QUERY] [--size WxH] [--frames N] [--limit S] [--shot S --out PREFIX] [--weather W] [--at S] [--warm]` | On WSL only: the start on Windows Chrome's Direct3D 11 (with `--warm`, also a reload and a second visit), the wait for a weather chosen after it, or each program's compile alone (see [Direct3D 11 on Windows](#direct3d-11-on-windows)). Not one of the checks. |
 | `d3dperf [--base DIR\|REV] [--rounds N] [--views a,b] [--frames N] [--size WxH] [--speed KMH] [--fail RATIO] [--limit S]` | On WSL only: the frame time on Direct3D 11 of eleven views, the page against the base (default `origin/main`) in turns, a verdict for each and one line for the pull request (see [Frame time on Direct3D 11](#frame-time-on-direct3d-11-d3dperf)). Not one of the checks. |
-| `perf [--q QUERY] [--size WxH] [--dpr R] [--mobile] [--cpu N] [--no-gpu] [--seconds S]` | Real time, without the fake clock: the time from navigation to the first draw of each canvas and to its first picture (the first draw to the canvas itself), the tasks of the main thread over 50 ms until then (the longest, and the time blocked: the sum of their time over 50 ms), the quality level and the canvas's size, the frame rate, the GPU time per kind of draw (median and p90), and the mean GPU time of all draws per frame shown. The sky and its glare draw to the canvas in the same frame and count together. The GPU total also includes the indexed draw of the wing when a window seat is selected. `--dpr` sets the device pixel ratio (a phone's, 2.6 for example), `--mobile` the mobile viewport and touch (a coarse pointer), `--cpu N` the main thread N times slower (DevTools' CPU throttling, as a phone's). With `stats` in the query it prints the page's overlay at the end. `--no-gpu` leaves out its own GPU timing of each draw (a query round each), for pages that time themselves (`stats=bench3`). It waits for the end of the page's loading (`data-sky`) and a first picture before it measures the frames. With `timing` in the query (`--q 'quality=low&timing'`), it also prints the page's console lines of its loading (`console: Sky: …`), the parts of the start. Use it on the GPU, before and after a change; other runs that share the GPU make it vary by 10 to 20 %. |
+| `perf [--q QUERY] [--size WxH] [--dpr R] [--mobile] [--cpu N] [--no-gpu] [--seconds S] [--revisit]` | Measures startup and steady frames in real time, with optional GPU timing and a paired repeat visit. See [Measuring performance](#measuring-performance-perf). |
 
 The default size is 1280x720 on the GPU and 480x270 on SwiftShader; a view may set its own (`dpr2-fhd`).
 
@@ -668,6 +668,128 @@ node tools/ref/haze.mjs 100000                     # what the aerosol scatters o
 The sun's elevation is at the eye's place, in parallel light without refraction, as the page's. To set the page beside it, show the page's linear light: in a copy of the page, replace the lines of `fs` (in `glsl/scene/main.glsl`) from `col *= uExposure;` to the display encoding by `col = min(col * uExposure, 1.0);`, set `uExposure` to a fixed power of two, switch the glare off (`GLARE`) and the sea where the air alone is wanted (`addSea`), and undo the power 2.2 of the stills (`drive`, `cloud=0&cirrus=0&speed=0`). Two stills four stops apart hold a ray's light within 3 %. A pixel's ray: the camera's field is 62 degrees high.
 
 100 000 paths a wavelength take some 3 s a ray by day and in civil twilight. In twilight the noise grows: with the sun 8 to 10 degrees down the red channel of a ray is good to 20 % or worse at that count.
+
+## Measuring performance (`perf`)
+
+Run a first visit or a first/repeat pair on the real clock. Without a
+query, Sky starts at 11 km and 900 km/h, with today's date and the current
+year. The examples fix the starting conditions for cruise, a flight at
+0.3 km under an overcast deck, and a flight near the clouds at 3 km.
+
+```sh
+scene='year=2026&date=172&clock=solar&time=15&lat=35&lon=135&speed=900&at=0,0&heading=0&yaw=60&pixels=wqhd'
+node tools/sky.mjs perf --q "$scene&alt=11&pitch=-8"
+node tools/sky.mjs perf --revisit --q "$scene&alt=11&pitch=-8"
+node tools/sky.mjs perf --revisit --q "$scene&alt=0.3&pitch=4&weather=overcast&cloud=1"
+node tools/sky.mjs perf --revisit --q "$scene&alt=3&pitch=-8&cloud=0.5"
+node tools/sky.mjs perf --revisit --q "$scene&alt=11&pitch=-8&stats" --no-gpu
+```
+
+`date` is the one-based day of `year` (1900–2100), and `time` is in hours
+on the selected clock. Keep the clock fixed in the query and leave
+`now=1` and `play=1` off for these flights. `alt` is in km, `speed` is
+in km/h, and `at=x,z` fixes the starting weather offset in km. With
+`land=1`, `lat` and `lon` set the geographic start. `heading` sets the
+flight direction and `yaw` and `pitch` set the camera, all in degrees.
+For reproducible random weather, use `weather=random&seed=42`, for example.
+An explicit `at` overrides the offset drawn from the seed. Keep a nonzero
+flight speed for steady rendering. At `speed=0` Sky can stop drawing once
+the picture has settled.
+
+The launcher defaults to SwiftShader. Set `SKY_GPU=1` to request hardware
+rendering. The tool supplies `quality=max` unless the query sets quality.
+`--no-gpu` disables the tool's draw timers while leaving the
+renderer and any page timers active. `stats` opts in to the page's own
+instrumentation and memory estimate. `timing` in the query adds the page's
+startup console lines. The readable startup report includes main-thread
+tasks over 50 ms and their total time beyond 50 ms.
+
+`--revisit` opens a fresh tab for each visit, in order, in the same browser
+session with the same URL and emulation. The cache policy stays as configured
+and the first visit has no cold-cache guarantee. Paired `weather=random`
+uses seed `1` if the query supplies no valid seed.
+
+For machine-readable output, split each recognized line at the first space
+and parse the rest as JSON. `perf-pair` starts with `event: "start"`
+(`cachePolicy: "unchanged"`, `coldCacheGuaranteed: false`). `visit-start`
+and `visit-end` enclose each visit's records (`visit: "first"` or
+`"revisit"`). A complete pair has `event: "end"`, `status: "complete"`
+and `completedVisits: 2`. An error can leave partial records and an `end`
+with `status: "incomplete"`, `completedVisits` and `failedVisit`. A stopped
+process may leave no `end`. Require the complete marker before using the
+output as a pair. A visit fails if the page was observed hidden since
+navigation, reports a load or render failure, or makes no ready Sky draw
+to its canvas during the steady sample. Animation callbacks supply the
+frame rate. A Sky canvas draw establishes rendering activity before
+compositing. A single visit emits its records without pair markers.
+
+- `perf-sample` records the launch mode, requested and measured quality
+  and DPR, CSS size in CSS pixels, and canvas, scene pass and temporal
+  picture sizes in pixels. The measured values and the resolved `scene`
+  (`alt` in km, `speed` in km/h) are a snapshot after timing and query
+  drain. Keep the query for the starting conditions. The real-time flight
+  and adaptive rendering can advance between startup, the sample and the
+  snapshot. `startupMs` records the sky's first draw and first canvas
+  picture in milliseconds from navigation, at draw entry. `gpuTimer`
+  records whether the tool enabled timing and whether the sky context
+  supports the timer extension. Missing measurements are `null`.
+- `startup-summary` measures from navigation through the return of the first
+  ready sky draw to the canvas, before compositor presentation.
+  `longestGapMs` includes both partial intervals (`firstPartialMs` from
+  navigation to the first animation-frame timestamp, `lastPartialMs` from
+  the last timestamp to `firstPictureMs`) and the gaps between observed
+  timestamps. The maximum is `null` when the picture time or frame
+  observations are missing. The printed steady frame rate and longest gap
+  come from a separate animation-frame sample after loading and a first
+  picture. That gap includes the wait for the sample's first callback.
+  `--seconds` sets the steady sample duration (default 5 s).
+- `gpu-summary.frames` counts distinct frames with returned canvas draw
+  timings. `frameMs` is the sum of timed WebGL draws divided by frames shown
+  when every measured draw and frame is accounted for. It includes offscreen
+  work such as the wing and counts sky and glare in the same canvas frame.
+  It excludes CPU time and compositor work. `passes` maps each draw kind to
+  `draws`, `medianMs` and `p90Ms` from valid returned samples (zero-based ranks
+  `floor(0.5 × draws)` and `floor(0.9 × draws)`). Pass timings can survive
+  when `frameMs` is `null`. The readable output gives the reason, such as
+  `--no-gpu`, a missing timer extension, disjoint queries, no frames shown,
+  or incomplete or invalid draw timings. Timing JSON keeps the measured
+  millisecond values before display rounding. With `--no-gpu`, `frames`
+  is zero and `passes` is empty. A missing `frameMs` stays `null` even when
+  the visit completes, and cannot be used in a GPU time comparison.
+- `perf-context` records the browser engine and major version, observed
+  backend and GPU vendor labels, and emulation flags. `rendererMode` is the
+  launch choice, and the backend can be `software` or `unknown` even for a
+  GPU launch. `--size` and `--dpr` set viewport metrics, `--mobile` enables
+  mobile viewport and touch emulation, and `--cpu N` applies DevTools CPU
+  throttling. Measure physical phones on the handset. `wsl-angle-d3d12`
+  describes WSL, and `native-d3d11` requires matching Windows renderer
+  evidence. Use native Windows Chrome for [Direct3D 11 measurements](#direct3d-11-on-windows).
+- `perf-memory.textureCanvasEstimateMB` is the ready page's stats estimate
+  for the sky context's tracked textures (including mip levels) and canvas
+  buffers, rounded to whole decimal MB (1 MB = 1,000,000 bytes). It excludes
+  GL buffer objects, renderbuffers, driver overhead and browser or process
+  memory. It describes logical allocations independent of VRAM residency.
+  Without a usable stats overlay the value is `null`.
+- `perf-observation` reports the published page's revision stamp and the
+  final drawing scale read from `stats`. Either can be `null`. The line
+  is omitted when both are unknown. The stats overlay refreshes every
+  500 ms, so its rounded memory and scale values can lag the snapshot.
+  Scale is rounded to two decimals and accepted only from a unique row
+  with sizes matching the debug snapshot. Even matching sizes cannot
+  establish that the scale was current or held throughout the timed window.
+
+Keep the exact command, the measured checkout's revision (`git rev-parse HEAD`
+in that checkout) and any local changes with the output. Record separate CLI
+invocations as independent runs and keep each first/repeat pair together.
+Keep the starting scene, viewport, DPR, quality and instrumentation the
+same unless one is the variable under test. Check the measured backend,
+quality and drawing sizes for differences that change the workload.
+Matching context labels alone cannot prove the same hardware, driver or
+browser build. Shared CPU or GPU work, other tabs and concurrent runs can
+skew startup and frame times. Keep the tab visible and the machine free
+of competing work. Discard incomplete pairs and comparisons affected by
+uncontrolled load or unintended changes in workload, renderer or cache
+conditions between comparable visits.
 
 ## Timings and limits
 
