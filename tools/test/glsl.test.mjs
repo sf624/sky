@@ -292,3 +292,50 @@ test("every line of every program's text keeps its file's place: every set of th
     if (r.files.length === 1) assert.equal(lost, 0, file);
   }
 });
+
+const STAR_UNIFORMS = { uStars: 'sampler2D', uStarRows: 'float', uStarMoon: 'float', uStarGap: 'vec2' };
+const STAR_NAMES = new RegExp(`\\b(?:${Object.keys(STAR_UNIFORMS).join('|')})\\b`);
+const withoutShaderComments = (text) => text.replace(/\/\*[\s\S]*?\*\/|\/\/[^\n]*/g,
+  (comment) => comment.replace(/[^\n]+/g, ' '));
+
+function assertStarDeclarationsBeforeUse(text, label) {
+  const uniforms = [...text.matchAll(/\buniform\b[^;{}]*;/g)];
+  for (const [name, type] of Object.entries(STAR_UNIFORMS)) {
+    const identifier = new RegExp(`\\b${name}\\b`);
+    const declarations = uniforms.filter(([line]) => identifier.test(line));
+    assert.equal(declarations.length, 1, `${label}: one declaration of ${name}`);
+    const [declaration] = declarations;
+    assert.equal(declaration[0].replace(/\s+/g, ' '), `uniform ${type} ${name};`, label);
+    assert.equal(text.search(identifier), declaration.index + declaration[0].search(identifier), `${label}: ${name} occurs first in its declaration`);
+    assert.match(text.slice(declaration.index + declaration[0].length), identifier, `${label}: ${name} is used after its declaration`);
+  }
+}
+
+test('star uniforms belong to the scene main part and are declared before use in joined text', () => {
+  const main = withoutShaderComments(TEXTS.get('scene/main.glsl')).trim().replace(/\s+/g, ' ');
+  const header = Object.entries(STAR_UNIFORMS).map(([name, type]) => `uniform ${type} ${name};`).join(' ');
+  assert.ok(main.startsWith(header), 'star declarations start the scene main part');
+  for (const [file, text] of TEXTS) {
+    if (file !== 'scene/main.glsl') assert.doesNotMatch(withoutShaderComments(text), STAR_NAMES, file);
+  }
+  assertStarDeclarationsBeforeUse(withoutShaderComments(joined[SHADERS.fs].text), 'joined scene');
+});
+
+test('simulated pass selection keeps the star uniforms in scene main with or without middle clouds', async () => {
+  const { sceneSource } = await import('../../js/gl.js');
+  const passes = ['CIRRUS_PASS', 'SHADOW_MAP', 'TOPS_MAP', 'AIR_LUT', 'SKY_LIGHT', 'CLOUD_PASS', 'MID_MAP', 'MID_PASS', 'LAND_PASS'];
+  const asked = new Set(passes);
+  for (const mid of [false, true]) {
+    const body = sceneSource(joined[SHADERS.fs].text.trim() + '\n', mid);
+    for (const pass of ['', ...passes]) {
+      if (!mid && (pass === 'MID_MAP' || pass === 'MID_PASS')) continue;
+      const text = withoutShaderComments(withDefines(body, pass ? `#define ${pass}` : ''));
+      // places simulates the pass guards and leaves unrelated conditions open.
+      const selection = places(text, new Set(), asked);
+      const selected = text.split('\n').filter((_, i) => selection[i]?.taken).join('\n');
+      const label = `${pass || 'scene main'}, middle clouds ${mid}`;
+      if (pass) assert.doesNotMatch(selected, STAR_NAMES, label);
+      else assertStarDeclarationsBeforeUse(selected, label);
+    }
+  }
+});

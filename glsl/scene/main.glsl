@@ -1,3 +1,10 @@
+// Star catalogue: a grid over the sphere (octahedral map), SLOTS stars per
+// cell. Texel: direction (J2000 equatorial), colour index + brightness.
+uniform sampler2D uStars;
+uniform float uStarRows;  // grid that sets the star's width (the picture on High, the frame elsewhere)
+uniform float uStarMoon;  // how far the moon sets what the eye sees of the stars: 0 without it (starMoonFor)
+uniform vec2 uStarGap;    // stops from the exposure up to the ones the eye's stars are seen at: under a moon, at dusk (starGapFor)
+
 // Only share light between close, opaque parts of a cloud. A clear ray
 // has a negative distance. Keep the sky and thin edges out of the mean.
 float nearCloudWeight(float distanceKm, float transmittance) {
