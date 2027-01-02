@@ -746,7 +746,13 @@ import { playing, pace } from './controls.js';
     // For the tools: each program linked so far, by its name, with the
     // text of its fragment shader as compiled (`node tools/sky.mjs d3d
     // programs` compiles them alone).
-    window.__programs = () => programs.map(([prog, shaders]) => ({ name: names.get(prog), source: gl.getShaderSource(shaders[1]) }));
+    // (sources: also the text of the four-layer shadow program where this GPU does not link it, for the glsl check; nothing more is compiled.)
+    const FOUR_DEFS = '#define SHADOW_MAP\n#define SHADOW_FOUR';
+    const fourLevel = (Q.fs?.Q_SHADOW_TAPS ?? 8) >= 6;
+    window.__programs = (sources = false) => [
+      ...programs.map(([prog, shaders]) => ({ name: names.get(prog), source: gl.getShaderSource(shaders[1]) })),
+      ...(sources && fourLevel && !programs.some(([p]) => names.get(p) === 'fs (SHADOW_MAP, SHADOW_FOUR)') ? [{ name: 'fs (SHADOW_MAP, SHADOW_FOUR)', source: fragment('fs', FOUR_DEFS, false) }] : []),
+    ];
     // Throws the compiler's message, or the linker's, if a program failed.
     const check = ([prog, shaders]) => {
       alive();
@@ -2129,6 +2135,42 @@ import { playing, pace } from './controls.js';
       return m;
     };
     const lightLayers = shadowLayers();
+    // The light's four layers in one draw (SHADOW_FOUR in fs), on High and
+    // Max, while the flight climbs or descends: each frame then draws them
+    // all. Linked and first drawn while the page loads, never in flight (see
+    // below, after midSetup); if that fails, a layer a draw. (Not on Direct3D
+    // 11, nor elsewhere on Windows, as the GPU's name may be masked: ANGLE
+    // compiles a program again, while the GPU process waits, at its first
+    // draw into several targets.)
+    const four = { can: !!parallel && !parallelD3D && !/Windows/.test(navigator.userAgent) && !software && fourLevel, prog: null, ready: false, target: null, L: {} };
+    // (May leave another framebuffer bound: drawLayer, which follows, binds its own.)
+    const fourReady = () => {
+      try {
+        if (!four.prog) return false;
+        if (!four.ready) {
+          if (!through([four.prog])) return false;
+          checked([four.prog]);
+          shadowUniforms(four.prog, four.L);
+          gl.useProgram(prog);
+          four.ready = true;
+        }
+        if (!four.target) {
+          four.target = gl.createFramebuffer();
+          gl.bindFramebuffer(gl.FRAMEBUFFER, four.target);
+          const to = [0, 1, 2, 3].map(l => gl.COLOR_ATTACHMENT0 + l);
+          to.forEach((a, l) => gl.framebufferTextureLayer(gl.FRAMEBUFFER, a, shadowMap.texture, 0, l));
+          gl.drawBuffers(to);
+          if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE) throw new Error('no framebuffer of four shadow layers');
+        }
+        return true;
+      } catch (err) {
+        four.can = false;
+        gl.deleteFramebuffer(four.target);
+        four.target = null;
+        if (!gl.isContextLost()) console.error(err);
+        return false;
+      }
+    };
     const shadowMap = depthMap(14, SHADOW, false), columnMap = depthMap(20, COLUMN, true);
     gl.useProgram(prog);
     // The sky's light on the clouds (see uSkyLight in fs), on unit 27, 16 by
@@ -2281,6 +2323,9 @@ import { playing, pace } from './controls.js';
       for (const p of [mid.scene, mid.pass, mid.air]) if (p && p !== prog && p !== airProg) fixedFor(p);
       midUniforms(mid.map, mid.pass, mid.U);
       gl.deleteTexture(shadowMap.texture);
+      // (Attached to the new texture when next needed: see fourReady.)
+      gl.deleteFramebuffer(four.target);
+      four.target = null;
       layered(shadowMap, 5);
       shadowMap.for = '';
       if (cells && cells.ready) cellsSetup();
@@ -2334,6 +2379,38 @@ import { playing, pace } from './controls.js';
       cells.ease = 1;
     }
     if (mid) midSetup();
+    // The four-layer shadow program (see four), linked and drawn once, a
+    // texel of each layer, before the first picture: on Mesa's D3D12 its link
+    // and its first draw each took some 0.15 s of a frame in flight. (The
+    // first frame with a shadow draws the whole map again. Not done after
+    // 120 frames, or failed: a layer a draw, for good.)
+    if (four.can) {
+      try {
+        four.prog = link('fs', FOUR_DEFS);
+        gl.flush();
+      } catch (err) {
+        alive();
+        console.error(err);
+      }
+      for (let n = 0; four.prog && n < 120 && !through([four.prog]); n++) {
+        await nextFrame();
+        alive();
+      }
+      if (fourReady()) {
+        gl.bindFramebuffer(gl.FRAMEBUFFER, four.target);
+        gl.viewport(0, 0, 1, 1);
+        gl.useProgram(four.prog);
+        gl.uniform2f(four.L.uRes, SHADOW, SHADOW);
+        gl.uniform1f(four.L.uAlt, state.alt);
+        gl.uniform3f(four.L.uDir, 0, 1, 0);
+        gl.drawArrays(gl.TRIANGLES, 0, 3);
+        // (The layers as they were made, all 0: the texel drawn is no shadow.)
+        for (let l = 0; l < 4; l++) gl.clearBufferfv(gl.COLOR, l, [0, 0, 0, 0]);
+        gl.useProgram(prog);
+      } else four.can = false;
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      await settle();
+    }
     // The share of the weather map read turned by cell at the height alt (uBigOn.y in fs, see mapCells there):
     // orbitShare, once the programs with CELLS are done, from 0 over CELLS_EASE ms after (ease, set a frame at a
     // time); 0 while they are not, or failed.
@@ -2943,11 +3020,12 @@ import { playing, pace } from './controls.js';
       const shiftOf = at => [wrapped(state.drift[0] - at[0]), wrapped(state.drift[1] - at[1])];
       let eyeDrawn = false;
       // (eye: only the corner texel, the depth from the eye itself; see eyeShadow in fs.)
-      const drawLayer = (m, dir, layer, eye = false) => {
-        gl.bindFramebuffer(gl.FRAMEBUFFER, m.target);
-        gl.framebufferTextureLayer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, m.texture, 0, layer);
+      // (all: the light's four layers at once, with layer 0; see four.)
+      const drawLayer = (m, dir, layer, eye = false, all = false) => {
+        gl.bindFramebuffer(gl.FRAMEBUFFER, all ? four.target : m.target);
+        if (!all) gl.framebufferTextureLayer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, m.texture, 0, layer);
         gl.viewport(0, 0, m.size, m.size);
-        const sp = variant(shadowProg, turned), L = sp === shadowProg ? S : cells.S;
+        const sp = all ? four.prog : variant(shadowProg, turned), L = all ? four.L : sp === shadowProg ? S : cells.S;
         gl.useProgram(sp);
         gl.uniform2f(L.uRes, m.size, m.size);
         gl.uniform1f(L.uAlt, v.alt);
@@ -2972,8 +3050,10 @@ import { playing, pace } from './controls.js';
         gl.bindFramebuffer(gl.FRAMEBUFFER, shot.target);
         if (eye) return;
         if (!m.column && layer === 0) eyeDrawn = true;
-        m.at[layer] = [state.drift[0], state.drift[1]];
-        if (m.old) m.old[layer] = false;
+        for (const l of all ? [0, 1, 2, 3] : [layer]) {
+          m.at[l] = [state.drift[0], state.drift[1]];
+          if (m.old) m.old[l] = false;
+        }
       };
       // The middle clouds' depth straight up, layer 4 of the light's map
       // (see MID_MAP in fs): for this frame's layer, and when flown too far,
@@ -3013,11 +3093,15 @@ import { playing, pace } from './controls.js';
       let stale = null, late = null, lateBy = 3 * SHADOW_STALE;
       const layers = lightLayers(shade ? state.light : null, shade !== shadowMap.for,
         !LAND_ON && !reset && shadeRest === shadowMap.rest);
+      const climbing = four.can && !probe && !reset && flying && !turned && layers.length === 4 && state.climbed !== climbedPast;
       for (const [m, key, dir, rest] of maps) {
         if (!key) continue;
         if (key !== m.for || (m === shadowMap && layers.length)) {
           if (LAND_ON && state.placed.flown && m.for && rest === m.rest) m.old = [true, true, true, true];
-          else for (const layer of m.column ? [0, 1, 2, 3] : layers) {
+          else if (m === shadowMap && climbing && fourReady()) {
+            drawLayer(m, dir, 0, false, true);
+            drawLayer(m, dir, 0, true);   // (the corner, from the eye)
+          } else for (const layer of m.column ? [0, 1, 2, 3] : layers) {
             drawLayer(m, dir, layer);
             if (probe && software) yield;
           }
