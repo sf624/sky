@@ -119,3 +119,21 @@ test('the optional worker stops on failure, loss, timeout or completion, even if
     assert.equal(sent.length, reason === 'done' ? 2 : reason === 'send' ? 0 : 1);
   }
 });
+
+test('context loss skips scene preparation already queued by the first frame', t => {
+  const sent = [], canvas = new EventTarget(), attempt = new AbortController();
+  t.after(() => attempt.abort());
+  const worker = {
+    postMessage(job) { sent.push(job); },
+    terminate() {},
+  };
+  const run = prepareMiddle({ worker }, canvas, attempt.signal, () => {}, 'vs',
+    () => [['cloud', 1]], () => assert.fail('a lost renderer must not prepare the deferred scene'));
+
+  // The first frame queues this function by reference, before cleanup can replace it.
+  const queuedScene = run.scene;
+  canvas.dispatchEvent(new Event('webglcontextlost'));
+  queuedScene();
+
+  assert.deepEqual(sent, [{ vs: 'vs', list: [['cloud', 1]], last: false }]);
+});
