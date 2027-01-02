@@ -4775,6 +4775,61 @@ binds a one-pixel texture for the scene's integer sampler.
   sampler slots Direct3D 11 provides. Reading the surface in one
   texture keeps that count unchanged when the map is on.
 
+### Land surface pass resources
+
+- **Creation and pending work.** After the
+  [first picture](#from-the-address-bar-to-the-first-frame), `landFetch`
+  sets `land.state` to `loading` and requests the index. In parallel,
+  `prepareLand` waits a frame, links `fs` with `LAND_PASS` (and `AERIAL`
+  if enabled), waits for the compiler and checks the link. It copies the
+  shared uniforms with `fixedFor`, then publishes `mapProgram`. The program
+  and attached shaders stay in this `makeSky` call's `programs` list.
+  Once the index and program are ready, `landFetch` allocates tile storage,
+  draws once into the existing one-pixel `material.target`, and sets
+  `land.state` to `ready`. The `land.warm` fence delays tile uploads and
+  meter polling. Regular draws also require at least one successful upload.
+- **Inputs and ownership.** The renderer's `land` holds the tile arrays,
+  upload scratch (`land.one` and `land.frame`), and slot and fade state.
+  `landPut` uploads tiles, `buildPatch` uploads refined heights, and
+  `loadParcels` uploads field detail. `landTick` updates windows and fades
+  and uses the retained CPU height tiles to update the shared `state.terrain`.
+  The pass samples the uploaded inputs, including the optional atlas owned
+  and uploaded by `aerialLayer`. See [the texture table](#textures-made-at-start).
+- **Output and readers.** The renderer's `material` holds the `RGBA32UI`
+  output and framebuffer. `materialSize` binds a one-pixel texture while
+  the map is off or pending. On stage 1 with the map ready and a tile
+  uploaded, `drawSteps` runs `LAND_PASS` before the clouds and scene.
+  [`relief.glsl`](../glsl/scene/pass/relief.glsl) writes hit distance, packed
+  material and slope light, plus Sun and Moon visibility in an extra row
+  when relief is on and there is room. The scene reads the material and,
+  with relief, the distance and any disc visibility.
+  The low and middle cloud view passes use the relief distance to limit their
+  marches. Unit 31 holds `uLand` as a 2D array and `uSurface` as a 2D texture.
+  `colourPut` borrows that 2D binding for `land.one` and clears it.
+  `materialSize` rebinds the output before the next stage 1 draw.
+- **Normal lifetime and failure.** Uploads close their bitmaps and `settle`
+  deletes a completed fence. `materialSize` deletes and replaces the output
+  texture on resize and reuses the framebuffer. On a live context,
+  `landStop` handles map setup failures at the current quality. It clears
+  queued work, closes the aerial layer and deletes the tile textures and
+  `land.one`. Only the colour allocation's out-of-memory path explicitly
+  deletes `land.frame`. Stage 1 falls back to a one-pixel output. The program
+  and output framebuffer have no explicit teardown. `makeSky` returns a
+  draw function, and normal page exit relies on browser cleanup.
+- **Context loss and quality retry.** Loss invalidates the GL objects and
+  `webglcontextlost` sets `lost`. `alive` ends pending compile or fence waits,
+  and tile work drops results at its loss checks. The index request and
+  ordinary tile requests have no renderer-wide abort. The aerial layer
+  closes on loss or when `load` aborts a failed startup. `load` tries a
+  lower level if one is available. A [quality restart](#quality-levels)
+  drops the old draw function.
+  `freshContext` waits for restoration if lost, or requests loss and
+  restoration when `WEBGL_lose_context` is available.
+  The next `makeSky` creates its own storage and defers the pass again,
+  keeping the page's flight state and shader sources. With a live context
+  and no loss extension, `freshContext` returns without resetting the
+  context or disposing the old pass.
+
 ## Middle clouds
 
 `midDensity`, `midClouds`. A second shell of cloud over the low clouds':
@@ -8707,10 +8762,9 @@ asks which level it is.
   the automatic choice takes the ratio of two levels from it.
 
 A level is made by `makeSky` as a whole: its programs, its textures, its
-targets. Another level is made afresh: the page loses its WebGL context
-on purpose (`WEBGL_lose_context`), so that the old level's textures and
-programs are freed at once (a phone has little memory to hold two),
-waits up to 10 s for the browser to give the context back and runs
+targets. With `WEBGL_lose_context`, the page loses a live context on purpose
+to free the old level's resources, then waits up to 10 s for it to be
+restored. Without the extension, a live context is reused. The page runs
 `makeSky` again. Meanwhile the loading state shows, as at the start (the
 `.shown` class goes, `data-sky` is `loading`), and the sound is silent
 (see [Sound](#sound)). A context lost for real
