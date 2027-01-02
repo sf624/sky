@@ -31,7 +31,7 @@
 import { readFileSync, writeFileSync, existsSync, readdirSync, statSync } from 'node:fs';
 import { dirname, join, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { shaderLoader } from './ref/air.mjs';
+import { shaderLoader } from './lib/shader-loader.mjs';
 
 const META = /<meta name="sky-version" content="[^"]*">\n?/;
 // The address of a file of the page's own (relative: no scheme, no "//", no query but an
