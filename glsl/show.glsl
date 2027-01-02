@@ -9,12 +9,7 @@ uniform vec2 uSize;     // of the canvas
 uniform float uDither;  // 0 when the picture is rounded to 8 bits already
 out vec4 outColor;
 
-// hash12 of "Hash without Sine" by David Hoskins (MIT): see THIRD_PARTY_NOTICES.md.
-float hash(vec2 p) {
-  vec3 p3 = fract(vec3(p.xyx) * 0.1031);
-  p3 += dot(p3, p3.yzx + 33.33);
-  return fract((p3.x + p3.y) * p3.z);
-}
+#include "hash.glsl"
 
 void main() {
   vec3 col = textureLod(uPicture, gl_FragCoord.xy / uSize, 0.0).rgb;

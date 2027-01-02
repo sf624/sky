@@ -6,7 +6,7 @@ The page includes the following code and data by others (BSD-3-Clause, CC0-1.0, 
 
 | Component | Version | License | Included as |
 | --- | --- | --- | --- |
-| [Hash without Sine](https://www.shadertoy.com/view/4djSRW), by David Hoskins | 2014 | MIT | `hash` (hash12) in the shaders `glsl/scene/helpers.glsl` (a part of the scene's shader), `mean.glsl`, `show.glsl` and `enlarge.glsl`, `hash3` (hash13) in `glsl/scene/night.glsl`, and `hash` (hash12) and `hash2` (hash22) in `glsl/aurora.glsl` |
+| [Hash without Sine](https://www.shadertoy.com/view/4djSRW), by David Hoskins | 2014 | MIT | `hash` (hash12) in `glsl/hash.glsl` (included by `glsl/scene/helpers.glsl`, a part of the scene's shader, and by `mean.glsl`, `show.glsl` and `enlarge.glsl`), `hash3` (hash13) in `glsl/scene/night.glsl`, and `hash` (hash12) and `hash2` (hash22) in `glsl/aurora.glsl` |
 | [Tex2DCatmullRom.hlsl](https://gist.github.com/TheRealMJP/c83b8c0f46b63f3a88a5986f4fa982b1), by MJP | gist of 2016 | MIT | the weights and the nine bilinear reads of the Catmull-Rom filter in the shader `glsl/mean.glsl`, in GLSL |
 | [hash-prospector](https://github.com/skeeto/hash-prospector), by Chris Wellons: `lowbias32` | master branch, read 2026-11-16 | Unlicense | `ihash` in the shaders `glsl/noise.glsl`, `rolls.glsl`, `ice.glsl`, `waves.glsl`, `far.glsl` and `scene/helpers.glsl` (a part of the scene's shader) |
 | [Mulberry32](https://gist.github.com/tommyettinger/46a874533244883189143505d203312c), by Tommy Ettinger: `mulberry32.c` | 2017, read 2026-11-21 | CC0-1.0 | the seeded `Math.random` of the capture harness, `tools/lib/inpage.mjs` (tools only; not served), in JavaScript |

@@ -149,7 +149,7 @@ part's lines, so an error on it names a line past the root's end.
 | `night.glsl` | `hash3`, `noise3`, the moon's disc (`moonPixel`), the star catalogue's cells, the Milky Way, the zodiacal light, `glowSeen`. |
 | `light.glsl` | The phase functions; the light the air scatters towards the eye (`addLight`, `addSharp`, `lightOnce`); `airDeck`. |
 | `air-table.glsl` | `tAir`, `lutD`, `lutRay`; the air's table (`Q_AIR_LUT`, `AIR_LUT`): its axes, slices and reads. |
-| `helpers.glsl` | Small functions the later parts use: the planet's shadow (`shadowSpan`), `hash`, `ign`, the view from the aircraft (`eyeSphere`, `airIn`, `orbitShare`), the airglow's depth, `ihash`. |
+| `helpers.glsl` | Small functions the later parts use: the planet's shadow (`shadowSpan`), `hash` (included from `glsl/hash.glsl`, shared with `mean.glsl`, `show.glsl` and `enlarge.glsl`), `ign`, the view from the aircraft (`eyeSphere`, `airIn`, `orbitShare`), the airglow's depth, `ihash`. |
 | `clouds/weather.glsl` | The low clouds' constants, `eye()`, `LONG_N`, `UNSEEN`, the shape's state, the weather at large, the cells from orbit (`CELLS`), the layer's record (`Layer`), the heads. |
 | `clouds/shape.glsl` | `cloudShape`, `cloudField`, `cloudExtinction`, `cloudDensity`. |
 | `clouds/maps.glsl` | The clouds' depth maps: their uniforms, axes and reads (`mapAt`, `mapDepth`). |
