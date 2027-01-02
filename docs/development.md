@@ -886,11 +886,11 @@ The shaders must run on any WebGL2. The code keeps these rules:
   `textureGrad` or `texelFetch`, never `texture`. Inside loops and branches
   the implicit derivatives that `texture` needs are undefined, and most of
   the scene is loops and branches.
-- **No reversed `smoothstep`.** `smoothstep(edge0, edge1, x)` is undefined
-  when `edge0 >= edge1`. Write `1.0 - smoothstep(lo, hi, x)`. The rule
-  holds for new code. Two old ones remain in `main`: the sun's disc
-  (`smoothstep(0.0050, 0.0043, …)`) and the moon's edge
-  (`smoothstep(1.0, 1.0 - 1.5 * pix / MOON_R, rm)`).
+- **Ordered `smoothstep` edges.** The result is undefined if `edge0 >= edge1`.
+  For `lo < hi`, use `1.0 - smoothstep(lo, hi, x)` for a decreasing ramp or
+  reflect the inputs with `smoothstep(-hi, -lo, -x)`. The sun disc and the moon
+  glare veil (25° to 45°) in `glsl/scene/main.glsl` use reflected inputs.
+  The lunar limb in `glsl/scene/night.glsl` uses `1.0 - smoothstep(...)`.
 - **No constant-alpha blending.** Some drivers ignore the alpha of
   `blendColor`, so `CONSTANT_ALPHA` and `ONE_MINUS_CONSTANT_ALPHA` leave the
   picture as it was. The mean over frames is computed in a shader, with
@@ -1366,10 +1366,14 @@ program names and fragment sources for the same view with and without
 map is `LAND_PASS`, built after the first frame. Every shared source
 must match. A separate view outside photo coverage compiles
 `LAND_PASS` with `AERIAL` without requesting any photos.
-The check does not see programs made only by
-`?stats=bench3`, nor the defines that depend on the GPU: the texts are those
-of the machine that runs it (on SwiftShader, `Q_ROLL_KM` at every level and
-seven targets for the air's table, `Q_LUT_MRT 7`). glslang knows nothing
+For collected scene fragments (`fs`), the check also derives sources a
+software renderer can miss. It checks the hardware roll size (64 km at
+Low and Mid, the 128 km default at High and Max), the other passes without
+air tables, and the four-target `AIR_LUT` pass from a seven-target source.
+It combines the hardware size with each applicable fallback. These extra
+texts go to glslang. They do not exercise the driver's linker or run the
+fallbacks. Programs unique to `?stats=bench3` remain outside the check.
+glslang knows nothing
 of the [GLSL rules](#glsl-rules); the one on blending is a unit test
 (`tools/test/glsl-check.test.mjs`).
 

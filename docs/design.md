@@ -458,7 +458,9 @@ counts. After six seconds the page shows elapsed time.
 3. **Hand-over and errors.** The hero's `data-sky` becomes `ready` once
    the renderer is available. A page that cannot load the module or a
    required file reports the error and offers **Try again**, which
-   reloads the page. A shader or data file that fails names the file.
+   reloads the page. Each shader or data file has a 30-second deadline
+   covering its response and body. A file failure sets `data-sky` to
+   `failed` and shows the file's path and the reason on screen.
    Changing the quality cannot repair the download. A failure while
    building the renderer can instead trigger a lower quality level
    (see [Quality levels](#quality-levels)). The page keeps the downloaded
@@ -1082,8 +1084,8 @@ the year too when the moment crosses New Year (`onClock`: 03:00 solar
 time on 1 January at 135 degrees east is 18:03 UTC on 31 December of the
 year before). The debug overlay's address gives the year on the UTC clock,
 and on either clock when the address gave one.
-The moon's age starts from the
-date (`moonAgeOn`: the mean lunation, from the new moon of 6 January 2000)
+The moon's age starts from the date (`moonAgeOn(year, day)` in `astronomy.js`:
+the mean lunation from the new moon of 6 January 2000, evaluated at 03:00 UTC)
 and is set again whenever the date slider moves; the moon slider then
 changes it alone. With `date` and no `moon` in the address, it follows the
 given date.

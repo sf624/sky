@@ -749,7 +749,7 @@ void main() {
     // the zodiacal light and stars, all dimmed and reddened by the air.
     float pix = 2.0 * uTan / uRes.y;
     // Sun disc (angular radius 0.267 degrees).
-    float sun = mu > 0.0 ? SUN_L * smoothstep(SUN_R + 0.00035, SUN_R - 0.00035, length(cross(d, uSun))) : 0.0;
+    float sun = mu > 0.0 ? SUN_L * smoothstep(-(SUN_R + 0.00035), -(SUN_R - 0.00035), -length(cross(d, uSun))) : 0.0;
     vec3 c = d * uSky;                               // equatorial direction (J2000)
     // Every light here is drawn with its own brightness at every hour, and
     // only the air hides it: it is dimmed on its way to the eye (tk, tg),
@@ -842,7 +842,7 @@ void main() {
       float air = CD * max(lightY(bg), 0.0);
       for (int k = 0; k < 3; k++) bg[k] += own[k];
       float tm = max(degrees(acos(clamp(dot(d, uMoon), -1.0, 1.0))), 1.0);
-      float cd = CD * max(lightY(bg), 0.0) + uMoonLux * glareShape(tm * tm) * smoothstep(MOON_VEIL.x, MOON_VEIL.y, tm);
+      float cd = CD * max(lightY(bg), 0.0) + uMoonLux * glareShape(tm * tm) * smoothstep(-MOON_VEIL.x, -MOON_VEIL.y, -tm);
       float sb = -2.5 * log(max(cd, 1e-9) / 1.08e5) / log(10.0);      // mag per square arcsecond
       mLim = max(max(0.27 * sb + 0.8, 0.383 * sb - 1.44), 0.426 * sb - 2.365) - 0.753 - STAR_LOSS * uStarMoon;
       dusk = 1.0 - smoothstep(log(MESOPIC.x), log(MESOPIC.y), log(max(air, 1e-12)));
