@@ -1,0 +1,500 @@
+  :root {
+    --wall: #f3f1ec;
+    --ink: #1c2330;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--wall);
+    color: var(--ink);
+    font-family: "Hiragino Sans", "Yu Gothic UI", "Noto Sans JP", system-ui, sans-serif;
+    line-height: 1.8;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* ---------- Hero: the sky itself ---------- */
+  .hero {
+    position: relative;
+    height: 100vh;
+    height: 100svh;
+    overflow: hidden;
+    color: #fff;
+  }
+  .hero canvas {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    display: block;
+    cursor: grab;
+    touch-action: none;   /* a drag by touch looks around, as with the mouse */
+    /* Fallback when WebGL is unavailable. */
+    background: linear-gradient(to top,
+      oklch(0.90 0.04 235) 0%, oklch(0.74 0.11 245) 30%,
+      oklch(0.56 0.15 255) 70%, oklch(0.44 0.15 260) 100%);
+  }
+  .hero canvas:active { cursor: grabbing; }
+  /* The HUD (see HUD in the script): over the picture, under everything
+     else; it takes no pointer, so a drag on it still turns the eye. */
+  .hero canvas.hud { pointer-events: none; background: none; }
+  .hero canvas.hud[hidden] { display: none; }
+  .title {
+    position: absolute;
+    left: clamp(20px, 6vw, 88px);
+    right: clamp(20px, 6vw, 88px);
+    top: clamp(20px, 6vw, 88px);       /* as far from the top as from the left */
+    pointer-events: none;
+    text-shadow: 0 1px 24px rgba(10, 40, 110, .35);
+  }
+  .title h1 {
+    margin: 0;
+    font-size: clamp(40px, 8vw, 104px);
+    font-weight: 200;
+    letter-spacing: .04em;
+    line-height: 1.05;
+    /* The line box leaves room above the capitals: without it the title
+       would stand lower than its margin says. Trim it where the browser
+       can; elsewhere, about as much by hand. */
+    text-box: trim-start cap alphabetic;
+  }
+  @supports not (text-box: trim-start cap alphabetic) {
+    .title h1 { margin-top: -.2em; }
+  }
+  .title p {
+    margin: 14px 0 0;
+    font-size: clamp(14px, 1.5vw, 18px);
+    letter-spacing: .12em;
+    opacity: .92;
+  }
+  /* Time and altitude stay in view. The other controls open one group
+     at a time above the same four buttons, even on a short screen. */
+  .panel {
+    --edge: max(12px, min(4vh, 36px), env(safe-area-inset-bottom));
+    position: absolute;
+    left: 50%;
+    bottom: var(--edge);
+    transform: translateX(-50%);
+    width: min(804px, calc(100% - 32px));
+    /* Leave the full-screen button above the panel on short screens. */
+    max-height: calc(100% - var(--edge) - max(62px, env(safe-area-inset-top)));
+    overflow: auto;
+    overscroll-behavior: contain;
+    display: flex;
+    flex-direction: column;
+    --columns: 1.15fr 1fr;
+    gap: 12px 28px;
+    padding: 17px 20px 12px;
+    border-radius: 19px;
+    border: 1px solid rgba(220, 240, 255, .32);
+    background: rgba(9, 25, 48, .77);
+    -webkit-backdrop-filter: blur(18px) saturate(1.2);
+    backdrop-filter: blur(18px) saturate(1.2);
+    box-shadow: 0 5px 24px #08182924;
+    font-size: 13px;
+    line-height: 1.55;
+    letter-spacing: .02em;
+    color-scheme: dark;
+    --rule: rgba(230, 244, 255, .21);
+    --accent: #bce6ff;
+  }
+  .panel [hidden] { display: none !important; }
+  .panel label { display: block; }
+  .panel :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .panel button, .panel select {
+    border-radius: 9px;
+    border: 1px solid var(--rule);
+    background: rgba(220, 240, 255, .1);
+    color: inherit; font: inherit; letter-spacing: inherit;
+    min-height: 36px;
+    cursor: pointer;
+    padding: 4px 9px;
+  }
+  .panel select { width: 100%; min-width: 0; }
+  .panel select option { color: white; background: #18304c; }
+  .panel button:hover, .panel select:hover { background: rgba(220, 240, 255, .21); }
+  .panel :is(button, select):active { transform: translateY(1px); }
+  .panel button svg { display: block; width: 18px; height: 18px; flex: none; margin: auto; }
+  .panel label:has(:disabled) { opacity: .58; }
+  .panel .row { display: flex; justify-content: space-between; align-items: baseline; gap: 4px; min-height: 23px; }
+  .panel output { font-variant-numeric: tabular-nums; color: var(--accent); }
+  .panel .land-line { grid-column: 1 / -1; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; color: var(--accent); }
+  .panel .essentials { display: grid; flex: none; grid-template-columns: var(--columns); gap: inherit; }
+  .panel .time { display: flex; align-items: flex-start; gap: 9px; min-width: 0; }
+  .panel .time label { flex: 1; min-width: 0; }
+  .panel .time select { width: auto; border-color: transparent; margin-top: 6px; padding-inline: 5px; }
+  .panel #play { margin-top: 4px; width: 41px; height: 41px; border-radius: 50%; flex: none; color: #122943;
+    font-size: 15px; line-height: 1; background: #e3f4ff; }
+  .panel #play:hover { background: white; }
+  .panel .alt { min-width: 0; }
+  #altActual:not([hidden]) { display: block; font-size: .86em; margin-top: .25rem; color: var(--accent); }
+  .panel .row input {
+    width: 8ch; min-width: 0; padding: 0; margin: 0; border: 0; border-radius: 3px;
+    color: var(--accent); background: transparent;
+    font: inherit; letter-spacing: inherit; text-align: right; font-variant-numeric: tabular-nums;
+  }
+  .panel .alt input:focus { outline: 1px solid var(--accent); outline-offset: 1px; }
+  .panel input[type=range] { display: block; width: 100%; margin: 0; height: 25px; accent-color: var(--accent); cursor: pointer; }
+  .panel .alt .ticks { position: relative; display: block; height: 12px; margin: 0 8px; font-size: 10px;
+    line-height: 12px; letter-spacing: 0; opacity: .78; font-variant-numeric: tabular-nums; }
+  .panel .alt .ticks span { position: absolute; transform: translateX(-50%); white-space: nowrap; }
+  .panel .ticks span:last-child { transform: translateX(-68%); }
+  .options {
+    display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0 5px;
+    grid-template-rows: minmax(0, 1fr) auto; min-height: 0;
+    border-top: 1px solid var(--rule);
+  }
+  .options > [role=group] {
+    grid-column: 1 / -1; grid-row: 1;
+    display: grid; grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 14px 22px; align-items: start;
+    padding: 16px 4px;
+    min-height: 0; overflow-y: auto; overscroll-behavior: contain;
+    border-bottom: 1px solid var(--rule);
+  }
+  .options > [role=group] > * { min-width: 0; }
+  .options .reveal {
+    grid-row: 2;
+    display: flex; gap: 9px; align-items: center; justify-content: center;
+    margin-top: 10px; padding: 5px 2px; min-height: 40px;
+    background: transparent; border-color: transparent; font-weight: 500;
+  }
+  .panel .reveal svg, .panel .local svg { margin: 0; }
+  .panel .reveal[aria-expanded=true], .panel .orbit button[aria-pressed=true] { background: #d5eeff; color: #0b243d; }
+  .panel .local { display: flex; align-self: end; flex-wrap: wrap; gap: 6px; }
+  .panel .local button { display: flex; align-items: center; justify-content: center; gap: 6px; }
+  .panel .pick, .panel .orbit { display: flex; align-items: center; gap: 6px; }
+  .panel .pick select { flex: 1; }
+  #weatherGuide { grid-column: span 2; align-self: center; line-height: 1.5; color: #d4e9ff; }
+  .panel .orbit { flex-wrap: wrap; align-self: end; }
+  .panel .flight { display: grid; grid-template-columns: 1fr 1fr; gap: 0 12px; }
+  .panel .cabin { grid-template-columns: minmax(0, 1fr) auto; }
+  .panel .cabin label:has(:disabled) { display: none; }
+  .panel .orbit:has(#cupola[aria-pressed=true]) { grid-column: 1 / -1; }
+  .panel .flight input[type=checkbox] { display: block; width: 21px; height: 21px; margin: 7px 0 0; accent-color: var(--accent); cursor: pointer; }
+  @media (max-width: 760px) {
+    .panel { width: min(480px, calc(100% - 24px)); padding: 12px 15px 9px; --columns: minmax(0, 1fr); gap: 9px; }
+    .options > [role=group] { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 14px; padding-block: 12px; }
+    .panel .reveal { margin-top: 7px; gap: 4px; flex-direction: column; font-size: 12px; min-height: 46px; }
+    .panel .local, .panel .orbit, .panel .cabin { grid-column: 1 / -1; }
+    .panel .cabin { grid-template-columns: 1fr 1fr; gap: 14px; }
+  }
+  @media (max-width: 400px) {
+    .panel { width: calc(100% - 16px); padding-inline: 11px; font-size: 12px; }
+    .panel .time { gap: 6px; }
+    .panel .reveal { font-size: 11px; letter-spacing: 0; }
+    .panel .reveal span { line-height: 1.16; }
+    .panel select { padding-inline: 4px; }
+    .panel #skyOptions > :first-child { grid-column: 1 / -1; }
+  }
+  @media (max-height: 540px) {
+    .panel { --edge: max(7px, env(safe-area-inset-bottom)); gap: 6px 16px; padding-block: 9px 7px; }
+    .panel .reveal { min-height: 36px; margin-top: 5px; flex-direction: row; }
+    .options > [role=group] { gap: 7px 14px; padding-block: 8px; }
+  }
+  @media (max-height: 540px) and (max-width: 760px) {
+    .panel .reveal svg { display: none; }
+  }
+  @media (max-height: 540px) and (min-width: 548px) and (max-width: 760px) {
+    .panel { width: calc(100% - 32px); --columns: 1.26fr 1fr; font-size: 12px; }
+    .options > [role=group] { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .panel .local, .panel .orbit, .panel .cabin { grid-column: auto; }
+    .panel .local button { padding-inline: 5px; }
+    .panel .cabin { grid-template-columns: minmax(0, 1fr) auto; }
+  }
+  @media (max-height: 375px) {
+    .panel .row { min-height: 19px; }
+    .options > [role=group] { row-gap: 4px; padding-block: 4px; }
+  }
+  @media (max-height: 350px) and (max-width: 547px) {
+    .panel { max-height: calc(100% - 64px); }
+    .panel:has(.reveal[aria-expanded=true]) .essentials { display: none; }
+  }
+  /* The stick, for steering on a touch screen (see Steering in the script):
+     bottom left. It stays when the panel fades, fainter; held, it keeps the
+     panel away. */
+  .stick {
+    position: absolute; z-index: 2;
+    left: max(16px, env(safe-area-inset-left)); bottom: max(16px, env(safe-area-inset-bottom));
+    width: 104px; height: 104px; border-radius: 50%;
+    border: 1px solid rgba(255, 255, 255, .55);
+    background: rgba(24, 58, 120, .26);
+    touch-action: none; transition: opacity .6s;
+  }
+  .stick[hidden] { display: none; }
+  .stick .knob {
+    position: absolute; left: 50%; top: 50%; width: 44px; height: 44px; margin: -22px;
+    border-radius: 50%; background: rgba(255, 255, 255, .5); pointer-events: none;
+    transform: translate(var(--x, 0px), var(--y, 0px));
+  }
+  .stick-level {
+    position: absolute; right: -14px; top: -14px; width: 34px; height: 34px; padding: 0;
+    display: grid; place-items: center; border-radius: 50%;
+    border: 1px solid rgba(255, 255, 255, .6); background: rgba(24, 58, 120, .4); color: #fff;
+  }
+  .stick-level svg { width: 16px; height: 16px; }
+  .hero.still .stick { opacity: .45; }
+  .hero .stick.held { opacity: .9; }
+  /* Where the panel would lie over it (narrower than the panel and the
+     stick side by side), the stick waits while the panel is shown: the
+     panel fades a few seconds after the last touch, and holding the stick
+     keeps it away. */
+  @media (max-width: 1111px) {
+    .hero:not(.still) .stick { opacity: 0; visibility: hidden; transition: opacity .6s, visibility .6s; }
+  }
+  .hero:not(.shown) .stick { visibility: hidden; }
+  /* The imagery credit stays on screen when the controls fade. */
+  .aerial-credit {
+    position: absolute;
+    z-index: 3;
+    right: max(4px, env(safe-area-inset-right));
+    bottom: max(3px, env(safe-area-inset-bottom));
+    padding: 2px 7px;
+    border-radius: 4px;
+    background: rgba(10, 27, 51, .84);
+    color: white;
+    font-size: 12px;
+    line-height: 16px;
+    text-underline-offset: 2px;
+  }
+  .aerial-credit:not([hidden]) ~ .panel {
+    --edge: max(28px, min(4vh, 36px), calc(25px + env(safe-area-inset-bottom)));
+  }
+  .title .hint {
+    margin: 10px 0 0;
+    font-size: 12px;
+    letter-spacing: .1em;
+    opacity: .75;
+  }
+  /* Map preparation continues over the first picture, even if the
+     pointer rests and the controls disappear. Leave drags to the sky. */
+  .map-status {
+    position: absolute;
+    right: 64px;
+    top: 17px;
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    padding: 8px 14px;
+    border-radius: 18px;
+    color: #fff;
+    background: rgba(10, 27, 51, .86);
+    box-shadow: inset 0 0 0 1px #cde9ff45;
+    font-size: 13px;
+    line-height: 20px;
+    pointer-events: none;
+  }
+  .map-status[hidden], .hero:not(.shown) .map-status { display: none; }
+  .map-status[data-t="landLoading"]::before {
+    content: "";
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    border: 2px solid #b2dafa55;
+    border-top-color: #c8ecff;
+    animation: map-turn 1s linear infinite;
+  }
+  @keyframes map-turn { to { transform: rotate(1turn); } }
+  /* On a small screen the debug panel reports the map state itself. */
+  @media (max-width: 860px) {
+    body.debugging .map-status { display: none; }
+  }
+  @media (max-width: 420px) {
+    .map-status { font-size: 12px; padding-inline: 10px; gap: 6px; }
+  }
+  /* Full screen, top right, in the corner that nothing else uses. */
+  .fs {
+    position: absolute;
+    right: 16px;
+    top: 16px;
+    width: 38px; height: 38px;
+    padding: 0;
+    display: grid; place-items: center;
+    border-radius: 50%;
+    border: 1px solid rgba(255, 255, 255, .6);
+    background: rgba(24, 58, 120, .34);
+    color: #fff;
+    cursor: pointer;
+  }
+  .fs:hover { background: rgba(60, 100, 170, .5); }
+  .fs svg { width: 18px; height: 18px; }
+  .fs .leave, .hero:fullscreen .fs .enter { display: none; }
+  .hero:fullscreen .fs .leave { display: block; }
+  .fs[hidden] { display: none; }
+  @media (max-height: 560px) {
+    .title { left: 16px; top: 16px; right: 70px; }
+    .title h1 { font-size: clamp(32px, 11vh, 56px); }
+    .title p { margin-top: 6px; font-size: 14px; }
+    .title .hint { margin-top: 4px; }
+  }
+  /* The title and the hint are shown at first, then fade for good (.told).
+     The panel and the full-screen button fade while nothing moves (.still)
+     and come back with the pointer, a touch, a key or focus. Hidden, they
+     take no clicks, so the view behind them can still be dragged; their
+     controls stay in the tab order, and focus brings them back. Only
+     opacity changes: the canvases are not drawn again. */
+  .title { transition: opacity 1s, visibility 1s; }
+  .hero.told .title { opacity: 0; visibility: hidden; }
+  .panel, .fs { transition: opacity .6s; }
+  .hero:has(.reveal[aria-expanded=true]) .title { opacity: 0; }
+  .hero.still .panel, .hero.still .fs { opacity: 0; pointer-events: none; }
+  /* The cursor goes with them, when their fade starts (a cursor cannot
+     fade), and comes back with them; it wins over grab and grabbing. */
+  .hero.still, .hero.still canvas, .hero.still canvas:active { cursor: none; }
+  /* The loading screen uses no images, fonts or GPU resources from the scene.
+     Keep its centre in view when the address bar expands on a phone. */
+  .loading {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    justify-items: center;
+    align-items: safe center;
+    overflow: auto;
+    padding: max(24px, env(safe-area-inset-top)) 20px max(24px, env(safe-area-inset-bottom));
+    color: #f3f8ff;
+    background:
+      radial-gradient(ellipse 32% 8% at 67% 84.1%, #fff3cfe6, #ffba854d 24%, transparent 80%),
+      radial-gradient(ellipse 120% 115% at 50% 198%, #0d1e38 83%, #365a82 98.9%, #f0cbae 99.2%,
+        #649bc7 102%, #284f80 110%, #102b52 128%, #050d20 173%);
+    transition: opacity .72s, visibility .72s;
+  }
+  .hero.shown .loading { opacity: 0; visibility: hidden; pointer-events: none; }
+  .hero:not(.shown) .panel, .hero:not(.shown) .fs, .hero:not(.shown) .title { opacity: 0; visibility: hidden; }
+  .departure {
+    width: min(100%, 26rem);
+    min-width: 0;
+    margin: 0 auto 5svh;
+    line-height: 1.5;
+    text-shadow: 0 1px 6px #03132955;
+  }
+  .wordmark {
+    margin-bottom: clamp(30px, 7vh, 68px);
+    font-size: clamp(54px, 10vmin, 92px);
+    font-weight: 200;
+    line-height: 1;
+    letter-spacing: .04em;
+    text-align: center;
+  }
+  .load-status { display: flex; gap: 12px; align-items: baseline; justify-content: space-between; }
+  .loading p { margin: 0; font-size: clamp(15px, 2.6vw, 19px); font-weight: 500; text-wrap: balance; }
+  .count, .elapsed { flex: none; font-variant-numeric: tabular-nums; color: #dbeaff; }
+  .count { font-size: .92rem; }
+  .loading .line {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: clamp(4px, 1.15vw, 8px);
+    margin-top: 14px;
+    font-size: clamp(.75rem, 2.75vw, .875rem);
+    line-height: 1.4;
+    color: #c2d5ea;
+  }
+  .loading .line span {
+    position: relative;
+    padding-top: 15px;
+    min-width: 0;
+    text-align: center;
+    overflow-wrap: anywhere;
+  }
+  .loading .line span::before, .loading .line span::after {
+    content: "";
+    position: absolute;
+    inset: 0 0 auto;
+    height: 4px;
+    border-radius: 2px;
+    background: #d7efff3d;
+  }
+  .loading .line span::after {
+    transform: scaleX(var(--done, 0));
+    transform-origin: left;
+    background: #d2ecff;
+    transition: transform .18s;
+  }
+  .loading .line .current { color: #ffdfb0; font-weight: 600; }
+  .loading .line .current::before { animation: sky-pulse 1.5s infinite alternate ease-in-out; background: #ffdda078; }
+  .loading .line .current::after { background: #ffdfb0; }
+  .loading .line .complete { color: #f3f9ff; }
+  .loading .line .complete::after { transform: none; }
+  @keyframes sky-pulse { from { opacity: .5; } to { opacity: 1; } }
+  .wait, .start-note {
+    color: #e1efff;
+    font-size: .84rem;
+    text-wrap: pretty;
+  }
+  .wait, .wait[hidden] { display: flex; gap: 10px; justify-content: space-between; }
+  .wait[hidden] { visibility: hidden; }
+  .wait > :last-child { flex: none; }
+  .loading .from-file + a { display: inline-block; padding-top: 18px; color: #b6ebff; }
+  .start-note { margin-bottom: 12px; }
+  .wait { margin-top: 22px; }
+  .hero.shown .departure { visibility: hidden; }
+  .hero.shown .line .current::before, .hero.failed .line .current::before { animation: none; }
+  /* A failed load keeps the message and the copyable diagnostic on screen. */
+  .hero.failed .loading { background: linear-gradient(#07142a, #193c65); }
+  .hero.failed .departure { width: min(100%, 36rem); margin-bottom: 0; text-align: center; }
+  .hero.failed .wordmark { margin-bottom: 28px; font-size: 3.5rem; }
+  .hero.failed .load-status { display: block; }
+  .hero.failed .line { visibility: hidden; display: none; }
+  .hero.failed .count, .hero.failed .wait, .hero.failed .start-note, .loading .reload { display: none; }
+  .hero.failed .departure:not(:has(.from-file)) .reload {
+    display: inline-block;
+    margin-top: 22px;
+    padding: 10px 24px;
+    font: inherit;
+    color: #132841;
+    background: #edf7ff;
+    border: 0;
+    border-radius: 2em;
+    cursor: pointer;
+  }
+  .loading .why, .loading .from-file {
+    margin: 16px auto 0;
+    text-align: left;
+    user-select: text;
+    -webkit-user-select: text;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    color: #e3efff;
+  }
+  .loading .why {
+    font: .8rem/1.45 ui-monospace, monospace;
+    max-height: 34svh;
+    overflow: auto;
+    padding: 12px;
+    background: #0513296b;
+    border-radius: 6px;
+  }
+  .loading .from-file { font-size: .95rem; line-height: 1.7; font-weight: 400; }
+  @media (max-height: 465px) {
+    .loading { background: linear-gradient(#07142a, #204570); }
+    .departure { margin-bottom: 0; }
+    .wordmark, .hero.failed .wordmark { margin-bottom: 18px; font-size: 40px; }
+    .wait { margin-top: 12px; }
+  }
+  /* ?debug=1 (or the I key): the build and the address that reproduces the view, over everything, to read off a screenshot. */
+  .debug {
+    position: fixed; z-index: 101; top: max(8px, env(safe-area-inset-top)); left: max(8px, env(safe-area-inset-left));
+    margin: 0; padding: 6px 8px; width: max-content; box-sizing: border-box;
+    /* Leave the full-screen button clear on phones as well. */
+    max-width: min(560px, calc(100vw - 62px - max(8px, env(safe-area-inset-left))));
+    pointer-events: none; font: 11px/1.35 ui-monospace, monospace; white-space: pre-wrap; overflow-wrap: anywhere;
+    color: #fff; background: rgba(0, 0, 0, .74); border-radius: 4px; text-align: left; user-select: text; -webkit-user-select: text;
+  }
+  .debug[hidden] { display: none; }
+  .debug .q { display: block; margin-top: 3px; color: #cfe8ff; }
+  .debug button {
+    pointer-events: auto; margin-top: 4px; padding: 2px 8px; font: inherit; color: #fff; cursor: pointer;
+    background: rgba(255, 255, 255, .16); border: 1px solid rgba(255, 255, 255, .5); border-radius: 3px;
+  }
+  /* (The title would lie under it for its first seconds.) */
+  body.debugging .title { display: none; }
+  /* ?stats: what the hero costs, over everything, to read off a screenshot. */
+  .stats {
+    position: fixed; z-index: 100; top: max(8px, env(safe-area-inset-top)); left: max(8px, env(safe-area-inset-left));
+    margin: 0; padding: 6px 8px; max-width: calc(100vw - 32px); pointer-events: none;
+    font: 11px/1.35 ui-monospace, monospace; white-space: pre-wrap; overflow-wrap: anywhere;
+    color: #fff; background: rgba(0, 0, 0, .72); border-radius: 4px;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .title, .panel, .fs, .stick { transition: none; }
+    .loading, .loading .line span::after { transition: none; }
+    .loading .line .current::before, .map-status[data-t="landLoading"]::before { animation: none; }
+  }
