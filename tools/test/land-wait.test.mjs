@@ -191,3 +191,56 @@ test('a tile beyond the horizon can wait without evicting itself or keeping a di
   want(1, 5, 1, 0, true);
   assert.equal(land.queue.shift().key, '1/5_1');
 });
+
+test('a tile of the renderer before a quality retry leaves the reused context alone', async () => {
+  const src = pageText(PAGE);
+  const cut = (head, tail) => {
+    const a = src.indexOf(head);
+    assert.ok(a >= 0, `${head} not found`);
+    return src.slice(a, src.indexOf(tail, a) + tail.length);
+  };
+  // The page's quality code, from the context's state to the end of load.
+  const from = src.indexOf('  let used = false, retiring = null;');
+  const head = src.indexOf('  async function load(device) {', from);
+  assert.ok(from >= 0 && head > from, 'load not found');
+  const source = src.slice(from, src.indexOf('\n  }\n', head) + 5);
+
+  // A live context without WEBGL_lose_context.
+  let unit = 0;
+  const bound = new Map(), asked = [], signals = [];
+  const gl = { TEXTURE0: 0, TEXTURE31: 31, TEXTURE_2D: '2d', TEXTURE_2D_ARRAY: 'array',
+    isContextLost: () => false, getExtension: name => { asked.push(name); return null; }, getParameter: () => null,
+    activeTexture: u => { unit = u; },
+    bindTexture: (target, texture) => bound.set(`${unit} ${target}`, texture),
+    texSubImage2D() {}, generateMipmap() {}, bindFramebuffer() {}, framebufferTexture2D() {}, copyTexSubImage3D() {} };
+  const canvas = { getContext: () => gl, addEventListener() {} };
+  const makeSky = async (c, view, { signal }) => { signals.push(signal); return () => {}; };
+  const load = new Function('shadersLoaded', 'progress', 'makeSky', 'heroCanvas', 'view', 'timed', 'kick', 'choice', 'stats', 'gpuTimed',
+    source + 'return load;')(async () => {}, { update() {} }, makeSky, canvas, {}, () => {}, () => {}, 'high', null, null);
+
+  // The first renderer, with a tile still on its way.
+  await load();
+  const t = { k: 0, ix: 0, iy: 0, layer: 0, key: '0/0_0' };
+  const land = { ...done(), want: [t.key], levels: [{ url: 'here' }], hosts: new Map(), slots: new Float32Array(4), since: [-1],
+    size: 1, mips: 1, one: 'old one', texture: 'old colour array', tiles: 0, version: 0, ms: 0, strip: 0 };
+  const put = new Function('land', 'canvas', 'signal', 'gl', 'wake', 'landTimer', 'timing', 'landMiss',
+    cut('    let lost = false;', "    let doing = 'starting';") +
+    cut('    const landDiscard =', '\n    };\n') + cut('    const colourPut =', '\n    };\n') +
+    cut('    const landPut =', '\n    };\n') + 'return landPut;')(land, canvas, signals[0], gl, () => {}, null, false, (tile, err) => { throw err; });
+
+  put(t, { close() {} });
+  assert.equal(bound.get('31 array'), 'old colour array', 'a live renderer still puts its tile');
+  const tiles = land.tiles;
+
+  await load(); // the quality retry
+  assert.deepEqual(asked, ['WEBGL_lose_context']);
+  // The new renderer's colour array, on unit 31.
+  gl.activeTexture(gl.TEXTURE31);
+  gl.bindTexture(gl.TEXTURE_2D_ARRAY, 'new colour array');
+  gl.activeTexture(gl.TEXTURE0);
+  let closed = false;
+  put(t, { close: () => { closed = true; } });
+  assert.equal(bound.get('31 array'), 'new colour array', 'the old tile rebound unit 31');
+  assert.equal(land.tiles, tiles);
+  assert.ok(closed);
+});

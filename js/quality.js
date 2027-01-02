@@ -386,6 +386,10 @@ import { showPicture } from './sound.js';
   // freed by losing the context on purpose (WEBGL_lose_context), and the
   // browser gives it back empty. A context lost for real is waited for.
   let used = false, retiring = null;
+  // The latest attempt, whose renderer may still have work under way. It is
+  // retired before another is made, or when the failure message is shown: a
+  // context that cannot be lost on purpose is used again as it is.
+  let current = null;
   heroCanvas.addEventListener('webglcontextlost', e => {
     e.preventDefault();                      // so that the browser may give it back
     if (stats && !retiring) stats.lost++;
@@ -435,13 +439,14 @@ import { showPicture } from './sound.js';
   // First the shaders' files: one that did not load fails this and every
   // later loading of the visit at once, with its name, at no level.
   async function load(device) {
+    current?.abort();
     await shadersLoaded();
     progress.update('loadGraphics', 0);
     if (device) await device.ready;
     for (;;) {
       // A lower level also needs a working context.
       await freshContext();
-      const attempt = new AbortController();
+      const attempt = current = new AbortController();
       try {
         const made = await makeSky(heroCanvas, view, {
           done: progress.update, timed, device, signal: attempt.signal, wake: kick,
@@ -494,6 +499,7 @@ import { showPicture } from './sound.js';
   // The loading failed at every level: its text says so, and stays, with
   // the reasons (a phone has no console to read) and the GPU's name.
   function fail(err) {
+    current?.abort();
     progress.stop();
     const said = hero.querySelector('.loading p');
     said.dataset.t = err.none ? 'noWebGL' : 'failed';
