@@ -2580,6 +2580,16 @@ seen from far above.)
   cones, the Worley cells of the noise, heads were soft lobes. Clamped all
   together, the seams' floor was the dome itself, smooth wherever two
   large seams met.)
+  Over the upward side of a dome the heads are read up to 50 m higher,
+  so that a crown over a thin neck comes down onto its cloud. The shift
+  grows from zero on the dome to its full extent 250 m outside it. From
+  100 m out the heads also lose the distance the crown came nearer the
+  dome, or it would swell. The inverse of the outward easing gives the
+  amount to take off before easing. The heads still fit inside `heapOut`.
+  In the neck, 20 to 240 m out, the 500 m and 250 m heads cut up to
+  half as deep as before. The effect fades out on steep flanks, small
+  heaps and towers. These distances are empirical. They help seat a
+  crown on its dome. Other loose puffs remain.
 - **Small heaps and loose pieces** (`RAG_*`). On a thin dome, two
   hollows between heads can meet. A row of separate round heads survives
   where a single heap should be. To see how small a heap is here, read
@@ -4832,15 +4842,17 @@ binds a one-pixel texture for the scene's integer sampler.
   `webglcontextlost` sets `lost`. `alive` ends pending compile or fence waits,
   and tile work drops results at its loss checks. The index request and
   ordinary tile requests have no renderer-wide abort. The aerial layer
-  closes on loss or when `load` aborts a failed startup. `load` tries a
-  lower level if one is available. A [quality restart](#quality-levels)
-  drops the old draw function.
+  closes on loss or when the renderer's signal is aborted. A failed
+  startup aborts its attempt and tries a lower level if available.
+  A [quality restart](#quality-levels) also aborts the previous attempt
+  and drops its draw function. Aborting sets `lost` in that renderer,
+  so a late tile cannot bind its texture on the reused context.
   `freshContext` waits for restoration if lost, or requests loss and
   restoration when `WEBGL_lose_context` is available.
   The next `makeSky` creates its own storage and defers the pass again,
   keeping the page's flight state and shader sources. With a live context
   and no loss extension, `freshContext` returns without resetting the
-  context or disposing the old pass.
+  context or explicitly freeing the old GL objects.
 
 ## Middle clouds
 

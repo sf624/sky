@@ -407,13 +407,34 @@ float cloudShape(vec3 p, float lod, bool fine, out float y, out vec4 q, out floa
     // (Not from so far that a texel of the read is a head and more: they are smoothed away there, and fade out before.)
     if (heapKm > -heapReach && heapKm < heapIn + heapReach && lodH < 3.5) {
       if (heapRag < 1.0) {
-        vec4 hk = (1.0 - heapRag) * (1.0 - smoothstep(2.5, 3.5, lodH)) * headsEach(textureLod(uHeads, q.xyz + shake * (shaken / 128.0), max(lodH, 0.0)), hd * vec4(vec2(smoothstep(0.0, 0.4, heapUp)), vec2(smoothstep(0.0, 0.2, heapUp))), heapGate);
+        // On an upward face, read the heads up to 50 m higher so a loose crown comes down onto its cloud.
+        // The shift grows from zero on the dome to its full size 250 m out.
+        float headClear = max(-heapKm, 0.0);
+        // Vertical component of each dome's outward normal, from the slope of E above.
+        vec3 headUpEach = (W / hm) / max(sqrt(U * U / (rmax * rmax) + W * W / (hm * hm)), 1e-4);
+        float headUpward = dot(share, headUpEach);
+        float headFace = smoothstep(0.65, 0.88, headUpward) * (1.0 - tw) * (1.0 - little);
+        float headShift = -0.05 * smoothstep(0.0, 0.25, headClear) * headFace;
+        vec4 hk = (1.0 - heapRag) * (1.0 - smoothstep(2.5, 3.5, lodH)) * headsEach(
+          textureLod(uHeads, (q.xyz - vec3(0.0, headShift / BASE_KM, 0.0)) + shake * (shaken / 128.0), max(lodH, 0.0)),
+          hd * vec4(vec2(smoothstep(0.0, 0.4, heapUp)), vec2(smoothstep(0.0, 0.2, heapUp))), heapGate);
         vec4 fit = mix(smoothstep(0.5, 1.0, nearW / vec4(2.0, 1.0, 0.5, 0.25)), vec4(1.0, 1.0, TW_SMALL, TW_SMALL), tw);
         // Damp positive offsets far from a small dome. Large heads
         // there could hang in the air as separate balls.
         hk.rgb = mix(hk.rgb, min(hk.rgb, 0.0), little * smoothstep(0.03, 0.2, -heapKm));
         heapHeads = max(dot(hk.rg, fit.rg), -heapIn);
-        heapHeads += dot(hk.ba, fit.ba);
+        // In the neck, soften cuts by the 500 m and 250 m heads by up to half.
+        float neckWin = smoothstep(0.02, 0.08, headClear) * (1.0 - smoothstep(0.14, 0.24, headClear));
+        float neckEase = 0.5 * headFace * neckWin;
+        vec2 neckRider = hk.ba * fit.ba;
+        float neckAdd = dot(hk.ba, fit.ba) - neckEase * dot(min(neckRider, vec2(0.0)), vec2(1.0));
+        float headSum = heapHeads + neckAdd;
+        // Lowering the crown brings it nearer the dome. Subtract that gain outside the neck or the crown swells.
+        float headDue = -headShift * headUpward * smoothstep(0.1, 0.25, headClear);
+        // Invert the outward easing in cloudField. While the result stays positive this takes headDue off
+        // the eased sum. Keep a zero shift exact even if the GPU rounds log(1) away from zero.
+        float headRepay = sign(headDue) * heapOut * log(1.0 + headDue / heapOut * exp(max(headSum, 0.0) / heapOut));
+        heapHeads += neckAdd - headRepay;
       }
       // Keep fine heads on the dome to give its lit side relief. Fade
       // them outside the dome, where they made round lumps on the rim.

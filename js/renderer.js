@@ -73,6 +73,8 @@ import { playing, pace } from './controls.js';
     // or a program would otherwise be waited for for ever.
     let lost = false;
     canvas.addEventListener('webglcontextlost', () => { lost = true; }, { once: true });
+    // A retired renderer (see load in quality.js) stops as a lost one does: its context may live on.
+    signal?.addEventListener('abort', () => { lost = true; }, { once: true });
     // (What the loading was doing, for the message.)
     let doing = 'starting';
     const alive = () => {
