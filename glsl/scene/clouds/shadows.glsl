@@ -1,10 +1,19 @@
-// The lines of the light's 256-square map on Low are 313 m apart at
-// the eye. A cloud between them can hide the sun and still let its
-// glare through. Bring them to 78 m under the clouds, giving the
-// distant sea its share of the map again as we climb through them.
+// High and Max take six or more shadow samples per pixel of sea. They
+// also resolve fine detail in the light map.
+#define SHADOW_FINE (Q_SHADOW_TAPS >= 6)
+// The way up through the clouds: 0 up to their base, 1 from their tops.
+float shadowClimb() {
+  return smoothstep(CB, CT, uAlt);
+}
+// At SHADOW_K the lines of the light's map are 313 m apart at the eye on
+// Low and 78 m on High and Max. On Low a cloud between them can hide the
+// sun and still let its glare through. On High and Max gaps and thin dense
+// parts blur, and light leaks into the shadows on the sea. Bring the lines
+// to 78 m and 20 m under the clouds, giving the distant sea its share of
+// the map again as we climb through them. Mid keeps SHADOW_K.
 float shadowScale() {
-#if Q_LITE
-  return mix(10.0, SHADOW_K, smoothstep(CB, CT, uAlt));
+#if Q_LITE || SHADOW_FINE
+  return mix(10.0, SHADOW_K, shadowClimb());
 #else
   return SHADOW_K;
 #endif
@@ -64,7 +73,11 @@ float columnDepth(vec3 p) {
 // grows with the way from the cloud down to the sea: SHADOW_PEN radians,
 // from clouds about SHADOW_OCC km high (a radius of some 60 m under a high
 // sun, 400 m under a low one; along the light it is longer on the sea, by
-// 1 / sin of the light's height). Read once, the map's contour was the
+// 1 / sin of the light's height). On High and Max below the base, that
+// spread let too much direct light into shadow. Use the disc alone there
+// (SUN_R), without the allowance for forward scattering. Return to the
+// wider filter as the map gets coarser on the climb to the tops.
+// Read once, the map's contour was the
 // edge of the glitter: so bright that it shows white down to a hundredth
 // of the light, the glitter was cut along that contour, hard, and with a
 // low sun into blocks (a texel is drawn out along the light on the sea).
@@ -85,7 +98,8 @@ const float SHADOW_PEN = 0.035, SHADOW_OCC = 1.5;
 const int SHADOW_TAPS = Q_SHADOW_TAPS;
 float seaShadow(vec3 p, float jitter) {
   if (uCloud <= 0.0) return 0.0;
-  float r = min(SHADOW_PEN * SHADOW_OCC / max(uLight.y, 0.05), 0.75), spread = lightSpread(p);
+  float pen = SHADOW_FINE ? mix(SUN_R, SHADOW_PEN, shadowClimb()) : SHADOW_PEN;
+  float r = min(pen * SHADOW_OCC / max(uLight.y, 0.05), 0.75), spread = lightSpread(p);
   float lit = 0.0;
   for (int i = 0; i < LONG_N(SHADOW_TAPS); i++) {
     float a = 6.2832 * jitter + 2.39996 * float(i);   // the golden angle
@@ -132,8 +146,11 @@ float seaThrough(vec3 p, float jitter) {
 // that is higher) to the tops; the depth from each of the layer's four
 // heights up. The steps are about SHADOW_DS km long, as many as the line's
 // slope asks for, between 24 and 96: a low sun's lines climb the shell
-// over tens of km, and with fewer steps they missed most clouds. Half a
-// step, or the texel, sets how much the field is smoothed. A line that
+// over tens of km, and with fewer steps they missed most clouds. On High
+// and Max the light's map takes all 96 under the clouds, and its least
+// count eases to 24 at their tops. Its fine noise stays on at every
+// altitude to avoid a sudden change in shadow during a climb.
+// Half a step, or the texel, sets how much the field is smoothed. A line that
 // climbs the shell under a sun on the horizon is some 240 km long: its
 // shadows are as long, and as smooth along the light. A layer marches the
 // line from its lowest height on, in the same steps as the lowest layer.
@@ -169,7 +186,9 @@ vec4 shadowTexel(vec2 w, vec3 dir, vec3 ax, vec3 ay, int layer, bool fromEye) {
   }
   if (top <= s.x) return vec4(0.0);
   vec2 texel = mapTexel(v, uRes, scale);
-  int steps = fromEye ? 96 : int(clamp((CT - CB) / max(dir.y, 0.01) / SHADOW_DS, 24.0, 96.0));
+  bool fine = fromEye || (SHADOW_FINE && uColumnMap == 0.0);
+  float least = fine ? mix(96.0, 24.0, shadowClimb()) : 24.0;
+  int steps = fromEye ? 96 : int(clamp((CT - CB) / max(dir.y, 0.01) / SHADOW_DS, least, 96.0));
   float ds = (top - start) / float(steps);
   float lod = max(log2(0.5 * max(0.5 * ds, max(texel.x, texel.y)) / TEXEL_KM), 0.0);
   // The depth from the layer's lowest height to each of its heights
@@ -185,7 +204,7 @@ vec4 shadowTexel(vec2 w, vec3 dir, vec3 ax, vec3 ay, int layer, bool fromEye) {
       ds = (top - start) * float(2 * i + 1) / float(steps * steps);
       lod = max(log2(0.25 * ds / TEXEL_KM), 0.0);
     }
-    float den = cloudDensity(q - eye() + dir * (a + 0.5 * ds), lod, fromEye);
+    float den = cloudDensity(q - eye() + dir * (a + 0.5 * ds), lod, fine);
     below += den * clamp(s - a, 0.0, ds);
     sum += den * ds;
   }
