@@ -28,14 +28,7 @@ vec4 weatherAt(vec2 uv, int l) {
 // The weather at large, in A (see bigCloud in fs): over a torus of BIG_KM, the share of the slider's low
 // cloud that stands at a place, 0 to 1. Gradient noise of whole cells to the torus, as an integer hash of the cell
 // (Wellons' lowbias32, hash-prospector, public domain) gives the gradient's angle.
-uint ihash(uint x) {
-  x ^= x >> 16u;
-  x *= 0x7feb352du;
-  x ^= x >> 15u;
-  x *= 0x846ca68bu;
-  x ^= x >> 16u;
-  return x;
-}
+#include "ihash.glsl"
 float bigNoise(vec2 uv, float n, uint seed) {
   vec2 x = uv * n, i = floor(x), f = x - i, s = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
   vec4 v;

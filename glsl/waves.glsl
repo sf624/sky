@@ -25,15 +25,7 @@ out vec4 outColor;
 const float TAU = 6.28318530718;
 const float WIND = 0.4636;          // the wind blows towards (2, 1)
 
-// The integer hash of the noise shader (lowbias32).
-uint ihash(uint x) {
-  x ^= x >> 16u;
-  x *= 0x7feb352du;
-  x ^= x >> 15u;
-  x *= 0x846ca68bu;
-  x ^= x >> 16u;
-  return x;
-}
+#include "ihash.glsl"
 
 // Three random numbers (0 to 1) for wave i, from one hash, as for a cell
 // of the noise.
