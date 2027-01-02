@@ -104,10 +104,6 @@ uniform vec3 uMoon;     // unit vector towards the moon
 uniform float uMoonI;   // moonlight relative to sunlight (0 once the moon is far below the horizon)
 uniform mat3 uSky;      // rotation of the stars since noon
 uniform vec3 uEcliptic; // the ecliptic's north pole, equatorial (J2000)
-// Star catalogue: a grid over the sphere (octahedral map), SLOTS stars per
-// cell. Texel: direction (J2000 equatorial), colour index + brightness.
-uniform sampler2D uStars;
-uniform float uStarRows;  // grid that sets the star's width (the picture on High, the frame elsewhere)
 uniform float uHaze;    // multiplier on the aerosol (Mie) density
 uniform float uExposure; // set by the meter (see "meter")
 uniform float uLook;    // power of the "look" curve
@@ -150,8 +146,6 @@ uniform vec4 uAurLight[3];
 uniform vec3 uAurTo;       // where in the sky that light comes from: how it leans about its mean
 // The aurora's light, k of its three parts, that comes from about the direction d.
 vec4 aurFrom(int k, vec3 d) { return uAurLight[k] * max(1.0 + dot(uAurTo, d), 0.15); }
-uniform float uStarMoon;  // how far the moon sets what the eye sees of the stars: 0 without it (starMoonFor)
-uniform vec2 uStarGap;    // stops from the exposure up to the ones the eye's stars are seen at: under a moon, at dusk (starGapFor)
 uniform float uMoonLux;   // the moon's illuminance at the eye, lux (its glare in the eye)
 uniform float uMoonTop;   // the moon's light outside the air, of sunlight (its phase; its glare and its disc as seen)
 uniform float uAlt;     // altitude of the eye, km

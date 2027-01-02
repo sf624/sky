@@ -5,6 +5,43 @@ describes the code on `main` as it is. Names are those of `index.html`,
 the modules in `js/` and the shaders in `glsl/`: functions, constants, uniforms and element ids. Plans and known flaws are
 in the [issues](https://github.com/sf624/sky/issues), not here.
 
+**[First picture](#from-the-address-bar-to-the-first-frame).** `index.html`
+requests preloads of the shaders and star catalogue and shows the loading
+screen. [`startview.js`](../js/startview.js) sets the initial view from the
+controls and URL. [`main.js`](../js/main.js) calls `shadersLoaded` in
+[`shaders.js`](../js/shaders.js) to fetch the files and join the shaders.
+[`quality.js`](../js/quality.js) starts the renderer at a working quality
+level. [`renderer.js`](../js/renderer.js) links programs, builds tables and
+textures, and draws a probe to prime the exposure meter. The first live
+frame sets exposure. The next puts the picture on the canvas.
+
+**A frame.** [`loop.js`](../js/loop.js) advances flight, updates the celestial
+state as needed and calls the renderer. The renderer refreshes air tables
+and cloud light and shadow maps as needed, then runs the active land, cloud
+and aurora passes.
+[`scene/main.glsl`](../glsl/scene/main.glsl) combines their results with
+the rest of the view and applies exposure and the tone curve.
+[`mean.glsl`](../glsl/mean.glsl) uses distance to reproject history and
+blend it with the new frame. [`meter.glsl`](../glsl/meter.glsl) samples the
+mean to guide later exposures. The renderer copies or enlarges the mean for
+display, with the cabin and other overlays added as needed.
+
+Middle clouds and cirrus can be prepared on demand. When land is enabled,
+its tile loading and pass setup start after the first picture.
+
+**Where to look**
+
+- [Air](#the-air) — optical depth and scattering tables in [`atmosphere.js`](../js/atmosphere.js). Scattered light at each sample in [`scene/light.glsl`](../glsl/scene/light.glsl).
+- [Low clouds](#low-clouds) — density in [`clouds/shape.glsl`](../glsl/scene/clouds/shape.glsl) and ray marching in [`clouds/march.glsl`](../glsl/scene/clouds/march.glsl).
+- [Cloud shadows](#the-clouds-shadow) — depth maps from [`pass/shadow-map.glsl`](../glsl/scene/pass/shadow-map.glsl), sampled in [`clouds/shadows.glsl`](../glsl/scene/clouds/shadows.glsl).
+- [Middle clouds](#middle-clouds) — density and lighting in [`scene/middle.glsl`](../glsl/scene/middle.glsl) and the ray pass in [`pass/middle.glsl`](../glsl/scene/pass/middle.glsl).
+- [Cirrus](#cirrus) — textures from [`ice.glsl`](../glsl/ice.glsl) and ray marching in [`cirrus/march.glsl`](../glsl/scene/cirrus/march.glsl).
+- [Sea](#the-sea) — wave maps from [`waves.glsl`](../glsl/waves.glsl) and shading in [`scene/sea.glsl`](../glsl/scene/sea.glsl).
+- [Land](#land-a-probe) — tile streaming in `renderer.js`, surface hits and materials in [`pass/relief.glsl`](../glsl/scene/pass/relief.glsl), and shading in [`scene/land.glsl`](../glsl/scene/land.glsl).
+- Aircraft — [steering](#steering) in [`steering.js`](../js/steering.js) and [wing and pane](#the-window-seat) draws in [`seat.js`](../js/seat.js), using geometry from `wing.js`.
+- [Sun, moon and stars](#sun-moon-stars) — directions and sky rotation in [`celestial.js`](../js/celestial.js), star grid in `stars.js`, and drawing in `scene/main.glsl` with [`scene/night.glsl`](../glsl/scene/night.glsl). [Aurora](#aurora) has its own [`aurora.glsl`](../glsl/aurora.glsl) pass.
+- Pipeline — [`scene.glsl`](../glsl/scene.glsl) selects the shader parts for each scene pass. See [exposure](#exposure-and-the-tone-curve), [frame history](#the-heros-mean-over-frames) and [drawing size](#the-drawing-size).
+
 ## The page
 
 `index.html` holds the markup and the `<script>` blocks below; the CSS is
@@ -107,7 +144,7 @@ part's lines, so an error on it names a line past the root's end.
 
 | Part (in `glsl/scene/`) | What it holds |
 |---|---|
-| `head.glsl` | Precision, the quality knobs (`Q_*`) and their defaults, the passes' macros (`CLOUD_FRAME`, `CI_JIT`, `PASS_PIX`), the uniforms, the outputs of each program, the light map's bits (`halfBits`, `halfPair`, `lightMapAt`). |
+| `head.glsl` | Precision, the quality knobs (`Q_*`) and their defaults, the passes' macros (`CLOUD_FRAME`, `CI_JIT`, `PASS_PIX`), common uniform declarations, the outputs of each program, the light map's bits (`halfBits`, `halfPair`, `lightMapAt`). |
 | `air.glsl` | The air's constants, and with them the eye's and the night's (`STAR_*`, `GLOW_*`, `GLARE`, `DISC_SEEN`, `MOON_R`, `GRID`, `SLOTS`); `glareShape`, `discSeen`, `raySphere`, the density profiles, `depthToTop`, the scattering tables (`msTable`, `multiScatter`, `msHaze`, `ciSky`). |
 | `night.glsl` | `hash3`, `noise3`, the moon's disc (`moonPixel`), the star catalogue's cells, the Milky Way, the zodiacal light, `glowSeen`. |
 | `light.glsl` | The phase functions; the light the air scatters towards the eye (`addLight`, `addSharp`, `lightOnce`); `airDeck`. |
@@ -136,7 +173,7 @@ part's lines, so an error on it names a line past the root's end.
 | `pass/middle.glsl` | `main` of `MID_PASS`, with `midClouds`. |
 | `land.glsl` | Map colours, spectra and lighting. `materialAt` samples the tiles, `materialRead` unpacks the result and `addLand` lights the surface. |
 | `pass/relief.glsl` | `LAND_PASS` finds the ground and computes slope, shadow, water boundaries, land cover and colours. |
-| `main.glsl` | `main` of the picture (one function of some 1,000 lines): it joins the passes and draws the air, the sky, the sea, the land, the sun and the moon. |
+| `main.glsl` | The picture's star uniforms (`uStars`, `uStarRows`, `uStarMoon`, `uStarGap`) and its `main` (one function of some 1,000 lines), which joins the passes and draws the air, the sky, the sea, the land, the sun and the moon. |
 
 Some code stands where the text first needed it rather than with its
 topic, since GLSL declares before use and the cut moved no line: the
