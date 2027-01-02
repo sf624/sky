@@ -63,6 +63,7 @@ jobs:
           node-version: 22
       - run: npm ci --ignore-scripts
       - run: npx --no-install eslint --max-warnings 0
+      - run: node --test tools/test/lint-embedded.test.mjs tools/test/compiler-scope.test.mjs
 
   # Every shader text the page hands to WebGL's compiler, at each quality level and in a few states, through
   # glslangValidator (the Khronos reference compiler, run as a separate program, from the runner's own packages):

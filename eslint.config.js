@@ -4,6 +4,7 @@
 // docs/development.md).
 import globals from 'globals';
 import { pageNames, classicScripts } from './tools/lib/modules.mjs';
+import { embeddedScripts } from './tools/lib/embedded.mjs';
 
 // The names that would fail silently (tools/lib/modules.mjs): element ids of index.html and window properties that
 // are also top-level names of js/. The browser defines them on window, so a module that forgets to import one gets the
@@ -19,6 +20,14 @@ const page = Object.fromEntries(GLOBALS.map((name) => [name, 'readonly']));
 // before it), so that a message names index.html and its line. (No plugin: a processor of a few lines.)
 const html = {
   preprocess: (text) => classicScripts(text).map((s, i) => ({ text: '\n'.repeat(s.line - 1) + s.text, filename: `${i}.js` })),
+  postprocess: (messages) => messages.flat(),
+  supportsAutofix: false,
+};
+
+// tools/lib/d3d.mjs: the module itself, then each browser script of its templates as a block of its own.
+const d3d = {
+  preprocess: (text) => [{ text, filename: 'module.mjs' },
+    ...embeddedScripts(text).map((script, i) => ({ text: script, filename: `${i}.js` }))],
   postprocess: (messages) => messages.flat(),
   supportsAutofix: false,
 };
@@ -77,6 +86,14 @@ export default [
   {
     files: ['tools/**/*.mjs', 'eslint.config.js'],
     languageOptions: { ecmaVersion: 'latest', sourceType: 'module', globals: globals.node },
+    linterOptions: { reportUnusedDisableDirectives: 'error' },
+    rules,
+  },
+  { files: ['tools/lib/d3d.mjs'], processor: d3d },
+  {
+    // Its scripts run in the browser: no Node globals, and none of the module's names.
+    files: ['tools/lib/d3d.mjs/*.js'],
+    languageOptions: { ecmaVersion: 'latest', sourceType: 'script', globals: browser },
     linterOptions: { reportUnusedDisableDirectives: 'error' },
     rules,
   },
